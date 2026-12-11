@@ -35,7 +35,7 @@ export type MemorySubject = 'owner' | 'self' | 'shared';
 export type MemoryChange = 'created' | 'edited' | 'retired' | 'restored' | 'undone';
 
 // What a notice entry reports: a version's change, a proposal, or a write of no text version.
-export type NoticeChange = MemoryChange | 'proposed' | 'labelled' | 'pinned' | 'unpinned';
+type NoticeChange = MemoryChange | 'proposed' | 'labelled' | 'pinned' | 'unpinned';
 
 export type ProposalOperationKind = 'remember' | 'retire' | 'pin';
 
@@ -583,7 +583,7 @@ export type MemoryVersionRow = Selectable<MemoryVersionTable>;
 
 export type MemoryLabelRow = Selectable<MemoryLabelTable>;
 
-export interface MemoryNoticeEntryTable {
+interface MemoryNoticeEntryTable {
   readonly entry_key: string;
   readonly notice_key: string;
   readonly thread: string | null;
@@ -606,7 +606,7 @@ export interface MemoryChangeNoticeTable {
   readonly recorded_at: number;
 }
 
-export interface MemoryForgottenEvidenceTable {
+interface MemoryForgottenEvidenceTable {
   readonly evidence_key: string;
   readonly record_sequence: number;
   readonly item_id: string;
@@ -628,5 +628,3 @@ export interface MemoryNotice {
   readonly proposed: number;
   readonly entries: readonly NoticeEntry[];
 }
-
-export type { MemoryProposalRow, MemoryProposalTable } from './proposal/memory-proposal-table';

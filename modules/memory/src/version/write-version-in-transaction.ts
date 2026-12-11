@@ -47,7 +47,7 @@ export interface NewVersion {
 
 type ReadEarlierVersion = (version: number) => Promise<ReadableVersion>;
 
-export interface VersionLabels {
+interface VersionLabels {
   readonly labels: Labels;
   readonly change: 'written' | 'backfilled';
 }

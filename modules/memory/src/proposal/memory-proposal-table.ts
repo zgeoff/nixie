@@ -1,5 +1,4 @@
 import type { ContentSource } from '@heynixie/log/records';
-import type { Selectable } from 'kysely';
 import type { MemorySubject, ProposalOperationKind, ProposalOrigin } from '../types';
 
 // A table that old memory proposals filled. Nothing writes it now, and the upgrade reads it to list
@@ -36,5 +35,3 @@ export interface MemoryProposalTable {
   readonly target_revision: number | null;
   readonly is_label_only: number;
 }
-
-export type MemoryProposalRow = Selectable<MemoryProposalTable>;

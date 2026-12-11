@@ -29,7 +29,6 @@
   },
   "devDependencies": {
     "@cfworker/json-schema": "catalog:",
-    "@heynixie/memory": "workspace:*",
     "@heynixie/testing": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
