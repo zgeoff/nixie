@@ -53,8 +53,11 @@ export function mergeRecords(
   };
 }
 
+// An invalidation with a scope ends a transcript and removes no summary.
 function toReadableSummaries(records: readonly LiveRecord[]): readonly LiveRecord[] {
-  const invalidated = records.findLast((record) => record.kind === 'model.session_invalidated');
+  const invalidated = records.findLast(
+    (record) => record.kind === 'model.session_invalidated' && record.invalidation === undefined,
+  );
 
   if (invalidated === undefined) {
     return records;
@@ -68,11 +71,15 @@ function toReadableSummaries(records: readonly LiveRecord[]): readonly LiveRecor
   );
 }
 
+const openingKinds: ReadonlySet<string> = new Set([
+  'model.session_opened',
+  'model.transcript_opened',
+]);
+
 function getOpenedBefore(records: readonly LiveRecord[], sequence: number): number {
   return (
-    records.findLast(
-      (record) => record.kind === 'model.session_opened' && record.sequence < sequence,
-    )?.sequence ?? -1
+    records.findLast((record) => openingKinds.has(record.kind) && record.sequence < sequence)
+      ?.sequence ?? -1
   );
 }
 
@@ -115,7 +122,11 @@ function toVoidedReply(
   record: LiveRecord,
   reason: NonNullable<NonNullable<LiveRecord['message']>['voidReason']>,
 ): LiveRecord {
-  if (record.kind !== 'model.reply' || record.message === undefined) {
+  if (
+    record.kind !== 'model.reply' ||
+    record.message === undefined ||
+    record.message.isKept === true
+  ) {
     return record;
   }
 

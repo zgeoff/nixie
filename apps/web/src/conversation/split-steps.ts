@@ -78,7 +78,12 @@ function markVoidedReply(item: MessageItem, step: StepActivity): MessageItem {
   const voidReason = voidReasons[step.status];
   const message = item.record.message;
 
-  if (voidReason === undefined || item.record.kind !== 'model.reply' || message === undefined) {
+  if (
+    voidReason === undefined ||
+    item.record.kind !== 'model.reply' ||
+    message === undefined ||
+    message.isKept === true
+  ) {
     return item;
   }
 

@@ -1177,6 +1177,59 @@ test('it voids the reply of an interrupted step as a lost attempt', () => {
   });
 });
 
+test.each([['task.step_errored'], ['task.step_interrupted']])(
+  'it leaves a kept reply as sent in a step that ended with %s',
+  (endKind) => {
+    const started = buildMockLogRecord({
+      kind: 'task.step_started',
+      sequence: 1,
+      task: { stepKey: 'step-1', taskID: 'conversation' },
+    });
+
+    const kept = buildMockLogRecord({
+      kind: 'model.reply',
+      message: { isKept: true, text: 'I have watered the tomatoes.' },
+      sequence: 2,
+    });
+
+    const ended = buildMockLogRecord({
+      kind: endKind,
+      sequence: 3,
+      task: { stepKey: 'step-1', taskID: 'conversation' },
+    });
+
+    const items = buildActivity([started, kept, ended]);
+
+    expect(
+      items.flatMap((item) =>
+        item.kind === 'message' ? [{ message: item.record.message, cause: item.cause }] : [],
+      ),
+    ).toStrictEqual([
+      { message: { isKept: true, text: 'I have watered the tomatoes.' }, cause: undefined },
+    ]);
+  },
+);
+
+test('it leaves a kept reply as sent before the end record of a failed step that started before the page', () => {
+  const kept = buildMockLogRecord({
+    kind: 'model.reply',
+    message: { isKept: true, text: 'I have watered the tomatoes.' },
+    sequence: 2,
+  });
+
+  const errored = buildMockLogRecord({
+    kind: 'task.step_errored',
+    sequence: 3,
+    task: { stepKey: 'step-1', taskID: 'conversation', reason: 'model_api.overloaded' },
+  });
+
+  const items = buildActivity([kept, errored]);
+
+  expect(
+    items.flatMap((item) => (item.kind === 'message' ? [item.record.message] : [])),
+  ).toStrictEqual([{ isKept: true, text: 'I have watered the tomatoes.' }]);
+});
+
 test('it keeps a call with its result when an owner message lands between them', () => {
   const started = buildMockLogRecord({ kind: 'task.step_started', sequence: 1 });
 
