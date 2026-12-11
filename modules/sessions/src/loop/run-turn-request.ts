@@ -40,7 +40,6 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
     input: built.input,
     serialized,
     inputHash,
-    sentPoint: 'loop.request.sent',
   });
 
   const end = sent.end;

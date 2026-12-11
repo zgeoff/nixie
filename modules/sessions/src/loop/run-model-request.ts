@@ -1,5 +1,4 @@
 import { countInputBytes, modelRequestStartedCodec } from '@heynixie/models';
-import type { FaultPointID } from '@heynixie/tasks/runner';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
@@ -17,9 +16,6 @@ export interface ModelRequest {
   // the input as serializeInput gives it, which the request's start counts, and its hash
   readonly serialized: string;
   readonly inputHash: string;
-
-  // the fault point once the request frame has gone
-  readonly sentPoint: FaultPointID;
 }
 
 export interface SentRequest {
@@ -75,8 +71,11 @@ export async function runModelRequest(
     interrupt: input.interrupt,
     stop: loop.step.signal,
     afterSend: async () => {
+      // the fault point's ID stays inside the guard, so the release bundle holds none
       if (NIXIE_TEST_BUILD) {
-        await waitAtLoopPoint(loop, model.sentPoint);
+        const point = model.purpose === 'turn' ? 'loop.request.sent' : 'loop.compaction.sent';
+
+        await waitAtLoopPoint(loop, point);
       }
     },
     log,

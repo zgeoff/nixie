@@ -77,7 +77,6 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     input,
     serialized,
     inputHash: hashText(serialized),
-    sentPoint: 'loop.compaction.sent',
   });
 
   const end = sent.end;
