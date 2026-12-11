@@ -91,6 +91,11 @@ export interface CredentialSpec {
   // where the value may go: https, except the deployment's own service
   readonly origins: readonly string[];
 
+  // https hosts the value may also go to, by a suffix that starts with a dot, such as
+  // '.api.fastmail.com', for a service whose session names a host of its own choosing. The dot
+  // means only whole labels match: 'evilapi.fastmail.com' never passes '.api.fastmail.com'.
+  readonly hostSuffixes?: readonly string[];
+
   // a static value goes in Authorization as Bearer when this is left out
   readonly placement?:
     | { readonly header: string; readonly scheme?: 'Bearer' }

@@ -56,6 +56,9 @@ export interface FetcherTarget {
 
   // the origins the caller passed, all inside the spec's
   readonly origins: readonly string[];
+
+  // the spec's host suffixes, whose https hosts the fetcher also reaches
+  readonly hostSuffixes?: readonly string[];
   readonly options: FetchOptions;
 }
 

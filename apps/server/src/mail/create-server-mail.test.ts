@@ -172,6 +172,24 @@ test('it sends a mail through Fastmail from the identity of the address, into th
   expect(jmapStore.readSubmissions()).toStrictEqual(['email-2']);
 });
 
+test('it answers failed, naming the origin, when the session names an API host outside api.fastmail.com', async () => {
+  const ctx = await setupTest();
+
+  jmapStore.hooks.sessionAPIURL = 'https://evilapi.fastmail.com/jmap/api/';
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  const changes = await server?.host.readChanges(null);
+
+  expect(changes).toStrictEqual({
+    kind: 'failed',
+    reason:
+      'Fastmail could not be reached: CredentialRefusalError: https://evilapi.fastmail.com is not an origin this credential may reach',
+  });
+
+  expect(jmapStore.hooks.requests.map((request) => request.path)).toStrictEqual(['/jmap/session']);
+});
+
 test('it refuses a session URL outside Fastmail before any request', async () => {
   const ctx = await setupTest();
 

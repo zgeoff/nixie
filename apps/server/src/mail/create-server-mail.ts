@@ -88,6 +88,7 @@ function createFastmailHost(mail: MailConfig, credentials: CredentialAccess): Ma
     kind: 'static',
     label: fastmailAPI.label,
     origins,
+    hostSuffixes: fastmailAPI.hostSuffixes,
   });
 
   return buildFastmailMailHost({

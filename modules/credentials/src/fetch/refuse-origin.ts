@@ -2,9 +2,10 @@ import { isLoopbackHost, toBareHost } from '@heynixie/egress/address';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
 import type { FetcherTarget } from './create-credential-fetcher';
 import { isRefusedOAuthURL } from './is-refused-oauth-url';
+import { isUnderHostSuffix } from './is-under-host-suffix';
 
 export function refuseOrigin(target: FetcherTarget, url: URL): void {
-  if (!target.origins.includes(url.origin)) {
+  if (!target.origins.includes(url.origin) && !isUnderHostSuffix(url, target.hostSuffixes ?? [])) {
     throw new CredentialRefusalError(`${url.origin} is not an origin this credential may reach`);
   }
 

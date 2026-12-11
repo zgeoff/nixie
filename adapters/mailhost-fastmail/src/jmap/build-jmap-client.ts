@@ -4,7 +4,7 @@ import { JMAPError, toErrorType } from './jmap-error';
 import { jmapSchemas } from './jmap-schemas';
 
 export interface JMAPClientOptions {
-  // adds the token on the host, so the adapter holds none
+  // adds the token on the host, so the adapter holds none; a failure it throws names no token
   readonly fetch: (input: string, init?: RequestInit) => Promise<Response>;
   readonly sessionURL: string;
 }
@@ -153,8 +153,8 @@ async function send(options: JMAPClientOptions, url: string, init: RequestInit):
 
   try {
     response = await options.fetch(url, { ...init, signal: AbortSignal.timeout(requestTimeoutMs) });
-  } catch {
-    throw new JMAPError('Fastmail could not be reached');
+  } catch (error) {
+    throw new JMAPError(`Fastmail could not be reached: ${describeFetchFailure(error)}`);
   }
 
   if (response.ok) {
@@ -170,6 +170,12 @@ async function send(options: JMAPClientOptions, url: string, init: RequestInit):
   throw new JMAPError(`Fastmail answered with status ${String(status)}`, {
     afterMs: readRetryAfterMs(response.headers),
   });
+}
+
+// The fetch's own failure, such as a refused origin or a timeout, which the fetch keeps free of the
+// token. A failure before any answer holds no text the server wrote.
+function describeFetchFailure(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : 'the fetch failed';
 }
 
 function readRetryAfterMs(headers: Headers): number | null {

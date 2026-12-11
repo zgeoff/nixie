@@ -17,7 +17,7 @@ export const jmapHandlers = [
 
     return HttpResponse.json({
       state: jmapStore.hooks.sessionState,
-      apiUrl: jmapAPIURL,
+      apiUrl: jmapStore.hooks.sessionAPIURL ?? jmapAPIURL,
       downloadUrl: jmapDownloadURL,
       uploadUrl: jmapUploadURL,
       primaryAccounts: { 'urn:ietf:params:jmap:mail': accountID },
@@ -72,7 +72,7 @@ export const jmapHandlers = [
       ? new HttpResponse(null, { status: 404 })
       : new HttpResponse(bytes, { headers: { 'content-type': 'message/rfc822' } });
   }),
-  http.post('https://api.fastmail.com/jmap/upload/:account/', async (info) => {
+  http.post('https://ams.api.fastmail.com/jmap/upload/:account/', async (info) => {
     const refusal = readRefusal(info.request);
 
     if (refusal !== null) {

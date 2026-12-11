@@ -364,6 +364,71 @@ test('it refuses a redirect to an origin the caller did not pass', async () => {
   );
 });
 
+test('it sends the credential to a host under a suffix of the spec, beside its origins', async () => {
+  const ctx = await setupTest();
+
+  const site = await startTestSite({
+    names: ['service.test', 'eu.api.service.test'],
+    respond: () => new Response('ok'),
+  });
+
+  const store = ctx.createStore({ ca: site.ca });
+  const origin = `https://service.test:${site.port}`;
+
+  const binding = store.register(ctx.ref, {
+    ...ctx.spec([origin]),
+    hostSuffixes: ['.api.service.test'],
+  });
+
+  const response = await store.fetcher(binding, [origin])(
+    `https://eu.api.service.test:${site.port}/x`,
+  );
+
+  await response.text();
+
+  expect(site.requests).toMatchObject([
+    {
+      url: `https://eu.api.service.test:${site.port}/x`,
+      headers: { authorization: `Bearer ${ctx.value}` },
+    },
+  ]);
+});
+
+test.each([
+  ['a host whose last label only ends in the suffix', 'https://evilapi.service.test/x'],
+  [
+    'a host that holds the suffix before a domain of its own',
+    'https://eu.api.service.test.example/x',
+  ],
+  ['the host the suffix names after its dot', 'https://api.service.test/x'],
+  ['http to a host under the suffix', 'http://eu.api.service.test/x'],
+])('it refuses %s, naming its origin', async (_case, url) => {
+  const ctx = await setupTest();
+
+  const store = ctx.createStore({ ca: ctx.site.ca });
+
+  const binding = store.register(ctx.ref, {
+    ...ctx.spec([ctx.origin]),
+    hostSuffixes: ['.api.service.test'],
+  });
+
+  expect(store.fetcher(binding, [ctx.origin])(url)).rejects.toThrowWithMessage(
+    CredentialRefusalError,
+    `${new URL(url).origin} is not an origin this credential may reach`,
+  );
+});
+
+test.each([['api.service.test'], ['.test'], ['.API.service.test'], ['.api..test']])(
+  'it refuses to register the host suffix %s',
+  async (suffix) => {
+    const ctx = await setupTest();
+
+    expect(() =>
+      ctx.store.register(ctx.ref, { ...ctx.spec([ctx.origin]), hostSuffixes: [suffix] }),
+    ).toThrow(`${suffix} is not a host suffix`);
+  },
+);
+
 test('it returns a redirect unfollowed when redirects is none', async () => {
   const ctx = await setupTest();
 

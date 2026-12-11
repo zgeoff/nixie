@@ -328,6 +328,9 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
         spec: binding?.spec ?? null,
         readValue,
         origins: allowed,
+        ...(binding?.spec.hostSuffixes === undefined
+          ? {}
+          : { hostSuffixes: binding.spec.hostSuffixes }),
         options: fetchOptions,
         ...(binding?.spec.provider === undefined
           ? {}
@@ -550,9 +553,26 @@ function freezeSpec(spec: CredentialSpec): CredentialSpec {
   return Object.freeze({
     ...spec,
     origins: Object.freeze(normalizeOrigins(spec.origins)),
+    ...(spec.hostSuffixes === undefined
+      ? {}
+      : {
+          hostSuffixes: Object.freeze(spec.hostSuffixes.map((suffix) => requireHostSuffix(suffix))),
+        }),
     ...(spec.placement === undefined ? {} : { placement: Object.freeze({ ...spec.placement }) }),
     ...(spec.provider === undefined ? {} : { provider: Object.freeze({ ...spec.provider }) }),
   });
+}
+
+// A suffix of 2 or more whole lowercase labels after a leading dot, so it can never take in a whole
+// top-level domain or match part of a label.
+function requireHostSuffix(suffix: string): string {
+  if (!/^(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?){2,}$/u.test(suffix)) {
+    throw new Error(
+      `${suffix} is not a host suffix: write a dot and 2 or more lowercase labels, such as .api.example.com`,
+    );
+  }
+
+  return suffix;
 }
 
 // A provider's endpoints go through the fetcher, whose origins the credential's spec must name.
