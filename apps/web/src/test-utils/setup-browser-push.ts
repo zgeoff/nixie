@@ -180,8 +180,10 @@ async function runInWorker(
     flatten: false,
   });
 
+  const listener: { onMessage: (event: Event) => void } = { onMessage: () => {} };
+
   const answered = new Promise<z.output<typeof evaluateAnswerSchema>>((resolve) => {
-    const onMessage = (event: Event): void => {
+    listener.onMessage = (event) => {
       const received = workerMessageSchema.safeParse(Reflect.get(event, 'data'));
 
       if (!received.success || received.data.sessionId !== attached.sessionId) {
@@ -191,30 +193,33 @@ async function runInWorker(
       const answer = evaluateAnswerSchema.safeParse(JSON.parse(received.data.message));
 
       if (answer.success) {
-        view.removeEventListener('Target.receivedMessageFromTarget', onMessage);
-
         resolve(answer.data);
       }
     };
 
-    view.addEventListener('Target.receivedMessageFromTarget', onMessage);
+    view.addEventListener('Target.receivedMessageFromTarget', listener.onMessage);
   });
 
-  await view.cdp('Target.sendMessageToTarget', {
-    sessionId: attached.sessionId,
-    message: JSON.stringify({
-      id: 1,
-      method: 'Runtime.evaluate',
-      params: { awaitPromise: true, expression },
-    }),
-  });
+  try {
+    await view.cdp('Target.sendMessageToTarget', {
+      sessionId: attached.sessionId,
+      message: JSON.stringify({
+        id: 1,
+        method: 'Runtime.evaluate',
+        params: { awaitPromise: true, expression },
+      }),
+    });
 
-  const answer = await answered;
+    const answer = await answered;
 
-  await view.cdp('Target.detachFromTarget', { sessionId: attached.sessionId });
+    // a protocol error answers with no result at all
+    return answer.result !== undefined && answer.result.exceptionDetails === undefined;
+  } finally {
+    view.removeEventListener('Target.receivedMessageFromTarget', listener.onMessage);
 
-  // a protocol error answers with no result at all
-  return answer.result !== undefined && answer.result.exceptionDetails === undefined;
+    // a worker that stopped has already closed the session
+    await view.cdp('Target.detachFromTarget', { sessionId: attached.sessionId }).catch(() => {});
+  }
 }
 
 function buildNoticeTap(link: string): string {
