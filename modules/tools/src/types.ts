@@ -291,10 +291,6 @@ export interface JsonToolDefinition extends ToolFields {
 export interface Prepared {
   readonly destinations: readonly string[];
 
-  // the destinations among them that the message being answered named; a reply may reach that
-  // address on its own authority
-  readonly replyTargets?: readonly string[];
-
   // joins the effects in force for the tool for this call
   readonly effects?: readonly Effect[];
 

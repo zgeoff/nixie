@@ -10,8 +10,6 @@ export interface ScenarioStep {
   // the definition ID of a task run
   readonly task?: string;
 
-  // the reply target of the call, which a task run's reply may use
-  readonly replyTarget?: string;
   readonly toolList?: readonly string[];
 
   // the time of the call in epoch milliseconds; the scenarios start at one fixed instant
@@ -49,21 +47,21 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
             placeID: 'owner',
             shortID: 'owner',
             key: { kind: 'raw', value: 'owner' },
-            trust: 'self',
+            mark: 'self',
             name: null,
           },
           {
             placeID: 'contact-1',
             shortID: 'contact-1',
             key: { kind: 'address', address: 'partner@example.com' },
-            trust: 'known',
+            mark: 'known',
             name: null,
           },
           {
             placeID: 'contact-2',
             shortID: 'contact-2',
             key: { kind: 'address', address: 'sam@example.com' },
-            trust: 'known',
+            mark: 'known',
             name: 'Sam',
           },
         ],
@@ -77,10 +75,7 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
     const args = step.args ?? {};
 
     const destinations = (declaration?.destinations ?? []).flatMap((name) =>
-      collectDestinationValues(args[name]).map((value) => ({
-        value,
-        replyTarget: value === step.replyTarget,
-      })),
+      collectDestinationValues(args[name]).map((value) => ({ value })),
     );
 
     const result = await decide({

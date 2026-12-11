@@ -348,3 +348,60 @@ test.each([
     });
   },
 );
+
+test.each(['@known', '@self', '@task'])(
+  'it takes the keyword %s as a destination of a rule',
+  (keyword) => {
+    const parsed = parseRuleFiles(
+      new Map([
+        [
+          'rules/sends.yaml',
+          `allow-sends:\n  outcome: allow\n  effects: [send]\n  destinations: ["${keyword}"]\n`,
+        ],
+      ]),
+    );
+
+    expect(parsed).toMatchObject({
+      status: 'parsed',
+      rules: [{ rule: { id: 'allow-sends', destinations: [keyword] } }],
+    });
+  },
+);
+
+test.each([
+  ['an allow rule', 'allow', '@friends'],
+  ['an ask rule', 'ask', '@Known'],
+  ['a deny rule', 'deny', '@'],
+])(
+  'it refuses a rules file where %s names a destination that starts with @ and is no keyword',
+  (_label, outcome, pattern) => {
+    const parsed = parseRuleFiles(
+      new Map([
+        ['rules/sends.yaml', `rule-1:\n  outcome: ${outcome}\n  destinations: ["${pattern}"]\n`],
+      ]),
+    );
+
+    expect(parsed).toStrictEqual({
+      status: 'refused',
+      problems: [
+        {
+          path: 'rules/sends.yaml',
+          reason: expect.stringContaining(`${pattern} is no keyword: use @known, @self, @task`),
+        },
+      ],
+    });
+  },
+);
+
+test('it refuses a destination that starts with @ in an except block too', () => {
+  const parsed = parseRuleFiles(
+    new Map([
+      [
+        'rules/sends.yaml',
+        'rule-1:\n  outcome: allow\n  except:\n    - destinations: ["@friends"]\n',
+      ],
+    ]),
+  );
+
+  expect(parsed).toMatchObject({ status: 'refused' });
+});

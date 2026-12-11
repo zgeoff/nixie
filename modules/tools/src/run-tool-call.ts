@@ -14,7 +14,6 @@ import type { CallRecorder, CalledRecord } from './call-record/make-call-recorde
 import { makeCallRecorder } from './call-record/make-call-recorder';
 import { renderChangedSentence } from './call-record/render-changed-sentence';
 import type { ToolCallOptions } from './call-record/tool-call-options';
-import { writeDirectActs } from './call-record/write-direct-acts';
 import { writeDirectResult } from './call-record/write-direct-result';
 import { writeInvalidCall } from './call-record/write-invalid-call';
 import { writeRefusedCall } from './call-record/write-refused-call';
@@ -183,10 +182,7 @@ export async function runToolCall(
   const destinations =
     prepared === null
       ? resolution.destinations
-      : prepared.destinations.map((value) => ({
-          value: value.normalize('NFC'),
-          replyTarget: prepared.replyTargets?.includes(value) ?? false,
-        }));
+      : prepared.destinations.map((value) => ({ value: value.normalize('NFC') }));
 
   const effects = prepared?.effects;
 
@@ -293,19 +289,6 @@ export async function runToolCall(
 
   if (written.isCapped) {
     plan?.release();
-  } else if (registered?.definition.execution === 'direct') {
-    await writeDirectActs({
-      options,
-      definitions,
-      policy,
-      effects: pickCallDeclaration(registered, effects)?.effects ?? [],
-      call,
-      thread: run.thread,
-      requireHeld: recorder.requireKeyedStepHeld,
-    }).catch((error: unknown) => {
-      plan?.release();
-      throw error;
-    });
   }
 
   const recorded = await settleDecidedCall(recorder, written.result, {

@@ -1,17 +1,14 @@
 import { expect, mock, test } from 'bun:test';
-import { erasureStartedCodec } from '@heynixie/log/erasure';
-import { readRecords, removeRecordKey, writeRecords } from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { readRecordForgetPreview } from '@heynixie/memory';
 import { buildMockWriteCaller, readPurgeRows } from '@heynixie/memory/test-utils';
 import {
-  placesActedCodec,
   readPlaces,
-  writePlaceActed,
   writePlaceAdded,
   writePlaceChanged,
   writePlaceRemoved,
 } from '@heynixie/policy/place';
-import { seedContactMarked } from '@heynixie/policy/test-utils';
+import { seedContactMarked, seedPlaceActed } from '@heynixie/policy/test-utils';
 import {
   reminderCancelledCodec,
   reminderSetCodec,
@@ -24,10 +21,8 @@ import { seedQuotedMemoryItems } from '../test-utils/seed-quoted-memory-items';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { startTestMemoryForgets } from '../test-utils/start-test-memory-forgets';
 import type { CleanupRecordSessions } from '../types';
-import { beginRecordForget } from './begin-record-forget';
 import { readRecordForgetCheck } from './read-record-forget-check';
-import { readRecordKeyIDs } from './read-record-key-ids';
-import { finishRecordForget, runRecordForget } from './run-record-forget';
+import { runRecordForget } from './run-record-forget';
 
 async function setupTest() {
   const api = await startTestAPI();
@@ -324,7 +319,7 @@ test('it forgets a personal place by its add record and erases its later name ch
 
   const added = await writePlaceAdded(places, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'known',
+    mark: 'known',
     name: 'Sam',
     addedBy: 'you',
   });
@@ -438,19 +433,20 @@ test.each(['places.removed', 'places.acted'] as const)(
 
     const added = await writePlaceAdded(places, {
       key: { kind: 'address', address: 'tickets@example.com' },
-      trust: 'act',
+      mark: 'known',
       name: 'Tickets',
       addedBy: 'you',
     });
 
     invariant(added.status === 'added');
 
-    await writePlaceActed(places, {
+    await seedPlaceActed(places, {
       placeID: added.placeID,
       shortID: added.shortID,
       callID: 'call-1',
       tool: 'mail.send',
       thread: 'conversation',
+      isOpen: false,
     });
 
     await writePlaceRemoved(places, added.placeID);
@@ -494,7 +490,7 @@ test('it refuses to forget the removal of a site place, which holds nothing a ke
 
   const added = await writePlaceAdded(places, {
     key: { kind: 'site', domain: 'tickets.example.com', subdomains: false },
-    trust: 'act',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -516,385 +512,4 @@ test('it refuses to forget the removal of a site place, which holds nothing a ke
   });
 
   expect(forgotten).toStrictEqual({ status: 'wrong_kind', kind: 'places.removed' });
-});
-
-test("it writes an act of a place with no readable fields after the forget of the place's act began", async () => {
-  const ctx = await setupTest();
-
-  const places = {
-    log: ctx.context.log,
-    definitions: ctx.context.definitions,
-    runInForce: () => Promise.resolve(),
-  };
-
-  const added = await writePlaceAdded(places, {
-    key: { kind: 'phone', e164: '+61455501234' },
-    trust: 'act',
-    name: 'Front desk',
-    addedBy: 'you',
-  });
-
-  invariant(added.status === 'added');
-
-  const act = {
-    placeID: added.placeID,
-    shortID: added.shortID,
-    tool: 'phone.send',
-    thread: 'conversation',
-  };
-
-  await writePlaceActed(places, { ...act, callID: 'call-1' });
-
-  const [first] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.acted'],
-  });
-
-  invariant(first);
-
-  await beginRecordForget(
-    ctx.context,
-    { thread: 'conversation', sequence: first.record.sequence },
-    { by: 'user' },
-  );
-
-  await writePlaceActed(places, { ...act, callID: 'call-2' });
-  await finishRecordForget(ctx.context, first.record.sequence);
-
-  const acts = await readRecords(ctx.context.log, { afterSequence: 0, kinds: ['places.acted'] });
-
-  expect(acts.map((entry) => entry.record.erasable.status)).toStrictEqual(['shredded', 'none']);
-});
-
-test('it shreds a readable act of a place written while the forget of the place act cleans up', async () => {
-  const ctx = await setupTest();
-
-  const places = {
-    log: ctx.context.log,
-    definitions: ctx.context.definitions,
-    runInForce: () => Promise.resolve(),
-  };
-
-  const added = await writePlaceAdded(places, {
-    key: { kind: 'phone', e164: '+61455501234' },
-    trust: 'act',
-    name: 'Front desk',
-    addedBy: 'you',
-  });
-
-  invariant(added.status === 'added');
-
-  const act = {
-    placeID: added.placeID,
-    shortID: added.shortID,
-    tool: 'phone.send',
-    thread: 'conversation',
-  };
-
-  await writePlaceActed(places, { ...act, callID: 'call-1' });
-
-  const [first] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.acted'],
-  });
-
-  invariant(first);
-
-  let isWritten = false;
-
-  ctx.setSessionCleanup(async () => {
-    if (!isWritten) {
-      isWritten = true;
-
-      await writeRecords(ctx.context.log, [
-        {
-          kind: placesActedCodec.kind,
-          definitions: ctx.context.definitions(),
-          thread: 'conversation',
-          payload: placesActedCodec.encode({ callID: 'call-2', tool: act.tool }),
-          erasable: { placeID: act.placeID, shortID: act.shortID },
-        },
-      ]);
-    }
-  });
-
-  await runRecordForget(ctx.context, { thread: 'conversation', sequence: first.record.sequence });
-
-  const acts = await readRecords(ctx.context.log, { afterSequence: 0, kinds: ['places.acted'] });
-
-  expect(isWritten).toBe(true);
-  expect(acts.map((entry) => entry.record.erasable.status)).toStrictEqual(['shredded', 'shredded']);
-});
-
-test('it shreds a readable act of a place written while the forget of the place act removes turn inputs', async () => {
-  const ctx = await setupTest();
-
-  const places = {
-    log: ctx.context.log,
-    definitions: ctx.context.definitions,
-    runInForce: () => Promise.resolve(),
-  };
-
-  const added = await writePlaceAdded(places, {
-    key: { kind: 'phone', e164: '+61455501234' },
-    trust: 'act',
-    name: 'Front desk',
-    addedBy: 'you',
-  });
-
-  invariant(added.status === 'added');
-
-  const act = {
-    placeID: added.placeID,
-    shortID: added.shortID,
-    tool: 'phone.send',
-    thread: 'conversation',
-  };
-
-  await writePlaceActed(places, { ...act, callID: 'call-1' });
-
-  const [first] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.acted'],
-  });
-
-  invariant(first);
-
-  let isWritten = false;
-
-  ctx.setTurnInputRemoval(async () => {
-    if (!isWritten) {
-      isWritten = true;
-
-      await writeRecords(ctx.context.log, [
-        {
-          kind: placesActedCodec.kind,
-          definitions: ctx.context.definitions(),
-          thread: 'conversation',
-          payload: placesActedCodec.encode({ callID: 'call-2', tool: act.tool }),
-          erasable: { placeID: act.placeID, shortID: act.shortID },
-        },
-      ]);
-    }
-  });
-
-  await runRecordForget(ctx.context, { thread: 'conversation', sequence: first.record.sequence });
-
-  const acts = await readRecords(ctx.context.log, { afterSequence: 0, kinds: ['places.acted'] });
-
-  expect(isWritten).toBe(true);
-  expect(acts.map((entry) => entry.record.erasable.status)).toStrictEqual(['shredded', 'shredded']);
-});
-
-test('it writes an act of a place with no readable fields after the forget of the place act finished', async () => {
-  const ctx = await setupTest();
-
-  const places = {
-    log: ctx.context.log,
-    definitions: ctx.context.definitions,
-    runInForce: () => Promise.resolve(),
-  };
-
-  const added = await writePlaceAdded(places, {
-    key: { kind: 'phone', e164: '+61455501234' },
-    trust: 'act',
-    name: 'Front desk',
-    addedBy: 'you',
-  });
-
-  invariant(added.status === 'added');
-
-  const act = {
-    placeID: added.placeID,
-    shortID: added.shortID,
-    tool: 'phone.send',
-    thread: 'conversation',
-  };
-
-  await writePlaceActed(places, { ...act, callID: 'call-1' });
-
-  const [first] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.acted'],
-  });
-
-  invariant(first);
-
-  await runRecordForget(ctx.context, { thread: 'conversation', sequence: first.record.sequence });
-  await writePlaceActed(places, { ...act, callID: 'call-2' });
-
-  const acts = await readRecords(ctx.context.log, { afterSequence: 0, kinds: ['places.acted'] });
-
-  expect(acts.map((entry) => entry.record.erasable.status)).toStrictEqual(['shredded', 'none']);
-});
-
-test('it writes an act of a place with no readable fields for a forget that stored no place ID', async () => {
-  const ctx = await setupTest();
-
-  const places = {
-    log: ctx.context.log,
-    definitions: ctx.context.definitions,
-    runInForce: () => Promise.resolve(),
-  };
-
-  const added = await writePlaceAdded(places, {
-    key: { kind: 'phone', e164: '+61455501234' },
-    trust: 'act',
-    name: 'Front desk',
-    addedBy: 'you',
-  });
-
-  invariant(added.status === 'added');
-
-  const act = {
-    placeID: added.placeID,
-    shortID: added.shortID,
-    tool: 'phone.send',
-    thread: 'conversation',
-  };
-
-  await writePlaceActed(places, { ...act, callID: 'call-1' });
-
-  const [first] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.acted'],
-  });
-
-  const [addRecord] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.added'],
-  });
-
-  invariant(first);
-  invariant(addRecord);
-
-  const keyIDs = await readRecordKeyIDs(ctx.context.log.writer.db, [addRecord.record.sequence]);
-
-  await writeRecords(ctx.context.log, [
-    {
-      kind: 'erasure.started',
-      definitions: ctx.context.definitions(),
-      thread: 'conversation',
-      payload: erasureStartedCodec.encode({
-        erasureID: crypto.randomUUID(),
-        kind: 'record',
-        targetID: String(first.record.sequence),
-        shortID: null,
-        version: null,
-        parentID: null,
-        by: 'user',
-        capture: {
-          keys: { ids: keyIDs },
-          cleanupKeys: [],
-          sandboxCallIDs: [],
-          purges: [],
-          sessionCause: { recordSequence: first.record.sequence },
-          turnInputs: { threads: [], cleaned: true, floor: first.record.sequence },
-        },
-        keyCount: keyIDs.length,
-      }),
-    },
-  ]);
-
-  const [targetKeyID] = await readRecordKeyIDs(ctx.context.log.writer.db, [first.record.sequence]);
-
-  invariant(targetKeyID !== undefined);
-
-  await removeRecordKey(ctx.context.log, targetKeyID);
-  await writePlaceActed(places, { ...act, callID: 'call-2' });
-
-  const acts = await readRecords(ctx.context.log, { afterSequence: 0, kinds: ['places.acted'] });
-
-  expect(acts.map((entry) => entry.record.erasable.status)).toStrictEqual(['shredded', 'none']);
-});
-
-test('it shreds a readable act of a place on finish for a forget that stored no place ID and lost its target key', async () => {
-  const ctx = await setupTest();
-
-  const places = {
-    log: ctx.context.log,
-    definitions: ctx.context.definitions,
-    runInForce: () => Promise.resolve(),
-  };
-
-  const added = await writePlaceAdded(places, {
-    key: { kind: 'phone', e164: '+61455501234' },
-    trust: 'act',
-    name: 'Front desk',
-    addedBy: 'you',
-  });
-
-  invariant(added.status === 'added');
-
-  const act = {
-    placeID: added.placeID,
-    shortID: added.shortID,
-    tool: 'phone.send',
-    thread: 'conversation',
-  };
-
-  await writePlaceActed(places, { ...act, callID: 'call-1' });
-
-  const [first] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.acted'],
-  });
-
-  const [addRecord] = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.added'],
-  });
-
-  invariant(first);
-  invariant(addRecord);
-
-  const keyIDs = await readRecordKeyIDs(ctx.context.log.writer.db, [addRecord.record.sequence]);
-
-  await writeRecords(ctx.context.log, [
-    {
-      kind: 'erasure.started',
-      definitions: ctx.context.definitions(),
-      thread: 'conversation',
-      payload: erasureStartedCodec.encode({
-        erasureID: crypto.randomUUID(),
-        kind: 'record',
-        targetID: String(first.record.sequence),
-        shortID: null,
-        version: null,
-        parentID: null,
-        by: 'user',
-        capture: {
-          keys: { ids: keyIDs },
-          cleanupKeys: [],
-          sandboxCallIDs: [],
-          purges: [],
-          sessionCause: { recordSequence: first.record.sequence },
-          turnInputs: { threads: [], cleaned: true, floor: first.record.sequence },
-        },
-        keyCount: keyIDs.length,
-      }),
-    },
-  ]);
-
-  const [targetKeyID] = await readRecordKeyIDs(ctx.context.log.writer.db, [first.record.sequence]);
-
-  invariant(targetKeyID !== undefined);
-
-  await removeRecordKey(ctx.context.log, targetKeyID);
-
-  await writeRecords(ctx.context.log, [
-    {
-      kind: placesActedCodec.kind,
-      definitions: ctx.context.definitions(),
-      thread: 'conversation',
-      payload: placesActedCodec.encode({ callID: 'call-2', tool: act.tool }),
-      erasable: { placeID: act.placeID, shortID: act.shortID },
-    },
-  ]);
-
-  await finishRecordForget(ctx.context, first.record.sequence);
-
-  const acts = await readRecords(ctx.context.log, { afterSequence: 0, kinds: ['places.acted'] });
-
-  expect(acts.map((entry) => entry.record.erasable.status)).toStrictEqual(['shredded', 'shredded']);
 });

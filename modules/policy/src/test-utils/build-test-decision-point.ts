@@ -1,4 +1,4 @@
-import type { PlaceKey, Trust } from '../place/types';
+import type { DirectoryMark, PlaceKey } from '../place/types';
 import type { DecisionPointOptions } from '../rule/make-decision-point';
 import { makeDecisionPoint } from '../rule/make-decision-point';
 import type { ReplayOptions } from '../rule/replay-decision';
@@ -8,7 +8,7 @@ import type { DecisionPoint, EffectDeclaration, PolicyInputs, RuleEntry } from '
 interface TestPlace {
   readonly id: string;
   readonly key: PlaceKey;
-  readonly trust: Trust;
+  readonly mark: DirectoryMark | null;
   readonly name?: string;
 }
 
@@ -51,7 +51,7 @@ export function buildTestDecisionPoint(options: TestDecisionPointOptions = {}): 
           placeID: place.id,
           shortID: `short-${place.id}`,
           key: place.key,
-          trust: place.trust,
+          mark: place.mark,
           name: place.name ?? null,
         })),
         tools: new Map(),

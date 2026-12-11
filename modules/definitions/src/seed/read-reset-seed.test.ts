@@ -46,7 +46,7 @@ test('it reads the seed in force with its snapshot row and the payload of its re
     tasks: [],
     persona: '# Persona\n\nCalm and short.\n',
     prompts: {},
-    policy,
+    policy: { ...policy, legacyRules: [] },
   });
 
   const seed = await readResetSeed(ctx.writer.db);

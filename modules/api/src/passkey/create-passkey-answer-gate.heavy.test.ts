@@ -55,7 +55,7 @@ async function setupTest() {
       effects: ['spend'],
       cause,
       input: { to },
-      destinations: [{ value: to, replyTarget: false }],
+      destinations: [{ value: to }],
     });
 
     const record: RecordInput =

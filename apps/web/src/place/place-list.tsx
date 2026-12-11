@@ -79,11 +79,7 @@ export function PlaceList(): ReactNode {
               }}
               place={place}
             />
-            <span className={meta}>
-              Added by {addedByWords[place.addedBy]}
-              {' · last used '}
-              {formatDate(place.lastUsedAt)}
-            </span>
+            <span className={meta}>Added by {addedByWords[place.addedBy]}</span>
           </li>
         ))}
       </ul>
@@ -163,8 +159,4 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
       </button>
     </>
   );
-}
-
-function formatDate(date: Date | null): string {
-  return date === null ? 'never' : date.toISOString().slice(0, 10);
 }

@@ -23,6 +23,7 @@ import { makeLogger } from '@heynixie/logger';
 import type { LogIndex, SemanticSearch } from '@heynixie/memory';
 import { memoryProjections, startLogIndex } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
+import type { PlaceContext } from '@heynixie/policy/place';
 import { placesProjection } from '@heynixie/policy/place';
 import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
 import { buildTaskRunnerRegistry, conversationRunner, sandboxRunner } from '@heynixie/tasks/runner';
@@ -57,6 +58,7 @@ import type {
   ViewNotebookStore,
 } from '../types';
 import { defaultAPISettings } from '../utils/default-api-settings';
+import { buildTestPlaceContext } from './build-test-place-context';
 import { registerTestRecordForgets } from './register-test-record-forgets';
 
 type APIContext = Parameters<typeof createAPIApp>[0];
@@ -103,6 +105,10 @@ interface TestAPI {
   // how many times a request has asked for the hold on the desktop, which says that it reached its
   // handler
   readonly readTakeoverCount: () => number;
+
+  // puts the snapshot in force in the transaction of each write of the places directory, as the
+  // server does; the default leaves the snapshot alone
+  readonly setPlaceSeed: (seed: PlaceContext['runInForce']) => void;
 
   // whether the assistant's browser act runs, which the places page refuses changes during
   readonly setActing: (isActing: boolean) => void;
@@ -307,6 +313,7 @@ export async function startTestAPI(
     url: served.url,
     setMemory: served.setMemory,
     setPrompts: served.setPrompts,
+    setPlaceSeed: served.setPlaceSeed,
     setNotebook: (store) => {
       notebook.store = store;
     },
@@ -443,10 +450,14 @@ function readTestDefinitions() {
   return { snapshotHash: 'sha256:test' };
 }
 
-function startTestApp(
-  context: APIContext,
-): Pick<TestAPI, 'url' | 'setMemory' | 'setPrompts'> & { readonly stop: () => Promise<void> } {
+function startTestApp(context: APIContext): Pick<
+  TestAPI,
+  'url' | 'setMemory' | 'setPrompts' | 'setPlaceSeed'
+> & {
+  readonly stop: () => Promise<void>;
+} {
   const memory: { store: ViewMemoryStore | null } = { store: null };
+  const placeSeed: { run: PlaceContext['runInForce'] } = { run: () => Promise.resolve() };
 
   const prompts: { found: FoundPrompts } = {
     found: { readInForce: () => null, checkProposal: checkPromptProposal, wakeExports: () => {} },
@@ -466,11 +477,8 @@ function startTestApp(
         },
       }),
       runInForceSeed: () => Promise.resolve(),
-      readPlaces: () => ({
-        log: context.log,
-        definitions: context.definitions,
-        runInForce: () => Promise.resolve(),
-      }),
+      readPlaces: () =>
+        buildTestPlaceContext(context.log, context.definitions, (tx) => placeSeed.run(tx)),
     },
     () => null,
   );
@@ -517,6 +525,9 @@ function startTestApp(
     },
     setPrompts: (found) => {
       prompts.found = found;
+    },
+    setPlaceSeed: (seed) => {
+      placeSeed.run = seed;
     },
   };
 }

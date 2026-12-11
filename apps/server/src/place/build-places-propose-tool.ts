@@ -1,5 +1,12 @@
+import { readPlaceRuleLists } from '@heynixie/definitions';
 import type { PlaceContext } from '@heynixie/policy/place';
-import { formatPlaceKey, parseProposedPlaces, rankTrust, readPlaces } from '@heynixie/policy/place';
+import {
+  formatPlaceKey,
+  parseProposedPlaces,
+  pickPlaceLevel,
+  rankLevel,
+  readPlaces,
+} from '@heynixie/policy/place';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
@@ -83,7 +90,10 @@ export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDef
         return { status: 'error', message: parsed.message };
       }
 
-      const stored = await readPlaces(readContext().log);
+      const context = readContext();
+
+      const stored = await readPlaces(context.log);
+      const lists = await readPlaceRuleLists(context.log.writer.db);
 
       const held = stored.filter((place) => !place.isRemoved);
 
@@ -97,8 +107,12 @@ export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDef
               (place) => place.key.kind === line.key.kind && formatPlaceKey(place.key) === text,
             );
 
-            return entry !== undefined && rankTrust(entry.trust) >= rankTrust(line.trust)
-              ? { place: text, status: 'trusted', place_id: entry.shortID, trust: entry.trust }
+            const level = entry === undefined ? 'none' : pickPlaceLevel(entry, lists);
+
+            return entry !== undefined &&
+              level !== 'blocked' &&
+              rankLevel(level) >= rankLevel(line.trust)
+              ? { place: text, status: 'trusted', place_id: entry.shortID, trust: level }
               : { place: text, status: 'not_trusted' };
           }),
         },

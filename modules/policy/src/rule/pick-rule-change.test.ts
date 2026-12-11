@@ -61,6 +61,72 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
     'widening',
   ],
   [
+    'a keyword added to the destinations of an allow',
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known'] },
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known', '@self'] },
+    'widening',
+  ],
+  [
+    'a keyword dropped from the destinations of an allow',
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known', '@self'] },
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known'] },
+    'narrowing',
+  ],
+  [
+    'a pattern in place of a keyword on an allow',
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known'] },
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['sam@example.org'] },
+    'widening',
+  ],
+  [
+    'a keyword in place of a pattern on an allow',
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['sam@example.org'] },
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known'] },
+    'widening',
+  ],
+  [
+    'destinations written onto an allow that named none',
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'] },
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known'] },
+    'narrowing',
+  ],
+  [
+    'a bare wildcard in place of the keywords on an allow',
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['@known', '@self'] },
+    { id: 'allow-sends', outcome: 'allow', effects: ['send'], destinations: ['*'] },
+    'widening',
+  ],
+  [
+    'a keyword added to the destinations of an ask',
+    { id: 'ask-sends', outcome: 'ask', effects: ['send'], destinations: ['@known'] },
+    { id: 'ask-sends', outcome: 'ask', effects: ['send'], destinations: ['@known', '@self'] },
+    'narrowing',
+  ],
+  [
+    'a keyword dropped from the destinations of a deny',
+    { id: 'deny-sends', outcome: 'deny', effects: ['send'], destinations: ['@known', '@self'] },
+    { id: 'deny-sends', outcome: 'deny', effects: ['send'], destinations: ['@known'] },
+    'widening',
+  ],
+  [
+    'a place dropped from the destinations of place-act',
+    { id: 'place-act', outcome: 'allow', destinations: ['@self', 'library.example.org'] },
+    { id: 'place-act', outcome: 'allow', destinations: ['@self'] },
+    'narrowing',
+  ],
+  [
+    'a place added to the destinations of place-act',
+    { id: 'place-act', outcome: 'allow', destinations: ['@self'] },
+    { id: 'place-act', outcome: 'allow', destinations: ['@self', 'library.example.org'] },
+    'widening',
+  ],
+  [
+    'a place added to the destinations of place-blocked',
+    { id: 'place-blocked', outcome: 'deny', destinations: ['evil.example'] },
+    { id: 'place-blocked', outcome: 'deny', destinations: ['evil.example', 'worse.example'] },
+    'narrowing',
+  ],
+  [
     'a narrower pattern on an allow',
     {
       id: 'allow-team-mail',
@@ -77,7 +143,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
     'narrowing',
   ],
   [
-    'an exact address in place of a pattern on an allow, which grants the address permission',
+    'an exact address in place of a pattern on an allow',
     {
       id: 'allow-team-mail',
       outcome: 'allow',
@@ -90,7 +156,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       tools: ['mail.send'],
       destinations: ['pat@example.com'],
     },
-    'widening',
+    'narrowing',
   ],
   [
     'an exact address dropped from an allow',

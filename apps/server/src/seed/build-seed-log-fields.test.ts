@@ -74,7 +74,7 @@ test('it logs the revision, the content hash and the snapshot hash a seed put in
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy,
+    policy: { ...policy, legacyRules: [] },
   });
 
   const fields = await ctx.runSeed(policy);

@@ -93,7 +93,7 @@ test.each([
       context: 'task',
       sources: ['task'],
       args: row.args,
-      destinations: row.destinations.map((value) => ({ value, replyTarget: false })),
+      destinations: row.destinations.map((value) => ({ value })),
     }),
   );
 

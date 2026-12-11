@@ -130,7 +130,7 @@ export interface SpawnedNixie extends BootFiles {
 
   readonly readWriterEpoch: () => Promise<number | null>;
 
-  // Marks a destination as a known contact, which lets a send to it pass the destination limits.
+  // Marks a destination as known, so a rule that names `@known` covers it.
   readonly markKnownPlace: (destination: string) => Promise<void>;
 
   readonly waitForQueueCheck: () => Promise<void>;

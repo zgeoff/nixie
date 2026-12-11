@@ -4,7 +4,7 @@ import type { DestinationResolution, RegisteredTool, ToolRun } from '../types';
 
 // The host resolves each destination before the decision point sees the call. A tool's own
 // resolver wins. Otherwise each argument the declaration names holds one destination or a list,
-// and the model's text is never a reply target.
+// and the model's text names nothing else.
 export function resolveCallDestinations(
   registered: RegisteredTool,
   input: JSONObject,
@@ -28,7 +28,7 @@ export function resolveCallDestinations(
       };
     }
 
-    found.push(...values.map((value) => ({ value: value.normalize('NFC'), replyTarget: false })));
+    found.push(...values.map((value) => ({ value: value.normalize('NFC') })));
   }
 
   return { status: 'ok', destinations: found };

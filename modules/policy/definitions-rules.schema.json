@@ -181,7 +181,7 @@
         }
       },
       "destinations": {
-        "description": "The destinations the rule matches, such as sam@example.org or *.example.org. A pattern never gives a mail address permission, so name each address. Leave it out to match any destination.",
+        "description": "The destinations the rule matches, such as sam@example.org, *@example.org or *.example.org, or a keyword: @known for a place you know, @self for your own places, and @task for the destinations of the task definition that makes the call. An allow rule covers a call only when every destination it declares matches. Leave it out to match any destination.",
         "minItems": 1,
         "type": "array",
         "items": {
@@ -384,7 +384,7 @@
               }
             },
             "destinations": {
-              "description": "The destinations the rule matches, such as sam@example.org or *.example.org. A pattern never gives a mail address permission, so name each address. Leave it out to match any destination.",
+              "description": "The destinations the rule matches, such as sam@example.org, *@example.org or *.example.org, or a keyword: @known for a place you know, @self for your own places, and @task for the destinations of the task definition that makes the call. An allow rule covers a call only when every destination it declares matches. Leave it out to match any destination.",
               "minItems": 1,
               "type": "array",
               "items": {

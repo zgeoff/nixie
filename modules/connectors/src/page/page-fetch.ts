@@ -11,7 +11,7 @@ export interface PageFetch {
   readonly log: Pick<Log, 'writer'>;
   readonly readPage: FetchSandbox['readPage'];
 
-  // the short ID of the place you blocked that covers a URL, or null; absent when no place is blocked
+  // the ID of the deny rule that covers a URL, or null; absent when no rule blocks a site
   readonly findBlockedPlace?: (url: string) => Promise<string | null>;
 
   // the scrub of a stored secret, which cuts a page whole before it is split into parts; absent

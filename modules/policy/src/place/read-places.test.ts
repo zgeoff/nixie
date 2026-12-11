@@ -48,7 +48,7 @@ test('it keeps the key and the name of a site place in the projection', async ()
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-    trust: 'read',
+    mark: 'known',
     name: 'The library',
     addedBy: 'you',
   });
@@ -62,12 +62,12 @@ test('it keeps the key and the name of a site place in the projection', async ()
       placeID: added.placeID,
       shortID: added.shortID,
       key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-      trust: 'read',
+      mark: 'known',
+      storedLevel: 'known',
       name: 'The library',
       addedBy: 'you',
       isRemoved: false,
       addedSequence: expect.toBeNumber(),
-      lastUsedAt: null,
     },
   ]);
 });
@@ -77,7 +77,7 @@ test('it keeps the key and the name of an address place in the erasable fields o
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'act',
+    mark: 'known',
     name: 'Sam',
     addedBy: 'you',
   });
@@ -95,7 +95,7 @@ test('it keeps the key and the name of an address place in the erasable fields o
       placeID: added.placeID,
       shortID: added.shortID,
       kind: 'address',
-      trust: 'act',
+      mark: 'known',
       addedBy: 'you',
     },
     listed: [[{ kind: 'address', address: 'sam@example.org' }, 'Sam']],
@@ -107,11 +107,11 @@ test('it refuses a second entry for a key that an entry already holds', async ()
 
   const key = { kind: 'site', domain: 'library.example.org', subdomains: false } as const;
 
-  await writePlaceAdded(ctx.context, { key, trust: 'read', name: null, addedBy: 'you' });
+  await writePlaceAdded(ctx.context, { key, mark: 'known', name: null, addedBy: 'you' });
 
   const second = await writePlaceAdded(ctx.context, {
     key,
-    trust: 'blocked',
+    mark: null,
     name: null,
     addedBy: 'you',
   });
@@ -126,7 +126,7 @@ test('it refuses a key that a known contact already holds', async () => {
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'act',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -141,7 +141,7 @@ test('it allows a second entry for a key whose first entry was removed', async (
 
   const first = await writePlaceAdded(ctx.context, {
     key,
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -152,7 +152,7 @@ test('it allows a second entry for a key whose first entry was removed', async (
 
   const second = await writePlaceAdded(ctx.context, {
     key,
-    trust: 'blocked',
+    mark: null,
     name: null,
     addedBy: 'you',
   });
@@ -164,7 +164,7 @@ test.each([
   [
     'subdomains on a whole public suffix',
     { kind: 'site', domain: 'github.io', subdomains: true },
-    'read',
+    'known',
     'public_suffix',
   ],
   [
@@ -174,9 +174,9 @@ test.each([
     'public_suffix',
   ],
   [
-    'a mail domain at act',
+    'a mail domain at self',
     { kind: 'mail_domain', domain: 'example.org', subdomains: false },
-    'act',
+    'self',
     'trust_not_allowed',
   ],
   [
@@ -186,9 +186,9 @@ test.each([
     'trust_not_allowed',
   ],
   ['a raw key', { kind: 'raw', value: 'owner/skills' }, 'known', 'raw_key'],
-] as const)('it refuses %s', async (_title, key, trust, fault) => {
+] as const)('it refuses %s', async (_title, key, mark, fault) => {
   const ctx = await setupTest();
-  const added = await writePlaceAdded(ctx.context, { key, trust, name: null, addedBy: 'you' });
+  const added = await writePlaceAdded(ctx.context, { key, mark, name: null, addedBy: 'you' });
 
   expect(added).toStrictEqual({ status: 'refused', fault });
 });
@@ -198,7 +198,7 @@ test('it allows an exact key on a public suffix', async () => {
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'github.io', subdomains: false },
-    trust: 'blocked',
+    mark: null,
     name: null,
     addedBy: 'you',
   });
@@ -206,12 +206,12 @@ test('it allows an exact key on a public suffix', async () => {
   expect(added.status).toBe('added');
 });
 
-test('it changes the level and the name of an address place', async () => {
+test('it changes the mark and the name of an address place', async () => {
   const ctx = await setupTest();
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'known',
+    mark: 'known',
     name: 'Sam',
     addedBy: 'you',
   });
@@ -220,7 +220,7 @@ test('it changes the level and the name of an address place', async () => {
 
   const changed = await writePlaceChanged(ctx.context, {
     placeID: added.placeID,
-    trust: 'act',
+    mark: 'known',
     name: 'Samira',
   });
 
@@ -228,35 +228,38 @@ test('it changes the level and the name of an address place', async () => {
 
   expect({
     changed,
-    listed: listedNow.map((place) => [place.trust, place.name]),
-  }).toStrictEqual({ changed: { status: 'changed', trust: 'act' }, listed: [['act', 'Samira']] });
+    listed: listedNow.map((place) => [place.mark, place.name]),
+  }).toStrictEqual({
+    changed: { status: 'changed', mark: 'known' },
+    listed: [['known', 'Samira']],
+  });
 });
 
-test('it keeps the name of an address place when a change names only a level', async () => {
+test('it keeps the name of an address place when a change names only a mark', async () => {
   const ctx = await setupTest();
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'known',
+    mark: 'known',
     name: 'Sam',
     addedBy: 'you',
   });
 
   invariant(added.status === 'added');
 
-  await writePlaceChanged(ctx.context, { placeID: added.placeID, trust: 'blocked' });
+  await writePlaceChanged(ctx.context, { placeID: added.placeID, mark: null });
 
   const listedAfter = await readPlaces(ctx.log);
 
-  expect(listedAfter.map((place) => [place.trust, place.name])).toStrictEqual([['blocked', 'Sam']]);
+  expect(listedAfter.map((place) => [place.mark, place.name])).toStrictEqual([[null, 'Sam']]);
 });
 
-test('it refuses to raise a mail domain to act and reports no change for an unknown ID', async () => {
+test('it refuses to mark a mail domain self and reports no change for an unknown ID', async () => {
   const ctx = await setupTest();
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'mail_domain', domain: 'example.org', subdomains: false },
-    trust: 'known',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -264,8 +267,8 @@ test('it refuses to raise a mail domain to act and reports no change for an unkn
   invariant(added.status === 'added');
 
   expect([
-    await writePlaceChanged(ctx.context, { placeID: added.placeID, trust: 'act' }),
-    await writePlaceChanged(ctx.context, { placeID: crypto.randomUUID(), trust: 'read' }),
+    await writePlaceChanged(ctx.context, { placeID: added.placeID, mark: 'self' }),
+    await writePlaceChanged(ctx.context, { placeID: crypto.randomUUID(), mark: 'self' }),
   ]).toStrictEqual([{ status: 'refused', fault: 'trust_not_allowed' }, { status: 'not_found' }]);
 });
 
@@ -274,7 +277,7 @@ test('it keeps a removed place for a replay, and leaves it out of the current li
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'library.example.org', subdomains: false },
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -298,7 +301,7 @@ test('it keeps the ID of a removed address place in the erasable fields, and lea
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'act',
+    mark: 'known',
     name: 'Sam',
     addedBy: 'you',
   });
@@ -331,7 +334,7 @@ test('it leaves a removed site place removed after a rebuild', async () => {
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'tickets.example.com', subdomains: false },
-    trust: 'act',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -351,7 +354,7 @@ test('it covers nothing once the key of an address place is gone', async () => {
 
   await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'blocked',
+    mark: null,
     name: 'Sam',
     addedBy: 'you',
   });
@@ -382,12 +385,12 @@ test('it folds a known contact into a place at known with the short ID its conta
       placeID: marked,
       shortID: buildShortIDFromUUID(marked),
       key: { kind: 'address', address: 'sam@example.org' },
-      trust: 'known',
+      mark: 'known',
+      storedLevel: 'known',
       name: 'Sam',
       addedBy: 'you',
       isRemoved: false,
       addedSequence: expect.toBeNumber(),
-      lastUsedAt: null,
     },
   ]);
 });
@@ -411,7 +414,7 @@ test('it gives a contact a raw key when a place already holds its key', async ()
 
   await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'act',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -420,8 +423,8 @@ test('it gives a contact a raw key when a place already holds its key', async ()
 
   const listedPairs = await readPlaces(ctx.log);
 
-  expect(listedPairs.map((place) => [place.trust, place.key])).toStrictEqual([
-    ['act', { kind: 'address', address: 'sam@example.org' }],
+  expect(listedPairs.map((place) => [place.mark, place.key])).toStrictEqual([
+    ['known', { kind: 'address', address: 'sam@example.org' }],
     ['known', { kind: 'raw', value: 'sam@example.org' }],
   ]);
 });
@@ -474,19 +477,19 @@ test('it removes the place of a contact that is unmarked', async () => {
   expect(refs).toStrictEqual([]);
 });
 
-test('it lists each place of a snapshot with its level, sorted by ID', async () => {
+test('it lists each marked place of a snapshot with its mark, sorted by ID', async () => {
   const ctx = await setupTest();
 
   const first = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'a.example.org', subdomains: false },
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
 
   const second = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'b.example.org', subdomains: false },
-    trust: 'blocked',
+    mark: null,
     name: null,
     addedBy: 'you',
   });
@@ -495,7 +498,7 @@ test('it lists each place of a snapshot with its level, sorted by ID', async () 
 
   const refs = await readPlaceRefs(ctx.log.writer.db);
 
-  expect(refs.map((ref) => ref.placeID)).toStrictEqual([first.placeID, second.placeID].toSorted());
+  expect(refs).toStrictEqual([{ placeID: first.placeID, mark: 'known' }]);
 });
 
 test('it publishes one snapshot for each add, change and removal that took effect', async () => {
@@ -503,14 +506,14 @@ test('it publishes one snapshot for each add, change and removal that took effec
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'a.example.org', subdomains: false },
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
 
   invariant(added.status === 'added');
 
-  await writePlaceChanged(ctx.context, { placeID: added.placeID, trust: 'blocked' });
+  await writePlaceChanged(ctx.context, { placeID: added.placeID, mark: null });
   await writePlaceRemoved(ctx.context, added.placeID);
 
   expect(ctx.published.count).toBe(3);
@@ -521,12 +524,12 @@ test('it publishes no snapshot for an add, a change and a removal that took no e
 
   await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'github.io', subdomains: true },
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
 
-  await writePlaceChanged(ctx.context, { placeID: 'no-such-place', trust: 'read' });
+  await writePlaceChanged(ctx.context, { placeID: 'no-such-place', mark: 'known' });
   await writePlaceRemoved(ctx.context, 'no-such-place');
 
   expect(ctx.published.count).toBe(0);
@@ -537,7 +540,7 @@ test('it leaves no place when the seed refuses an add', async () => {
 
   const add = writePlaceAdded(ctx.refusingContext, {
     key: { kind: 'site', domain: 'a.example.org', subdomains: false },
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -554,7 +557,7 @@ test('it keeps the level of a place when the seed refuses a change', async () =>
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'a.example.org', subdomains: false },
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -562,13 +565,13 @@ test('it keeps the level of a place when the seed refuses a change', async () =>
   invariant(added.status === 'added');
 
   const settled = await Promise.allSettled([
-    writePlaceChanged(ctx.refusingContext, { placeID: added.placeID, trust: 'blocked' }),
+    writePlaceChanged(ctx.refusingContext, { placeID: added.placeID, mark: null }),
   ]);
 
   const places = await readPlaces(ctx.log);
 
   expect(settled.map((outcome) => outcome.status)).toStrictEqual(['rejected']);
-  expect(places.map((place) => place.trust)).toStrictEqual(['read']);
+  expect(places.map((place) => place.mark)).toStrictEqual(['known']);
 });
 
 test('it keeps a place when the seed refuses its removal', async () => {
@@ -576,7 +579,7 @@ test('it keeps a place when the seed refuses its removal', async () => {
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'site', domain: 'a.example.org', subdomains: false },
-    trust: 'read',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });

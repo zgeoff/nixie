@@ -244,7 +244,6 @@ export function makeCallRecorder(
                 : {
                     destinations: destinations.map((destination) => ({
                       value: destination.value,
-                      replyTarget: destination.replyTarget,
                     })),
                   }),
             },

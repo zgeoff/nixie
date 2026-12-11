@@ -103,7 +103,7 @@ test('it seeds the persona and records the source ID, the revision and the conte
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy,
+    policy: { ...policy, legacyRules: [] },
   });
 
   expect(result).toMatchObject({
@@ -303,7 +303,7 @@ test('it returns the definitions it put in force', async () => {
     tasks: [],
     persona: '# Persona\n\nWarm, brief.\n',
     prompts: {},
-    policy,
+    policy: { ...policy, legacyRules: [] },
   });
 
   expect(result.inForce).toStrictEqual({
@@ -350,7 +350,7 @@ test('it keeps the snapshot under its hash with the revision as its label', asyn
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy,
+    policy: { ...policy, legacyRules: [] },
   });
 
   const snapshots = await sql`select snapshot_hash, persona_version, policy_hash, form, label
@@ -650,7 +650,7 @@ test('it puts an edited persona in force under a new snapshot hash', async () =>
     tasks: [],
     persona: '# Persona, edited\n',
     prompts: {},
-    policy,
+    policy: { ...policy, legacyRules: [] },
   });
 
   expect(result).toMatchObject({
@@ -688,7 +688,7 @@ test('it seeds again when a release changes a tool declaration over the same fil
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy: after,
+    policy: { ...after, legacyRules: [] },
   });
 
   expect(result).toMatchObject({
@@ -3396,8 +3396,8 @@ test('it adds the sites of places.yaml to the directory and the snapshot, and re
   const dropped = await readPlaceRefs(ctx.writer.db);
 
   expect({
-    seeded: seeded.map((place) => place.trust),
+    seeded: seeded.map((place) => place.mark),
     inSnapshot: inForce?.snapshotHash === undefined ? null : seeded.length,
     dropped: dropped.length,
-  }).toStrictEqual({ seeded: ['read'], inSnapshot: 1, dropped: 0 });
+  }).toStrictEqual({ seeded: ['known'], inSnapshot: 1, dropped: 0 });
 });

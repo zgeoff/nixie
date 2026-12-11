@@ -125,22 +125,21 @@ test('it refuses a trust answer that declines', async () => {
   });
 });
 
-test('it answers a trust to read on a routine row with no passkey', async () => {
-  const ctx = await setupTest();
-  const outcome = await ctx.answer({ trust: 'read', placeHash: ctx.placeHashes.read });
+test.each([
+  { trust: 'read', hash: 'read' },
+  { trust: 'act', hash: 'act' },
+] as const)(
+  'it asks for the passkey on a trust to $trust, though the row is routine',
+  async (row) => {
+    const ctx = await setupTest();
+    const outcome = await ctx.answer({ trust: row.trust, placeHash: ctx.placeHashes[row.hash] });
 
-  expect(outcome).toMatchObject({ status: 'answered', result: { state: 'approved' } });
-});
-
-test('it asks for the passkey on a trust to act, though the row is routine', async () => {
-  const ctx = await setupTest();
-  const outcome = await ctx.answer({ trust: 'act', placeHash: ctx.placeHashes.act });
-
-  expect(outcome).toStrictEqual({
-    status: 'passkey_refused',
-    refusal: { error: 'PASSKEY_REQUIRED' },
-  });
-});
+    expect(outcome).toStrictEqual({
+      status: 'passkey_refused',
+      refusal: { error: 'PASSKEY_REQUIRED' },
+    });
+  },
+);
 
 test('it answers an approval of an action row that carries a mail edit', async () => {
   const ctx = await setupTest();

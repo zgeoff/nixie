@@ -5,10 +5,9 @@ import { startTestLog } from '@heynixie/log/test-utils';
 import type { ProposalAnswerInput } from '@heynixie/proposals';
 import { buildMockSharedProposal } from '@heynixie/proposals/test-utils';
 import invariant from 'tiny-invariant';
+import type { PlaceContext, PlaceLevelResult, PlaceLevelWrite } from '../place/place-context';
 import { placesProjection } from '../place/places-projection';
-import { readPlaces } from '../place/read-places';
 import type { PlaceKey } from '../place/types';
-import { writePlaceAdded } from '../place/write-place-added';
 import type { AskCause } from '../types';
 import { buildActionHash } from './build-action-hash';
 import { buildActionProposalInput } from './build-action-proposal-input';
@@ -29,10 +28,23 @@ async function setupTest() {
   const queued: string[] = [];
   const writtenRules: unknown[] = [];
 
-  const placeContext = {
+  // the place rules and the directory are written by the definitions module, so the policy module
+  // sees only the request that an answer makes of it
+  const requests: PlaceLevelWrite[] = [];
+
+  const result: { current: PlaceLevelResult } = {
+    current: { status: 'added', placeID: 'place-1' },
+  };
+
+  const placeContext: PlaceContext = {
     log,
     definitions: () => ({ snapshotHash: 'snapshot-1' }),
     runInForce: () => Promise.resolve(),
+    writeLevel: (_tx, write) => {
+      requests.push(write);
+
+      return Promise.resolve(result.current);
+    },
   };
 
   const handler = makeActionProposalHandler({
@@ -61,7 +73,11 @@ async function setupTest() {
     log,
     placeContext,
     queued,
+    requests,
     writtenRules,
+    answerLevel: (next: PlaceLevelResult) => {
+      result.current = next;
+    },
     site: { kind: 'site', domain: 'tickets.example.com', subdomains: false } satisfies PlaceKey,
     proposal: {
       places: [
@@ -69,10 +85,8 @@ async function setupTest() {
         { place: '*.library.example.org', trust: 'read', why: 'Your library splits its catalog.' },
       ],
     },
-    addPlace: (key: PlaceKey, trust: 'blocked' | 'known' | 'read' | 'act') =>
-      writePlaceAdded(placeContext, { key, trust, name: null, addedBy: 'you' }),
     hold: async (call: HeldCall) => {
-      const destinations = call.destinations.map((value) => ({ value, replyTarget: false }));
+      const destinations = call.destinations.map((value) => ({ value }));
 
       const actionHash = buildActionHash({
         tool: call.tool,
@@ -87,7 +101,7 @@ async function setupTest() {
         tool: call.tool,
         actionHash,
         effects: call.effects ?? ['fetch'],
-        cause: call.cause ?? 'outside_steering',
+        cause: call.cause ?? 'no_rule',
         input: call.input,
         destinations,
       });
@@ -181,7 +195,7 @@ test('it offers the place for an ask that a rule made', async () => {
   expect(hashes.place).toStrictEqual({ read: expect.toBeString(), act: expect.toBeString() });
 });
 
-test('it adds the place at the level of the answer, queues the call and writes no rule', async () => {
+test('it asks for the place at the level of the answer, queues the call and writes no rule', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -192,25 +206,24 @@ test('it adds the place at the level of the answer, queues the call and writes n
 
   const hashes = await held.readHashes();
   const outcome = await held.approve({ trust: 'read', placeHash: hashes.place?.read });
-  const places = await readPlaces(ctx.log);
 
   expect({
     outcome: outcome.status === 'done' ? outcome.result : outcome,
     queued: ctx.queued,
     writtenRules: ctx.writtenRules,
-    listed: places.map((place) => [place.key, place.trust, place.addedBy]),
+    requests: ctx.requests,
   }).toStrictEqual({
     outcome: { proposalID: held.row.id, state: 'approved' },
     queued: ['web.fetch'],
     writtenRules: [],
-    listed: [[ctx.site, 'read', 'card']],
+    requests: [
+      { key: ctx.site, level: 'read', addedBy: 'card', isUnblocking: false, isLowering: false },
+    ],
   });
 });
 
-test('it raises an entry that the place already holds', async () => {
+test('it never lifts a block or lowers a level for the answer of a card', async () => {
   const ctx = await setupTest();
-
-  await ctx.addPlace(ctx.site, 'read');
 
   const held = await ctx.hold({
     tool: 'computer.screen_click',
@@ -221,9 +234,9 @@ test('it raises an entry that the place already holds', async () => {
 
   await held.approve({ trust: 'act' });
 
-  const places = await readPlaces(ctx.log);
-
-  expect(places.map((place) => place.trust)).toStrictEqual(['act']);
+  expect(ctx.requests.map((request) => [request.isUnblocking, request.isLowering])).toStrictEqual([
+    [false, false],
+  ]);
 });
 
 test('it refuses a trust answer for a place that is blocked now, and queues nothing', async () => {
@@ -235,7 +248,7 @@ test('it refuses a trust answer for a place that is blocked now, and queues noth
     destinations: ['tickets.example.com'],
   });
 
-  await ctx.addPlace(ctx.site, 'blocked');
+  ctx.answerLevel({ status: 'blocked' });
 
   const outcome = await held.approve({ trust: 'read' });
 
@@ -288,7 +301,7 @@ test('it lists each proposed place in words with its level and reason, with no p
   });
 });
 
-test('it adds every place of an approved proposal at its level', async () => {
+test('it asks for every place of an approved proposal at its level, and may lift a block', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -301,15 +314,19 @@ test('it adds every place of an approved proposal at its level', async () => {
 
   await held.approve({});
 
-  const places = await readPlaces(ctx.log);
-
-  expect(places.map((place) => [place.key, place.trust, place.addedBy])).toStrictEqual([
-    [ctx.site, 'act', 'proposal'],
-    [{ kind: 'site', domain: 'library.example.org', subdomains: true }, 'read', 'proposal'],
+  expect(ctx.requests).toStrictEqual([
+    { key: ctx.site, level: 'act', addedBy: 'proposal', isUnblocking: true, isLowering: false },
+    {
+      key: { kind: 'site', domain: 'library.example.org', subdomains: true },
+      level: 'read',
+      addedBy: 'proposal',
+      isUnblocking: true,
+      isLowering: false,
+    },
   ]);
 });
 
-test('it adds only the ticked places of an approved proposal', async () => {
+test('it asks for only the ticked places of an approved proposal', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -322,14 +339,12 @@ test('it adds only the ticked places of an approved proposal', async () => {
 
   await held.approve({ tickedPlaces: [1] });
 
-  const places = await readPlaces(ctx.log);
-
-  expect(places.map((place) => place.key)).toStrictEqual([
+  expect(ctx.requests.map((request) => request.key)).toStrictEqual([
     { kind: 'site', domain: 'library.example.org', subdomains: true },
   ]);
 });
 
-test('it leaves the directory as it is for a proposal that ticks nothing', async () => {
+test('it asks for no place for a proposal that ticks nothing', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -342,28 +357,5 @@ test('it leaves the directory as it is for a proposal that ticks nothing', async
 
   await held.approve({ tickedPlaces: [] });
 
-  const places = await readPlaces(ctx.log);
-
-  expect(places).toStrictEqual([]);
-});
-
-test('it lifts a block that an approved proposal names, and never lowers a place', async () => {
-  const ctx = await setupTest();
-
-  await ctx.addPlace(ctx.site, 'blocked');
-  await ctx.addPlace({ kind: 'site', domain: 'library.example.org', subdomains: true }, 'act');
-
-  const held = await ctx.hold({
-    tool: 'place.propose',
-    cause: 'always_ask',
-    input: ctx.proposal,
-    destinations: [],
-    effects: ['policy_widen'],
-  });
-
-  await held.approve({});
-
-  const places = await readPlaces(ctx.log);
-
-  expect(places.map((place) => place.trust)).toStrictEqual(['act', 'act']);
+  expect(ctx.requests).toStrictEqual([]);
 });

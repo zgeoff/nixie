@@ -1,7 +1,9 @@
 import type { BudgetDefinition } from '@heynixie/policy/budget';
 import type { PlaceFileEntry } from '@heynixie/policy/place';
-import { parsePlaceFile } from '@heynixie/policy/place';
-import type { EffectOverride } from '@heynixie/policy/rules';
+import { collectPlaceFileRules, formatPlaceKey, parsePlaceFile } from '@heynixie/policy/place';
+import type { EffectOverride, RuleFileEntry } from '@heynixie/policy/rules';
+import { toRuleForm } from '@heynixie/policy/rules';
+import type { PlaceTrustWarning } from '../place-rules/place-trust-warning';
 import { parseRuleDefinitions } from '../rule/parse-rule-definitions';
 import { definitionSections } from '../section/definition-sections';
 import type { DefinitionSection } from '../section/definition-sections';
@@ -64,6 +66,7 @@ export function parseDefinitions(
 
   const placesText = formatVersion >= definitionsFormats.places ? texts.get(placesPath) : undefined;
   const places = parsePlaces(placesText);
+  const placeRules = collectPlaceRules(places, rules.rules);
   const readSections = sections.filter((section) => formatVersion >= section.minFormat);
 
   const parsedSections = readSections.map((section) => ({
@@ -139,7 +142,8 @@ export function parseDefinitions(
     skills,
     conversationSkills,
     prompts: overrides.prompts,
-    rules: rules.rules,
+    rules: [...rules.rules, ...placeRules.entries],
+    placeTrusts: placeRules.trusts,
     budgets: budgets.budgets.map((entry) => toDefinitionBudget(entry.budget)),
     ruleWarnings: rules.warnings,
     budgetWarnings: budgets.warnings,
@@ -315,6 +319,30 @@ function parsePlaces(text: string | undefined): readonly PlaceFileEntry[] {
   }
 
   return parsed.places;
+}
+
+interface PlaceFileRules {
+  readonly entries: readonly RuleFileEntry[];
+  readonly trusts: readonly PlaceTrustWarning[];
+}
+
+// A trust of places.yaml other than known is a place rule. A rules file that holds the rule's ID
+// wins, and the entry's trust is then left out.
+function collectPlaceRules(
+  places: readonly PlaceFileEntry[],
+  repoRules: readonly RuleFileEntry[],
+): PlaceFileRules {
+  const held = new Set(repoRules.map((entry) => entry.rule.id));
+
+  const entries = [...collectPlaceFileRules(places)].flatMap(([id, body]) =>
+    held.has(id) ? [] : [{ path: placesPath, rule: toRuleForm({ id, ...body }) }],
+  );
+
+  const trusts = places.flatMap((entry) =>
+    entry.trust === 'known' ? [] : [{ place: formatPlaceKey(entry.key), trust: entry.trust }],
+  );
+
+  return { entries, trusts };
 }
 
 interface SectionProblemInput {

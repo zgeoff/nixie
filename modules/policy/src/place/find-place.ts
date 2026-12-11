@@ -1,23 +1,20 @@
 import { isPlaceCovered } from './is-place-covered';
 import type { DestinationText, PlaceEntry, PlaceKey } from './types';
-import { trustLevels } from './types';
 
-// The entry the decision point reads for a destination, or null for a place with no entry. A blocked
-// entry wins. Otherwise the most specific entry wins: an exact or raw key, then the longer domain,
-// then the higher level, so a contact you marked at your own address leaves it yours.
+// The most specific entry that covers a destination, or null for a place with no entry: an exact or
+// raw key, then the longer domain, then a self mark over a known one, so a contact you marked at
+// your own address leaves it yours.
 export function findPlace(
   entries: readonly PlaceEntry[],
   destination: DestinationText,
 ): PlaceEntry | null {
   const covering = entries.filter((entry) => isPlaceCovered(entry.key, destination));
-  const blocked = covering.filter((entry) => entry.trust === 'blocked');
-  const candidates = blocked.length > 0 ? blocked : covering;
 
   return (
-    candidates.toSorted(
+    covering.toSorted(
       (left, right) =>
         rankKey(right.key) - rankKey(left.key) ||
-        trustLevels.indexOf(right.trust) - trustLevels.indexOf(left.trust) ||
+        rankMark(right.mark) - rankMark(left.mark) ||
         compareIDs(left, right),
     )[0] ?? null
   );
@@ -31,6 +28,12 @@ function rankKey(key: PlaceKey): number {
   }
 
   return exactRank * 2;
+}
+
+const markRanks: Readonly<Record<'known' | 'self', number>> = { known: 1, self: 2 };
+
+function rankMark(mark: PlaceEntry['mark']): number {
+  return mark === null ? 0 : markRanks[mark];
 }
 
 function compareIDs(left: PlaceEntry, right: PlaceEntry): number {

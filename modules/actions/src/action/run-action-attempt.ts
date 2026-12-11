@@ -216,22 +216,15 @@ async function runAttempt(
   const startedAt = context.clock.now();
 
   const response = await start.admission
-    .run(async () => {
-      const actsFailure = await writeActs(step.writeActs);
-
-      if (actsFailure !== null) {
-        return actsFailure;
-      }
-
-      return runConnector(context, attempt, {
+    .run(() =>
+      runConnector(context, attempt, {
         connector,
         queued,
         destinations: step.destinations,
-        replyTargets: step.replyTargets,
         startedAt,
         options,
-      });
-    })
+      }),
+    )
     .finally(start.admission.release);
 
   await writeAttemptResult(context, attempt, {
@@ -273,28 +266,10 @@ function writeFailure(
   });
 }
 
-// The provider has not run when the acts fail to write, so the attempt ends as a refusal that a
-// later attempt can clear.
-async function writeActs(
-  write: (() => Promise<void>) | undefined,
-): Promise<ProviderResponse | null> {
-  try {
-    await write?.();
-
-    return null;
-  } catch (error) {
-    return {
-      kind: 'refused_retryable',
-      reason: error instanceof Error ? error.message : String(error),
-    };
-  }
-}
-
 interface ConnectorCall {
   readonly connector: ActionConnector;
   readonly queued: QueuedCall;
   readonly destinations: readonly string[];
-  readonly replyTargets: readonly string[];
   readonly startedAt: number;
   readonly options: ActionAttemptOptions;
 }
@@ -317,7 +292,6 @@ async function runConnector(
       attempt: attempt.attempt,
       idempotencyKey: buildAttemptKey(attempt.action),
       destinations: call.destinations,
-      replyTargets: call.replyTargets,
       attemptStartedAt: call.startedAt,
       queuedAt: call.queued.queuedAtMs,
       actionHash: attempt.action.action_hash,

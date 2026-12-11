@@ -3,7 +3,6 @@ import type { JSONObject, Log } from '@heynixie/log/records';
 import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import type { GmailCard } from '../gmail/gmail-card';
 import { joinCardList, parseCardAttachment } from '../gmail/gmail-card';
-import { readDestinationPermissions } from '../gmail/read-destination-permissions';
 import type { GoogleToolkit } from '../gmail/types';
 import { buildCalendarFields } from './build-calendar-fields';
 import { calendarToolNames } from './calendar-tool-names';
@@ -38,10 +37,8 @@ export async function readCalendarBodyFields(
 
   const zone = messageZone ?? defaultZone;
 
-  const permissions = await readDestinationPermissions(log, request.callSequence);
-
   if (isCreate) {
-    return buildCalendarFields(request.tool, buildCreateCard(request.input), { zone, permissions });
+    return buildCalendarFields(request.tool, buildCreateCard(request.input), zone);
   }
 
   const attachments = await readRecordAttachments(log, [request.callSequence]);
@@ -50,9 +47,7 @@ export async function readCalendarBodyFields(
   const bytes = stored?.status === 'readable' ? stored.attachments[0] : undefined;
   const card = bytes === undefined ? null : parseCardAttachment(bytes);
 
-  return card === null
-    ? { status: 'unreadable' }
-    : buildCalendarFields(request.tool, card, { zone, permissions });
+  return card === null ? { status: 'unreadable' } : buildCalendarFields(request.tool, card, zone);
 }
 
 function buildCreateCard(input: JSONObject): GmailCard {

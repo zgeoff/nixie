@@ -83,40 +83,19 @@ test('#isPlaceCovered matches a phone number and a handle exactly', () => {
   ]).toStrictEqual([true, true, false]);
 });
 
-test('#findPlace lets a blocked entry beat a more specific one', () => {
-  const entries: PlaceEntry[] = [
-    {
-      placeID: '1',
-      shortID: 's1',
-      key: { kind: 'site', domain: 'example.org', subdomains: true },
-      trust: 'blocked',
-    },
-    {
-      placeID: '2',
-      shortID: 's2',
-      key: { kind: 'site', domain: 'api.example.org', subdomains: false },
-      trust: 'act',
-    },
-  ];
-
-  expect(
-    findPlace(entries, { parsed: parsePlace('api.example.org'), raw: 'api.example.org' })?.placeID,
-  ).toBe('1');
-});
-
-test('#findPlace picks the higher level of 2 entries with equally specific keys', () => {
+test('#findPlace picks the self mark over the known one of 2 entries with equally specific keys', () => {
   const entries: PlaceEntry[] = [
     {
       placeID: '1',
       shortID: 's1',
       key: { kind: 'address', address: 'sam@example.org' },
-      trust: 'known',
+      mark: 'known',
     },
     {
       placeID: '2',
       shortID: 's2',
       key: { kind: 'address', address: 'sam@example.org' },
-      trust: 'self',
+      mark: 'self',
     },
   ];
 
@@ -131,19 +110,19 @@ test('#findPlace picks the longer domain, and an exact key over a wildcard', () 
       placeID: '1',
       shortID: 's1',
       key: { kind: 'site', domain: 'example.org', subdomains: true },
-      trust: 'read',
+      mark: 'known',
     },
     {
       placeID: '2',
       shortID: 's2',
       key: { kind: 'site', domain: 'docs.example.org', subdomains: true },
-      trust: 'act',
+      mark: 'known',
     },
     {
       placeID: '3',
       shortID: 's3',
       key: { kind: 'site', domain: 'example.org', subdomains: false },
-      trust: 'known',
+      mark: 'known',
     },
   ];
 

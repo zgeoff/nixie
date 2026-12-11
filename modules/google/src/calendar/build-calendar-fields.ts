@@ -1,34 +1,26 @@
-import type { StoredDestinationPermission } from '@heynixie/log/records';
 import type { BodyFields } from '@heynixie/policy/action';
 import { match } from 'ts-pattern';
-import { annotateRecipients } from '../gmail/annotate-recipients';
 import type { GmailCard } from '../gmail/gmail-card';
 import { calendarToolNames } from './calendar-tool-names';
 import { formatEventTime } from './format-event-time';
 
-interface CardView {
-  readonly zone: string;
-  readonly permissions: ReadonlyMap<string, StoredDestinationPermission | null>;
-}
-
 // The card of a Calendar call, from the facts that `prepare` read, or from a create's own input:
-// its sentence, approve button and fields. Each guest stands beside the permission the decision
-// gave it, and a change shows each changed field before and after.
-export function buildCalendarFields(tool: string, card: GmailCard, view: CardView): BodyFields {
+// its sentence, approve button and fields. A change shows each changed field before and after.
+export function buildCalendarFields(tool: string, card: GmailCard, zone: string): BodyFields {
   const title = card['title'] ?? '';
-  const start = formatEventTime(card['start'] ?? '', view.zone);
+  const start = formatEventTime(card['start'] ?? '', zone);
   const everyone = [card['guests'] ?? '', card['addGuests'] ?? ''].filter(Boolean).join(', ');
 
   const fields = Object.fromEntries(
     [
       ['title', title],
       ['start', start],
-      ['end', formatEventTime(card['end'] ?? '', view.zone)],
+      ['end', formatEventTime(card['end'] ?? '', zone)],
       ['calendar', card['calendar']],
       ['location', card['location']],
-      ['guests', annotateRecipients(everyone, view.permissions)],
+      ['guests', everyone],
       ['organizer', card['organizer']],
-      ...collectChangeFields(card, view.zone),
+      ...collectChangeFields(card, zone),
     ].filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ''),
   );
 

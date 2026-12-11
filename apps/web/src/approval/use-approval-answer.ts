@@ -96,7 +96,7 @@ export function useApprovalAnswer(options: ApprovalAnswerOptions): ApprovalAnswe
           return { status: 'answered', result };
         }
 
-        if (!options.passkeyChoices.includes(input.choice) && input.trust !== 'act') {
+        if (!options.passkeyChoices.includes(input.choice) && input.trust === undefined) {
           return { status: 'answered', result: await answer(undefined) };
         }
 

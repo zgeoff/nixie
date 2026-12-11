@@ -23,7 +23,6 @@ async function setupTest() {
       snapshotHash: 'sha256:test',
       idempotencyKey: 'key-1',
       destinations,
-      replyTargets: destinations,
       attemptStartedAt: ctx.clock.now(),
       actionHash: 'hash-1',
       deadlineAt: null,
@@ -63,17 +62,14 @@ test('it keeps the comment and the extra guests of every other attendee when it 
   });
 });
 
-test('it takes the organizer as the destination and the reply target', async () => {
+test('it takes the organizer as the destination', async () => {
   const ctx = await setupTest();
 
   const seeded = ctx.createEvent();
 
   const prepared = await ctx.prepare({ event: `k3x9m2p7qa.${seeded.id}`, response: 'accepted' });
 
-  expect(prepared).toMatchObject({
-    destinations: ['boss@example.org'],
-    replyTargets: ['boss@example.org'],
-  });
+  expect(prepared).toMatchObject({ destinations: ['boss@example.org'] });
 });
 
 test('it sets the response of the account and asks Google to email the organizer', async () => {

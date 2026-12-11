@@ -233,10 +233,7 @@ async function planReplyMail(
 
   const plan = planReply(read.message, context.account, parsed.data.replyAll === true);
 
-  if (
-    !isSameSet(plan.destinations, request.attempt.destinations) ||
-    !isSameSet(plan.replyTargets, request.attempt.replyTargets ?? plan.replyTargets)
-  ) {
+  if (!isSameSet(plan.destinations, request.attempt.destinations)) {
     return {
       kind: 'response',
       response: {

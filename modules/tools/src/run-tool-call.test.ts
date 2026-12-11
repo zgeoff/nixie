@@ -10,7 +10,6 @@ import {
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
-import { readPlaces, writePlaceAdded } from '@heynixie/policy/place';
 import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
 import {
   buildTestDecisionPoint,
@@ -1668,10 +1667,10 @@ test('it resolves the destinations a declaration names before the decision point
   const entries = await readRecords(ctx.log, { afterSequence: 0 });
 
   expect(entries[0]?.record).toMatchObject({
-    decision: { outcome: 'ask', stage: 5, cause: 'outside_steering', permissions: [null] },
+    decision: { outcome: 'ask', stage: 9, cause: 'no_rule' },
     erasable: {
       status: 'readable',
-      fields: { destinations: [{ value: 'sam@example.org', replyTarget: false }] },
+      fields: { destinations: [{ value: 'sam@example.org' }] },
     },
   });
 });
@@ -4306,12 +4305,12 @@ test('it asks a call whose prepare step adds the send effect, and records the pr
     decision: { outcome: 'ask' },
     erasable: {
       status: 'readable',
-      fields: { destinations: [{ value: 'openai', replyTarget: false }] },
+      fields: { destinations: [{ value: 'openai' }] },
     },
   });
 });
 
-test('it asks a call at a read place when its prepare step adds the send effect', async () => {
+test('it asks a call that a read rule covers when its prepare step adds the send effect', async () => {
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({
@@ -4324,11 +4323,16 @@ test('it asks a call at a read place when its prepare step adds the send effect'
   });
 
   const point = buildTestDecisionPoint({
-    places: [
+    rules: [
       {
-        id: 'place-library',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: false },
-        trust: 'read',
+        id: 'allow-library-reads',
+        revision: 1,
+        rule: {
+          id: 'allow-library-reads',
+          outcome: 'allow',
+          effects: ['fetch'],
+          destinations: ['library.example.org'],
+        },
       },
     ],
     declaration: {
@@ -4971,218 +4975,6 @@ test('it fences a result that holds no field, because its source map is empty', 
   });
 });
 
-test.each([
-  ['an act place allows a note', 'act', ['note'], 1],
-  ['a blocked place denies a note', 'blocked', ['note'], 0],
-] as const)(
-  'it writes %s as one acted record and a last use',
-  async (_title, trust, effects, count) => {
-    const ctx = await setupTest({
-      tools: [
-        buildMockJsonToolDefinition({
-          name: 'test.send',
-          input: { properties: { to: { type: 'string' } }, required: ['to'] },
-          declaration: { effects: [...effects], destinations: ['to'] },
-        }),
-      ],
-    });
-
-    const added = await writePlaceAdded(
-      {
-        log: ctx.log,
-        definitions: () => ({ snapshotHash: 'sha256:test' }),
-        runInForce: () => Promise.resolve(),
-      },
-      {
-        key: { kind: 'address', address: 'sam@example.org' },
-        trust,
-        name: null,
-        addedBy: 'you',
-      },
-    );
-
-    invariant(added.status === 'added');
-
-    const point = buildTestDecisionPoint({
-      places: [{ id: added.placeID, key: { kind: 'address', address: 'sam@example.org' }, trust }],
-      declaration: {
-        effects: [...effects],
-        destinations: ['to'],
-        amount: null,
-        content: [],
-        results: {},
-      },
-    });
-
-    await runToolCall(
-      { tool: 'test.send', input: { query: 'hi', to: 'sam@example.org' }, toolUseID: 'toolu_a1' },
-      {
-        runID: 'run-1',
-        thread: 'task-1',
-        logThread: 'task-1',
-        tools: ['test.send'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-      },
-      { ...ctx.options, decide: point.decide },
-    );
-
-    const entries = await readRecords(ctx.log, { afterSequence: 0 });
-
-    const acted = entries.filter((entry) => entry.record.kind === 'places.acted');
-
-    const places = await readPlaces(ctx.log);
-
-    expect({ acted: acted.length, isUsed: places[0]?.lastUsedAt !== null }).toStrictEqual({
-      acted: count,
-      isUsed: count === 1,
-    });
-  },
-);
-
-test("it writes no acted record and runs no tool for a keyed call whose step check refuses after the call's intent", async () => {
-  const runs = { count: 0 };
-  const checks = { count: 0 };
-
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'test.send',
-        input: { properties: { to: { type: 'string' } }, required: ['to'] },
-        declaration: { effects: ['note'], destinations: ['to'] },
-        run: () => {
-          runs.count += 1;
-
-          return Promise.resolve({ status: 'ok', result: { text: 'sent' } });
-        },
-      }),
-    ],
-    requireStepHeld: () => {
-      checks.count += 1;
-
-      return checks.count === 1
-        ? Promise.resolve()
-        : Promise.reject(new Error('a forget finished after the step began'));
-    },
-  });
-
-  const added = await writePlaceAdded(
-    {
-      log: ctx.log,
-      definitions: () => ({ snapshotHash: 'sha256:test' }),
-      runInForce: () => Promise.resolve(),
-    },
-    {
-      key: { kind: 'address', address: 'sam@example.org' },
-      trust: 'act',
-      name: null,
-      addedBy: 'you',
-    },
-  );
-
-  invariant(added.status === 'added');
-
-  const point = buildTestDecisionPoint({
-    places: [
-      { id: added.placeID, key: { kind: 'address', address: 'sam@example.org' }, trust: 'act' },
-    ],
-    declaration: {
-      effects: ['note'],
-      destinations: ['to'],
-      amount: null,
-      content: [],
-      results: {},
-    },
-  });
-
-  await Promise.allSettled([
-    runToolCall(
-      {
-        tool: 'test.send',
-        input: { query: 'hi', to: 'sam@example.org' },
-        toolUseID: null,
-        callKey: '14:0',
-      },
-      {
-        runID: 'run-1',
-        thread: 'task-1',
-        logThread: 'task-1',
-        tools: ['test.send'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-      },
-      { ...ctx.options, decide: point.decide },
-    ),
-  ]);
-
-  const entries = await readRecords(ctx.log, { afterSequence: 0 });
-
-  expect({
-    called: entries.filter((entry) => entry.record.kind === 'tool_called').length,
-    acted: entries.filter((entry) => entry.record.kind === 'places.acted').length,
-    runs: runs.count,
-  }).toStrictEqual({ called: 1, acted: 0, runs: 0 });
-});
-
-test('it sets the last use of a known place whose permission a call that then asks recorded', async () => {
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'notes_share',
-        input: { properties: { to: { type: 'string' } }, required: ['to'] },
-        declaration: { effects: ['note'], destinations: ['to'] },
-      }),
-    ],
-  });
-
-  const added = await writePlaceAdded(
-    {
-      log: ctx.log,
-      definitions: () => ({ snapshotHash: 'sha256:test' }),
-      runInForce: () => Promise.resolve(),
-    },
-    {
-      key: { kind: 'address', address: 'sam@example.org' },
-      trust: 'known',
-      name: null,
-      addedBy: 'you',
-    },
-  );
-
-  invariant(added.status === 'added');
-
-  const point = buildTestDecisionPoint({
-    places: [
-      { id: added.placeID, key: { kind: 'address', address: 'sam@example.org' }, trust: 'known' },
-    ],
-    declaration: {
-      effects: ['note'],
-      destinations: ['to'],
-      amount: null,
-      content: [],
-      results: {},
-    },
-  });
-
-  await runToolCall(
-    { tool: 'notes_share', input: { query: 'hi', to: 'sam@example.org' }, toolUseID: 'toolu_a1' },
-    {
-      runID: 'run-1',
-      thread: 'task-1',
-      logThread: 'task-1',
-      tools: ['notes_share'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    { ...ctx.options, decide: point.decide },
-  );
-
-  const [called] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_called'] });
-  const [place] = await readPlaces(ctx.log);
-
-  expect({
-    outcome: called?.record.decision?.outcome,
-    lastUsedAt: place?.lastUsedAt,
-  }).toStrictEqual({ outcome: 'ask', lastUsedAt: called?.record.recordedAt.getTime() });
-});
-
 test('it tries a failed call of a tool that reaches a provider again and returns the result of the attempt that works', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-03-02T09:14:00Z') });
 
@@ -5788,7 +5580,7 @@ test('it adds no cause to a memory write that an ask rule matched but the tool d
   expect(result.content).toStrictEqual([]);
 });
 
-test('it fences a destination that no place or rule covers inside the held call result', async () => {
+test('it fences a destination that no allow rule covers inside the held call result', async () => {
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({
@@ -5816,7 +5608,7 @@ test('it fences a destination that no place or rule covers inside the held call 
     {
       type: 'text',
       text: expect.stringMatching(
-        /Held because no place, task or allow rule covers the destination <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\.$/u,
+        /Held because no allow rule covers every destination of the call, <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\. The call's effects are schedule\.$/u,
       ),
     },
   ]);

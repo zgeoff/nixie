@@ -12,7 +12,6 @@ test('it sorts the widest level first and each level by key', () => {
     trust: 'known',
     name: null,
     addedBy: 'you',
-    lastUsedAt: null,
   };
 
   const sorted = sortPlaces([

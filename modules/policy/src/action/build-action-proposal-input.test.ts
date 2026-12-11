@@ -11,7 +11,7 @@ function setupTest() {
     effects: ['send' as const],
     cause: 'ask_rule' as const,
     input: { x: 10, y: 20, button: 'left' },
-    destinations: [{ value: 'site.test', replyTarget: false }],
+    destinations: [{ value: 'site.test' }],
   };
 
   return { facts };

@@ -1,7 +1,7 @@
 import type { PlaceRef } from './read-place-refs';
 import type { PlacesSeedPlan } from './types';
 
-// The entries of the directory after the plan, by ID and level.
+// The marked entries of the directory after the plan, by ID.
 export function applyPlacesSeedPlan(
   refs: readonly PlaceRef[],
   plan: PlacesSeedPlan,
@@ -10,6 +10,8 @@ export function applyPlacesSeedPlan(
 
   return [
     ...refs.filter((ref) => !removed.has(ref.placeID)),
-    ...plan.adds.map((add) => ({ placeID: add.placeID, trust: add.trust })),
+    ...plan.adds.flatMap((add) =>
+      add.mark === null ? [] : [{ placeID: add.placeID, mark: add.mark }],
+    ),
   ];
 }

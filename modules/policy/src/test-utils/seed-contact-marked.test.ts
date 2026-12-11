@@ -13,7 +13,7 @@ async function setupTest() {
   return { context: { log, definitions: () => ({ snapshotHash: 'snapshot-1' }) } };
 }
 
-test('it writes a marking record that the directory reads as a place at known', async () => {
+test('it writes a marking record that the directory reads as a place marked known', async () => {
   const ctx = await setupTest();
 
   const contactID = await seedContactMarked(ctx.context, {
@@ -30,7 +30,7 @@ test('it writes a marking record that the directory reads as a place at known', 
 
   expect({ count: records.length, places }).toMatchObject({
     count: 1,
-    places: [{ placeID: contactID, trust: 'known', name: 'Sam' }],
+    places: [{ placeID: contactID, mark: 'known', name: 'Sam' }],
   });
 });
 

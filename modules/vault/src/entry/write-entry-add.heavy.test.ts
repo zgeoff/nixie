@@ -105,7 +105,7 @@ test('it keeps the place of the first origin’s site on the entry', async () =>
     },
     {
       key: { kind: 'site', domain: 'forum.example.org', subdomains: false },
-      trust: 'known',
+      mark: 'known',
       name: null,
       addedBy: 'you',
     },

@@ -114,7 +114,6 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
           status: 'ok',
           destinations: collectRecipients(input['to']).map((value) => ({
             value: value.normalize('NFC'),
-            replyTarget: false,
           })),
         };
       }
@@ -125,10 +124,7 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
         return { status: 'error', message: z.prettifyError(parsed.error) };
       }
 
-      return resolveReplyDestination(context, {
-        message: parsed.data.message,
-        arrivedMails: toolContext.run.session?.policy?.arrivedMails ?? [],
-      });
+      return resolveReplyDestination(context, parsed.data.message);
     },
     run: () => Promise.resolve({ status: 'error', message: `${name} runs only queued` }),
   });
@@ -160,21 +156,12 @@ function collectRecipients(value: unknown): string[] {
     : [];
 }
 
-interface ReplyRequest {
-  readonly message: string;
-
-  // the mail whose arrival woke the turn that makes the call
-  readonly arrivedMails: readonly string[];
-}
-
-// The sender of the mail that a reply answers is its destination. It is a reply target only when
-// that mail's arrival woke this turn, because the sender's address is text the mail itself claims.
+// The sender of the mail that a reply answers is its destination, and a rule covers it like any
+// other: a reply to an address no rule covers asks.
 async function resolveReplyDestination(
   context: MailContext,
-  request: ReplyRequest,
+  message: string,
 ): Promise<DestinationResolution> {
-  const message = request.message;
-
   const unknown: DestinationResolution = {
     status: 'error',
     message: `UNKNOWN_MESSAGE: no mail has the ID ${message}`,
@@ -203,7 +190,5 @@ async function resolveReplyDestination(
     };
   }
 
-  const isReplyTarget = row.direction === 'in' && request.arrivedMails.includes(row.short_id);
-
-  return { status: 'ok', destinations: [{ value: address, replyTarget: isReplyTarget }] };
+  return { status: 'ok', destinations: [{ value: address }] };
 }

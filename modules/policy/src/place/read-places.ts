@@ -3,13 +3,15 @@ import { readRecords } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { PolicyTables } from '../policy/policy-tables';
 import { parsePlace } from './parse-place';
-import type { Place, PlaceKey } from './types';
-import { placeAddedByValues, trustLevels } from './types';
+import type { DirectoryMark, Place, PlaceKey, PlaceLevel } from './types';
+import { placeAddedByValues, placeLevels } from './types';
 
 export interface StoredPlace extends Place {
+  // The value of the stored column: a level that an older release gave the entry, and a mark after
+  // it, where blocked stands for an entry with no mark.
+  readonly storedLevel: PlaceLevel;
   readonly isRemoved: boolean;
   readonly addedSequence: number;
-  readonly lastUsedAt: number | null;
 }
 
 export interface ReadPlacesOptions {
@@ -24,7 +26,7 @@ export interface ReadPlacesOptions {
   readonly nameSequences?: ReadonlyMap<string, number | null>;
 }
 
-const trustSchema = z.enum(trustLevels);
+const levelSchema = z.enum(placeLevels);
 const addedBySchema = z.enum(placeAddedByValues);
 
 // Reads the directory. A place whose erasable key a forget removed has no key, so it covers
@@ -53,12 +55,12 @@ export async function readPlaces(
         placeID: row.place_id,
         shortID: row.short_id,
         key: resolved.key,
-        trust: trustSchema.parse(row.trust),
+        mark: toMark(levelSchema.parse(row.trust)),
+        storedLevel: levelSchema.parse(row.trust),
         name: resolved.name,
         addedBy: addedBySchema.parse(row.added_by),
         isRemoved: row.removed_sequence !== null,
         addedSequence: row.added_sequence,
-        lastUsedAt: row.last_used_at,
       },
     ];
   });
@@ -224,4 +226,14 @@ function resolveContact(
       : changedFieldsSchema.safeParse(erasable.get(row.name_sequence));
 
   return { key, name: changed?.success === true ? changed.data.name : details.data.name };
+}
+
+// The column holds a level or a mark. A level of known, read or act is a known mark, and blocked
+// stands for an entry that has no mark.
+export function toMark(level: PlaceLevel): DirectoryMark | null {
+  if (level === 'blocked') {
+    return null;
+  }
+
+  return level === 'self' ? 'self' : 'known';
 }

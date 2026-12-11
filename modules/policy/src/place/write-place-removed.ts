@@ -1,6 +1,6 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Log, WriteTransaction } from '@heynixie/log/records';
-import type { PlaceContext } from './place-context';
+import type { PlaceWriteContext } from './place-context';
 import { placesRemovedCodec } from './places-removed-codec';
 import { readPlaces } from './read-places';
 import { writeRemovedSequence } from './write-removed-sequence';
@@ -8,7 +8,7 @@ import { writeRemovedSequence } from './write-removed-sequence';
 // false when no entry of the directory has the ID. The entry keeps its row, so a replay of an older
 // call finds its key. The snapshot without the entry goes in force in the same transaction. The
 // fold cannot read the ID of a personal place's removal, so the row takes it here.
-export function writePlaceRemoved(context: PlaceContext, placeID: string): Promise<boolean> {
+export function writePlaceRemoved(context: PlaceWriteContext, placeID: string): Promise<boolean> {
   return withWriteTransaction(context.log.writer, (tx) =>
     writePlaceRemovedInTransaction(tx, context, placeID),
   );
@@ -17,7 +17,7 @@ export function writePlaceRemoved(context: PlaceContext, placeID: string): Promi
 // Removes an entry inside the caller's write transaction.
 export async function writePlaceRemovedInTransaction(
   tx: WriteTransaction,
-  context: PlaceContext,
+  context: PlaceWriteContext,
   placeID: string,
 ): Promise<boolean> {
   const inTransaction: Log = { ...context.log, writer: { ...context.log.writer, db: tx } };

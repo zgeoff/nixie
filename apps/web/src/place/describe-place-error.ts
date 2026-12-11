@@ -37,8 +37,6 @@ const keyFaults: Readonly<Record<string, string>> = {
 
 const notAllowed: Readonly<Record<string, string>> = {
   self_entry: 'This is one of your own addresses, and nothing here changes it.',
-  raises_destination:
-    'That would leave a place at a higher level than before, because another entry covers it.',
 };
 
 function readRefusal(data: unknown): string {

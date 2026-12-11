@@ -873,16 +873,16 @@ test('it refuses the stored page of a URL whose fetch ended at a site blocked si
   const refusing = await ctx.runFetch('https://start.example.org/go', {
     findBlockedPlace: (url) =>
       Promise.resolve(
-        new Map([['landing.example.net', 'k3p9m2x7qa']]).get(new URL(url).host) ?? null,
+        new Map([['landing.example.net', 'block-evil']]).get(new URL(url).host) ?? null,
       ),
   });
 
   expect(refusing).toStrictEqual({
     status: 'error',
-    message: 'the site is a place you blocked (k3p9m2x7qa), so it was not fetched',
+    message: 'the rule block-evil denies the site, so it was not fetched',
     failure: {
       code: 'fetch_refused',
-      detail: 'the site is a place you blocked (k3p9m2x7qa), so it was not fetched',
+      detail: 'the rule block-evil denies the site, so it was not fetched',
     },
   });
 });

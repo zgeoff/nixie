@@ -62,13 +62,6 @@ export const placesProjection: Projection = {
       return [unmarked.contactID];
     }
 
-    // tools declares the kind, and policy cannot import it
-    const kind: string = record.kind;
-
-    if (kind === 'tool_called') {
-      return foldUsed(tx, record);
-    }
-
     return [];
   },
 };
@@ -87,7 +80,7 @@ async function foldAdded(
       short_id: added.shortID,
       origin: 'added',
       kind: added.kind,
-      trust: added.trust,
+      trust: toStoredTrust(added) ?? 'known',
       added_by: added.addedBy,
       name: added.name ?? null,
       domain: added.domain ?? null,
@@ -102,6 +95,22 @@ async function foldAdded(
   return [added.placeID];
 }
 
+// The column holds an older release's level, and a mark after it: known, self, or blocked for an
+// entry with no mark. An entry at read or act reads as marked known, and the upgrade has written
+// its place rule. A record that holds a mark sets the mark.
+interface PlaceRecordFields {
+  readonly trust?: string | undefined;
+  readonly mark?: 'known' | 'self' | 'none' | undefined;
+}
+
+function toStoredTrust(fields: PlaceRecordFields): string | undefined {
+  if (fields.mark === undefined) {
+    return fields.trust;
+  }
+
+  return fields.mark === 'none' ? 'blocked' : fields.mark;
+}
+
 async function foldChanged(
   tx: Transaction<unknown>,
   record: EnvelopeRecord,
@@ -113,7 +122,7 @@ async function foldChanged(
     .updateTable('places')
     .set({
       name_sequence: record.sequence,
-      ...(changed.trust === undefined ? {} : { trust: changed.trust }),
+      ...(toStoredTrust(changed) === undefined ? {} : { trust: toStoredTrust(changed) }),
       ...(changed.name === undefined ? {} : { name: changed.name }),
     })
     .where('place_id', '=', changed.placeID)
@@ -150,36 +159,4 @@ async function foldContactMarked(
     .execute();
 
   return [marked.contactID];
-}
-
-// The time a call last used a place: each tool_called whose decision carries the place's
-// permission, whatever its outcome, so a call that a place let past stage 5 and that then asked
-// counts too.
-async function foldUsed(
-  tx: Transaction<unknown>,
-  record: EnvelopeRecord,
-): Promise<readonly string[]> {
-  const db = tx.$extendTables<PolicyTables>();
-
-  const placeIDs = [
-    ...new Set(
-      (record.decision?.permissions ?? []).flatMap((permission) =>
-        typeof permission === 'object' && permission !== null && permission.by === 'place'
-          ? [permission.placeID]
-          : [],
-      ),
-    ),
-  ];
-
-  if (placeIDs.length === 0) {
-    return [];
-  }
-
-  await db
-    .updateTable('places')
-    .set({ last_used_at: record.recordedAt.getTime() })
-    .where('place_id', 'in', placeIDs)
-    .execute();
-
-  return placeIDs;
 }

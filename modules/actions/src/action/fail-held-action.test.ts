@@ -43,7 +43,7 @@ async function setupTest() {
           effects: ['send'],
           cause: 'ask_rule',
           input: { to: 'team' },
-          destinations: [{ value: 'team', replyTarget: false }],
+          destinations: [{ value: 'team' }],
           reopen: { proposalID: queued.actionID, actionID: queued.actionID },
         },
       }),

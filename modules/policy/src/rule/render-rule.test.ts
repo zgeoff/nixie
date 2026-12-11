@@ -177,8 +177,14 @@ test('it renders every rule of the starter template as one sentence', async () =
     ],
     ['allow-reads', '**Allow** a call when every effect it has is `fetch` or `read`.'],
     ['allow-sandboxed-code', '**Allow** a call when every effect it has is `code_run`.'],
-    ['allow-sends-within-limits', '**Allow** a call when every effect it has is `send`.'],
-    ['allow-service-writes', '**Allow** a call when every effect it has is `write`.'],
+    [
+      'allow-sends-within-limits',
+      '**Allow** a call when every effect it has is `send` and every destination matches a place you know, one of your own or a destination of the task.',
+    ],
+    [
+      'allow-service-writes',
+      '**Allow** a call when every effect it has is `write` and every destination matches a place you know, one of your own or a destination of the task.',
+    ],
     ...['cat', 'df', 'du', 'grep', 'head', 'ls', 'pwd', 'stat', 'tail', 'wc', 'which'].map(
       (name) => [
         `allow-shell-${name}`,

@@ -26,7 +26,7 @@ async function setupTest() {
   };
 }
 
-test('it lists each place with its kind, key, level, name, who added it and when a call last used it', async () => {
+test('it lists each place with its kind, key, level, name and who added it', async () => {
   await setupTest();
 
   await store.places.create({
@@ -35,7 +35,6 @@ test('it lists each place with its kind, key, level, name, who added it and when
     trust: 'read',
     name: 'Library',
     addedBy: 'card',
-    lastUsedAt: new Date('2026-11-20T10:00:00Z'),
   });
 
   const rendered = renderRoute('/places');
@@ -56,7 +55,7 @@ test('it lists each place with its kind, key, level, name, who added it and when
     name: 'Library',
   });
 
-  expect(entry.textContent).toInclude('Added by an approval card · last used 2026-11-20');
+  expect(entry.textContent).toInclude('Added by an approval card');
 });
 
 test('it lists the widest level first', async () => {

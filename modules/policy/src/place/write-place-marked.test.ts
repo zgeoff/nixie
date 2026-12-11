@@ -40,16 +40,16 @@ test('it marks an address as a place at known, added by you', async () => {
   const places = await ctx.readPlaces();
 
   expect(places).toMatchObject([
-    { key: { kind: 'address', address: 'sam@example.org' }, trust: 'known', name: 'Sam' },
+    { key: { kind: 'address', address: 'sam@example.org' }, mark: 'known', name: 'Sam' },
   ]);
 });
 
-test('it answers with the entry a place holds already, whatever its level', async () => {
+test('it answers with the entry a place holds already, whatever its mark', async () => {
   const ctx = await setupTest();
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'blocked',
+    mark: null,
     name: null,
     addedBy: 'you',
   });
@@ -68,7 +68,7 @@ test('it answers with the entry a place holds already, whatever its level', asyn
 
   const places = await ctx.readPlaces();
 
-  expect(places).toMatchObject([{ trust: 'blocked' }]);
+  expect(places).toMatchObject([{ mark: null }]);
 });
 
 test('it answers with the entry of a contact marked before the directory', async () => {
@@ -113,6 +113,6 @@ test('it keeps a contact of an old log at known after a rebuild, and keeps an un
   const places = await ctx.readPlaces();
 
   expect(places).toMatchObject([
-    { key: { kind: 'address', address: 'sam@example.org' }, trust: 'known', name: 'Sam' },
+    { key: { kind: 'address', address: 'sam@example.org' }, mark: 'known', name: 'Sam' },
   ]);
 });

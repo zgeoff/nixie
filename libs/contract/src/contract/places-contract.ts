@@ -34,7 +34,7 @@ const changeErrors = {
     message: 'The place takes no such change',
     status: 403,
     data: z.object({
-      reason: z.enum(['self_entry', 'raises_destination', 'key_refused']),
+      reason: z.enum(['self_entry', 'key_refused']),
       fault: placeKeyFaultSchema.optional(),
     }),
   },

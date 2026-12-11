@@ -11,8 +11,8 @@ export function buildContactTool(readContext: () => PlaceContext): ToolDefinitio
     name: 'contact.mark_known',
     description:
       'Asks {{ owner.name }} to mark an address, a number, a handle or a site as a known ' +
-      'contact, and returns its place ID once they approve. A send to a known contact passes ' +
-      'the limits on new destinations. Use it when {{ owner.name }} wants you to write to ' +
+      'contact, and returns its place ID once they approve. A rule that names @known, such as ' +
+      'the starter rule for sends, covers a known contact. Use it when {{ owner.name }} wants you to write to ' +
       "someone regularly, or a send was held because the destination wasn't known.",
     input: z.strictObject({
       destination: z

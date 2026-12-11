@@ -22,7 +22,7 @@ export function buildPlacesSeedRecords(
         placeID: add.placeID,
         shortID: add.shortID,
         kind: add.key.kind,
-        trust: add.trust,
+        mark: add.mark ?? 'none',
         addedBy: 'seed',
         domain: add.key.domain,
         subdomains: add.key.subdomains,

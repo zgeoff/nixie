@@ -22,7 +22,7 @@ export interface StoredCall {
 
 const erasableSchema = z.object({
   input: JSON_OBJECT_SCHEMA,
-  destinations: z.object({ value: z.string(), replyTarget: z.boolean() }).array().default([]),
+  destinations: z.object({ value: z.string() }).array().default([]),
 });
 
 // Null for a record that cannot be decided again: one from before the full decision point holds no

@@ -1,111 +1,76 @@
 import { expect, test } from 'bun:test';
+import type { PlaceWrite } from './pick-place-gate';
 import { pickPlaceGate } from './pick-place-gate';
-import type { PlaceEntry } from './types';
+
+function setupTest() {
+  return {
+    site: { kind: 'site', domain: 'example.org', subdomains: false } as const,
+    entries: [
+      { placeID: 'blocked', level: 'blocked' },
+      { placeID: 'none', level: 'none' },
+      { placeID: 'known', level: 'known' },
+      { placeID: 'read', level: 'read' },
+      { placeID: 'act', level: 'act' },
+      { placeID: 'self', level: 'self' },
+    ] as const,
+  };
+}
 
 test.each([
-  ['act', false, 'passkey'],
-  ['read', false, 'open'],
-  ['known', false, 'open'],
-  ['blocked', false, 'open'],
-  ['read', true, 'passkey'],
-  ['blocked', true, 'open'],
-] as const)('it gates an add at %s with subdomains %p as %s', (trust, subdomains, status) => {
-  const gate = pickPlaceGate([], {
-    kind: 'add',
-    key: { kind: 'site', domain: 'example.org', subdomains },
-    trust,
-  });
+  { level: 'blocked', gate: 'open' },
+  { level: 'known', gate: 'passkey' },
+  { level: 'read', gate: 'passkey' },
+  { level: 'act', gate: 'passkey' },
+] as const)('#pickPlaceGate gives an add at $level the gate $gate', (row) => {
+  const ctx = setupTest();
+  const write: PlaceWrite = { kind: 'add', key: ctx.site, level: row.level };
 
-  expect(gate).toStrictEqual({ status });
-});
-
-test.each([
-  ['known', 'act', 'passkey'],
-  ['read', 'act', 'passkey'],
-  ['blocked', 'known', 'passkey'],
-  ['blocked', 'read', 'passkey'],
-  ['known', 'read', 'open'],
-  ['act', 'read', 'open'],
-  ['read', 'blocked', 'open'],
-  ['act', 'act', 'open'],
-] as const)('it gates a change from %s to %s as %s', (from, to, status) => {
-  const entry: PlaceEntry = {
-    placeID: 'a',
-    shortID: 'a',
-    key: { kind: 'site', domain: 'example.org', subdomains: false },
-    trust: from,
-  };
-
-  const gate = pickPlaceGate([entry], { kind: 'change', placeID: 'a', trust: to });
-
-  expect(gate).toStrictEqual({ status });
-});
-
-test('it opens a rename that changes no level', () => {
-  const entry: PlaceEntry = {
-    placeID: 'a',
-    shortID: 'a',
-    key: { kind: 'site', domain: 'example.org', subdomains: false },
-    trust: 'blocked',
-  };
-
-  const gate = pickPlaceGate([entry], { kind: 'change', placeID: 'a', trust: undefined });
-
-  expect(gate).toStrictEqual({ status: 'open' });
+  expect(pickPlaceGate(ctx.entries, write)).toStrictEqual({ status: row.gate });
 });
 
 test.each([
-  ['act', 'open'],
-  ['read', 'open'],
-  ['blocked', 'passkey'],
-] as const)('it gates the removal of an entry at %s as %s', (trust, status) => {
-  const entry: PlaceEntry = {
-    placeID: 'a',
-    shortID: 'a',
-    key: { kind: 'site', domain: 'example.org', subdomains: false },
-    trust,
-  };
+  { from: 'blocked', to: 'known', gate: 'passkey' },
+  { from: 'blocked', to: 'act', gate: 'passkey' },
+  { from: 'none', to: 'known', gate: 'passkey' },
+  { from: 'known', to: 'read', gate: 'passkey' },
+  { from: 'read', to: 'act', gate: 'passkey' },
+  { from: 'act', to: 'read', gate: 'open' },
+  { from: 'act', to: 'known', gate: 'open' },
+  { from: 'act', to: 'blocked', gate: 'open' },
+  { from: 'known', to: 'blocked', gate: 'open' },
+  { from: 'read', to: 'read', gate: 'open' },
+] as const)('#pickPlaceGate gives a change from $from to $to the gate $gate', (row) => {
+  const ctx = setupTest();
+  const write: PlaceWrite = { kind: 'change', placeID: row.from, level: row.to };
 
-  const gate = pickPlaceGate([entry], { kind: 'remove', placeID: 'a' });
-
-  expect(gate).toStrictEqual({ status });
+  expect(pickPlaceGate(ctx.entries, write)).toStrictEqual({ status: row.gate });
 });
 
-test('it refuses a removal that leaves a destination higher through another entry', () => {
-  const inner: PlaceEntry = {
-    placeID: 'a',
-    shortID: 'a',
-    key: { kind: 'site', domain: 'forms.example.org', subdomains: false },
-    trust: 'known',
-  };
+test('#pickPlaceGate leaves a change of the name alone', () => {
+  const ctx = setupTest();
+  const write: PlaceWrite = { kind: 'change', placeID: 'act', level: undefined };
 
-  const outer: PlaceEntry = {
-    placeID: 'b',
-    shortID: 'b',
-    key: { kind: 'site', domain: 'example.org', subdomains: true },
-    trust: 'act',
-  };
-
-  const gate = pickPlaceGate([inner, outer], { kind: 'remove', placeID: 'a' });
-
-  expect(gate).toStrictEqual({ status: 'refused', reason: 'raises_destination' });
+  expect(pickPlaceGate(ctx.entries, write)).toStrictEqual({ status: 'open' });
 });
 
-test('it refuses a change of an unknown entry', () => {
-  const gate = pickPlaceGate([], { kind: 'remove', placeID: 'zzz' });
+test.each([
+  { placeID: 'known', gate: { status: 'open' } },
+  { placeID: 'act', gate: { status: 'open' } },
+  { placeID: 'blocked', gate: { status: 'passkey' } },
+  { placeID: 'self', gate: { status: 'refused', reason: 'self_entry' } },
+  { placeID: 'missing', gate: { status: 'refused', reason: 'not_found' } },
+] as const)('#pickPlaceGate gives the removal of $placeID the gate $gate', (row) => {
+  const ctx = setupTest();
 
-  expect(gate).toStrictEqual({ status: 'refused', reason: 'not_found' });
+  expect(pickPlaceGate(ctx.entries, { kind: 'remove', placeID: row.placeID })).toStrictEqual(
+    row.gate,
+  );
 });
 
-test('it refuses a change of an entry of your own', () => {
-  const entry: PlaceEntry = {
-    placeID: 'a',
-    shortID: 'a',
-    key: { kind: 'address', address: 'me@example.org' },
-    trust: 'self',
-  };
+test('#pickPlaceGate refuses any change of one of your own places', () => {
+  const ctx = setupTest();
 
-  const gate = pickPlaceGate([entry], { kind: 'change', placeID: 'a', trust: 'read' });
-
-  expect(gate).toStrictEqual({ status: 'refused', reason: 'self_entry' });
+  expect(
+    pickPlaceGate(ctx.entries, { kind: 'change', placeID: 'self', level: 'known' }),
+  ).toStrictEqual({ status: 'refused', reason: 'self_entry' });
 });

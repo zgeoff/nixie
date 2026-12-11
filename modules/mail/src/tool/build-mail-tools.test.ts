@@ -26,23 +26,6 @@ async function setupTest() {
     starter,
     receive: (from: string, subject: string, text = 'Hello.') =>
       seedReceivedMail(mail, { from, subject, text }),
-    buildSession: (arrivedMails?: readonly string[]) =>
-      arrivedMails === undefined
-        ? {}
-        : {
-            session: {
-              key: 'session-a',
-              invalidatedThrough: 0,
-              policy: {
-                context: 'conversation' as const,
-                definitionID: null,
-                turnMessageSequence: null,
-                onBehalfOf: [],
-                sources: [],
-                arrivedMails,
-              },
-            },
-          },
     declarations: buildMailTools(mail.context, mail.html).map((tool) => tool.declaration),
   };
 }
@@ -392,49 +375,21 @@ test('#mail.wake_cancel ends a rule, and refuses a rule that is not live', async
   });
 });
 
-test('#mail.reply names the sender of the mail that woke the turn as the reply target', async () => {
+test('#mail.reply names the sender of the mail as its destination', async () => {
   const ctx = await setupTest();
   const received = await ctx.receive('hello@library.example.org', 'Your loan');
-
-  const resolved = await ctx.resolveDestinations(
-    'mail.reply',
-    { message: received.shortID },
-    ctx.buildSession([received.shortID]),
-  );
+  const resolved = await ctx.resolveDestinations('mail.reply', { message: received.shortID });
 
   expect(resolved).toStrictEqual({
     status: 'ok',
-    destinations: [{ value: 'hello@library.example.org', replyTarget: true }],
-  });
-});
-
-test.each([
-  ['another mail woke the turn', ['mnotthismail']],
-  ['no mail woke the turn', []],
-  ['the call has no session', undefined],
-])('#mail.reply names the sender of a mail as no reply target when %s', async (_name, arrived) => {
-  const ctx = await setupTest();
-  const received = await ctx.receive('hello@library.example.org', 'Your loan');
-
-  const run = ctx.buildSession(arrived);
-
-  const resolved = await ctx.resolveDestinations('mail.reply', { message: received.shortID }, run);
-
-  expect(resolved).toStrictEqual({
-    status: 'ok',
-    destinations: [{ value: 'hello@library.example.org', replyTarget: false }],
+    destinations: [{ value: 'hello@library.example.org' }],
   });
 });
 
 test('#mail.reply refuses a mail whose sender address cannot go in a header', async () => {
   const ctx = await setupTest();
   const received = await ctx.receive('hello\u0141@library.example.org', 'Your loan');
-
-  const resolved = await ctx.resolveDestinations(
-    'mail.reply',
-    { message: received.shortID },
-    ctx.buildSession([received.shortID]),
-  );
+  const resolved = await ctx.resolveDestinations('mail.reply', { message: received.shortID });
 
   expect(resolved).toMatchObject({
     status: 'error',
@@ -716,7 +671,7 @@ test('#mail.send names each recipient as a destination, and accepts a file of th
 
   expect(resolved).toStrictEqual({
     status: 'ok',
-    destinations: [{ value: 'hello@library.example.org', replyTarget: false }],
+    destinations: [{ value: 'hello@library.example.org' }],
   });
 });
 

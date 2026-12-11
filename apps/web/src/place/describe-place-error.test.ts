@@ -8,7 +8,6 @@ test.each([
   ['NOT_FOUND', undefined, 'is gone'],
   ['KEY_REFUSED', { fault: 'key_held' }, 'holds that key already'],
   ['NOT_ALLOWED', { reason: 'self_entry' }, 'your own addresses'],
-  ['NOT_ALLOWED', { reason: 'raises_destination' }, 'higher level than before'],
   ['PASSKEY_FAILED', { reason: 'binding' }, 'passkey check did not pass'],
 ] as const)('it describes %s with %j', (code, data, words) => {
   const sentence = describePlaceError(new ORPCError(code, { data }));

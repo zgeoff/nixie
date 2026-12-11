@@ -78,7 +78,7 @@ async function setupTest() {
       effects: ['spend'],
       cause: 'always_ask',
       input: { to },
-      destinations: [{ value: to, replyTarget: false }],
+      destinations: [{ value: to }],
     });
 
     await writeRecords(api.context.log, [proposed.record]);

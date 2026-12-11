@@ -108,7 +108,7 @@ async function setupTest() {
         effects: ['send'],
         cause: 'no_rule',
         input,
-        destinations: [{ value: 'sam@example.org', replyTarget: false }],
+        destinations: [{ value: 'sam@example.org' }],
       });
 
       const [stored] = await writeRecords(started.log, [proposed.record]);
@@ -278,7 +278,7 @@ async function setupTest() {
         effects: ['send'],
         cause: 'ask_rule',
         input,
-        destinations: [{ value: 'site.test', replyTarget: false }],
+        destinations: [{ value: 'site.test' }],
       });
 
       const [written] = await writeRecords(started.log, [proposed.record]);

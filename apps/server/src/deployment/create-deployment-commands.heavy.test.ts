@@ -59,6 +59,10 @@ test('it prints each sandbox image with the name nixie gives it in impd', async 
           name: 'nixie-render-bbbbbbbbbbbb',
           ref: `ghcr.io/example/nixie-render@sha256:${'b'.repeat(64)}`,
         },
+        loop: {
+          name: 'nixie-loop-999999999999',
+          ref: `ghcr.io/example/nixie-loop@sha256:${'9'.repeat(64)}`,
+        },
       }),
     ],
   ]);

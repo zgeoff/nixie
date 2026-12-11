@@ -48,7 +48,7 @@ export async function seedScreenClickCard(
     effects: ['send'],
     cause: 'ask_rule',
     input,
-    destinations: [{ value: 'site.test', replyTarget: false }],
+    destinations: [{ value: 'site.test' }],
   });
 
   const [written] = await writeRecords(context.log, [proposed.record]);
