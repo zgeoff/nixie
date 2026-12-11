@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.157.0](https://github.com/zgeoff/nixie/compare/v0.156.0...v0.157.0) (2026-12-11)
+
+
+### Features
+
+* **loop:** add the loop profile and start the real guest ([#1935](https://github.com/zgeoff/nixie/issues/1935)) ([467c555](https://github.com/zgeoff/nixie/commit/467c555ccd35136026eb703af599d8c018f9f546))
+
+
+### Bug Fixes
+
+* **mail:** let the fastmail token reach its regional hosts ([#1936](https://github.com/zgeoff/nixie/issues/1936)) ([0f04916](https://github.com/zgeoff/nixie/commit/0f04916eb2d694bedc40eababf2620144621e06e))
+
 ## [0.156.0](https://github.com/zgeoff/nixie/compare/v0.155.0...v0.156.0) (2026-12-11)
 
 
