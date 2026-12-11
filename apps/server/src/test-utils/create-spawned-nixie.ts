@@ -222,6 +222,9 @@ export interface SpawnedNixieOptions {
   // runs the conversation on the loop step, with a guest that `addLoopReplies` scripts
   readonly isLoopHarness?: boolean;
 
+  // runs the conversation on the loop step, with the loop guest in each step's sandbox
+  readonly isLoopProfile?: boolean;
+
   // the context window of the conversation's profile, which sets where a compaction starts
   readonly conversationContextTokens?: number;
 }
@@ -403,7 +406,8 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.conversationContextTokens === undefined
       ? {}
       : { conversationContextTokens: options.conversationContextTokens }),
-    ...(options.isLoopHarness === true ? { isLoopHarness: true } : {}),
+    ...(options.isLoopHarness === true ? { loopGuest: 'scripted' as const } : {}),
+    ...(options.isLoopProfile === true ? { loopGuest: 'sandbox' as const } : {}),
   };
 }
 

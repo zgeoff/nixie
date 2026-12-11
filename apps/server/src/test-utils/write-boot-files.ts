@@ -76,8 +76,10 @@ export interface BootFileExtras {
   // the context window of the conversation's profile, which sets where a compaction starts
   readonly conversationContextTokens?: number;
 
-  // puts the conversation's profile on the loop harness
-  readonly isLoopHarness?: boolean;
+  // puts the conversation's profile on the loop harness, whose requests the crash harness's
+  // scripted guest answers, or the loop guest in each step's sandbox, which needs a model that the
+  // provider package lists
+  readonly loopGuest?: 'scripted' | 'sandbox';
 
   readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
@@ -264,9 +266,9 @@ function buildConfigLines(
     ...(extras.logLevel === undefined ? [] : [`  log_level: ${extras.logLevel}`]),
     'models:',
     '  profiles:',
-    ...(extras.isLoopHarness === true
-      ? buildLoopProfileLines(modelURL, extras, priceLines)
-      : buildAgentSDKProfileLines(modelURL, extras, priceLines)),
+    ...(extras.loopGuest === undefined
+      ? buildAgentSDKProfileLines(modelURL, extras, priceLines)
+      : buildLoopProfileLines(modelURL, extras, priceLines)),
     ...roleModels.flatMap(([role, url]) => [
       `    scripted-${role}:`,
       '      harness: agent-sdk',
@@ -290,7 +292,7 @@ function buildConfigLines(
     '  roles:',
     '    conversation: scripted',
     ...roleModels.map(([role]) => `    ${role}: scripted-${role}`),
-    ...(extras.isLoopHarness === true ? buildDirectRoleLines(roleModels) : []),
+    ...(extras.loopGuest === undefined ? [] : buildDirectRoleLines(roleModels)),
     ...(selectableModels.length === 0 ? [] : ['  selectable:']),
     ...selectableModels.map(
       ([name]) =>
@@ -306,41 +308,6 @@ function buildConfigLines(
     'definitions:',
     `  source: { kind: path, path: ${join(directory, 'definitions')} }`,
   ];
-}
-
-// a window so wide that no test's transcript reaches a compaction
-const loopWindowTokens = 10_000_000;
-
-// The loop conversation's profile, and an agent-sdk profile for the roles that the loop harness
-// serves none of, or whose runner needs agent-sdk.
-function buildLoopProfileLines(
-  modelURL: string,
-  extras: BootFileExtras,
-  priceLines: readonly string[],
-): readonly string[] {
-  return [
-    '    scripted:',
-    '      harness: loop',
-    '      api: anthropic-messages',
-    `      base_url: ${modelURL}`,
-    `      credential: ${pickConversationCredential(extras)}`,
-    '      model: claude-test-1',
-    '      effort: low',
-    `      context_window: ${String(extras.conversationContextTokens ?? loopWindowTokens)}`,
-    ...priceLines,
-    '    scripted-direct:',
-    '      harness: agent-sdk',
-    `      base_url: ${modelURL}`,
-    '      credential: deployment:scripted',
-    '      auth_header: x-api-key',
-    '      model: claude-test-1',
-    '      effort: low',
-    ...priceLines,
-  ];
-}
-
-function pickConversationCredential(extras: BootFileExtras): string {
-  return extras.modelCredential === 'stored' ? 'stored:work-key' : 'deployment:scripted';
 }
 
 function buildAgentSDKProfileLines(
@@ -359,6 +326,41 @@ function buildAgentSDKProfileLines(
     ...(extras.conversationContextTokens === undefined
       ? []
       : [`      context_tokens: ${String(extras.conversationContextTokens)}`]),
+    ...priceLines,
+  ];
+}
+
+function pickConversationCredential(extras: BootFileExtras): string {
+  return extras.modelCredential === 'stored' ? 'stored:work-key' : 'deployment:scripted';
+}
+
+// a window so wide that no test's transcript reaches a compaction
+const loopWindowTokens = 10_000_000;
+
+// The loop conversation's profile, and an agent-sdk profile for the roles that the loop harness
+// serves none of, or whose runner needs agent-sdk.
+function buildLoopProfileLines(
+  modelURL: string,
+  extras: BootFileExtras,
+  priceLines: readonly string[],
+): readonly string[] {
+  return [
+    '    scripted:',
+    '      harness: loop',
+    '      api: anthropic-messages',
+    `      base_url: ${modelURL}`,
+    `      credential: ${pickConversationCredential(extras)}`,
+    `      model: ${extras.loopGuest === 'sandbox' ? 'claude-sonnet-5-5' : 'claude-test-1'}`,
+    '      effort: low',
+    `      context_window: ${String(extras.conversationContextTokens ?? loopWindowTokens)}`,
+    ...priceLines,
+    '    scripted-direct:',
+    '      harness: agent-sdk',
+    `      base_url: ${modelURL}`,
+    '      credential: deployment:scripted',
+    '      auth_header: x-api-key',
+    '      model: claude-test-1',
+    '      effort: low',
     ...priceLines,
   ];
 }
