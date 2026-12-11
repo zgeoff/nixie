@@ -67,6 +67,10 @@ async function setupTest() {
   // the text of each memory query a turn made
   const memoryQueries: string[] = [];
 
+  // the sandboxes destroyed when each session cleanup cleared the fetch pauses, once the step that
+  // it aborted had ended
+  const destroyedAtClears: (readonly string[])[] = [];
+
   const tools = buildStubToolEndpoint({
     runApproved: () => Promise.resolve({ status: 'failed', resultSequence: 0 }),
     onCall: (hooks) => {
@@ -137,6 +141,7 @@ async function setupTest() {
     stopsAtCalls,
     turnStepKeys,
     memoryQueries,
+    destroyedAtClears,
     startRunner: async (replies: readonly ScriptedReply[], options: RunnerOptions = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
 
@@ -205,7 +210,9 @@ async function setupTest() {
           agentName: null,
         },
         log: () => {},
-        clearFetchPauses: () => {},
+        clearFetchPauses: () => {
+          destroyedAtClears.push([...sandboxes.destroyed]);
+        },
         loop: {
           startGuest: options.startGuest ?? startCountedGuest,
           unansweredLimit: 3,
@@ -1248,6 +1255,44 @@ test("it sends no request frame and ends the step held when a forget finishes wh
       ['task.step_interrupted', true],
     ],
   });
+});
+
+test('it retires the sandbox at the abort of a step whose guest never finishes starting, and the next step starts its guest in a new one', async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  const guestSandboxes: string[] = [];
+  const cleanups: Promise<void>[] = [];
+
+  const started = await ctx.startRunner([], {
+    startGuest: (sandbox) => {
+      guestSandboxes.push(sandbox.id);
+
+      if (guestSandboxes.length > 1) {
+        return scripted.startGuest();
+      }
+
+      cleanups.push(started.runner.cleanupSessions({ itemID: 'item-kale' }));
+
+      return new Promise<never>(() => {});
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await Promise.all(cleanups);
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [first, second] = guestSandboxes;
+
+  invariant(first !== undefined && second !== undefined, 'two guests started');
+
+  expect({
+    destroyedAtClears: ctx.destroyedAtClears,
+    isNewSandbox: first !== second,
+  }).toStrictEqual({ destroyedAtClears: [[first]], isNewSandbox: true });
 });
 
 test('it stops a guest that starts after a session cleanup aborted the step, and ends the step held', async () => {

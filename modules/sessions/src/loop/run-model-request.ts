@@ -132,8 +132,8 @@ type GuestStart =
 
 type GuestLog = (event: string, fields: Readonly<Record<string, string | number>>) => void;
 
-// A stop stores nothing more and leaves no wait for the start, and a guest that starts after it is
-// stopped through the same bounded stop; nothing waits for that stop.
+// A stop stores nothing more and leaves no wait for the start. It retires the sandbox at once, and
+// a guest that starts after it is stopped through the same bounded stop, which nothing waits for.
 async function startRequestGuest(loop: LoopStep, log: GuestLog): Promise<GuestStart> {
   const stop = loop.step.signal;
 
@@ -143,7 +143,9 @@ async function startRequestGuest(loop: LoopStep, log: GuestLog): Promise<GuestSt
     }
   });
 
+  // a spawn still pending can still start a guest in the sandbox, so the sandbox retires now
   if (started.kind === 'aborted') {
+    loop.loop.removeSandbox(loop.step.run.sandbox);
     stop.throwIfAborted();
   }
 
