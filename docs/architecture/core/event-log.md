@@ -58,11 +58,11 @@ created gets an error that says how to fix the call. A task has no setting that 
 this, so every task that lists `log.read` can read every thread.
 
 `record` on `log.read`, and `log.read_image`, open one event by its ID from any thread, because
-`records.sequence` is unique across threads, and `log.read_image` takes no `thread`. An event opened
-this way keeps its source marking: an outside tool result stays inside its `tool-result` fence. A
-task that cites such an event as `eventID` of `memory.remember` has the event read as evidence from
-any thread. A task definition that still sets `log` loads, and the seed warns that the option does
-nothing.
+`records.sequence` is unique across threads, and `log.read_image` takes no `thread`. An outside tool
+result opened this way reads inside the same `tool-result` tag, marked as outside text, as the first
+time. A task that cites such an event as `eventID` of `memory.remember` has the event read as
+evidence from any thread. A task definition that still sets `log` loads, and the seed warns that the
+option does nothing.
 
 ## The writer
 
