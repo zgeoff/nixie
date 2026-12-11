@@ -63,7 +63,10 @@ test('it fires the daily note-taking example and saves a memory that cites the m
     {
       toolUse: {
         name: 'mcp__nixie__log_read',
-        input: (body: RequestBody) => readModelRequest(body).sinceTimes ?? {},
+        input: (body: RequestBody) => ({
+          thread: 'conversation',
+          ...readModelRequest(body).sinceTimes,
+        }),
       },
     },
     {
@@ -164,13 +167,15 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   const logRead = readModelRequest(taskRequests[1]?.body).readToolUseInput('mcp__nixie__log_read');
   const since = readModelRequest(taskRequests[0]?.body).sinceTimes;
 
+  invariant(since !== null);
+
   expect(fired.payload).toMatchObject({
     definitionID: 'note-taking',
     scheduledFor: '1970-01-01T11:00:00.000Z',
   });
 
   expect(JSON.stringify(taskRequests[0]?.body)).toContain(String.raw`<input name=\"since\">`);
-  expect(logRead).toStrictEqual(since);
+  expect(logRead).toStrictEqual({ thread: 'conversation', ...since });
   expect(writes).toHaveLength(1);
   expect(write.payload).toMatchObject({ origin: 'task' });
 
