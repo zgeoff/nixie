@@ -359,7 +359,7 @@ test('it refuses the call role on a profile whose harness lacks resume at an ent
   });
 });
 
-test('it loads a loop profile on the conversation, task and checker roles in a test build', () => {
+test('it loads a loop profile on the conversation and task roles in a test build', () => {
   const ctx = setupTest();
 
   const result = ctx.buildLoopSchema().safeParse({
@@ -384,17 +384,23 @@ test('it loads a loop profile on the conversation, task and checker roles in a t
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
       },
     },
-    roles: { conversation: 'chat-loop', task: 'chat-loop', call: 'call-direct' },
+    roles: {
+      conversation: 'chat-loop',
+      task: 'chat-loop',
+      checker: 'call-direct',
+      call: 'call-direct',
+    },
   });
 
   expect(result.data?.roles).toStrictEqual({
     conversation: 'chat-loop',
     task: 'chat-loop',
+    checker: 'call-direct',
     call: 'call-direct',
   });
 });
 
-test('it refuses the call role on a loop profile, naming the role', () => {
+test('it refuses the checker and call roles on a loop profile, naming each role', () => {
   const ctx = setupTest();
 
   const result = ctx.buildLoopSchema().safeParse({
@@ -414,6 +420,11 @@ test('it refuses the call role on a loop profile, naming the role', () => {
   });
 
   expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['roles', 'checker'],
+      message:
+        'the checker role runs on the profile chat-loop, whose loop harness serves no checker role',
+    }),
     expect.objectContaining({
       path: ['roles', 'call'],
       message:
