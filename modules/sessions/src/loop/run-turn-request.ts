@@ -6,6 +6,7 @@ import { buildRefusedError } from './build-refused-error';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
 import { pickRefusedDetail } from './pick-refused-detail';
+import { pickRequestEstimate } from './pick-request-estimate';
 import { runLoopAnswer } from './run-loop-answer';
 import { runModelRequest } from './run-model-request';
 import type { LoopStep } from './types';
@@ -45,7 +46,9 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   const end = sent.end;
 
   if (end.kind === 'answer') {
-    await runLoopAnswer(loop, sent.request, end.frame);
+    const estimate = pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes);
+
+    await runLoopAnswer(loop, sent.request, end.frame, estimate);
 
     return 'ended';
   }

@@ -9,7 +9,11 @@ import {
   withWriteTransaction,
   writeRecords,
 } from '@heynixie/log/records';
-import { modelSessionInvalidatedCodec, writeTranscriptInvalidations } from '@heynixie/models';
+import {
+  modelRequestStartedCodec,
+  modelSessionInvalidatedCodec,
+  writeTranscriptInvalidations,
+} from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
@@ -306,6 +310,35 @@ test('it answers a message and stores the transcript, a kept reply and a finishe
   ]);
 });
 
+test('it stores an answer that holds no usage with the estimate, marked as estimated, and spends it', async () => {
+  const ctx = await setupTest();
+
+  const { usage: _usage, ...answer } = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner([{ kind: 'answer', answer }]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const [requestStarted] = await ctx.readKinds(['model.request_started']);
+  const records = await ctx.readKinds(['model.message', 'model.turn_ended']);
+
+  invariant(requestStarted !== undefined, 'the step started its request');
+
+  const inputBytes = modelRequestStartedCodec.decode(requestStarted.payload).inputBytes;
+  const estimate = Math.round((inputBytes * 2) / 5);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    [
+      'model.message',
+      {
+        isEstimated: true,
+        usage: { uncachedInputTokens: estimate, outputTokens: 0 },
+      },
+    ],
+    ['model.turn_ended', { inputTokens: estimate, outputTokens: 0 }],
+  ]);
+});
+
 test('it sends the stored transcript as the request input', async () => {
   const ctx = await setupTest();
 
@@ -549,6 +582,52 @@ test("it compacts for an overflow on a turn's first request, stores the message 
     ],
     isResent: false,
   });
+});
+
+test("it stores a compaction answer that holds no usage with the estimate, marked as estimated, and counts it in the summary's spend", async () => {
+  const ctx = await setupTest();
+
+  const { usage: _usage, ...summary } = buildMockLoopAnswer('You asked what grows in bed 3.');
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    { kind: 'answer', answer: summary },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.message',
+    'model.session_summarized',
+  ]);
+
+  const compaction = records.find(
+    (record) =>
+      record.kind === 'model.request_started' && record.payload['purpose'] === 'compaction',
+  );
+
+  invariant(compaction !== undefined, 'the step sent a compaction');
+
+  const inputBytes = modelRequestStartedCodec.decode(compaction.payload).inputBytes;
+  const estimate = Math.round((inputBytes * 2) / 5);
+
+  expect(
+    records
+      .filter((record) => record.kind !== 'model.request_started')
+      .map((record) => [record.kind, record.payload]),
+  ).toMatchObject([
+    [
+      'model.message',
+      { request: compaction.sequence, isEstimated: true, usage: { uncachedInputTokens: estimate } },
+    ],
+    ['model.session_summarized', { usage: { inputTokens: estimate, outputTokens: 0 } }],
+    ['model.message', { stop: 'end' }],
+  ]);
 });
 
 test('it holds the turn with overflow_after_compaction when the request after a compaction overflows, and sends one compaction', async () => {

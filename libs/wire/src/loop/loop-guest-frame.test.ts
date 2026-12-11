@@ -20,8 +20,18 @@ test.each<LoopGuestFrame>([
       outputTokens: 40,
     },
   },
+  {
+    request: 4811,
+    type: 'answer',
+    message: {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Bed 3 holds kale.' }],
+      source: { provider: 'openai', api: 'openai-responses', model: 'gpt-test-1' },
+    },
+    stop: 'end',
+  },
   { request: 4810, type: 'failed', error: 'aborted', detail: 'the host aborted the request' },
-])('it reads back a guest frame of type $type', (frame) => {
+])('it reads back a guest frame of type $type, request $request', (frame) => {
   const result = loopGuestFrameSchema.safeParse(frame);
 
   expect(result.data).toStrictEqual(frame);

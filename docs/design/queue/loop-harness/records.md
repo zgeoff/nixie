@@ -167,6 +167,7 @@ interface MessageStored {
     stop: 'end' | 'calls' | 'output_cap' | 'refusal';
     calls: number; // how many calls the message holds
     usage: ModelCallUsage; // wire library
+    isEstimated?: true; // set when the guest reported no usage
   };
   erasable: { message: AnswerMessage };
 }

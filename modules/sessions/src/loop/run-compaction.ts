@@ -13,12 +13,14 @@ import { readSessionMarks } from '../utils/read-session-marks';
 import { buildCompactionInput } from './build-compaction-input';
 import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
+import type { MessageAnswer } from './build-message-record';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
+import { pickRequestEstimate } from './pick-request-estimate';
 import { pickSummaryText } from './pick-summary-text';
 import { runModelRequest } from './run-model-request';
-import type { AnswerFrame, LoopStep } from './types';
+import type { LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeCompactionRecords } from './write-compaction-records';
 import { writeRequestEnd } from './write-request-end';
@@ -82,7 +84,9 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
   const end = sent.end;
 
   if (end.kind === 'answer') {
-    return runCompactionAnswer(loop, plan, { request: sent.request, frame: end.frame });
+    const estimate = pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes);
+
+    return runCompactionAnswer(loop, plan, { request: sent.request, frame: end.frame, estimate });
   }
 
   await writeUnansweredEnd(loop, sent, end);
@@ -106,15 +110,10 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
   };
 }
 
-interface CompactionReply {
-  readonly request: number;
-  readonly frame: AnswerFrame;
-}
-
 async function runCompactionAnswer(
   loop: LoopStep,
   plan: CompactionPlan,
-  reply: CompactionReply,
+  reply: MessageAnswer,
 ): Promise<CompactionEnd> {
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.compaction.arrived');
@@ -127,7 +126,8 @@ async function runCompactionAnswer(
     await writeRequestEnd(loop, reply.request, {
       outcome: 'failed',
       error: 'unknown',
-      usage: reply.frame.usage,
+      usage: reply.frame.usage ?? reply.estimate,
+      ...(reply.frame.usage === undefined ? { isEstimated: true as const } : {}),
       detail: 'the compaction answer held no summary',
     });
 
@@ -140,8 +140,7 @@ async function runCompactionAnswer(
   }
 
   const opening = await writeCompactionRecords(loop, {
-    request: reply.request,
-    frame: reply.frame,
+    ...reply,
     summary,
     trigger: plan.trigger,
     contextSize: plan.contextSize,

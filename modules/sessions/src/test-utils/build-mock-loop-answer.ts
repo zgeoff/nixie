@@ -1,6 +1,9 @@
-import type { ModelAnswer } from '@heynixie/wire/loop';
+import type { ModelAnswer, ModelCallUsage } from '@heynixie/wire/loop';
 
-export function buildMockLoopAnswer(text: string): Extract<ModelAnswer, { type: 'answer' }> {
+// an answer that reports its usage, which a test can spread and change
+type ReportedAnswer = Extract<ModelAnswer, { type: 'answer' }> & { readonly usage: ModelCallUsage };
+
+export function buildMockLoopAnswer(text: string): ReportedAnswer {
   return {
     type: 'answer',
     message: {

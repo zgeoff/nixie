@@ -1,0 +1,21 @@
+{
+  "name": "@heynixie/loop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "catalog:",
+    "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/mock-server": "workspace:*",
+    "@heynixie/testing": "workspace:*",
+    "msw": "catalog:"
+  }
+}

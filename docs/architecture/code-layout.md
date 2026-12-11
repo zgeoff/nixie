@@ -82,7 +82,9 @@ Keep module specifiers visible to Oxlint. In files Oxlint checks, the `zgeoff/im
 rejects imports of the listed libraries outside their zones and import expressions whose module name
 it cannot determine. Call a restricted library from product code only in the package listed below.
 Keep product calls to the Claude Agent SDK inside the conversation guest so the loop that runs the
-assistant stays on the sandbox side.
+assistant stays on the sandbox side. Keep calls to the provider package `@earendil-works/pi-ai`
+inside the loop guest, so the code that sends a model request for the loop harness stays on the
+sandbox side too.
 
 | Library                        | Import zone             |
 | ------------------------------ | ----------------------- |
@@ -93,6 +95,7 @@ assistant stays on the sandbox side.
 | ONNX Runtime and its tokenizer | `adapters/encoder-onnx` |
 | CEL                            | `modules/policy`        |
 | `web-push`                     | `adapters/push-webpush` |
+| `@earendil-works/pi-ai`        | `guests/loop`           |
 
 In tests alongside database migrations, Oxlint blocks imports of the migration runner or its entry
 file. Use the migrated test database helper so the test starts from a copy of a template. Read

@@ -77,6 +77,7 @@
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "cel": ["modules/policy/**"],
           "web-push": ["adapters/push-webpush/**"],
+          "provider-package": ["guests/loop/**"],
           // a migration test starts from a migrated template, so it never runs the runner itself
           "migration-tests": ["libs/db/src/migrations/*.test.ts"],
           "migration-runner": [
@@ -134,6 +135,12 @@
             "modules": ["@marcbachmann/cel-js"],
             "allow": ["cel"],
             "reason": "only modules/policy imports the CEL library, so a version bump touches one package"
+          },
+          {
+            "name": "provider-package",
+            "modules": ["@earendil-works/pi-ai"],
+            "allow": ["provider-package"],
+            "reason": "only guests/loop imports the provider package, so the model credential's stand-in and every request it builds stay in the sandbox"
           }
         ],
         "unresolved": [

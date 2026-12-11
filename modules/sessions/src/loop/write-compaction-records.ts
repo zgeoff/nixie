@@ -8,17 +8,16 @@ import {
   modelTurnEndedCodec,
 } from '@heynixie/models';
 import invariant from 'tiny-invariant';
+import type { MessageAnswer } from './build-message-record';
 import { buildMessageRecord } from './build-message-record';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { buildTranscriptOpened } from './build-transcript-opened';
 import { readOpeningMessages } from './read-opening-messages';
-import type { AnswerFrame, LoopStep } from './types';
+import type { LoopStep } from './types';
 import { writeStepRecords } from './write-step-records';
 
-export interface CompactionAnswer {
-  // the sequence of the compaction's model.request_started
-  readonly request: number;
-  readonly frame: AnswerFrame;
+// `request` is the sequence of the compaction's model.request_started
+export interface CompactionAnswer extends MessageAnswer {
   readonly summary: string;
   readonly trigger: 'threshold' | 'overflow';
   readonly contextSize: number | null;
@@ -36,7 +35,7 @@ export async function writeCompactionRecords(
 
   const written = await writeStepRecords(
     loop,
-    [buildMessageRecord(loop, answer.request, answer.frame), buildSummaryRecord(loop, answer)],
+    [buildMessageRecord(loop, answer), buildSummaryRecord(loop, answer)],
     {
       openRequest: answer.request,
       after: (records) => [
@@ -54,7 +53,7 @@ export async function writeCompactionRecords(
     return null;
   }
 
-  await loop.step.run.onModelCall?.(answer.frame.usage);
+  await loop.step.run.onModelCall?.(answer.frame.usage ?? answer.estimate);
 
   const opened = written.find((record) => record.kind === modelTranscriptOpenedCodec.kind);
 
@@ -66,7 +65,7 @@ export async function writeCompactionRecords(
 // A later opening reads its recent turns from after the newest turn the summary covers.
 function buildSummaryRecord(loop: LoopStep, answer: CompactionAnswer): RecordInput {
   const run = loop.step.run;
-  const usage = answer.frame.usage;
+  const usage = answer.frame.usage ?? answer.estimate;
   const prices = run.profile.profile.prices;
   const turnEnded = loop.records.findLast((record) => record.kind === modelTurnEndedCodec.kind);
 

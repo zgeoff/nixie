@@ -1,4 +1,4 @@
-// The images that the images job of main.yml builds
+// The images that have a size budget, which the images job of main.yml checks by name
 export const imageNames = [
   'conversation',
   'fetch',
@@ -6,6 +6,7 @@ export const imageNames = [
   'computer',
   'render',
   'codex',
+  'loop',
   'backup',
   'web',
   'nixie',
