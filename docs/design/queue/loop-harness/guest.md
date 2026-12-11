@@ -362,22 +362,24 @@ The `checker` role:
 - **The OpenAI API and both plan logins take these shapes and keep the cache, as
   [a spike](../../../../research/loop-tool-load-cache/README.md) measured.** The spike sent one
   completed load on each of the 3 routes, with one model on each route and effort `low` requested.
-  On each route, the request after the search's result read as much from the cache as the same
-  request with no load. The request after the load read every token that the OpenAI API and the
-  Claude plan had reported reading or writing before it, and 3,072 of 3,184 input tokens on the
-  ChatGPT plan, which counts the cache in blocks of 128 tokens. For `gpt-6-luna`, the package
-  declares the tools in an `additional_tools` item at the head of the input, and the Responses
-  adapters take each deferred tool out of that item.
+  On each route, the request after the search's result read as much from the cache as the second
+  request of a control sequence, which loaded nothing and replayed a different first call. The
+  request after the load read every token that the OpenAI API and the Claude plan had reported
+  reading or writing before it, and 3,072 of 3,184 input tokens on the ChatGPT plan, which counts
+  the cache in blocks of 128 tokens. For `gpt-6-luna`, the package declares the tools in an
+  `additional_tools` item at the head of the input, and the Responses adapters take each deferred
+  tool out of that item.
 - **Assumes the Anthropic API key route takes the Messages shapes and keeps the cache.** No spike
   sent a load on that route. Its adapter sends `x-api-key`, and the plan adapter sends the package's
   plan request shape, so the Claude plan's result does not stand for it. Settle it with the
   measurement in [Open questions](#open-questions). To measure, send one search that loads a tool
   with an Anthropic API key, then send the next request from a new guest process. Read that
-  request's cached tokens, and build the stored input again to check that both requests hold equal
-  bytes. Part 5 is built on the 3 routes that passed, and does not wait for this route, because no
-  deployment holds an Anthropic API key to measure with. Run the measurement before a release build
-  serves a profile on that route. When the route refuses a shape or misses the cache, bring the
-  result to the owner.
+  request's cached tokens, and build the stored input again to check that the second request repeats
+  each earlier message of the first byte for byte, once the cache markers are removed. Part 5 is
+  built on the 3 routes that passed, and does not wait for this route, because no deployment holds
+  an Anthropic API key to measure with. Run the measurement before a release build serves a profile
+  on that route. When the route refuses a shape or misses the cache, serve no profile on that route
+  with tool search on, and bring the result to the owner.
 - **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
   skills that name a tool then stay true, and the tools module holds both directions of the mapping.
   A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to

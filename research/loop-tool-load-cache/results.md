@@ -116,13 +116,14 @@ Build each adapter of part 5 to expect these from the package.
   loaded. It then adds a deferred tool of its own, `__pi_deferred_placeholder__`, after it. It also
   sends the `inline-tools-2026-09-15` beta in `anthropic-beta`. The API took
   `{ "type": "tool_reference", "tool_name": … }` in place of the search result's content.
-- **Responses API, both routes:** for `gpt-6-luna`, the package sends an empty top-level `tools`
-  array. It declares every tool in an `additional_tools` item at the head of `input`. That item is
-  the tool list at the front, so the spike takes each deferred tool out of it. The pair after the
-  search's `function_call_output` used the call ID of the search with the suffix `_tool_search`,
-  such as `call_0c88…f26c_tool_search`, and both APIs took it. The `tool_search_output` held the
-  definition the package had built for the loaded tool, with `defer_loading: true`. No request
-  declared a tool search tool.
+- **Responses API, both routes:** for `gpt-6-luna`, each saved body holds an empty top-level `tools`
+  array. The spike's rewrite writes that field, and the spike saved no body from before the rewrite,
+  so build no adapter to expect the field from the package. The package declares every tool in an
+  `additional_tools` item at the head of `input`. That item is the tool list at the front, so the
+  spike takes each deferred tool out of it. The pair after the search's `function_call_output` used
+  the call ID of the search with the suffix `_tool_search`, such as `call_0c88…f26c_tool_search`,
+  and both APIs took it. The `tool_search_output` held the definition the package had built for the
+  loaded tool, with `defer_loading: true`. No request declared a tool search tool.
 - **The ChatGPT plan login** behaved as the OpenAI API did with the same model, through the
   gateway's plan route. The gateway checks only the top-level `tools`, so the pair passed it.
 
