@@ -219,7 +219,6 @@
     "typescript": "catalog:"
   },
   "overrides": {
-    "css-what": "8.1.0",
     "happy-dom": "21.0.4"
   },
   "engines": {
