@@ -27,8 +27,10 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   },
   {
     name: 'checker',
-    needs: ['server_parts', 'conversation_imp'],
-    start: makeRetriedStart('checker', (parts) => startChecker(parts)),
+    needs: ['inputs', 'server_parts', 'conversation_imp'],
+    start: makeRetriedStart('checker', (parts, reader) =>
+      startChecker(parts, reader.get('inputs').options.harness),
+    ),
   },
   {
     name: 'erasure',
