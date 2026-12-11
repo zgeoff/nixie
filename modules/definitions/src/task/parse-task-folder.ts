@@ -81,7 +81,8 @@ export function parseTaskFolder(
 
   const rest = Object.fromEntries(
     Object.entries(mapping).filter(
-      ([key]) => key !== 'runner' && !definitionOnlyKeys.some((only) => only === key),
+      ([key]) =>
+        key !== 'runner' && key !== 'log' && !definitionOnlyKeys.some((only) => only === key),
     ),
   );
 
@@ -164,6 +165,9 @@ export function parseTaskFolder(
 
   const dropped = dropUnknownTools(folder.id, start.data.tools, context.toolNames);
 
+  const ignored: TaskDefinitionWarning[] =
+    'log' in mapping ? [{ kind: 'log_ignored', definition: folder.id, path: yamlPath }] : [];
+
   const checked = context.checkTaskStart(
     { ...start.data, ...(dropped.tools === undefined ? {} : { tools: [...dropped.tools] }) },
     'file',
@@ -182,7 +186,7 @@ export function parseTaskFolder(
   }
 
   if (faults.length > 0) {
-    return { faults, warnings: dropped.warnings, definition: null };
+    return { faults, warnings: [...ignored, ...dropped.warnings], definition: null };
   }
 
   // The form holds nixie's own names and the base tools, so a task run of the version gets them.
@@ -202,7 +206,7 @@ export function parseTaskFolder(
 
   return {
     faults: [],
-    warnings: dropped.warnings,
+    warnings: [...ignored, ...dropped.warnings],
     definition: buildTaskDefinition(folder, form, only.data.step?.file ?? null),
   };
 }

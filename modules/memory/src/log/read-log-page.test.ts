@@ -7,6 +7,7 @@ import invariant from 'tiny-invariant';
 import { startTestMemory } from '../test-utils';
 import { createMemoryItem } from '../test-utils/create-memory-item';
 import { createProposal } from '../test-utils/create-proposal';
+import { readFencedToolResult } from '../test-utils/read-fenced-tool-result';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
 import type { LogPageQuery } from './read-log-page';
 import { readLogEntry, readLogPage } from './read-log-page';
@@ -26,7 +27,7 @@ async function setupTest() {
         definitions: { snapshotHash: 'sha256:test' },
         thread: 'conversation',
         contentSource: 'untrusted' as const,
-        payload: { outcome: 'result', sources: {} },
+        payload: { outcome: 'result', sources: { result: 'owner_data' } },
         erasable,
       })),
     );
@@ -436,7 +437,7 @@ test('it shows the name of the sender of a task message before its ID when it re
 
   const entry = await readLogEntry(
     ctx.log,
-    { thread: 'conversation', sequence: written.sequence },
+    { sequence: written.sequence },
     new Map([['t4m2', 'Tide tables']]),
   );
 
@@ -593,6 +594,34 @@ test('it puts each pasted span of your message in a block', async () => {
   );
 });
 
+test('it leaves a tool result whose fields come from more than one source unfenced', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      contentSource: 'untrusted',
+      payload: { outcome: 'result', sources: { entries: 'untrusted', next: 'owner_data' } },
+      erasable: { result: { entries: [], next: null } },
+    },
+  ]);
+
+  const page = await readLogPage(ctx.log, {
+    thread: 'conversation',
+    after: 0,
+    from: null,
+    to: null,
+    words: [],
+    limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
+    scanLimit: 500,
+  });
+
+  expect(page.entries.map((entry) => readFencedToolResult(entry.text))).toStrictEqual([null]);
+});
+
 test('it shows a tool result as its fields', async () => {
   const ctx = await setupTest();
 
@@ -625,10 +654,12 @@ test('it shows a tool result as its fields', async () => {
       sequence: result.sequence,
       role: 'tool',
       recordedAt: expect.toBeNumber(),
-      text: '{"result":{"text":"Buses run hourly"}}',
+      text: expect.toBeString(),
       isCut: false,
     },
   ]);
+
+  expect(readFencedToolResult(page.entries[0]?.text ?? null)).toBe('Buses run hourly');
 });
 
 test('it shows the command output of an action that the runner settled, with its tool, ID and status', async () => {
@@ -749,9 +780,7 @@ test.each([
     words: [],
     texts: [
       JSON.stringify({
-        result: {
-          hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
-        },
+        hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
       }),
     ],
   },
@@ -767,9 +796,7 @@ test.each([
     words: [],
     texts: [
       JSON.stringify({
-        result: {
-          hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
-        },
+        hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
       }),
     ],
   },
@@ -797,7 +824,7 @@ test.each([
     erasable: { result: { proposals: [{ proposalID: 'p1' }] } },
     sources: { proposals: 'untrusted' },
     words: [],
-    texts: ['{"result":{"proposals":[{"proposalID":"p1"}]}}'],
+    texts: ['{"proposals":[{"proposalID":"p1"}]}'],
   },
   {
     name: 'a top-level cost that the sources name',
@@ -814,19 +841,19 @@ test.each([
     },
     sources: { message: 'untrusted' },
     words: [],
-    texts: ['{"message":"the session ended while the search ran, so it returns no hits"}'],
+    texts: ['the session ended while the search ran, so it returns no hits'],
   },
   {
     name: 'a message alone, which wins over a result',
     erasable: { message: 'the tool refused', result: { count: 1 }, hidden: { note: 'x' } },
-    sources: {},
+    sources: { message: 'owner_data' },
     words: [],
     texts: ['{"message":"the tool refused"}'],
   },
   {
     name: 'the result when the message is not a string',
     erasable: { message: 7, result: { count: 1 } },
-    sources: {},
+    sources: { count: 'owner_data' },
     words: [],
     texts: ['{"result":{"count":1}}'],
   },
@@ -883,8 +910,44 @@ test.each([
     scanLimit: 500,
   });
 
-  expect(page.entries.map((entry) => entry.text)).toStrictEqual([...row.texts]);
+  expect(page.entries.map((entry) => readFencedToolResult(entry.text) ?? entry.text)).toStrictEqual(
+    [...row.texts],
+  );
 });
+
+test.each([
+  ['a result', { result: { count: 1 } }, '{"count":1}'],
+  ['a message', { message: 'the tool refused' }, 'the tool refused'],
+] as const)(
+  'it reopens %s from before sources were saved as fenced outside content, because nixie cannot tell where it came from',
+  async (_title, erasable, inner) => {
+    const ctx = await setupTest();
+
+    await writeRecords(ctx.log, [
+      {
+        kind: 'tool_result',
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'conversation',
+        contentSource: 'untrusted',
+        payload: { outcome: 'result', sources: {} },
+        erasable,
+      },
+    ]);
+
+    const page = await readLogPage(ctx.log, {
+      thread: 'conversation',
+      after: 0,
+      from: null,
+      to: null,
+      words: [],
+      limit: 20,
+      include: ['owner', 'assistant', 'tools', 'tasks'],
+      scanLimit: 500,
+    });
+
+    expect(page.entries.map((entry) => readFencedToolResult(entry.text))).toStrictEqual([inner]);
+  },
+);
 
 test('it prints the short ID of a moment and an item in the entry of each moment and recall tool, for a record with hidden and for one with UUIDs', async () => {
   const ctx = await setupTest();
@@ -1167,11 +1230,7 @@ test('it leaves a reply that a void names out of a page and out of a single entr
     scanLimit: 500,
   });
 
-  const entry = await readLogEntry(
-    ctx.log,
-    { thread: 'conversation', sequence: lost.sequence },
-    new Map(),
-  );
+  const entry = await readLogEntry(ctx.log, { sequence: lost.sequence }, new Map());
 
   expect(page.entries.map((pageEntry) => pageEntry.sequence)).toStrictEqual([kept.sequence]);
   expect(entry).toBeNull();

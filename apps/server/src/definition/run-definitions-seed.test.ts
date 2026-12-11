@@ -418,6 +418,47 @@ test('it logs a warning for each skipped definition and each dropped tool', asyn
   ]);
 });
 
+test('it loads a task definition that sets log and logs a warning with its ID', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await mkdir(join(ctx.root, 'tasks', 'note-taker'), { recursive: true });
+
+  await writeFile(
+    join(ctx.root, 'tasks', 'note-taker', 'task.yaml'),
+    'name: Take notes\nbrief: Save what is worth keeping.\nlog: conversation\n',
+  );
+
+  const logged: [string, unknown, string | undefined][] = [];
+
+  const parts: SeedParts = {
+    config: {},
+    context: ctx.context.apiContext,
+    source: createPathSource({ directory: ctx.root }),
+    tasks: buildTestTaskSeed(),
+    buildPolicy: () => ({ rules: [], tools: [] }),
+    inForce: ctx.context.inForce,
+    state: buildStartState({ isReady: true, reason: null }),
+    log: (event, fields, level) => {
+      logged.push([event, fields, level]);
+    },
+  };
+
+  const result = await runDefinitionsSeed(parts);
+
+  expect([result.status, logged.filter((entry) => entry[2] === 'warn')]).toStrictEqual([
+    'seeded',
+    [
+      [
+        'definitions.task_log_ignored',
+        { kind: 'log_ignored', definition: 'note-taker', path: 'tasks/note-taker/task.yaml' },
+        'warn',
+      ],
+    ],
+  ]);
+});
+
 test('it turns the definitions part unready when a task definition has a fault', async () => {
   const ctx = await setupTest();
 

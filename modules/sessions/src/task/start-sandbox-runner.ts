@@ -11,7 +11,6 @@ import { readSandboxOwners } from '@heynixie/sandbox';
 import type { TaskRun } from '@heynixie/tasks/runs';
 import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/task';
 import {
-  conversationTaskID,
   probePauseRequested,
   readRunningStep,
   readStartedTaskIDs,
@@ -55,7 +54,6 @@ import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
 import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeForgottenThreadSummaries } from './remove-forgotten-thread-summaries';
-import { removeTaskReplies } from './remove-task-replies';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
 import { runOpenRound } from './run-open-round';
 import { runReportRerun } from './run-report-rerun';
@@ -69,6 +67,10 @@ export interface SandboxRunner {
   readonly runCallStep: RunStep;
 
   readonly cleanupSessions: (cause: SessionCleanupCause) => Promise<void>;
+
+  // cleans the sessions as cleanupSessions does, then starts no task turn until nixie stops, so a
+  // reset that stops nixie next leaves no task a moment to read again what it forgets
+  readonly cleanupAndHoldSessions: (cause: SessionCleanupCause) => Promise<void>;
 
   readonly stopCleanups: () => void;
 }
@@ -90,6 +92,9 @@ interface TaskRunner extends ModelGrantHolder {
   readonly abandoned: AbandonedSandboxes;
 
   readonly shutdown: AbortController;
+
+  // set once a reset holds every task's turns until the stop
+  isHeld: boolean;
 }
 
 export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, SandboxRunner>({
@@ -106,6 +111,7 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
       guards: new Map(),
       abandoned: createAbandonedSandboxes(options.log),
       shutdown: new AbortController(),
+      isHeld: false,
     };
 
     // The task role's secret goes in at start, so a deployment that lacks it fails here and not at
@@ -128,6 +134,11 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
       runStep: (input) => runStartedStep(runner, input),
       runCallStep: (input) => runCallTask(runner, input),
       cleanupSessions: (cause) => runTaskSessionCleanup(runner, cause),
+      cleanupAndHoldSessions: (cause) => {
+        runner.isHeld = true;
+
+        return runTaskSessionCleanup(runner, cause);
+      },
       stopCleanups: () => {
         runner.shutdown.abort(new Error('nixie is stopping'));
       },
@@ -250,7 +261,6 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
       return options.tools.startRun({
         runID: taskID,
         thread: taskID,
-        logThread: run.options.log === 'conversation' ? conversationTaskID : taskID,
         tools: collectEndpointTools(run),
         model: run.model,
         skills: run.skills,
@@ -325,7 +335,7 @@ function resolveTaskGuard(runner: TaskRunner, taskID: string): SessionGuard {
     return held;
   }
 
-  const guard = makeSessionGuard(runner.shutdown.signal);
+  const guard = makeSessionGuard(runner.shutdown.signal, () => runner.isHeld);
 
   runner.guards.set(taskID, guard);
 
@@ -590,14 +600,6 @@ async function runTaskSessionCleanup(
             });
           },
         });
-
-        // a reply can hold the images of what the forget removed, and a turn then reads the
-        // record. The task's step has ended, so it keeps no reply after this.
-        const replies = runner.options.inStepActions?.replies;
-
-        if (replies !== undefined) {
-          await removeTaskReplies(runner.options.context, replies, taskID);
-        }
       });
     }
   } finally {

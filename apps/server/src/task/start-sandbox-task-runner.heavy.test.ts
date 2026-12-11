@@ -349,7 +349,6 @@ function setupTest() {
             runID: `handed-${crypto.randomUUID()}`,
             toolUseMetaKey: null,
             thread: handed.thread,
-            logThread: handed.logThread,
             tools: [...handed.tools],
             ...(handed.connectionPins === undefined
               ? {}
@@ -803,7 +802,7 @@ test('it claims and answers a message to the conversation while every claim loop
   expect(busy).toBe(2);
 });
 
-test("it gives a task with the conversation's log the conversation's records through log.read, and records its own call on its own thread", async () => {
+test("it gives a task the conversation's records through log.read with thread conversation, and records its own call on its own thread", async () => {
   const base = setupTest();
 
   const ctx = await base.startTaskRuns();
@@ -817,7 +816,6 @@ test("it gives a task with the conversation's log the conversation's records thr
           name: 'Note taker',
           brief: 'Read the conversation and report what the owner asked.',
           memory: 'read',
-          log: 'conversation',
           tools: ['log.read'],
         },
       },
@@ -828,7 +826,7 @@ test("it gives a task with the conversation's log the conversation's records thr
 
   ctx.nixie.guest.addKindReplies(
     'worker',
-    { toolUse: { name: 'log.read', input: {} } },
+    { toolUse: { name: 'log.read', input: { thread: 'conversation' } } },
     {
       toolUse: {
         name: 'task.message',
@@ -861,7 +859,7 @@ test("it gives a task with the conversation's log the conversation's records thr
   ).toIncludeAllMembers(['tool_called', 'tool_result']);
 });
 
-test("it gives a task with the conversation's log a conversation entry whole through log.read with record", async () => {
+test('it gives a task a conversation entry whole through log.read with record', async () => {
   const base = setupTest();
 
   const ctx = await base.startTaskRuns();
@@ -889,7 +887,6 @@ test("it gives a task with the conversation's log a conversation entry whole thr
           name: 'Note taker',
           brief: 'Read one entry of the conversation and report.',
           memory: 'read',
-          log: 'conversation',
           tools: ['log.read'],
         },
       },
@@ -925,7 +922,7 @@ test("it gives a task with the conversation's log a conversation entry whole thr
   expect(read?.result).toInclude('"next":null');
 });
 
-test("it refuses a whole read of the conversation's entry to a task with no log grant, and shows none of its text", async () => {
+test("it purges a task's session and drops what the task read from the conversation when the user forgets that message", async () => {
   const base = setupTest();
 
   const ctx = await base.startTaskRuns();
@@ -952,25 +949,19 @@ test("it refuses a whole read of the conversation's entry to a task with no log 
         input: {
           name: 'Note taker',
           brief: 'Read one entry of the conversation and report.',
-          memory: 'read',
+          memory: 'none',
           tools: ['log.read'],
         },
       },
     },
     { text: 'Passed to the Note taker task.' },
-    { text: 'The note taker tried.' },
   );
 
   ctx.nixie.guest.addKindReplies(
     'worker',
     { toolUse: { name: 'log.read', input: { record: String(owner.sequence) } } },
-    {
-      toolUse: {
-        name: 'task.message',
-        input: { to: 'conversation', kind: 'report', body: 'Tried.' },
-      },
-    },
-    { text: 'Reported.' },
+    { text: 'Read it.' },
+    { text: 'Read nothing more.' },
   );
 
   await sendClientMessage(
@@ -981,10 +972,43 @@ test("it refuses a whole read of the conversation's entry to a task with no log 
 
   await waitForCondition(() => ctx.nixie.toolResults.some((result) => result.name === 'log.read'));
 
-  const read = ctx.nixie.toolResults.find((result) => result.name === 'log.read');
+  const readBefore = ctx.nixie.toolResults.find((result) => result.name === 'log.read')?.result;
+  const taskID = ctx.readStartedTaskID();
 
-  expect(read?.result).toInclude('no such entry');
-  expect(read?.result).not.toInclude('lantern walk');
+  const [sandbox] = await ctx.nixie.guest.adapter.list(taskID);
+
+  invariant(sandbox);
+
+  await ctx.api.client.conversation.forget({
+    clientActionID: crypto.randomUUID(),
+    thread: 'conversation',
+    sequence: owner.sequence,
+  });
+
+  ctx.nixie.guest.addKindReplies(
+    'conversation',
+    {
+      toolUse: {
+        name: 'task.message',
+        input: { to: taskID, kind: 'request', body: 'Say what you read.' },
+      },
+    },
+    { text: 'Asked the Note taker.' },
+  );
+
+  const turnsBefore = ctx.readTaskTurns().length;
+
+  await sendClientMessage(ctx.api.client, { text: 'Ask it again.' }, 'Asked the Note taker.');
+  await waitForCondition(() => ctx.readTaskTurns().length > turnsBefore);
+
+  const next = ctx.readTaskTurns().at(-1);
+
+  invariant(next);
+
+  expect(readBefore).toInclude('lantern walk');
+  expect(ctx.nixie.guest.purged).toContain(sandbox.id);
+  expect(next.frame.resume).toBeNull();
+  expect(next.frame.input.map((message) => message.text).join('\n')).not.toInclude('lantern walk');
 });
 
 test("it gives a task that the conversation starts with one skill that skill's instructions through skill.read, and refuses a skill off its list", async () => {

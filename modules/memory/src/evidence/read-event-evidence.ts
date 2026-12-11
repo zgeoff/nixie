@@ -9,14 +9,14 @@ import { requireUnforgottenQuote } from './require-unforgotten-quote';
 import type { SourceMessage } from './source-message';
 
 export interface EventSearch {
-  readonly thread: string;
   readonly quote: string;
 
   readonly eventID: number;
 }
 
-// The event ID is the record's sequence, so the forget is read from it before the record is read: a
-// forget that began leaves the record's key behind for a moment, then removes it.
+// The event is read from any thread, as log.read opens it. The event ID is the record's sequence, so
+// the forget is read from it before the record is read: a forget that began leaves the record's key
+// behind for a moment, then removes it.
 export async function readEventEvidence(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   search: EventSearch,
@@ -40,7 +40,6 @@ async function readEventMessage(
   const [entry] = await readRecords(log, {
     afterSequence: search.eventID - 1,
     beforeSequence: search.eventID + 1,
-    thread: search.thread,
     limit: 1,
   });
 

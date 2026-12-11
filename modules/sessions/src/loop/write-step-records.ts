@@ -1,13 +1,13 @@
 import type { LogRecord, RecordInput } from '@heynixie/log/records';
 import { requireStepUncut } from './require-step-uncut';
-import type { LoopStep } from './types';
+import type { StepWriter } from './types';
 import type { LoopWrite } from './write-loop-records';
 import { writeLoopRecords } from './write-loop-records';
 
 // Writes the records behind the step's lease and its cut, and keeps what it wrote among the step's
 // records.
 export async function writeStepRecords(
-  loop: LoopStep,
+  loop: StepWriter,
   records: readonly RecordInput[],
   write: Omit<LoopWrite, 'requireUncut'> = {},
 ): Promise<readonly LogRecord[] | null> {

@@ -6,7 +6,6 @@ import type { ShapeFault } from '../../report/types';
 import { pickReportMode } from '../../run/pick-report-mode';
 import type {
   TaskLimits,
-  TaskLog,
   TaskMemory,
   TaskPersona,
   TaskReport,
@@ -20,7 +19,6 @@ export interface TaskStartChoice {
   readonly model?: string | undefined;
   readonly persona?: TaskPersona | undefined;
   readonly memory?: TaskMemory | undefined;
-  readonly log?: TaskLog | undefined;
   readonly tools?: readonly string[] | undefined;
   readonly skills?: readonly string[] | undefined;
   readonly report?: TaskReport | undefined;
@@ -51,7 +49,6 @@ export type TaskStartChoiceRefusal =
   | { readonly reason: 'stranger_with_memory' }
   | { readonly reason: 'wider_memory' }
   | { readonly reason: 'self_notes_start' }
-  | { readonly reason: 'wider_log' }
   | { readonly reason: 'wider_persona' }
   | {
       readonly reason: 'over_limit';
@@ -74,7 +71,6 @@ export interface TaskStarter {
   readonly tools: readonly string[];
   readonly memory: TaskMemory;
   readonly persona: TaskPersona;
-  readonly log: TaskLog;
 
   // the skills the starter's own tools may use, which bound the skills a start may name
   readonly skills: readonly string[];
@@ -128,13 +124,6 @@ export function planTaskStart(
   // Memory reaches a task's turn through its options and no tool, so the tool check misses it.
   if (memory === 'read' && starter.memory === 'none') {
     return refuse({ reason: 'wider_memory' });
-  }
-
-  // Like memory, the log reaches a task through its options and no tool.
-  const log = choice.log ?? 'own';
-
-  if (log === 'conversation' && starter.log !== 'conversation') {
-    return refuse({ reason: 'wider_log' });
   }
 
   const skills = [...new Set(choice.skills)].toSorted();
@@ -211,7 +200,6 @@ export function planTaskStart(
       profile: model?.profile ?? null,
       persona,
       memory,
-      log,
       tools: kept,
       report: pickReportMode(choice.report, 'start', bounds),
       limits,

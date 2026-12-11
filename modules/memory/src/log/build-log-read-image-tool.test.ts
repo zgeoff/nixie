@@ -158,7 +158,7 @@ test('it refuses an image the owner forgot as image unavailable', async () => {
   expect(outcome).toStrictEqual({ status: 'error', message: 'image unavailable' });
 });
 
-test("it refuses an owner's image from another thread as image unavailable", async () => {
+test("it opens an owner's image from another thread", async () => {
   const ctx = await setupTest();
 
   const [photo] = await writeRecords(ctx.log, [
@@ -182,10 +182,13 @@ test("it refuses an owner's image from another thread as image unavailable", asy
       input: { eventID: String(photo.sequence), number: 1 },
       toolUseID: null,
     },
-    buildMockToolContext({ thread: 'conversation' }),
+    buildMockToolContext({
+      thread: 'conversation',
+      session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
+    }),
   );
 
-  expect(outcome).toStrictEqual({ status: 'error', message: 'image unavailable' });
+  expect(outcome).toMatchObject({ status: 'ok', result: { number: 1, mediaType: 'image/png' } });
 });
 
 test('it refuses an image that a record other than an owner message holds as image unavailable', async () => {
@@ -363,7 +366,7 @@ test('it refuses a photo that a moment.read record pointed to once the owner for
   expect(outcome).toStrictEqual({ status: 'error', message: 'image unavailable' });
 });
 
-test('it refuses a photo that a moment.read record points to when the moment is on another thread', async () => {
+test('it opens a photo that a moment.read record points to when the moment is on another thread', async () => {
   const ctx = await setupTest();
 
   const [photo] = await writeRecords(ctx.log, [
@@ -413,39 +416,8 @@ test('it refuses a photo that a moment.read record points to when the moment is 
       input: { eventID, number: Number(numbers[0]) },
       toolUseID: null,
     },
-    buildMockToolContext({ thread: 'conversation' }),
-  );
-
-  expect(outcome).toStrictEqual({ status: 'error', message: 'image unavailable' });
-});
-
-test('it opens an image of the log thread of the run, not of its own thread', async () => {
-  const ctx = await setupTest();
-
-  const [photo] = await writeRecords(ctx.log, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      contentSource: 'owner',
-      payload: { images: [{ mediaType: 'image/png' }] },
-      erasable: { text: 'The shelf plan', spans: [{ start: 0, end: 14, source: 'typed' }] },
-      attachments: [new TextEncoder().encode('shelf-plan-A')],
-    },
-  ]);
-
-  invariant(photo);
-
-  const outcome = await ctx.tool.run(
-    {
-      callID: 'call-1',
-      tool: 'log.read_image',
-      input: { eventID: String(photo.sequence), number: 1 },
-      toolUseID: null,
-    },
     buildMockToolContext({
-      thread: 'task-1',
-      logThread: 'conversation',
+      thread: 'conversation',
       session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
     }),
   );
@@ -453,7 +425,7 @@ test('it opens an image of the log thread of the run, not of its own thread', as
   expect(outcome).toMatchObject({ status: 'ok', result: { number: 1, mediaType: 'image/png' } });
 });
 
-test('it returns image unavailable for a conversation image to a run whose log thread is its own', async () => {
+test('it opens an image of a thread other than the thread the run reads by default', async () => {
   const ctx = await setupTest();
 
   const [photo] = await writeRecords(ctx.log, [
@@ -479,10 +451,9 @@ test('it returns image unavailable for a conversation image to a run whose log t
     },
     buildMockToolContext({
       thread: 'task-1',
-      logThread: 'task-1',
       session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
     }),
   );
 
-  expect(outcome).toStrictEqual({ status: 'error', message: 'image unavailable' });
+  expect(outcome).toMatchObject({ status: 'ok', result: { number: 1, mediaType: 'image/png' } });
 });

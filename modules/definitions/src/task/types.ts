@@ -28,6 +28,11 @@ export type TaskDefinitionWarning =
       readonly field: string;
     }
   | {
+      readonly kind: 'log_ignored';
+      readonly definition: string;
+      readonly path: string;
+    }
+  | {
       readonly kind: 'tool_dropped';
       readonly definition: string;
       readonly tool: string;

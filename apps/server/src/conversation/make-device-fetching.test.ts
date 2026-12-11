@@ -38,7 +38,6 @@ async function setupTest(rules: readonly RuleEntry[]) {
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: tools.map((tool) => tool.name),
     model: { model: 'model-a', profile: 'chat-direct' },
     stepRunID: 'conversation@1',

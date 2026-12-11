@@ -140,7 +140,6 @@ function setupTest() {
           {
             runID: 'run-1',
             thread: 'conversation',
-            logThread: 'conversation',
             tools: ['skill.write'],
             model: { model: 'model-a', profile: 'chat-direct' },
           },
@@ -197,7 +196,6 @@ function setupTest() {
           {
             runID: 'run-2',
             thread: claim.lease.workID,
-            logThread: claim.lease.workID,
             tools: ['mail.send'],
             model: { model: 'model-a', profile: 'chat-direct' },
             stepRunID: buildStepRunID(claim),
@@ -314,7 +312,6 @@ test("it reads a skill on the conversation's list for the conversation", async (
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -351,7 +348,6 @@ test('it refuses a skill to a run on another thread of the endpoint', async () =
       run: {
         runID: 'run-2',
         thread: 'task-a',
-        logThread: 'task-a',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -389,7 +385,6 @@ test('it reads the new text of a skill after a reload that seeds the changed fil
   const run = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: [],
     model: { model: 'test-model', profile: 'standard' },
   };

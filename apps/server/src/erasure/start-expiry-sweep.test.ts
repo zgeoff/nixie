@@ -37,7 +37,6 @@ function setupTest() {
             {
               runID: 'run-1',
               thread: 'conversation',
-              logThread: 'conversation',
               tools: ['notes.lookup'],
               model: { model: 'test-model', profile: 'standard' },
             },

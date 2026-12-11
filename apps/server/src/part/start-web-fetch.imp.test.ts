@@ -79,7 +79,6 @@ async function setupTest() {
           run: {
             runID: 'run-1',
             thread: 'conversation',
-            logThread: 'conversation',
             tools: ['web.fetch'],
             model: { model: 'model-a', profile: 'chat-direct' },
           },
@@ -144,7 +143,6 @@ test.skipIf(!hasImpHost)(
         run: {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: ['web.fetch'],
           model: { model: 'model-a', profile: 'chat-direct' },
         },

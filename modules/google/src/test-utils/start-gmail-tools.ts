@@ -92,7 +92,6 @@ export async function startGmailTools(options: GmailToolsOptions = {}): Promise<
   const run = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: tools.map((tool) => tool.name),
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
@@ -133,7 +132,6 @@ export async function startGmailTools(options: GmailToolsOptions = {}): Promise<
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },

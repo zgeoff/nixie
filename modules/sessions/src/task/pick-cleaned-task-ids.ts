@@ -1,5 +1,5 @@
-import { conversationTaskID } from '@heynixie/tasks/task';
 import type { TaskSetup } from '@heynixie/tasks/task';
+import { match } from 'ts-pattern';
 
 export interface CleanupCandidate {
   readonly taskID: string;
@@ -15,31 +15,33 @@ function hasNotebookTool(candidate: CleanupCandidate): boolean {
   );
 }
 
-// A task is picked when it reads memory, is a definition's task, whose version may read memory in a
-// later task run, holds the forgotten record on its thread, or holds the log grant while the record
-// sits on the conversation's thread. Each way leaves the record's text in its session.
+// record: a forgotten record or a reset of the conversation; other: any forget of memory
+export type CleanupKind = 'record' | 'note' | 'other';
+
+// A forgotten record picks every started task and every definition's task, because any task can
+// read any thread with log.read. Any other forget picks a task that reads memory, and a
+// definition's task.
 export function pickCleanedTaskIDs(
   candidates: readonly CleanupCandidate[],
-  recordThread: string | null,
-  isNote = false,
+  kind: CleanupKind,
 ): readonly string[] {
-  if (isNote) {
-    return candidates
-      .filter((candidate) => candidate.setup?.kind === 'definition' || hasNotebookTool(candidate))
-      .map((candidate) => candidate.taskID);
-  }
-
   return candidates
-    .filter(
-      (candidate) =>
-        (candidate.setup?.kind === 'started' &&
-          (candidate.setup.options?.memory === 'read' ||
-            candidate.setup.options?.memory === 'self_notes')) ||
-        candidate.setup?.kind === 'definition' ||
-        (candidate.setup?.kind === 'started' &&
-          candidate.setup.options?.log === 'conversation' &&
-          recordThread === conversationTaskID) ||
-        candidate.taskID === recordThread,
+    .filter((candidate) =>
+      match(kind)
+        .with('note', () => candidate.setup?.kind === 'definition' || hasNotebookTool(candidate))
+        .with(
+          'record',
+          () => candidate.setup?.kind === 'started' || candidate.setup?.kind === 'definition',
+        )
+        .with(
+          'other',
+          () =>
+            (candidate.setup?.kind === 'started' &&
+              (candidate.setup.options?.memory === 'read' ||
+                candidate.setup.options?.memory === 'self_notes')) ||
+            candidate.setup?.kind === 'definition',
+        )
+        .exhaustive(),
     )
     .map((candidate) => candidate.taskID);
 }

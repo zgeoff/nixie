@@ -1,12 +1,14 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { publishChanged, readRecords, writeRecords } from '@heynixie/log/records';
 import { buildExpiryErasable, expiryErasableDescriptor, runExpiry } from '@heynixie/memory';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { verifySessionToken } from '../session/verify-session-token';
+import { buildSeeder } from '../test-utils/build-seeder';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { readHeadSequence } from '../utils/read-head-sequence';
@@ -22,6 +24,7 @@ async function setupTest() {
   return {
     ...api,
     laptop,
+    seed: buildSeeder(api),
     runExpiredToolCall: async () => {
       const dayMs = 86_400_000;
 
@@ -35,7 +38,6 @@ async function setupTest() {
         {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: ['notes.lookup'],
           model: { model: 'test-model', profile: 'standard' },
         },
@@ -66,14 +68,19 @@ async function setupTest() {
         batchSize: 500,
       });
     },
-    follow: (head: number, thread: string | undefined, afterSequence: number) =>
+    follow: (
+      head: number,
+      thread: string | undefined,
+      afterSequence: number,
+      signal?: AbortSignal,
+    ) =>
       streamLivePage(api.context, caller, {
         head,
         afterSequence,
         lastEventID: undefined,
         thread,
         clipPayloads: undefined,
-        signal: undefined,
+        signal,
         buildUnauthorized: () => new Error('the session is revoked'),
       }),
   };
@@ -145,6 +152,78 @@ test('it tells a thread on screen at the start of an expiry which of its records
   }
 
   expect(notices).toStrictEqual([{ sequences: [result.record.sequence] }]);
+});
+
+test('it sends a kept reply that arrives while a thread on screen waits, marked as kept', async () => {
+  const ctx = await setupTest();
+  const step = await ctx.seed.conversationStep();
+  const head = await readHeadSequence(ctx.context);
+
+  const stop = new AbortController();
+
+  onTestFinished(() => {
+    stop.abort();
+  });
+
+  const events = ctx.follow(head, 'conversation', head, stop.signal);
+
+  const opened = await events.next();
+
+  invariant(opened.done !== true && opened.value.kind === 'opened', 'the stream opened first');
+  publishChanged(ctx.writer, ['nixie']);
+
+  const seen: unknown[] = [];
+
+  void (async () => {
+    for await (const event of events) {
+      // a record event is a proxy that carries its event ID, which a strict match refuses
+      seen.push({ ...event });
+    }
+  })();
+
+  await waitFor(() => {
+    invariant(seen.length === 1, 'the first read came back empty, and the stream waits');
+  });
+
+  const reply = await ctx.seed.keptReply({
+    claim: step.claim,
+    thread: 'conversation',
+    text: 'The beans go in the east bed.',
+  });
+
+  await waitFor(() => {
+    expect(seen).toStrictEqual([
+      { kind: 'changed', topics: ['nixie'] },
+      {
+        kind: 'record',
+        record: {
+          kind: 'model.request_started',
+          recordedAt: expect.any(Date),
+          sequence: expect.any(Number),
+          thread: 'conversation',
+        },
+      },
+      {
+        kind: 'record',
+        record: {
+          kind: 'model.message',
+          recordedAt: expect.any(Date),
+          sequence: expect.any(Number),
+          thread: 'conversation',
+        },
+      },
+      {
+        kind: 'record',
+        record: {
+          kind: 'model.reply',
+          message: { isKept: true, text: 'The beans go in the east bed.' },
+          recordedAt: reply.recordedAt,
+          sequence: reply.sequence,
+          thread: 'conversation',
+        },
+      },
+    ]);
+  });
 });
 
 test('it tells a thread on screen at the finish of an expiry, for a view that read its records after the start', async () => {

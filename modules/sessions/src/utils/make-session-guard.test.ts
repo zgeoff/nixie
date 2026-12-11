@@ -253,3 +253,28 @@ test('it rejects a cleanup whose own work never ends once the shutdown begins', 
 
   expect(cleanup).rejects.toThrow('nixie is stopping');
 });
+
+test('it runs a cleanup while held, and starts no turn until the shutdown rejects it', async () => {
+  const shutdown = new AbortController();
+
+  const guard = makeSessionGuard(shutdown.signal, () => true);
+  const order: string[] = [];
+
+  const turn = guard.withTurn(() => {
+    order.push('turn');
+
+    return Promise.resolve();
+  });
+
+  await guard.withInvalidation(() => {
+    order.push('cleanup');
+
+    return Promise.resolve();
+  });
+
+  shutdown.abort(new Error('nixie is stopping'));
+
+  await Promise.allSettled([turn]);
+
+  expect([order, Bun.peek.status(turn)]).toStrictEqual([['cleanup'], 'rejected']);
+});

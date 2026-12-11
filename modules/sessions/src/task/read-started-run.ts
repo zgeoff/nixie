@@ -108,7 +108,6 @@ async function readDefinitionRun(runner: RunReader, taskID: string): Promise<Sta
       profile: choice?.profile ?? null,
       persona: version.persona,
       memory: version.memory,
-      log: version.log,
       tools: pickRunTools(version, runner.options),
       report: found.report.mode,
       limits: buildTaskRunLimits(runner.options.models.limits.taskRun.default),
@@ -201,7 +200,6 @@ async function readCallRun(
       profile: roles.call ?? roles.conversation,
       persona: 'default',
       memory: 'read',
-      log: 'own',
       tools: pickCallTools(
         calls.conversationToolNames,
         calls.addedToolNames,
@@ -227,7 +225,6 @@ function buildStartedRun(runner: RunReader, setup: StartedTaskSetup): StartedRun
     profile: null,
     persona: 'none',
     memory: 'none',
-    log: 'own',
     tools: startedTaskDefaultTools,
     report: 'wake',
     limits: buildTaskRunLimits(runner.options.models.limits.taskRun.default),

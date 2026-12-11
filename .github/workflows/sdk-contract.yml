@@ -45,9 +45,7 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - name: Install
-        run: bun install --frozen-lockfile --ignore-scripts
-
+      # the read imports nothing outside the repo, so it runs before the install
       - name: Read whether the SDK version changed
         id: sdk
         env:
@@ -55,6 +53,10 @@ jobs:
           # whether the secret is set, never its value: the lane's tests skip without a credential
           HAS_MODEL_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
         run: bun run --silent ci:sdk-contract:read-sdk-change
+
+      - name: Install
+        if: ${{ steps.sdk.outputs.run == 'true' }}
+        run: bun install --frozen-lockfile --ignore-scripts
 
       # The preset named in the model pins OpenRouter to the Anthropic provider, because Claude Code
       # sends no provider setting of its own.

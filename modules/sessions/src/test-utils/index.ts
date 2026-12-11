@@ -7,6 +7,13 @@ export type { ScriptedLoopGuest, ScriptedReply } from './build-scripted-loop-gue
 export { buildScriptedLoopGuest } from './build-scripted-loop-guest';
 export { buildStubToolEndpoint } from './build-stub-tool-endpoint';
 export { startTestTasks } from './start-test-tasks';
+export type { KeptReplyInput } from './seed-kept-reply';
+export { seedKeptReply } from './seed-kept-reply';
+export type { ReplySeederDeps } from './build-reply-seeder';
+export { buildReplySeeder } from './build-reply-seeder';
+export { seedTaskEndInvalidation } from './seed-task-end-invalidation';
+export type { InvalidationSeederDeps } from './build-invalidation-seeder';
+export { buildInvalidationSeeder } from './build-invalidation-seeder';
 export { runNextStep } from './run-next-step';
 export { buildStubTurnStop } from './build-stub-turn-stop';
 export { buildMockTaskMessageView } from './build-mock-task-message-view';

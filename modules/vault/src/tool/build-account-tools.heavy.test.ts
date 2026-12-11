@@ -82,7 +82,6 @@ async function setupTest() {
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: accounts.tools.map((tool) => tool.name),
     model: { model: 'm', profile: 'p' },
   };
@@ -370,7 +369,6 @@ test('it tells the assistant to reset an account of its own through its mailbox'
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: ['account.sign_in'],
     model: { model: 'm', profile: 'p' },
   };
@@ -668,7 +666,6 @@ test('it lists an account whose password is shorter than the minimum with a warn
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'm', profile: 'p' },
       },
@@ -700,7 +697,6 @@ test('it lists the accounts with no password and leaves a forgotten one out', as
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'm', profile: 'p' },
       },
@@ -823,7 +819,6 @@ test('it hands the guest an inspect request and returns its report', async () =>
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'm', profile: 'p' },
       },
@@ -860,7 +855,6 @@ test('it asks the guest for a card look when the inspect names the kind card', a
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'm', profile: 'p' },
       },
@@ -934,7 +928,6 @@ test('it lists a locked account with its label, a note that nixie cannot read it
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'm', profile: 'p' },
       },

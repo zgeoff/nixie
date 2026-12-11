@@ -431,7 +431,6 @@ test('#conversation.send keeps the bytes of the audio file readable on the threa
   });
 
   const stored = await readOwnerAudio(ctx.context.log, {
-    thread: 'conversation',
     sequence: sent.sequence,
     position: 0,
   });
@@ -462,7 +461,6 @@ test('#conversation.send stores the audio file after the images of the same mess
   });
 
   const stored = await readOwnerAudio(ctx.context.log, {
-    thread: 'conversation',
     sequence: sent.sequence,
     position: 0,
   });

@@ -132,7 +132,6 @@ function runGateOfSubject(
     quote: request.quote ?? null,
     eventID: request.eventID ?? null,
     thread: request.caller.thread,
-    logThread: request.caller.logThread,
     until: request.until ?? null,
     ...(request.caller.typedEvidence === undefined
       ? {}

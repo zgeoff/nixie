@@ -37,7 +37,7 @@ export async function writeNoteUnlink(
     };
   }
 
-  const resolved = await resolveUnlinkTarget(toScope(context, request.logThread), parsed);
+  const resolved = await resolveUnlinkTarget(toScope(context), parsed);
 
   if (resolved === null) {
     return { status: 'unlinked', isUnlinked: false };

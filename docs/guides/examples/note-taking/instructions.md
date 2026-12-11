@@ -1,6 +1,6 @@
-Read the user's messages on the conversation's thread with `log.read`. Pass the first time of the
-`since` block as `from` and the second as `to`. Call `log.read` again with `next` as `after` until
-`next` is null.
+Read the user's messages on the conversation's thread with `log.read`, passing `thread` as
+`conversation`. Pass the first time of the `since` block as `from` and the second as `to`. Call
+`log.read` again with `next` as `after` until `next` is null.
 
 Then save each fact worth remembering. Make one `memory.remember` call for each memory:
 

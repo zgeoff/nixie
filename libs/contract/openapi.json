@@ -346,6 +346,21 @@
                               }
                             }
                           },
+                          "invalidation": {
+                            "type": "object",
+                            "properties": {
+                              "scope": {
+                                "enum": [
+                                  "task_end",
+                                  "transcript"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "scope"
+                            ]
+                          },
                           "isExpired": {
                             "const": true
                           },
@@ -421,6 +436,9 @@
                                     "durationSeconds"
                                   ]
                                 }
+                              },
+                              "isKept": {
+                                "const": true
                               },
                               "isVoided": {
                                 "const": true
@@ -1148,6 +1166,21 @@
                                 }
                               }
                             },
+                            "invalidation": {
+                              "type": "object",
+                              "properties": {
+                                "scope": {
+                                  "enum": [
+                                    "task_end",
+                                    "transcript"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "scope"
+                              ]
+                            },
                             "isExpired": {
                               "const": true
                             },
@@ -1223,6 +1256,9 @@
                                       "durationSeconds"
                                     ]
                                   }
+                                },
+                                "isKept": {
+                                  "const": true
                                 },
                                 "isVoided": {
                                   "const": true
@@ -56434,6 +56470,21 @@
                                         }
                                       }
                                     },
+                                    "invalidation": {
+                                      "type": "object",
+                                      "properties": {
+                                        "scope": {
+                                          "enum": [
+                                            "task_end",
+                                            "transcript"
+                                          ],
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "scope"
+                                      ]
+                                    },
                                     "isExpired": {
                                       "const": true
                                     },
@@ -56509,6 +56560,9 @@
                                               "durationSeconds"
                                             ]
                                           }
+                                        },
+                                        "isKept": {
+                                          "const": true
                                         },
                                         "isVoided": {
                                           "const": true

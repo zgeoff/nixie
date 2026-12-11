@@ -58,7 +58,6 @@ export async function startTestAccountTools() {
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: accounts.tools.map((tool) => tool.name),
     model: { model: 'm', profile: 'p' },
   };

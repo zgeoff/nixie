@@ -20,6 +20,7 @@ interface TestConversationResetOptions {
   readonly adapter: ConversationErasableOptions['adapter'];
   readonly log: Logger;
   readonly stopWork?: () => Promise<void>;
+  readonly cleanupTaskSessions?: ConversationErasableOptions['cleanupTaskSessions'];
   readonly clearFetchPauses?: () => void;
   readonly logIndex?: LogIndexErasure;
   readonly removeTurnInputs?: ErasureEffects['removeTurnInputs'];
@@ -62,6 +63,7 @@ export function startTestConversationReset(
       context,
       adapter: options.adapter,
       stopWork: options.stopWork ?? (() => Promise.resolve()),
+      cleanupTaskSessions: options.cleanupTaskSessions ?? (() => Promise.resolve()),
       logIndex: options.logIndex ?? noLogIndex,
       clearFetchPauses: options.clearFetchPauses ?? (() => {}),
     }),

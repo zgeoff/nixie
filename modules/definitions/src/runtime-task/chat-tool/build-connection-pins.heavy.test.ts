@@ -184,7 +184,6 @@ function setupTest() {
             runID: `run-${crypto.randomUUID()}`,
             toolUseMetaKey: null,
             thread: 'run-fire',
-            logThread: 'run-fire',
             tools: [...tools],
             connectionPins,
             model: { model: 'claude-test-errands', profile: 'errands' },

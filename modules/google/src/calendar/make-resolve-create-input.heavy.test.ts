@@ -41,7 +41,6 @@ async function setupTest() {
         run: {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: [],
           model: { model: 'model-a', profile: 'chat-direct' },
         },

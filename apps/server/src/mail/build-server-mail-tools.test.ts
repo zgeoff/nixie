@@ -67,7 +67,6 @@ test('it sends an attachment that mail.save_attachment kept as a file of the thr
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['mail.save_attachment'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },

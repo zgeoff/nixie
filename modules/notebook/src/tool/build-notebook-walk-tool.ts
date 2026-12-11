@@ -68,7 +68,6 @@ export function buildNotebookWalkTool(readStore: () => NotebookToolStore): ToolD
 
       const walked = await readStore().walk(
         {
-          logThread: context.run.logThread,
           canReadLog: context.run.tools.includes('log.read'),
           canRecall: context.run.tools.includes('memory.recall'),
         },

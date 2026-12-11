@@ -12,9 +12,6 @@ export interface ContentGateRequest {
   readonly eventID: number | null;
   readonly thread: string;
 
-  // the thread a cited event is read from
-  readonly logThread: string;
-
   readonly until: number | null;
 
   // the frame whose messages count as typed places; without it no message counts

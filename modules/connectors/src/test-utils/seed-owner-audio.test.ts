@@ -18,7 +18,7 @@ test('it writes an owner message that holds the audio file, and returns its sequ
     durationSeconds: 5,
   });
 
-  const stored = await readOwnerAudio(ctx.log, { thread: 'conversation', sequence, position: 0 });
+  const stored = await readOwnerAudio(ctx.log, { sequence, position: 0 });
 
   expect(stored).toStrictEqual({
     mediaType: 'audio/mpeg',
@@ -37,7 +37,7 @@ test('it takes the media type of the file from its input', async () => {
     mediaType: 'audio/wav',
   });
 
-  const stored = await readOwnerAudio(ctx.log, { thread: 'conversation', sequence, position: 0 });
+  const stored = await readOwnerAudio(ctx.log, { sequence, position: 0 });
 
   expect(stored?.mediaType).toBe('audio/wav');
 });

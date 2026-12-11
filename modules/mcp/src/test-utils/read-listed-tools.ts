@@ -57,7 +57,6 @@ export async function readListedTools(
     toolUseMetaKey: null,
     runID: crypto.randomUUID(),
     thread: 'thread-1',
-    logThread: 'thread-1',
     tools: [...tools],
     model: { model: 'model-1', profile: 'profile-1' },
   });

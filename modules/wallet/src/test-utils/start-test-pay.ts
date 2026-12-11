@@ -71,7 +71,6 @@ export async function startTestPay(options: TestPayOptions) {
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: wallet.tools.map((tool) => tool.name),
     model: { model: 'm', profile: 'p' },
   };

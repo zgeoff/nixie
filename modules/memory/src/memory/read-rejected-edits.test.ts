@@ -79,7 +79,6 @@ test('it leaves out a rejected edit from outside the conversation', async () => 
       hasSelfNoteGrant: false,
       isSelfNoteOnly: false,
       thread: 'task-garden',
-      logThread: 'task-garden',
       taskID: 'task-garden',
       runID: 'task-garden',
       model: 'claude-test-1',

@@ -7,8 +7,8 @@ export const modelSessionInvalidatedCodec = defineRecordCodec(
   z.object({
     ...sessionCleanupCauseShape,
 
-    // What wrote the invalidation, when no forget did: task_end for the removal of an ended task's
-    // keys, and transcript for the invalidation of every live transcript. A forget writes none.
+    // What wrote the invalidation: task_end for the removal of an ended task's keys, and transcript
+    // for a forget's finish, which invalidates every live transcript. A session cleanup writes none.
     scope: z.enum(['task_end', 'transcript']).exactOptional(),
   }),
 );

@@ -83,7 +83,6 @@ export async function startTestListen(options: TestListenOptions) {
   const run: ToolRun = {
     runID: 'run-1',
     thread,
-    logThread: thread,
     tools: [tool.name],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },

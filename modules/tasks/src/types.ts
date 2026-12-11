@@ -81,7 +81,6 @@ export interface DefinitionVersion {
   readonly profile: string | null;
   readonly persona: TaskPersona;
   readonly memory: TaskMemory;
-  readonly log: TaskLog;
   readonly tools: readonly string[];
 
   // the skills a run of the version may use: none when the file lists none
@@ -234,15 +233,12 @@ export interface TaskUsage {
   readonly dollars: number;
 }
 
-export type TaskLog = 'own' | 'conversation';
-
 export interface TaskRunOptions {
   readonly model: string | null;
 
   readonly profile: string | null;
   readonly persona: TaskPersona;
   readonly memory: TaskMemory;
-  readonly log: TaskLog;
   readonly tools: readonly string[];
   readonly report: TaskReport;
   readonly limits: TaskLimits;

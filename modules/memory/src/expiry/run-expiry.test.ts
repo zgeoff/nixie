@@ -78,7 +78,6 @@ async function setupTest() {
         {
           runID: `run-${thread}`,
           thread,
-          logThread: thread,
           tools: ['notes.lookup'],
           model: { model: 'test-model', profile: 'standard' },
         },

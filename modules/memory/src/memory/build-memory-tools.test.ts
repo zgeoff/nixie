@@ -107,7 +107,6 @@ async function setupTest(config: TestMemoryOptions = {}) {
         caller: {
           origin: 'conversation',
           thread: 'conversation',
-          logThread: 'conversation',
           taskID: 'conversation',
           runID: 'conversation',
           model: 'test-model',
@@ -150,7 +149,6 @@ async function setupTest(config: TestMemoryOptions = {}) {
         {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: [tool],
           model: { model: 'test-model', profile: 'standard' },
         },
@@ -323,7 +321,6 @@ test('it returns a proposal with the sentence for its reason, not an error, for 
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -363,7 +360,6 @@ test("it writes no proposal when the calling step's own check refuses", async ()
         run: {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: [],
           model: { model: 'test-model', profile: 'standard' },
           requireUncut: () =>
@@ -494,7 +490,6 @@ test.each(['shared', 'self'] as const)(
         run: {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: [],
           model: { model: 'test-model', profile: 'standard' },
         },
@@ -532,7 +527,6 @@ test('it gives the token sentence for a fact with a number its typed quote lacks
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -571,7 +565,6 @@ test('it applies a write under an allow rule though the owner never typed the nu
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -631,7 +624,6 @@ test("it names the gate's configured window in the sentence for a quote older th
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -681,7 +673,6 @@ test('it applies a backed edit of the item its short ID names as a new version a
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.edit'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -719,7 +710,6 @@ test('it turns an edit with no backing words into a proposal with the sentence f
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.edit'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -772,7 +762,6 @@ test('it records an edit call with neither its text nor its quote, which the gat
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.edit'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -822,7 +811,6 @@ test('it returns a stale edit to the model as an error that names the item by it
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -854,7 +842,6 @@ test('it returns an edit of an ID that names no item to the model as an error wi
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -904,7 +891,6 @@ test('it retires the item its short ID names when the model read it and you aske
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -955,7 +941,6 @@ test('it returns a full proposal cap to the model as an error', async () => {
     run: {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: [],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -998,7 +983,6 @@ test('it recalls items with a result that its output schema accepts', async () =
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -1070,7 +1054,6 @@ test('it recalls a version with its quote, its model and the line that says wher
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1126,7 +1109,6 @@ test('it recalls a version made from a photo with the event and number of its im
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1179,7 +1161,6 @@ test('it recalls a version with no quote or model without them', async () => {
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1230,7 +1211,6 @@ test('it recalls an approved proposal as approved by the owner, with its stored 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1280,7 +1260,6 @@ test('it recalls each past version with the version that replaced it', async () 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1329,7 +1308,6 @@ test('it recalls the item its short ID names', async () => {
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1357,7 +1335,6 @@ test('it recalls an item by the item ID the model read before short IDs, under i
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1384,7 +1361,6 @@ test('it gives the model a recalled item and leaves no readable copy once the it
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1440,7 +1416,6 @@ test('it applies a remembered fact and leaves no readable copy of its text once 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1479,7 +1454,6 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
   const run = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: ['memory.remember', 'memory.edit'],
     model: { model: 'test-model', profile: 'standard' },
   };
@@ -1659,7 +1633,6 @@ test('it recalls an item at its revision after a label edit, in its memory line 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.recall'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1696,7 +1669,6 @@ test('it lists a text edit proposed after a label edit at the revision it read, 
     caller: {
       origin: 'conversation',
       thread: 'conversation',
-      logThread: 'conversation',
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
@@ -1728,7 +1700,6 @@ test('it names the revision in the stale error for an edit that read the version
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.edit'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1767,7 +1738,6 @@ test('it retires an item at its revision when the model read its text before a l
     caller: {
       origin: 'conversation',
       thread: 'conversation',
-      logThread: 'conversation',
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
@@ -1793,7 +1763,6 @@ test('it retires an item at its revision when the model read its text before a l
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.retire'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1861,7 +1830,6 @@ test('it records a remember call with neither its text nor its quote, which the 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -1951,7 +1919,6 @@ test.each([
         {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: [tool],
           model: { model: 'test-model', profile: 'standard' },
         },
@@ -1999,7 +1966,7 @@ test("it saves a task's memory from the user's message on the conversation's thr
 
   const outcome = await ctx.rememberAsTask(
     { eventID: `#${String(sequence)}` },
-    { thread: 'task-4', logThread: 'conversation' },
+    { thread: 'task-4' },
   );
 
   invariant(outcome.status === 'ok' && typeof outcome.result['itemID'] === 'string');
@@ -2058,7 +2025,7 @@ test("it saves a task's memory from the user's message on the conversation's thr
   ]);
 });
 
-test("it saves nothing of a granted task's save that fails inside its write transaction", async () => {
+test("it saves nothing of a task's save that fails inside its write transaction", async () => {
   const gate = { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) };
 
   const message = {
@@ -2082,10 +2049,7 @@ test("it saves nothing of a granted task's save that fails inside its write tran
 
   const dryEvent = await writeOwnerMessageRecord(dry.memory.log, message);
 
-  await dry.rememberAsTask(
-    { eventID: `#${String(dryEvent)}` },
-    { thread: 'task-4', logThread: 'conversation' },
-  );
+  await dry.rememberAsTask({ eventID: `#${String(dryEvent)}` }, { thread: 'task-4' });
 
   const attempt = { reads: 0 };
 
@@ -2104,10 +2068,7 @@ test("it saves nothing of a granted task's save that fails inside its write tran
 
   const sequence = await writeOwnerMessageRecord(ctx.memory.log, message);
 
-  const save = ctx.rememberAsTask(
-    { eventID: `#${String(sequence)}` },
-    { thread: 'task-4', logThread: 'conversation' },
-  );
+  const save = ctx.rememberAsTask({ eventID: `#${String(sequence)}` }, { thread: 'task-4' });
 
   const [settled] = await Promise.allSettled([save]);
 
@@ -2127,7 +2088,7 @@ test("it saves nothing of a granted task's save that fails inside its write tran
   expect(notices).toStrictEqual([]);
 });
 
-test('it proposes a granted task save the checker does not assert, with one proposal record', async () => {
+test('it proposes a task save the checker does not assert, with one proposal record', async () => {
   const ctx = await setupTest({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'unsure' })) },
   });
@@ -2140,7 +2101,7 @@ test('it proposes a granted task save the checker does not assert, with one prop
 
   const outcome = await ctx.rememberAsTask(
     { eventID: `#${String(sequence)}` },
-    { thread: 'task-4', logThread: 'conversation' },
+    { thread: 'task-4' },
   );
 
   const kinds = await ctx.readRecordKinds(sequence);
@@ -2158,7 +2119,7 @@ test('it proposes a granted task save the checker does not assert, with one prop
   expect(kinds).not.toContain('memory.version_added');
 });
 
-test("it proposes a granted task save that cites a reply on the conversation's thread as not typed", async () => {
+test("it proposes a task save that cites a reply on the conversation's thread as not typed", async () => {
   const ctx = await setupTest({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
   });
@@ -2170,7 +2131,7 @@ test("it proposes a granted task save that cites a reply on the conversation's t
 
   const outcome = await ctx.rememberAsTask(
     { eventID: `#${String(sequence)}` },
-    { thread: 'task-4', logThread: 'conversation' },
+    { thread: 'task-4' },
   );
 
   invariant(outcome.status === 'ok');
@@ -2183,33 +2144,7 @@ test("it proposes a granted task save that cites a reply on the conversation's t
   });
 });
 
-test('it proposes a granted task save that cites an event on a third thread as no quote', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'task-9',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const outcome = await ctx.rememberAsTask(
-    { eventID: `#${String(sequence)}` },
-    { thread: 'task-4', logThread: 'conversation' },
-  );
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('no_quote:'),
-  });
-});
-
-test("it searches only the task's own thread for a granted task quote with no event ID", async () => {
+test("it searches only the task's own thread for a task quote with no event ID", async () => {
   const ctx = await setupTest({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
   });
@@ -2220,7 +2155,7 @@ test("it searches only the task's own thread for a granted task quote with no ev
     spans: [{ start: 0, end: 25, source: 'typed' }],
   });
 
-  const outcome = await ctx.rememberAsTask({}, { thread: 'task-4', logThread: 'conversation' });
+  const outcome = await ctx.rememberAsTask({}, { thread: 'task-4' });
 
   invariant(outcome.status === 'ok');
 
@@ -2232,7 +2167,7 @@ test("it searches only the task's own thread for a granted task quote with no ev
   });
 });
 
-test('it proposes a granted task save whose cited message backed an item the user forgot', async () => {
+test('it proposes a task save whose cited message backed an item the user forgot', async () => {
   const ctx = await setupTest({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
   });
@@ -2254,7 +2189,7 @@ test('it proposes a granted task save whose cited message backed an item the use
 
   const outcome = await ctx.rememberAsTask(
     { eventID: `#${String(sequence)}` },
-    { thread: 'task-4', logThread: 'conversation' },
+    { thread: 'task-4' },
   );
 
   invariant(outcome.status === 'ok');
@@ -2264,58 +2199,6 @@ test('it proposes a granted task save whose cited message backed an item the use
     proposalID: expect.toBeString(),
     merged: false,
     reason: expect.toStartWith('forgotten_evidence:'),
-  });
-});
-
-test("it proposes a save from a run whose log thread is the task's own that cites the conversation's event", async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const outcome = await ctx.rememberAsTask(
-    { eventID: `#${String(sequence)}` },
-    { thread: 'task-4', logThread: 'task-4' },
-  );
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('no_quote:'),
-  });
-});
-
-test("it proposes a save in a step run after the grant left the task's setup, which the runner builds with the task's own log thread", async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const stepRun = { thread: 'task-4', logThread: 'task-4' };
-  const eventID = `#${String(sequence)}`;
-
-  const outcome = await ctx.rememberAsTask({ eventID }, stepRun);
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('no_quote:'),
   });
 });
 

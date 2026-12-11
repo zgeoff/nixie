@@ -584,7 +584,6 @@ test('it lists a started task whose creation record holds the conversation log o
           profile: null,
           persona: 'default',
           memory: 'read',
-          log: 'conversation',
           tools: [],
           report: 'wake',
           limits: { turns: 25, dollars: 2 },

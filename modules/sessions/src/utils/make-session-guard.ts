@@ -26,6 +26,9 @@ interface CleanupGate {
 // shutdown. The next start runs the cleanup again.
 export function makeSessionGuard(
   shutdown: AbortSignal = new AbortController().signal,
+
+  // whether a turn waits for the shutdown, which rejects it, in place of starting
+  isHeld: () => boolean = () => false,
 ): SessionGuard {
   const gate: CleanupGate = { current: Promise.resolve(), pending: 0 };
 
@@ -37,6 +40,10 @@ export function makeSessionGuard(
     withTurn: async (run, step) => {
       while (gate.pending > 0) {
         await raceStop(gate.current, shutdown);
+      }
+
+      if (isHeld()) {
+        await raceStop(new Promise<never>(() => {}), shutdown);
       }
 
       // Lease generations only grow, so a turn of an older claim that starts late must not hide

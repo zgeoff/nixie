@@ -7,7 +7,6 @@ trigger:
       at: ['04:00']
 context: fresh
 memory: read
-log: conversation
 tools:
   - moment.find
   - moment.read

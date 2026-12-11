@@ -69,7 +69,6 @@ async function setupTest() {
       {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [tool],
         model: { model: 'test-model', profile: 'standard' },
       },

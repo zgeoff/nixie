@@ -12,7 +12,6 @@ async function setupTest() {
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: ['code.run'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };

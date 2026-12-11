@@ -65,6 +65,16 @@ export const logReadInput = z.strictObject({
       `The most entries a page holds, from 1 to 50. Leave it out for ${String(defaultLimit)}. A page that would ` +
         'pass the size limit holds fewer, with a next cursor.',
     ),
+  thread: z
+    .string()
+    .min(1)
+    .max(100)
+    .exactOptional()
+    .describe(
+      "The thread to read: a task's short ID, as task.list shows it, or conversation for " +
+        "the conversation's thread. Leave it out to read your own thread. Never pass it " +
+        'with record, which opens an entry from any thread.',
+    ),
   record: z
     .string()
     .regex(/^#?[1-9][0-9]{0,14}$/u)

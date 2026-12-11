@@ -64,7 +64,6 @@ function setupTest() {
           {
             runID: 'run-1',
             thread: 'conversation',
-            logThread: 'conversation',
             tools: ['forget.message'],
             model: { model: 'claude-test-1', profile: 'chat-direct' },
           },

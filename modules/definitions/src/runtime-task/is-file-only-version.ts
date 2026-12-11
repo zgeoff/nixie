@@ -11,8 +11,7 @@ const defaults: Readonly<Record<string, JSONValue>> = {
   maxCalls: maxCallsSchema.parse(undefined),
 };
 
-// The keys that the task schema does not default yet: a version that sets one, or sets `log` to
-// anything but its own grant, holds a file-only key.
+// The keys that the task schema does not default yet: a version that sets one holds a file-only key.
 const unsetKeys = ['reportShape', 'skills'];
 
 interface FileOnlyCandidate {
@@ -34,9 +33,7 @@ export function isFileOnlyVersion(version: FileOnlyCandidate): boolean {
       ([key, value]) =>
         key in version.form &&
         toCanonicalJSON(version.form[key] ?? null) !== toCanonicalJSON(value),
-    ) ||
-    unsetKeys.some((key) => version.form[key] !== undefined && version.form[key] !== null) ||
-    (version.form['log'] !== undefined && version.form['log'] !== 'own');
+    ) || unsetKeys.some((key) => version.form[key] !== undefined && version.form[key] !== null);
 
   return hasFile || hasKey;
 }
