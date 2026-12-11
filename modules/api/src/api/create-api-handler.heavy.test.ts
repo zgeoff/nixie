@@ -119,7 +119,6 @@ test('it answers a declared error with its code, its message and its status', as
 });
 
 test.each([
-  ['BAD_BUDGET', 400],
   ['BAD_REQUEST', 400],
   ['CONSENT_REFUSED', 400],
   ['ENROLMENT_CODE_INVALID', 400],
@@ -176,6 +175,7 @@ test.each([
   ['TASK_NOT_FOUND', 404],
   ['THREAD_NOT_FOUND', 404],
   ['TOOL_NOT_FOUND', 404],
+  ['UNKNOWN_PURCHASE', 404],
   ['UNKNOWN_GROUP', 404],
   ['UNKNOWN_IMAGE', 404],
   ['UNKNOWN_NOTE', 404],
@@ -220,6 +220,7 @@ test.each([
   ['NOT_PRIVATE', 409],
   ['NOT_READY', 409],
   ['NOT_TAKEN_OVER', 409],
+  ['NOT_UNCONFIRMED', 409],
   ['NO_LOCK_KEY', 409],
   ['NO_PRF', 409],
   ['ONE_SHOT_OVER_REPO', 409],
@@ -229,7 +230,6 @@ test.each([
   ['PINNED_CORE_FULL', 409],
   ['PROPOSAL_CLOSED', 409],
   ['PROPOSAL_HASH', 409],
-  ['RAISES_DESTINATION', 409],
   ['REPLACED', 409],
   ['REPO_MOVED', 409],
   ['RESTORE_PAUSED', 409],
