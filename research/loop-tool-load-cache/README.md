@@ -29,8 +29,7 @@ requested. Each count comes from one request, and the [results](results.md) hold
 - With the final wording of the block of deferred names, the model called the search first in 4 of 4
   first requests on the plan logins, and in 1 of 3 on the OpenAI API. Every request held the block,
   and the note tool's description changed with the wording.
-- One Claude plan response called a deferred tool that no result had loaded, and the API accepted
-  it.
+- One Claude plan response called a tool that no result had loaded, and the API accepted it.
 - Each later request matched the request before it in every field and earlier message, once the
   package's cache markers and its trailing effort item were left out.
 - The Anthropic API key route did not run. Its adapter sends `x-api-key`, and the plan adapter sends
