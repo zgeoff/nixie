@@ -24,8 +24,7 @@ test('it resets a conversation that holds records, and cleans the session of eac
 
   const cleaned = run.records
     .filter((record) => record.kind === 'model.session_cleanup_completed')
-    .map((record) => record.thread)
-    .toSorted();
+    .map((record) => record.thread);
 
   expect({
     exitCode: reset.command.exitCode,
@@ -34,6 +33,6 @@ test('it resets a conversation that holds records, and cleans the session of eac
   }).toStrictEqual({
     exitCode: 0,
     isReset: true,
-    cleaned: [tasks.heldID, tasks.pausedID].toSorted(),
+    cleaned: expect.toIncludeSameMembers([tasks.heldID, tasks.pausedID]),
   });
 });
