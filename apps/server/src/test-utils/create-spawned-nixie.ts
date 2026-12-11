@@ -38,6 +38,7 @@ import {
   startScriptedModel,
   waitForCondition,
 } from '@heynixie/testing';
+import { pick, toExactOptional } from '@zgeoff/std';
 import { z } from 'zod';
 import type { NixieOperationArgs } from '../part/build-nixie-operation-schemas';
 import { getSandboxRootDir } from '../part/get-sandbox-root-dir';
@@ -226,8 +227,9 @@ export interface SpawnedNixieOptions {
   // the loop step, with that guest in each step's sandbox
   readonly loopBundle?: string;
 
-  // the context window of the conversation's profile, which sets where a compaction starts
+  // the conversation profile's context window, which sets where a compaction starts, and image limit
   readonly conversationContextTokens?: number;
+  readonly loopImages?: BootFileExtras['loopImages'];
 }
 
 // A turn runs the real SDK in a guest process, which takes a few seconds on a slow host, and each
@@ -405,9 +407,7 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
     ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
-    ...(options.conversationContextTokens === undefined
-      ? {}
-      : { conversationContextTokens: options.conversationContextTokens }),
+    ...toExactOptional(pick(options, ['conversationContextTokens', 'loopImages'])),
     ...(options.isLoopHarness === true ? { loopGuest: 'scripted' as const } : {}),
     ...(options.loopBundle === undefined ? {} : { loopGuest: 'sandbox' as const }),
   };

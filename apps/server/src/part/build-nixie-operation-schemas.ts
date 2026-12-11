@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 // The bundler keeps a schema built at module level, so a release bundle would hold these names.
 export function buildNixieOperationSchemas() {
+  // an image of a message, with its bytes in base64
+  const imageSchema = z.object({ mediaType: z.string(), data: z.base64() });
+
   const heardSchema = z.object({
     kind: z.literal('heard'),
     text: z.string(),
@@ -73,7 +76,11 @@ export function buildNixieOperationSchemas() {
   });
 
   return {
-    sendMessage: z.object({ thread: z.string(), text: z.string() }),
+    sendMessage: z.object({
+      thread: z.string(),
+      text: z.string(),
+      images: z.array(imageSchema).exactOptional(),
+    }),
 
     // A test that names the task can arm a fault point for it before the task exists.
     createTask: z.object({ brief: z.string(), taskID: z.string().exactOptional() }),

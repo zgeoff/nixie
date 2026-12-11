@@ -356,6 +356,21 @@ test("it gives the conversation's profile the context window a test names", asyn
   expect(config.models.profiles['scripted']).toMatchObject({ contextTokens: 120_000 });
 });
 
+test("it gives the loop conversation's profile the image limit a test names", async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    loopGuest: 'scripted',
+    loopImages: { count: 3, bytes: 4096 },
+  });
+
+  const config = await loadDeploymentConfig(files.configPath);
+
+  expect(config.models.profiles['scripted']).toMatchObject({ images: { count: 3, bytes: 4096 } });
+});
+
 test('it leaves the prices of each profile out when a gateway prices the replies', async () => {
   const ctx = await setupTest();
 
