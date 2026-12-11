@@ -8,8 +8,9 @@ export interface BrowserPush {
   readonly stubPushService: () => Promise<unknown>;
 
   // What the push service delivers to the browser, which the browser's push client hands the
-  // service worker in place of an encrypted message.
-  readonly deliverPush: (payload: unknown) => Promise<unknown>;
+  // service worker in place of an encrypted message. It returns once the worker has shown the
+  // push's notice, and fails when the worker shows none.
+  readonly deliverPush: (payload: unknown) => Promise<void>;
 
   // The user's tap on the notice on screen that links to the link. Headless Chrome has no
   // notification tray to tap, so the worker is handed the click event itself and runs its own
@@ -20,19 +21,56 @@ export interface BrowserPush {
   readonly readNotices: () => Promise<unknown>;
 }
 
-const workerRegistrationSchema = z.object({ registrationId: z.string() });
+const workerRegistrationSchema = z.object({
+  registrationId: z.string(),
+  scopeURL: z.string(),
+  isDeleted: z.boolean(),
+});
+
 const registrationUpdateSchema = z.object({ registrations: z.array(workerRegistrationSchema) });
+
+// Makes the worker's showNotification report when each notice it shows has settled, and arms the
+// promise that the next one resolves.
+const armNoticeWatch = `(() => {
+  if (globalThis.harnessShowNotification === undefined) {
+    const show = registration.showNotification.bind(registration);
+
+    globalThis.harnessShowNotification = show;
+
+    registration.showNotification = (...args) => {
+      const shown = show(...args);
+      const settle = () => globalThis.harnessSettleNotice();
+
+      shown.then(settle, settle);
+
+      return shown;
+    };
+  }
+
+  globalThis.harnessNextNotice = new Promise((resolve) => {
+    globalThis.harnessSettleNotice = resolve;
+  });
+})()`;
+
+const waitForNextNotice = `Promise.race([
+  globalThis.harnessNextNotice,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('no notice within 5 s')), 5000)),
+])`;
 
 // Lets the view's pages of the app's origin show notices, and follows the service worker that the
 // notices page registers, so a test can deliver a push to it and tap the notice it shows.
 export async function setupBrowserPush(view: Bun.WebView, appURL: string): Promise<BrowserPush> {
   const registration = { id: '' };
 
+  const appScope = new URL('/', appURL).href;
+
+  // Chrome also reports the workers of its own extensions, so only the app's scope counts.
   view.addEventListener('ServiceWorker.workerRegistrationUpdated', (event) => {
     const data: unknown = Reflect.get(event, 'data');
     const updated = registrationUpdateSchema.parse(data);
+    const own = updated.registrations.find((one) => one.scopeURL === appScope && !one.isDeleted);
 
-    registration.id = updated.registrations[0]?.registrationId ?? registration.id;
+    registration.id = own?.registrationId ?? registration.id;
   });
 
   await view.cdp('ServiceWorker.enable');
@@ -68,13 +106,28 @@ export async function setupBrowserPush(view: Bun.WebView, appURL: string): Promi
 
         return true;
       })()`),
-    deliverPush: (payload) =>
-      view.cdp('ServiceWorker.deliverPushMessage', {
+    deliverPush: async (payload) => {
+      // Chrome drops a notice for good when a read of the notices overlaps its showing, so a test
+      // reads them only once the worker has shown the push's notice.
+      const isArmed = await runInWorker(view, appURL, armNoticeWatch);
+
+      invariant(isArmed, 'the service worker could not watch for its next notice');
+
+      await view.cdp('ServiceWorker.deliverPushMessage', {
         origin: new URL(appURL).origin,
         registrationId: registration.id,
         data: JSON.stringify(pushNoticePayloadSchema.parse(payload)),
-      }),
-    tapNotice: (link) => tapNotice(view, appURL, link),
+      });
+
+      const isShown = await runInWorker(view, appURL, waitForNextNotice);
+
+      invariant(isShown, 'the service worker showed no notice for the push');
+    },
+    tapNotice: async (link) => {
+      const isTapped = await runInWorker(view, appURL, buildNoticeTap(link));
+
+      invariant(isTapped, `no notice on screen links to ${link}`);
+    },
     readNotices: () =>
       view.evaluate(
         `navigator.serviceWorker.ready.then((ready) => ready.getNotifications()).then((all) => JSON.stringify(all.map((one) => [one.body, one.silent, one.data.link])))`,
@@ -89,7 +142,13 @@ const evaluateAnswerSchema = z.object({
   result: z.object({ exceptionDetails: z.unknown().optional() }).optional(),
 });
 
-async function tapNotice(view: Bun.WebView, appURL: string, link: string): Promise<void> {
+// Runs the expression in the app's service worker, awaits its promise, and says whether it ran
+// without throwing.
+async function runInWorker(
+  view: Bun.WebView,
+  appURL: string,
+  expression: string,
+): Promise<boolean> {
   const targets = await view.cdp<{ targetInfos: { targetId: string; url: string }[] }>(
     'Target.getTargets',
   );
@@ -99,7 +158,7 @@ async function tapNotice(view: Bun.WebView, appURL: string, link: string): Promi
 
   const worker = targets.targetInfos.find((info) => info.url === workerURL);
 
-  invariant(worker !== undefined, 'no service worker runs to show a notice');
+  invariant(worker !== undefined, 'no service worker runs for the app');
 
   const attached = await view.cdp<{ sessionId: string }>('Target.attachToTarget', {
     targetId: worker.targetId,
@@ -127,24 +186,26 @@ async function tapNotice(view: Bun.WebView, appURL: string, link: string): Promi
     message: JSON.stringify({
       id: 1,
       method: 'Runtime.evaluate',
-      params: {
-        awaitPromise: true,
-        expression: `(async () => {
-          const notification = (await registration.getNotifications()).find(
-            (one) => one.data.link === ${JSON.stringify(link)},
-          );
-
-          if (notification === undefined) {
-            throw new Error('no notice on screen links to ' + ${JSON.stringify(link)});
-          }
-
-          dispatchEvent(new NotificationEvent('notificationclick', { notification }));
-        })()`,
-      },
+      params: { awaitPromise: true, expression },
     }),
   });
 
   const answer = await answered;
 
-  invariant(answer.result?.exceptionDetails === undefined, `no notice on screen links to ${link}`);
+  return answer.result?.exceptionDetails === undefined;
+}
+
+// The user's tap: the worker's own handler runs on the click event of the notice that links there.
+function buildNoticeTap(link: string): string {
+  return `(async () => {
+    const notification = (await registration.getNotifications()).find(
+      (one) => one.data.link === ${JSON.stringify(link)},
+    );
+
+    if (notification === undefined) {
+      throw new Error('no notice on screen links to ' + ${JSON.stringify(link)});
+    }
+
+    dispatchEvent(new NotificationEvent('notificationclick', { notification }));
+  })()`;
 }
