@@ -81,6 +81,16 @@ async function setupTest() {
 test('it registers a client and connects through the return route to the connection page', async () => {
   const ctx = await setupTest();
 
+  // the sign-in of a new connection takes a tap, and an earlier tap's open window covers it
+  await store.passkeyRows.create({});
+
+  await store.passkeyChecks.create({
+    challenge: 'earlier',
+    choice: 'approve',
+    credentialID: 'credential',
+    proposalID: 'earlier',
+  });
+
   await ctx.registerClient();
 
   const text = await ctx.readText();
@@ -101,6 +111,15 @@ test('it shows the missing scopes on the connection page and in the list, and ne
   const ctx = await setupTest();
 
   connectionStore.answers.grantedScopes = ['calendar.events', 'drive'];
+
+  await store.passkeyRows.create({});
+
+  await store.passkeyChecks.create({
+    challenge: 'earlier',
+    choice: 'approve',
+    credentialID: 'credential',
+    proposalID: 'earlier',
+  });
 
   await ctx.registerClient();
   await ctx.connect();
