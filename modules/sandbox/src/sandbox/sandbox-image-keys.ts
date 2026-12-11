@@ -12,19 +12,7 @@ export const sandboxImageKeys = [
   'loop',
 ] as const;
 
-// The images that a manifest may hold and no release builds yet. A test build names one from a
-// locally built image or bundle.
-const unreleasedImageKeys = [] as const;
-
-export type ReleasedImageKey = (typeof sandboxImageKeys)[number];
-
-export type SandboxImageKey = ReleasedImageKey | (typeof unreleasedImageKeys)[number];
-
-// Every key a sandbox manifest may hold.
-export const manifestImageKeys: readonly SandboxImageKey[] = [
-  ...sandboxImageKeys,
-  ...unreleasedImageKeys,
-];
+export type SandboxImageKey = (typeof sandboxImageKeys)[number];
 
 export interface SandboxImageRecord {
   // the registry package, such as nixie-fetch
