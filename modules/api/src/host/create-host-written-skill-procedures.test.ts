@@ -227,7 +227,5 @@ test('#resolve refuses a written skill that left force with its code', async () 
     ctx.client.resolve({ approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31', keep: 'nixie' }),
   ]);
 
-  expect(settled).toMatchObject([
-    { status: 'rejected', reason: { code: 'WRONG_STATE', status: 409 } },
-  ]);
+  expect(settled).toMatchObject([{ status: 'rejected', reason: { code: 'WRONG_STATE' } }]);
 });

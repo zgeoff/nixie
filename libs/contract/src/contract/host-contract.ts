@@ -121,18 +121,18 @@ const subjectCountSchema = z.object({
 });
 
 const memory = oc.errors({
-  MEMORY_NOT_STARTED: { message: 'the memory store has not started yet', status: 503 },
-  NOT_FOUND: { message: 'nothing has that ID', status: 404 },
-  PROPOSAL_HASH: { message: 'the action hash names another proposal', status: 409 },
-  PROPOSAL_CLOSED: { message: 'the proposal is answered or lapsed', status: 409 },
-  STALE_VERSION: { message: 'the item has moved past that version', status: 409 },
-  WRONG_STATE: { message: 'the item is not in a state that change takes', status: 409 },
-  PINNED_CORE_FULL: { message: 'the pinned core is full', status: 409 },
-  REVISION_TARGET: { message: 'that item cannot take the revision', status: 400 },
-  RETIREMENT_EDIT: { message: 'a retirement takes no edited text', status: 400 },
-  PIN_EDIT: { message: 'a pin takes no edited text', status: 400 },
-  SELF_NOTE_REFUSED: { message: 'a self-note never takes that change', status: 409 },
-  TEXT_TOO_LONG: { message: 'the text runs past the limit of its subject', status: 400 },
+  MEMORY_NOT_STARTED: { message: 'the memory store has not started yet' },
+  NOT_FOUND: { message: 'nothing has that ID' },
+  PROPOSAL_HASH: { message: 'the action hash names another proposal' },
+  PROPOSAL_CLOSED: { message: 'the proposal is answered or lapsed' },
+  STALE_VERSION: { message: 'the item has moved past that version' },
+  WRONG_STATE: { message: 'the item is not in a state that change takes' },
+  PINNED_CORE_FULL: { message: 'the pinned core is full' },
+  REVISION_TARGET: { message: 'that item cannot take the revision' },
+  RETIREMENT_EDIT: { message: 'a retirement takes no edited text' },
+  PIN_EDIT: { message: 'a pin takes no edited text' },
+  SELF_NOTE_REFUSED: { message: 'a self-note never takes that change' },
+  TEXT_TOO_LONG: { message: 'the text runs past the limit of its subject' },
 });
 
 const skillFileSchema = z.object({ path: z.string(), text: z.string() });
@@ -168,12 +168,12 @@ const skillAnswerSchema = z.strictObject({
 });
 
 const skills = oc.errors({
-  NOT_FOUND: { message: 'nothing has that ID', status: 404 },
-  PROPOSAL_HASH: { message: 'the skill hash names other files', status: 409 },
-  PROPOSAL_CLOSED: { message: 'the proposal is answered or lapsed', status: 409 },
-  STALE_BASE: { message: 'the skill in force moved past the proposal', status: 409 },
-  SKILL_CHECK: { message: 'the files fail the seed checks', status: 400 },
-  WRONG_STATE: { message: 'the skill nixie wrote is no longer in force', status: 409 },
+  NOT_FOUND: { message: 'nothing has that ID' },
+  PROPOSAL_HASH: { message: 'the skill hash names other files' },
+  PROPOSAL_CLOSED: { message: 'the proposal is answered or lapsed' },
+  STALE_BASE: { message: 'the skill in force moved past the proposal' },
+  SKILL_CHECK: { message: 'the files fail the seed checks' },
+  WRONG_STATE: { message: 'the skill nixie wrote is no longer in force' },
 });
 
 const definitionsSkillSchema = z
@@ -222,11 +222,11 @@ const promptAnswerSchema = z.strictObject({
 });
 
 const prompts = oc.errors({
-  NOT_FOUND: { message: 'nothing has that ID', status: 404 },
-  PROPOSAL_HASH: { message: 'the proposal hash names another override', status: 409 },
-  PROPOSAL_CLOSED: { message: 'the proposal is answered or lapsed', status: 409 },
-  STALE_BASE: { message: 'the override in force moved past the proposal', status: 409 },
-  PROMPT_CHECK: { message: 'the override fails the definitions checks', status: 400 },
+  NOT_FOUND: { message: 'nothing has that ID' },
+  PROPOSAL_HASH: { message: 'the proposal hash names another override' },
+  PROPOSAL_CLOSED: { message: 'the proposal is answered or lapsed' },
+  STALE_BASE: { message: 'the override in force moved past the proposal' },
+  PROMPT_CHECK: { message: 'the override fails the definitions checks' },
 });
 
 const effectChangeSchema = z.object({
@@ -254,27 +254,27 @@ const actionRejectionSchema = ruleProposalAnswerSchema.extend({
 });
 
 const ruleProposalErrors = {
-  NOT_FOUND: { message: 'nothing has that ID', status: 404 },
-  PROPOSAL_CLOSED: { message: 'the proposal is answered, withdrawn or lapsed', status: 409 },
+  NOT_FOUND: { message: 'nothing has that ID' },
+  PROPOSAL_CLOSED: { message: 'the proposal is answered, withdrawn or lapsed' },
 } as const;
 
 const rules = oc.errors(ruleProposalErrors);
 
 const actions = oc.errors({
   ...ruleProposalErrors,
-  CONFLICT: { message: 'the proposal changed since its card showed it', status: 409 },
+  CONFLICT: { message: 'the proposal changed since its card showed it' },
 });
 
 const definitions = oc.errors({
-  NOT_FOUND: { message: 'the definition has no conflict with the repo', status: 404 },
-  DEFINITIONS_NOT_STARTED: { message: 'nixie has not started its definitions yet', status: 503 },
+  NOT_FOUND: { message: 'the definition has no conflict with the repo' },
+  DEFINITIONS_NOT_STARTED: { message: 'nixie has not started its definitions yet' },
 });
 
 const places = oc.errors({
-  NOT_FOUND: { message: 'no place at known has that ID', status: 404 },
-  PLACES_NOT_STARTED: { message: 'nixie has not started its places yet', status: 503 },
-  INVALID_PLACE: { message: 'the text names no place nixie can hold', status: 400 },
-  KEY_REFUSED: { message: 'the place key is refused', status: 409 },
+  NOT_FOUND: { message: 'no place at known has that ID' },
+  PLACES_NOT_STARTED: { message: 'nixie has not started its places yet' },
+  INVALID_PLACE: { message: 'the text names no place nixie can hold' },
+  KEY_REFUSED: { message: 'the place key is refused' },
 });
 
 const hostTaskStateSchema = z.enum([
@@ -292,14 +292,12 @@ const spendStopErrors = { SPEND_STOP_STANDS: spendStopStandsError };
 
 const taskControl = oc
   .errors({
-    TASK_NOT_FOUND: { message: 'no task has that ID', status: 404 },
+    TASK_NOT_FOUND: { message: 'no task has that ID' },
     TASK_STATE_REFUSED: {
       message: 'the task is in a state that does not take this control',
-      status: 409,
     },
     RUNNER_LACKS_CONTROL: {
       message: 'the runner of the task does not take this control',
-      status: 409,
     },
   })
   .input(z.strictObject({ taskID: z.string().min(1) }))
@@ -337,7 +335,6 @@ export const hostContract = {
       .errors({
         FEATURE_OFF: {
           message: featureOffErrors.FEATURE_OFF.message,
-          status: featureOffErrors.FEATURE_OFF.status,
         },
       })
       .input(z.strictObject({ turns: z.int().positive() }))
@@ -359,18 +356,17 @@ export const hostContract = {
     stop: taskControl,
     restart: taskControl,
     close: taskControl.errors({
-      CONVERSATION_NEVER_CLOSES: { message: 'the conversation is never closed', status: 409 },
+      CONVERSATION_NEVER_CLOSES: { message: 'the conversation is never closed' },
       DEFINITION_TASK_NEVER_CLOSES: {
         message: 'the task of a definition is never closed',
-        status: 409,
       },
     }),
     interrupt: taskControl,
     raise: oc
       .errors({
-        TASK_NOT_FOUND: { message: 'no task has that ID', status: 404 },
-        TASK_NOT_AT_LIMIT: { message: 'the task is not paused at its limit', status: 409 },
-        LIMIT_NOT_RAISED: { message: 'the new limits are not above the old ones', status: 409 },
+        TASK_NOT_FOUND: { message: 'no task has that ID' },
+        TASK_NOT_AT_LIMIT: { message: 'the task is not paused at its limit' },
+        LIMIT_NOT_RAISED: { message: 'the new limits are not above the old ones' },
       })
       .input(
         z
@@ -403,9 +399,8 @@ export const hostContract = {
       .errors({
         SESSION_NOT_FOUND: {
           message: 'no device session that is still signed in has that ID',
-          status: 404,
         },
-        LABEL_INVALID: { message: 'a label holds 1 to 100 characters besides spaces', status: 400 },
+        LABEL_INVALID: { message: 'a label holds 1 to 100 characters besides spaces' },
       })
       .input(z.strictObject({ sessionID: z.string().min(1), label: z.string() }))
       .output(z.object({ sessionID: z.string(), label: z.string() })),
@@ -484,7 +479,6 @@ export const hostContract = {
       .errors({
         DEFINITIONS_NOT_STARTED: {
           message: 'nixie has not started its definitions yet',
-          status: 503,
         },
       })
       .input(z.strictObject({ ruleID: z.string().min(1), keep: z.enum(['nixie', 'repo']) }))

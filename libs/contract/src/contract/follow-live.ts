@@ -29,7 +29,7 @@ const liveEventSchema = z.discriminatedUnion('kind', [
 
 const liveErrors = {
   ...featureOffErrors,
-  FORBIDDEN: { message: 'A device session follows only its own screen', status: 403 },
+  FORBIDDEN: { message: 'A device session follows only its own screen' },
   NOT_A_DEVICE: notADeviceError,
 };
 

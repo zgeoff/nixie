@@ -93,7 +93,6 @@ test.each([
             json: {
               defined: true,
               code: 'PASSKEY_NEEDED',
-              status: 409,
               message: 'This passkey is needed',
             },
             meta: [],

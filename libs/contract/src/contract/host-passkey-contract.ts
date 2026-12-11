@@ -20,7 +20,7 @@ export const hostPasskeyContract = {
 
   revoke: oc
     .errors({
-      PASSKEY_NOT_FOUND: { message: 'no passkey has that ID', status: 404 },
+      PASSKEY_NOT_FOUND: { message: 'no passkey has that ID' },
       PASSKEY_NEEDED: passkeyNeededError,
     })
     .input(z.strictObject({ passkeyID: z.string().min(1) }))

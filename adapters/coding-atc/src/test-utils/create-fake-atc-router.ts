@@ -41,6 +41,7 @@ export function createFakeATCRouter(state: FakeATCState) {
           pending: session.pending === null ? null : { message: session.pending },
           result: session.result,
           sessionRecord: null,
+          turn: null,
         };
       }),
       spawn: os.session.spawn.handler((call) => spawn(state, call.input)),
@@ -92,7 +93,7 @@ export function createFakeATCRouter(state: FakeATCState) {
 
 // An error that the fleet contract names, as the gateway sends it.
 export function buildError(code: string, message: string = code): ORPCError<string, unknown> {
-  return new ORPCError(code, { defined: true, message });
+  return new ORPCError(code, { message });
 }
 
 function refuseUnimplemented(): never {

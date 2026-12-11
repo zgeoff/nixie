@@ -4,9 +4,8 @@
 export const lockedTapErrors = {
   NO_PRF: {
     message: 'The passkey returned no PRF output, so it cannot open a locked entry',
-    status: 409,
   },
-  PRF_MISMATCH: { message: 'The PRF output is not from the passkey that answered', status: 400 },
-  NO_COPY: { message: 'This passkey holds no copy', status: 403 },
-  KEY_MISMATCH: { message: 'This key does not open the entry', status: 403 },
+  PRF_MISMATCH: { message: 'The PRF output is not from the passkey that answered' },
+  NO_COPY: { message: 'This passkey holds no copy' },
+  KEY_MISMATCH: { message: 'This key does not open the entry' },
 } as const;

@@ -1,8 +1,7 @@
 import { join, sep } from 'node:path';
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import { googleReturnPath, handleGoogleReturn } from './handle-google-return';
 
 export interface WebFetchOptions {
@@ -48,7 +47,7 @@ export function makeWebFetch(options: WebFetchOptions) {
 
 function buildProbeClient(apiURL: string): ContractClient {
   return createORPCClient<ContractClient>(
-    new RPCLink({ headers: { [clientHeaderName]: 'web' }, url: `${apiURL}/rpc` }),
+    buildRPCLink({ baseURL: apiURL, headers: { [clientHeaderName]: 'web' } }),
   );
 }
 

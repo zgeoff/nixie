@@ -1,4 +1,4 @@
-import { contract } from '@heynixie/contract';
+import { sendInputSchema } from '@heynixie/contract';
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -78,9 +78,7 @@ const storedImageCount = z.object({
   audioRefusal: z.enum(audioRefusalReasons).optional(),
 });
 
-const storedMessagesSchema = z.array(
-  z.intersection(contract.conversation.send['~orpc'].inputSchema ?? z.never(), storedImageCount),
-);
+const storedMessagesSchema = z.array(z.intersection(sendInputSchema, storedImageCount));
 
 // A stored message with the reason the API refused its audio, which a reload keeps so the message
 // is never sent again.

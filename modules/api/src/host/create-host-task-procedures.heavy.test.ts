@@ -177,7 +177,6 @@ test('#raise refuses a task that its limit does not hold', async () => {
       status: 'rejected',
       reason: {
         code: 'TASK_NOT_AT_LIMIT',
-        status: 409,
       },
     },
   ]);
@@ -199,7 +198,6 @@ test('#raise refuses limits that are not above the old ones', async () => {
       status: 'rejected',
       reason: {
         code: 'LIMIT_NOT_RAISED',
-        status: 409,
       },
     },
   ]);
@@ -214,7 +212,6 @@ test('#raise refuses a task that does not exist', async () => {
       status: 'rejected',
       reason: {
         code: 'TASK_NOT_FOUND',
-        status: 404,
       },
     },
   ]);

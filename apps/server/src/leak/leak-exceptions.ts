@@ -47,6 +47,7 @@ export const leakExceptions: LeakExceptions = {
     ],
     wallet: [
       'libs/contract/src/contract/contract.ts',
+      'libs/contract/src/contract/error-status-map.ts',
       'libs/contract/src/contract/live-topic-schema.ts',
       'libs/contract/src/contract/vault-contract.ts',
       'libs/contract/src/contract/wallet-contract.ts',
@@ -59,6 +60,7 @@ export const leakExceptions: LeakExceptions = {
     voice: [
       'libs/contract/src/contract/calls-contract.ts',
       'modules/api/src/session/create-calls-off-procedures.ts',
+      'libs/contract/src/contract/error-status-map.ts',
     ],
     devices: [
       'modules/tools/src/deferral/tool-groups.ts',
@@ -84,6 +86,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/session/feature-procedures.ts',
       'modules/api/src/api/create-api-router.ts',
       'modules/api/src/host/create-host-router.ts',
+      'libs/contract/src/contract/error-status-map.ts',
     ],
     images: [
       'modules/tools/src/deferral/tool-groups.ts',
@@ -106,6 +109,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/session/create-spend-off-procedures.ts',
       'modules/api/src/session/feature-procedures.ts',
       'modules/sessions/src/step/run-conversation-step.ts',
+      'libs/contract/src/contract/error-status-map.ts',
     ],
     listen: [
       'modules/connectors/src/listen',
@@ -130,6 +134,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/types.ts',
       'modules/sandbox/src/sandbox/sandbox-image-keys.ts',
       'modules/sandbox/src/types.ts',
+      'libs/contract/src/contract/error-status-map.ts',
     ],
     code: [
       'modules/tools/src/deferral/tool-groups.ts',
@@ -142,6 +147,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/sandbox/src/sandbox/sandbox-image-keys.ts',
       'modules/sandbox/src/sandbox/sandbox-kinds.ts',
       'modules/sandbox/src/sandbox/sandbox-sizes.ts',
+      'libs/contract/src/contract/error-status-map.ts',
     ],
   },
   names: [

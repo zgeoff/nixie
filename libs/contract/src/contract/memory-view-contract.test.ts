@@ -1,16 +1,18 @@
 import { expect, test } from 'bun:test';
+import { readDeclaredStatus } from '../test-utils/read-declared-status';
+import { readInputSchema } from '../test-utils/read-input-schema';
 import { memoryViewContract } from './memory-view-contract';
 
 test('it refuses a retirement without its client action ID', () => {
   expect(
-    memoryViewContract.retire['~orpc'].inputSchema?.safeParse({ itemID: 'item-a', version: 2 })
+    readInputSchema(memoryViewContract.retire, 'retire').safeParse({ itemID: 'item-a', version: 2 })
       .error?.issues,
   ).toPartiallyContain({ path: ['clientActionID'] });
 });
 
 test('it refuses a pin without the version the view showed', () => {
   expect(
-    memoryViewContract.pin['~orpc'].inputSchema?.safeParse({
+    readInputSchema(memoryViewContract.pin, 'pin').safeParse({
       clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       isPinned: true,
       itemID: 'item-a',
@@ -31,7 +33,7 @@ test('it declares a missing session, a store not started, a reused ID, a missing
 
 test('it refuses an undo without the version the notice showed', () => {
   expect(
-    memoryViewContract.undo['~orpc'].inputSchema?.safeParse({
+    readInputSchema(memoryViewContract.undo, 'undo').safeParse({
       clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       itemID: 'item-a',
     }).error?.issues,
@@ -53,14 +55,15 @@ test('it declares a reused ID, a stale version, a full pinned core and a removed
 
 test('it refuses a keep without its client action ID', () => {
   expect(
-    memoryViewContract.keep['~orpc'].inputSchema?.safeParse({ itemID: 'item-a', version: 1 }).error
-      ?.issues,
+    readInputSchema(memoryViewContract.keep, 'keep').safeParse({ itemID: 'item-a', version: 1 })
+      .error?.issues,
   ).toPartiallyContain({ path: ['clientActionID'] });
 });
 
 test('it refuses a list of notices without a thread', () => {
   expect(
-    memoryViewContract.listNotices['~orpc'].inputSchema?.safeParse({ thread: '' }).error?.issues,
+    readInputSchema(memoryViewContract.listNotices, 'listNotices').safeParse({ thread: '' }).error
+      ?.issues,
   ).toPartiallyContain({ path: ['thread'] });
 });
 
@@ -69,7 +72,7 @@ test('it declares a full pinned core for a pin', () => {
 });
 
 test('it answers a stale version with 409', () => {
-  expect(memoryViewContract.retire['~orpc'].errorMap.STALE_VERSION.status).toBe(409);
+  expect(readDeclaredStatus(memoryViewContract.retire, 'STALE_VERSION')).toBe(409);
 });
 
 test('it declares a missing session and a store not started for a search', () => {

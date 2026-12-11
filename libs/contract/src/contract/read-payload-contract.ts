@@ -23,7 +23,6 @@ const payloadSchema = z.discriminatedUnion('status', [
 
 const notFoundError = {
   message: 'No record on this thread has this sequence',
-  status: 404,
 } as const;
 
 const inputSchema = z.object({ thread: threadSchema, sequence: sequenceSchema });

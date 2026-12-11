@@ -547,7 +547,10 @@ test('it refuses a register from a device session', async () => {
     name: 'second',
   });
 
-  expect(refused).rejects.toMatchObject({ status: 403 });
+  expect(refused).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+    cause: { response: { status: 403 } },
+  });
 });
 
 test('it never makes a session or a cookie when a full session registers', async () => {
@@ -713,7 +716,10 @@ test('it refuses a device session its request for the conversation', async () =>
 
   const refused = device.client.conversation.read({ thread: 'conversation' });
 
-  expect(refused).rejects.toMatchObject({ status: 403 });
+  expect(refused).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+    cause: { response: { status: 403 } },
+  });
 });
 
 test('it lets a device session reach only the paths of its own device', async () => {
@@ -1013,7 +1019,10 @@ test('it refuses a live device session an enrolment', async () => {
     tokenDelivery: 'bearer',
   });
 
-  expect(refused).rejects.toMatchObject({ status: 403 });
+  expect(refused).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+    cause: { response: { status: 403 } },
+  });
 });
 
 test('it keeps the first enrolment code available while only a device holds a session', async () => {

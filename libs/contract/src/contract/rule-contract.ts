@@ -20,18 +20,16 @@ const ruleSchema = z.object({
   condition: ruleConditionSchema.optional(),
 });
 
-const notFound = { NOT_FOUND: { message: 'No rule has this ID', status: 404 } };
+const notFound = { NOT_FOUND: { message: 'No rule has this ID' } };
 
 const ruleChange = signedIn.errors(reusedIDErrors).errors({
   ...notFound,
   CONFLICT: {
     message: 'The rule changed since the notice showed it',
-    status: 409,
     data: z.object({ revision: revisionSchema }),
   },
   NOT_ALLOWED: {
     message: 'The rule takes no such change',
-    status: 403,
     data: z.object({ reason: z.enum(['widens', 'empty', 'mandate']) }),
   },
 });
@@ -79,7 +77,6 @@ const faultsSchema = z.object({
 const invalid = {
   INVALID: {
     message: 'The rule or the mandate breaks the rule format or its limits',
-    status: 400,
     data: faultsSchema,
   },
 };
@@ -104,9 +101,9 @@ export const ruleContract = {
 
   resolveConflict: signedIn
     .errors({
-      NOT_FOUND: { message: 'The rule has no conflict with the repo', status: 404 },
-      CONFLICT: { message: 'The conflict changed since the page showed it', status: 409 },
-      NOT_STARTED: { message: 'Rule definitions are not ready yet', status: 503 },
+      NOT_FOUND: { message: 'The rule has no conflict with the repo' },
+      CONFLICT: { message: 'The conflict changed since the page showed it' },
+      NOT_STARTED: { message: 'Rule definitions are not ready yet' },
     })
     .input(
       z.object({
@@ -136,8 +133,8 @@ export const ruleContract = {
   undoTaskRules: signedIn
     .errors(reusedIDErrors)
     .errors({
-      NOT_FOUND: { message: "No approval of a job's rules has this ID", status: 404 },
-      NOT_STARTED: { message: 'Rule definitions are not ready yet', status: 503 },
+      NOT_FOUND: { message: "No approval of a job's rules has this ID" },
+      NOT_STARTED: { message: 'Rule definitions are not ready yet' },
     })
     .input(z.object({ proposalID: proposalIDSchema, clientActionID: z.uuid() }))
     .output(undoneTaskRulesSchema),
@@ -146,15 +143,13 @@ export const ruleContract = {
     .errors(reusedIDErrors)
     .errors({
       ...invalid,
-      NOT_FOUND: { message: 'No proposed rule has this ID', status: 404 },
+      NOT_FOUND: { message: 'No proposed rule has this ID' },
       CONFLICT: {
         message: 'The proposed rule changed since the card showed it',
-        status: 409,
         data: currentHashSchema,
       },
       CLOSED: {
         message: 'The proposed rule is no longer open',
-        status: 409,
         data: closedStateSchema,
       },
     })
@@ -185,7 +180,7 @@ export const ruleContract = {
 
   endMandate: signedIn
     .errors(reusedIDErrors)
-    .errors({ NOT_FOUND: { message: 'No mandate has this ID', status: 404 } })
+    .errors({ NOT_FOUND: { message: 'No mandate has this ID' } })
     .input(z.object({ mandateID: z.string().min(1).max(64), clientActionID: z.uuid() }))
     .output(z.object({ mandateID: z.string(), state: z.enum(['ended', 'expired']) })),
 };

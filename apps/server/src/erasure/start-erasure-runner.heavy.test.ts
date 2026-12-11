@@ -12,11 +12,14 @@ import {
   makeHostResponder,
   proposalsProjection,
 } from '@heynixie/api';
-import { buildIdentitySeeder, buildTestClient } from '@heynixie/api/test-utils';
+import {
+  buildHostTestClient,
+  buildIdentitySeeder,
+  buildTestClient,
+} from '@heynixie/api/test-utils';
 import type { BackupPass } from '@heynixie/backup';
 import { getBackupStagingDir, startBackupSchedule } from '@heynixie/backup';
 import { writeTestBackupReceipt } from '@heynixie/backup/test-utils';
-import type { HostContractClient } from '@heynixie/contract';
 import { makeErasureRunner } from '@heynixie/log/erasure';
 import { logProjections, readRecords } from '@heynixie/log/records';
 import { localDataStorage } from '@heynixie/log/storage';
@@ -46,8 +49,6 @@ import {
 } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { startTestTurnInputs } from '@heynixie/turn-inputs/test-utils';
-import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { startTestConversationReset } from '../test-utils';
@@ -210,14 +211,10 @@ function setupTest() {
         context,
         buildClient: (token: string) =>
           buildTestClient(`http://127.0.0.1:${app.server?.port}`, token),
-        host: createORPCClient<HostContractClient>(
-          new RPCLink({ url: 'http://localhost/rpc', fetch: respond }),
-        ),
+        host: buildHostTestClient(respond),
         buildOffClient: (token: string) =>
           buildTestClient(`http://127.0.0.1:${offApp.server?.port}`, token),
-        offHost: createORPCClient<HostContractClient>(
-          new RPCLink({ url: 'http://localhost/rpc', fetch: respondOff }),
-        ),
+        offHost: buildHostTestClient(respondOff),
         startSchedule: () => {
           const schedule = startBackupSchedule({
             context: {

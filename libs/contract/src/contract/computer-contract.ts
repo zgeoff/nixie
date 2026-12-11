@@ -11,7 +11,7 @@ const checkedAction = computerProcedure.errors(reusedIDErrors);
 const openAskSchema = z.object({ sequence: sequenceSchema, reason: z.string().nullable() });
 
 const unavailable = {
-  COMPUTER_UNAVAILABLE: { message: 'This nixie has no computer to watch', status: 503 },
+  COMPUTER_UNAVAILABLE: { message: 'This nixie has no computer to watch' },
 };
 
 export const computerContract = {
@@ -31,9 +31,8 @@ export const computerContract = {
       ...unavailable,
       BUSY_TOO_LONG: {
         message: 'The assistant is mid-action, and it did not finish in time. Try again',
-        status: 409,
       },
-      HELD_ELSEWHERE: { message: 'Another device holds the desktop', status: 409 },
+      HELD_ELSEWHERE: { message: 'Another device holds the desktop' },
     })
     .input(z.object({ clientActionID: z.uuid() }))
     .output(z.object({ takenOverAt: z.number().int().nonnegative() })),
@@ -50,7 +49,7 @@ export const computerContract = {
   handBack: checkedAction
     .errors({
       ...unavailable,
-      NOT_TAKEN_OVER: { message: 'This device does not hold the desktop', status: 409 },
+      NOT_TAKEN_OVER: { message: 'This device does not hold the desktop' },
     })
     .input(z.object({ clientActionID: z.uuid() }))
     .output(z.object({ durationSeconds: z.number().int().nonnegative() })),

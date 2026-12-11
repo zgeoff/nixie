@@ -306,10 +306,7 @@ test('#approve refuses an edited entry that fails the definitions checks with it
     }),
   ]);
 
-  expect(settled).toMatchObject([
-    { status: 'rejected', reason: { code: 'PROMPT_CHECK', status: 400 } },
-  ]);
-
+  expect(settled).toMatchObject([{ status: 'rejected', reason: { code: 'PROMPT_CHECK' } }]);
   expect(ctx.wakeExports).not.toHaveBeenCalled();
 });
 
@@ -344,9 +341,7 @@ test('#approve refuses a proposal whose base the override in force moved past wi
     client.approve({ proposalID: 'p8w2n4c6ld', proposalHash: 'hash-c' }),
   ]);
 
-  expect(settled).toMatchObject([
-    { status: 'rejected', reason: { code: 'STALE_BASE', status: 409 } },
-  ]);
+  expect(settled).toMatchObject([{ status: 'rejected', reason: { code: 'STALE_BASE' } }]);
 });
 
 test('#reject records the rejection with your reason', async () => {
@@ -403,9 +398,7 @@ test('#reject answers a proposal that does not exist with its typed code', async
       .reject({ proposalID: 'p8w2n4c6ld', proposalHash: 'hash-c', reason: 'No.' }),
   ]);
 
-  expect(settled).toMatchObject([
-    { status: 'rejected', reason: { code: 'NOT_FOUND', status: 404 } },
-  ]);
+  expect(settled).toMatchObject([{ status: 'rejected', reason: { code: 'NOT_FOUND' } }]);
 });
 
 test('#reject refuses an answer under another proposal hash with its code', async () => {
@@ -440,7 +433,6 @@ test('#reject refuses an answer under another proposal hash with its code', asyn
       status: 'rejected',
       reason: {
         code: 'PROPOSAL_HASH',
-        status: 409,
         message: 'the prompt proposal p8w2n4c6ld cannot take this answer',
       },
     },
@@ -483,7 +475,6 @@ test('#approve refuses a proposal that a rejection closed with its code', async 
       status: 'rejected',
       reason: {
         code: 'PROPOSAL_CLOSED',
-        status: 409,
         message: 'the prompt proposal p8w2n4c6ld cannot take this answer',
       },
     },

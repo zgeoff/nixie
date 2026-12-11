@@ -16,7 +16,7 @@ export function createHostTaskProcedures(context: APIContext) {
       const refusal = await readResumeRefusal(context);
 
       if (refusal !== null) {
-        throw refusal;
+        throw options.errors[refusal.code]({ message: refusal.message });
       }
 
       const outcome = await writeTaskResume(context, { taskID: options.input.taskID, by: 'host' });

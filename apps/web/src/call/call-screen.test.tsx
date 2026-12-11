@@ -188,7 +188,7 @@ test('it shows Answer and Decline again after an answer that failed while the ca
     ),
     http.post('https://nixie.test/rpc/calls/answer', () =>
       HttpResponse.json(
-        { json: { defined: false, code: 'INTERNAL_SERVER_ERROR', status: 500, message: 'no' } },
+        { json: { defined: false, code: 'INTERNAL_SERVER_ERROR', message: 'no' } },
         { status: 500 },
       ),
     ),
@@ -288,7 +288,7 @@ test('it says a call that this device answered and could not connect has ended, 
     }),
     http.post('https://nixie.test/rpc/calls/connect', () =>
       HttpResponse.json(
-        { json: { defined: false, code: 'INTERNAL_SERVER_ERROR', status: 500, message: 'no' } },
+        { json: { defined: false, code: 'INTERNAL_SERVER_ERROR', message: 'no' } },
         { status: 500 },
       ),
     ),
@@ -419,7 +419,6 @@ test('it says the call no longer rings when the answer comes too late, and then 
           json: {
             defined: true,
             code: 'WRONG_STATE',
-            status: 409,
             message: 'The call is not ringing',
           },
         },

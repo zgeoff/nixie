@@ -1,18 +1,19 @@
 import { expect, test } from 'bun:test';
+import { readInputSchema } from '../test-utils/read-input-schema';
 import { hostContract } from './host-contract';
 
 test('it accepts a raise of the turns alone', () => {
   const payload = { taskID: 'k3x9m2p7qa', turns: 40 };
 
-  expect(hostContract.tasks.raise['~orpc'].inputSchema?.safeParse(payload).data).toStrictEqual(
-    payload,
-  );
+  expect(
+    readInputSchema(hostContract.tasks.raise, 'tasks.raise').safeParse(payload).data,
+  ).toStrictEqual(payload);
 });
 
 test('it refuses a raise that sets neither turns nor dollars', () => {
   expect(
-    hostContract.tasks.raise['~orpc'].inputSchema?.safeParse({ taskID: 'k3x9m2p7qa' }).error
-      ?.issues,
+    readInputSchema(hostContract.tasks.raise, 'tasks.raise').safeParse({ taskID: 'k3x9m2p7qa' })
+      .error?.issues,
   ).toPartiallyContain({ message: 'a raise sets turns, dollars or both' });
 });
 
@@ -24,7 +25,9 @@ test.each([
   ['a negative dollar amount', { dollars: -1.5 }, 'dollars'],
 ])('it refuses a raise with %s', (_case, limits, field) => {
   expect(
-    hostContract.tasks.raise['~orpc'].inputSchema?.safeParse({ taskID: 'k3x9m2p7qa', ...limits })
-      .error?.issues,
+    readInputSchema(hostContract.tasks.raise, 'tasks.raise').safeParse({
+      taskID: 'k3x9m2p7qa',
+      ...limits,
+    }).error?.issues,
   ).toPartiallyContain({ path: [field] });
 });

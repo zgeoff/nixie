@@ -36,7 +36,7 @@ test('it refuses a reset, since no server runs behind the socket', async () => {
   await reset.catch(() => {});
 
   expect(reset).rejects.toMatchObject({
-    status: 500,
+    cause: { response: { status: 500 } },
     message: 'no server runs behind the test socket',
   });
 });

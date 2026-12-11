@@ -4,11 +4,11 @@ import { startPlatformTimer } from '../utils/start-platform-timer';
 export interface WatchedFetchOptions {
   readonly idleMs: number;
 
-  readonly send?: (request: Request, init?: RequestInit) => Promise<Response>;
+  readonly send?: (url: string, init: RequestInit) => Promise<Response>;
 
   // true for a request that opens an event stream, which the server answers with its headers at
   // once, so a request that is still waiting for them after the idle period died on the way
-  readonly isStreamRequest?: (request: Request) => boolean;
+  readonly isStreamRequest?: (url: string) => boolean;
 
   readonly startTimer?: StartTimer;
 }
@@ -16,14 +16,14 @@ export interface WatchedFetchOptions {
 // The API writes keepalives into a quiet stream, so a stream with no byte for several keepalive
 // periods died on the way, and the browser never sees it close.
 export function makeWatchedFetch(options: WatchedFetchOptions) {
-  const send = options.send ?? ((request, init) => fetch(request, init));
+  const send = options.send ?? ((url, init) => fetch(url, init));
   const startTimer = options.startTimer ?? startPlatformTimer;
   const isStreamRequest = options.isStreamRequest ?? (() => false);
 
-  return async (request: Request, init?: RequestInit): Promise<Response> => {
-    const response = isStreamRequest(request)
-      ? await sendWithinIdlePeriod(send, request, init, { idleMs: options.idleMs, startTimer })
-      : await send(request, init);
+  return async (url: string, init: RequestInit): Promise<Response> => {
+    const response = isStreamRequest(url)
+      ? await sendWithinIdlePeriod(send, url, init, { idleMs: options.idleMs, startTimer })
+      : await send(url, init);
 
     if (
       response.body === null ||
@@ -47,25 +47,25 @@ interface HeaderWatch {
 
 // Sends the request, and fails it when the response headers take longer than the idle period.
 async function sendWithinIdlePeriod(
-  send: (request: Request, init?: RequestInit) => Promise<Response>,
-  request: Request,
-  init: RequestInit | undefined,
+  send: (url: string, init: RequestInit) => Promise<Response>,
+  url: string,
+  init: RequestInit,
   watch: HeaderWatch,
 ): Promise<Response> {
   // One signal of our own carries both the caller's abort and the timeout. The listener stays after
   // the response arrives, because the caller's abort still has to stop the body.
   const link = new AbortController();
 
-  const callerSignal = init?.signal ?? request.signal;
+  const callerSignal = init.signal;
 
   const forwardAbort = (): void => {
-    link.abort(callerSignal.reason);
+    link.abort(callerSignal?.reason);
   };
 
-  if (callerSignal.aborted) {
+  if (callerSignal?.aborted === true) {
     forwardAbort();
   } else {
-    callerSignal.addEventListener('abort', forwardAbort, { once: true });
+    callerSignal?.addEventListener('abort', forwardAbort, { once: true });
   }
 
   const stalled = Promise.withResolvers<never>();
@@ -78,7 +78,7 @@ async function sendWithinIdlePeriod(
   }, watch.idleMs);
 
   try {
-    return await Promise.race([send(request, { ...init, signal: link.signal }), stalled.promise]);
+    return await Promise.race([send(url, { ...init, signal: link.signal }), stalled.promise]);
   } finally {
     stopTimer();
   }

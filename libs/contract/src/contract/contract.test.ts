@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
-import { getEventIteratorSchemaDetails } from '@orpc/contract';
+import { getAsyncIteratorObjectSchemasDetails } from '@orpc/contract';
+import { readDeclaredStatus } from '../test-utils/read-declared-status';
+import { readInputSchema } from '../test-utils/read-input-schema';
 import { buildOpenAPIDocument } from './build-openapi-document';
 import { contract } from './contract';
+import { findOnlySchema } from './find-only-schema';
 
 test('it refuses an enrolment without its client action ID', () => {
   expect(
-    contract.sessions.enrol['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.sessions.enrol, 'sessions.enrol').safeParse({
       code: 'k7p-2xq',
       deviceName: 'laptop',
       tokenDelivery: 'cookie',
@@ -15,13 +18,13 @@ test('it refuses an enrolment without its client action ID', () => {
 
 test('it refuses a code issue without its client action ID', () => {
   expect(
-    contract.sessions.issueCode['~orpc'].inputSchema?.safeParse({}).error?.issues,
+    readInputSchema(contract.sessions.issueCode, 'sessions.issueCode').safeParse({}).error?.issues,
   ).toPartiallyContain({ path: ['clientActionID'] });
 });
 
 test('it refuses a session revoke without its client action ID', () => {
   expect(
-    contract.sessions.revoke['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.sessions.revoke, 'sessions.revoke').safeParse({
       sessionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
     }).error?.issues,
   ).toPartiallyContain({ path: ['clientActionID'] });
@@ -29,7 +32,7 @@ test('it refuses a session revoke without its client action ID', () => {
 
 test('it refuses a message send without its client message ID', () => {
   expect(
-    contract.conversation.send['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.conversation.send, 'conversation.send').safeParse({
       spans: [{ end: 5, source: 'typed', start: 0 }],
       text: 'hello',
       thread: 'conversation',
@@ -77,7 +80,7 @@ test('it declares a missing device session, a reused action ID, an unknown threa
 test('it answers a refused image with 422 and the reason on a send', () => {
   const refused = contract.conversation.send['~orpc'].errorMap.IMAGE_REFUSED;
 
-  expect(refused?.status).toBe(422);
+  expect(readDeclaredStatus(contract.conversation.send, 'IMAGE_REFUSED')).toBe(422);
   expect(refused?.data?.safeParse({ position: 1, reason: 'too_large' }).success).toBeTrue();
 });
 
@@ -89,7 +92,10 @@ test('it declares a missing device session and a missing image for an image read
 });
 
 test('it refuses an image read without its position', () => {
-  const result = contract.conversation.readImage['~orpc'].inputSchema?.safeParse({
+  const result = readInputSchema(
+    contract.conversation.readImage,
+    'conversation.readImage',
+  ).safeParse({
     sequence: 4,
     thread: 'conversation',
   });
@@ -114,16 +120,16 @@ test('it declares a missing device session, a reused action ID, an unknown recor
 });
 
 test('it answers a queued action that has not run with 409 on a forget', () => {
-  expect(contract.conversation.forget['~orpc'].errorMap.ACTION_NOT_FINISHED?.status).toBe(409);
+  expect(readDeclaredStatus(contract.conversation.forget, 'ACTION_NOT_FINISHED')).toBe(409);
 });
 
 test('it answers an unknown record with 404 on a forget', () => {
-  expect(contract.conversation.forget['~orpc'].errorMap.RECORD_NOT_FOUND?.status).toBe(404);
+  expect(readDeclaredStatus(contract.conversation.forget, 'RECORD_NOT_FOUND')).toBe(404);
 });
 
 test('it refuses a forget without its client action ID', () => {
   expect(
-    contract.conversation.forget['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.conversation.forget, 'conversation.forget').safeParse({
       sequence: 42,
       thread: 'conversation',
     }).error?.issues,
@@ -143,12 +149,12 @@ test.each([
   ['CLIENT_ACTION_ID_REUSED', 409],
   ['NOTHING_TO_RETRY', 409],
 ] as const)('it answers %s with %i on a retry', (code, status) => {
-  expect(contract.conversation.retry['~orpc'].errorMap[code]?.status).toBe(status);
+  expect(readDeclaredStatus(contract.conversation.retry, code)).toBe(status);
 });
 
 test('it refuses a retry without its client action ID', () => {
   expect(
-    contract.conversation.retry['~orpc'].inputSchema?.safeParse({}).error?.issues,
+    readInputSchema(contract.conversation.retry, 'conversation.retry').safeParse({}).error?.issues,
   ).toPartiallyContain({ path: ['clientActionID'] });
 });
 
@@ -179,12 +185,12 @@ test.each([
   ['a page form with nothing', {}],
   ['a device form', { device: { pixels: { width: 1080, height: 1920, pixelRatio: 2 } } }],
 ])('it accepts %s for a live follow', (_title, input) => {
-  expect(contract.live.follow['~orpc'].inputSchema?.safeParse(input).success).toBe(true);
+  expect(readInputSchema(contract.live.follow, 'live.follow').safeParse(input).success).toBe(true);
 });
 
 test('it refuses a live follow that mixes the page and device forms', () => {
   expect(
-    contract.live.follow['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.live.follow, 'live.follow').safeParse({
       thread: 't7k2',
       device: { pixels: { width: 1080, height: 1920 } },
     }).success,
@@ -196,18 +202,23 @@ test.each([
   ['changed', { kind: 'changed', topics: ['nixie', 'tasks'] }],
   ['device', { kind: 'device', event: { kind: 'idle', scene: [] } }],
 ])('it streams a %s event of a live follow', (_title, event) => {
+  const details = getAsyncIteratorObjectSchemasDetails(contract.live.follow['~orpc'].outputSchemas);
+
   expect(
-    getEventIteratorSchemaDetails(contract.live.follow['~orpc'].outputSchema)?.yields[
-      '~standard'
-    ].validate(event),
-  ).toStrictEqual({ value: event });
+    findOnlySchema(details?.yieldSchemas, 'live.follow')?.['~standard'].validate(event),
+  ).toStrictEqual({
+    value: event,
+  });
 });
 
 test('it refuses a changed event with no topic', () => {
+  const details = getAsyncIteratorObjectSchemasDetails(contract.live.follow['~orpc'].outputSchemas);
+
   expect(
-    getEventIteratorSchemaDetails(contract.live.follow['~orpc'].outputSchema)?.yields[
-      '~standard'
-    ].validate({ kind: 'changed', topics: [] }),
+    findOnlySchema(details?.yieldSchemas, 'live.follow')?.['~standard'].validate({
+      kind: 'changed',
+      topics: [],
+    }),
   ).toHaveProperty('issues');
 });
 
@@ -218,33 +229,37 @@ test('it declares a missing session for a sessions shown', () => {
 test('it returns the time a task list next changes on its own', () => {
   const tasks = { readAtSequence: 4812, tasks: [], changesAt: new Date('2026-11-24T09:00:00Z') };
 
-  expect(contract.tasks.list['~orpc'].outputSchema?.['~standard'].validate(tasks)).toStrictEqual({
+  expect(
+    findOnlySchema(contract.tasks.list['~orpc'].outputSchemas, 'tasks.list')?.[
+      '~standard'
+    ].validate(tasks),
+  ).toStrictEqual({
     value: tasks,
   });
 });
 
 test('it answers a missing device session with 401', () => {
-  expect(contract.sessions.list['~orpc'].errorMap.UNAUTHORIZED?.status).toBe(401);
+  expect(readDeclaredStatus(contract.sessions.list, 'UNAUTHORIZED')).toBe(401);
 });
 
 test('it answers a reused client action ID with 409', () => {
-  expect(contract.sessions.issueCode['~orpc'].errorMap.CLIENT_ACTION_ID_REUSED?.status).toBe(409);
+  expect(readDeclaredStatus(contract.sessions.issueCode, 'CLIENT_ACTION_ID_REUSED')).toBe(409);
 });
 
 test('it answers an invalid enrolment code with 400', () => {
-  expect(contract.sessions.enrol['~orpc'].errorMap.ENROLMENT_CODE_INVALID?.status).toBe(400);
+  expect(readDeclaredStatus(contract.sessions.enrol, 'ENROLMENT_CODE_INVALID')).toBe(400);
 });
 
 test('it answers an unknown session with 404', () => {
-  expect(contract.sessions.revoke['~orpc'].errorMap.SESSION_NOT_FOUND?.status).toBe(404);
+  expect(readDeclaredStatus(contract.sessions.revoke, 'SESSION_NOT_FOUND')).toBe(404);
 });
 
 test('it answers an unknown thread with 404 on a read', () => {
-  expect(contract.conversation.read['~orpc'].errorMap.THREAD_NOT_FOUND?.status).toBe(404);
+  expect(readDeclaredStatus(contract.conversation.read, 'THREAD_NOT_FOUND')).toBe(404);
 });
 
 test('it answers an unknown thread with 404 on a send', () => {
-  expect(contract.conversation.send['~orpc'].errorMap.THREAD_NOT_FOUND?.status).toBe(404);
+  expect(readDeclaredStatus(contract.conversation.send, 'THREAD_NOT_FOUND')).toBe(404);
 });
 
 test('it accepts a message with its spans', () => {
@@ -258,14 +273,14 @@ test('it accepts a message with its spans', () => {
     thread: 'conversation',
   };
 
-  expect(contract.conversation.send['~orpc'].inputSchema?.safeParse(payload).data).toStrictEqual(
-    payload,
-  );
+  expect(
+    readInputSchema(contract.conversation.send, 'conversation.send').safeParse(payload).data,
+  ).toStrictEqual(payload);
 });
 
 test('it refuses a span source outside the known sources', () => {
   expect(
-    contract.conversation.send['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.conversation.send, 'conversation.send').safeParse({
       clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
       spans: [{ end: 5, source: 'spoken', start: 0 }],
       text: 'hello',
@@ -276,7 +291,7 @@ test('it refuses a span source outside the known sources', () => {
 
 test('it refuses a span offset below zero', () => {
   expect(
-    contract.conversation.send['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.conversation.send, 'conversation.send').safeParse({
       clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
       spans: [{ end: 5, source: 'typed', start: -1 }],
       text: 'hello',
@@ -298,10 +313,13 @@ test('it streams each record of a live follow as one event', () => {
     thread: 'conversation',
   };
 
+  const details = getAsyncIteratorObjectSchemasDetails(contract.live.follow['~orpc'].outputSchemas);
+
   expect(
-    getEventIteratorSchemaDetails(contract.live.follow['~orpc'].outputSchema)?.yields[
-      '~standard'
-    ].validate({ kind: 'record', record }),
+    findOnlySchema(details?.yieldSchemas, 'live.follow')?.['~standard'].validate({
+      kind: 'record',
+      record,
+    }),
   ).toStrictEqual({ value: { kind: 'record', record } });
 });
 
@@ -326,7 +344,7 @@ test('it keeps a log segment out of the path of every procedure that is not depr
   const document = await buildOpenAPIDocument();
 
   const current = Object.entries(document.paths ?? {})
-    .filter(([, item]) => item?.post?.deprecated !== true)
+    .filter(([, item]) => !JSON.stringify(item).includes('"deprecated":true'))
     .map(([path]) => path);
 
   expect(current).toSatisfyAll((path: string) => !/\/log(?:[/?]|$)/u.test(path));
@@ -346,14 +364,14 @@ test('it declares a missing device session and a reused action ID for a nixie pa
 });
 
 test('it refuses a nixie pause without its client action ID', () => {
-  expect(contract.nixie.pause['~orpc'].inputSchema?.safeParse({}).error?.issues).toPartiallyContain(
-    { path: ['clientActionID'] },
-  );
+  expect(
+    readInputSchema(contract.nixie.pause, 'nixie.pause').safeParse({}).error?.issues,
+  ).toPartiallyContain({ path: ['clientActionID'] });
 });
 
 test('it refuses a message send that labels a span as dictated', () => {
   expect(
-    contract.conversation.send['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.conversation.send, 'conversation.send').safeParse({
       clientMessageId: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
       spans: [{ end: 5, source: 'dictated', start: 0 }],
       text: 'hello',

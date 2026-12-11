@@ -1,5 +1,6 @@
+import { hostContract } from '@heynixie/contract';
 import { checkPromptProposal } from '@heynixie/definitions';
-import { ORPCError, os } from '@orpc/server';
+import { ORPCError, implement, os } from '@orpc/server';
 import { createHostMcpOffProcedures } from '../session/create-host-mcp-off-procedures';
 import { createHostSpendOffProcedures } from '../session/create-host-spend-off-procedures';
 import type { HostRouterOptions } from '../types';
@@ -42,45 +43,49 @@ export function createHostRouter(options: HostRouterOptions) {
     ),
   );
 
-  return hostImplementer.router({
+  // Each procedure already carries the middleware that keeps an error's reason, and oRPC runs a
+  // middleware once for each builder that adds it, so the router is built on the bare contract.
+  const bareImplementer = implement(hostContract);
+
+  return bareImplementer.router({
     reset: hostImplementer.reset.handler(() => options.runReset()),
     resetConversations: hostImplementer.resetConversations.handler(() =>
       options.runConversationReset(),
     ),
-    nixie: hostImplementer.nixie.use(gated).router(createHostNixieProcedures(options.context)),
-    spend: hostImplementer.spend
+    nixie: bareImplementer.nixie.use(gated).router(createHostNixieProcedures(options.context)),
+    spend: bareImplementer.spend
       .use(gated)
       .router(
         (options.context.readFeatureProcedures?.().hostSpend ?? createHostSpendOffProcedures)(
           options.context,
         ),
       ),
-    recovery: hostImplementer.recovery
+    recovery: bareImplementer.recovery
       .use(gated)
       .router(createHostRecoveryProcedures(options.context)),
-    backups: hostImplementer.backups
+    backups: bareImplementer.backups
       .use(gated)
       .router(createHostBackupProcedures(options.readBackups)),
-    log: hostImplementer.log
+    log: bareImplementer.log
       .use(gated)
       .router(createHostLogProcedures(options.context, options.decide)),
-    tasks: hostImplementer.tasks.use(gated).router(createHostTaskProcedures(options.context)),
-    sessions: hostImplementer.sessions
+    tasks: bareImplementer.tasks.use(gated).router(createHostTaskProcedures(options.context)),
+    sessions: bareImplementer.sessions
       .use(gated)
       .router(createHostSessionProcedures(options.context)),
-    passkeys: hostImplementer.passkeys
+    passkeys: bareImplementer.passkeys
       .use(gated)
       .router(createHostPasskeyProcedures(options.context)),
-    memory: hostImplementer.memory.use(gated).router({
+    memory: bareImplementer.memory.use(gated).router({
       proposals: createHostProposalProcedures(options.readMemory),
       items: createHostItemProcedures(options.context, options.readMemory),
       subjects: createHostSubjectsProcedure(options.readMemory),
     }),
-    skills: hostImplementer.skills.use(gated).router({
+    skills: bareImplementer.skills.use(gated).router({
       proposals: createHostSkillProposalProcedures(skillContext),
       written: createHostWrittenSkillProcedures(skillContext),
     }),
-    rules: hostImplementer.rules
+    rules: bareImplementer.rules
       .use(gated)
       .router(
         createHostRuleProcedures(
@@ -88,28 +93,28 @@ export function createHostRouter(options: HostRouterOptions) {
           options.readDefinitions,
         ),
       ),
-    mandates: hostImplementer.mandates
+    mandates: bareImplementer.mandates
       .use(gated)
       .router(
         createHostMandateProcedures({ ...options.context, runInForceSeed: options.runInForceSeed }),
       ),
-    mcp: hostImplementer.mcp
+    mcp: bareImplementer.mcp
       .use(gated)
       .router(
         (options.context.readFeatureProcedures?.().hostMcp ?? createHostMcpOffProcedures)(
           options.context,
         ),
       ),
-    budgets: hostImplementer.budgets.use(gated).router(createHostBudgetProcedures(options.context)),
-    definitions: hostImplementer.definitions
+    budgets: bareImplementer.budgets.use(gated).router(createHostBudgetProcedures(options.context)),
+    definitions: bareImplementer.definitions
       .use(gated)
       .router(createHostDefinitionProcedures(options.readDefinitions)),
-    actions: hostImplementer.actions.use(gated).router(createHostActionProcedures(options.context)),
-    places: hostImplementer.places.use(gated).router(createHostPlaceProcedures(options.readPlaces)),
-    turnInputs: hostImplementer.turnInputs
+    actions: bareImplementer.actions.use(gated).router(createHostActionProcedures(options.context)),
+    places: bareImplementer.places.use(gated).router(createHostPlaceProcedures(options.readPlaces)),
+    turnInputs: bareImplementer.turnInputs
       .use(gated)
       .router(createHostTurnInputProcedures(options.turnInputs)),
-    prompts: hostImplementer.prompts.use(gated).router({
+    prompts: bareImplementer.prompts.use(gated).router({
       proposals: createHostPromptProposalProcedures(promptContext),
     }),
   });

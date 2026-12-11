@@ -7,6 +7,5 @@ const audioRefusedDataSchema = z.object({
 
 export const audioRefusedError = {
   message: 'An audio file is too large, too long, of a type nixie does not take, or one too many',
-  status: 422,
   data: audioRefusedDataSchema,
 };

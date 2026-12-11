@@ -363,7 +363,6 @@ test('it says the list of passkeys did not load, and still offers the setup, whe
           json: {
             defined: false,
             code: 'INTERNAL_SERVER_ERROR',
-            status: 500,
             message: 'The host failed',
           },
           meta: [],

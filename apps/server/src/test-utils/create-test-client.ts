@@ -1,7 +1,6 @@
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 
 interface TestClient {
   readonly url: string;
@@ -39,7 +38,7 @@ export async function createTestClient(
   const url = `http://127.0.0.1:${String(listening['port'])}`;
 
   const signedOut = createORPCClient<ContractClient>(
-    new RPCLink({ url: `${url}/rpc`, headers: { [clientHeaderName]: 'test' } }),
+    buildRPCLink({ baseURL: url, headers: { [clientHeaderName]: 'test' } }),
   );
 
   const session = await signedOut.sessions.enrol({
@@ -50,8 +49,8 @@ export async function createTestClient(
   });
 
   const client = createORPCClient<ContractClient>(
-    new RPCLink({
-      url: `${url}/rpc`,
+    buildRPCLink({
+      baseURL: url,
       headers: { [clientHeaderName]: 'test', authorization: `Bearer ${session.token ?? ''}` },
     }),
   );
@@ -70,11 +69,11 @@ async function createSignedInClient(nixie: LogEventSource, token: string): Promi
   return {
     url,
     signedOut: createORPCClient<ContractClient>(
-      new RPCLink({ url: `${url}/rpc`, headers: { [clientHeaderName]: 'test' } }),
+      buildRPCLink({ baseURL: url, headers: { [clientHeaderName]: 'test' } }),
     ),
     client: createORPCClient<ContractClient>(
-      new RPCLink({
-        url: `${url}/rpc`,
+      buildRPCLink({
+        baseURL: url,
         headers: { [clientHeaderName]: 'test', authorization: `Bearer ${token}` },
       }),
     ),
