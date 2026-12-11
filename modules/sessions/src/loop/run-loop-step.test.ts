@@ -1699,7 +1699,60 @@ test("it names the profile's image limit when the model API refuses an input tha
   const [errored] = await ctx.readKinds(['task.step_errored']);
 
   expect(errored?.payload['cause']).toBe(
-    "The model API refused this input, so nixie will not send it again. The input held images, and this model's profile lets one request carry 20 images and 1,000,000 bytes of them. When the model takes fewer, lower the profile's images limit.",
+    "The model API refused this input, so nixie will not send it again. The input held 1 image, and this model's profile lets one request carry 20 images and 1,000,000 bytes of them. When the model takes fewer, lower the profile's images limit.",
+  );
+});
+
+test('it names no image limit when the model API refuses an input whose images an images record left out', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'invalid_request', detail: 'messages.3: empty' },
+    },
+  ]);
+
+  await ctx.sendImages(started.runner, 'A plan for bed 3.', [new Uint8Array(6).fill(1)]);
+
+  const [input] = await ctx.readKinds(['model.input_added']);
+  const [message] = await ctx.readKinds(['model.message']);
+
+  invariant(input !== undefined, 'the step stored no input');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.input_added',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: modelInputAddedCodec.encode(
+        modelInputAddedCodec.parse({
+          model: input.payload['model'],
+          profile: input.payload['profile'],
+          source: 'images',
+          from: (message?.sequence ?? 0) + 1,
+        }),
+      ),
+      erasable: {
+        messages: [],
+        markers: [
+          {
+            record: input.sequence,
+            place: 0,
+            text: '<dropped-image id="a1b2c3d4e5f6" n="1"/>',
+          },
+        ],
+      },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [errored] = await ctx.readKinds(['task.step_errored']);
+
+  expect(errored?.payload['cause']).toBe(
+    'The model API refused this input, so nixie will not send it again.',
   );
 });
 

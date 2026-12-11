@@ -1,4 +1,5 @@
 import { serializeInput } from '@heynixie/models';
+import type { ModelInput } from '@heynixie/wire/loop';
 import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
 import { buildRefusedError } from './build-refused-error';
@@ -31,9 +32,10 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   const serialized = serializeInput(input);
   const inputHash = hashText(serialized);
   const refused = pickRefusedRequest(loop.records, inputHash);
+  const carried = countInputImages(input);
 
   if (refused !== null) {
-    throw buildRefusedError(loop, refused);
+    throw buildRefusedError(loop, refused, carried);
   }
 
   if (NIXIE_TEST_BUILD) {
@@ -76,5 +78,12 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
     return 'overflowed';
   }
 
-  throw buildFailedRequestError(loop, end.frame);
+  throw buildFailedRequestError(loop, end.frame, carried);
+}
+
+// the image blocks the input sends, after an images record put a marker in place of each it left out
+function countInputImages(input: ModelInput): number {
+  return input.messages
+    .flatMap((message) => (message.role === 'assistant' ? [] : message.content))
+    .filter((block) => block.type === 'image').length;
 }

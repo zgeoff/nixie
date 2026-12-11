@@ -142,7 +142,8 @@ function pickRefusedEnd(
     throw buildOverflowAfterCompaction(loop);
   }
 
-  const error = buildRefusedError(loop, refusal.request);
+  // a compaction's input holds a line of text in place of each image
+  const error = buildRefusedError(loop, refusal.request, 0);
 
   if (trigger === 'overflow') {
     throw error;

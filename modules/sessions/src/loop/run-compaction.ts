@@ -106,7 +106,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     kind: 'failed',
     error:
       end.kind === 'failed'
-        ? buildFailedRequestError(loop, end.frame)
+        ? buildFailedRequestError(loop, end.frame, 0)
         : buildLoopStepError(loop, 'guest', { isWaitingForOwner: false }),
   };
 }
