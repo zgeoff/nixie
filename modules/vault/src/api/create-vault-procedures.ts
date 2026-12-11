@@ -19,9 +19,9 @@ import { createLockKeyProcedures } from './create-lock-key-procedures';
 import { makeCardOffRefusal } from './make-card-off-refusal';
 import { readKeyAnswer } from './read-key-answer';
 
-// The vault procedures of a nixie that has the vault section. Each change but a lock asks for a
-// passkey tap bound to its exact request, and a reveal asks for a fresh tap of its own. A call that
-// opens a locked entry checks that tap and its binding first, and only then the key field.
+// The vault procedures of a nixie that has the vault section. What takes a tap, and which kind, is in
+// the architecture doc on passkey checks. A call that opens a locked entry checks the tap and its
+// binding first, and only then the key field.
 export function createVaultProcedures(context: APIContext, service: VaultService) {
   const vault = apiImplementer.vault;
 
@@ -43,20 +43,10 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
-      const { passkey, ...fields } = options.input;
+      const fields = options.input;
 
       if (fields.kind === 'card' && !service.isCardsOn()) {
         throw options.errors.WALLET_OFF();
-      }
-
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: passkey,
-        binding: await bindWrite({ op: 'add', fields }),
-      });
-
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
       }
 
       const guard = makeAdminGuard(context, caller);
@@ -413,16 +403,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
           options.errors.UNAUTHORIZED,
         );
 
-        const refusal = await checkAdminPasskey(context, {
-          caller,
-          assertion: options.input.passkey,
-          binding: await bindWrite({ op: 'group_add', name: options.input.name }),
-        });
-
-        if (refusal !== null) {
-          throwAdminRefusal(refusal, options.errors);
-        }
-
         const result = await service.addGroup({
           name: options.input.name,
           guard: makeAdminGuard(context, caller),
@@ -443,16 +423,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
           options.context.sessionToken,
           options.errors.UNAUTHORIZED,
         );
-
-        const refusal = await checkAdminPasskey(context, {
-          caller,
-          assertion: options.input.passkey,
-          binding: await bindWrite({ op: 'group_remove', name: options.input.name }),
-        });
-
-        if (refusal !== null) {
-          throwAdminRefusal(refusal, options.errors);
-        }
 
         const result = await service.removeGroup({
           name: options.input.name,
@@ -484,16 +454,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
           options.context.sessionToken,
           options.errors.UNAUTHORIZED,
         );
-
-        const refusal = await checkAdminPasskey(context, {
-          caller,
-          assertion: options.input.passkey,
-          binding: await bindWrite({ op: 'group_set_default', name: options.input.name }),
-        });
-
-        if (refusal !== null) {
-          throwAdminRefusal(refusal, options.errors);
-        }
 
         const result = await service.setDefaultGroup({
           name: options.input.name,

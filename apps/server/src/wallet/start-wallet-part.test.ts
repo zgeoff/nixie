@@ -23,12 +23,6 @@ async function setupTest(extraConfig: readonly string[]) {
 
   const authenticator = await createTestAuthenticator();
 
-  const sign = async (binding: Parameters<typeof client.passkeys.challenge>[0]['for']) => {
-    const issued = await client.passkeys.challenge({ for: binding });
-
-    return authenticator.assert(issued.options, { origin });
-  };
-
   const card = {
     kind: 'card' as const,
     label: 'travel card of the garden club',
@@ -37,7 +31,6 @@ async function setupTest(extraConfig: readonly string[]) {
 
   return {
     client,
-    sign,
     card,
 
     // the client of the nixie that runs now, which a restart replaces
@@ -52,14 +45,8 @@ async function setupTest(extraConfig: readonly string[]) {
 
       await client.passkeys.register({ clientActionID: crypto.randomUUID(), response });
     },
-    addCard: async (fields: Omit<typeof card, 'kind'>) => {
-      const request = { ...fields, kind: 'card' as const };
-
-      return client.vault.add({
-        ...request,
-        passkey: await sign({ kind: 'vault_write', request: { op: 'add', fields: request } }),
-      });
-    },
+    addCard: (fields: Omit<typeof card, 'kind'>) =>
+      client.vault.add({ ...fields, kind: 'card' as const }),
     callTool: async (name: string, input: Record<string, unknown>) => {
       running.nixie.guest.addReplies({ toolUse: { name, input } }, { text: 'Done.' });
 

@@ -9,12 +9,12 @@ function setupTest() {
     op: 'reveal',
   } satisfies RequestedChallengeFor;
 
-  const groupAdd = {
+  const forget = {
     kind: 'vault_write',
-    request: { op: 'group_add', name: 'club' },
+    request: { op: 'forget', account: 'forum' },
   } satisfies RequestedChallengeFor;
 
-  return { reveal, groupAdd };
+  return { reveal, forget };
 }
 
 test('it returns null for a reveal check where the vault is off', async () => {
@@ -28,7 +28,7 @@ test('it returns null for a reveal check where the vault is off', async () => {
 test('it returns null for a vault write check where the vault is off', async () => {
   const ctx = setupTest();
 
-  const bound = await bindChallenge({}, ctx.groupAdd);
+  const bound = await bindChallenge({}, ctx.forget);
 
   expect(bound).toBeNull();
 });
@@ -44,7 +44,7 @@ test('it returns null for a reveal check before the vault starts', async () => {
 test('it returns null for a vault write check before the vault starts', async () => {
   const ctx = setupTest();
 
-  const bound = await bindChallenge({ readVaultBinder: () => null }, ctx.groupAdd);
+  const bound = await bindChallenge({ readVaultBinder: () => null }, ctx.forget);
 
   expect(bound).toBeNull();
 });
@@ -54,13 +54,13 @@ test('it binds a vault write to the digest that the vault makes of its request',
 
   const bound = await bindChallenge(
     { readVaultBinder: () => (request) => Promise.resolve(`digest-of-${request.op}`) },
-    ctx.groupAdd,
+    ctx.forget,
   );
 
   expect(bound).toStrictEqual({
     kind: 'vault_write',
-    op: 'group_add',
-    digest: 'digest-of-group_add',
+    op: 'forget',
+    digest: 'digest-of-forget',
   });
 });
 

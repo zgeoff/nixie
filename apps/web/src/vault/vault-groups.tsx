@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
-import { writeAfterPasskey } from '../place/write-after-passkey';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeVaultError } from './describe-vault-error';
@@ -115,28 +114,12 @@ type Client = ReturnType<typeof useNixieClient>['client'];
 
 function runGroupChange(client: Client, change: GroupChange): Promise<unknown> {
   if (change.op === 'add') {
-    return writeAfterPasskey(
-      client,
-      { kind: 'vault_write', request: { op: 'group_add', name: change.name } },
-      (passkey) => client.vault.groups.add({ name: change.name, ...withPasskey(passkey) }),
-    );
+    return client.vault.groups.add({ name: change.name });
   }
 
   if (change.op === 'remove') {
-    return writeAfterPasskey(
-      client,
-      { kind: 'vault_write', request: { op: 'group_remove', name: change.name } },
-      (passkey) => client.vault.groups.remove({ name: change.name, ...withPasskey(passkey) }),
-    );
+    return client.vault.groups.remove({ name: change.name });
   }
 
-  return writeAfterPasskey(
-    client,
-    { kind: 'vault_write', request: { op: 'group_set_default', name: change.name } },
-    (passkey) => client.vault.groups.setDefault({ name: change.name, ...withPasskey(passkey) }),
-  );
-}
-
-function withPasskey<Assertion>(passkey: Assertion | undefined): { passkey?: Assertion } {
-  return passkey === undefined ? {} : { passkey };
+  return client.vault.groups.setDefault({ name: change.name });
 }

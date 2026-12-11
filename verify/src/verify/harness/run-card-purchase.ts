@@ -30,7 +30,7 @@ const cardPurchase = {
   submit: 'E1',
 } as const;
 
-// Adds the stand-in card to the vault, which the vault page adds only after a passkey tap, then
+// Adds the stand-in card to the vault, then
 // queues the turn that opens the harness checkout and pays for it, and sends the owner's message.
 // Returns the card's short ID and how many replies it queued.
 export async function runCardPurchase(

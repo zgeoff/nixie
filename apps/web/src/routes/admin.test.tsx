@@ -174,10 +174,9 @@ test('it stores no key and says so when the passkey prompt fails', async () => {
   }).toStrictEqual({ alert: expect.toInclude('nothing changed'), fingerprint: null });
 });
 
-test('it turns a connection off and on again when the passkey window is open', async () => {
+test('it turns a connection off with no passkey registered and no window open', async () => {
   const ctx = await setupTest();
 
-  await ctx.openPasskeyWindow();
   await connectionStore.connections.create({ connection: 'k3x9m2p7qa', label: 'Work' });
 
   const rendered = renderRoute('/admin');
@@ -189,12 +188,27 @@ test('it turns a connection off and on again when the passkey window is open', a
   });
 
   await ctx.user.click(off);
-
-  const on = await rendered.findByRole('button', { name: 'Turn on Work' });
+  await rendered.findByRole('button', { name: 'Turn on Work' });
 
   expect(connectionStore.connections.all().map((connection) => connection.status)).toStrictEqual([
     'disconnected',
   ]);
+});
+
+test('it turns a connection on when the passkey window is open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  await connectionStore.connections.create({
+    connection: 'k3x9m2p7qa',
+    label: 'Work',
+    status: 'disconnected',
+  });
+
+  const rendered = renderRoute('/admin');
+
+  const on = await rendered.findByRole('button', { name: 'Turn on Work' });
 
   await waitFor(() => {
     expect(on).toBeEnabled();
@@ -208,28 +222,33 @@ test('it turns a connection off and on again when the passkey window is open', a
   ]);
 });
 
-test('it keeps a connection on and says so when the passkey prompt for turning it off fails', async () => {
+test('it keeps a connection off and says so when the passkey prompt for turning it on fails', async () => {
   const ctx = await setupTest();
 
   await ctx.registerPasskey();
-  await connectionStore.connections.create({ connection: 'k3x9m2p7qa', label: 'Work' });
+
+  await connectionStore.connections.create({
+    connection: 'k3x9m2p7qa',
+    label: 'Work',
+    status: 'disconnected',
+  });
 
   const rendered = renderRoute('/admin');
 
-  const off = await rendered.findByRole('button', { name: 'Turn off Work' });
+  const on = await rendered.findByRole('button', { name: 'Turn on Work' });
 
   await waitFor(() => {
-    expect(off).toBeEnabled();
+    expect(on).toBeEnabled();
   });
 
-  await ctx.user.click(off);
+  await ctx.user.click(on);
 
   const alert = await rendered.findByRole('alert');
 
   expect({
     alert: alert.textContent,
     statuses: connectionStore.connections.all().map((connection) => connection.status),
-  }).toStrictEqual({ alert: expect.toInclude('nothing changed'), statuses: ['active'] });
+  }).toStrictEqual({ alert: expect.toInclude('nothing changed'), statuses: ['disconnected'] });
 });
 
 test('it gives a forgotten connection no switch', async () => {

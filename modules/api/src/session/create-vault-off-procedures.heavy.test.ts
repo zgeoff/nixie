@@ -45,7 +45,7 @@ test('it answers FEATURE_OFF to a passkey challenge for a vault change while the
   const ctx = await setupTest();
 
   const challenge = ctx.client.passkeys.challenge({
-    for: { kind: 'vault_write', request: { op: 'group_add', name: 'household' } },
+    for: { kind: 'vault_write', request: { op: 'forget', account: 'a7q2m9x4kd' } },
   });
 
   await Promise.allSettled([challenge]);

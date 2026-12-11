@@ -28,6 +28,8 @@ import { writeEntryUpdate } from './entry/write-entry-update';
 import { writeOriginAdd } from './entry/write-origin-add';
 import type { VaultErasureRequest } from './erasure/start-vault-erasure';
 import { readGroupShortIDs } from './group/read-group-short-ids';
+import type { GroupMoveRequest } from './group/read-group-widening';
+import { readGroupWidening } from './group/read-group-widening';
 import { readGroups } from './group/read-groups';
 import { writeDefaultGroup } from './group/write-default-group';
 import { writeGroupAdd } from './group/write-group-add';
@@ -81,6 +83,9 @@ export interface VaultService {
 
   // the short ID of each named group, which a rule stores in place of the name
   readonly readGroupShortIDs: typeof readGroupShortIDs;
+
+  // whether an update that gives an entry this group widens what nixie may do with it
+  readonly readGroupWidening: (request: GroupMoveRequest) => Promise<boolean>;
   readonly addEntry: (
     request: Parameters<typeof writeEntryAdd>[1],
   ) => ReturnType<typeof writeEntryAdd>;
@@ -283,6 +288,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     readEntries: () => readEntries(context.log, context.settings.redactMinChars),
     readGroups: () => readGroups(context.log),
     readGroupShortIDs,
+    readGroupWidening: (request) => readGroupWidening(context, request),
     addEntry: (request) => writeEntryAdd(context, request),
     addCard: (request) => writeCardAdd(context, bound.isCardsOn, request),
     updateEntry: (request) => writeEntryUpdate(context, request),

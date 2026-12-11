@@ -24,21 +24,21 @@ type UpdateErrors = Parameters<typeof checkOpeningPasskey>[2];
 
 interface UpdateDeps {
   readonly context: APIContext;
-  readonly service: Pick<VaultService, 'bind' | 'readKeyRefusal'>;
+  readonly service: Pick<VaultService, 'bind' | 'readGroupWidening' | 'readKeyRefusal'>;
 }
 
-// The passkey check of an update. A new secret on a locked entry takes a fresh tap bound to that
-// entry, with what opens the entry's key, and any other update takes the tap of a vault write. It
-// returns the state of the entry that the update refuses, or null when the update goes ahead.
+// The passkey check of an update: a fresh tap for a new secret on a locked entry, the tap of a vault
+// write for a move to a group that an allow rule widens, and none for any other update. It returns the
+// state of the entry that the update refuses, or null when the update goes ahead.
 export async function checkUpdatePasskey(
   deps: UpdateDeps,
   check: UpdateCheck,
   errors: UpdateErrors,
 ): Promise<'not_found' | 'forgotten' | null> {
-  const digest = await deps.service.bind({ op: 'update', fields: check.fields });
-
   if (check.isLockedSecret) {
     const account = check.fields.account;
+
+    const digest = await deps.service.bind({ op: 'update', fields: check.fields });
 
     return checkOpeningPasskey(
       deps,
@@ -54,10 +54,23 @@ export async function checkUpdatePasskey(
     );
   }
 
+  const group = check.fields.group;
+
+  if (
+    group === undefined ||
+    !(await deps.service.readGroupWidening({ account: check.fields.account, group }))
+  ) {
+    return null;
+  }
+
   const refusal = await checkAdminPasskey(deps.context, {
     caller: check.caller,
     assertion: check.assertion,
-    binding: { kind: 'vault_write', op: 'update', digest },
+    binding: {
+      kind: 'vault_write',
+      op: 'update',
+      digest: await deps.service.bind({ op: 'update', fields: check.fields }),
+    },
   });
 
   if (refusal !== null) {

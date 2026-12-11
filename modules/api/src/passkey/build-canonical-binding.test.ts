@@ -16,8 +16,8 @@ test('#buildCanonicalBinding differs when the ticked places of an answer differ'
 
 test.each([
   [
-    { kind: 'admin' as const, action: 'turn_connection_off' as const, target: 'k3x9m2p7qa' },
     { kind: 'admin' as const, action: 'turn_connection_on' as const, target: 'k3x9m2p7qa' },
+    { kind: 'admin' as const, action: 'finish_connection_sign_in' as const, target: 'k3x9m2p7qa' },
   ],
   [
     { kind: 'admin' as const, action: 'set_model_key' as const, target: 'work-key' },
@@ -29,11 +29,11 @@ test.each([
 
 test.each([
   [
-    { kind: 'vault_write' as const, op: 'add' as const, digest: 'digest-a' },
-    { kind: 'vault_write' as const, op: 'add' as const, digest: 'digest-b' },
+    { kind: 'vault_write' as const, op: 'update' as const, digest: 'digest-a' },
+    { kind: 'vault_write' as const, op: 'update' as const, digest: 'digest-b' },
   ],
   [
-    { kind: 'vault_write' as const, op: 'add' as const, digest: 'digest-a' },
+    { kind: 'vault_write' as const, op: 'update' as const, digest: 'digest-a' },
     { kind: 'vault_write' as const, op: 'forget' as const, digest: 'digest-a' },
   ],
   [

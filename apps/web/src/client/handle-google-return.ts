@@ -11,9 +11,9 @@ import { renderReturnFeatureOff } from './render-return-feature-off';
 export const googleReturnPath = '/connections/google/return';
 const returnHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } as const;
 
-// Finishes a consent that Google sent the browser back from, as the browser's own session. The
-// route is the one OAuth return of nixie: a state that starts with the MCP prefix is the sign-in of
-// an MCP server. The query string holds the state and the code, so nothing here logs the URL.
+// Finishes a consent that Google sent the browser back from, as the browser's own session. A state
+// that starts with the MCP prefix is the sign-in of an MCP server. Nothing here logs the URL, which
+// holds the state and the code.
 export async function handleGoogleReturn(apiURL: string, request: Request): Promise<Response> {
   const query = new URL(request.url).searchParams;
 
@@ -66,6 +66,13 @@ export async function handleGoogleReturn(apiURL: string, request: Request): Prom
       headers: { ...returnHeaders, location: `/settings/connections/${finished.connection}` },
     });
   } catch (error) {
+    // The sign-in of a new connection needs a tap that no window covers. The consent is still
+    // there, so the page that asks for the tap gets the state and the code in a fragment, which no
+    // server or log ever sees.
+    if (error instanceof ORPCError && error.code === 'PASSKEY_REQUIRED') {
+      return toTapResponse(state, query.get('code'));
+    }
+
     return toReturnErrorResponse(error);
   }
 }
@@ -81,4 +88,13 @@ function toReturnErrorResponse(error: unknown): Response {
   const reported = providerError.success ? providerError.data.providerError : null;
 
   return renderReturnError(400, String(error.code), reported);
+}
+
+function toTapResponse(state: string, code: string | null): Response {
+  const fragment = new URLSearchParams({ state, ...(code === null ? {} : { code }) });
+
+  return new Response(null, {
+    status: 303,
+    headers: { ...returnHeaders, location: `/settings/connections/finish#${fragment.toString()}` },
+  });
 }

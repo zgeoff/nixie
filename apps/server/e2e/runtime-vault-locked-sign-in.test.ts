@@ -513,25 +513,8 @@ test('it refuses the tap that resumes a held sign-in after the entry changed sin
 
   const restarted = await ctx.holdAfterRestart();
 
-  const signWrite = async (request: Parameters<typeof ctx.client.passkeys.challenge>[0]['for']) => {
-    const challenge = await restarted.client.passkeys.challenge({ for: request });
-
-    return ctx.authenticator.assert(challenge.options, { origin: ctx.origin });
-  };
-
-  await restarted.client.vault.groups.add({
-    name: 'club',
-    passkey: await signWrite({ kind: 'vault_write', request: { op: 'group_add', name: 'club' } }),
-  });
-
-  await restarted.client.vault.update({
-    account: ctx.account,
-    group: 'club',
-    passkey: await signWrite({
-      kind: 'vault_write',
-      request: { op: 'update', fields: { account: ctx.account, group: 'club' } },
-    }),
-  });
+  await restarted.client.vault.groups.add({ name: 'club' });
+  await restarted.client.vault.update({ account: ctx.account, group: 'club' });
 
   const resume = await restarted.openResume();
 

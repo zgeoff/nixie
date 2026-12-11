@@ -34,9 +34,10 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('admin'),
-    action: z.enum(['set_model_key', 'turn_connection_off', 'turn_connection_on']),
+    action: z.enum(['set_model_key', 'turn_connection_on', 'finish_connection_sign_in']),
 
-    // the stored credential's name, or the connection's short ID: the key's value is never bound
+    // the stored credential's name, the connection's short ID, or for a sign-in the digest of the
+    // consent's state: the key's value and the state itself are never bound
     target: z.string().min(1).max(200),
   }),
 
