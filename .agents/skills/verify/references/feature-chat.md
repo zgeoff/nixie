@@ -47,7 +47,9 @@ bun verify conversation turn
 ```
 
 To see a search, queue a reply that calls a deferred tool, such as `task.list_definitions`. The
-scripted model calls `tool.search` first, then the tool the search loaded:
+scripted model calls `tool.search` first, then the tool the search loaded. It skips the search for a
+tool that an earlier search in the conversation loaded, so run `up --restart` first when an earlier
+turn called the tool. The query reads only the tool calls after your last message:
 
 ```wringer
 bun verify action script-reply --text 'No task is defined yet.' --mcp-call '{"tool":"task.list_definitions","input":{}}'
@@ -55,7 +57,7 @@ bun verify browser goto /
 bun verify browser type --role textbox --name Message --value 'Which tasks can you run?'
 bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'No task is defined yet.'
-bun verify db query "select kind, json_extract(payload, '$.tool') as tool from records where thread = 'conversation' and kind = 'tool_called' order by sequence desc limit 2"
+bun verify db query "select kind, json_extract(payload, '$.tool') as tool from records where thread = 'conversation' and kind = 'tool_called' and sequence > (select max(sequence) from records where thread = 'conversation' and kind = 'owner_message') order by sequence desc"
 ```
 
 Expect: the turn shows the groups "tool search: task list definitions", then "task list
