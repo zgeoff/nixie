@@ -68,6 +68,7 @@
 - [Connect an MCP server](guides/mcp-servers.md)
 - [Lock a vault entry](guides/vault.md)
 - [Set up voice calls](guides/voice-calls.md)
+- [Move a role to the loop harness](guides/loop-harness.md)
 
 ### Task examples
 

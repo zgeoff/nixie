@@ -125,6 +125,10 @@ export interface SpawnedNixieOptions {
   // turns tool search on for the loop step's profile, which a test start leaves off
   readonly isLoopToolSearch?: boolean;
 
+  // the roles past the conversation and the task that run on the loop step's profile; each one left
+  // out runs on an agent-sdk profile
+  readonly loopRoles?: BootFileExtras['loopRoles'];
+
   // the entry file of a loop guest bundle that writeLoopGuestBundle wrote: runs the conversation on
   // the loop step, with that guest in each step's sandbox
   readonly loopBundle?: string;

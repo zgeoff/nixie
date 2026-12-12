@@ -53,12 +53,12 @@ The owner has answered every question of the design, and what stays open is a me
 
 - Parts 1 to 6 are built: the records, the step with its recovery and a crash test for each kill
   point, the guest with its 4 adapters and its profile, compaction and images, tool search, and the
-  forgets in flight. Of part 7, the conversation, task and checker roles run on a test build, and
-  the client shows kept replies and hides transcript records by default. A part counts as built when
-  its code is merged with its tests against a scripted model. Tool search has 2 tests that have not
-  run: a search and a loaded call in a real sandbox, and the same turn with a live model. The spike
-  below sent tool search's shapes to live models before the search tool was built, so its results
-  count as neither test.
+  forgets in flight. Of part 7, a release build serves the conversation, task and checker roles on a
+  profile with `harness: loop`, and the client shows kept replies and hides transcript records by
+  default. The call role and the removal of the 2 older harnesses are still unbuilt in part 7. The
+  loop harness refuses the call role until the voice call design
+  ([Linear](https://linear.app/zgeoff/issue/GEO-2986)), and the 2 older harnesses stay the default.
+  A part counts as built when its code is merged with its tests against a scripted model.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
@@ -67,11 +67,15 @@ The owner has answered every question of the design, and what stays open is a me
   requested. Each route took the shapes. The request after the load read from the cache every token
   that the earlier requests read or wrote on the OpenAI API and the Claude plan, and 3,072 of 3,184
   input tokens on the ChatGPT plan. No spike sent a load with an Anthropic API key.
-- Nothing has run in a real sandbox or behind nixie's credential broker. Those measurements are in
-  [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no role in a release
-  build until they pass.
+- In a real sandbox, behind nixie's credential broker, the 4 scripted rows of the
+  [imp suite](../../../runbooks/imp-isolation-tests.md#check-the-loop-harness) passed. So did the
+  live rows on a Claude plan login, one of them a search and then a request to call the tool it
+  loaded, and the live row on a ChatGPT plan through the model gateway's plan route. No live row has
+  run on an OpenAI API key or an Anthropic API key, so a profile on either key runs unmeasured.
+  Those measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979).
 
-Build the parts in this order. Each ships on its own, and no role uses the harness before the last.
+Build the parts in this order. Each ships on its own, and a role runs on the harness only from
+part 7.
 
 | Part                         | Ships                                                                                                     | Tested against                        |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------- |
@@ -176,5 +180,5 @@ or in how nixie counts spend.
 
 - **For a measurement: 3 questions sit in the parts.** [Records](records.md#open-questions) holds
   the one on a signed text block and the cache after an opening.
-  [The guest](guest.md#open-questions) holds the ones on a real sandbox and on a tool load with an
-  Anthropic API key. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
+  [The guest](guest.md#open-questions) holds the ones on an API key in a real sandbox and on a tool
+  load with an Anthropic API key. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)

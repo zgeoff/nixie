@@ -1,7 +1,6 @@
 import type { HarnessCapability, HarnessID } from '@heynixie/wire/guest';
 import { harnessCapabilities } from '@heynixie/wire/guest';
 import { z } from 'zod';
-import { harnessRoles } from '../role/harness-roles';
 import { modelRoles } from '../role/model-roles';
 import type {
   HarnessProfile,
@@ -111,9 +110,6 @@ const limitsSchema = z.strictObject({
 
 export interface ModelsConfigSchemaOptions {
   readonly capabilities?: HarnessCapabilities;
-
-  // a test build's test sets it to load a config as a release build does
-  readonly asReleaseBuild?: boolean;
 }
 
 export function buildModelsConfigSchema(
@@ -121,7 +117,6 @@ export function buildModelsConfigSchema(
   options: ModelsConfigSchemaOptions = {},
 ) {
   const capabilities = options.capabilities ?? harnessCapabilities;
-  const isRoleHarnessAllowed = canRunRoleHarness(options);
   const [first, ...rest] = entries;
   const ids = entries.map((entry) => entry.id);
 
@@ -175,7 +170,7 @@ export function buildModelsConfigSchema(
             profile,
             role: 'task',
             capabilities,
-            isRoleHarnessAllowed,
+            ids,
           });
         }
       }
@@ -211,7 +206,7 @@ export function buildModelsConfigSchema(
             profile,
             role,
             capabilities,
-            isRoleHarnessAllowed,
+            ids,
           });
         }
       }
@@ -234,16 +229,6 @@ export function buildModelsConfigSchema(
       })),
       limits: config.limits,
     }));
-}
-
-// A release build refuses every role on a harness that names its roles, because no role has run on
-// such a harness outside a test build.
-function canRunRoleHarness(options: ModelsConfigSchemaOptions): boolean {
-  if (NIXIE_TEST_BUILD) {
-    return options.asReleaseBuild !== true;
-  }
-
-  return false;
 }
 
 function formatHarnessIssue(
@@ -270,23 +255,12 @@ interface MisfitCheck {
   readonly profile: Pick<ModelProfile, 'harness'>;
   readonly role: ModelRole;
   readonly capabilities: HarnessCapabilities;
-  readonly isRoleHarnessAllowed: boolean;
+  readonly ids: readonly HarnessID[];
 }
 
 function addMisfitIssue(issues: z.core.$RefinementCtx, check: MisfitCheck): void {
   const harness = check.profile.harness;
   const prefix = `${check.subject} runs on the profile ${check.profileID}, whose ${harness} harness`;
-
-  if (harnessRoles[harness] !== null && !check.isRoleHarnessAllowed) {
-    issues.addIssue({
-      code: 'custom',
-      path: [...check.path],
-      message: `${prefix} serves no role yet`,
-    });
-
-    return;
-  }
-
   const fit = checkHarnessFit(check.profile, check.role, check.capabilities);
 
   if (fit.fits) {
@@ -298,7 +272,28 @@ function addMisfitIssue(issues: z.core.$RefinementCtx, check: MisfitCheck): void
     path: [...check.path],
     message:
       fit.missing.length === 0
-        ? `${prefix} serves no ${fit.role} role`
+        ? `${prefix} serves no ${fit.role} role${formatRoleFix(check)}`
         : `${prefix} lacks ${fit.missing.join(', ')}`,
   });
+}
+
+const callRoleReason =
+  'because a call answers and hangs up at the end of each task step, and a turn on it spans steps';
+
+function formatRoleFix(check: MisfitCheck): string {
+  const fitting = check.ids.filter(
+    (id) => checkHarnessFit({ harness: id }, check.role, check.capabilities).fits,
+  );
+
+  const reason = check.role === 'call' ? `, ${callRoleReason}` : '';
+
+  if (fitting.length === 0) {
+    return reason;
+  }
+
+  const choices = new Intl.ListFormat('en', { type: 'disjunction' }).format(
+    fitting.map((id) => `harness: ${id}`),
+  );
+
+  return `${reason}; set ${check.path.join('.')} to a profile with ${choices}`;
 }

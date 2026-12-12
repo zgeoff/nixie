@@ -100,6 +100,10 @@ export interface BootFileExtras {
   // a scripted call of a deferred tool runs with no search first
   readonly isLoopToolSearch?: boolean;
 
+  // leaves these roles unset beside a loop conversation, so each runs on the loop profile; left
+  // out, each runs on the agent-sdk profile
+  readonly loopRoles?: readonly ('checker' | 'call')[];
+
   readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
@@ -319,7 +323,9 @@ function buildConfigLines(
     '  roles:',
     '    conversation: scripted',
     ...roleModels.map(([role]) => `    ${role}: scripted-${role}`),
-    ...(extras.loopGuest === undefined ? [] : buildDirectRoleLines(roleModels)),
+    ...(extras.loopGuest === undefined
+      ? []
+      : buildDirectRoleLines(roleModels, extras.loopRoles ?? [])),
     ...(selectableModels.length === 0 ? [] : ['  selectable:']),
     ...selectableModels.map(
       ([name]) =>
@@ -399,8 +405,11 @@ function buildLoopProfileLines(
   ];
 }
 
-function buildDirectRoleLines(roleModels: readonly [string, string][]): readonly string[] {
-  const named = new Set(roleModels.map(([role]) => role));
+function buildDirectRoleLines(
+  roleModels: readonly [string, string][],
+  loopRoles: readonly string[],
+): readonly string[] {
+  const named = new Set([...roleModels.map(([role]) => role), ...loopRoles]);
 
   return ['call', 'checker']
     .filter((role) => !named.has(role))

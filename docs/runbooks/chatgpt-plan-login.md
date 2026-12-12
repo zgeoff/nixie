@@ -166,6 +166,12 @@ answer holds no token and no email.
    when the secrets file has a `model_credentials` entry, and impd holds the route key
    ([credentials with a spending gateway](../architecture/policy/model-gateway.md#model-routes)).
 
+   To run the conversation, task or checker role on the plan through the loop harness, add the
+   profile in
+   [Move a role to the loop harness](../guides/loop-harness.md#run-a-role-on-a-chatgpt-plan-login)
+   in place of this one. Follow the same rules for `prices` and the secrets file. That profile runs
+   on the loop harness, so a role that names it no longer runs through Codex.
+
 7. Restart the gateway and the nixie server, so each reads its new config.
 
    Expect: [the route's status](#read-the-routes-status) is `needs_login`, and the gateway answers
