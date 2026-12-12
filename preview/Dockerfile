@@ -3,7 +3,7 @@
 # and is never a release image. Build it from the repository root:
 #   docker build -f preview/Dockerfile -t nixie-preview .
 
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
 WORKDIR /app
 COPY . .
 # bun run models downloads the memory encoder's pinned model files and checks each one
