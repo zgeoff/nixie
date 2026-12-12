@@ -7,6 +7,9 @@ import { promptProposalSchema } from './prompt-proposal-schema';
 
 const proposalIDColumn = sql`json_extract(payload, '$.proposalID')`;
 
+// an override that the rules allowed opened no proposal
+const isAllowedByRuleColumn = sql`json_extract(payload, '$.isAllowedByRule')`;
+
 export async function readPromptProposals(
   db: Kysely<unknown>,
   proposalIDs?: readonly string[],
@@ -21,6 +24,7 @@ export async function readPromptProposals(
     .selectFrom('records')
     .select(['thread', 'recorded_at', 'payload', proposalIDColumn.as('proposal_id')])
     .where('kind', '=', 'prompts.override_proposed')
+    .where(isAllowedByRuleColumn, 'is', null)
     .$if(proposalIDs !== undefined, (query) =>
       query.where(proposalIDColumn, 'in', proposalIDs ?? []),
     )

@@ -8,6 +8,7 @@ import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-ut
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { CheckPromptProposal, PromptsTables } from '../types';
 import { buildPromptWriteTool } from './build-prompt-write-tool';
+import { readPendingPromptProposals } from './read-pending-prompt-proposals';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -139,6 +140,35 @@ test("it records the override on the caller's thread, queues its export at once,
     },
     { payload: { approver: 'rule', isEdited: false } },
   ]);
+});
+
+test('it leaves no pending proposal for an override that the rules allowed', async () => {
+  const ctx = await setupTest();
+
+  const context = {
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    checkProposal: () => [],
+  };
+
+  await buildPromptWriteTool(context).run(
+    buildMockToolCall({
+      callID: 'call-1',
+      tool: 'prompt.write',
+      input: {
+        id: 'compaction',
+        entry: { safety: 'prompts/compaction-safety.md' },
+        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        reason: 'The summaries ramble past the word target.',
+      },
+    }),
+    buildMockToolContext({ run: { runID: 'run-1' } }),
+  );
+
+  const pending = await readPendingPromptProposals(context);
+
+  expect(pending).toStrictEqual([]);
 });
 
 test('it records the owner as the approver of a call that the owner approved', async () => {

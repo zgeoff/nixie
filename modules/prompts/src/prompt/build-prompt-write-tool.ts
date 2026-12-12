@@ -129,8 +129,10 @@ async function runPromptWrite(
     provenance: { runID: run.runID, callID: call.callID, profile: run.model.profile },
   };
 
-  // The record keeps the reason that the pull request of the export reads. No proposal row answers
-  // it, because the rules already allowed the write.
+  const recorded = approver === 'rule' ? { ...proposal, isAllowedByRule: true as const } : proposal;
+
+  // The record keeps the reason that the pull request of the export reads. A write that the rules
+  // allowed opens no proposal row, and one that you approved closes the row your answer opened.
   await withWriteTransaction(context.log.writer, async (tx) => {
     await run.requireUncut?.(tx);
 
@@ -139,7 +141,7 @@ async function runPromptWrite(
         kind: 'prompts.override_proposed',
         thread: run.thread,
         definitions,
-        payload: promptsOverrideProposedCodec.encode(proposal),
+        payload: promptsOverrideProposedCodec.encode(recorded),
       },
     ]);
 
