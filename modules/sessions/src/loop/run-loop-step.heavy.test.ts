@@ -63,6 +63,7 @@ async function setupTest() {
   // returns 2 photos, with the room fields that an image tool reports on the older harnesses
   const photoTool = buildMockToolDefinition({
     name: 'beds_photo',
+    description: 'Takes photos of the beds.',
     output: z.strictObject({ text: z.string(), isShown: z.boolean(), roomLeft }),
     declaration: { results: { isShown: 'owner_data', roomLeft: 'owner_data' } },
     run: () =>
@@ -97,6 +98,7 @@ async function setupTest() {
       photoTool,
       buildMockToolDefinition({
         name: 'bed_photo',
+        description: 'Takes a photo of one bed.',
         run: () =>
           Promise.resolve({
             status: 'ok',
@@ -108,6 +110,7 @@ async function setupTest() {
       // a result of outside text, which reaches the model as it is, holding what reads as a marker
       buildMockToolDefinition({
         name: 'bed_label',
+        description: 'Reads the label of a bed.',
         declaration: { results: { text: 'untrusted' } },
         run: () =>
           Promise.resolve({
