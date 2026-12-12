@@ -120,6 +120,9 @@ export interface SpawnedNixieOptions {
   // runs the conversation on the loop step, with a guest that `addLoopReplies` scripts
   readonly isLoopHarness?: boolean;
 
+  // turns tool search on for the loop step's profile, which a test start leaves off
+  readonly isLoopToolSearch?: boolean;
+
   // the entry file of a loop guest bundle that writeLoopGuestBundle wrote: runs the conversation on
   // the loop step, with that guest in each step's sandbox
   readonly loopBundle?: string;

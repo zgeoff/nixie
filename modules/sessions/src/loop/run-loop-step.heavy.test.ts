@@ -3,18 +3,21 @@ import { createHash } from 'node:crypto';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
 import { readRecordAttachments, readRecords } from '@heynixie/log/records';
-import { bindHarness } from '@heynixie/models';
+import { bindHarness, transcriptOpenedFieldsSchema } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import type { ToolEndpoint } from '@heynixie/tools/definition';
+import { buildToolSearchTool } from '@heynixie/tools/search';
+import { buildMockToolDefinition, buildServerToolSource } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
+import { buildMockLoopCallAnswer } from '../test-utils/build-mock-loop-call-answer';
 import type { ScriptedLoopGuest, ScriptedReply } from '../test-utils/build-scripted-loop-guest';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { runNextStep } from '../test-utils/run-next-step';
@@ -32,6 +35,19 @@ interface RunnerOverrides {
 
   // the loop profile's image limit, which keeps its default unless a test gives one
   readonly images?: ImageTally;
+
+  // the tool endpoint the runner uses, in place of the host's
+  readonly tools?: Pick<ToolEndpoint, 'startRun'>;
+
+  // the loop profile's tool search, which stays off unless a test turns it on, so a call of a test
+  // tool runs with no search first
+  readonly toolSearch?: boolean;
+
+  // the context window, which leaves the step no compaction unless a test gives one
+  readonly contextTokens?: number;
+
+  // the names the task run may call besides the test's own tools, such as a server's wildcard
+  readonly toolNames?: readonly string[];
 }
 
 async function setupTest() {
@@ -61,12 +77,22 @@ async function setupTest() {
       }),
   });
 
+  const noteReads = { count: 0 };
+
+  // a tool server that serves none of its tools until a test exposes them
+  const server = buildServerToolSource(['boxxy.item_get', 'boxxy.item_list']);
+
   const host = await startTestSessionHost({
     clock,
     tools: [
       buildMockToolDefinition({
         name: 'notes_read',
-        run: () => Promise.resolve({ status: 'ok', result: { text: 'Bed 3 holds kale.' } }),
+        description: 'Reads the garden notes.',
+        run: () => {
+          noteReads.count += 1;
+
+          return Promise.resolve({ status: 'ok', result: { text: 'Bed 3 holds kale.' } });
+        },
       }),
       photoTool,
       buildMockToolDefinition({
@@ -90,7 +116,9 @@ async function setupTest() {
             images: [{ mediaType: 'image/png', bytes: new Uint8Array(6).fill(5) }],
           }),
       }),
+      buildToolSearchTool(),
     ],
+    sources: [server.source],
   });
 
   const credentials = await createTestCredentials({
@@ -102,6 +130,8 @@ async function setupTest() {
   return {
     ...host,
     clock,
+    noteReads,
+    server,
     startRunner: async (replies: readonly ScriptedReply[], overrides: RunnerOverrides = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
 
@@ -109,19 +139,26 @@ async function setupTest() {
         model: 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',
         effort: 'medium',
+        toolSearch: overrides.toolSearch ?? false,
         ...(overrides.images === undefined ? {} : { images: overrides.images }),
       });
 
       const runner = await startConversationRunner({
         context: host.context,
 
-        // the loop harness's record, with no window, so no request compacts
-        harness: { ...bindHarness(profile), contextWindow: null },
+        // the loop harness's record, with the window the test gives or none
+        harness: { ...bindHarness(profile), contextWindow: overrides.contextTokens ?? null },
         profile: { profile, credential: buildMockCredentialRef() },
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
-        tools: host.endpoint,
-        toolNames: ['notes_read', 'beds_photo', 'bed_photo', 'bed_label'],
+        tools: overrides.tools ?? host.endpoint,
+        toolNames: [
+          'notes_read',
+          'beds_photo',
+          'bed_photo',
+          'bed_label',
+          ...(overrides.toolNames ?? []),
+        ],
         image: 'conversation',
         limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
         command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
@@ -279,6 +316,49 @@ test('it stores the result of a call in process as the input of the next request
       ],
     },
   });
+});
+
+test('it keeps the transcript when the next turn lists the same tools with no deferred flags', async () => {
+  const ctx = await setupTest();
+
+  const turns = { count: 0 };
+
+  // the first turn lists every tool as deferred, and each later turn lists none so
+  const tools: Pick<ToolEndpoint, 'startRun'> = {
+    startRun: async (run) => {
+      const started = await ctx.endpoint.startRun(run);
+
+      return {
+        ...started,
+        readTools: async (token, toolSearch) => {
+          turns.count += 1;
+
+          const declared = await started.readTools(token, toolSearch);
+
+          return turns.count === 1
+            ? declared.map((tool) => ({ ...tool, isDeferred: true as const }))
+            : declared;
+        },
+      };
+    },
+  };
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
+    ],
+    { tools },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('What grows in bed 4?');
+  await ctx.runNextStep(started.runner);
+
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  expect(openings.map((record) => record.payload['reason'])).toStrictEqual(['first']);
 });
 
 test('it compacts for an overflow after a tool round, with the result in the summary input, and sends the turn on the new transcript with the preamble alone', async () => {
@@ -733,4 +813,388 @@ test("it sends nothing after a round whose first result's images alone pass the 
     ['model.input_added', 'tool'],
     ['task.step_errored', 'images_over_limit'],
   ]);
+});
+
+test('it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    { toolSearch: true },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+
+  const [request] = started.scripted.sent;
+
+  invariant(request?.type === 'request', 'the step sent no request');
+
+  expect({
+    tools: request.input.tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
+    block: request.input.messages[0]?.content.at(-1),
+  }).toStrictEqual({
+    tools: [
+      ['mcp__nixie__notes_read', true],
+      ['mcp__nixie__beds_photo', true],
+      ['mcp__nixie__bed_photo', true],
+      ['mcp__nixie__bed_label', true],
+      ['mcp__nixie__tool_search', false],
+    ],
+    block: {
+      type: 'text',
+      text:
+        'Deferred tools. You cannot call one of these until mcp__nixie__tool_search loads it:\n' +
+        '- mcp__nixie__notes_read\n- mcp__nixie__beds_photo\n- mcp__nixie__bed_photo\n' +
+        '- mcp__nixie__bed_label',
+    },
+  });
+});
+
+test('it opens a transcript with tool search off with no flag, no search tool and no block', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    { toolSearch: false },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+
+  const [request] = started.scripted.sent;
+
+  invariant(request?.type === 'request', 'the step sent no request');
+
+  expect({
+    tools: request.input.tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
+    hasBlock: JSON.stringify(request.input.messages).includes('Deferred tools'),
+  }).toStrictEqual({
+    tools: [
+      ['mcp__nixie__notes_read', false],
+      ['mcp__nixie__beds_photo', false],
+      ['mcp__nixie__bed_photo', false],
+      ['mcp__nixie__bed_label', false],
+    ],
+    hasBlock: false,
+  });
+});
+
+test('it loads the tools a search finds, and runs a later call of a loaded tool once', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
+        ]),
+      },
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__notes_read', input: { query: 'bed 3' } },
+        ]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { toolSearch: true },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const last = started.scripted.sent.at(-1);
+
+  invariant(last?.type === 'request', 'the step sent no request');
+
+  expect({
+    noteReads: ctx.noteReads.count,
+    results: last.input.messages.filter((message) => message.role === 'result'),
+  }).toStrictEqual({
+    noteReads: 1,
+    results: [
+      {
+        role: 'result',
+        call: 0,
+        isError: false,
+        content: [{ type: 'text', text: '{"tools":["mcp__nixie__notes_read"]}' }],
+        loads: ['mcp__nixie__notes_read'],
+      },
+      {
+        role: 'result',
+        call: 0,
+        isError: false,
+        content: [{ type: 'text', text: expect.stringContaining('Bed 3 holds kale.') }],
+      },
+    ],
+  });
+});
+
+test('it gives a search that finds nothing a result that loads nothing and is no error', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__tool_search', input: { query: 'water the beans' } },
+        ]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('No tool waters the beans.') },
+    ],
+    { toolSearch: true },
+  );
+
+  await ctx.writeMessage('Water the beans.');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const last = started.scripted.sent.at(-1);
+
+  invariant(last?.type === 'request', 'the step sent no request');
+
+  expect(last.input.messages.filter((message) => message.role === 'result')).toStrictEqual([
+    {
+      role: 'result',
+      call: 0,
+      isError: false,
+      content: [{ type: 'text', text: '{"tools":[]}' }],
+      loads: [],
+    },
+  ]);
+});
+
+test('it gives a call of a deferred tool that no search loaded an error result, and never runs the tool', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__notes_read', input: { query: 'bed 3' } },
+        ]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('I will search first.') },
+    ],
+    { toolSearch: true },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const last = started.scripted.sent.at(-1);
+
+  invariant(last?.type === 'request', 'the step sent no request');
+
+  expect({
+    noteReads: ctx.noteReads.count,
+    results: last.input.messages.filter((message) => message.role === 'result'),
+  }).toStrictEqual({
+    noteReads: 0,
+    results: [
+      {
+        role: 'result',
+        call: 0,
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text:
+              'mcp__nixie__notes_read is a deferred tool that no search has loaded, so it did not ' +
+              'run. Call mcp__nixie__tool_search to load it, then call it again.',
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("it sends a search's loads again after the guest dies before the next request's answer, and runs the search once", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
+        ]),
+      },
+      { kind: 'close' },
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__notes_read', input: { query: 'bed 3' } },
+        ]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { toolSearch: true },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const searches = await ctx.readKinds(['tool_called']);
+
+  const [, cut, resent] = started.scripted.sent;
+
+  invariant(cut?.type === 'request' && resent?.type === 'request', 'the step resent no request');
+
+  expect({
+    searches: searches.filter((record) => record.payload['tool'] === 'tool.search').length,
+    noteReads: ctx.noteReads.count,
+    isResentSame: JSON.stringify(resent.input) === JSON.stringify(cut.input),
+    loads: resent.input.messages.flatMap((message) =>
+      message.role === 'result' ? [message.loads ?? null] : [],
+    ),
+  }).toStrictEqual({
+    searches: 1,
+    noteReads: 1,
+    isResentSame: true,
+    loads: [['mcp__nixie__notes_read']],
+  });
+});
+
+test('it opens a compaction with each loaded tool unflagged and the same tools hash, so a loaded tool stays callable', async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+  const summary = buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.');
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
+        ]),
+      },
+      {
+        kind: 'answer',
+        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+      },
+      {
+        kind: 'answer',
+        answer: { ...summary, usage: { ...summary.usage, uncachedInputTokens: 5000 } },
+      },
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__notes_read', input: { query: 'bed 3' } },
+        ]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 still holds kale.') },
+    ],
+    { toolSearch: true, contextTokens: 200_000 },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('Check bed 3 again.');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  const compacted = openings.at(-1);
+
+  invariant(compacted?.erasable.status === 'readable', 'the compaction wrote no opening');
+
+  const fields = transcriptOpenedFieldsSchema.parse(compacted.erasable.fields);
+
+  expect({
+    reasons: openings.map((record) => record.payload['reason']),
+    toolsHashes: new Set(openings.map((record) => record.payload['toolsHash'])).size,
+    tools: fields.tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
+    block: fields.messages[0]?.content.at(-1),
+    noteReads: ctx.noteReads.count,
+  }).toStrictEqual({
+    reasons: ['first', 'compaction'],
+    toolsHashes: 1,
+    tools: [
+      ['mcp__nixie__notes_read', false],
+      ['mcp__nixie__beds_photo', true],
+      ['mcp__nixie__bed_photo', true],
+      ['mcp__nixie__bed_label', true],
+      ['mcp__nixie__tool_search', false],
+    ],
+    block: {
+      type: 'text',
+      text:
+        'Deferred tools. You cannot call one of these until mcp__nixie__tool_search loads it:\n' +
+        '- mcp__nixie__beds_photo\n- mcp__nixie__bed_photo\n- mcp__nixie__bed_label',
+    },
+    noteReads: 1,
+  });
+});
+
+test("it opens a compaction with the superseded opening's tools and hash when a server gains a tool before the compacting step", async () => {
+  const ctx = await setupTest();
+
+  ctx.server.expose(['boxxy.item_get']);
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
+        ]),
+      },
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { toolSearch: true, contextTokens: 200_000, toolNames: ['boxxy.*'] },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+
+  ctx.server.expose(['boxxy.item_get', 'boxxy.item_list']);
+
+  await ctx.runNextStep(started.runner);
+
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  const compacted = openings.at(-1);
+
+  invariant(compacted?.erasable.status === 'readable', 'the compaction wrote no opening');
+
+  expect({
+    reasons: openings.map((record) => record.payload['reason']),
+    toolsHashes: new Set(openings.map((record) => record.payload['toolsHash'])).size,
+    tools: transcriptOpenedFieldsSchema
+      .parse(compacted.erasable.fields)
+      .tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
+  }).toStrictEqual({
+    reasons: ['first', 'compaction'],
+    toolsHashes: 1,
+    tools: [
+      ['mcp__nixie__notes_read', false],
+      ['mcp__nixie__beds_photo', true],
+      ['mcp__nixie__bed_photo', true],
+      ['mcp__nixie__bed_label', true],
+      ['mcp__nixie__boxxy_item_get', true],
+      ['mcp__nixie__tool_search', false],
+    ],
+  });
 });

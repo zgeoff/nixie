@@ -5303,6 +5303,7 @@ test.each([
             await withWriteTransaction(ctx.context.log.writer, (tx) =>
               hooks.writeBesideResult(tx, request.callKey, {
                 sequence: 1,
+                tool: request.tool,
                 settled: {
                   outcome: 'result',
                   actionID: null,
@@ -5428,6 +5429,7 @@ test.each([
             await withWriteTransaction(ctx.context.log.writer, (tx) =>
               hooks.writeBesideResult(tx, callKey, {
                 sequence: 1,
+                tool: toolCalledCodec.decode(called.payload).tool,
                 settled: {
                   outcome: 'result',
                   actionID: null,
@@ -5567,6 +5569,7 @@ test('it settles the round that a task step on the loop harness left open in pla
           await withWriteTransaction(ctx.context.log.writer, (tx) =>
             hooks.writeBesideResult(tx, request.callKey, {
               sequence: 1,
+              tool: request.tool,
               settled: {
                 outcome: 'result',
                 actionID: null,

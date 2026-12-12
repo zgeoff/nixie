@@ -17,9 +17,10 @@ import type { ToolDeclaration } from '@heynixie/wire/loop';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { z } from 'zod';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
-import type { WrittenResult } from './call-record/types';
+import type { KeyedResult } from './call-record/types';
 import type { PaidCallCap } from './cap/types';
 import type { ConnectorFailure } from './failure/types';
+import type { StepToolSearch } from './search/types';
 import type { ToolRun, ToolSession } from './session/types';
 
 export type {
@@ -537,9 +538,10 @@ export interface RunEndpoint {
   // token of a step that has stopped refuses.
   readonly runApproved: (token: string, request: ApprovedCallRequest) => Promise<ApprovedRun>;
 
-  // The tools that the step's model may call now, each under the name a call gives it, for a step
-  // that sends the list to its guest itself.
-  readonly readTools: (token: string) => Promise<ToolDeclaration[]>;
+  // The tools that the step's model may call now, each under the name the model reads, for a step
+  // that sends the list to its guest itself. With tool search on, the list flags each deferred tool
+  // and ends with the search tool.
+  readonly readTools: (token: string, toolSearch: boolean) => Promise<ToolDeclaration[]>;
 
   // Runs one call of a model message in process, with the tool run of the step that the token
   // belongs to. The call carries a call key, so each of its writes checks the step's lease.
@@ -574,12 +576,15 @@ export interface StepCallHooks {
   readonly writeBesideResult: (
     tx: WriteTransaction,
     callKey: string,
-    written: WrittenResult,
+    written: KeyedResult,
   ) => Promise<void>;
 
   // runs after the lease check in each transaction that writes the call or its result, and throws
   // when the step may store nothing more
   readonly requireUncut: (tx: WriteTransaction) => Promise<void>;
+
+  // the transcript's deferred and loaded tools, for a step with tool search on
+  readonly toolSearch?: StepToolSearch;
 }
 
 interface StepToken {

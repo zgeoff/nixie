@@ -54,3 +54,33 @@ test('it builds an images input with no messages and no markers when a test over
     erasable: { status: 'readable', fields: { messages: [], markers: [] } },
   });
 });
+
+test('it builds a tool input whose result holds the tools it loads', () => {
+  const record = buildMockInputAddedRecord({
+    payload: { source: 'tool', callKey: '3:0', result: 40 },
+    messages: [
+      {
+        role: 'result',
+        call: 0,
+        isError: false,
+        content: [{ type: 'text', text: 'mcp__nixie__beds_water' }],
+        loads: ['mcp__nixie__beds_water'],
+      },
+    ],
+  });
+
+  expect(record.erasable).toStrictEqual({
+    status: 'readable',
+    fields: {
+      messages: [
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'mcp__nixie__beds_water' }],
+          loads: ['mcp__nixie__beds_water'],
+        },
+      ],
+    },
+  });
+});

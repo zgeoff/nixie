@@ -165,7 +165,7 @@ export function makeCallRecorder(
 
   const writeKeyedBeside = async (tx: WriteTransaction, written: WrittenResult): Promise<void> => {
     if (callKey !== undefined) {
-      await options.writeBesideResult?.(tx, callKey, written);
+      await options.writeBesideResult?.(tx, callKey, { ...written, tool: call.tool });
     }
   };
 

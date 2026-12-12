@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { z } from 'zod';
 import {
   imagesFieldsSchema,
   modelInputAddedCodec,
@@ -137,4 +138,20 @@ test.each([
   },
 ])('it refuses a tool record that holds $case in place of its result', (row) => {
   expect(() => toolFieldsSchema.parse({ messages: row.messages })).toThrow(/messages/u);
+});
+
+test('it reads the tools a result loads, in the order it loads them', () => {
+  const fields: z.input<typeof toolFieldsSchema> = {
+    messages: [
+      {
+        role: 'result',
+        call: 0,
+        isError: false,
+        content: [{ type: 'text', text: 'mcp__nixie__beds_water, mcp__nixie__beds_dig' }],
+        loads: ['mcp__nixie__beds_water', 'mcp__nixie__beds_dig'],
+      },
+    ],
+  };
+
+  expect(toolFieldsSchema.parse(fields)).toStrictEqual(fields);
 });

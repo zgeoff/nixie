@@ -1,7 +1,9 @@
 import type { RecordInput } from '@heynixie/log/records';
-import { modelTranscriptOpenedCodec, serializeInput } from '@heynixie/models';
+import { modelTranscriptOpenedCodec } from '@heynixie/models';
 import type { InputMessage, ToolDeclaration } from '@heynixie/wire/loop';
 import { hashText } from './hash-text';
+import { hashTools } from './hash-tools';
+import { pickOpeningMessages } from './pick-opening-messages';
 import type { LoopStep } from './types';
 
 // the system prompt and the tool list that the opening holds as sent
@@ -19,7 +21,8 @@ export interface TranscriptOpening {
   readonly messages: readonly InputMessage[];
 }
 
-// Each opening starts a transcript with a cache key of its own.
+// Each opening starts a transcript with a cache key of its own, and its first message ends with the
+// names of its deferred tools.
 export function buildTranscriptOpened(loop: LoopStep, opening: TranscriptOpening): RecordInput {
   const run = loop.step.run;
 
@@ -29,7 +32,7 @@ export function buildTranscriptOpened(loop: LoopStep, opening: TranscriptOpening
     summary: opening.summary,
     cacheKey: crypto.randomUUID(),
     systemHash: hashText(opening.sent.system),
-    toolsHash: hashText(serializeInput(opening.sent.tools)),
+    toolsHash: hashTools(opening.sent.tools),
   });
 
   return {
@@ -39,7 +42,7 @@ export function buildTranscriptOpened(loop: LoopStep, opening: TranscriptOpening
     erasable: {
       system: opening.sent.system,
       tools: opening.sent.tools,
-      messages: opening.messages,
+      messages: pickOpeningMessages(opening.messages, opening.sent.tools),
     },
   };
 }

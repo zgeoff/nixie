@@ -1,5 +1,6 @@
 import type { ConnectionChoice, ToolCallOptions } from '../call-record/tool-call-options';
 import { collectReachableTools } from '../connection/collect-reachable-tools';
+import { toolSearchName } from '../search/constants';
 import { collectCaseDistinctNames } from '../tool-name/collect-case-distinct-names';
 import { collectHeldToolNames } from '../tool-name/collect-held-tool-names';
 import type { ToolRun } from '../types';
@@ -27,18 +28,17 @@ export async function readLiveTools(
   const liveIDs =
     connections === null ? null : new Set(connections.map((choice) => choice.connection));
 
+  const held = collectHeldToolNames(
+    run.tools,
+    options.registry.toolNames,
+    options.registry.serverIDs,
+  ).held;
+
+  // the loop step adds the search tool itself, so no other harness lists it
+  const listed = held.filter((name) => !heldBack.has(name) && name !== toolSearchName);
+
   return {
-    names: collectCaseDistinctNames(
-      collectReachableTools(
-        collectHeldToolNames(
-          run.tools,
-          options.registry.toolNames,
-          options.registry.serverIDs,
-        ).held.filter((name) => !heldBack.has(name)),
-        run.connectionPins,
-        liveIDs,
-      ),
-    ),
+    names: collectCaseDistinctNames(collectReachableTools(listed, run.connectionPins, liveIDs)),
     connections,
   };
 }

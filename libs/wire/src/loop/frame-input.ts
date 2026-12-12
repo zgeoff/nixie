@@ -21,6 +21,7 @@ const frameMessageSchema = z.discriminatedUnion('role', [
     call: z.int().nonnegative(),
     isError: z.boolean(),
     content: frameBlockSchema.array(),
+    loads: z.string().array().exactOptional(),
   }),
 ]);
 

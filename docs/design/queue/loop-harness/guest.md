@@ -104,7 +104,8 @@ interface LoopGuest {
 ```
 
 ```ts
-// tools module. The one tool that finds a deferred tool. Its name is the builder's to propose.
+// tools module. The one tool that finds a deferred tool: tool.search, which the model reads as
+// mcp__nixie__tool_search.
 const found = await searchTools({ query: 'send an email', limit: 5 }, run);
 // → { tools: ['mcp__nixie__mail_send'] }, each a deferred tool of the transcript's tool list
 // The result message holds those names as its text and as its `loads`, as in records.
@@ -224,15 +225,18 @@ Tool search:
 - A test of the tool registry refuses 2 tools that `toSDKToolName` gives one name, and a name past
   64 characters.
 - The opening's first message ends with one labelled block that lists the name of each deferred
-  tool, and no description. The prompt's tool group lines stay as they are today.
+  tool, and no description. The system prompt that `renderSessionPrompt` gives lists the groups of
+  deferred tools, as it does on the Agent SDK harness. With tool search off no tool is deferred, so
+  the prompt lists no group and every tool is loaded.
 - The search is a tool of nixie's own that is never deferred. It matches the query against each
   deferred tool's name, description and argument names, and returns 5 tools unless the model asks
   for another count. It passes the tool call steps and the decision point as any tool does.
 - A search's result message holds the names of the tools it found in `loads`. From that message on,
   the model calls each as any tool, for the rest of the transcript. A search that finds nothing
   loads nothing and is no error.
-- A call that names a deferred tool which no earlier result of the transcript loads gets an error
-  result that tells the model to search for the tool first. The tool does not run.
+- A call that names a deferred tool which no result before the call's own message loads gets an
+  error result that tells the model to search for the tool first. The tool does not run. A search in
+  the same message as the call loads the tool too late for that call.
 - An opening record with the reason `compaction` holds no `isDeferred` on a tool that the superseded
   transcript had loaded, so the model never searches for a tool twice.
 - Each adapter turns the tool list and each `loads` into what its API takes:
@@ -252,6 +256,9 @@ Tool search:
   writes each name as the package sent that tool's name.
 - An `openai-responses` adapter takes each deferred tool out of the tool list, and puts the pair
   after each result with `loads`. The pair's call ID is the search call's ID with a fixed suffix.
+  The API needs each call ID to be unique and at most 64 characters long, so when the suffixed ID
+  would run past 64 characters, the adapter shortens the search call's ID and puts a short hash of
+  the whole search call's ID before the suffix.
 - Both APIs put a loaded definition after the cached prefix and before the next message, so a load
   costs no cache miss. The Messages API refuses a list in which every tool is deferred, and a
   deferred tool that holds a cache breakpoint.
@@ -359,12 +366,27 @@ The `checker` role:
   the Responses API it writes the documented pair and also adds the loaded tool to the tool list at
   the front. Using that was the other option, and it ties tool search to a beta and to the package's
   table of models, and changes the cached prefix on the Responses API.
-- **Assumes each API takes these shapes from the package and keeps the cache.** No spike sent one.
-  The measurement in [Open questions](#open-questions) settles it, and part 5 starts when it passes.
-  To measure, send one search that loads a tool on each API and on each plan login, then send the
-  next request from a new guest process. Read that request's cached tokens, and build the stored
-  input again to check that both requests hold equal bytes. When an API refuses a shape or misses
-  the cache, part 5 stays unbuilt and the result goes to the owner.
+- **The OpenAI API and both plan logins take these shapes and keep the cache, as
+  [a spike](../../../../research/loop-tool-load-cache/README.md) measured.** The spike sent one
+  completed load on each of the 3 routes, with one model on each route and effort `low` requested.
+  On each route, the request after the search's result read as much from the cache as the second
+  request of a control sequence, which loaded nothing and replayed a different first call. The
+  request after the load read every token that the OpenAI API and the Claude plan had reported
+  reading or writing before it, and 3,072 of 3,184 input tokens on the ChatGPT plan, which counts
+  the cache in blocks of 128 tokens. For `gpt-6-luna`, the package declares the tools in an
+  `additional_tools` item at the head of the input, and the Responses adapters take each deferred
+  tool out of that item.
+- **Assumes the Anthropic API key route takes the Messages shapes and keeps the cache.** No spike
+  sent a load on that route. Its adapter sends `x-api-key`, and the plan adapter sends the package's
+  plan request shape, so the Claude plan's result does not stand for it. Settle it with the
+  measurement in [Open questions](#open-questions). To measure, send one search that loads a tool
+  with an Anthropic API key, then send the next request from a new guest process. Read that
+  request's cached tokens, and build the stored input again to check that the second request repeats
+  each earlier message of the first byte for byte, once the cache markers are removed. Part 5 is
+  built on the 3 routes that passed, and does not wait for this route, because no deployment holds
+  an Anthropic API key to measure with. Run the measurement before a release build serves a profile
+  on that route. When the route refuses a shape or misses the cache, serve no profile on that route
+  with tool search on, and bring the result to the owner.
 - **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
   skills that name a tool then stay true, and the tools module holds both directions of the mapping.
   A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to
@@ -411,13 +433,14 @@ The `checker` role:
 
 ## Open questions
 
-- **For a measurement: what does a tool load cost the prompt cache, on each API and each plan
-  login?** The docs of both APIs say a load keeps the cache, and no spike sent one. Run the
-  measurement that [Designer's calls and assumptions](#designers-calls-and-assumptions) describes.
-  Until it passes, the builder builds parts 1 to 4 with every tool sent as loaded, and part 5 waits.
+- **For a measurement: does a tool load keep the cache on the Anthropic API key route?**
+  [A spike](../../../../research/loop-tool-load-cache/README.md) measured the OpenAI API and both
+  plan logins, and no spike sent a load with an Anthropic API key. Run the measurement in
+  [Designer's calls and assumptions](#designers-calls-and-assumptions). Part 5 does not wait for it.
   [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
 - **For a measurement: does the guest behave the same in a real sandbox, with a Claude plan token
   behind a stand-in?** Each spike ran the guest and the host as 2 processes on one machine, with no
-  broker of nixie's, and no spike ran a ChatGPT plan on this shape. The measurement runs a whole
-  turn with tools in a real sandbox, on each credential kind. Until then the harness serves no role
-  in a release build. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
+  broker of nixie's. One spike sent ChatGPT plan requests of this shape through the model gateway's
+  plan route, outside a sandbox. The measurement runs a whole turn with tools in a real sandbox, on
+  each credential kind. Until then the harness serves no role in a release build.
+  [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)

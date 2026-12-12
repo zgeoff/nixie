@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.161.0](https://github.com/zgeoff/nixie/compare/v0.160.0...v0.161.0) (2026-12-12)
+
+
+### Features
+
+* **loop:** write each model api's tool search shapes in its payload ([#1963](https://github.com/zgeoff/nixie/issues/1963)) ([92ac85f](https://github.com/zgeoff/nixie/commit/92ac85fa8088b59dd3d6b2c70f12c3a52ab4a5da))
+
+## [0.160.0](https://github.com/zgeoff/nixie/compare/v0.159.0...v0.160.0) (2026-12-12)
+
+
+### Features
+
+* **wire:** mark a loop tool as deferred and a result's loaded tools ([#1961](https://github.com/zgeoff/nixie/issues/1961)) ([82dab82](https://github.com/zgeoff/nixie/commit/82dab820c4917746278b43165042f3cde64ae847))
+
+## [0.159.0](https://github.com/zgeoff/nixie/compare/v0.158.0...v0.159.0) (2026-12-11)
+
+
+### Features
+
+* **sessions:** run the checker role on the loop harness ([#1957](https://github.com/zgeoff/nixie/issues/1957)) ([a022f60](https://github.com/zgeoff/nixie/commit/a022f60f4ad8a01b89c5081f7c2c54043b290eff))
+
 ## [0.158.0](https://github.com/zgeoff/nixie/compare/v0.157.0...v0.158.0) (2026-12-11)
 
 

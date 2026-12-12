@@ -51,15 +51,25 @@ flowchart LR
 
 The owner has answered every question of the design, and what stays open is a measurement.
 
-- Parts 1, 2 and 6 are built: the records, the step with its recovery and a crash test for each kill
-  point, and the forgets in flight. The guest of part 3 has no question left to wait for.
+- Parts 1 to 6 are built: the records, the step with its recovery and a crash test for each kill
+  point, the guest with its 4 adapters and its profile, compaction and images, tool search, and the
+  forgets in flight. Of part 7, the conversation, task and checker roles run on a test build, and
+  the client shows kept replies and hides transcript records by default. A part counts as built when
+  its code is merged with its tests against a scripted model. Tool search has 2 tests that have not
+  run: a search and a loaded call in a real sandbox, and the same turn with a live model. The spike
+  below sent tool search's shapes to live models before the search tool was built, so its results
+  count as neither test.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
-- No spike ran tool search, and no builder has read its rules.
-- Nothing has run in a real sandbox, behind nixie's credential broker or on a ChatGPT plan. Those
-  measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no
-  role in a release build until they pass.
+- [A spike](../../../../research/loop-tool-load-cache/README.md) sent one completed load of part 5's
+  shapes to the OpenAI API and to each plan login, with one model on each route and effort `low`
+  requested. Each route took the shapes. The request after the load read from the cache every token
+  that the earlier requests read or wrote on the OpenAI API and the Claude plan, and 3,072 of 3,184
+  input tokens on the ChatGPT plan. No spike sent a load with an Anthropic API key.
+- Nothing has run in a real sandbox or behind nixie's credential broker. Those measurements are in
+  [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no role in a release
+  build until they pass.
 
 Build the parts in this order. Each ships on its own, and no role uses the harness before the last.
 
@@ -166,5 +176,5 @@ or in how nixie counts spend.
 
 - **For a measurement: 3 questions sit in the parts.** [Records](records.md#open-questions) holds
   the one on a signed text block and the cache after an opening.
-  [The guest](guest.md#open-questions) holds the ones on a real sandbox and on what a tool load
-  costs the prompt cache. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
+  [The guest](guest.md#open-questions) holds the ones on a real sandbox and on a tool load with an
+  Anthropic API key. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)

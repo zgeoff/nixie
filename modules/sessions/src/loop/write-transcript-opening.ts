@@ -1,8 +1,9 @@
-import { modelRequestStartedCodec, serializeInput } from '@heynixie/models';
+import { modelRequestStartedCodec } from '@heynixie/models';
 import type { SessionStart } from '../types';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
+import { hashTools } from './hash-tools';
 import { pickOpeningReason } from './pick-opening-reason';
 import type { LoopStep } from './types';
 import { writeOpening } from './write-opening';
@@ -19,7 +20,7 @@ export function writeTranscriptOpening(
   const reason = pickOpeningReason(loop.records, {
     isTurnStart: !turn.some((record) => record.kind === modelRequestStartedCodec.kind),
     systemHash: hashText(sent.system),
-    toolsHash: hashText(serializeInput(sent.tools)),
+    toolsHash: hashTools(sent.tools),
     model: run.model.model,
     profile: run.model.profile,
     nowMs: run.context.clock.now(),
