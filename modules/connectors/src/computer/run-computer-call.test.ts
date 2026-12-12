@@ -19,9 +19,11 @@ test('it passes a request whose Cookie header holds a shop cart cookie that look
   const scans = ctx.makeScans([]);
   const cart = `${buildKey('alphanumeric', 26)}%3Fkey%3D${buildKey('hex', 32)}`;
 
-  await expect(
-    scans.scanText(`GET https://shop.test/checkout\naccept: text/html\ncookie: cart=${cart}\n\n`),
-  ).resolves.toStrictEqual({ kind: 'pass' });
+  const verdict = await scans.scanText(
+    `GET https://shop.test/checkout\naccept: text/html\ncookie: cart=${cart}\n\n`,
+  );
+
+  expect(verdict).toStrictEqual({ kind: 'pass' });
 });
 
 test('it refuses a request whose Cookie header holds an own secret value', async () => {
@@ -29,9 +31,9 @@ test('it refuses a request whose Cookie header holds an own secret value', async
   const ctx = setupTest();
   const scans = ctx.makeScans([ownValue]);
 
-  await expect(
-    scans.scanText(`GET https://shop.test/cart\ncookie: note=${ownValue}\n\n`),
-  ).resolves.toStrictEqual({
+  const verdict = await scans.scanText(`GET https://shop.test/cart\ncookie: note=${ownValue}\n\n`);
+
+  expect(verdict).toStrictEqual({
     kind: 'refuse',
     reason: 'the request holds a secret (rule nixie-secret), so it was not sent',
   });
@@ -42,11 +44,11 @@ test('it refuses a request whose address holds a key, with the same key-shaped c
   const scans = ctx.makeScans([]);
   const cart = `${buildKey('alphanumeric', 26)}%3Fkey%3D${buildKey('hex', 32)}`;
 
-  await expect(
-    scans.scanText(
-      `GET https://shop.test/cart?ref=ghp_${buildKey('alphanumeric', 36)}\ncookie: cart=${cart}\n\n`,
-    ),
-  ).resolves.toStrictEqual({
+  const verdict = await scans.scanText(
+    `GET https://shop.test/cart?ref=ghp_${buildKey('alphanumeric', 36)}\ncookie: cart=${cart}\n\n`,
+  );
+
+  expect(verdict).toStrictEqual({
     kind: 'refuse',
     reason: 'the request holds a secret (rule github-pat), so it was not sent',
   });
@@ -56,11 +58,11 @@ test('it refuses a request whose body holds a key', async () => {
   const ctx = setupTest();
   const scans = ctx.makeScans([]);
 
-  await expect(
-    scans.scanText(
-      `POST https://shop.test/notes\ncontent-type: text/plain\n\nghp_${buildKey('alphanumeric', 36)}`,
-    ),
-  ).resolves.toStrictEqual({
+  const verdict = await scans.scanText(
+    `POST https://shop.test/notes\ncontent-type: text/plain\n\nghp_${buildKey('alphanumeric', 36)}`,
+  );
+
+  expect(verdict).toStrictEqual({
     kind: 'refuse',
     reason: 'the request holds a secret (rule github-pat), so it was not sent',
   });
@@ -70,11 +72,11 @@ test('it refuses a request whose other header holds a key', async () => {
   const ctx = setupTest();
   const scans = ctx.makeScans([]);
 
-  await expect(
-    scans.scanText(
-      `GET https://shop.test/\nauthorization: Bearer ghp_${buildKey('alphanumeric', 36)}\n\n`,
-    ),
-  ).resolves.toStrictEqual({
+  const verdict = await scans.scanText(
+    `GET https://shop.test/\nauthorization: Bearer ghp_${buildKey('alphanumeric', 36)}\n\n`,
+  );
+
+  expect(verdict).toStrictEqual({
     kind: 'refuse',
     reason: 'the request holds a secret (rule github-pat), so it was not sent',
   });
