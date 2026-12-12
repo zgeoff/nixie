@@ -337,7 +337,7 @@ test('it accepts a selectable model on a loop profile in a test build', () => {
   ]);
 });
 
-test('it refuses only the call role on a loop profile that every role falls back to', () => {
+test('it refuses only the call role on a loop profile that every role falls back to, and says why and which harness to set', () => {
   const ctx = setupTest();
 
   const result = ctx.buildLoopSchema().safeParse({
@@ -360,12 +360,49 @@ test('it refuses only the call role on a loop profile that every role falls back
     expect.objectContaining({
       path: ['roles', 'call'],
       message:
-        'the call role runs on the profile chat-loop, whose loop harness serves no call role',
+        'the call role runs on the profile chat-loop, whose loop harness serves no call role, because a call answers and hangs up at the end of each task step, and a turn on it spans steps; set roles.call to a profile with harness: agent-sdk',
     }),
   ]);
 });
 
-test('it loads the task role on a loop profile in a test build', () => {
+test('it refuses the call role that names a loop profile, and says which harness to set', () => {
+  const ctx = setupTest();
+
+  const result = ctx.buildLoopSchema().safeParse({
+    profiles: {
+      'chat-direct': {
+        harness: 'agent-sdk',
+        base_url: 'https://api.anthropic.com',
+        credential: 'deployment:anthropic',
+        auth_header: 'x-api-key',
+        model: 'claude-test-2',
+        effort: 'low',
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+      'call-loop': {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        base_url: 'https://api.anthropic.com',
+        credential: 'deployment:claude',
+        model: 'claude-test-1',
+        effort: 'low',
+        context_window: 200_000,
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+    },
+    roles: { conversation: 'chat-direct', call: 'call-loop' },
+  });
+
+  expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['roles', 'call'],
+      message:
+        'the call role runs on the profile call-loop, whose loop harness serves no call role, because a call answers and hangs up at the end of each task step, and a turn on it spans steps; set roles.call to a profile with harness: agent-sdk',
+    }),
+  ]);
+});
+
+test('it loads the task role on a loop profile', () => {
   const ctx = setupTest();
 
   const result = ctx.buildLoopSchema().safeParse({
@@ -399,46 +436,10 @@ test('it loads the task role on a loop profile in a test build', () => {
   });
 });
 
-test('it refuses the task role on a loop profile in a release build', () => {
+test('it loads the conversation and task roles and a selectable model on loop profiles, with the call role on agent-sdk', () => {
   const ctx = setupTest();
 
-  const result = ctx.buildLoopSchema({ asReleaseBuild: true }).safeParse({
-    profiles: {
-      'chat-direct': {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-test-2',
-        effort: 'low',
-        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-      },
-      'task-loop': {
-        harness: 'loop',
-        api: 'openai-responses',
-        base_url: 'https://api.openai.example.test',
-        credential: 'deployment:openai',
-        model: 'gpt-test-1',
-        effort: 'low',
-        context_window: 400_000,
-        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-      },
-    },
-    roles: { conversation: 'chat-direct', task: 'task-loop' },
-  });
-
-  expect(result.error?.issues).toStrictEqual([
-    expect.objectContaining({
-      path: ['roles', 'task'],
-      message: 'the task role runs on the profile task-loop, whose loop harness serves no role yet',
-    }),
-  ]);
-});
-
-test('it refuses each role and each selectable model on a loop profile in a release build', () => {
-  const ctx = setupTest();
-
-  const result = ctx.buildLoopSchema({ asReleaseBuild: true }).safeParse({
+  const result = ctx.buildLoopSchema().safeParse({
     profiles: {
       'chat-direct': {
         harness: 'agent-sdk',
@@ -459,20 +460,28 @@ test('it refuses each role and each selectable model on a loop profile in a rele
         context_window: 400_000,
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
       },
+      'chat-loop': {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        base_url: 'https://api.anthropic.com',
+        credential: 'deployment:claude',
+        model: 'claude-test-1',
+        effort: 'high',
+        context_window: 200_000,
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
     },
-    roles: { conversation: 'chat-direct', task: 'task-loop' },
+    roles: {
+      conversation: 'chat-loop',
+      task: 'task-loop',
+      call: 'chat-direct',
+    },
     selectable: { second: { profile: 'task-loop', description: 'Another family' } },
   });
 
-  expect(result.error?.issues).toStrictEqual([
-    expect.objectContaining({
-      path: ['selectable', 'second', 'profile'],
-      message:
-        'the selectable model second runs on the profile task-loop, whose loop harness serves no role yet',
-    }),
-    expect.objectContaining({
-      path: ['roles', 'task'],
-      message: 'the task role runs on the profile task-loop, whose loop harness serves no role yet',
-    }),
-  ]);
+  expect(result.data?.roles).toStrictEqual({
+    conversation: 'chat-loop',
+    task: 'task-loop',
+    call: 'chat-direct',
+  });
 });

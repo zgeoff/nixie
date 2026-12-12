@@ -10,7 +10,8 @@ server and sandbox host fit together.
 2. In `config.yaml`, set `imp.url` to an address the server container can reach. List the Compose
    and sandbox hosts' addresses in `imp.host_addresses`. Add any Docker network ranges beyond those
    in the recipe to `imp.egress_deny`. Set your model profiles and keep `harness: agent-sdk` for
-   profiles that use the Agent SDK.
+   profiles that use the Agent SDK. To run a role on the loop harness, follow
+   [Move a role to the loop harness](loop-harness.md).
 
 3. Replace the sample persona and review the starter rules and budgets before you start nixie. With
    the recipe's `format: 5`, nixie reads both when it seeds definitions. See

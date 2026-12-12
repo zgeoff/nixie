@@ -330,6 +330,7 @@ function buildBootExtras(options: SpawnedNixieOptions) {
     ...toExactOptional(pick(options, ['conversationContextTokens', 'loopImages'])),
     ...(options.isLoopHarness === true ? { loopGuest: 'scripted' as const } : {}),
     ...(options.isLoopToolSearch === true ? { isLoopToolSearch: true } : {}),
+    ...(options.loopRoles === undefined ? {} : { loopRoles: options.loopRoles }),
     ...(options.loopBundle === undefined ? {} : { loopGuest: 'sandbox' as const }),
     ...(options.impd === undefined ? {} : { impd: options.impd, loopGuest: 'sandbox' as const }),
   };

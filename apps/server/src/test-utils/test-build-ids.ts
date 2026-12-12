@@ -105,5 +105,4 @@ export const testBuildIDs: readonly string[] = [
   'readLoopInputs',
   'killLoopGuests',
   'countLoopGuests',
-  'asReleaseBuild',
 ];
