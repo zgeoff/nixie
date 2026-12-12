@@ -1,22 +1,12 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log/records';
-import { makeGatedCall } from '@heynixie/testing';
-import invariant from 'tiny-invariant';
-import { readCurrentItemKey } from '../item-key/read-current-item-key';
-import { buildMockCheckerAnswer } from '../test-utils/build-mock-checker-answer';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
 import { seedBegunPurge } from '../test-utils/seed-begun-purge';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
-import { requireSealingKeyCurrent } from './require-sealing-key-current';
 
-async function setupTest(verdict: 'asserted' | 'unsure' = 'asserted') {
-  const checker = makeGatedCall(() => buildMockCheckerAnswer({ verdict }));
-
-  const memory = await startTestMemory({ gate: { check: checker.call } });
-
-  checker.release();
+async function setupTest() {
+  const memory = await startTestMemory();
 
   const sequence = await writeOwnerMessageRecord(memory.log, {
     thread: 'conversation',
@@ -24,66 +14,55 @@ async function setupTest(verdict: 'asserted' | 'unsure' = 'asserted') {
     spans: [{ start: 0, end: 22, source: 'typed' }],
   });
 
-  return {
-    memory,
-    checker,
-    sequence,
-    beginForget: () => seedBegunPurge(memory.log, { recordSequence: sequence, itemIDs: [] }),
-  };
-}
+  const otherSequence = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'I like green tea',
+    spans: [{ start: 0, end: 16, source: 'typed' }],
+  });
 
-test('it refuses a proposal for an item whose purge is unfinished, and writes no proposal', async () => {
-  const ctx = await setupTest('unsure');
-
-  const item = await ctx.memory.store.remember({
+  const item = await memory.store.remember({
     text: 'Drinks tea',
     provenance: buildMockProvenance(),
   });
 
-  await seedBegunPurge(ctx.memory.log, { recordSequence: ctx.sequence, itemIDs: [item.itemID] });
+  return { memory, sequence, otherSequence, item };
+}
+
+test('it refuses a write for an item whose purge is unfinished, and writes no version', async () => {
+  const ctx = await setupTest();
+
+  await seedBegunPurge(ctx.memory.log, {
+    recordSequence: ctx.sequence,
+    itemIDs: [ctx.item.itemID],
+  });
 
   const write = ctx.memory.store.writes.remember({
     text: 'Drinks green tea',
-    target: item,
+    eventIDs: [ctx.otherSequence],
+    target: ctx.item,
     caller: buildMockWriteCaller(),
   });
 
   const error = await write.catch((error_: unknown) => error_);
+  const history = await ctx.memory.store.readHistory(ctx.item.itemID);
 
   expect(error).toMatchObject({ code: 'ITEM_PURGING' });
-
-  const pending = await ctx.memory.store.proposals.listPending();
-
-  expect(pending).toStrictEqual([]);
+  expect(history?.versions).toHaveLength(1);
 });
 
-test('it refuses a proposal sealed before a purge closed the item key, and writes no proposal', async () => {
+test('it refuses a label edit for an item whose purge is unfinished', async () => {
   const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Drinks tea',
-    evidence: { recordSequence: ctx.sequence, start: 0, end: 22 },
-    evidenceQuote: 'I take my coffee black',
-    provenance: buildMockProvenance(),
-  });
-
-  const sealedUnder = await readCurrentItemKey(ctx.memory.log, item.itemID);
-
-  invariant(sealedUnder.status === 'readable');
 
   await seedBegunPurge(ctx.memory.log, {
     recordSequence: ctx.sequence,
-    itemIDs: [item.itemID],
+    itemIDs: [ctx.item.itemID],
   });
 
-  await ctx.memory.store.purgeItemEvidence({ recordSequence: ctx.sequence, itemID: item.itemID });
-
-  const write = withWriteTransaction(ctx.memory.log.writer, (tx) =>
-    requireSealingKeyCurrent(tx, ctx.memory.log, {
-      itemID: item.itemID,
-      keyID: sealedUnder.keyID,
-    }),
-  );
+  const write = ctx.memory.store.writes.editLabels({
+    target: ctx.item,
+    labels: { gist: 'tea', topic: 'drinks', triggers: [] },
+    caller: buildMockWriteCaller(),
+  });
 
   const error = await write.catch((error_: unknown) => error_);
 

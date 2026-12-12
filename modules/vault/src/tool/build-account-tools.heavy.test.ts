@@ -5,7 +5,8 @@ import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
-import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import type { RuleEntry } from '@heynixie/policy/rules';
+import { buildRuleEntry, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { Prepared, ToolDefinition, ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
@@ -142,10 +143,15 @@ async function setupTest() {
   const registry = buildToolRegistry(accounts.tools, testToolTextValues);
   const queue = buildStubActionQueue();
 
+  // the owner's rules beside the starter rules, which a test adds to before it calls a tool
+  const ownerRules: RuleEntry[] = [];
+
   const callTool = (name: string, input: JSONObject) =>
     runToolCall({ tool: name, input, toolUseID: null }, run, {
       registry,
-      decide: readStarterDecisionPoint((tool) => findToolDeclaration(registry, tool)),
+      decide: readStarterDecisionPoint((tool) => findToolDeclaration(registry, tool), {
+        extraRules: [...ownerRules],
+      }),
       log: api.context.log,
       definitions: () => ({ snapshotHash: 'sha256:test' }),
       queue: queue.queue,
@@ -202,6 +208,11 @@ async function setupTest() {
     readCardKinds,
     answerCard,
     queue,
+
+    // the owner's rule that asks before each sign-in, so a sign-in waits on a card
+    askBeforeSignIns: () => {
+      ownerRules.push(buildRuleEntry('ask-sign-ins', { outcome: 'ask', effects: ['sign_in'] }));
+    },
     lockEntry: async () => {
       const laptop = await createDeviceSession(api.context, 'laptop');
       const passkey = await seedPasskey(api.context, { caller: laptop.caller });
@@ -614,8 +625,10 @@ test.each([
   },
 );
 
-test('it writes one card for a sign-in that the prepare step lets through', async () => {
+test('it writes one card for a sign-in that an ask rule of the owner catches', async () => {
   const ctx = await setupTest();
+
+  ctx.askBeforeSignIns();
 
   await ctx.callTool('account.sign_in', ctx.signInInput);
 
@@ -626,6 +639,8 @@ test('it writes one card for a sign-in that the prepare step lets through', asyn
 
 test('it refuses the approval of a sign-in card as a conflict when the entry changed after the card opened', async () => {
   const ctx = await setupTest();
+
+  ctx.askBeforeSignIns();
 
   await ctx.callTool('account.sign_in', ctx.signInInput);
 
@@ -962,6 +977,8 @@ test('it lists a locked account with its label, a note that nixie cannot read it
 
 test('it refuses the approval of a sign-in card as a conflict when the entry was locked after the card opened', async () => {
   const ctx = await setupTest();
+
+  ctx.askBeforeSignIns();
 
   await ctx.callTool('account.sign_in', ctx.signInInput);
   await ctx.lockEntry();

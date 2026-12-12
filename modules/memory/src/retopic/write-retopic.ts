@@ -1,17 +1,13 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 import type { Transaction } from 'kysely';
-import type { WriteCaller } from '../gate/gate-context';
-import { pickCoveringRule } from '../gate/pick-covering-rule';
 import { readCurrentItemKey } from '../item-key/read-current-item-key';
 import { writeLabelsInTransaction } from '../label/write-labels-in-transaction';
 import { readNewestMessage } from '../message/read-newest-message';
-import { requireSelfNoteCaller } from '../subject/require-self-note-caller';
 import { requireSelfNoteOnlyWrite } from '../subject/require-self-note-only-write';
 import type { Labels, MemoryTables, StoreParts } from '../types';
-import { SelfNoteError } from '../utils/error/self-note-error';
 import { TopicMoveError } from '../utils/error/topic-move-error';
-import { buildWriteGroup } from '../write/build-write-group';
+import { buildWriteNoticeKey } from '../write/build-write-notice-key';
+import type { WriteCaller } from '../write/types';
 import { requireRetopicPlan } from './read-retopic-plan';
 import type { RetopicMove, RetopicPlan, RetopicSource, RetopicTarget } from './types';
 
@@ -19,9 +15,6 @@ export interface RetopicRequest {
   readonly source: RetopicSource;
   readonly to: RetopicTarget;
   readonly caller: WriteCaller;
-
-  // what the decision point said; a call with none ran after the user approved it
-  readonly verdict?: MemoryWriteVerdict;
 
   // the IDs of the items that the approval card showed, for a call that ran after the user approved
   // it; a move of any other items refuses
@@ -40,12 +33,11 @@ export function writeRetopic(parts: StoreParts, request: RetopicRequest): Promis
       ...plan.moves.map((move) => move.fromSubject),
     ]);
 
-    requireMoveCovered(plan, request);
     requireMoveShown(plan, request);
 
     const newest = await readNewestMessage(parts.context.log, request.caller.thread);
 
-    const noticeKey = buildWriteGroup(request.caller, newest).noticeKey;
+    const noticeKey = buildWriteNoticeKey(request.caller, newest);
 
     // The label entries change inside the transaction, so a failed move puts them back.
     const before = plan.moves.map((move) => ({ move, labels: parts.labels.find(move.itemID) }));
@@ -66,26 +58,6 @@ export function writeRetopic(parts: StoreParts, request: RetopicRequest): Promis
 
     return plan;
   });
-}
-
-// A move that touches a self-note needs an allow rule that checks subject, as a label edit of one
-// does. Without such a rule, the move is a self-note write, which only a caller that writes
-// self-notes makes, even after the user approved it.
-function requireMoveCovered(plan: RetopicPlan, request: RetopicRequest): void {
-  const touchesSelf =
-    plan.to.subject === 'self' || plan.moves.some((move) => move.fromSubject === 'self');
-
-  if (!touchesSelf || pickCoveringRule(request.verdict, 'self_note') !== null) {
-    return;
-  }
-
-  if (request.verdict?.kind === 'rule-allow') {
-    throw new SelfNoteError(
-      'a move that touches a self-note needs an allow rule that checks subject eq self',
-    );
-  }
-
-  requireSelfNoteCaller(request.caller);
 }
 
 // The user approved the items on the card, so a move of other items, such as one added to the topic

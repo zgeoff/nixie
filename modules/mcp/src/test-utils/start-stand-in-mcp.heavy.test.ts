@@ -28,8 +28,6 @@ async function setupTest() {
 
   const ctx = await startStandInMcp({ tools: [itemGet, itemNotify] });
 
-  await ctx.approveServer();
-
   return {
     ...ctx,
     itemGet,
@@ -93,9 +91,6 @@ test.each([
   { title: 'another issuer', iss: 'https://other.example.org', advertisesIssuer: true },
 ])('it stops a return with $title before the code is exchanged', async (row) => {
   const ctx = await startStandInMcp({ advertisesIssuer: row.advertisesIssuer });
-
-  await ctx.approveServer();
-
   const finished = await ctx.signIn(ctx.mcp, row.iss);
 
   expect([finished, ctx.site.tokenRequests.length]).toStrictEqual([
@@ -187,7 +182,6 @@ test('it shows the caller the new form of a changed tool and tells the owner', a
     tools: [{ name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } }],
   });
 
-  await ctx.approveServer();
   await ctx.signIn(ctx.mcp);
 
   ctx.site.setTools([
@@ -227,7 +221,6 @@ test('it leaves a note in the inbox of the conversation when a server changes a 
 
   holder.log = ctx.test.log;
 
-  await ctx.approveServer();
   await ctx.signIn(ctx.mcp);
 
   const pinned = await readToolRow(ctx.test.log.writer.db, 'tracker.item_get');
@@ -390,7 +383,6 @@ test('it signs in again at a moved token endpoint when you press Connect', async
 test('it ends a listing that keeps returning a page cursor within one timeout', async () => {
   const ctx = await startStandInMcp({ listingTimeoutSeconds: 1 });
 
-  await ctx.approveServer();
   await ctx.signIn(ctx.mcp);
 
   ctx.site.serveEndlessPages(300);

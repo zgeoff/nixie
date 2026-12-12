@@ -115,8 +115,8 @@ test('it writes one operator log line at startup that names each prompt with its
     [
       'format: 3',
       'prompts:',
-      '  retirement-checker:',
-      '    safety: prompts/checker-safety.md',
+      '  session:',
+      '    safety: prompts/session-safety.md',
       '  compaction:',
       '    _template: "{{ parts.instruction }}"',
       '',
@@ -125,7 +125,7 @@ test('it writes one operator log line at startup that names each prompt with its
 
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
   await mkdir(join(ctx.root, 'prompts'));
-  await writeFile(join(ctx.root, 'prompts', 'checker-safety.md'), 'Quote the owner.\n');
+  await writeFile(join(ctx.root, 'prompts', 'session-safety.md'), 'Quote the owner.\n');
 
   const log = mock<SeedParts['log']>(() => {});
 
@@ -150,7 +150,7 @@ test('it writes one operator log line at startup that names each prompt with its
   );
 
   expect(log).toHaveBeenCalledWith('prompts.safety_missing', {
-    'retirement-checker': 'replaced',
+    session: 'replaced',
     compaction: 'omitted',
   });
 });
@@ -199,12 +199,12 @@ test('it writes no safety line when every prompt keeps its safety part', async (
 
   await writeFile(
     join(ctx.root, 'nixie.yaml'),
-    'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/checker.md\n',
+    'format: 3\nprompts:\n  session:\n    output: prompts/output.md\n',
   );
 
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
   await mkdir(join(ctx.root, 'prompts'));
-  await writeFile(join(ctx.root, 'prompts', 'checker.md'), 'Keep durable facts.\n');
+  await writeFile(join(ctx.root, 'prompts', 'output.md'), 'Answer in short paragraphs.\n');
 
   const log = mock<SeedParts['log']>(() => {});
 
@@ -219,7 +219,7 @@ test('it writes no safety line when every prompt keeps its safety part', async (
     log,
   };
 
-  await runQueuedSeed(parts, () =>
+  const seeded = await runQueuedSeed(parts, () =>
     runSeed({
       tasks: buildTestTaskSeed(),
       log: parts.context.log,
@@ -228,6 +228,7 @@ test('it writes no safety line when every prompt keeps its safety part', async (
     }),
   );
 
+  expect(seeded.status).toBe('seeded');
   expect(log).not.toHaveBeenCalledWith('prompts.safety_missing', expect.anything());
 });
 

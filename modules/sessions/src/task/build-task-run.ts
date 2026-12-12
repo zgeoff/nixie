@@ -20,9 +20,6 @@ export interface TaskRunParts {
   readonly abandoned: AbandonedSandboxes;
 }
 
-// No one watches a task turn, so a model that loops on tool calls stops at this many calls.
-const taskModelCallLimit = 100;
-
 export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts): ConversationRun {
   const routed = buildRoutedModel({
     isRouted: options.gateway !== undefined,
@@ -52,7 +49,7 @@ export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts)
     endpoint: parts.endpoint,
     model: parts.run.model,
     command: parts.run.command,
-    modelCallLimit: taskModelCallLimit,
+    modelCallLimit: options.models.limits.modelCallsPerTurn,
     onModelCall: parts.budget.onCall,
     ...(options.turnInputs === undefined ? {} : { turnInputs: options.turnInputs }),
     getDefinitions: () =>

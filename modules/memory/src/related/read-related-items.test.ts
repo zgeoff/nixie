@@ -10,7 +10,7 @@ async function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
   const memory = await startTestMemory({
-    gate: { clock },
+    clock,
     semanticSearch: {
       encoder: buildStubEncoder([['boiler', 'heating'], ['piano'], ['passport']]),
       onError: mock<(error: unknown) => void>(),

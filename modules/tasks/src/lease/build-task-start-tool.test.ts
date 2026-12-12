@@ -636,11 +636,6 @@ test.each([
     "a task's turns limit is at most 100, so nixie started nothing",
   ],
   [
-    'a stranger that reads memory',
-    { persona: 'none', memory: 'read' },
-    'a task with persona none cannot read memory, so nixie started nothing',
-  ],
-  [
     'a skill tool named as a tool',
     { tools: ['skill.read'] },
     'a task gets skill.read with the skills you name in skills, never in tools, so nixie ' +

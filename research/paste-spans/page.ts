@@ -46,7 +46,6 @@ let state: SpanState = { spans: [], text: '' };
 if (area) {
   area.addEventListener('beforeinput', (event) => {
     pending = buildPendingInput({
-      data: event.data,
       inputType: event.inputType,
       selectionEnd: area.selectionEnd,
       selectionStart: area.selectionStart,

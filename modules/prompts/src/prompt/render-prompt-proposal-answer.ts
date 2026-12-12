@@ -2,7 +2,7 @@ import invariant from 'tiny-invariant';
 import type { PromptProposalAnswerEvent } from '../types';
 
 export function renderPromptProposalAnswer(detail: PromptProposalAnswerEvent): string {
-  const proposal = `your prompt proposal ${detail.proposalID} (${detail.promptID})`;
+  const proposal = `your prompt override ${detail.proposalID} (${detail.promptID})`;
 
   invariant(detail.pullRequestURL !== null, 'an export record holds its pull request');
 

@@ -27,7 +27,7 @@ export function readIndex(parts: StoreParts): Promise<SessionIndex> {
     const text = renderIndexBlock(collectTopicRows(rows, foldOrders), {
       budget: settings.tokens,
       openTopicItems: settings.openTopicItems,
-      ownerName: parts.context.gate.ownerName,
+      ownerName: parts.context.ownerName,
     });
 
     return { text, items: rows.length, tokens: countTextTokens(text), budget: settings.tokens };

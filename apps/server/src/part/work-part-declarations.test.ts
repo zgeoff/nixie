@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { readStoppedProposal } from '../test-utils';
 import { createTestClient } from '../test-utils/create-test-client';
-import { runHostCommand } from '../test-utils/run-host-command';
 import type { HeldTasks } from '../test-utils/seed-held-tasks';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
@@ -88,14 +86,6 @@ test('it logs a skill export that fails at the error level', async () => {
     { text: 'Write a skill for reading tide tables.' },
     'Proposed.',
   );
-
-  const listed = await runHostCommand(nixie.configPath, ['skill-pending']);
-
-  const [{ proposalID, skillHash }] = z
-    .tuple([z.object({ proposalID: z.string(), skillHash: z.string() })])
-    .parse(JSON.parse(listed.stdout));
-
-  await runHostCommand(nixie.configPath, ['skill-approve', proposalID, '--hash', skillHash]);
 
   const failed = await nixie.waitForLogEvent('definitions.export_failed');
 

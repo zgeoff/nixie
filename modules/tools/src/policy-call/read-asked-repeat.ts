@@ -1,6 +1,5 @@
 import type { PolicyDecision } from '@heynixie/policy/rules';
 import type { ActionQueue, OpenRepeat, RegisteredTool, ToolCall, ToolRun } from '../types';
-import { isMemoryRuleAsk } from './build-memory-verdict';
 
 export interface AskedRepeat {
   readonly registered: RegisteredTool | null;
@@ -14,7 +13,7 @@ export interface AskedRepeat {
 // A call that asks again while its earlier approved action is still open is a repeat of that
 // action, whichever way the tool runs, so it proposes nothing and reports the action's own status.
 export function readAskedRepeat(asked: AskedRepeat): Promise<OpenRepeat | null> {
-  const isAsk = asked.policy.decision.outcome === 'ask' && !isMemoryRuleAsk(asked.policy);
+  const isAsk = asked.policy.decision.outcome === 'ask';
 
   if (!isAsk || asked.registered === null) {
     return Promise.resolve(null);

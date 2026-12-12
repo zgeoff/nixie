@@ -6,35 +6,21 @@ import type {
   ToolOutcome,
 } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import type { GatedRetireRequest, ModelWriteStore } from '../gate/gate-context';
 import type { ItemIDStore } from '../types';
 import { readItemIDs } from '../utils/item/read-item-ids';
-import { makeInputRecorder } from '../utils/make-input-recorder';
 import { memoryWriteOutput } from '../utils/memory-write-output';
 import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { resolveWriteFacts } from '../write/resolve-write-facts';
 import { runWriteCall } from '../write/run-write-call';
+import type { ModelWriteStore, RetireWrite } from '../write/types';
 import { changeOfMindGuidance } from './change-of-mind-guidance';
 
-const retireArguments = z.object({
-  itemID: z.string(),
-  version: wholeNumber(),
-  intentQuote: z.string().optional(),
-});
+const retireArguments = z.object({ itemID: z.string(), version: wholeNumber() });
 
 const retireInput = z.strictObject({
   itemID: itemInputSchema.itemID,
   version: itemInputSchema.version,
-  intentQuote: z
-    .string()
-    .min(1)
-    .max(2000)
-    .exactOptional()
-    .describe(
-      'The exact words that {{ owner.name }} typed in a recent message to drop the item ' +
-        'or say it stopped being true. Pasted or quoted text never counts. Leave it out for a self-note.',
-    ),
 });
 
 export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefinition {
@@ -43,62 +29,39 @@ export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefi
     description:
       'Retires a memory item that stopped being true, such as an old address. The item keeps ' +
       'its history, and {{ owner.name }} can restore it. When the fact still holds in a new ' +
-      "form, use memory.edit. Back the retirement with {{ owner.name }}'s exact words in " +
-      `intentQuote, when you have them. ${changeOfMindGuidance}`,
+      `form, use memory.edit. ${changeOfMindGuidance}`,
     input: retireInput,
     output: memoryWriteOutput,
     declaration: {
       effects: ['memory_write'],
       destinations: [],
       amount: null,
-      content: ['intentQuote'],
+      content: [],
       results: {
         status: 'owner_data',
         itemID: 'owner_data',
         version: 'owner_data',
-        proposalID: 'owner_data',
-        reason: 'owner_data',
-        merged: 'owner_data',
       },
     },
     execution: 'direct',
 
-    recordInput: makeInputRecorder(['intentQuote']),
-    resolvePolicyFacts: (rawInput, context) =>
+    resolvePolicyFacts: (rawInput) =>
       resolveWriteFacts(async () => {
         const input = retireArguments.parse(rawInput);
 
         const [itemID = input.itemID] = await readItemIDs(memory, [input.itemID]);
         const subject = await memory.writes.readItemSubject(itemID);
 
-        return {
-          sources: await memory.writes.readRetireSources(
-            buildRetireRequest(input, itemID, context),
-          ),
-          args: { ...rawInput, subject },
-        };
+        return { args: { ...rawInput, subject } };
       }),
     run: (call, context) => runRetireCall(memory, call, context),
   });
 }
 
-function buildRetireRequest(
-  input: z.infer<typeof retireArguments>,
-  itemID: string,
-  context: Pick<ToolContext, 'run' | 'verdict'>,
-): GatedRetireRequest {
-  return {
-    target: { itemID, version: input.version },
-    caller: buildWriteCaller(context, 'memory.retire'),
-    ...(context.verdict === undefined ? {} : { verdict: context.verdict }),
-    ...(input.intentQuote === undefined ? {} : { intentQuote: input.intentQuote }),
-  };
-}
-
 async function runRetireCall(
   memory: ModelWriteStore & ItemIDStore,
   call: ToolCall<z.output<typeof retireInput>>,
-  context: Pick<ToolContext, 'run' | 'verdict'>,
+  context: Pick<ToolContext, 'run'>,
 ): Promise<ToolOutcome> {
   const input = call.input;
 
@@ -106,7 +69,18 @@ async function runRetireCall(
 
   return runWriteCall(
     memory,
-    () => memory.writes.retire(buildRetireRequest(input, itemID, context)),
+    () => memory.writes.retire(buildRetireWrite(input, itemID, context)),
     itemID,
   );
+}
+
+function buildRetireWrite(
+  input: z.infer<typeof retireArguments>,
+  itemID: string,
+  context: Pick<ToolContext, 'run'>,
+): RetireWrite {
+  return {
+    target: { itemID, version: input.version },
+    caller: buildWriteCaller(context, 'memory.retire'),
+  };
 }

@@ -25,7 +25,6 @@ function readMockVersion(version: StoredVersion, number: number, isGone: boolean
 
   return {
     change: version.change,
-    checkerModel: version.checkerModel,
     checks: version.checks === null ? null : { ...version.checks },
     evidence: version.evidence === null ? null : readEvidence(version.evidence, isClosed),
     evidenceQuote: isClosed ? null : version.evidenceQuote,
@@ -36,6 +35,10 @@ function readMockVersion(version: StoredVersion, number: number, isGone: boolean
     proposalID: version.proposalID,
     recordedAt: version.recordedAt,
     source: version.source,
+    sources: version.sources.map((source) => ({
+      ...source,
+      text: source.isForgotten ? null : source.text,
+    })),
     state: version.state,
     taskID: version.taskID,
     version: number,

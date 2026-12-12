@@ -55,7 +55,6 @@ export async function replayDecision(
     at: record.at,
     ...(inputs.effects === undefined ? {} : { effects: inputs.effects.filter(isEffect) }),
     turnMessageSequence: inputs.turnMessageSequence,
-    onBehalfOf: inputs.onBehalfOf,
     snapshot: record.snapshot,
   });
 

@@ -46,7 +46,6 @@ export type TaskStartChoiceRefusal =
       readonly model: string;
       readonly missing: readonly HarnessCapability[];
     }
-  | { readonly reason: 'stranger_with_memory' }
   | { readonly reason: 'wider_memory' }
   | { readonly reason: 'self_notes_start' }
   | { readonly reason: 'wider_persona' }
@@ -113,12 +112,6 @@ export function planTaskStart(
 
   if (persona === 'default' && starter.persona === 'none') {
     return refuse({ reason: 'wider_persona' });
-  }
-
-  // The starter rule that asks before this combination needs a decision point that can ask, so
-  // until then code refuses it.
-  if (persona === 'none' && memory === 'read') {
-    return refuse({ reason: 'stranger_with_memory' });
   }
 
   // Memory reaches a task's turn through its options and no tool, so the tool check misses it.

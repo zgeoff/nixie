@@ -16,7 +16,6 @@ import type {
   TaskMessageRequest,
 } from '../message/plan-task-message';
 import { planTaskMessage } from '../message/plan-task-message';
-import { toEventID } from '../to-event-id';
 
 export type TaskMessageOutcome =
   | {
@@ -94,7 +93,6 @@ export async function writeTaskMessageInTransaction(
         to: request.to,
         kind: request.kind,
         replyTo: request.replyTo,
-        onBehalfOf: [...plan.onBehalfOf],
         hop: plan.hop,
         hopLimit: messaging.hopLimit,
         wake: request.wake,
@@ -159,27 +157,12 @@ async function readFacts(
       ? false
       : await probeCreatedBriefReply(db, request);
 
-  const sequences = request.onBehalfOf
-    .map((eventID) => Number(toEventID(eventID)))
-    .filter((sequence) => Number.isSafeInteger(sequence));
-
-  const owned =
-    sequences.length === 0
-      ? []
-      : await db
-          .selectFrom('records')
-          .select('sequence')
-          .where('sequence', 'in', sequences)
-          .where('kind', '=', 'owner_message')
-          .execute();
-
   return {
     senderHop,
     receiverState: receiver?.state ?? null,
     isReplyToKnown: reply !== undefined || isCreatedBriefReply,
     isAnswerToOpenWait:
       request.kind === 'reply' && reply?.from_task === request.to && reply.wait_state === 'open',
-    ownerMessageIDs: new Set(owned.map((row) => String(row.sequence))),
   };
 }
 

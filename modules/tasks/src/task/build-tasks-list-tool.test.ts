@@ -352,7 +352,6 @@ test.each([
       kind,
       body: 'Order the early peas and the dwarf beans.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     });
 

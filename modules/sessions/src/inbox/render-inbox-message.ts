@@ -103,8 +103,7 @@ export function renderInboxMessage(
   return `A ${record.kind} record arrived: ${JSON.stringify(record.payload)}`;
 }
 
-// The id is the event ID that a task passes in on-behalf-of. The session label of a message from a
-// device you named shows beside its time.
+// The session label of a message from a device you named shows beside its time.
 function renderOwnerMessage(
   record: LogRecord,
   times: MessageTimeOptions,

@@ -1,7 +1,6 @@
 import type { PolicyDecision } from '@heynixie/policy/rules';
 import { renderCallCapRefusal } from '../cap/render-call-cap-refusal';
 import { buildHoldCause } from '../policy-call/build-hold-cause';
-import { isMemoryRuleAsk } from '../policy-call/build-memory-verdict';
 import type { OpenRepeat, RegisteredTool, ToolCall, ToolRun } from '../types';
 import { buildAskMessage } from './build-ask-message';
 import { buildDeclinedMessage } from './build-declined-message';
@@ -32,7 +31,7 @@ export function pickDecidedMessage(facts: DecidedFacts): Settled | null {
     });
   }
 
-  if (policy.decision.outcome === 'ask' && !isMemoryRuleAsk(policy)) {
+  if (policy.decision.outcome === 'ask') {
     if (facts.repeatOf !== null && facts.registered !== null) {
       return null;
     }

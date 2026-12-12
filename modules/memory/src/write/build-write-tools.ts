@@ -1,5 +1,4 @@
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import type { ModelWriteStore } from '../gate/gate-context';
 import { buildPinTool } from '../pin/build-pin-tool';
 import { buildEditTool } from '../tool/build-edit-tool';
 import { buildFoldTool } from '../tool/build-fold-tool';
@@ -8,6 +7,7 @@ import { buildRetireTool } from '../tool/build-retire-tool';
 import { buildRetopicTool } from '../tool/build-retopic-tool';
 import { buildUnpinTool } from '../tool/build-unpin-tool';
 import type { ItemIDStore } from '../types';
+import type { ModelWriteStore } from './types';
 
 export function buildWriteTools(memory: ModelWriteStore & ItemIDStore): readonly ToolDefinition[] {
   return [

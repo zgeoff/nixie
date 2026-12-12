@@ -89,8 +89,8 @@ export interface BootFileExtras {
   readonly conversationContextTokens?: number;
 
   // puts every profile on the Agent SDK harness, for a suite whose stand-in guest answers the turn
-  // frames of the conversation guest; left out, the conversation, task and checker roles run on
-  // the loop harness
+  // frames of the conversation guest; left out, the conversation and task roles run on the loop
+  // harness
   readonly harness?: 'agent-sdk';
 
   // the crash harness's scripted guest answers each loop step's requests; left out, the loop guest
@@ -106,9 +106,9 @@ export interface BootFileExtras {
 
   // the roles that run on an agent-sdk profile beside a loop conversation; left out, only the call
   // role does, because the loop harness serves no call role
-  readonly agentSDKRoles?: readonly ('checker' | 'call')[];
+  readonly agentSDKRoles?: readonly 'call'[];
 
-  readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
+  readonly roleModelURLs?: Readonly<Partial<Record<'call' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
 }
@@ -314,7 +314,7 @@ interface TestProfile {
 }
 
 // The conversation's profile, a profile for each role and selectable model a test names on the same
-// harness, and on the loop harness an agent-sdk profile for each role that runs on the Agent SDK.
+// harness, and on the loop harness an agent-sdk profile for the call role.
 function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly string[] {
   const roleModels = Object.entries(extras.roleModelURLs ?? {});
   const selectableModels = Object.entries(extras.selectableModelURLs ?? {});
@@ -351,14 +351,19 @@ function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly st
       credential: pickConversationCredential(extras),
       isConversation: true,
     }),
-    ...roleModels.flatMap(([role, url]) =>
-      buildProfileLines({
+    ...roleModels.flatMap(([role, url]) => {
+      const profile = {
         id: `scripted-${role}`,
         url,
         credential: 'deployment:scripted',
         isConversation: false,
-      }),
-    ),
+      };
+
+      // the loop harness serves no call role
+      return role === 'call'
+        ? buildAgentSDKProfileLines(profile, priceLines)
+        : buildProfileLines(profile);
+    }),
     ...selectableModels.flatMap(([name, url]) =>
       buildProfileLines({
         id: `selectable-${name}`,

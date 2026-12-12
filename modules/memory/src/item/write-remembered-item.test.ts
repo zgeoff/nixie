@@ -1,17 +1,32 @@
 import { expect, test } from 'bun:test';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeRecords } from '@heynixie/log/records';
 import { isCuid } from '@paralleldrive/cuid2';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
+import { recordForgetStartedCodec } from '../record/record-forget-started-codec';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { startTestMemory } from '../test-utils/start-test-memory';
+import { writeModelReplyRecord } from '../test-utils/write-model-reply-record';
 import type { MemoryTables } from '../types';
+import { countPinnedCoreTokens } from '../utils/count-pinned-core-tokens';
 import { UntilPassedError } from '../utils/error/until-passed-error';
 
 async function setupTest() {
-  const memory = await startTestMemory();
+  const budget = { tokens: 2000 };
 
-  return { memory, db: memory.writer.db.$extendTables<MemoryTables>() };
+  const memory = await startTestMemory({ readPinnedCoreBudget: () => budget.tokens });
+
+  return {
+    memory,
+    db: memory.writer.db.$extendTables<MemoryTables>(),
+    setPinnedCoreBudget: (tokens: number) => {
+      budget.tokens = tokens;
+    },
+    countPinnedCore: (core: Parameters<typeof countPinnedCoreTokens>[1]) =>
+      countPinnedCoreTokens({ ownerName: 'the owner' }, core),
+  };
 }
 
 test('it creates an item at version 1 with its provenance', async () => {
@@ -53,6 +68,7 @@ test('it creates an item at version 1 with its provenance', async () => {
       recorded_at: expect.toBeNumber(),
       until: null,
       previous_subject: null,
+      sources: null,
     },
   ]);
 });
@@ -162,6 +178,122 @@ test('it rejects an edit that grows a pinned item past the 2,000-token pinned co
 
   expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
   expect(recalled.items).toMatchObject([{ version: 1, text: 'Goes by Sam' }]);
+});
+
+test('it applies an edit of a pinned item whose kept citations fit the pinned core while readable', async () => {
+  const ctx = await setupTest();
+
+  const replies = await Promise.all(
+    Array.from({ length: 5 }, (_, index) =>
+      writeModelReplyRecord(ctx.memory.log, {
+        thread: 'conversation',
+        text: `Packing note ${String(index)}`,
+      }),
+    ),
+  );
+
+  const item = await ctx.memory.store.remember({
+    text: 'Packs light.',
+    isPinned: true,
+    sources: replies.map((eventID) => ({
+      eventID,
+      kind: 'assistant_message',
+      tool: null,
+      task: null,
+    })),
+    provenance: buildMockProvenance(),
+  });
+
+  const [pin] = await ctx.memory.store.readPinnedCore();
+
+  invariant(pin !== undefined);
+
+  const edited = { ...pin, text: 'Packs light, in one bag.', version: 2, revision: 2 };
+  const readable = ctx.countPinnedCore([edited]);
+
+  const sources = (edited.sources ?? []).map((source) => ({
+    eventID: source.eventID,
+    kind: source.kind,
+    tool: source.tool,
+    task: source.task,
+    isForgotten: true,
+  }));
+
+  const forgotten = ctx.countPinnedCore([{ ...edited, sources }]);
+
+  ctx.setPinnedCoreBudget(Math.floor((readable + forgotten) / 2));
+
+  const written = await ctx.memory.store.remember({
+    text: 'Packs light, in one bag.',
+    target: item,
+    provenance: buildMockProvenance(),
+  });
+
+  expect(written).toStrictEqual({ itemID: item.itemID, version: 2 });
+});
+
+test('it rejects an edit of a pinned item whose kept citations, once forgotten, outgrow the pinned core', async () => {
+  const ctx = await setupTest();
+
+  const replies = await Promise.all(
+    Array.from({ length: 5 }, (_, index) =>
+      writeModelReplyRecord(ctx.memory.log, {
+        thread: 'conversation',
+        text: `Packing note ${String(index)}`,
+      }),
+    ),
+  );
+
+  const item = await ctx.memory.store.remember({
+    text: 'Packs light.',
+    isPinned: true,
+    sources: replies.map((eventID) => ({
+      eventID,
+      kind: 'assistant_message',
+      tool: null,
+      task: null,
+    })),
+    provenance: buildMockProvenance(),
+  });
+
+  const [pin] = await ctx.memory.store.readPinnedCore();
+
+  invariant(pin !== undefined);
+
+  const edited = { ...pin, text: 'Packs light, in one bag.', version: 2, revision: 2 };
+  const readable = ctx.countPinnedCore([edited]);
+
+  const sources = (edited.sources ?? []).map((source) => ({
+    eventID: source.eventID,
+    kind: source.kind,
+    tool: source.tool,
+    task: source.task,
+    isForgotten: true,
+  }));
+
+  const forgotten = ctx.countPinnedCore([{ ...edited, sources }]);
+
+  ctx.setPinnedCoreBudget(Math.floor((readable + forgotten) / 2));
+
+  await writeRecords(
+    ctx.memory.log,
+    replies.map((recordSequence) => ({
+      kind: recordForgetStartedCodec.kind,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: recordForgetStartedCodec.encode({ recordSequence }),
+    })),
+  );
+
+  const edit = ctx.memory.store.remember({
+    text: 'Packs light, in one bag.',
+    target: item,
+    provenance: buildMockProvenance(),
+  });
+
+  await edit.catch(() => {});
+
+  expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it rejects an edit made from a stale revision', async () => {
@@ -291,7 +423,7 @@ test('it keeps no item text in plain form in nixie.db or any file beside it', as
 test('it refuses a new item whose end time has passed, and writes nothing', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const settled = await Promise.allSettled([
     memory.store.remember({
@@ -315,7 +447,7 @@ test('it refuses a new item whose end time has passed, and writes nothing', asyn
 test('it refuses an edit to an end time that is now', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -337,7 +469,7 @@ test('it refuses an edit to an end time that is now', async () => {
 test('it stores the end time of a new item on its version and its row', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const db = memory.writer.db.$extendTables<MemoryTables>();
 
@@ -366,7 +498,7 @@ test('it stores the end time of a new item on its version and its row', async ()
 test('it keeps the end time through an edit that leaves it out', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -390,7 +522,7 @@ test('it keeps the end time through an edit that leaves it out', async () => {
 test('it clears the end time through an edit that sets it to null', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',

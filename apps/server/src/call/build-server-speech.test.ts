@@ -15,6 +15,7 @@ async function setupTest(secrets: Record<string, string>) {
         credential: reference,
         ring_in_quiet_hours: false,
         ring_seconds: 45,
+        rings_per_hour: 3,
       },
       credentials,
       clock: createFakeClock(),

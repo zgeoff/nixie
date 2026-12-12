@@ -100,7 +100,6 @@ async function setupTest() {
         onPinMoved: (tx, move) => notifier.notify?.(tx, move) ?? Promise.resolve(),
       });
 
-      await standIn.approveServer();
       await standIn.signIn(standIn.mcp);
 
       const prices = {

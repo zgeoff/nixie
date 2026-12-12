@@ -458,7 +458,8 @@ function toSkillNotice(record: LogRecord): SkillNotice | undefined {
   const applied = skillsWriteAppliedCodec.tryDecodePartial(record.payload);
 
   if (
-    applied?.name === undefined ||
+    applied?.approvalID === undefined ||
+    applied.name === undefined ||
     applied.skillHash === undefined ||
     applied.baseHash === undefined ||
     applied.rule?.id === undefined
@@ -467,6 +468,7 @@ function toSkillNotice(record: LogRecord): SkillNotice | undefined {
   }
 
   return {
+    approvalID: applied.approvalID,
     name: applied.name,
     skillHash: applied.skillHash,
     isNew: applied.baseHash === null,

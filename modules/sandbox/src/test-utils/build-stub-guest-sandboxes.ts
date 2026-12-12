@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
 import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import { memoryKillsPath } from '../process/memory-kills-path';
 import { parseMemoryKillsFile } from '../process/parse-memory-kills-file';
@@ -20,7 +19,6 @@ import { buildStubGuestDisk } from './build-stub-guest-disk';
 import { runStubGuestSummary } from './run-stub-guest-summary';
 import type { StubGuestReply, StubGuestToolCaller } from './run-stub-guest-turn';
 import { runStubGuestTurn } from './run-stub-guest-turn';
-import { startStubCheck } from './start-stub-check';
 import { startStubComputer } from './start-stub-computer';
 import { startStubGuest } from './start-stub-guest';
 
@@ -53,8 +51,6 @@ export interface StubGuestSandboxes {
 
   readonly purged: readonly string[];
 
-  readonly checks: readonly CheckRequest[];
-
   readonly readSandboxIDs: () => readonly string[];
 
   readonly addReplies: (...replies: readonly StubGuestReply[]) => void;
@@ -62,8 +58,6 @@ export interface StubGuestSandboxes {
   // A sandbox of the kind takes these before the shared replies, so a test that runs the
   // conversation and a worker at once knows which one gets each reply.
   readonly addKindReplies: (kind: SandboxKind, ...replies: readonly StubGuestReply[]) => void;
-
-  readonly addCheckAnswers: (...outputs: readonly unknown[]) => void;
 
   readonly setContextSize: (tokens: number) => void;
 
@@ -94,10 +88,8 @@ interface StubState {
   readonly turns: TurnFrame[];
   readonly summaries: SummarizeFrame[];
   readonly purged: string[];
-  readonly checks: CheckRequest[];
   readonly replies: StubGuestReply[];
   readonly kindReplies: Map<SandboxKind, StubGuestReply[]>;
-  readonly checkAnswers: unknown[];
   readonly sleepFailures: Map<string, string>;
   readonly destroyFailures: Map<string, string>;
   contextSize: number | null;
@@ -111,10 +103,8 @@ export function buildStubGuestSandboxes(options: StubGuestSandboxesOptions): Stu
     turns: [],
     summaries: [],
     purged: [],
-    checks: [],
     replies: [],
     kindReplies: new Map(),
-    checkAnswers: [],
     sleepFailures: new Map(),
     destroyFailures: new Map(),
     contextSize: null,
@@ -147,7 +137,6 @@ export function buildStubGuestSandboxes(options: StubGuestSandboxesOptions): Stu
     turns: state.turns,
     summaries: state.summaries,
     purged: state.purged,
-    checks: state.checks,
     readSandboxIDs: () => [...state.sandboxes.keys()],
     addReplies: (...replies) => {
       state.replies.push(...replies);
@@ -157,9 +146,6 @@ export function buildStubGuestSandboxes(options: StubGuestSandboxesOptions): Stu
 
       queue.push(...replies);
       state.kindReplies.set(kind, queue);
-    },
-    addCheckAnswers: (...outputs) => {
-      state.checkAnswers.push(...outputs);
     },
     setContextSize: (tokens) => {
       state.contextSize = tokens;
@@ -223,10 +209,6 @@ function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: Sand
     exec: () => Promise.reject(new Error('the stub sandbox runs no command')),
     spawn: async (command) => {
       await requireAwake();
-
-      if (spec.kind === 'checker') {
-        return startStubCheck((request) => answerCheck(state, request));
-      }
 
       if (spec.kind === 'computer') {
         return startStubComputer(() => ({
@@ -318,22 +300,6 @@ function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: Sand
       });
     },
     isRetired: false,
-  };
-}
-
-function answerCheck(state: StubState, request: CheckRequest): CheckReply {
-  state.checks.push(request);
-
-  if (state.checkAnswers.length === 0) {
-    return { kind: 'failed', reason: 'the stub check holds no answer' };
-  }
-
-  return {
-    kind: 'answer',
-    output: state.checkAnswers.shift(),
-    costUSD: 0,
-    durationMs: 0,
-    apiMs: 0,
   };
 }
 

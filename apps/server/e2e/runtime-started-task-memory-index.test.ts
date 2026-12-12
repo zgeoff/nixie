@@ -2,10 +2,11 @@ import { expect, test } from 'bun:test';
 import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
+import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
   // the suite tests the Agent SDK harness, whose session opening reports the memory index
-  const nixie = await startE2ENixie({ isCheckerScripted: true, isAgentSDKHarness: true });
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
@@ -19,12 +20,6 @@ test('it opens a started task that reads memory with the count of remembered ite
 
   await ctx.nixie.waitForQueueCheck();
 
-  ctx.nixie.checkerModel.addReplies(
-    ...[1, 2, 3].map(() => ({
-      toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
-    })),
-  );
-
   const facts = [
     { gist: 'bike pump', topic: 'home', quote: 'bike pump is behind the shed door' },
     { gist: 'piano tuning', topic: 'home', quote: 'piano is tuned each March' },
@@ -32,16 +27,17 @@ test('it opens a started task that reads memory with the count of remembered ite
   ];
 
   ctx.nixie.model.addReplies(
+    { toolUse: { name: 'mcp__nixie__log_read', input: {} } },
     ...facts.map((fact) => ({
       toolUse: {
         name: 'mcp__nixie__memory_remember',
-        input: {
+        input: (body: Parameters<typeof readModelRequest>[0]) => ({
           subject: 'owner',
           gist: fact.gist,
           topic: fact.topic,
           text: `The ${fact.quote}.`,
-          quote: fact.quote,
-        },
+          eventIDs: [readModelRequest(body).ownerEventID],
+        }),
       },
     })),
     { text: 'Saved all three.' },

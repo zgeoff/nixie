@@ -11,10 +11,11 @@ test('it queues the memory tool call before the reply', () => {
   expect(
     buildScriptedReplies({ text: 'I will ask first.', memory: 'The user keeps bees.' }),
   ).toStrictEqual([
+    { toolUse: { name: 'mcp__nixie__log_read', input: { thread: 'conversation' } } },
     {
       toolUse: {
         name: 'mcp__nixie__memory_remember',
-        input: { text: 'The user keeps bees.', gist: 'a scripted note', topic: 'verify' },
+        input: expect.toBeFunction(),
       },
     },
     { text: 'I will ask first.' },
@@ -1151,7 +1152,7 @@ test('it calls the named tool of an MCP server before the closing reply', () => 
   ]);
 });
 
-test('it starts the task with the memory read and the remember tool when it proposes a memory', () => {
+test('it starts the task with the memory read and the remember tool when it saves a memory', () => {
   const replies = buildScriptedReplies({
     text: 'I started the tide tables.',
     task: {
@@ -1191,7 +1192,7 @@ test('it starts the task with no memory grant when it proposes none', () => {
   expect(start).not.toMatchObject({ toolUse: { input: { memory: 'read' } } });
 });
 
-test('it queues the memory proposal of a started task before its reply, for the task alone', () => {
+test('it queues the memory write of a started task before its reply, for the task alone', () => {
   const replies = buildScriptedReplies({
     text: 'I started the tide tables.',
     task: {
@@ -1214,6 +1215,7 @@ test('it queues the memory proposal of a started task before its reply, for the 
   ).toStrictEqual([
     { name: 'mcp__nixie__task_start', forConversation: true, forTask: false },
     { name: 'text', forConversation: true, forTask: false },
+    { name: 'mcp__nixie__log_read', forConversation: false, forTask: true },
     { name: 'mcp__nixie__memory_remember', forConversation: false, forTask: true },
     { name: 'text', forConversation: false, forTask: true },
   ]);

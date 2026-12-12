@@ -41,11 +41,11 @@ test('it needs the image of a role profile once, however many roles fall back to
 
 test('it needs the image of the profile that a role names', async () => {
   const ctx = await setupTest();
-  const config = await ctx.loadConfig({ roleModelURLs: { checker: 'http://127.0.0.1:9' } });
+  const config = await ctx.loadConfig({ roleModelURLs: { task: 'http://127.0.0.1:9' } });
 
   expect(listImageNeeds(config, [])).toStrictEqual([
     { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
-    { key: 'loop', neededBy: 'the profile scripted-checker on the loop harness' },
+    { key: 'loop', neededBy: 'the profile scripted-task on the loop harness' },
     { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
   ]);
 });
@@ -116,7 +116,7 @@ test('it needs the codex image for a system task profile on the codex harness', 
     models: {
       ...loaded.models,
       profiles: { ...loaded.models.profiles, [profile.id]: profile },
-      roles: { ...loaded.models.roles, checker: profile.id },
+      roles: { ...loaded.models.roles, task: profile.id },
     },
   };
 

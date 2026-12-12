@@ -119,20 +119,23 @@ export function buildActionConnector(
   };
 }
 
-// What a call answers once its tool has another pin than the one it was decided on, or another
-// declaration. A first attempt sent nothing, so it is refused; a later attempt may have sent, so it
-// comes to you.
+// What a call answers once its tool has another pin than the one it was decided on. A first attempt
+// sent nothing, so it is refused; a later attempt may have sent, so it comes to you. A first attempt
+// ignores a moved declaration snapshot, because the check before it decides the call again.
 function pickMovedResponse(
   reconcile: ConnectorReconcile,
   attempt: ActionAttempt,
 ): ProviderResponse | null {
-  if (isPinMoved(reconcile, attempt) || isDeclarationMoved(reconcile, attempt)) {
+  if (isPinMoved(reconcile, attempt)) {
     return attempt.attempt > 1
       ? { kind: 'ambiguous', reason: renderMovedReason(attempt.tool) }
       : { kind: 'refused_retryable', reason: renderChangedBeforeRunReason(attempt.tool) };
   }
 
-  if (attempt.attempt > 1 && isRecoveryMoved(reconcile, attempt)) {
+  if (
+    attempt.attempt > 1 &&
+    (isRecoveryMoved(reconcile, attempt) || isDeclarationMoved(reconcile, attempt))
+  ) {
     return { kind: 'ambiguous', reason: renderMovedReason(attempt.tool) };
   }
 
@@ -141,14 +144,6 @@ function pickMovedResponse(
 
 function isPinMoved(reconcile: ConnectorReconcile, attempt: ActionAttempt): boolean {
   return attempt.pinHash !== undefined && attempt.pinHash !== reconcile.findPinHash();
-}
-
-// Whether the snapshot that supplies the tool's declaration differs from the one the call was
-// decided under, which includes an override that was added or removed since.
-function isDeclarationMoved(reconcile: ConnectorReconcile, attempt: ActionAttempt): boolean {
-  return (
-    attempt.pinHash !== undefined && (attempt.definitionsHash ?? null) !== reconcile.definitionsHash
-  );
 }
 
 function renderMovedReason(tool: string): string {
@@ -161,6 +156,14 @@ function renderChangedBeforeRunReason(tool: string): string {
 
 function isRecoveryMoved(reconcile: ConnectorReconcile, attempt: ActionAttempt): boolean {
   return reconcile.definitionsHash !== null && reconcile.definitionsHash !== attempt.snapshotHash;
+}
+
+// Whether the snapshot that supplies the tool's declaration differs from the one the call was
+// decided under, which includes an override that was added or removed since.
+function isDeclarationMoved(reconcile: ConnectorReconcile, attempt: ActionAttempt): boolean {
+  return (
+    attempt.pinHash !== undefined && (attempt.definitionsHash ?? null) !== reconcile.definitionsHash
+  );
 }
 
 function toProviderResponse(result: ProxiedCallResult): ProviderResponse {

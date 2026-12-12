@@ -62,7 +62,6 @@ export function buildTestConversationTools(reply: PageReply): TestConversationTo
           proposals: {
             log: context.log,
             clock: context.clock,
-            readMemory: () => stores.current,
             readTaskNames: () => readTaskNames(context),
             readCore: () =>
               buildProposalCoreDeps(context, {

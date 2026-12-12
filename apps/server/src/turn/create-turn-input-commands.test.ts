@@ -824,24 +824,6 @@ test('it opens a card with the note, the words and the expression of an edited r
   });
 });
 
-test('it shows on the card of a proposed rule what the rule will not cover in memory', async () => {
-  const ctx = await setupTest();
-
-  const written = await withWriteTransaction(ctx.log.writer, (tx) =>
-    writeProposedRule(tx, ctx.context, {
-      groupHash: 'group-memory',
-      rule: { outcome: 'allow', tools: ['memory.remember'], sources: ['owner'] },
-      approvals: [],
-      editOf: null,
-    }),
-  );
-
-  const [proposed] = await ctx.readProposedRules();
-
-  expect(proposed?.row.id).toBe(written.proposalID);
-  expect(proposed?.body?.fields['rule 1 will not cover']).toInclude('a pin');
-});
-
 test('it shows a vault group on the card of a proposed rule by its name', async () => {
   const ctx = await setupTest();
 

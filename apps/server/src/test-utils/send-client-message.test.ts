@@ -31,7 +31,7 @@ test('it sends the message with its spans and returns the thread once the reply 
   ]);
 });
 
-test('it sends a message with no spans, which the server labels unknown', async () => {
+test('it sends a message with no spans, which the server labels typed', async () => {
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
@@ -40,7 +40,7 @@ test('it sends a message with no spans, which the server labels unknown', async 
   const records = await sendClientMessage(api.client, { text: 'Hello.' }, 'Hello back.');
 
   expect(records.find((record) => record.kind === 'owner_message')?.message?.spans).toStrictEqual([
-    { start: 0, end: 6, source: 'unknown' },
+    { start: 0, end: 6, source: 'typed' },
   ]);
 });
 

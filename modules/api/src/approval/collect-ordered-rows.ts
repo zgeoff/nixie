@@ -1,8 +1,8 @@
 import type { SharedProposal } from '@heynixie/proposals';
 
-export type ApprovalGroup = 'always_ask' | 'routine' | 'memory' | 'deferred';
+export type ApprovalGroup = 'always_ask' | 'routine' | 'deferred';
 
-const groupOrder: readonly ApprovalGroup[] = ['always_ask', 'routine', 'memory', 'deferred'];
+const groupOrder: readonly ApprovalGroup[] = ['always_ask', 'routine', 'deferred'];
 
 export function pickApprovalGroup(row: SharedProposal): ApprovalGroup {
   if (row.state === 'deferred') {
@@ -13,11 +13,11 @@ export function pickApprovalGroup(row: SharedProposal): ApprovalGroup {
     return 'always_ask';
   }
 
-  return row.kind === 'memory_write' ? 'memory' : 'routine';
+  return 'routine';
 }
 
 // The digest's order: always-ask rows with the lifting ones first, then routine rows by task, then
-// memory, then deferred. Each list runs oldest first.
+// deferred. Each list runs oldest first.
 export function collectOrderedRows<Row extends { readonly proposal: SharedProposal }>(
   rows: readonly (Row & { readonly group: ApprovalGroup; readonly taskName: string | null })[],
 ): readonly Row[] {

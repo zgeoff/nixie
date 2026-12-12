@@ -304,12 +304,6 @@ export const controlRoutes = {
     input: z.strictObject({ text: z.string().min(1) }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
-  approveHeldMcp: {
-    method: 'POST',
-    path: '/control/approve-held-mcp',
-    input: z.strictObject({}),
-    output: z.strictObject({ approved: z.int().positive() }),
-  },
   approveHeldMandate: {
     method: 'POST',
     path: '/control/approve-held-mandate',

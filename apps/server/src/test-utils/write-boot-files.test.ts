@@ -39,7 +39,7 @@ test('it writes a configuration that loads, with the scripted model as the conve
   expect(config.models.profiles['scripted']?.baseURL).toBe('http://127.0.0.1:4010');
 });
 
-test('it runs the conversation, task and checker roles on the loop harness, and the call role on the agent-sdk harness', async () => {
+test('it runs the conversation and task roles on the loop harness, and the call role on the agent-sdk harness', async () => {
   const ctx = await setupTest();
 
   const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
@@ -54,7 +54,6 @@ test('it runs the conversation, task and checker roles on the loop harness, and 
   ).toStrictEqual([
     ['conversation', 'loop'],
     ['task', 'loop'],
-    ['checker', 'loop'],
     ['call', 'agent-sdk'],
   ]);
 });
@@ -75,36 +74,35 @@ test('it runs every role on the agent-sdk harness when a test names that harness
   ).toStrictEqual([
     ['conversation', 'agent-sdk'],
     ['task', 'agent-sdk'],
-    ['checker', 'agent-sdk'],
     ['call', 'agent-sdk'],
   ]);
 });
 
-test('it gives each role the model it names, on the loop harness', async () => {
+test('it gives each role the model it names, with the task on the loop harness and the call on the agent-sdk harness', async () => {
   const ctx = await setupTest();
 
   const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
     config: [],
     secrets: [],
-    roleModelURLs: { task: 'http://127.0.0.1:4020', checker: 'http://127.0.0.1:4030' },
+    roleModelURLs: { task: 'http://127.0.0.1:4020', call: 'http://127.0.0.1:4030' },
   });
 
   const config = await loadDeploymentConfig(files.configPath);
 
   expect(config.models.roles).toMatchObject({
     task: 'scripted-task',
-    checker: 'scripted-checker',
+    call: 'scripted-call',
   });
 
   expect(
-    ['scripted-task', 'scripted-checker'].map((id) => {
+    ['scripted-task', 'scripted-call'].map((id) => {
       const profile = config.models.profiles[id];
 
       return [profile?.harness, profile?.baseURL];
     }),
   ).toStrictEqual([
     ['loop', 'http://127.0.0.1:4020'],
-    ['loop', 'http://127.0.0.1:4030'],
+    ['agent-sdk', 'http://127.0.0.1:4030'],
   ]);
 });
 
@@ -516,25 +514,20 @@ test.each([
   },
 );
 
-test('it puts each role a test names on the agent-sdk profile beside the loop conversation', async () => {
+test('it puts the call role on the agent-sdk profile beside a loop conversation', async () => {
   const ctx = await setupTest();
 
   const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
     config: [],
     secrets: [],
-    agentSDKRoles: ['checker', 'call'],
   });
 
   const config = await loadDeploymentConfig(files.configPath);
 
-  expect(config.models.roles).toStrictEqual({
-    conversation: 'scripted',
-    call: 'scripted-direct',
-    checker: 'scripted-direct',
-  });
+  expect(config.models.roles).toStrictEqual({ conversation: 'scripted', call: 'scripted-direct' });
 });
 
-test('it leaves the call role on the loop profile when a test names no agent-sdk role', async () => {
+test('it leaves the call role unset when a test names no agent-sdk role, so the load refuses it on the loop profile', async () => {
   const ctx = await setupTest();
 
   const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
@@ -543,9 +536,9 @@ test('it leaves the call role on the loop profile when a test names no agent-sdk
     agentSDKRoles: [],
   });
 
-  const text = await readFile(files.configPath, 'utf8');
+  const load = loadDeploymentConfig(files.configPath);
 
-  expect(text).not.toInclude('scripted-direct');
+  expect(load).rejects.toThrow('the call role runs on the profile scripted');
 });
 
 test('it leaves the prices of each profile out when a gateway prices the replies', async () => {

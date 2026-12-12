@@ -36,10 +36,10 @@ test('it names each prompt without safety in registry order', () => {
   expect(
     collectPromptsWithoutSafety({
       compaction: { parts: {}, template: 'Summarise for {{ owner.name }}.' },
-      'content-checker': { parts: { safety: 'Give a reason.' }, template: null },
+      session: { parts: { safety: 'Give a reason.' }, template: null },
     }),
   ).toStrictEqual([
-    { id: 'content-checker', safety: 'replaced' },
+    { id: 'session', safety: 'replaced' },
     { id: 'compaction', safety: 'omitted' },
   ]);
 });

@@ -143,45 +143,6 @@ test('it adds the rule of an always allow and returns it', async () => {
   });
 });
 
-test('it answers a memory write with a close match before it applies anything', async () => {
-  const ctx = await setupTest();
-
-  const row = await store.approvalRows.create({
-    closeMatch: { itemID: 'item-1', text: 'Keeps bees on the roof', version: 2 },
-    kind: 'memory_write',
-  });
-
-  const outcome = await writeMockApprovalAnswer(
-    { ...ctx.buildAnswer(row), choice: 'approve' },
-    ctx.sessionID,
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'answered',
-    result: {
-      proposalID: row.proposalID,
-      state: 'pending',
-      closeMatch: { itemID: 'item-1', text: 'Keeps bees on the roof', version: 2 },
-    },
-  });
-});
-
-test('it applies the edited text of an approved memory write', async () => {
-  const ctx = await setupTest();
-  const row = await store.approvalRows.create({ kind: 'memory_write', sentence: 'Keeps bes' });
-
-  await writeMockApprovalAnswer(
-    { ...ctx.buildAnswer(row), choice: 'approve', memory: { editedText: 'Keeps bees' } },
-    ctx.sessionID,
-  );
-
-  const stored = store.approvalRows.findFirst((query) =>
-    query.where({ proposalID: row.proposalID }),
-  );
-
-  expect(stored?.appliedText).toBe('Keeps bees');
-});
-
 test('it refuses the approval of an always-ask row with NO_PASSKEY when no passkey is live', async () => {
   const ctx = await setupTest();
   const row = await store.approvalRows.create({ riskClass: 'always_ask' });

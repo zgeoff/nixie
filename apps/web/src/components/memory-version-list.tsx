@@ -3,6 +3,7 @@ import { splitEvidenceMessage } from '../conversation/split-evidence-message';
 import { formatMemoryChecks } from '../memory/format-memory-checks';
 import { formatMemoryDate } from '../memory/format-memory-date';
 import { formatMemoryProvenance } from '../memory/format-memory-provenance';
+import { formatMemorySource } from '../memory/format-memory-source';
 import { css } from '../styled-system/css';
 import type { MemoryVersion } from '../types';
 import { MessageImage } from './message-image';
@@ -45,6 +46,7 @@ function VersionEntry(props: VersionEntryProps): ReactNode {
       ) : (
         <p className={meta}>{formatUnavailableText(version)}</p>
       )}
+      <VersionSources version={version} />
       <VersionEvidence version={version} />
       <VersionPhoto version={version} />
       <VersionProvenance version={version} />
@@ -106,6 +108,34 @@ function formatUnavailableText(version: MemoryVersion): string {
   }
 
   return version.status === 'shredded' ? '(forgotten)' : '(text unavailable)';
+}
+
+const sourceList = css({ display: 'flex', flexDirection: 'column', gap: '1', marginBlock: '1' });
+
+// The events a version cites. Each one opens to the event's text, unless a forget removed it.
+function VersionSources(props: VersionProps): ReactNode {
+  const sources = props.version.sources;
+
+  if (sources.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul aria-label="Cited events" className={sourceList}>
+      {sources.map((source) => (
+        <li key={source.eventID}>
+          {source.text === null ? (
+            <span className={meta}>{formatMemorySource(source)}</span>
+          ) : (
+            <details>
+              <summary className={meta}>{formatMemorySource(source)}</summary>
+              <blockquote className={css({ whiteSpace: 'pre-wrap' })}>{source.text}</blockquote>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 const evidenceBox = css({ backgroundColor: 'surface', marginBlock: '1', padding: '2' });
@@ -178,7 +208,6 @@ function VersionProvenance(props: VersionProps): ReactNode {
     ['Proposal', version.proposalID],
     ['Checks', version.checks === null ? null : formatMemoryChecks(version.checks)],
     ['Model', version.writerModel],
-    ['Checker model', version.checkerModel],
   ].filter((fact): fact is [string, string] => typeof fact[1] === 'string' && fact[1] !== '');
 
   if (facts.length === 0) {

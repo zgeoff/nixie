@@ -131,7 +131,7 @@ test("it commits the caller's own write in the restore's transaction", async () 
 test('it clears the end time of a lapsed item it restores, so the next sweep leaves it active', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -170,7 +170,7 @@ test('it clears the end time of a lapsed item it restores, so the next sweep lea
 test('it restores an item past its end time before any sweep retires it', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -192,7 +192,7 @@ test('it restores an item past its end time before any sweep retires it', async 
 test('it rejects a restore of an active item whose end time is still to come', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -208,7 +208,7 @@ test('it rejects a restore of an active item whose end time is still to come', a
 test('it restores a pinned item past its end time unpinned, as after the sweep', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',

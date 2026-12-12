@@ -39,7 +39,7 @@ async function setupTest() {
       },
     },
     logClock: clock,
-    gate: { clock },
+    clock,
     turn: { trigger: { items: 3, minScore: 0, minSimilarity: 1 } },
   });
 

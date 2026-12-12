@@ -32,7 +32,6 @@ export function toMockApprovalBody(row: StoredRow) {
     ...(row.code === undefined ? {} : { code: structuredClone(row.code) }),
     ...(row.images === undefined ? {} : { images: [...row.images] }),
     ...(row.screen === undefined ? {} : { screen: { ...row.screen } }),
-    ...(row.memory === undefined ? {} : { memory: structuredClone(row.memory) }),
     ...(row.proposedRule === undefined ? {} : { rule: structuredClone(row.proposedRule) }),
     ruleSentence: row.ruleSentence,
     sentence: row.sentence,

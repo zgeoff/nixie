@@ -1,9 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
-import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
 import { createMemoryItem } from '../test-utils/create-memory-item';
-import { createProposal } from '../test-utils/create-proposal';
-import { readApprovalRecords } from '../test-utils/read-approval-records';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { buildHostMemory } from './build-host-memory';
 
@@ -12,84 +9,6 @@ async function setupTest() {
 
   return { memory, host: buildHostMemory(memory.store) };
 }
-
-test('it writes the same records for an approval as the store’s own approval as the host', async () => {
-  const ctx = await setupTest();
-
-  const throughStore = await createProposal(ctx.memory.store, {
-    text: 'Likes jazz',
-    caller: buildMockWriteCaller({ model: 'claude-test-1' }),
-  });
-
-  const throughHost = await createProposal(ctx.memory.store, {
-    text: 'Likes tea',
-    caller: buildMockWriteCaller({ model: 'claude-test-1' }),
-  });
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: throughStore.proposalID,
-    actionHash: throughStore.actionHash,
-    identityID: 'host',
-  });
-
-  await ctx.host.approveProposal({
-    proposalID: throughHost.proposalID,
-    actionHash: throughHost.actionHash,
-  });
-
-  const [storeRecords, hostRecords] = await Promise.all([
-    readApprovalRecords(ctx.memory.log, throughStore),
-    readApprovalRecords(ctx.memory.log, throughHost),
-  ]);
-
-  expect(storeRecords.map((record) => record['kind'])).toStrictEqual([
-    'memory.approval_recorded',
-    'memory.version_added',
-  ]);
-
-  expect(hostRecords).toStrictEqual(storeRecords);
-});
-
-test('it approves a proposal with your edited text, as your own version', async () => {
-  const ctx = await setupTest();
-  const proposal = await createProposal(ctx.memory.store, { text: 'Likes jaz' });
-
-  const result = await ctx.host.approveProposal({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    editedText: 'Likes jazz',
-  });
-
-  const history = await ctx.memory.store.readHistory(proposal.itemID);
-
-  expect(result).toStrictEqual({ status: 'applied', itemID: proposal.itemID, version: 1 });
-
-  expect(history?.versions).toMatchObject([
-    { version: 1, change: 'created', origin: 'owner', source: 'owner', text: 'Likes jazz' },
-  ]);
-});
-
-test('it keeps the reason a rejection gives with its record, and closes the proposal', async () => {
-  const ctx = await setupTest();
-  const proposal = await createProposal(ctx.memory.store, { text: 'Prefers tabs.' });
-
-  await ctx.host.rejectProposal({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    reason: "wrong, it's spaces",
-  });
-
-  const [records, pending] = await Promise.all([
-    readRecords(ctx.memory.log, { afterSequence: 0, kinds: ['proposals.settled'] }),
-    ctx.memory.store.proposals.listPending(),
-  ]);
-
-  expect(records.map((entry) => entry.record.erasable)).toStrictEqual([
-    { status: 'readable', fields: { reason: "wrong, it's spaces" } },
-  ]);
-
-  expect(pending).toStrictEqual([]);
-});
 
 test('it edits an item as a new version of yours, and keeps the old one in its history', async () => {
   const ctx = await setupTest();

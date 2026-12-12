@@ -1,11 +1,7 @@
-import type { HostContractInputs } from '@heynixie/contract';
 import type { CLIFlags, CLIIO, Command, HostTransport } from '../types';
 
 export function createMemoryCommands(host: HostTransport): readonly (readonly [string, Command])[] {
   return [
-    ['memory-pending', (flags, io) => runMemoryPending(host, flags.config, io)],
-    ['memory-approve', makeMemoryAnswer(host, 'approve')],
-    ['memory-reject', makeMemoryAnswer(host, 'reject')],
     [
       'memory-show',
       (flags, io, args) => runMemoryShow(host, { configPath: flags.config, io, args }),
@@ -17,108 +13,6 @@ export function createMemoryCommands(host: HostTransport): readonly (readonly [s
     ['memory-pin', makeMemoryPin(host, true)],
     ['memory-unpin', makeMemoryPin(host, false)],
   ];
-}
-
-async function runMemoryPending(
-  host: HostTransport,
-  configPath: string,
-  io: CLIIO,
-): Promise<number> {
-  const socketPath = await host.resolveSocketPath(configPath);
-
-  const pending = await host.sendHostRequest(socketPath, 'memory pending', (client) =>
-    client.memory.proposals.list(),
-  );
-
-  io.print(JSON.stringify(pending));
-
-  return 0;
-}
-
-function makeMemoryAnswer(host: HostTransport, command: 'approve' | 'reject'): Command {
-  return async (flags, io, args) => {
-    const request = buildAnswerRequest(command, args[0], flags);
-
-    if (request === null) {
-      const options =
-        command === 'approve'
-          ? ', then --text <edited text>, and --revise <itemID>@<version> or --as-new'
-          : ', then --reason <why>';
-
-      io.print(`nixie memory-${command} takes a proposal ID and --hash <action hash>${options}`);
-
-      return 2;
-    }
-
-    const socketPath = await host.resolveSocketPath(flags.config);
-
-    const answer = await host.sendHostRequest<unknown>(socketPath, `memory ${command}`, (client) =>
-      request.command === 'reject'
-        ? client.memory.proposals.reject(request.answer)
-        : client.memory.proposals.approve(request.answer),
-    );
-
-    io.print(JSON.stringify(answer));
-
-    return 0;
-  };
-}
-
-type AnswerRequest =
-  | {
-      readonly command: 'approve';
-      readonly answer: HostContractInputs['memory']['proposals']['approve'];
-    }
-  | {
-      readonly command: 'reject';
-      readonly answer: HostContractInputs['memory']['proposals']['reject'];
-    };
-
-function buildAnswerRequest(
-  command: 'approve' | 'reject',
-  proposalID: string | undefined,
-  flags: CLIFlags,
-): AnswerRequest | null {
-  const revisionOf = flags.revise === undefined ? undefined : parseVersionTarget(flags.revise);
-
-  if (proposalID === undefined || flags.hash === undefined || revisionOf === null) {
-    return null;
-  }
-
-  if (command === 'reject') {
-    return flags.text === undefined
-      ? {
-          command,
-          answer: {
-            proposalID,
-            actionHash: flags.hash,
-            ...(flags.reason === undefined ? {} : { reason: flags.reason }),
-          },
-        }
-      : null;
-  }
-
-  return flags.reason === undefined
-    ? {
-        command,
-        answer: {
-          proposalID,
-          actionHash: flags.hash,
-          ...(revisionOf === undefined ? {} : { revisionOf }),
-          ...(flags['as-new'] ? { ignoreCloseMatch: true } : {}),
-          ...(flags.text === undefined ? {} : { editedText: flags.text }),
-        },
-      }
-    : null;
-}
-
-function parseVersionTarget(flag: string): { itemID: string; version: number } | null {
-  const at = flag.lastIndexOf('@');
-  const version = flag.slice(at + 1);
-
-  return at < 1 || !/^[1-9]\d*$/u.test(version)
-    ? null
-    : { itemID: flag.slice(0, at), version: Number(version) };
 }
 
 interface MemoryShowCall {
@@ -173,6 +67,15 @@ async function runMemoryEdit(host: HostTransport, call: MemoryEditCall): Promise
   call.io.print(JSON.stringify(ref));
 
   return 0;
+}
+
+function parseVersionTarget(flag: string): { itemID: string; version: number } | null {
+  const at = flag.lastIndexOf('@');
+  const version = flag.slice(at + 1);
+
+  return at < 1 || !/^[1-9]\d*$/u.test(version)
+    ? null
+    : { itemID: flag.slice(0, at), version: Number(version) };
 }
 
 function makeMemoryVersionChange(

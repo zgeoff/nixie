@@ -46,21 +46,20 @@ const outputSchema = z.strictObject({
   refused: z.looseObject({}).exactOptional(),
 });
 
-// Changes the password of an account that the assistant made, on the tab that shows the site's
-// change-password page or the reset page that its mail linked to.
+// Changes the password of an account, on the tab that shows the site's change-password page or
+// the reset page that its mail linked to.
 export function buildAccountRotateTool(options: AccountToolOptions): ToolDefinition {
   return defineTool({
     name: 'account.rotate',
     description:
-      'Changes the password of one of your own accounts, the ones you made with ' +
-      'account.sign_up, on an open tab that shows its change-password page or a reset page. ' +
+      'Changes the password of one of the accounts in the vault on an open tab that shows its ' +
+      'change-password page or a reset page. ' +
       'nixie makes the new password within the site’s rules and you never see either one. On a ' +
       'change-password page it types the current password and every new-password field, then ' +
       'presses the submit control. On a reset page, which has no current-password field, it ' +
       'types the new ones alone. status changed means the page changed, so the site took the new ' +
       'password and the entry holds it now. status filled means the page stayed, so the entry ' +
-      'keeps the old password. An account you did not make is refused with NOT_OWN_ACCOUNT; ask ' +
-      '{{ owner.name }} to change that password in the vault. The tab must show a page on one ' +
+      'keeps the old password. The tab must show a page on one ' +
       'of the account’s origins. Pass passwordRules when the site states its rules.',
     input: inputSchema,
     output: outputSchema,
@@ -85,6 +84,18 @@ export function buildAccountRotateTool(options: AccountToolOptions): ToolDefinit
       },
     },
     execution: 'queued',
+
+    // A rule reads who made the account from `createdBy`, which the model never sets.
+    resolveInput: async (input) => {
+      const parsed = rotateArguments.parse(input);
+
+      const entry = await options.service.readEntryFacts(parsed.account);
+
+      return {
+        status: 'ok',
+        input: { ...input, createdBy: entry?.isAssistantOwned === true ? 'nixie' : 'user' },
+      };
+    },
     prepare: (input, context) => {
       const parsed = rotateArguments.parse(input);
 
@@ -104,7 +115,6 @@ export function buildAccountRotateTool(options: AccountToolOptions): ToolDefinit
         tab: parsed.tab,
         account: parsed.account,
         isNewOrigin: false,
-        isOwnRequired: true,
       });
     },
     run: () =>

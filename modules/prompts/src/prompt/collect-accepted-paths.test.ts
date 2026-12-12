@@ -24,7 +24,10 @@ test('it accepts each earlier part in a later part', () => {
 });
 
 test('it accepts every part in the template', () => {
-  expect(collectAcceptedPaths('retirement-checker', null)).toStrictEqual([
+  expect(collectAcceptedPaths('compaction', null)).toStrictEqual([
+    'owner.name',
+    'owner.nameAtSentenceStart',
+    'summary.words',
     'parts.instruction',
     'parts.safety',
   ]);

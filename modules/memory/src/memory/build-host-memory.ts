@@ -1,5 +1,4 @@
 import type { MemorySubjectCounts } from '@heynixie/db/migration';
-import type { ApprovalResult, MemoryProposal, MemoryProposals } from '../gate/gate-context';
 import type { ForgetStatus, MemoryStore, Provenance, VersionRef } from '../types';
 import { TextLimitError } from '../utils/error/text-limit-error';
 import type { ItemHistory } from '../view/memory-view';
@@ -16,31 +15,9 @@ export type HostMemoryStore = Pick<
   | 'finishForgets'
   | 'readHistory'
   | 'readSubjectCounts'
-> & { readonly proposals: MemoryProposals };
-
-interface HostAnswer {
-  readonly actionHash: string;
-}
-
-interface HostApproval extends HostAnswer {
-  readonly proposalID: string;
-
-  readonly revisionOf?: VersionRef;
-  readonly ignoreCloseMatch?: boolean;
-
-  readonly editedText?: string;
-}
-
-interface HostRejection extends HostAnswer {
-  readonly proposalID: string;
-
-  readonly reason?: string;
-}
+>;
 
 export interface HostMemory {
-  readonly listProposals: () => Promise<readonly MemoryProposal[]>;
-  readonly approveProposal: (approval: HostApproval) => Promise<ApprovalResult>;
-  readonly rejectProposal: (rejection: HostRejection) => Promise<void>;
   readonly readHistory: (itemID: string) => Promise<ItemHistory | null>;
   readonly edit: (target: VersionRef, text: string) => Promise<VersionRef>;
   readonly retire: (target: VersionRef) => Promise<VersionRef>;
@@ -53,8 +30,6 @@ export interface HostMemory {
   readonly readSubjectCounts: () => Promise<MemorySubjectCounts>;
 }
 
-const hostIdentityID = 'host';
-
 const ownerProvenance: Provenance = {
   origin: 'owner',
   source: 'owner',
@@ -66,11 +41,6 @@ const ownerProvenance: Provenance = {
 
 export function buildHostMemory(store: HostMemoryStore): HostMemory {
   return {
-    listProposals: () => store.proposals.listPending(),
-    approveProposal: (approval) =>
-      store.proposals.approve({ ...approval, identityID: hostIdentityID }),
-    rejectProposal: (rejection) =>
-      store.proposals.reject({ ...rejection, identityID: hostIdentityID }),
     readHistory: (itemID) => store.readHistory(itemID),
     edit: async (target, text) => {
       const history = await store.readHistory(target.itemID);

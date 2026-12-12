@@ -16,10 +16,7 @@ export interface LabelEdit {
   readonly noticeKey?: string;
 }
 
-export type LabelEditExtras = Pick<
-  VersionExtras,
-  'requireInTransaction' | 'writeInTransaction' | 'approval'
->;
+export type LabelEditExtras = Pick<VersionExtras, 'requireInTransaction' | 'writeInTransaction'>;
 
 // A label-only edit writes the labels and no text version.
 export function writeLabelEdit(
@@ -66,7 +63,6 @@ export function writeLabelEdit(
         model: provenance.model ?? null,
         ...(provenance.thread === undefined ? {} : { thread: provenance.thread }),
         ...(edit.noticeKey === undefined ? {} : { noticeKey: edit.noticeKey }),
-        ...(extras.approval === undefined ? {} : { approval: extras.approval }),
       });
 
       return { itemID, version: revision };

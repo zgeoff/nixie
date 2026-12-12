@@ -1,4 +1,4 @@
-import type { OwnerMessage } from '../gate/gate-context';
+import type { OwnerMessage } from '../owner/read-owner-messages';
 import { collectTypedRanges } from './collect-typed-ranges';
 
 export function collectTypedSegments(

@@ -56,7 +56,6 @@ function setupTest() {
         sources: ['own_data'],
         at: 1_794_550_000_000,
         turnMessageSequence: null,
-        onBehalfOf: [],
         snapshot: 'snapshot-1',
       });
     },

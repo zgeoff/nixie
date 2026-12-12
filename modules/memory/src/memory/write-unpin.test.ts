@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { buildAllowVerdict } from '../test-utils/build-allow-verdict';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
 import { startTestMemory } from '../test-utils/start-test-memory';
@@ -28,7 +27,7 @@ test.each([
   const core = await memory.store.readPinnedCore();
   const notices = await memory.store.readNotices(testCase.thread);
 
-  expect(outcome).toStrictEqual({ status: 'applied', itemID: item.itemID, version: 1 });
+  expect(outcome).toStrictEqual({ itemID: item.itemID, version: 1 });
   expect(core).toStrictEqual([]);
 
   expect(notices.flatMap((notice) => notice.entries)).toMatchObject([
@@ -36,7 +35,7 @@ test.each([
   ]);
 });
 
-test('it unpins a pinned self-note for a granted task, as it does for a task with no grant', async () => {
+test('it unpins a pinned self-note for a task', async () => {
   const memory = await startTestMemory();
 
   const note = await memory.store.remember({
@@ -48,7 +47,6 @@ test('it unpins a pinned self-note for a granted task, as it does for a task wit
   await memory.store.writes.pin({
     target: note,
     caller: buildMockWriteCaller(),
-    verdict: buildAllowVerdict([{ arg: 'subject', op: 'eq', value: 'self' }]),
   });
 
   const outcome = await memory.store.writes.unpin({
@@ -57,12 +55,11 @@ test('it unpins a pinned self-note for a granted task, as it does for a task wit
       origin: 'task',
       thread: 'task-1',
       taskID: 'task-1',
-      hasSelfNoteGrant: true,
     }),
   });
 
   const core = await memory.store.readPinnedCore();
 
-  expect(outcome).toMatchObject({ status: 'applied', itemID: note.itemID });
+  expect(outcome).toMatchObject({ itemID: note.itemID });
   expect(core).toStrictEqual([]);
 });

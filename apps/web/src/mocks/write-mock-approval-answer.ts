@@ -16,12 +16,7 @@ export type MockApprovalResult =
             readonly state: 'approved';
             readonly rule?: { readonly id: string; readonly revision: number };
           }
-        | { readonly proposalID: string; readonly state: 'declined' | 'deferred' }
-        | {
-            readonly proposalID: string;
-            readonly state: 'pending';
-            readonly closeMatch: { itemID: string; text: string; version: number };
-          };
+        | { readonly proposalID: string; readonly state: 'declined' | 'deferred' };
     }
   | {
       readonly status: 'refused';
@@ -197,20 +192,11 @@ async function writeApproval(
   callerSessionID: string,
 ): Promise<MockApprovalResult> {
   const proposalID = row.proposalID;
-
-  const isClosedMatch =
-    answer.memory?.revisionOf !== undefined || answer.memory?.ignoreCloseMatch === true;
-
-  if (row.closeMatch !== undefined && !isClosedMatch) {
-    return answered({ proposalID, state: 'pending', closeMatch: { ...row.closeMatch } });
-  }
-
   const rule = answer.choice === 'always_allow' ? await writeRule(row) : undefined;
 
   await store.approvalRows.update(row, {
     data: (draft) => {
       draft.answeredBy = callerSessionID;
-      draft.appliedText = answer.memory?.editedText ?? row.memory?.text ?? row.sentence;
       draft.state = 'approved';
       draft.fields = buildEditedFields(row.fields, answer);
 

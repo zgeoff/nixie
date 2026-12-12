@@ -18,7 +18,6 @@ import { z } from 'zod';
 import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
 import type { RuleContext } from '../runtime/write-runtime-rule';
 import type { DefinitionsTables } from '../types';
-import { buildMemorySuggestedRuleFields } from '../utils/build-memory-suggested-rule-fields';
 import { readProposalRecords } from '../utils/read-proposal-records';
 import { toConditionFields } from '../utils/to-condition-fields';
 import { describeProposedRule } from './describe-proposed-rule';
@@ -103,7 +102,6 @@ function toBody(
     fields: {
       covers: `${proposed.approvals.length} approvals${days.length === 0 ? '' : `: ${days.join(', ')}`}`,
       group: formatGroup(rule),
-      ...buildMemorySuggestedRuleFields([rule]),
     },
     ruleSentence: null,
     ...toConditionFields([rule], 'you'),

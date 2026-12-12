@@ -1,15 +1,12 @@
 import { alwaysAskEffects } from '../effect/always-ask-effects';
-import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
-import { pickEntriesOfCall } from '../memory/pick-entries-of-call';
 import { isReadingCall } from '../place/is-reading-call';
 import type {
-  AllowingRule,
   AskCause,
   ConditionError,
   DecisionDetail,
   DecisionPoint,
+  Effect,
   EffectDeclaration,
-  NamingRule,
   PolicyCall,
   PolicyDecision,
   PolicyInputs,
@@ -26,7 +23,6 @@ import { findConnectionDenial } from './find-connection-denial';
 import { getFixedRules } from './get-fixed-rules';
 import type { DestinationFacts } from './is-rule-destination-match';
 import { isRuleMatch, matchRule } from './is-rule-match';
-import { isToolNamed } from './is-tool-named';
 import { legacyDestinations } from './legacy-destinations';
 import { pickRuleOutcome } from './pick-rule-outcome';
 import { renderDenySentence } from './render-deny-sentence';
@@ -51,7 +47,10 @@ export function makeDecisionPoint(options: DecisionPointOptions): DecisionPoint 
     const declaration =
       declared === null || call.effects === undefined
         ? declared
-        : { ...declared, effects: [...new Set([...declared.effects, ...call.effects])] };
+        : {
+            ...declared,
+            effects: collectCallEffects(declared, options.findDeclaration(call.tool), call.effects),
+          };
 
     if (declaration === null || declaration.effects.length === 0) {
       return buildStageDenial(
@@ -82,6 +81,18 @@ export function makeDecisionPoint(options: DecisionPointOptions): DecisionPoint 
 
 function makeProgress(): StageProgress {
   return { stage: 1 };
+}
+
+// A call's own effects stand in place of the ones the tool's code declares. An effect that only a
+// snapshot declares for the tool stays, because it is the user's.
+function collectCallEffects(
+  declared: EffectDeclaration,
+  inCode: EffectDeclaration | null,
+  own: readonly Effect[],
+): readonly Effect[] {
+  const added = declared.effects.filter((effect) => !(inCode?.effects ?? []).includes(effect));
+
+  return [...new Set([...own, ...added])];
 }
 
 function buildStageDenial(call: PolicyCall, stage: PolicyStage, sentence: string): PolicyDecision {
@@ -121,8 +132,8 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   // keeps that reading for a call that does more than read
   const isReading = isReadingCall(declaration.effects);
 
-  const entries = pickEntriesOfCall([...getFixedRules(), ...input.inputs.rules], call).map(
-    (entry) => (legacy.has(entry.id) && !isReading ? toLegacyEntry(entry) : entry),
+  const entries = [...getFixedRules(), ...input.inputs.rules].map((entry) =>
+    legacy.has(entry.id) && !isReading ? toLegacyEntry(entry) : entry,
   );
 
   const taskDestinations =
@@ -185,12 +196,6 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
 
   if (allowed !== null) {
     return buildDecision(run, 7, { outcome: 'allow', verdict: allowed }, null);
-  }
-
-  progress.stage = 8;
-
-  if (declaration.effects.includes('memory_write') && !isActionHeldMemoryTool(call.tool)) {
-    return buildDecision(run, 8, { outcome: 'gate' }, null);
   }
 
   progress.stage = 9;
@@ -271,22 +276,10 @@ function buildDecision(
     ...(conditionErrors.length === 0 ? {} : { conditionErrors }),
   };
 
-  const naming =
-    verdict.outcome === 'allow' && verdict.verdict !== undefined ? listNamingRules(run) : [];
-
   return {
     decision: detail,
     sentence,
     ...(verdict.outcome === 'ask' ? { effects: run.declaration.effects } : {}),
-    ...(naming.length === 0 ? {} : { namingRules: naming }),
-    ...(run.declaration.effects.includes('memory_write')
-      ? {
-          memoryWrite: {
-            allowing: listAllowingRules(run),
-            ...(isActionHeldMemoryTool(run.call.tool) ? { holdsAsAction: true as const } : {}),
-          },
-        }
-      : {}),
   };
 }
 
@@ -314,33 +307,6 @@ function collectConditionErrors(
           ]
         : [];
     });
-}
-
-// A pattern such as * matches every tool, so only the exact name lets a rule speak for one tool.
-function listNamingRules(run: StageRun): readonly NamingRule[] {
-  return listMatchedAllowEntries(run)
-    .filter((entry) => isToolNamed(entry.rule, run.call.tool))
-    .map((entry) => ({ id: entry.id, revision: entry.revision }));
-}
-
-function listMatchedAllowEntries(run: StageRun): readonly RuleEntry[] {
-  const matched = run.entries.filter(
-    (entry) => entry.rule.outcome === 'allow' && isRuleMatch(entry.rule, run.ruleCall),
-  );
-
-  return matched
-    .map((entry) => entry.id)
-    .toSorted()
-    .flatMap((id) => matched.find((entry) => entry.id === id) ?? []);
-}
-
-// In the order pickRuleOutcome names a rule, so the first is the rule the decision names.
-function listAllowingRules(run: StageRun): readonly AllowingRule[] {
-  return listMatchedAllowEntries(run).map((entry) => ({
-    id: entry.id,
-    revision: entry.revision,
-    checks: entry.rule.checks ?? [],
-  }));
 }
 
 interface AskVerdict {

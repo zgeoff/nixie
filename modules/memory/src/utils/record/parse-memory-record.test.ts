@@ -39,6 +39,7 @@ test('it reads a version record into its typed shape', () => {
     noticeKey: null,
     shortID: null,
     until: null,
+    sources: [],
   });
 });
 
@@ -143,4 +144,35 @@ test('it reads a record of another kind as null', () => {
   const record = buildMockLogRecord({ kind: 'memory.recalled', payload: { items: [] } });
 
   expect(parseMemoryRecord(record)).toBeNull();
+});
+
+test('it reads the sources of a version record', () => {
+  const record = buildMockLogRecord({
+    kind: 'memory.version_added',
+    payload: {
+      itemID: 'item-a',
+      version: 1,
+      change: 'created',
+      state: 'active',
+      sealed: 'c2VhbGVk',
+      evidence: null,
+      intentEvidence: null,
+      origin: 'conversation',
+      source: 'owner',
+      taskID: 'conversation',
+      proposalID: null,
+      checks: null,
+      sources: [
+        { eventID: 4182, kind: 'owner_message', tool: null, task: null },
+        { eventID: 4190, kind: 'tool_result', tool: 'mail.read', task: 'k3x9m2p7qa' },
+      ],
+    },
+  });
+
+  expect(parseMemoryRecord(record)).toMatchObject({
+    sources: [
+      { eventID: 4182, kind: 'owner_message', tool: null, task: null },
+      { eventID: 4190, kind: 'tool_result', tool: 'mail.read', task: 'k3x9m2p7qa' },
+    ],
+  });
 });

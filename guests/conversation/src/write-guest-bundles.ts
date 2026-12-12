@@ -37,7 +37,7 @@ export function parseBundleArgs(argv: readonly string[]): ParsedBundleArgs {
 // The image holds these 2 bundles in place of the workspace, so the build bakes in the CLI's path.
 export async function writeGuestBundles(args: GuestBundleArgs): Promise<void> {
   const result = await Bun.build({
-    entrypoints: [join(import.meta.dir, 'main.ts'), join(import.meta.dir, 'check.ts')],
+    entrypoints: [join(import.meta.dir, 'main.ts')],
     target: 'bun',
     minify: false,
     naming: '[name].[ext]',

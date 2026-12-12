@@ -53,7 +53,7 @@ export function buildDeviceRegionTool(options: DeviceToolOptions): ToolDefinitio
       // rules judge the hosts when the call is made. A layout set after the call was queued is
       // refused when the call runs, by its sequence.
       return found?.status === 'ready' && found.hosts.length > 0
-        ? { destinations: found.hosts, effects: ['read'] }
+        ? { destinations: found.hosts, effects: ['note', 'read'] }
         : { destinations: [] };
     },
     run: async (call, context) => {

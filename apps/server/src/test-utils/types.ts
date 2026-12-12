@@ -51,8 +51,6 @@ interface ModelRoute {
 }
 
 export interface SpawnedNixieOptions {
-  readonly isCheckerScripted?: boolean;
-
   readonly extraConfig?: readonly string[];
 
   // the address of a fake Google, which a test build reaches Google's endpoints at
@@ -69,7 +67,7 @@ export interface SpawnedNixieOptions {
   // the URL of a double of atc-gateway that the coding runner calls in place of the configured one
   readonly atcURL?: string;
 
-  // settings of the config's `memory` section beside the checker timeout, by their config names
+  // settings of the config's `memory` section, by their config names
   readonly memoryConfig?: Readonly<Record<string, number>>;
 
   // lines for the secrets file, such as a connector credential
@@ -119,7 +117,7 @@ export interface SpawnedNixieOptions {
   // leaves the voice section out of the config, which turns calls off
   readonly isVoiceOff?: boolean;
 
-  // runs the conversation, task and checker roles on the Agent SDK harness, for a suite that tests
+  // runs the conversation and task roles on the Agent SDK harness, for a suite that tests
   // that harness; left out, they run on the loop harness, with the loop guest in each step's sandbox
   readonly isAgentSDKHarness?: boolean;
 

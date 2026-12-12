@@ -12,7 +12,7 @@ import { buildMemoryChangeKind } from './build-memory-change-kind';
 async function setupTest() {
   const clock = createFakeClock({ startMs: Date.UTC(2025, 0, 1) });
 
-  return { clock, memory: await startTestMemory({ gate: { clock }, logClock: clock }) };
+  return { clock, memory: await startTestMemory({ clock, logClock: clock }) };
 }
 
 test('it renders an item remembered outside the conversation as an events line, and leaves out the conversation own', async () => {

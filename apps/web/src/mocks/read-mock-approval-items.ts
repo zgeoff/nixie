@@ -3,7 +3,7 @@ import { store } from './store';
 import { toMockApprovalBody, toMockApprovalProposal } from './to-mock-approval-proposal';
 
 // The open rows that have a body, in the digest's order: always-ask rows with the lifting ones
-// first, then routine rows by task, then memory, then deferred. Each list runs oldest first.
+// first, then routine rows by task, then deferred. Each list runs oldest first.
 export function readMockApprovalItems() {
   const open = store.approvalRows.findMany((query) =>
     query.where(
@@ -36,7 +36,7 @@ export function readMockApprovalItems() {
 
 type StoredRow = ReturnType<typeof store.approvalRows.all>[number];
 
-type ApprovalGroup = 'always_ask' | 'routine' | 'memory' | 'deferred';
+type ApprovalGroup = 'always_ask' | 'routine' | 'deferred';
 
 function pickMockApprovalGroup(row: StoredRow): ApprovalGroup {
   if (row.state === 'deferred') {
@@ -47,7 +47,7 @@ function pickMockApprovalGroup(row: StoredRow): ApprovalGroup {
     return 'always_ask';
   }
 
-  return row.kind === 'memory_write' ? 'memory' : 'routine';
+  return 'routine';
 }
 
 export function readMockTaskName(row: StoredRow): string | null {
@@ -72,7 +72,7 @@ interface Entry {
   readonly taskName: string | null;
 }
 
-const groupOrder: readonly ApprovalGroup[] = ['always_ask', 'routine', 'memory', 'deferred'];
+const groupOrder: readonly ApprovalGroup[] = ['always_ask', 'routine', 'deferred'];
 
 function compareEntries(left: Entry, right: Entry): number {
   const byGroup = groupOrder.indexOf(left.group) - groupOrder.indexOf(right.group);

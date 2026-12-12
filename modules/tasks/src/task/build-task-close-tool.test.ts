@@ -258,7 +258,6 @@ test('it leaves a closed task that takes no resume, no restart and no message', 
     kind: 'request',
     body: 'One more thing.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 

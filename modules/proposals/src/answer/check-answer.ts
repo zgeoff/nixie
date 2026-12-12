@@ -136,10 +136,6 @@ function findNotAllowedReason(
     return 'choice';
   }
 
-  if (answer.memory !== undefined && (row.kind !== 'memory_write' || answer.choice !== 'approve')) {
-    return 'memory';
-  }
-
   if (answer.mail !== undefined && (row.kind !== 'action' || answer.choice !== 'approve')) {
     return 'mail';
   }

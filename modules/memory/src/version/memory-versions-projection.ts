@@ -51,6 +51,7 @@ export const memoryVersionsProjection: Projection = {
         checks: parsed.checks === null ? null : JSON.stringify(parsed.checks),
         model: parsed.model,
         until: parsed.until,
+        sources: parsed.sources.length === 0 ? null : JSON.stringify(parsed.sources),
         previous_subject: null,
         sequence: record.sequence,
         snapshot_hash: record.definitions.snapshotHash,

@@ -32,7 +32,7 @@ export interface ProposeInput {
   // only.
   readonly intervalMs?: number | null;
 
-  // the "same thing" key; null for memory, action and a proposal with no proposer
+  // the "same thing" key; null for an action and a proposal with no proposer
   readonly sameThing: string | null;
 }
 

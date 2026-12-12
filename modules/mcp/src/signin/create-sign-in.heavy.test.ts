@@ -22,8 +22,6 @@ test('#connect logs a warning with the server ID and the reason, host and addres
     logger: ctx.logger,
   });
 
-  await standIn.approveServer();
-
   const result = await standIn.mcp.connect('tracker', standInNixieOrigin);
 
   expect(result).toStrictEqual({
@@ -44,8 +42,6 @@ test('#connect logs a warning with the server ID and the reason, host and addres
 test('#connect logs a warning without the query string of a URL in the discovery failure', async () => {
   const ctx = await setupTest();
   const standIn = await startStandInMcp({ logger: ctx.logger });
-
-  await standIn.approveServer();
 
   const failingStore = {
     ...standIn.held.store,

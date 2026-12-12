@@ -26,10 +26,7 @@ async function setupTest() {
 test('it starts the loop image with Bun told to install nothing and read no .env file', async () => {
   const ctx = await setupTest();
 
-  const command = buildGuestCommand(
-    { id: 'imp' },
-    { package: 'loop', entries: { turn: 'main', check: 'main' } },
-  );
+  const command = buildGuestCommand({ id: 'imp' }, { package: 'loop', entries: { turn: 'main' } });
 
   const guest = await startLoopGuest(ctx.sandbox, command);
 

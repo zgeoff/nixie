@@ -3,7 +3,7 @@ import type { ErasureSessionCause } from '@heynixie/log/erasure';
 import { readRecords, runProjectionRebuild, writeRecords } from '@heynixie/log/records';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
-import { buildMockCheckerAnswer, buildMockWriteCaller } from '../../test-utils';
+import { buildMockWriteCaller } from '../../test-utils';
 import { buildMockProvenance } from '../../test-utils/build-mock-provenance';
 import { createMemoryItem } from '../../test-utils/create-memory-item';
 import { startFaultPointHold } from '../../test-utils/start-fault-point-hold';
@@ -19,7 +19,6 @@ async function setupTest() {
 
   const memory = await startTestMemory({
     cleanupSessions,
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ model: 'claude-sonnet-5-5' })) },
   });
 
   const db = memory.writer.db.$extendTables<MemoryTables>();
@@ -118,7 +117,7 @@ test('it takes the item out of recall before any key goes', async () => {
   expect(row.state).toBe('forgetting');
 });
 
-test('it gives every state a forget sets the same rows after a rebuild, the forgotten-evidence block included', async () => {
+test('it gives every state a forget sets the same rows after a rebuild, and writes no evidence row for an event a version cites', async () => {
   const ctx = await setupTest();
 
   const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
@@ -129,7 +128,7 @@ test('it gives every state a forget sets the same rows after a rebuild, the forg
 
   const outcome = await ctx.memory.store.writes.remember({
     text: 'Takes coffee black',
-    quote: 'I take my coffee black',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -148,7 +147,7 @@ test('it gives every state a forget sets the same rows after a rebuild, the forg
 
   expect(live).toStrictEqual({
     item: { state: 'forgotten', forgotten_sequence: expect.any(Number) },
-    evidence: [{ record_sequence: sequence, item_id: outcome.itemID }],
+    evidence: [],
   });
 
   expect(rebuilt).toStrictEqual(live);

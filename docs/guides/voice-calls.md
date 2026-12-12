@@ -71,6 +71,7 @@ voice:
   credential: deployment:speech
   ring_seconds: 45 # an unanswered ring ends as missed after this
   ring_in_quiet_hours: false # true lets a ring through quiet_hours
+  rings_per_hour: 3 # the most rings in an hour, after which nixie sends a message instead
 ```
 
 Expect: when nixie rings, each browser with notices on shows "nixie is calling". Open that notice to

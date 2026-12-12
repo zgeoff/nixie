@@ -8,26 +8,47 @@ import {
 const originSchema = z.enum(['owner', 'conversation', 'task', 'lapse']);
 const sourceSchema = z.enum(['owner', 'owner_data', 'untrusted']);
 
-const provenanceSchema = z.strictObject({
+const provenanceShape = {
   origin: originSchema,
   source: sourceSchema,
   taskID: z.string().nullable(),
   proposalID: z.string().nullable(),
   checks: z.record(z.string(), z.unknown()).nullable(),
   writerModel: z.string().nullable(),
-  checkerModel: z.string().nullable(),
   snapshotHash: z.string(),
   recordedAt: z.iso.datetime(),
+};
+
+const provenanceSchema = z.strictObject(provenanceShape);
+
+// The version before names the model of the checker that a write no longer has.
+const earlierProvenanceSchema = z.strictObject({
+  ...provenanceShape,
+  checkerModel: z.string().nullable(),
 });
 
-const versionShape = {
+// An event that a version cites. A forget of the event leaves the source and marks it forgotten.
+const citedEventSchema = z.strictObject({
+  eventID: z.int().positive(),
+  kind: z.enum(['owner_message', 'assistant_message', 'tool_result', 'task_message']),
+  tool: z.string().nullable(),
+  task: z.string().nullable(),
+  isForgotten: z.boolean(),
+});
+
+const earlierVersionShape = {
   version: z.int().positive(),
   change: z.enum(['created', 'edited', 'retired', 'restored', 'undone']),
   state: z.enum(['active', 'retired']),
   text: z.string().nullable(),
   evidenceQuote: z.string().nullable(),
   until: z.iso.datetime().nullable(),
+};
+
+const versionShape = {
+  ...earlierVersionShape,
   provenance: provenanceSchema,
+  sources: z.array(citedEventSchema),
 };
 
 // A purge removed the text and the quote of a removed version, and wrote a bridge version, whose
@@ -38,7 +59,12 @@ const purgeMarksShape = {
 };
 
 const versionSchema = z.strictObject({ ...versionShape, ...purgeMarksShape });
-const earlierVersionSchema = z.strictObject(versionShape);
+
+const earlierVersionSchema = z.strictObject({
+  ...earlierVersionShape,
+  provenance: earlierProvenanceSchema,
+  ...purgeMarksShape,
+});
 
 const labelFieldsShape = {
   gist: z.string(),
@@ -54,7 +80,6 @@ const labelHistoryShape = {
 };
 
 const labelHistorySchema = z.strictObject({ ...labelHistoryShape, isBridge: z.boolean() });
-const earlierLabelHistorySchema = z.strictObject(labelHistoryShape);
 
 const itemShape = {
   itemID: z.string(),
@@ -74,7 +99,7 @@ const readableItemSchema = z.strictObject({
 const earlierReadableItemSchema = z.strictObject({
   ...itemShape,
   versions: z.array(earlierVersionSchema).min(1),
-  labelHistory: z.array(earlierLabelHistorySchema),
+  labelHistory: z.array(labelHistorySchema),
 });
 
 const forgottenItemSchema = z.strictObject({
@@ -143,7 +168,7 @@ const currentExportSchema = z.strictObject({
   moments: z.array(z.union([readableMomentSchema, destroyedMomentSchema])),
 });
 
-// The file of the version before reads as if no purge had touched it.
+// The file of the version before reads as if its versions cited no event.
 const earlierExportSchema = z
   .strictObject({
     header: z.strictObject({
@@ -159,12 +184,11 @@ const earlierExportSchema = z
       'versions' in item
         ? {
             ...item,
-            versions: item.versions.map((version) => ({
-              ...version,
-              isRemoved: false,
-              isBridge: false,
-            })),
-            labelHistory: item.labelHistory.map((entry) => ({ ...entry, isBridge: false })),
+            versions: item.versions.map((version) => {
+              const { checkerModel: _checkerModel, ...kept } = version.provenance;
+
+              return { ...version, provenance: kept, sources: [] };
+            }),
           }
         : item,
     ),

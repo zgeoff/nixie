@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { runProjectionRebuild, writeRecords } from '@heynixie/log/records';
-import invariant from 'tiny-invariant';
 import { buildMockWriteCaller } from '../../test-utils/build-mock-write-caller';
 import { readMemoryRows } from '../../test-utils/read-memory-rows';
+import { seedMemoryProposal } from '../../test-utils/seed-memory-proposal';
 import { startTestMemory } from '../../test-utils/start-test-memory';
+import { writeOwnerMessageRecord } from '../../test-utils/write-owner-message-record';
 import type { MemoryTables } from '../../types';
 
 async function setupTest() {
@@ -157,7 +158,7 @@ test('it rebuilds a restored item equal to the live rows', async () => {
   expect(rebuilt).toStrictEqual(live);
 });
 
-test('it rebuilds an item and its proposal after an approved subject change equal to the live rows', async () => {
+test('it rebuilds an item after a subject change equal to the live rows, its sources included', async () => {
   const ctx = await setupTest();
 
   const item = await ctx.memory.store.remember({
@@ -165,36 +166,55 @@ test('it rebuilds an item and its proposal after an approved subject change equa
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'You and I call the kettle Captain Steam',
+    spans: [{ start: 0, end: 39, source: 'typed' }],
+  });
+
   const outcome = await ctx.memory.store.writes.remember({
     text: 'The owner and the assistant call the kettle Captain Steam',
+    eventIDs: [message],
     target: item,
     subject: 'shared',
     caller: buildMockWriteCaller(),
   });
 
-  const [pending] = await ctx.memory.store.proposals.listPending();
-
-  invariant(pending);
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: pending.proposalID,
-    actionHash: pending.actionHash,
-    identityID: 'identity-1',
-  });
-
-  const readProposals = () =>
-    ctx.db.selectFrom('memory_proposals').selectAll().orderBy('proposal_id').execute();
-
   const live = await readMemoryRows(ctx.db);
-  const liveProposals = await readProposals();
+  const liveVersions = await ctx.db.selectFrom('memory_versions').selectAll().execute();
 
   await runProjectionRebuild(ctx.memory.log);
 
   const rebuilt = await readMemoryRows(ctx.db);
-  const rebuiltProposals = await readProposals();
+  const rebuiltVersions = await ctx.db.selectFrom('memory_versions').selectAll().execute();
 
-  expect(outcome.status).toBe('proposed');
+  expect(outcome.status).toBe('applied');
   expect(live.items).toMatchObject([{ subject: 'shared', version: 2 }]);
+
+  expect(liveVersions.map((version) => version.sources)).toStrictEqual([
+    null,
+    JSON.stringify([{ eventID: message, kind: 'owner_message', tool: null, task: null }]),
+  ]);
+
   expect(rebuilt).toStrictEqual(live);
-  expect(rebuiltProposals).toStrictEqual(liveProposals);
+  expect(rebuiltVersions).toStrictEqual(liveVersions);
+});
+
+test('it rebuilds the rows of an open proposal that an older release wrote equal to the live rows', async () => {
+  const ctx = await setupTest();
+
+  await seedMemoryProposal(ctx.memory, { text: 'Grows chillies indoors' });
+
+  const readProposals = () =>
+    ctx.db.selectFrom('memory_proposals').selectAll().orderBy('proposal_id').execute();
+
+  const live = await readProposals();
+
+  await runProjectionRebuild(ctx.memory.log);
+
+  expect(live).toHaveLength(1);
+
+  const awaited = await readProposals();
+
+  expect(awaited).toStrictEqual(live);
 });

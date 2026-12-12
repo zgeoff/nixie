@@ -48,11 +48,6 @@ test('it serves the memory store the test sets', async () => {
     forgetRetired: () => Promise.reject(new Error('no change runs here')),
     finishForgets: () => Promise.reject(new Error('no change runs here')),
     readItemIDMap: () => Promise.resolve(new Map()),
-    proposals: {
-      approve: () => Promise.reject(new Error('no answer runs here')),
-      reject: () => Promise.reject(new Error('no answer runs here')),
-      lapseProposal: () => Promise.reject(new Error('no lapse runs here')),
-    },
     moments: {
       keep: () => Promise.reject(new Error('no change runs here')),
       edit: () => Promise.reject(new Error('no change runs here')),
@@ -69,7 +64,6 @@ test('it serves the memory store the test sets', async () => {
       readMatchingItems: () => Promise.resolve({ items: [], searchMode: 'keyword' }),
       readPinnedCore: () => Promise.resolve({ items: [], tokens: 0, budget: 750 }),
       readItem: () => Promise.resolve(null),
-      readProposals: () => Promise.resolve([]),
       readForgetPreview: () => Promise.reject(new Error('no preview runs here')),
       readRetiredForgetPreview: () => Promise.reject(new Error('no preview runs here')),
       readForgetStatus: () => Promise.reject(new Error('no status read runs here')),

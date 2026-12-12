@@ -1,11 +1,11 @@
 import type { Kysely } from 'kysely';
-import { toReviewReason } from '../gate/to-review-reason';
 import { findImageSource } from '../image/find-image-source';
 import { isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';
 import { readItemKeys } from '../item-key/read-item-keys';
 import { buildDerivedLabels } from '../label/build-derived-labels';
 import { itemLabelsCodec } from '../label/item-labels-codec';
 import type { LabelEntries } from '../label/make-label-entries';
+import { showSources } from '../source/show-sources';
 import type {
   LabelRevision,
   MemoryItemRow,
@@ -15,6 +15,7 @@ import type {
   ProposalOperationKind,
   RecalledItem,
   RecalledVersion,
+  ShownMemorySource,
   StoreParts,
 } from '../types';
 import { getRowSubject } from '../utils/get-row-subject';
@@ -48,7 +49,7 @@ export async function readDeliverableItems(
   }
 
   const db = query.db ?? parts.context.log.writer.db;
-  const now = parts.context.gate.clock.now();
+  const now = parts.context.clock.now();
 
   const storedStates: readonly MemoryState[] = query.states.includes('retired')
     ? [...query.states, 'active']
@@ -115,12 +116,22 @@ async function readItem(
   const values = await readVersionValues(parts.context.log, db, versions);
   const marks = await readBridgeMarks(db, [item.row.item_id]);
 
+  const shown = await showSources(
+    db,
+    versions.map((version) => version.sources),
+  );
+
   try {
     const readable = versions.flatMap((version, index) => {
       const value = values[index];
 
       return value?.status === 'readable'
-        ? [readVersion(version, value, isBridgeVersion(marks, version.item_id, version.version))]
+        ? [
+            readVersion(version, value, {
+              isBridge: isBridgeVersion(marks, version.item_id, version.version),
+              sources: shown[index] ?? [],
+            }),
+          ]
         : [];
     });
 
@@ -158,10 +169,15 @@ interface ApprovableVersionRow extends MemoryVersionRow {
   readonly review_reason: string | null;
 }
 
+interface ShownExtras {
+  readonly isBridge: boolean;
+  readonly sources: readonly ShownMemorySource[];
+}
+
 function readVersion(
   row: ApprovableVersionRow,
   value: Extract<VersionValue, { status: 'readable' }>,
-  isBridge: boolean,
+  extras: ShownExtras,
 ): RecalledVersion {
   const text = value.text;
 
@@ -177,14 +193,15 @@ function readVersion(
     image: row.checks === null ? null : findImageSource(parseChecks(row.checks)),
     model: row.model,
     approval: buildVersionApproval(toApprovedProposal(row)),
-    isBridge,
+    sources: extras.sources,
+    isBridge: extras.isBridge,
   };
 }
 
 function toApprovedProposal(row: ApprovableVersionRow): ApprovedProposal | null {
   return row.proposal_operation === null || row.review_reason === null
     ? null
-    : { operation: row.proposal_operation, reason: toReviewReason(row.review_reason) };
+    : { operation: row.proposal_operation, reason: row.review_reason };
 }
 
 async function readLabelHistory(

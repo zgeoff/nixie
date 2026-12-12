@@ -23,8 +23,8 @@ import { writePromptApprovalState } from './write-prompt-approval-state';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
-// The handler of the prompt family. A prompt override always asks, so approving it takes a passkey.
-// Its hash covers the override and, through readHashes, the base it replaces, so an approval after
+// The handler of the prompt family, for an override that was proposed before the rules allowed one
+// to apply. Its hash covers the override and, through readHashes, the base it replaces, so an approval after
 // the override in force moved is refused.
 export function makePromptProposalHandler(context: PromptAnswerContext): ProposalKindHandler {
   return {
@@ -134,8 +134,11 @@ interface Approval {
   readonly state: PromptProposalState;
   readonly entry: Readonly<Record<string, string>>;
   readonly files: readonly PromptPartFile[];
-  readonly identityID: string;
+  readonly identityID?: string;
   readonly channel?: 'host' | 'browser';
+
+  // absent for an override that the owner approved
+  readonly approver?: 'owner' | 'rule';
 }
 
 // Writes the approval of an override: the row in force, the one it supersedes and the record.
@@ -196,9 +199,9 @@ export async function writePromptApproval(
         approvalID,
         proposalHash,
         isEdited: proposalHash !== proposal.proposalHash,
-        approver: 'owner',
+        approver: approval.approver ?? 'owner',
         channel: approval.channel ?? 'host',
-        identityID: approval.identityID,
+        ...(approval.identityID === undefined ? {} : { identityID: approval.identityID }),
       }),
     },
   ]);

@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import { readRecords, writeRecords } from '@heynixie/log/records';
-import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import {
+  buildMockToolCall,
+  buildMockToolContext,
+  testToolTextValues,
+} from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { createConversationTask } from '../../conversation/create-conversation-task';
 import { readRunRows } from '../../run/read-run-rows';
@@ -177,56 +182,27 @@ test('it tells the sender of a question to an asleep task that a reply arrives a
   });
 });
 
-test("it refuses on-behalf-of IDs that are not the owner's messages, naming them", async () => {
+test('it takes no argument that names the messages that asked', async () => {
   const ctx = await setupTest();
 
-  await createSystemTask(ctx.context, 'planner');
-  await createConversationTask(ctx.context);
-
-  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
-
-  invariant(claim);
-
   const tool = buildTaskMessageTool(ctx.context, {
-    directory: [
-      {
-        taskID: 'planner',
-        name: 'Planner',
-        brief: 'Plans the week.',
-        wakeable: true,
-        speaker: 'plain_task',
-      },
-      {
-        taskID: 'conversation',
-        name: 'Conversation',
-        brief: 'Talks.',
-        wakeable: true,
-        speaker: 'conversation',
-      },
-    ],
+    directory: [],
     unlisted: [],
     hopLimit: 20,
     ownerName: 'Robin',
     agentName: null,
   });
 
-  const outcome = await tool.run(
-    buildMockToolCall({
-      tool: 'task.message',
-      input: {
-        to: 'conversation',
-        kind: 'request',
-        body: 'Book the table.',
-        onBehalfOf: ['#1'],
-      },
-    }),
-    buildMockToolContext({ run: { thread: 'planner', stepRunID: buildStepRunID(claim) } }),
-  );
+  const registry = buildToolRegistry([tool], testToolTextValues);
 
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message: "onBehalfOf takes only the event IDs of Robin's own messages, and #1 is not",
+  const parsed = registry.findTool('task.message')?.parseInput({
+    to: 'conversation',
+    kind: 'request',
+    body: 'Book the table.',
+    onBehalfOf: ['#1'],
   });
+
+  expect(parsed?.isValid).toBe(false);
 });
 
 test('it refuses a message to a task the caller cannot message, pointing at task.list', async () => {

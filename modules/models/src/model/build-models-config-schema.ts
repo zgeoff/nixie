@@ -10,7 +10,6 @@ import type {
   ProfileFields,
   SelectableModel,
 } from '../types';
-import { bindHarness } from './bind-harness';
 import { checkHarnessFit } from './check-harness-fit';
 
 type HarnessCapabilities = Readonly<Record<HarnessID, ReadonlySet<HarnessCapability>>>;
@@ -38,7 +37,6 @@ const rolesSchema = z.strictObject({
   conversation: profileIDSchema.optional(),
   task: profileIDSchema.optional(),
   worker: workerKeySchema,
-  checker: profileIDSchema.optional(),
   call: profileIDSchema.optional(),
 });
 
@@ -106,6 +104,9 @@ const limitsSchema = z.strictObject({
   // how many requests in a row of one conversation turn may end with no answer before the turn
   // waits for the owner
   unansweredRequests: z.int().positive().default(3),
+
+  // how many model requests one turn of a task may make, so a model that loops on tool calls stops
+  modelCallsPerTurn: z.int().positive().default(100),
 });
 
 export interface ModelsConfigSchemaOptions {
@@ -173,24 +174,6 @@ export function buildModelsConfigSchema(
             ids,
           });
         }
-      }
-
-      // A check removes no block of the CLI, so a profile outside Claude cannot run it.
-      const checkerProfileID = config.roles.checker ?? config.roles.conversation;
-
-      const checkerProfile =
-        checkerProfileID === undefined ? undefined : config.profiles[checkerProfileID];
-
-      if (
-        checkerProfileID !== undefined &&
-        checkerProfile !== undefined &&
-        bindHarness({ id: checkerProfileID, ...checkerProfile }).rewritesRequests
-      ) {
-        issues.addIssue({
-          code: 'custom',
-          path: ['roles', 'checker'],
-          message: `the checker role runs on the profile ${checkerProfileID}, which is outside Claude, and a check removes no CLI block`,
-        });
       }
 
       // A role left unset runs on the conversation's profile, so that profile must fit it too.

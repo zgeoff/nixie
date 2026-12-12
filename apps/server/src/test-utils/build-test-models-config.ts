@@ -7,8 +7,8 @@ export interface TestModelsConfigOptions {
   readonly contextTokens?: number;
 
   // puts the conversation on the Agent SDK harness, for a suite of the conversation guest; left
-  // out, the conversation, task and checker roles run on the loop harness, and the call role on
-  // the Agent SDK
+  // out, the conversation and task roles run on the loop harness, and the call role on the Agent
+  // SDK
   readonly harness?: 'agent-sdk';
 }
 

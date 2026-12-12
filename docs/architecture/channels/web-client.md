@@ -89,6 +89,13 @@ the browser missed the acknowledgement. The outbox backs off on unanswered sends
 sends for the user to resolve. When the browser identifies forgotten outbox entries in the view,
 remove them from storage and from the screen.
 
+The composer marks each span of a message as `typed`, `pasted` or `dropped` from the browser's input
+type, and sends the spans with the text. Every input that is not a paste or a drop counts as typed,
+undo, prediction and keyboard dictation included. When the spans do not cover the text from start to
+end, or an edit has no input event, the server and the client mark the whole message as typed. The
+assistant reads each pasted or dropped span inside a block that marks it as untrusted, and reads
+typed spans as plain text.
+
 ## Push subscriptions and notices
 
 Prompt for permission when the user taps. On the Notices page, show that notices are on after nixie

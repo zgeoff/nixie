@@ -1,7 +1,7 @@
 import type { CheckedTables } from '@heynixie/db/migration';
 
 // The families that core modules own
-export type CoreProposalFamily = 'action' | 'memory' | 'skill' | 'rule_change' | 'prompt';
+export type CoreProposalFamily = 'action' | 'skill' | 'rule_change' | 'prompt';
 
 // A core family, or the family of a feature that adds its own kind of proposal
 export type ProposalFamily = string;

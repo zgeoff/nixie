@@ -25,7 +25,6 @@ test("it renders a task's message in the task-message envelope and never in an o
       to: 'conversation',
       kind: 'question',
       replyTo: null,
-      onBehalfOf: ['48212'],
       hop: 2,
       hopLimit: 20,
       wake: true,
@@ -62,7 +61,7 @@ test("it renders a task's message in the task-message envelope and never in an o
 
   expect(message).toBe(
     [
-      `<task-message id="k3vq8m2xpa" from="task: Sweeper" kind="question" sent="Tue 13 Oct, 14:05, Sydney" on-behalf-of="48212" fence="${fence}">`,
+      `<task-message id="k3vq8m2xpa" from="task: Sweeper" kind="question" sent="Tue 13 Oct, 14:05, Sydney" fence="${fence}">`,
       'Should I keep the note about the bike?',
       `</task-message fence="${fence}">`,
     ].join('\n'),
@@ -447,7 +446,6 @@ test('it renders a brief record in the inbox with its text', async () => {
         to: 't4m2',
         kind: 'request',
         replyTo: null,
-        onBehalfOf: [],
         hop: 0,
         hopLimit: 20,
         wake: true,

@@ -15,13 +15,7 @@ import {
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
-import {
-  defaultGateLimits,
-  defaultOwnerPronouns,
-  startMemoryStore,
-  withdrawTaskProposalsInTransaction,
-} from '@heynixie/memory';
-import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
+import { startMemoryStore } from '@heynixie/memory';
 import { buildActionProposalInput, writeActionProposal } from '@heynixie/policy/action';
 import type { Effect } from '@heynixie/policy/rules';
 import { promptsOverrideProposedCodec } from '@heynixie/prompts';
@@ -84,21 +78,8 @@ async function setupTest() {
   const memory = await startMemoryStore({
     log: api.context.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: api.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: api.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => memory.stop());
@@ -198,27 +179,7 @@ async function setupTest() {
     memory,
     url: api.url,
     client,
-    withdrawMemoryOf: (taskID: string) =>
-      withWriteTransaction(api.context.log.writer, (tx) =>
-        withdrawTaskProposalsInTransaction(
-          buildProposalCoreDeps(api.context, {
-            readMemory: () => memory,
-            runInForceSeed: () => Promise.resolve(),
-          }),
-          tx,
-          taskID,
-        ),
-      ),
     seed: {
-      sharedMemoryProposal: async () => {
-        for (const taskID of ['task-a', 'task-b']) {
-          await memory.writes.remember({
-            text: 'Swims at the lido on Fridays',
-            caller: buildMockWriteCaller({ origin: 'task', thread: taskID, taskID }),
-          });
-        }
-      },
-
       // an ask for a mail.send that the owner approved, so its action is queued
       approvedMailSend: async () => {
         await createConversationTask(api.context);
@@ -261,56 +222,6 @@ test('#approvals.listItems lists a pending rule change with the choices it takes
 
   expect(listed.items.map((item) => [item.group, item.choices])).toStrictEqual([
     ['routine', ['approve', 'defer', 'decline']],
-  ]);
-});
-
-test('#approvals.listItems names no task on a shared memory card whose first proposer took its stake back', async () => {
-  const ctx = await setupTest();
-
-  await ctx.seed.sharedMemoryProposal();
-  await ctx.withdrawMemoryOf('task-a');
-
-  const listed = await ctx.client.approvals.listItems();
-
-  const tasks = listed.items.flatMap((entry) =>
-    'memory' in entry.body && entry.body.memory !== null ? [entry.task] : [],
-  );
-
-  expect(tasks).toStrictEqual([null]);
-});
-
-test('#approvals.listItems shows the labels and the labels reason of a label-only memory proposal', async () => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.remember({
-    text: 'The piano is tuned each March',
-    labels: { gist: 'piano tuned each March', topic: 'home', triggers: [] },
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  await ctx.memory.writes.editLabels({
-    target: item,
-    labels: { gist: 'piano tuning', topic: 'home/music', triggers: ['tuner'] },
-    caller: buildMockWriteCaller(),
-  });
-
-  const listed = await ctx.client.approvals.listItems();
-
-  const memory = listed.items.flatMap((entry) =>
-    'memory' in entry.body && entry.body.memory !== null ? [entry.body.memory] : [],
-  );
-
-  expect(memory).toMatchObject([
-    {
-      itemID: item.itemID,
-      reason: 'labels',
-      labels: {
-        gist: 'piano tuning',
-        topic: 'home/music',
-        triggers: ['tuner'],
-        isLabelOnly: true,
-      },
-    },
   ]);
 });
 
@@ -630,84 +541,6 @@ test('#runSeed withdraws a rule change a defer kept open past its first lapse ti
   expect(row?.state).toBe('withdrawn');
 });
 
-test('#approvals.answerProposal applies no memory write when the session is revoked between the checks and the write', async () => {
-  const ctx = await setupTest();
-  const phone = await createDeviceSession(ctx.api.context, 'phone');
-
-  await ctx.memory.writes.remember({
-    text: 'Keeps a rowing boat at the lake',
-    caller: buildMockWriteCaller(),
-  });
-
-  const listed = await ctx.client.approvals.listItems();
-
-  const item = listed.items.find((entry) => entry.group === 'memory');
-
-  ctx.api.setMemory({
-    ...ctx.memory,
-    proposals: {
-      ...ctx.memory.proposals,
-      approve: async (input) => {
-        await ctx.client.sessions.revoke({
-          clientActionID: crypto.randomUUID(),
-          sessionID: phone.sessionID,
-        });
-
-        return ctx.memory.proposals.approve(input);
-      },
-    },
-  });
-
-  const answer = buildTestClient(ctx.url, phone.token).approvals.answerProposal({
-    proposalID: item?.proposal.proposalID ?? 'missing',
-    actionHash: item?.proposal.actionHash ?? 'missing',
-    choice: 'approve',
-    clientActionID: crypto.randomUUID(),
-  });
-
-  expect(answer).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-
-  const pending = await ctx.memory.proposals.listPending();
-
-  expect(pending).toHaveLength(1);
-});
-
-test('#approvals.answerProposal puts the note of a declined memory proposal in the inbox of its task', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.api.context);
-
-  await ctx.memory.writes.remember({
-    text: 'Keeps a rowing boat at the lake',
-    caller: buildMockWriteCaller({ thread: 'conversation' }),
-  });
-
-  const listed = await ctx.client.approvals.listItems();
-
-  const item = listed.items.find((entry) => entry.group === 'memory');
-
-  await ctx.client.approvals.answerProposal({
-    proposalID: item?.proposal.proposalID ?? 'missing',
-    actionHash: item?.proposal.actionHash ?? 'missing',
-    choice: 'decline',
-    note: 'Not something to remember.',
-    clientActionID: crypto.randomUUID(),
-  });
-
-  const read = await readRecords(ctx.api.context.log, {
-    afterSequence: 0,
-    kinds: ['proposals.settled'],
-    limit: 10,
-  });
-
-  expect(
-    read.map((entry) => [
-      entry.record.thread,
-      entry.record.erasable.status === 'readable' ? entry.record.erasable.fields : null,
-    ]),
-  ).toStrictEqual([['conversation', { reason: 'Not something to remember.' }]]);
-});
-
 test('#approvals.listItems lists the open rows in the digest order, and leaves out closed, lapsed and erased rows', async () => {
   const ctx = await setupTest();
   const before = await ctx.client.approvals.listItems();
@@ -752,11 +585,6 @@ test('#approvals.listItems lists the open rows in the digest order, and leaves o
 
   await removeRecordKey(log, erasedKey.key_id ?? 'missing');
 
-  await ctx.memory.writes.remember({
-    text: 'Keeps a rowing boat at the lake',
-    caller: buildMockWriteCaller(),
-  });
-
   const open = await ctx.client.approvals.listItems();
 
   const findHash = (shortID: string) =>
@@ -783,7 +611,6 @@ test('#approvals.listItems lists the open rows in the digest order, and leaves o
     ['always_ask', alwaysAsk.shortID],
     ['routine', ruleChange],
     ['routine', routine.shortID],
-    ['memory', expect.any(String)],
     ['deferred', deferred.shortID],
   ]);
 });

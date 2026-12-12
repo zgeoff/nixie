@@ -21,7 +21,6 @@ import {
 import type { ScriptedModel } from '@heynixie/testing';
 import { createBuiltWeb, createFrontProxy, readWebBuild } from '@heynixie/web/test-utils';
 import { approveHeldMandate } from './approve-held-mandate';
-import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
 import { buildAccountHandlers } from './build-account-handlers';
 import { buildFrontHeadScript } from './build-front-head-script';
@@ -374,7 +373,6 @@ export async function runVerifyHarness(): Promise<void> {
     },
     approveHeldMandate: () =>
       approveHeldMandate((operation, args) => server.request(operation, args)),
-    approveHeldMcp: () => approveHeldMcp((operation, args) => server.request(operation, args)),
     runCallStep: (call) =>
       runCallStep(
         {

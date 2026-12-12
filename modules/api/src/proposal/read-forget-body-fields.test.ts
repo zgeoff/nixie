@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { createQuotedProposal, startTestMemory } from '@heynixie/memory/test-utils';
+import { seedQuotedProposal, startTestMemory } from '@heynixie/memory/test-utils';
 import invariant from 'tiny-invariant';
 import { readForgetBodyFields } from './read-forget-body-fields';
 
 async function setupTest() {
   const memory = await startTestMemory();
 
-  const quoted = await createQuotedProposal(memory, {
+  const quoted = await seedQuotedProposal(memory, {
     message: 'I keep bees on the allotment.',
     text: 'The owner keeps bees.',
     quote: 'I keep bees',
@@ -62,7 +62,7 @@ test('it answers none for a tool that has no extra fields', async () => {
 test('it cuts a long text and ends it with an ellipsis', async () => {
   const ctx = await setupTest();
 
-  const long = await createQuotedProposal(ctx.memory, {
+  const long = await seedQuotedProposal(ctx.memory, {
     message: `I keep bees ${'on the allotment '.repeat(200)}`,
     text: 'The owner keeps bees.',
     quote: 'I keep bees',

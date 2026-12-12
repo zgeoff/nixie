@@ -2220,6 +2220,27 @@
           "message"
         ]
       },
+      "NotInForce": {
+        "title": "NOT_IN_FORCE",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "NOT_IN_FORCE"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {}
+        },
+        "required": [
+          "defined",
+          "code",
+          "message"
+        ]
+      },
       "Replaced": {
         "title": "REPLACED",
         "type": "object",
@@ -2311,7 +2332,7 @@
           "data"
         ]
       },
-      "NotInForce": {
+      "NotInForce2": {
         "title": "NOT_IN_FORCE",
         "type": "object",
         "properties": {
@@ -3976,6 +3997,9 @@
                           "skillNotice": {
                             "type": "object",
                             "properties": {
+                              "approvalID": {
+                                "type": "string"
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -3990,6 +4014,7 @@
                               }
                             },
                             "required": [
+                              "approvalID",
                               "name",
                               "skillHash",
                               "isNew",
@@ -4807,6 +4832,9 @@
                             "skillNotice": {
                               "type": "object",
                               "properties": {
+                                "approvalID": {
+                                  "type": "string"
+                                },
                                 "name": {
                                   "type": "string"
                                 },
@@ -4821,6 +4849,7 @@
                                 }
                               },
                               "required": [
+                                "approvalID",
                                 "name",
                                 "skillHash",
                                 "isNew",
@@ -5175,12 +5204,19 @@
                           "maximum": 9007199254740991
                         },
                         "source": {
-                          "type": "string",
-                          "enum": [
-                            "typed",
-                            "pasted",
-                            "dropped",
-                            "unknown"
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "typed",
+                                "pasted",
+                                "dropped"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "const": "unknown"
+                            }
                           ]
                         },
                         "start": {
@@ -5262,12 +5298,19 @@
                           "maximum": 9007199254740991
                         },
                         "source": {
-                          "type": "string",
-                          "enum": [
-                            "typed",
-                            "pasted",
-                            "dropped",
-                            "unknown"
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "typed",
+                                "pasted",
+                                "dropped"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "const": "unknown"
+                            }
                           ]
                         },
                         "start": {
@@ -9030,12 +9073,6 @@
                               "undone"
                             ]
                           },
-                          "checkerModel": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
                           "checks": {
                             "anyOf": [
                               {
@@ -9183,6 +9220,58 @@
                               "untrusted"
                             ]
                           },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "eventID": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "isForgotten": {
+                                  "type": "boolean"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "owner_message",
+                                    "assistant_message",
+                                    "tool_result",
+                                    "task_message"
+                                  ]
+                                },
+                                "task": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "text": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "tool": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "eventID",
+                                "isForgotten",
+                                "kind",
+                                "task",
+                                "text",
+                                "tool"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "state": {
                             "type": "string",
                             "enum": [
@@ -9221,7 +9310,6 @@
                         },
                         "required": [
                           "change",
-                          "checkerModel",
                           "checks",
                           "evidence",
                           "evidenceQuote",
@@ -9232,6 +9320,7 @@
                           "proposalID",
                           "recordedAt",
                           "source",
+                          "sources",
                           "state",
                           "status",
                           "taskID",
@@ -10375,12 +10464,6 @@
                               "undone"
                             ]
                           },
-                          "checkerModel": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
                           "checks": {
                             "anyOf": [
                               {
@@ -10528,6 +10611,58 @@
                               "untrusted"
                             ]
                           },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "eventID": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "isForgotten": {
+                                  "type": "boolean"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "owner_message",
+                                    "assistant_message",
+                                    "tool_result",
+                                    "task_message"
+                                  ]
+                                },
+                                "task": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "text": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "tool": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "eventID",
+                                "isForgotten",
+                                "kind",
+                                "task",
+                                "text",
+                                "tool"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "state": {
                             "type": "string",
                             "enum": [
@@ -10566,7 +10701,6 @@
                         },
                         "required": [
                           "change",
-                          "checkerModel",
                           "checks",
                           "evidence",
                           "evidenceQuote",
@@ -10577,6 +10711,7 @@
                           "proposalID",
                           "recordedAt",
                           "source",
+                          "sources",
                           "state",
                           "status",
                           "taskID",
@@ -24909,6 +25044,221 @@
         }
       }
     },
+    "/definitions/readSkillChange": {
+      "post": {
+        "operationId": "definitions.readSkillChange",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approvalID": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "approvalID"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "isInForce": {
+                      "type": "boolean"
+                    },
+                    "isInRepo": {
+                      "type": "boolean"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "after": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "before",
+                          "after"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "isInForce",
+                    "isInRepo",
+                    "files"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device session is missing, lapsed or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Unauthorized"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No skill nixie wrote has this approval ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/definitions/undoSkill": {
+      "post": {
+        "operationId": "definitions.undoSkill",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approvalID": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "approvalID"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "approvalID": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "approvalID"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device session is missing, lapsed or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Unauthorized"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No skill nixie wrote has this approval ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The skill nixie wrote is no longer in force",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotInForce"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/definitions/undo": {
       "post": {
         "operationId": "definitions.undo",
@@ -25016,7 +25366,7 @@
                       "$ref": "#/components/schemas/RepoMoved"
                     },
                     {
-                      "$ref": "#/components/schemas/NotInForce"
+                      "$ref": "#/components/schemas/NotInForce2"
                     },
                     {
                       "$ref": "#/components/schemas/OneShotOverRepo"
@@ -27385,7 +27735,6 @@
                             "enum": [
                               "always_ask",
                               "routine",
-                              "memory",
                               "deferred"
                             ]
                           },
@@ -27696,326 +28045,6 @@
                                 },
                                 "required": [
                                   "subject"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "memory": {
-                                "type": "object",
-                                "properties": {
-                                  "actionHash": {
-                                    "type": "string"
-                                  },
-                                  "createdAt": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "x-native-type": "date"
-                                  },
-                                  "evidence": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "end": {
-                                            "type": "integer",
-                                            "minimum": 0,
-                                            "maximum": 9007199254740991
-                                          },
-                                          "message": {
-                                            "anyOf": [
-                                              {
-                                                "type": "object",
-                                                "properties": {
-                                                  "status": {
-                                                    "type": "string",
-                                                    "enum": [
-                                                      "readable",
-                                                      "shredded",
-                                                      "unreadable",
-                                                      "missing"
-                                                    ]
-                                                  },
-                                                  "text": {
-                                                    "type": "string"
-                                                  }
-                                                },
-                                                "required": [
-                                                  "status"
-                                                ],
-                                                "additionalProperties": false
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          "sequence": {
-                                            "type": "integer",
-                                            "minimum": 0,
-                                            "maximum": 9007199254740991
-                                          },
-                                          "start": {
-                                            "type": "integer",
-                                            "minimum": 0,
-                                            "maximum": 9007199254740991
-                                          }
-                                        },
-                                        "required": [
-                                          "end",
-                                          "message",
-                                          "sequence",
-                                          "start"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "image": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "position": {
-                                            "type": "integer",
-                                            "minimum": 0,
-                                            "maximum": 9007199254740991
-                                          },
-                                          "sequence": {
-                                            "type": "integer",
-                                            "exclusiveMinimum": 0,
-                                            "maximum": 9007199254740991
-                                          },
-                                          "thread": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "position",
-                                          "sequence",
-                                          "thread"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "isPinned": {
-                                    "type": "boolean"
-                                  },
-                                  "itemID": {
-                                    "type": "string"
-                                  },
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "fact",
-                                      "self"
-                                    ]
-                                  },
-                                  "labels": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "gist": {
-                                            "type": "string"
-                                          },
-                                          "isLabelOnly": {
-                                            "type": "boolean"
-                                          },
-                                          "topic": {
-                                            "type": "string"
-                                          },
-                                          "triggers": {
-                                            "type": "array",
-                                            "items": {
-                                              "type": "string"
-                                            }
-                                          }
-                                        },
-                                        "required": [
-                                          "gist",
-                                          "isLabelOnly",
-                                          "topic",
-                                          "triggers"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "lapseAt": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "x-native-type": "date"
-                                  },
-                                  "newSubject": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "enum": [
-                                          "owner",
-                                          "self",
-                                          "shared"
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "operation": {
-                                    "type": "string",
-                                    "enum": [
-                                      "remember",
-                                      "retire",
-                                      "pin"
-                                    ]
-                                  },
-                                  "origin": {
-                                    "type": "string",
-                                    "enum": [
-                                      "owner",
-                                      "conversation",
-                                      "task"
-                                    ]
-                                  },
-                                  "proposalID": {
-                                    "type": "string"
-                                  },
-                                  "quote": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "reason": {
-                                    "type": "string",
-                                    "enum": [
-                                      "no_quote",
-                                      "quote_not_typed",
-                                      "quote_in_quoted_block",
-                                      "invisible_character",
-                                      "token_missing",
-                                      "checker_not_asserted",
-                                      "checker_unsure",
-                                      "checker_unreachable",
-                                      "forgotten_evidence",
-                                      "ambiguous_target",
-                                      "pinned",
-                                      "other",
-                                      "self_note",
-                                      "from_photo",
-                                      "subject_change",
-                                      "labels",
-                                      "ask_rule"
-                                    ]
-                                  },
-                                  "source": {
-                                    "type": "string",
-                                    "enum": [
-                                      "owner",
-                                      "owner_data",
-                                      "untrusted"
-                                    ]
-                                  },
-                                  "sources": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "origin": {
-                                          "type": "string",
-                                          "enum": [
-                                            "owner",
-                                            "conversation",
-                                            "task"
-                                          ]
-                                        },
-                                        "proposedAt": {
-                                          "type": "string",
-                                          "format": "date-time",
-                                          "x-native-type": "date"
-                                        },
-                                        "thread": {
-                                          "type": [
-                                            "string",
-                                            "null"
-                                          ]
-                                        }
-                                      },
-                                      "required": [
-                                        "origin",
-                                        "proposedAt",
-                                        "thread"
-                                      ],
-                                      "additionalProperties": false
-                                    }
-                                  },
-                                  "subject": {
-                                    "type": "string",
-                                    "enum": [
-                                      "owner",
-                                      "self",
-                                      "shared"
-                                    ]
-                                  },
-                                  "targetVersion": {
-                                    "anyOf": [
-                                      {
-                                        "type": "integer",
-                                        "exclusiveMinimum": 0,
-                                        "maximum": 9007199254740991
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "text": {
-                                    "type": "string"
-                                  },
-                                  "until": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "date-time",
-                                        "x-native-type": "date"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "actionHash",
-                                  "createdAt",
-                                  "evidence",
-                                  "image",
-                                  "isPinned",
-                                  "itemID",
-                                  "kind",
-                                  "labels",
-                                  "lapseAt",
-                                  "newSubject",
-                                  "operation",
-                                  "origin",
-                                  "proposalID",
-                                  "quote",
-                                  "reason",
-                                  "source",
-                                  "sources",
-                                  "subject",
-                                  "targetVersion",
-                                  "text",
-                                  "until"
                                 ],
                                 "additionalProperties": false
                               },
@@ -28851,326 +28880,6 @@
                                     ],
                                     "additionalProperties": false
                                   },
-                                  "memory": {
-                                    "type": "object",
-                                    "properties": {
-                                      "actionHash": {
-                                        "type": "string"
-                                      },
-                                      "createdAt": {
-                                        "type": "string",
-                                        "format": "date-time",
-                                        "x-native-type": "date"
-                                      },
-                                      "evidence": {
-                                        "anyOf": [
-                                          {
-                                            "type": "object",
-                                            "properties": {
-                                              "end": {
-                                                "type": "integer",
-                                                "minimum": 0,
-                                                "maximum": 9007199254740991
-                                              },
-                                              "message": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "readable",
-                                                          "shredded",
-                                                          "unreadable",
-                                                          "missing"
-                                                        ]
-                                                      },
-                                                      "text": {
-                                                        "type": "string"
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status"
-                                                    ],
-                                                    "additionalProperties": false
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "sequence": {
-                                                "type": "integer",
-                                                "minimum": 0,
-                                                "maximum": 9007199254740991
-                                              },
-                                              "start": {
-                                                "type": "integer",
-                                                "minimum": 0,
-                                                "maximum": 9007199254740991
-                                              }
-                                            },
-                                            "required": [
-                                              "end",
-                                              "message",
-                                              "sequence",
-                                              "start"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "image": {
-                                        "anyOf": [
-                                          {
-                                            "type": "object",
-                                            "properties": {
-                                              "position": {
-                                                "type": "integer",
-                                                "minimum": 0,
-                                                "maximum": 9007199254740991
-                                              },
-                                              "sequence": {
-                                                "type": "integer",
-                                                "exclusiveMinimum": 0,
-                                                "maximum": 9007199254740991
-                                              },
-                                              "thread": {
-                                                "type": "string"
-                                              }
-                                            },
-                                            "required": [
-                                              "position",
-                                              "sequence",
-                                              "thread"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "isPinned": {
-                                        "type": "boolean"
-                                      },
-                                      "itemID": {
-                                        "type": "string"
-                                      },
-                                      "kind": {
-                                        "type": "string",
-                                        "enum": [
-                                          "fact",
-                                          "self"
-                                        ]
-                                      },
-                                      "labels": {
-                                        "anyOf": [
-                                          {
-                                            "type": "object",
-                                            "properties": {
-                                              "gist": {
-                                                "type": "string"
-                                              },
-                                              "isLabelOnly": {
-                                                "type": "boolean"
-                                              },
-                                              "topic": {
-                                                "type": "string"
-                                              },
-                                              "triggers": {
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "string"
-                                                }
-                                              }
-                                            },
-                                            "required": [
-                                              "gist",
-                                              "isLabelOnly",
-                                              "topic",
-                                              "triggers"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "lapseAt": {
-                                        "type": "string",
-                                        "format": "date-time",
-                                        "x-native-type": "date"
-                                      },
-                                      "newSubject": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "enum": [
-                                              "owner",
-                                              "self",
-                                              "shared"
-                                            ]
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "operation": {
-                                        "type": "string",
-                                        "enum": [
-                                          "remember",
-                                          "retire",
-                                          "pin"
-                                        ]
-                                      },
-                                      "origin": {
-                                        "type": "string",
-                                        "enum": [
-                                          "owner",
-                                          "conversation",
-                                          "task"
-                                        ]
-                                      },
-                                      "proposalID": {
-                                        "type": "string"
-                                      },
-                                      "quote": {
-                                        "type": [
-                                          "string",
-                                          "null"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string",
-                                        "enum": [
-                                          "no_quote",
-                                          "quote_not_typed",
-                                          "quote_in_quoted_block",
-                                          "invisible_character",
-                                          "token_missing",
-                                          "checker_not_asserted",
-                                          "checker_unsure",
-                                          "checker_unreachable",
-                                          "forgotten_evidence",
-                                          "ambiguous_target",
-                                          "pinned",
-                                          "other",
-                                          "self_note",
-                                          "from_photo",
-                                          "subject_change",
-                                          "labels",
-                                          "ask_rule"
-                                        ]
-                                      },
-                                      "source": {
-                                        "type": "string",
-                                        "enum": [
-                                          "owner",
-                                          "owner_data",
-                                          "untrusted"
-                                        ]
-                                      },
-                                      "sources": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "object",
-                                          "properties": {
-                                            "origin": {
-                                              "type": "string",
-                                              "enum": [
-                                                "owner",
-                                                "conversation",
-                                                "task"
-                                              ]
-                                            },
-                                            "proposedAt": {
-                                              "type": "string",
-                                              "format": "date-time",
-                                              "x-native-type": "date"
-                                            },
-                                            "thread": {
-                                              "type": [
-                                                "string",
-                                                "null"
-                                              ]
-                                            }
-                                          },
-                                          "required": [
-                                            "origin",
-                                            "proposedAt",
-                                            "thread"
-                                          ],
-                                          "additionalProperties": false
-                                        }
-                                      },
-                                      "subject": {
-                                        "type": "string",
-                                        "enum": [
-                                          "owner",
-                                          "self",
-                                          "shared"
-                                        ]
-                                      },
-                                      "targetVersion": {
-                                        "anyOf": [
-                                          {
-                                            "type": "integer",
-                                            "exclusiveMinimum": 0,
-                                            "maximum": 9007199254740991
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "text": {
-                                        "type": "string"
-                                      },
-                                      "until": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "date-time",
-                                            "x-native-type": "date"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    "required": [
-                                      "actionHash",
-                                      "createdAt",
-                                      "evidence",
-                                      "image",
-                                      "isPinned",
-                                      "itemID",
-                                      "kind",
-                                      "labels",
-                                      "lapseAt",
-                                      "newSubject",
-                                      "operation",
-                                      "origin",
-                                      "proposalID",
-                                      "quote",
-                                      "reason",
-                                      "source",
-                                      "sources",
-                                      "subject",
-                                      "targetVersion",
-                                      "text",
-                                      "until"
-                                    ],
-                                    "additionalProperties": false
-                                  },
                                   "package": {
                                     "type": "object",
                                     "properties": {
@@ -29647,34 +29356,6 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
-                  "memory": {
-                    "type": "object",
-                    "properties": {
-                      "editedText": {
-                        "type": "string"
-                      },
-                      "revisionOf": {
-                        "type": "object",
-                        "properties": {
-                          "itemID": {
-                            "type": "string"
-                          },
-                          "version": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "itemID",
-                          "version"
-                        ]
-                      },
-                      "ignoreCloseMatch": {
-                        "type": "boolean"
-                      }
-                    }
-                  },
                   "mail": {
                     "type": "object",
                     "properties": {
@@ -29844,46 +29525,6 @@
                       "required": [
                         "proposalID",
                         "state"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "proposalID": {
-                          "type": "string"
-                        },
-                        "state": {
-                          "type": "string",
-                          "const": "pending"
-                        },
-                        "closeMatch": {
-                          "type": "object",
-                          "properties": {
-                            "itemID": {
-                              "type": "string"
-                            },
-                            "text": {
-                              "type": "string"
-                            },
-                            "version": {
-                              "type": "integer",
-                              "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
-                            }
-                          },
-                          "required": [
-                            "itemID",
-                            "text",
-                            "version"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [
-                        "proposalID",
-                        "state",
-                        "closeMatch"
                       ],
                       "additionalProperties": false
                     }
@@ -30531,34 +30172,6 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "memory": {
-                          "type": "object",
-                          "properties": {
-                            "editedText": {
-                              "type": "string"
-                            },
-                            "revisionOf": {
-                              "type": "object",
-                              "properties": {
-                                "itemID": {
-                                  "type": "string"
-                                },
-                                "version": {
-                                  "type": "integer",
-                                  "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
-                                }
-                              },
-                              "required": [
-                                "itemID",
-                                "version"
-                              ]
-                            },
-                            "ignoreCloseMatch": {
-                              "type": "boolean"
-                            }
-                          }
-                        },
                         "mail": {
                           "type": "object",
                           "properties": {
@@ -30653,46 +30266,6 @@
                                 "required": [
                                   "proposalID",
                                   "state"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "proposalID": {
-                                    "type": "string"
-                                  },
-                                  "state": {
-                                    "type": "string",
-                                    "const": "pending"
-                                  },
-                                  "closeMatch": {
-                                    "type": "object",
-                                    "properties": {
-                                      "itemID": {
-                                        "type": "string"
-                                      },
-                                      "text": {
-                                        "type": "string"
-                                      },
-                                      "version": {
-                                        "type": "integer",
-                                        "exclusiveMinimum": 0,
-                                        "maximum": 9007199254740991
-                                      }
-                                    },
-                                    "required": [
-                                      "itemID",
-                                      "text",
-                                      "version"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                },
-                                "required": [
-                                  "proposalID",
-                                  "state",
-                                  "closeMatch"
                                 ],
                                 "additionalProperties": false
                               }
@@ -34685,6 +34258,9 @@
                                     "skillNotice": {
                                       "type": "object",
                                       "properties": {
+                                        "approvalID": {
+                                          "type": "string"
+                                        },
                                         "name": {
                                           "type": "string"
                                         },
@@ -34699,6 +34275,7 @@
                                         }
                                       },
                                       "required": [
+                                        "approvalID",
                                         "name",
                                         "skillHash",
                                         "isNew",

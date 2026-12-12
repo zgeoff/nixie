@@ -83,13 +83,11 @@ already answered or lapsed, a stale proposal, or an edit that fails the checks i
 A template reads `parts.<name>` for each part of its prompt, and every path in its row. A part reads
 every path in its row and the parts listed before it.
 
-| Prompt               | Parts                                                                             | Paths                                                                                           |
-| -------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `content-checker`    | `nameRule`, `instruction`, `safety`                                               | `owner.name`, `owner.nameAtSentenceStart`                                                       |
-| `retirement-checker` | `instruction`, `safety`                                                           | none                                                                                            |
-| `session`            | `skillCatalog`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
-| `compaction`         | `instruction`, `safety`                                                           | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
-| `task`               | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`            | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
+| Prompt       | Parts                                                                             | Paths                                                                                           |
+| ------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `session`    | `skillCatalog`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
+| `compaction` | `instruction`, `safety`                                                           | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
+| `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`            | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
 
 Each path holds one value:
 

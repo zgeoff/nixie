@@ -35,7 +35,6 @@ export function toStoredDecision(detail: DecisionDetail, call: PolicyCall): Deci
       ...(call.entryGroup === undefined ? {} : { entryGroup: call.entryGroup }),
       ...(call.alwaysAsk === true ? { alwaysAsk: true } : {}),
       turnMessageSequence: call.turnMessageSequence,
-      onBehalfOf: [...call.onBehalfOf],
       ...(call.effects === undefined ? {} : { effects: [...call.effects] }),
     },
   };

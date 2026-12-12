@@ -1,7 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import { startMemoryStore } from '@heynixie/memory';
 import {
-  buildMockCheckerAnswer,
   buildMockWriteCaller,
   seedBegunPurge,
   writeOwnerMessages,
@@ -18,15 +17,8 @@ async function setupTest() {
   const memory = await startMemoryStore({
     log: api.context.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
-    gate: {
-      check: () => Promise.resolve(buildMockCheckerAnswer()),
-      clock: api.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: api.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => memory.stop());
@@ -41,13 +33,15 @@ test("#memory.listNotices lists a turn's notice with each item as it now stands"
   const laptop = await createDeviceSession(ctx.context, 'laptop');
   const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
+  invariant(sequence !== undefined);
+
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
-  invariant(written.status === 'applied' && sequence !== undefined);
+  invariant(written.status === 'applied');
 
   const listed = await buildTestClient(ctx.url, laptop.token).memory.listNotices({
     thread: 'conversation',
@@ -89,12 +83,13 @@ test('#memory.listNotices refuses a caller with no session', async () => {
 test('#memory.undo undoes the version the notice showed, as your own change', async () => {
   const ctx = await setupTest();
   const laptop = await createDeviceSession(ctx.context, 'laptop');
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -121,13 +116,15 @@ test('#memory.undo refuses an earlier version that a purge removed with VERSION_
   const laptop = await createDeviceSession(ctx.context, 'laptop');
   const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
-  const written = await ctx.memory.writes.remember({
-    text: 'Cycles to work',
-    quote: 'I cycle to work',
-    caller: buildMockWriteCaller(),
-  });
+  invariant(sequence !== undefined);
 
-  invariant(written.status === 'applied' && sequence !== undefined);
+  // a version that an older release wrote, which quotes the message that the purge removes
+  const written = await ctx.memory.remember({
+    text: 'Cycles to work',
+    evidence: { recordSequence: sequence, start: 0, end: 15 },
+    evidenceQuote: 'I cycle to work',
+    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
+  });
 
   await ctx.memory.remember({
     text: 'Cycles to work and back',
@@ -154,12 +151,13 @@ test('#memory.undo refuses an earlier version that a purge removed with VERSION_
 test('#memory.undo refuses an item that changed after the notice, and writes nothing', async () => {
   const ctx = await setupTest();
   const laptop = await createDeviceSession(ctx.context, 'laptop');
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -194,12 +192,13 @@ test('#memory.undo refuses an item that changed after the notice, and writes not
 
 test('#memory.undo refuses a caller with no session, and writes nothing', async () => {
   const ctx = await setupTest();
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -230,12 +229,13 @@ test('#memory.undo refuses a caller with no session, and writes nothing', async 
 
 test('#memory.keep refuses a caller with no session, and writes nothing', async () => {
   const ctx = await setupTest();
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -270,11 +270,13 @@ test('#memory.undo answers a retry with its first result and undoes once', async
 
   const client = buildTestClient(ctx.url, laptop.token);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -304,11 +306,13 @@ test('#memory.keep keeps the item as it is, and the notice lists it as kept', as
 
   const client = buildTestClient(ctx.url, laptop.token);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -330,12 +334,13 @@ test('#memory.keep keeps the item as it is, and the notice lists it as kept', as
 test('#memory.keep refuses an item that changed after the notice', async () => {
   const ctx = await setupTest();
   const laptop = await createDeviceSession(ctx.context, 'laptop');
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -367,12 +372,13 @@ test('#memory.keep refuses an item that changed after the notice', async () => {
 test("#memory.retire retires a notice's item at the version written, and leaves its retire record", async () => {
   const ctx = await setupTest();
   const laptop = await createDeviceSession(ctx.context, 'laptop');
+  const [sequence] = await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
 
-  await writeOwnerMessages(ctx.context.log, ['I cycle to work every day']);
+  invariant(sequence !== undefined);
 
   const written = await ctx.memory.writes.remember({
     text: 'Cycles to work',
-    quote: 'I cycle to work',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 

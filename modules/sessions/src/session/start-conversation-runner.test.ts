@@ -639,7 +639,6 @@ test("it gives each turn a step token of the step's run identity, and stops it o
         policy: {
           context: 'conversation',
           definitionID: null,
-          onBehalfOf: [],
           sources: [],
           turnMessageSequence: expect.toBeNumber(),
         },
@@ -660,7 +659,6 @@ test("it gives each turn a step token of the step's run identity, and stops it o
         policy: {
           context: 'conversation',
           definitionID: null,
-          onBehalfOf: [],
           sources: [],
           turnMessageSequence: expect.toBeNumber(),
         },
@@ -1300,7 +1298,6 @@ test("it wakes the conversation for a system task's message and gives the turn t
     kind: 'report',
     body: 'Two new memories wait for your review.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -1357,7 +1354,6 @@ test("it passes a held task message that lands during a turn into that turn, fra
       kind: 'question',
       body: 'Keep the note about the bike?',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     }),
   );
@@ -1423,7 +1419,6 @@ test('it gives the next turn a message sent with no wake, before the message tha
     kind: 'progress',
     body: 'Halfway through the backlog.',
     replyTo: null,
-    onBehalfOf: [],
     wake: false,
   });
 
@@ -1483,7 +1478,6 @@ test('it tells the conversation which messages arrived past the hop limit when t
     kind: 'chat',
     body: 'One more thought.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -4292,7 +4286,6 @@ test('it ends a turn that a task report alone woke, keeps the text written befor
     kind: 'report',
     body: 'Two memories saved.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -4398,7 +4391,6 @@ test.each([
       kind: 'report',
       body,
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     });
   }
@@ -4760,7 +4752,6 @@ test('it does not cut a reply for a task message', async () => {
       kind: 'question',
       body: 'Keep the note about the bike?',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     }),
   );

@@ -1,14 +1,12 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
-import { buildMockCheckerAnswer } from '../test-utils/build-mock-checker-answer';
 import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
+import { seedMemoryProposal } from '../test-utils/seed-memory-proposal';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
 
 async function setupTest() {
-  const memory = await startTestMemory({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
-  });
+  const memory = await startTestMemory();
 
   return { memory };
 }
@@ -24,13 +22,13 @@ test("it reads a turn's notice with each item as it now stands", async () => {
 
   const swims = await ctx.memory.store.writes.remember({
     text: 'Swims at dawn',
-    quote: 'I swim at dawn',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
   const bees = await ctx.memory.store.writes.remember({
     text: 'Keeps bees',
-    quote: 'I keep bees',
+    eventIDs: [sequence],
     caller: buildMockWriteCaller(),
   });
 
@@ -79,13 +77,16 @@ test('it reads no notice for a thread with no writes', async () => {
 test('it reads a proposed entry with no item while its item does not exist yet', async () => {
   const ctx = await setupTest();
 
-  await writeOwnerMessageRecord(ctx.memory.log, {
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
     thread: 'conversation',
     text: 'Remind me later',
     spans: [{ start: 0, end: 15, source: 'typed' }],
   });
 
-  await ctx.memory.store.writes.remember({ text: 'Likes jazz', caller: buildMockWriteCaller() });
+  await seedMemoryProposal(ctx.memory, {
+    text: 'Likes jazz',
+    noticeKey: `turn/conversation/${String(message)}`,
+  });
 
   const notices = await ctx.memory.store.view.readNotices('conversation');
 
@@ -97,7 +98,7 @@ test('it reads a proposed entry with no item while its item does not exist yet',
 test('it shows a notice entry at the revision the item had when its text was written', async () => {
   const ctx = await setupTest();
 
-  await writeOwnerMessageRecord(ctx.memory.log, {
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
     thread: 'conversation',
     text: 'The piano is tuned each March. Actually each April.',
     spans: [{ start: 0, end: 51, source: 'typed' }],
@@ -105,7 +106,7 @@ test('it shows a notice entry at the revision the item had when its text was wri
 
   const written = await ctx.memory.store.writes.remember({
     text: 'The piano is tuned each March',
-    quote: 'The piano is tuned each March',
+    eventIDs: [message],
     caller: buildMockWriteCaller(),
   });
 
@@ -117,19 +118,9 @@ test('it shows a notice entry at the revision the item had when its text was wri
     caller: buildMockWriteCaller(),
   });
 
-  const [proposal] = await ctx.memory.store.proposals.listPending();
-
-  invariant(proposal);
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    identityID: 'host',
-  });
-
   const edited = await ctx.memory.store.writes.remember({
     text: 'The piano is tuned each April',
-    quote: 'Actually each April.',
+    eventIDs: [message],
     target: { itemID: written.itemID, version: 2 },
     caller: buildMockWriteCaller(),
   });

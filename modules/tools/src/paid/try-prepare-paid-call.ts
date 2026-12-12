@@ -1,6 +1,5 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import type { PolicyDecision } from '@heynixie/policy/rules';
-import { isMemoryRuleAsk } from '../policy-call/build-memory-verdict';
 import type { RegisteredTool, ToolCall, ToolRun } from '../types';
 import { preparePaidCall } from './prepare-paid-call';
 import type { PaidPreparation } from './types';
@@ -20,7 +19,7 @@ interface PaidFacts {
 export async function tryPreparePaidCall(facts: PaidFacts): Promise<PaidState> {
   const policy = facts.policy;
   const registered = facts.registered;
-  const isAsk = policy.decision.outcome === 'ask' && !isMemoryRuleAsk(policy);
+  const isAsk = policy.decision.outcome === 'ask';
 
   if (
     registered === null ||

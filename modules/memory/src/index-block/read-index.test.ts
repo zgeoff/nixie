@@ -10,7 +10,7 @@ async function setupTest(index?: Partial<MemoryIndexConfig>) {
   const clock = createFakeClock({ startMs: Date.parse('2026-11-02T09:00:00Z') });
 
   const memory = await startTestMemory({
-    gate: { clock },
+    clock,
     ...(index === undefined ? {} : { index }),
   });
 

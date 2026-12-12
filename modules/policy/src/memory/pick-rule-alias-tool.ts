@@ -1,6 +1,4 @@
-import { isActionHeldMemoryTool } from './is-action-held-memory-tool';
-
-// The tool whose rules also cover the held tool's calls.
+// The tool whose rules also cover a tool's calls: a re-file of topics moves what an edit changes.
 export function pickRuleAliasTool(tool: string): string | null {
-  return isActionHeldMemoryTool(tool) ? 'memory.edit' : null;
+  return tool === 'memory.retopic' ? 'memory.edit' : null;
 }

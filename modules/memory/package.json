@@ -5,7 +5,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./evals": "./src/evals/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
@@ -31,7 +30,6 @@
   },
   "devDependencies": {
     "@faker-js/faker": "catalog:",
-    "@heynixie/contract": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/testing": "workspace:*",
     "@paralleldrive/cuid2": "catalog:",

@@ -1,7 +1,6 @@
 import { isFinishedState } from '@heynixie/task-control';
 import type { TaskMessageKind, TaskMessaging, TaskState } from '../../types';
 import { isWaitingKind } from '../is-waiting-kind';
-import { toEventID } from '../to-event-id';
 
 export interface TaskMessageRequest {
   readonly from: string;
@@ -9,7 +8,6 @@ export interface TaskMessageRequest {
   readonly kind: TaskMessageKind;
   readonly body: string;
   readonly replyTo: string | null;
-  readonly onBehalfOf: readonly string[];
   readonly wake: boolean;
 
   // true: the body is outside content, and the reader's view marks it so
@@ -23,7 +21,6 @@ export interface TaskMessageFacts {
 
   // true when the message is a reply to a question or request of the receiver that is still open
   readonly isAnswerToOpenWait: boolean;
-  readonly ownerMessageIDs: ReadonlySet<string>;
 }
 
 export type TaskMessageRefusal =
@@ -32,7 +29,6 @@ export type TaskMessageRefusal =
   | { readonly reason: 'unknown_task'; readonly taskID: string }
   | { readonly reason: 'finished'; readonly taskID: string }
   | { readonly reason: 'unknown_reply'; readonly messageID: string }
-  | { readonly reason: 'not_owner_message'; readonly eventIDs: readonly string[] }
   | { readonly reason: 'stale_step' };
 
 export type TaskMessageHold = 'none' | 'hop_limit' | 'next_run';
@@ -44,7 +40,6 @@ export type TaskMessagePlan =
       readonly woke: boolean;
       readonly hold: TaskMessageHold;
       readonly opensWait: boolean;
-      readonly onBehalfOf: readonly string[];
     }
   | { readonly status: 'refused'; readonly refusal: TaskMessageRefusal };
 
@@ -54,14 +49,11 @@ export function planTaskMessage(
   messaging: Pick<TaskMessaging, 'directory' | 'hopLimit'>,
 ): TaskMessagePlan {
   const receiver = messaging.directory.find((profile) => profile.taskID === request.to);
-  const onBehalfOf = request.onBehalfOf.map((eventID) => toEventID(eventID));
-  const strangers = onBehalfOf.filter((eventID) => !facts.ownerMessageIDs.has(eventID));
 
   const refusal = pickRefusal(request, {
     isListed: receiver !== undefined,
     receiverState: facts.receiverState,
     isReplyToKnown: facts.isReplyToKnown,
-    strangers,
   });
 
   if (refusal !== null) {
@@ -85,7 +77,6 @@ export function planTaskMessage(
     woke: request.wake && hold === 'none',
     hold,
     opensWait,
-    onBehalfOf,
   };
 }
 
@@ -93,7 +84,6 @@ interface RefusalFacts {
   readonly isListed: boolean;
   readonly receiverState: TaskState | null;
   readonly isReplyToKnown: boolean;
-  readonly strangers: readonly string[];
 }
 
 function pickRefusal(request: TaskMessageRequest, facts: RefusalFacts): TaskMessageRefusal | null {
@@ -117,9 +107,7 @@ function pickRefusal(request: TaskMessageRequest, facts: RefusalFacts): TaskMess
     return { reason: 'unknown_reply', messageID: request.replyTo };
   }
 
-  return facts.strangers.length > 0
-    ? { reason: 'not_owner_message', eventIDs: facts.strangers }
-    : null;
+  return null;
 }
 
 interface HoldFacts {

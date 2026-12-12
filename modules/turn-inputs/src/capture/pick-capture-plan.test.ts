@@ -46,7 +46,7 @@ test('it takes no capture and no miss with the log off', () => {
 test('it takes no capture and no miss for a role outside the roles', () => {
   const ctx = setupTest();
 
-  expect(pickCapturePlan({ ...ctx.input, role: 'checker' })).toStrictEqual({
+  expect(pickCapturePlan({ ...ctx.input, role: 'call' })).toStrictEqual({
     kind: 'none',
   });
 });

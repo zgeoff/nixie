@@ -16,7 +16,6 @@
     "@heynixie/db": "workspace:*",
     "@heynixie/definitions": "workspace:*",
     "@heynixie/log": "workspace:*",
-    "@heynixie/memory": "workspace:*",
     "@heynixie/policy": "workspace:*",
     "@heynixie/proposals": "workspace:*",
     "@heynixie/sessions": "workspace:*",

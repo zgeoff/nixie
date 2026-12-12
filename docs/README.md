@@ -81,7 +81,6 @@
 - [Release nixie](runbooks/releasing.md)
 - [Upgrade and roll back](runbooks/upgrades.md)
 - [Run a preview](runbooks/preview.md)
-- [Run the memory checker eval](runbooks/memory-checker-eval.md)
 - [Run the Agent SDK contract suite](runbooks/sdk-contract-suite.md)
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md)
 - [Choose a verification check](runbooks/evidence-lanes.md)
@@ -99,7 +98,6 @@
 - [Camera, speaker and microphone](design/queue/devices.md)
 - [Forget a vault entry from a record](design/queue/erasure.md)
 - [The offsite replica](design/queue/offsite-replica.md)
-- [Search and download permissions](design/queue/trusted-places.md)
 
 ### Loop harness
 

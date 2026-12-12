@@ -183,10 +183,10 @@ test('it closes the confirmation with the reason when the item changed after it 
     data(draft) {
       draft.versions.push({
         change: 'edited',
-        checkerModel: null,
         checks: null,
         evidence: null,
         evidenceQuote: null,
+        sources: [],
         image: null,
         isUnreadable: false,
         origin: 'owner',
@@ -228,10 +228,10 @@ test('it shows the reason in place of the preview when the item moved on before 
     data(draft) {
       draft.versions.push({
         change: 'edited',
-        checkerModel: null,
         checks: null,
         evidence: null,
         evidenceQuote: null,
+        sources: [],
         image: null,
         isUnreadable: false,
         origin: 'owner',

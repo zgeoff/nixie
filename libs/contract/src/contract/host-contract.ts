@@ -28,64 +28,8 @@ const versionTargetSchema = z.strictObject({
 });
 
 const itemTextSchema = z.string().max(6000).regex(/\S/u);
-const proposalOriginSchema = z.enum(['owner', 'conversation', 'task']);
-const memoryOriginSchema = z.enum([...proposalOriginSchema.options, 'lapse']);
+const memoryOriginSchema = z.enum(['owner', 'conversation', 'task', 'lapse']);
 const contentSourceSchema = z.enum(['owner', 'owner_data', 'untrusted']);
-
-const reviewReasonSchema = z.enum([
-  'no_quote',
-  'quote_not_typed',
-  'quote_in_quoted_block',
-  'invisible_character',
-  'token_missing',
-  'checker_not_asserted',
-  'checker_unsure',
-  'checker_unreachable',
-  'forgotten_evidence',
-  'ambiguous_target',
-  'pinned',
-
-  'other',
-  'self_note',
-  'from_photo',
-  'subject_change',
-  'labels',
-  'ask_rule',
-]);
-
-const proposalSourceSchema = z.object({
-  origin: proposalOriginSchema,
-  thread: z.string().nullable(),
-  proposedAt: z.date(),
-});
-
-const pendingProposalSchema = z.object({
-  proposalID: z.string(),
-  operation: z.enum(['remember', 'retire', 'pin']),
-  itemID: z.string(),
-  targetVersion: z.int().nullable(),
-  isPinned: z.boolean(),
-  subject: z.enum(['owner', 'self', 'shared']),
-  newSubject: z.enum(['owner', 'self', 'shared']).nullable(),
-
-  kind: z.enum(['fact', 'self']),
-  reason: reviewReasonSchema,
-  actionHash: z.string(),
-  origin: proposalOriginSchema,
-  source: contentSourceSchema,
-  createdAt: z.date(),
-  lapseAt: z.date(),
-  sources: z.array(proposalSourceSchema),
-  text: z.string(),
-  quote: z.string().nullable(),
-});
-
-const closeMatchSchema = z.object({ itemID: z.string(), version: z.int(), text: z.string() });
-
-const approvalResultSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('applied'), itemID: z.string(), version: z.int() }),
-  z.object({ status: z.literal('close_match'), item: closeMatchSchema }),
-]);
 
 const historyVersionSchema = z.object({
   version: z.int(),
@@ -107,11 +51,6 @@ const itemHistorySchema = z.object({
   kind: z.enum(['fact', 'self']),
   state: z.enum(['active', 'retired', 'forgetting', 'forgotten']),
   versions: z.array(historyVersionSchema),
-});
-
-const proposalAnswerSchema = z.strictObject({
-  proposalID: z.string().min(1),
-  actionHash: z.string().min(1),
 });
 
 const subjectCountSchema = z.object({
@@ -407,24 +346,6 @@ export const hostContract = {
   },
   passkeys: hostPasskeyContract,
   memory: {
-    proposals: {
-      list: memory.output(z.array(pendingProposalSchema)),
-
-      approve: memory
-        .input(
-          proposalAnswerSchema.extend({
-            revisionOf: versionTargetSchema.optional(),
-            ignoreCloseMatch: z.boolean().optional(),
-            editedText: itemTextSchema.optional(),
-          }),
-        )
-        .output(approvalResultSchema),
-
-      reject: memory
-        .input(proposalAnswerSchema.extend({ reason: z.string().max(500).regex(/\S/u).optional() }))
-        .output(z.object({ proposalID: z.string() })),
-    },
-
     subjects: memory.output(z.object({ items: subjectCountSchema, proposals: subjectCountSchema })),
     items: {
       read: memory.input(z.strictObject({ itemID: z.string().min(1) })).output(itemHistorySchema),

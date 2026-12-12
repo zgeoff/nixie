@@ -1,5 +1,4 @@
 import type { JSONObject } from '@heynixie/log/records';
-import type { MemoryProposal } from '@heynixie/memory';
 import type { ProposalFamily, SharedProposal } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
 import { defineTool } from '@heynixie/tools/definition';
@@ -9,7 +8,7 @@ import { z } from 'zod';
 import { readProposers } from './read-proposers';
 import type { ProposalsToolDeps } from './types';
 
-const families = ['action', 'memory', 'skill', 'rule_change', 'mcp', 'prompt'] as const;
+const families = ['action', 'skill', 'rule_change', 'mcp', 'prompt'] as const;
 
 const proposalsSchema = z.array(
   z.looseObject({
@@ -21,11 +20,6 @@ const proposalsSchema = z.array(
     seen: z
       .string()
       .describe('seen <time> once the owner had the card on screen, else not seen yet'),
-    change: z.enum(['add', 'edit', 'retire', 'pin']).exactOptional(),
-    gist: z.string().nullable().exactOptional(),
-    topic: z.string().nullable().exactOptional(),
-    reason: z.string().exactOptional().describe('why a memory proposal waits for review'),
-    text: z.string().exactOptional().describe('the proposed text of a memory proposal'),
     sentence: z.string().exactOptional().describe('the one line the owner reads on the card'),
   }),
 );
@@ -40,8 +34,8 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
     description:
       "Lists the proposals that still wait for {{ owner.name }}'s review, yours and those of " +
       'every task you started, each with its ID, family, the task that made it, when it ' +
-      'lapses and whether {{ owner.name }} has seen it. A memory row adds its change, gist, ' +
-      'topic and why it waits, and any other row the line its card shows. Use it before you ' +
+      'lapses and whether {{ owner.name }} has seen it, and the line its card shows. A ' +
+      'memory write that a rule holds for approval shows here as an action. Use it before you ' +
       'propose, so you never propose what already waits, and to find one to take back with ' +
       'proposal.withdraw. Only {{ owner.name }} approves or declines a proposal.',
     input: z.strictObject({
@@ -55,14 +49,10 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
         .enum([...families])
         .exactOptional()
         .describe(
-          'Only proposals of one kind: action for a call that waits, memory, skill, ' +
-            'rule_change for a mandate, mcp for an outside server or tool, or prompt. Leave ' +
-            'it out for every kind.',
+          'Only proposals of one kind: action for a call that waits, skill, rule_change for ' +
+            'a mandate, mcp for an outside server or tool, or prompt. Leave it out for every ' +
+            'kind.',
         ),
-      text: z
-        .boolean()
-        .exactOptional()
-        .describe('true to add the full proposed text to memory rows. Leave it out to skip it.'),
     }),
     output: pendingOutput,
     declaration: {
@@ -82,13 +72,10 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
       const proposers = await readProposers(db, caller);
 
       const own = (row: SharedProposal) =>
-        !proposers.leftProposalIDs.has(row.id) &&
-        (row.thread === caller || proposers.mergedProposalIDs.has(row.id));
+        !proposers.leftProposalIDs.has(row.id) && row.thread === caller;
 
-      // a card that the caller opened still lists here when a task it started merged into it
       const ofTasks = (row: SharedProposal) =>
-        (row.thread !== null && proposers.startedTaskIDs.has(row.thread)) ||
-        proposers.taskMergedProposalIDs.has(row.id);
+        row.thread !== null && proposers.startedTaskIDs.has(row.thread);
 
       const listed = open.filter(
         (row) =>
@@ -101,7 +88,6 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
       );
 
       const names = await deps.readTaskNames();
-      const memory = await readMemoryRows(deps, listed);
       const sentences = await readSentences(deps, listed);
 
       const proposals = listed.map((row): JSONObject => {
@@ -116,15 +102,6 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
           seen: renderSeen(row.firstSeenAt),
         };
 
-        const proposal = memory.get(row.id);
-
-        if (row.family === 'memory' && proposal !== undefined) {
-          return {
-            ...shared,
-            ...readMemoryFields(deps, proposal, input.text === true),
-          };
-        }
-
         return { ...shared, sentence: sentences.get(row.id) ?? `A ${row.family} proposal` };
       });
 
@@ -135,21 +112,6 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
       };
     },
   });
-}
-
-async function readMemoryRows(
-  deps: ProposalsToolDeps,
-  rows: readonly SharedProposal[],
-): Promise<ReadonlyMap<string, MemoryProposal>> {
-  const store = deps.readMemory();
-
-  if (store === null || !rows.some((row) => row.family === 'memory')) {
-    return new Map();
-  }
-
-  const pending = await store.proposals.listPending();
-
-  return new Map(pending.map((proposal) => [proposal.proposalID, proposal]));
 }
 
 async function readSentences(
@@ -164,7 +126,7 @@ async function readSentences(
     const handler = core.handlers.get(family);
     const own = rows.filter((row) => row.family === family);
 
-    if (handler === undefined || family === 'memory') {
+    if (handler === undefined) {
       continue;
     }
 
@@ -176,24 +138,4 @@ async function readSentences(
   }
 
   return sentences;
-}
-
-function readMemoryFields(
-  deps: ProposalsToolDeps,
-  proposal: MemoryProposal,
-  isTextShown: boolean,
-): JSONObject {
-  const change = match(proposal.operation)
-    .with('retire', () => 'retire')
-    .with('pin', () => 'pin')
-    .with('remember', () => (proposal.targetVersion === null ? 'add' : 'edit'))
-    .exhaustive();
-
-  return {
-    change,
-    gist: proposal.labels?.gist ?? null,
-    topic: proposal.labels?.topic ?? null,
-    reason: deps.readMemory()?.renderReviewReason(proposal.reason) ?? '',
-    ...(isTextShown && proposal.labels?.isLabelOnly !== true ? { text: proposal.text } : {}),
-  };
 }

@@ -13,7 +13,7 @@ import type { TestCalls, TestCallsOptions } from '../test-utils';
 import { probeStubbedCaller, startTestCalls } from '../test-utils';
 import type { CallsContext } from '../types';
 import { endCall } from '../utils/end-call';
-import { readCall } from '../utils/read-call';
+import { readCall, readOpenCalls } from '../utils/read-call';
 import { ringCall } from './ring-call';
 
 async function setupTest(options: TestCallsOptions = {}) {
@@ -29,6 +29,11 @@ async function setupTest(options: TestCallsOptions = {}) {
         entry.record.payload['endedBy'],
         entry.record.payload['wake'],
       ]);
+    },
+    hangUpOpenCalls: async (): Promise<void> => {
+      for (const call of await readOpenCalls(ctx.writer.db)) {
+        await hangUpCall(ctx.context, call.callID);
+      }
     },
     readAnswerThreads: async (): Promise<readonly (string | null)[]> => {
       const found = await readRecords(ctx.log, { afterSequence: 0, kinds: ['call.answered'] });
@@ -187,6 +192,32 @@ test('it stops a fourth ring within an hour with a sentence, and sends no push f
     },
     3,
   ]);
+});
+
+test('it stops a ring past the most rings in an hour that the voice config sets', async () => {
+  const ctx = await setupTest();
+
+  const context: CallsContext = {
+    ...ctx.context,
+    voice: {
+      provider: 'gpt-live',
+      credential: 'deployment:speech_key',
+      ring_in_quiet_hours: false,
+      ring_seconds: 45,
+      rings_per_hour: 1,
+    },
+  };
+
+  await ringCall(context, { thread: conversationTaskID, reason: 'One.' });
+
+  await ctx.hangUpOpenCalls();
+
+  const second = await ringCall(context, { thread: conversationTaskID, reason: 'Two.' });
+
+  expect(second).toStrictEqual({
+    kind: 'failed',
+    message: 'You rang once in the last hour, the most you can in an hour. Send a message instead.',
+  });
 });
 
 test('it rings again once an hour has passed since the third ring', async () => {

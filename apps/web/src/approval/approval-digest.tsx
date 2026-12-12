@@ -36,7 +36,7 @@ const fallbackDefer: DeferSettings = {
 };
 
 // Everything that waits for an answer, in the order that matters: what always asks, what is
-// routine under its task, memory, and what you deferred.
+// routine under its task, and what you deferred.
 export function ApprovalDigest(props: ApprovalDigestProps): ReactNode {
   const digest = useApprovalDigest();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -63,7 +63,6 @@ export function ApprovalDigest(props: ApprovalDigestProps): ReactNode {
 
   const always = section('always_ask');
   const routine = section('routine');
-  const memory = section('memory');
   const deferred = section('deferred');
 
   return (
@@ -122,12 +121,6 @@ export function ApprovalDigest(props: ApprovalDigestProps): ReactNode {
           showLine={showLine}
           selected={selected}
         />
-      )}
-      {memory.length === 0 ? null : (
-        <section aria-label="Memory">
-          <h2 className={heading}>Memory</h2>
-          <ul>{memory.map((entry) => showLine(entry))}</ul>
-        </section>
       )}
       {deferred.length === 0 ? null : (
         <details aria-label="Deferred">

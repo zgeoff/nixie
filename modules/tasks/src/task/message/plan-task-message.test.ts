@@ -10,7 +10,6 @@ test('it sends a question one hop past its step, wakes a receiver that wakes for
         kind: 'question',
         body: 'Which day suits the dentist?',
         replyTo: null,
-        onBehalfOf: ['#4821'],
         wake: true,
       },
       {
@@ -18,7 +17,6 @@ test('it sends a question one hop past its step, wakes a receiver that wakes for
         receiverState: 'waiting',
         isReplyToKnown: false,
         isAnswerToOpenWait: false,
-        ownerMessageIDs: new Set(['4821']),
       },
       {
         directory: [
@@ -39,7 +37,6 @@ test('it sends a question one hop past its step, wakes a receiver that wakes for
     woke: true,
     hold: 'none',
     opensWait: true,
-    onBehalfOf: ['4821'],
   });
 });
 
@@ -52,7 +49,6 @@ test('it holds a message one hop past the limit, and wakes nobody', () => {
         kind: 'chat',
         body: 'Still there?',
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       },
       {
@@ -60,7 +56,6 @@ test('it holds a message one hop past the limit, and wakes nobody', () => {
         receiverState: 'waiting',
         isReplyToKnown: false,
         isAnswerToOpenWait: false,
-        ownerMessageIDs: new Set(),
       },
       {
         directory: [
@@ -81,7 +76,6 @@ test('it holds a message one hop past the limit, and wakes nobody', () => {
     woke: false,
     hold: 'hop_limit',
     opensWait: false,
-    onBehalfOf: [],
   });
 });
 
@@ -94,7 +88,6 @@ test('it sends a message that reaches the limit exactly, and wakes the receiver'
         kind: 'chat',
         body: 'Still there?',
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       },
       {
@@ -102,7 +95,6 @@ test('it sends a message that reaches the limit exactly, and wakes the receiver'
         receiverState: 'waiting',
         isReplyToKnown: false,
         isAnswerToOpenWait: false,
-        ownerMessageIDs: new Set(),
       },
       {
         directory: [
@@ -123,7 +115,6 @@ test('it sends a message that reaches the limit exactly, and wakes the receiver'
     woke: true,
     hold: 'none',
     opensWait: false,
-    onBehalfOf: [],
   });
 });
 
@@ -144,7 +135,6 @@ test.each([
           kind: row.kind,
           body: 'Skip the note about the bike.',
           replyTo: null,
-          onBehalfOf: [],
           wake: true,
         },
         {
@@ -152,7 +142,6 @@ test.each([
           receiverState: row.receiverState,
           isReplyToKnown: false,
           isAnswerToOpenWait: false,
-          ownerMessageIDs: new Set(),
         },
         {
           directory: [
@@ -173,7 +162,6 @@ test.each([
       woke: row.woke,
       hold: row.hold,
       opensWait: row.opensWait,
-      onBehalfOf: [],
     });
   },
 );
@@ -187,7 +175,6 @@ test('it holds a message to a running asleep receiver past the hop limit', () =>
         kind: 'question',
         body: 'Skip the note about the bike.',
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       },
       {
@@ -195,7 +182,6 @@ test('it holds a message to a running asleep receiver past the hop limit', () =>
         receiverState: 'running',
         isReplyToKnown: false,
         isAnswerToOpenWait: false,
-        ownerMessageIDs: new Set(),
       },
       {
         directory: [
@@ -216,7 +202,6 @@ test('it holds a message to a running asleep receiver past the hop limit', () =>
     woke: false,
     hold: 'hop_limit',
     opensWait: true,
-    onBehalfOf: [],
   });
 });
 
@@ -229,7 +214,6 @@ test('it sends a message with no wake as no hold, and wakes nobody', () => {
         kind: 'progress',
         body: 'Halfway.',
         replyTo: null,
-        onBehalfOf: [],
         wake: false,
       },
       {
@@ -237,7 +221,6 @@ test('it sends a message with no wake as no hold, and wakes nobody', () => {
         receiverState: 'waiting',
         isReplyToKnown: false,
         isAnswerToOpenWait: false,
-        ownerMessageIDs: new Set(),
       },
       {
         directory: [
@@ -258,7 +241,6 @@ test('it sends a message with no wake as no hold, and wakes nobody', () => {
     woke: false,
     hold: 'none',
     opensWait: false,
-    onBehalfOf: [],
   });
 });
 
@@ -271,7 +253,6 @@ test('it opens no wait for a question to a scheduled receiver sent with no wake'
         kind: 'question',
         body: 'Did you save the note about the bike?',
         replyTo: null,
-        onBehalfOf: [],
         wake: false,
       },
       {
@@ -279,7 +260,6 @@ test('it opens no wait for a question to a scheduled receiver sent with no wake'
         receiverState: 'waiting',
         isReplyToKnown: false,
         isAnswerToOpenWait: false,
-        ownerMessageIDs: new Set(),
       },
       {
         directory: [
@@ -300,7 +280,6 @@ test('it opens no wait for a question to a scheduled receiver sent with no wake'
     woke: false,
     hold: 'none',
     opensWait: false,
-    onBehalfOf: [],
   });
 });
 
@@ -311,7 +290,6 @@ test.each([
     to: 'conversation',
     receiverState: 'waiting',
     replyTo: null,
-    onBehalfOf: [],
     refusal: { reason: 'empty_body' },
   },
   {
@@ -320,7 +298,6 @@ test.each([
     to: 'planner',
     receiverState: 'running',
     replyTo: null,
-    onBehalfOf: [],
     refusal: { reason: 'self' },
   },
   {
@@ -329,7 +306,6 @@ test.each([
     to: 'gardener',
     receiverState: 'waiting',
     replyTo: null,
-    onBehalfOf: [],
     refusal: { reason: 'unknown_task', taskID: 'gardener' },
   },
   {
@@ -338,7 +314,6 @@ test.each([
     to: 'conversation',
     receiverState: null,
     replyTo: null,
-    onBehalfOf: [],
     refusal: { reason: 'unknown_task', taskID: 'conversation' },
   },
   {
@@ -347,7 +322,6 @@ test.each([
     to: 'conversation',
     receiverState: 'done',
     replyTo: null,
-    onBehalfOf: [],
     refusal: { reason: 'finished', taskID: 'conversation' },
   },
   {
@@ -356,7 +330,6 @@ test.each([
     to: 'conversation',
     receiverState: 'failed',
     replyTo: null,
-    onBehalfOf: [],
     refusal: { reason: 'finished', taskID: 'conversation' },
   },
   {
@@ -365,17 +338,7 @@ test.each([
     to: 'conversation',
     receiverState: 'waiting',
     replyTo: 'w7tn4c9rhz',
-    onBehalfOf: [],
     refusal: { reason: 'unknown_reply', messageID: 'w7tn4c9rhz' },
-  },
-  {
-    label: 'an on-behalf-of ID that is not an owner message',
-    body: 'Hi.',
-    to: 'conversation',
-    receiverState: 'waiting',
-    replyTo: null,
-    onBehalfOf: ['#4821', '#9907'],
-    refusal: { reason: 'not_owner_message', eventIDs: ['9907'] },
   },
 ] as const)('it refuses $label', (row) => {
   expect(
@@ -386,7 +349,6 @@ test.each([
         kind: 'chat',
         body: row.body,
         replyTo: row.replyTo,
-        onBehalfOf: row.onBehalfOf,
         wake: true,
       },
       {
@@ -394,7 +356,6 @@ test.each([
         receiverState: row.receiverState,
         isReplyToKnown: false,
         isAnswerToOpenWait: false,
-        ownerMessageIDs: new Set(['4821']),
       },
       {
         directory: [
@@ -428,7 +389,6 @@ test('it wakes an asleep receiver for a reply to a question of its own that is s
         kind: 'reply',
         body: 'Tuesday is free.',
         replyTo: 'M42',
-        onBehalfOf: [],
         wake: true,
       },
       {
@@ -436,7 +396,6 @@ test('it wakes an asleep receiver for a reply to a question of its own that is s
         receiverState: 'waiting',
         isReplyToKnown: true,
         isAnswerToOpenWait: true,
-        ownerMessageIDs: new Set(),
       },
       {
         directory: [
@@ -457,6 +416,5 @@ test('it wakes an asleep receiver for a reply to a question of its own that is s
     woke: true,
     hold: 'none',
     opensWait: false,
-    onBehalfOf: [],
   });
 });

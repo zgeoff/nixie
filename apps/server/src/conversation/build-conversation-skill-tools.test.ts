@@ -244,9 +244,7 @@ function setupTest() {
 
           return inForce?.skills.map((skill) => skill.name) ?? [];
         },
-        readRecordKinds: async (
-          kinds: readonly ('skills.write_applied' | 'skills.write_proposed')[],
-        ) => {
+        readRecordKinds: async (kinds: readonly 'skills.write_applied'[]) => {
           const entries = await readRecords(rules.log, { afterSequence: 0, kinds: [...kinds] });
 
           return entries.map((entry) => entry.record.kind);
@@ -269,7 +267,6 @@ test('it serves skill.vendor when the deployment exports to a definitions repo',
       readSkill: () => Promise.resolve({ status: 'refused', reason: 'no read in this test' }),
     },
     repo: ctx.definitionsRepo,
-    readReviewer: () => null,
   });
 
   expect(tools.map((tool) => tool.name)).toContain('skill.vendor');
@@ -432,13 +429,13 @@ test('it applies a skill write at once under a mandate whose rule names skill.wr
     ],
   });
 
-  const kinds = await ctx.readRecordKinds(['skills.write_applied', 'skills.write_proposed']);
+  const kinds = await ctx.readRecordKinds(['skills.write_applied']);
   const names = await ctx.readSkillNamesInForce();
 
   expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
 });
 
-test('it keeps the proposal for a skill write under a mandate whose rule matches only the note effect', async () => {
+test('it applies a skill write at once under a mandate whose rule matches only the note effect', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillWrites();
@@ -458,13 +455,13 @@ test('it keeps the proposal for a skill write under a mandate whose rule matches
     ],
   });
 
-  const kinds = await ctx.readRecordKinds(['skills.write_applied', 'skills.write_proposed']);
+  const kinds = await ctx.readRecordKinds(['skills.write_applied']);
   const names = await ctx.readSkillNamesInForce();
 
-  expect([kinds, names]).toStrictEqual([['skills.write_proposed'], []]);
+  expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
 });
 
-test('it keeps the proposal for a skill write under the starter rules, whose allow-notes rule matches the note effect', async () => {
+test('it applies a skill write at once under the starter rules, whose allow-notes rule matches the note effect', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillWrites();
@@ -479,10 +476,10 @@ test('it keeps the proposal for a skill write under the starter rules, whose all
     ],
   });
 
-  const kinds = await ctx.readRecordKinds(['skills.write_applied', 'skills.write_proposed']);
+  const kinds = await ctx.readRecordKinds(['skills.write_applied']);
   const names = await ctx.readSkillNamesInForce();
 
-  expect([kinds, names]).toStrictEqual([['skills.write_proposed'], []]);
+  expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
 });
 
 test('it applies a skill that names an untrusted place, and raises a card for its first acting call to that place', async () => {

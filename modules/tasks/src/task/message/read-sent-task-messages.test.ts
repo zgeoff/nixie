@@ -24,7 +24,6 @@ test('it reads the messages a task sent to every other task, newest first, and n
         ...message,
         kind: 'chat',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,

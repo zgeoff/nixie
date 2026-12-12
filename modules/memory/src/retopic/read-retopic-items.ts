@@ -17,7 +17,7 @@ export async function readRetopicItems(
     .where('state', 'in', ['active', 'retired'])
     .execute();
 
-  const nowMs = parts.context.gate.clock.now();
+  const nowMs = parts.context.clock.now();
 
   return rows.flatMap((row) => {
     const labels = parts.labels.find(row.item_id);

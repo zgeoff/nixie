@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
-import { defaultGateLimits } from '../gate/default-gate-limits';
 import { startStoreIndexes } from '../moment/store/start-store-indexes';
-import { defaultOwnerPronouns } from '../owner/default-owner-pronouns';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import type { MemoryContext, StoreParts } from '../types';
@@ -15,21 +13,8 @@ async function setupTest() {
   const context: MemoryContext = {
     log: memory.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: { now: () => Date.now() },
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: { now: () => Date.now() },
+    ownerName: 'the owner',
   };
 
   const indexes = await startStoreIndexes(context);

@@ -12,6 +12,7 @@ export function renderMemoryItem(
     | 'recordedAt'
     | 'origin'
     | 'source'
+    | 'sources'
     | 'approval'
     | 'text'
     | 'evidenceQuote'

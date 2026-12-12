@@ -6,11 +6,11 @@ import type {
   ToolOutcome,
 } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import type { ModelWriteStore } from '../gate/gate-context';
 import { labelInputSchema } from '../label/label-input-schema';
 import { isWriteRefusal } from '../utils/error/is-write-refusal';
 import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
+import type { ModelWriteStore } from '../write/types';
 
 const foldInput = z.strictObject({
   topic: labelInputSchema.topic.describe(

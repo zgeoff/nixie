@@ -23,6 +23,14 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
     voicePricePerMinute: 0.05,
     headScript: `${buildFakeMicrophoneScript({ answer })}\n${buildLoopbackPeerScript()}`,
     isPushOn: true,
+
+    // memory writes apply at once under the starter rules, so this rule holds each one as a card
+    extraRulesText: [
+      'ask-memory-writes:',
+      '  outcome: ask',
+      '  tools: [memory.remember]',
+      '  note: A memory write waits for your approval.',
+    ].join('\n'),
   });
 
   const api = await createTestClient(journey.server);
@@ -386,6 +394,11 @@ test('it keeps the call live across a route change, shows the call bar on each r
 test('it shows the card of a proposal made during the call on the carrying device only, and routes it to that device alone', async () => {
   const ctx = await setupTest();
 
+  // the memory write cites an event, which log.read can open
+  void ctx.server.request('sendMessage', { thread: 'conversation', text: 'I keep bees.' });
+
+  const cited = await ctx.nixie.waitForRecord((record) => record.kind === 'owner_message');
+
   ctx.nixie.model.addReplies(
     {
       toolUse: {
@@ -394,6 +407,7 @@ test('it shows the card of a proposal made during the call on the carrying devic
           text: 'The user keeps bees on the allotment.',
           gist: 'keeps bees',
           topic: 'allotment',
+          eventIDs: [String(cited.sequence)],
         },
       },
       when: (body) => ctx.isCallTurn(body),
@@ -433,7 +447,8 @@ test('it shows the card of a proposal made during the call on the carrying devic
   expect({
     carryingSession: started.payload['carryingSession'] === carrying?.sessionID,
     proposalOnCallThread: records.some(
-      (record) => record.thread === started.payload['taskID'] && record.kind.includes('proposal'),
+      (record) =>
+        record.thread === started.payload['taskID'] && record.kind === 'policy.action_proposed',
     ),
   }).toStrictEqual({
     carryingSession: true,

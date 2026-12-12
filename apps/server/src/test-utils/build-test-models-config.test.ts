@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { modelRoles, resolveRoleProfile } from '@heynixie/models';
 import { buildTestModelsConfig } from './build-test-models-config';
 
-test('it runs the conversation, task and checker roles on a loop profile at the model URL, and the call role on an agent-sdk profile', () => {
+test('it runs the conversation and task roles on a loop profile at the model URL, and the call role on an agent-sdk profile', () => {
   const config = buildTestModelsConfig({ modelURL: 'http://127.0.0.1:4100' });
 
   expect(
@@ -14,7 +14,6 @@ test('it runs the conversation, task and checker roles on a loop profile at the 
   ).toStrictEqual([
     ['conversation', 'loop', 'http://127.0.0.1:4100'],
     ['task', 'loop', 'http://127.0.0.1:4100'],
-    ['checker', 'loop', 'http://127.0.0.1:4100'],
     ['call', 'agent-sdk', 'http://127.0.0.1:4100'],
   ]);
 });
@@ -52,6 +51,7 @@ test('it builds a conversation role on one agent-sdk profile at the model URL, w
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
       unansweredRequests: 3,
+      modelCallsPerTurn: 100,
     },
   });
 });

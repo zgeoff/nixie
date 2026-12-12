@@ -1,4 +1,4 @@
-import type { OwnerMessage } from '../gate/gate-context';
+import type { OwnerMessage } from '../owner/read-owner-messages';
 import type { TextRange } from '../utils/collect-quoted-blocks';
 import { collectQuotedBlocks } from '../utils/collect-quoted-blocks';
 
@@ -8,7 +8,9 @@ export function collectTypedRanges(
   const blocks = collectQuotedBlocks(message.text);
   const runs: TextRange[] = [];
 
-  for (const span of message.spans.filter((candidate) => candidate.source === 'typed')) {
+  for (const span of message.spans.filter(
+    (candidate) => candidate.source === 'typed' || candidate.source === 'unknown',
+  )) {
     const last = runs.at(-1);
 
     if (last !== undefined && span.start <= last.end) {

@@ -75,15 +75,15 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       ...(stored.inputs.alwaysAsk === true ? { alwaysAsk: true } : {}),
       at: options.clock.now(),
       turnMessageSequence: stored.inputs.turnMessageSequence,
-      onBehalfOf: stored.inputs.onBehalfOf,
       snapshot: options.definitions().snapshotHash,
       ...(stored.inputs.effects === undefined
         ? {}
         : { effects: stored.inputs.effects.filter((name) => isEffect(name)) }),
     });
 
-    // An action asks again once its tool has another form or declaration than the one that its call,
-    // or the last question about it, was decided on: a rule or an approval covers only that form.
+    // An action asks again once its tool has another pin than the one that its call, or the last
+    // question about it, was decided on: a rule or an approval covers only that form. A rule or a
+    // declaration that changed is decided again above, under what stands now.
     const current = options.registry.findTool(stored.tool)?.definition;
 
     const currentVersion = {
@@ -143,7 +143,6 @@ async function decideRunnerAction(
     destinations,
     at: options.clock.now(),
     turnMessageSequence: null,
-    onBehalfOf: [],
     snapshot: options.definitions().snapshotHash,
   });
 

@@ -21,7 +21,7 @@ a term's links to read more.
 | Lease            | A runner's time-limited claim to work on a task step. [Claims and leases](architecture/core/tasks.md#claims-and-leases)                                      |
 | Code run         | An execution of code the assistant submits to a disposable sandbox. [Sandbox access](architecture/connectors/sandboxes.md#sandbox-access)                    |
 | Model profile    | A named configuration for running a model. [Model gateway](architecture/policy/model-gateway.md)                                                             |
-| Model role       | A job that uses a model profile, such as the checker. [Model gateway](architecture/policy/model-gateway.md)                                                  |
+| Model role       | A job that uses a model profile, such as the conversation or a task. [Model gateway](architecture/policy/model-gateway.md)                                   |
 
 ## Policy and approvals
 
@@ -50,7 +50,7 @@ a term's links to read more.
 | Subject            | Who a memory item concerns. `owner` means you, `shared` means you and nixie, and `self` means nixie. [Memory](architecture/core/memory.md)                                                                          |
 | Self-note          | A memory item about nixie written in its own voice. [Memory](architecture/core/memory.md)                                                                                                                           |
 | Notebook           | The assistant's collection of titled notes that it can open and search. [Forgetting](architecture/core/forgetting.md#what-a-forget-reaches)                                                                         |
-| Evidence           | A quote from a source message that supports a memory item or a request to retire it. [The write gate](architecture/core/memory.md#the-write-gate)                                                                   |
+| Source             | An event that a memory version cites, which code reads from the event's record. [Writing memory](architecture/core/memory.md#writing-memory)                                                                        |
 | Retire             | Remove an item from recall while keeping it available to restore. [Memory](architecture/core/memory.md)                                                                                                             |
 | Forget             | Erase sealed content by destroying the keys that open it. If backups are enabled, nixie tracks backup cleanup separately. Copies outside nixie's control can survive. [Forgetting](architecture/core/forgetting.md) |
 | Moment             | A span of records kept together from a thread. [Moments and expiry](architecture/core/memory.md#moments-and-expiry)                                                                                                 |

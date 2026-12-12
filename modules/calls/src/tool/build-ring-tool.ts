@@ -2,7 +2,6 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { ringsPerHour } from '../ring/pick-ring-refusal';
 import { ringCall } from '../ring/ring-call';
 import type { CallsContext } from '../types';
 
@@ -11,7 +10,10 @@ const refusals = ['do_not_disturb', 'quiet_hours', 'call_running', 'no_device'] 
 
 // The tool that rings the user for a call. The conversation and a started task granted it hold it,
 // and a call never does. The outcome of the ring wakes the thread that rang.
-export function buildRingTool(readCalls: () => CallsContext | undefined): ToolDefinition {
+export function buildRingTool(
+  readCalls: () => CallsContext | undefined,
+  ringsPerHour: number,
+): ToolDefinition {
   return defineTool({
     name: ringToolName,
     description:

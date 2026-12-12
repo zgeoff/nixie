@@ -23,7 +23,7 @@ export async function readIndexRows(
   parts: StoreParts,
   options: IndexRowOptions,
 ): Promise<readonly IndexRow[]> {
-  const now = parts.context.gate.clock.now();
+  const now = parts.context.clock.now();
 
   const rows = await parts.context.log.writer.db
     .$extendTables<MemoryTables>()

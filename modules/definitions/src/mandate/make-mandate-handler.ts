@@ -15,7 +15,6 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { RuleContext } from '../runtime/write-runtime-rule';
 import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
-import { buildMemorySuggestedRuleFields } from '../utils/build-memory-suggested-rule-fields';
 import { readProposalRecords } from '../utils/read-proposal-records';
 import { toConditionFields } from '../utils/to-condition-fields';
 import { findSealedMandateRules } from './find-sealed-mandate-rules';
@@ -60,7 +59,6 @@ function toBody(record: LogRecord | undefined, groupNames: RuleGroupNames): Prop
       title: sealed.title,
       ends: new Date(proposed.expires).toISOString(),
       ...Object.fromEntries(sentences.map((sentence, index) => [`rule ${index + 1}`, sentence])),
-      ...buildMemorySuggestedRuleFields(rules),
     },
     ruleSentence: null,
     ...toConditionFields(rules, noteBy),

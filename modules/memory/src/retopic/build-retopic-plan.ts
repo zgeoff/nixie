@@ -1,5 +1,6 @@
 import { pickTopicSpelling } from '../label/pick-topic-spelling';
 import type { TopicMoveCode } from '../utils/error/topic-move-error';
+import { findInvisibleCharacter } from '../write/find-invisible-character';
 import { countMoved } from './count-moved';
 import { formatMovedCounts } from './format-moved-counts';
 import type {
@@ -11,7 +12,6 @@ import type {
 } from './types';
 
 const topicLimit = 40;
-const invisible = /\p{Cf}/u;
 
 // A whole-topic move rewrites the part of each topic that matches `from`, so `people/friends`
 // follows `people` to its new name. Items already under the target topic and subject stay out of
@@ -26,8 +26,13 @@ export function buildRetopicPlan(
     items.map((item) => item.labels.topic),
   );
 
-  if (invisible.test(topic)) {
-    return refuse('INVISIBLE_CHARACTER', 'refused: the new topic holds an invisible character');
+  const found = findInvisibleCharacter([{ name: 'the new topic', text: topic }]);
+
+  if (found !== null) {
+    return refuse(
+      'INVISIBLE_CHARACTER',
+      `refused: ${found.field} holds the invisible character ${found.character} at position ${String(found.position)}. Write it again without that character`,
+    );
   }
 
   const chosen = pickSourceItems(items, source);

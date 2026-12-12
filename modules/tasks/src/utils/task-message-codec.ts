@@ -10,7 +10,9 @@ export const taskMessageCodec = defineRecordCodec(
     to: z.string(),
     kind: taskMessageKindSchema,
     replyTo: z.string().nullable(),
-    onBehalfOf: z.string().array(),
+
+    // a record from before nixie dropped the field holds the event IDs that asked
+    onBehalfOf: z.string().array().exactOptional(),
     hop: z.int(),
     hopLimit: z.int(),
     wake: z.boolean(),

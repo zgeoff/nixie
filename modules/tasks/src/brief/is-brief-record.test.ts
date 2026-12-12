@@ -12,7 +12,6 @@ test.each([
     to: 't4m2',
     kind: 'request',
     replyTo: null,
-    onBehalfOf: [],
     hop,
     hopLimit: 6,
     wake: true,

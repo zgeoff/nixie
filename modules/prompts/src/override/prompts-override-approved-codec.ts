@@ -8,7 +8,9 @@ export const promptsOverrideApprovedCodec = defineRecordCodec(
     approvalID: z.string(),
     proposalHash: z.string(),
     isEdited: z.boolean(),
-    approver: z.literal('owner'),
+
+    // an override that the rules allowed has no approver of its own
+    approver: z.enum(['owner', 'rule']),
     channel: z.enum(['host', 'browser']),
     identityID: z.string().exactOptional(),
   }),

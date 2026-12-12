@@ -100,8 +100,6 @@ export interface StepPolicyFrame {
   // the owner message that started the turn; null in a task run
   readonly turnMessageSequence: number | null;
 
-  // owner messages that a task message carried to the task
-  readonly onBehalfOf: readonly number[];
   readonly sources: readonly RuleSource[];
 }
 

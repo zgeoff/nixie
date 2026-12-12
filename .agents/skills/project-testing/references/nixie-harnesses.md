@@ -4,9 +4,9 @@ Pick the harness by what the suite needs:
 
 - Use the spawned harness, `startE2ENixie`, in a suite in `apps/server/e2e/`, when the suite needs a
   real guest, a crash, a signal, an exit code, or a restart on the same data directory. Only a child
-  process gives a test those. The spawned harness runs the conversation, task and checker roles on
-  the loop harness, with the loop guest in each step's sandbox, and the call role on the Agent SDK
-  harness. Pass `isAgentSDKHarness: true` only in a suite that tests the Agent SDK harness, and
+  process gives a test those. The spawned harness runs the conversation and task roles on the loop
+  harness, with the loop guest in each step's sandbox, and the call role on the Agent SDK harness.
+  Pass `isAgentSDKHarness: true` only in a suite that tests the Agent SDK harness, and
   `isLoopGuestScripted: true` in a crash suite that scripts each step's answer.
 - Use the in-process harness, `startInProcessNixie`, for every other suite that starts nixie, except
   a browser journey, which starts nixie through `startWebJourney`. The in-process harness runs every

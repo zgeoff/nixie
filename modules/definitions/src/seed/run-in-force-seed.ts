@@ -2,7 +2,6 @@ import type { Log } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { EffectOverride } from '@heynixie/policy/rules';
 import { effectNames } from '@heynixie/policy/rules';
-import type { PromptOverrides } from '@heynixie/prompts';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import { buildDefinitionsSnapshot } from '../definition/build-definitions-snapshot';
@@ -36,7 +35,7 @@ import { writeSeed } from './write-seed';
 
 export interface InForceSeedOptions {
   readonly log: Log;
-  readonly buildPolicy: (prompts: PromptOverrides) => SnapshotPolicy;
+  readonly buildPolicy: () => SnapshotPolicy;
   readonly builtInBudgets?: readonly BudgetBase[];
 
   // the triggers that another module owns, which the seed arms beside the definitions
@@ -104,7 +103,7 @@ export async function runInForceSeedInTransaction(
   const selfPlaces = await options.readSelfPlaces?.(tx);
 
   const policy = await readSeedPolicy(tx, {
-    base: options.buildPolicy(inForce.prompts),
+    base: options.buildPolicy(),
     overrides: lists.effects,
     rules: revisions.inForce,
     places: { adds: [], removes: [] },

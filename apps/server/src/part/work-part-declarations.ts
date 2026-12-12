@@ -63,8 +63,8 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'start_record',
-    needs: ['server_parts', 'definitions_seed'],
-    start: makeRetriedStart('start_record', async (parts) => {
+    needs: ['server_parts', 'definitions_seed', 'memory'],
+    start: makeRetriedStart('start_record', async (parts, reader) => {
       const lastAliveAtMs = await readHeartbeat(getHeartbeatPath(parts.config.server.dataDir));
 
       await writeStartRecord(
@@ -82,7 +82,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       );
 
       await warnWithoutOwnerRules(parts);
-      await warnUpgradedRules(parts);
+      await warnUpgradedRules(parts, reader.get('memory'));
     }),
   },
   {

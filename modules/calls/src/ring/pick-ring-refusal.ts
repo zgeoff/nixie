@@ -3,9 +3,6 @@ import { pickStartRefusal } from '../start/pick-start-refusal';
 
 type RingRefusal = 'do_not_disturb' | 'quiet_hours' | 'call_running' | 'no_device';
 
-// the most rings in an hour, so a thread that rings again on each missed ring stops
-export const ringsPerHour = 3;
-
 export interface RingFacts extends StartFacts {
   readonly isDoNotDisturbOn: boolean;
 
@@ -17,6 +14,9 @@ export interface RingFacts extends StartFacts {
 
   // how many calls nixie rang in the last hour
   readonly recentRings: number;
+
+  // the most rings in an hour, from the voice config
+  readonly ringsPerHour: number;
 }
 
 export type RingStop =
@@ -54,10 +54,12 @@ export function pickRingRefusal(facts: RingFacts): RingStop | null {
     return { kind: 'refused', refusal: 'no_device' };
   }
 
-  if (facts.recentRings >= ringsPerHour) {
+  if (facts.recentRings >= facts.ringsPerHour) {
+    const count = facts.ringsPerHour === 1 ? 'once' : `${String(facts.ringsPerHour)} times`;
+
     return {
       kind: 'failed',
-      message: `You rang ${String(ringsPerHour)} times in the last hour, the most you can in an hour. Send a message instead.`,
+      message: `You rang ${count} in the last hour, the most you can in an hour. Send a message instead.`,
     };
   }
 

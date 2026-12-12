@@ -199,7 +199,6 @@ async function setupTest() {
               definitionHash,
               sources: ['task'],
               turnMessageSequence: null,
-              onBehalfOf: [],
             },
           },
           erasable: {
@@ -259,7 +258,6 @@ async function setupTest() {
               definitionID: 'board-notes',
               sources: ['task'],
               turnMessageSequence: null,
-              onBehalfOf: [],
             },
           },
           erasable: { input: { text: 'Boat is ready' }, destinations: [] },
@@ -365,7 +363,6 @@ test('it gives the proposal of an allowed action that no rule now steers the fra
           definitionID: 'board-notes',
           sources: ['task'],
           turnMessageSequence: null,
-          onBehalfOf: [],
         },
       },
       erasable: { input: { text: 'Boat is ready' }, destinations: [] },
@@ -440,7 +437,6 @@ test('it denies an allowed variant call when a rule now denies that variant', as
           definitionID: 'board-notes',
           sources: ['task'],
           turnMessageSequence: null,
-          onBehalfOf: [],
         },
       },
       erasable: { input: { kind: 'risky', query: 'a' }, destinations: [] },
@@ -508,7 +504,6 @@ test('it fails an approved in-step call rule_denied, and runs no call, when a ru
           definitionID: 'board-notes',
           sources: ['task'],
           turnMessageSequence: null,
-          onBehalfOf: [],
         },
       },
       erasable: { input: { board: 'harbour' }, destinations: [] },
@@ -798,7 +793,6 @@ test('it denies an attempt on the queued arguments, which an approval edited, wh
           definitionID: 'board-notes',
           sources: ['task'],
           turnMessageSequence: null,
-          onBehalfOf: [],
         },
       },
       erasable: { input: { topic: 'fine', text: 'Hi' }, destinations: [] },
@@ -839,18 +833,27 @@ test('it lets a call run that its rule allowed, when its tool still has the pin 
   expect(verdict.kind).toBe('go');
 });
 
-test.each([
-  { title: 'another pin', version: { pinHash: 'pin-1', definitionsHash: 'snapshot-2' } },
-  { title: 'another declaration', version: { pinHash: 'pin-2', definitionsHash: 'snapshot-1' } },
-  { title: 'no declaration', version: { pinHash: 'pin-2', definitionsHash: null } },
-])('it asks again for a call that its rule allowed, when its tool has $title now', async (row) => {
+test('it asks again for a call that its rule allowed, when its tool has another pin now', async () => {
   const ctx = await setupTest();
-  const verdict = await ctx.queuePinnedCall(row.version);
+  const verdict = await ctx.queuePinnedCall({ pinHash: 'pin-1', definitionsHash: 'snapshot-2' });
 
   invariant(verdict.kind === 'ask', 'the changed tool asks');
 
   expect(verdict.cause).toBe('always_ask');
 });
+
+test.each([
+  { title: 'another declaration', version: { pinHash: 'pin-2', definitionsHash: 'snapshot-1' } },
+  { title: 'no declaration', version: { pinHash: 'pin-2', definitionsHash: null } },
+])(
+  'it lets a call run that its rule allowed, when its tool has $title but the same pin now',
+  async (row) => {
+    const ctx = await setupTest();
+    const verdict = await ctx.queuePinnedCall(row.version);
+
+    expect(verdict.kind).toBe('go');
+  },
+);
 
 test('it lets a call run that its tool changed, when the owner answered a question about the changed tool', async () => {
   const ctx = await setupTest();

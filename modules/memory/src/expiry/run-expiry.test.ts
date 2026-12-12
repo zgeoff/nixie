@@ -23,7 +23,7 @@ async function setupTest() {
   const oldAtMs = Date.UTC(2026, 0, 1);
   const clock = createFakeClock({ startMs: oldAtMs });
 
-  const memory = await startTestMemory({ logClock: clock, gate: { clock } });
+  const memory = await startTestMemory({ logClock: clock, clock });
 
   const lookup = buildMockToolDefinition({
     name: 'notes.lookup',

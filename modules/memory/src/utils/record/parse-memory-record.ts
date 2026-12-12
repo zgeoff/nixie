@@ -1,7 +1,14 @@
 import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
 import type { ContentSource, EnvelopeRecord, JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
-import type { MemoryChange, MemoryOrigin, QuoteEvidence, VersionState } from '../../types';
+import type {
+  MemoryChange,
+  MemoryOrigin,
+  MemorySource,
+  QuoteEvidence,
+  VersionState,
+} from '../../types';
+import { memorySourceSchema } from '../parse-sources';
 
 const quoteEvidence = z.strictObject({
   recordSequence: z.int(),
@@ -29,6 +36,8 @@ const versionAdded = z.strictObject({
   shortID: z.string().nullable().default(null),
 
   until: z.int().nullable().default(null),
+
+  sources: z.array(memorySourceSchema).default([]),
 });
 
 const pinned = z.strictObject({ itemID: z.string(), isPinned: z.boolean() });
@@ -63,6 +72,8 @@ interface VersionAddedRecord {
   readonly shortID: string | null;
 
   readonly until: number | null;
+
+  readonly sources: readonly MemorySource[];
 }
 
 export type MemoryRecord =

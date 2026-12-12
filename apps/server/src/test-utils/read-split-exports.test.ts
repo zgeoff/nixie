@@ -40,17 +40,7 @@ test.each([
   ['modules/policy', ['./action', './budget', './place', './rules', './test-utils']],
   [
     'modules/sessions',
-    [
-      './checker',
-      './checker-types',
-      './events',
-      './memory',
-      './records',
-      './runner',
-      './status',
-      './turn',
-      './test-utils',
-    ],
+    ['./events', './memory', './records', './runner', './status', './turn', './test-utils'],
   ],
   ['modules/tasks', ['./inbox', './runner', './runs', './task', './test-utils']],
   [

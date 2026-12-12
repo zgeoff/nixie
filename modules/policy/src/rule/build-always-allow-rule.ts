@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { JSONObject } from '@heynixie/log/records';
-import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
 import type { Rule, RuleCheck, RuleForm } from '../types';
 import { toCanonicalText } from '../utils/to-canonical-text';
 import type { ToolShape } from '../utils/tool-shapes';
@@ -38,7 +37,7 @@ const taskKeyword = '@task';
 // no rule. A tool of a destination shape pins its destination alone, and with none it gets no rule.
 export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowRule | null {
   // a move's topics are free text that no check can pin, so a rule for one move would allow any
-  if (isActionHeldMemoryTool(facts.tool)) {
+  if (facts.tool === 'memory.retopic') {
     return null;
   }
 

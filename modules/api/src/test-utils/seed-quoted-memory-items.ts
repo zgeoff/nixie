@@ -7,6 +7,9 @@ export interface QuotedMemoryItems {
   // the message that the first item quotes
   readonly sequence: number;
 
+  // a message that no item's first version quotes, which the forget leaves
+  readonly otherSequence: number;
+
   // an item of 2 versions whose first version quotes the message
   readonly quoting: { readonly itemID: string; readonly version: number };
 
@@ -63,5 +66,5 @@ export async function seedQuotedMemoryItems(
     provenance,
   });
 
-  return { sequence: message.sequence, quoting, unrelated };
+  return { sequence: message.sequence, otherSequence: other.sequence, quoting, unrelated };
 }

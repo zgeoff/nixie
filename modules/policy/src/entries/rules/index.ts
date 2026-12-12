@@ -29,6 +29,7 @@ export { parseEffectOverrides } from '../../effect/parse-effect-overrides';
 export { findConnectionDenial } from '../../rule/find-connection-denial';
 export { parseRule } from '../../rule/parse-rule';
 export { isAddressPattern } from '../../rule/is-address-pattern';
+export { isToolMatch } from '../../rule/is-tool-match';
 export { pickLegacyRuleIDs } from '../../rule/pick-legacy-rule-ids';
 export { legacyDestinations } from '../../rule/legacy-destinations';
 export { destinationKeywords, isDestinationKeyword } from '../../rule/destination-keywords';
@@ -57,7 +58,6 @@ export { replayDecision } from '../../rule/replay-decision';
 export { toStoredDecision } from '../../rule/to-stored-decision';
 
 export type {
-  AllowingRule,
   AskCause,
   CallDestination,
   ConditionError,
@@ -66,8 +66,7 @@ export type {
   Effect,
   EffectDeclaration,
   EffectOverride,
-  MemoryWriteFacts,
-  NamingRule,
+  AllowingRule,
   ConnectionScope,
   PolicyCall,
   PolicyDecision,
@@ -101,9 +100,6 @@ export {
 } from '../../rule/rule-body-schema';
 
 export { isRuleMatch } from '../../rule/is-rule-match';
-export type { RuleNeed } from '../../memory/is-need-met';
-export { isNeedMet } from '../../memory/is-need-met';
-export { listUncoveredMemoryWrites } from '../../memory/list-uncovered-memory-writes';
 export { policyRecordTopics } from '../../policy/policy-record-topics';
 export { checkCondition } from '../../condition/check-condition';
 export { describeCondition } from '../../condition/describe-condition';
@@ -121,7 +117,6 @@ export type {
 } from '../../condition/types';
 
 export { matchRule } from '../../rule/is-rule-match';
-export { grantingTools } from '../../utils/granting-tools';
 export { collectTaskRuleChanges } from '../../rule/collect-task-rule-changes';
 
 export type {

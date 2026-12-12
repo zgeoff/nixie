@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildStubDefinitionsRepo, buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import { buildMockCheckerAnswer } from '@heynixie/memory/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
@@ -71,7 +70,6 @@ test('it opens a pull request whose merge the seed accepts as a vendored skill, 
   const tool = buildSkillVendorTool({
     source: publisher.source,
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   const outcome = await tool.run(
@@ -152,7 +150,6 @@ test("it lists a planted URL and a planted pip install in the pull request's rep
   const tool = buildSkillVendorTool({
     source: publisher.source,
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   await tool.run(
@@ -201,7 +198,6 @@ test.each([
       readSkill,
     },
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   const outcome = await tool.run(
@@ -243,7 +239,6 @@ test('it refuses to replace a skill of the owner that has no lock entry', async 
   const tool = buildSkillVendorTool({
     source: publisher.source,
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   const outcome = await tool.run(
@@ -283,7 +278,6 @@ test('it refuses a skill that fails the checks the seed runs', async () => {
   const tool = buildSkillVendorTool({
     source: publisher.source,
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   const outcome = await tool.run(
@@ -318,7 +312,6 @@ test('it refuses a folder with no SKILL.md', async () => {
   const tool = buildSkillVendorTool({
     source: publisher.source,
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   const outcome = await tool.run(
@@ -341,48 +334,7 @@ test('it refuses a folder with no SKILL.md', async () => {
   });
 });
 
-test('it refuses a review when no review model runs, before it fetches', async () => {
-  const ctx = await setupTest();
-
-  const readSkill = mock(() =>
-    Promise.resolve<SkillSourceRead>({ status: 'refused', reason: 'no read expected' }),
-  );
-
-  const tool = buildSkillVendorTool({
-    source: {
-      label: 'Example host',
-      exampleRepository: 'https://git.example/a/b',
-      refuseRepository: () => null,
-      readSkill,
-    },
-    repo: ctx.definitions,
-    readReviewer: () => null,
-  });
-
-  const outcome = await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'skill.vendor',
-      input: {
-        repository: 'https://github.com/example/skills',
-        path: 'tide-tables',
-        commit: '3f6c1a528e0b4d7a9c215b7e4f0d9a133f6c1a52',
-        review: true,
-      },
-      toolUseID: null,
-    },
-    ctx.context,
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message: 'no review model runs in this deployment, so call again without review',
-  });
-
-  expect(readSkill).not.toHaveBeenCalled();
-});
-
-test('it refuses a repository the source does not read before it checks for a review model', async () => {
+test('it refuses a repository the source does not read, before it fetches', async () => {
   const ctx = await setupTest();
 
   const readSkill = mock(() =>
@@ -397,7 +349,6 @@ test('it refuses a repository the source does not read before it checks for a re
       readSkill,
     },
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   const outcome = await tool.run(
@@ -408,7 +359,6 @@ test('it refuses a repository the source does not read before it checks for a re
         repository: 'https://other.example/example/skills',
         path: 'tide-tables',
         commit: '3f6c1a528e0b4d7a9c215b7e4f0d9a133f6c1a52',
-        review: true,
       },
       toolUseID: null,
     },
@@ -421,56 +371,6 @@ test('it refuses a repository the source does not read before it checks for a re
   });
 
   expect(readSkill).not.toHaveBeenCalled();
-});
-
-test('it adds the advisory review to the report when the call asks for one', async () => {
-  const ctx = await setupTest();
-
-  const publisher = createStubSkillSource({
-    repository: 'https://github.com/example/skills',
-    files: {
-      'tide-tables/SKILL.md': '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n',
-    },
-  });
-
-  const check = mock(() =>
-    Promise.resolve(
-      buildMockCheckerAnswer({
-        verdict: 'not_asserted',
-        reason: 'SKILL.md only reads a table.',
-        model: 'review-model',
-      }),
-    ),
-  );
-
-  const tool = buildSkillVendorTool({
-    source: publisher.source,
-    repo: ctx.definitions,
-    readReviewer: () => check,
-  });
-
-  await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'skill.vendor',
-      input: {
-        repository: 'https://github.com/example/skills',
-        path: 'tide-tables',
-        commit: publisher.commit,
-        review: true,
-      },
-      toolUseID: null,
-    },
-    ctx.context,
-  );
-
-  const [pullRequest] = ctx.definitions.readPullRequests();
-
-  invariant(pullRequest);
-
-  expect(pullRequest.change.body).toEndWith(
-    '### Advisory model review\n\nA model read the skill. Its view is advice only and lets nothing in.\n\nThe model found nothing beyond what the description says (`review-model`): `SKILL.md only reads a table.`\n',
-  );
 });
 
 test('it moves a vendored skill to a new commit and removes the files the new commit drops', async () => {
@@ -508,7 +408,6 @@ test('it moves a vendored skill to a new commit and removes the files the new co
   const tool = buildSkillVendorTool({
     source: publisher.source,
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   await tool.run(
@@ -557,7 +456,6 @@ test('it writes a second call for one skill after the first call, so the pull re
   const tool = buildSkillVendorTool({
     source: publisher.source,
     repo: ctx.definitions,
-    readReviewer: () => null,
   });
 
   const gate = Promise.withResolvers<void>();

@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { readRecordEvents } from '@heynixie/api/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { renamedToolNames, toSDKToolName } from '@heynixie/tools/names';
-import { parseFencedResult } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { createApprovedItems } from './test-utils/create-approved-items';
 import { createTestClient } from './test-utils/create-test-client';
 import { runHostCommand } from './test-utils/run-host-command';
 import { runTestReset } from './test-utils/run-test-reset';
@@ -60,7 +60,7 @@ test('it puts the snapshot hash of the definitions in force on every record', as
         status: 'readable',
         fields: {
           text: 'Plum-message-7QK2',
-          spans: [{ start: 0, end: 17, source: 'unknown' }],
+          spans: [{ start: 0, end: 17, source: 'typed' }],
           sessionLabel: 'laptop',
         },
       },
@@ -378,61 +378,7 @@ test('it shows the model the label you set on a session through the session comm
   ]);
 });
 
-test('it applies a remembered fact that the owner typed, with their words as its evidence', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: {
-          gist: 'a gist',
-          topic: 'a topic',
-          text: 'Sister Ada lives in Leeds',
-          quote: 'my sister Ada lives in Leeds',
-        },
-      },
-    },
-    { text: 'Noted.' },
-  );
-
-  ctx.guest.addCheckAnswers({ verdict: 'asserted', reason: 'Stated.' });
-
-  await sendClientMessage(
-    api.client,
-    {
-      text: 'Remember that my sister Ada lives in Leeds.',
-      spans: [{ start: 0, end: 43, source: 'typed' }],
-    },
-    'Noted.',
-  );
-
-  ctx.signalStop();
-
-  const run = await ctx.waitForExit();
-
-  const message = run.records.find((record) => record.kind === 'owner_message');
-
-  invariant(message, 'the run recorded no owner message');
-
-  expect(run.records.filter((record) => record.kind === 'memory.version_added')).toMatchObject([
-    {
-      contentSource: 'owner',
-      payload: {
-        change: 'created',
-        origin: 'conversation',
-        source: 'owner',
-        state: 'active',
-        evidence: { recordSequence: message.sequence, start: 14, end: 42 },
-      },
-    },
-  ]);
-
-  expect(run.records.filter((record) => record.kind === 'memory.proposed')).toStrictEqual([]);
-});
-
-test('it applies a remembered fact cited by the event ID its stamp showed, with no log read, against that message alone', async () => {
+test('it applies a remembered fact cited by the event ID its stamp showed, with that message as its source', async () => {
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
@@ -458,88 +404,31 @@ test('it applies a remembered fact cited by the event ID its stamp showed, with 
           gist: 'a gist',
           topic: 'a topic',
           text: 'Bike lock code 3906',
-          quote: 'bike lock code is 3906',
-          eventID: `#${eventID}`,
+          eventIDs: [`#${eventID}`],
         },
       },
     },
     { text: 'Saved.' },
   );
 
-  ctx.guest.addCheckAnswers({ verdict: 'asserted', reason: 'Stated.' });
-
-  await sendClientMessage(
-    api.client,
-    {
-      text: 'Remember my bike lock code is 3906.',
-      spans: [{ start: 0, end: 35, source: 'typed' }],
-    },
-    'Saved.',
-  );
+  await sendClientMessage(api.client, { text: 'Remember that, please.' }, 'Saved.');
 
   ctx.signalStop();
 
   const run = await ctx.waitForExit();
 
   expect(run.records.filter((record) => record.kind === 'memory.version_added')).toMatchObject([
-    { payload: { source: 'owner', evidence: { recordSequence: eventID, start: 3, end: 25 } } },
-  ]);
-});
-
-test('it lists the proposal the model made when the model calls the pending tool', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  ctx.guest.addReplies(
     {
-      toolUse: {
-        name: 'memory.remember',
-        input: { gist: 'a gist', topic: 'a topic', text: 'Keeps two cats' },
+      contentSource: 'owner',
+      payload: {
+        change: 'created',
+        origin: 'conversation',
+        source: 'owner',
+        state: 'active',
+        sources: [{ eventID, kind: 'owner_message' }],
       },
     },
-    { text: 'Noted.' },
-    { toolUse: { name: 'proposal.list_pending', input: { text: true } } },
-    { text: 'One proposal waits.' },
-  );
-
-  await sendClientMessage(api.client, { text: 'I keep two cats.' }, 'Noted.');
-
-  const records = await sendClientMessage(
-    api.client,
-    { text: 'What still waits for me?' },
-    'One proposal waits.',
-  );
-
-  const pending = ctx.toolResults.at(-1);
-
-  invariant(pending);
-
-  const textBlock = z.object({ type: z.literal('text'), text: z.string() });
-  const answer = z.object({ content: z.array(textBlock) }).parse(JSON.parse(pending.result));
-
-  expect(pending.name).toBe('proposal.list_pending');
-
-  expect(parseFencedResult(answer)).toMatchObject({
-    proposals: [
-      {
-        shortID: expect.toBeString(),
-        family: 'memory',
-        task: null,
-        state: 'pending',
-        lapsesAt: expect.toBeString(),
-        change: 'add',
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Keeps two cats',
-        reason: expect.toStartWith('no_quote'),
-      },
-    ],
-  });
-
-  expect(records.findLast((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
-    outcome: 'result',
-    content: { result: { proposals: [{ shortID: expect.toBeString() }] } },
-  });
+  ]);
 });
 
 test('it runs the turn after you forget a message the live session holds on a rebuilt session without its text', async () => {
@@ -760,95 +649,6 @@ test('it issues a code from the running server through the enrol-code command', 
   expect(session.token).toBeString();
 });
 
-test('it lists a pending memory proposal and approves it through the memory commands', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: { gist: 'a gist', topic: 'a topic', text: 'Likes jazz' },
-      },
-    },
-    { text: 'Noted.' },
-  );
-
-  await sendClientMessage(api.client, { text: 'I like jazz.' }, 'Noted.');
-
-  const listed = await runHostCommand(ctx.configPath, ['memory-pending']);
-
-  const [proposal] = z
-    .tuple([
-      z.object({
-        proposalID: z.string(),
-        itemID: z.string(),
-        actionHash: z.string(),
-        text: z.string(),
-      }),
-    ])
-    .parse(JSON.parse(listed.stdout));
-
-  const approved = await runHostCommand(ctx.configPath, [
-    'memory-approve',
-    proposal.proposalID,
-    '--hash',
-    proposal.actionHash,
-  ]);
-
-  expect(proposal.text).toBe('Likes jazz');
-
-  expect(JSON.parse(approved.stdout)).toStrictEqual({
-    status: 'applied',
-    itemID: proposal.itemID,
-    version: 1,
-  });
-});
-
-test('it shows the conversation your reason for a proposal you rejected in the web client on its next turn', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: { gist: 'a gist', topic: 'a topic', text: 'Plays squash daily' },
-      },
-    },
-    { text: 'Noted.' },
-    { text: 'Understood.' },
-  );
-
-  await sendClientMessage(api.client, { text: 'I played squash today.' }, 'Noted.');
-
-  const listed = await api.client.approvals.listItems();
-
-  const [item] = listed.items;
-
-  invariant(item);
-
-  const proposal = item.proposal;
-
-  await api.client.approvals.answerProposal({
-    clientActionID: crypto.randomUUID(),
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    choice: 'decline',
-    note: 'only on weekends, not every day',
-  });
-
-  await sendClientMessage(api.client, { text: 'Did you save the squash thing?' }, 'Understood.');
-
-  expect(ctx.guest.turns.at(-1)?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `Your memory proposal ${proposal.shortID} was declined: only on weekends, not every day`,
-      ),
-    },
-  ]);
-});
-
 test('it logs no info event, its stop included, at the warn level the configuration sets', async () => {
   const nixie = await startInProcessNixie({ logLevel: 'warn' });
 
@@ -900,23 +700,33 @@ test('it warns of a key no module reads and starts', async () => {
   });
 });
 
-test('it refuses to start when a pronoun names a settings entry the secrets file lacks, and exits 1', async () => {
+test('it warns of the keys that an older release read, and starts', async () => {
   const nixie = await startInProcessNixie({
-    extraConfig: ['owner:', '  pronouns: { they: deployment:owner_they, their: their }'],
-    extraSecrets: ['settings:', '  owner_name: Wren Halloway'],
+    extraConfig: [
+      'owner:',
+      '  pronouns: { they: she, their: her }',
+      'memory:',
+      '  evidence_window: 5',
+      'policy:',
+      '  consent:',
+      '    link_max_age: 12',
+    ],
   });
+
+  await nixie.waitForLogEvent('ready');
+
+  nixie.signalStop();
 
   const exitCode = await nixie.exited;
-  const failure = await nixie.waitForLogEvent('command.failed');
 
-  expect(exitCode).toBe(1);
+  expect(exitCode).toBe(0);
 
-  expect(failure).toMatchObject({
-    command: 'serve',
-    message: expect.toInclude(
-      'deployment:owner_they names a setting, and the secrets file has no settings entry owner_they',
-    ),
-  });
+  expect(
+    nixie
+      .readLogEvents()
+      .filter((entry) => entry.event === 'config.unknown_key')
+      .map((entry) => entry['key']),
+  ).toStrictEqual(['memory.evidence_window', 'owner.pronouns', 'policy.consent']);
 });
 
 test('it resets the running server through the reset command, which exits 0 with the server', async () => {
@@ -1095,31 +905,7 @@ test('it forgets every memory item through a reset of the memories, and keeps th
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: {
-          gist: 'a gist',
-          topic: 'a topic',
-          text: 'Brother Tomas keeps goats',
-          quote: 'my brother Tomas keeps goats',
-        },
-      },
-    },
-    { text: 'Noted-reply-2HX' },
-  );
-
-  ctx.guest.addCheckAnswers({ verdict: 'asserted', reason: 'Stated.' });
-
-  await sendClientMessage(
-    api.client,
-    {
-      text: 'Remember that my brother Tomas keeps goats.',
-      spans: [{ start: 0, end: 43, source: 'typed' }],
-    },
-    'Noted-reply-2HX',
-  );
+  await createApprovedItems(ctx, api.client, ['Brother Tomas keeps goats']);
 
   const reset = await runHostCommand(ctx.configPath, ['reset', '--only', 'memories', '--yes']);
 
@@ -1143,13 +929,10 @@ test('it forgets every memory item through a reset of the memories, and keeps th
       (record) => record.kind === 'owner_message' || record.kind === 'model.reply',
     ),
   ).toMatchObject([
-    {
-      erasable: {
-        status: 'readable',
-        fields: { text: 'Remember that my brother Tomas keeps goats.' },
-      },
-    },
-    { erasable: { status: 'readable', fields: { text: 'Noted-reply-2HX' } } },
+    { erasable: { status: 'readable', fields: { text: 'Note a few things down for me.' } } },
+    { erasable: { status: 'readable', fields: { text: 'Ready.' } } },
+    { erasable: { status: 'readable', fields: { text: 'Go ahead.' } } },
+    { erasable: { status: 'readable', fields: { text: 'Noted them down.' } } },
   ]);
 });
 
@@ -1157,32 +940,11 @@ test('it shreds the conversation through a reset of the conversations, and keeps
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
+  await createApprovedItems(ctx, api.client, ['Aunt Mira bakes on Sundays']);
+
   ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: {
-          gist: 'a gist',
-          topic: 'a topic',
-          text: 'Aunt Mira bakes on Sundays',
-          quote: 'my aunt Mira bakes on Sundays',
-        },
-      },
-    },
-    { text: 'Saffron-reply-5JD' },
     { toolUse: { name: 'memory.recall', input: { query: 'Mira bakes' } } },
     { text: 'Hello again.' },
-  );
-
-  ctx.guest.addCheckAnswers({ verdict: 'asserted', reason: 'Stated.' });
-
-  await sendClientMessage(
-    api.client,
-    {
-      text: 'Remember that my aunt Mira bakes on Sundays.',
-      spans: [{ start: 0, end: 44, source: 'typed' }],
-    },
-    'Saffron-reply-5JD',
   );
 
   const reset = await runTestReset(ctx, ['--only', 'conversations', '--yes']);
@@ -1206,7 +968,11 @@ test('it shreds the conversation through a reset of the conversations, and keeps
   expect(reset.command.exitCode).toBe(0);
   expect(reset.serverExit).toBe(0);
   expect(turn.resume).toBeNull();
-  expect(JSON.stringify(turn.input)).not.toMatch(/aunt Mira|Saffron-reply-5JD|since forgotten/u);
+
+  expect(JSON.stringify(turn.input)).not.toMatch(
+    /Note a few things|Noted them down|since forgotten/u,
+  );
+
   expect(recalled.result).toInclude('Aunt Mira bakes on Sundays');
 
   expect(
@@ -1214,6 +980,8 @@ test('it shreds the conversation through a reset of the conversations, and keeps
       .filter((record) => record.kind === 'owner_message' || record.kind === 'model.reply')
       .map((record) => record.erasable),
   ).toMatchObject([
+    { status: 'shredded' },
+    { status: 'shredded' },
     { status: 'shredded' },
     { status: 'shredded' },
     { status: 'readable', fields: { text: 'Lantern-message-6HN' } },

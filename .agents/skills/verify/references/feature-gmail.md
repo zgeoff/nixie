@@ -11,8 +11,8 @@ it answers, and a send to a recipient with no permission waits on a card until t
   account and the subject, and sends nothing until the user answers.
 - edit: "Edit" on the card opens the textbox "Text". Once you change the text of a mail with an HTML
   version, a status under it says the HTML version is dropped and nixie sends your text alone.
-- wake-rule: `gmail.wake_set` waits as a routine proposal. Once approved, the rule watches the
-  account's mail.
+- wake-rule: `gmail.wake_set` applies at once under the starter rule `allow-wake-rules`, and the
+  rule watches the account's mail.
 - wake: nixie polls Gmail, and a new mail that a rule matches starts a turn. A mail that no rule
   matches leaves nothing behind.
 
@@ -49,14 +49,11 @@ bun verify gmail sent
 Now `data.sent` holds the reply to "Q3 numbers", with your edited text and no HTML part.
 
 For a wake, queue `--gmail-watch '{"from":"@library.example.org"}'` and send a message. Queue the
-reply for the turn that the approval starts, and approve the routine proposal with "Approve all
-routine". Then queue the reply for the wake, deliver a mail whose subject no earlier check used, and
-move the clock to the next poll:
+reply for the turn that the call starts. Then queue the reply for the wake, deliver a mail whose
+subject no earlier check used, and move the clock to the next poll:
 
 ```wringer
 bun verify action script-reply --text 'Thanks, I have your answer.'
-bun verify browser goto /proposals
-bun verify browser click --role button --name 'Approve all routine'
 bun verify action script-reply --text 'I saw the library mail.'
 bun verify action deliver-gmail --from hello@library.example.org --subject 'Your sign-in code'
 bun verify action advance-clock --minutes 3
@@ -73,5 +70,3 @@ again after a few seconds before you judge it, because the wake's turn can come 
 - A sent reply sets a wake rule on its own thread, so `wake_rules` holds a row for that thread
   beside the one you set.
 - `gmail sent` lists every mail since the app started, so find your reply by its subject.
-- "Approve all routine" approves every routine card on the page, including those other checks left,
-  such as a held `computer.run`. Drive the wake on a new run, or answer the leftover cards first.

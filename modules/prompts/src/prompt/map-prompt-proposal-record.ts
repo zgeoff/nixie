@@ -15,6 +15,10 @@ export function mapPromptProposalRecord(record: EnvelopeRecord): ProposalChange 
   if (record.kind === promptsOverrideProposedCodec.kind) {
     const proposed = promptsOverrideProposedCodec.decode(record.payload);
 
+    if (proposed.isAllowedByRule === true) {
+      return null;
+    }
+
     return {
       type: 'create',
       proposal: {
@@ -36,6 +40,10 @@ export function mapPromptProposalRecord(record: EnvelopeRecord): ProposalChange 
 
   if (record.kind === promptsOverrideApprovedCodec.kind) {
     const approved = promptsOverrideApprovedCodec.decode(record.payload);
+
+    if (approved.approver === 'rule') {
+      return null;
+    }
 
     return {
       type: 'close',

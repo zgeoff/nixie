@@ -42,8 +42,7 @@ test('it refuses a prompt that nixie does not have', () => {
   ).toStrictEqual([
     {
       path: 'nixie.yaml',
-      reason:
-        'prompts: no prompt is named greeter; the prompts are content-checker, retirement-checker, session, compaction, task',
+      reason: 'prompts: no prompt is named greeter; the prompts are session, compaction, task',
     },
   ]);
 });

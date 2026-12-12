@@ -116,6 +116,9 @@ export interface ConversationEndpointTools {
   readonly refreshDefinitions: () => Promise<DefinitionsInForce | null>;
   readonly runInForceSeed: () => Promise<void>;
 
+  // wakes the export of definitions to the definitions repo
+  readonly wakeExports: () => void;
+
   // the short ID of each vault group that a mandate names; none where the vault is off
   readonly readVaultGroupShortIDs: Parameters<typeof buildMandateTool>[0]['readVaultGroupShortIDs'];
 

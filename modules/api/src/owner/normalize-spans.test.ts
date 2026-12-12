@@ -49,9 +49,9 @@ test.each([
     ],
   ],
   ['missing', []],
-])('it labels the whole message unknown when its spans are %s', (_label, spans) => {
+])('it makes the whole message one typed span when its spans are %s', (_label, spans) => {
   expect(normalizeSpans('hello PASTED', spans)).toStrictEqual({
-    spans: [{ start: 0, end: 12, source: 'unknown' }],
+    spans: [{ start: 0, end: 12, source: 'typed' }],
     labelled: 'unknown',
   });
 });

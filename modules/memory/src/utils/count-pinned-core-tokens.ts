@@ -3,7 +3,7 @@ import type { ContentSource } from '@heynixie/log/records';
 import type { MemoryApproval } from '@heynixie/sessions/memory';
 import { renderSubjectGroups } from '@heynixie/sessions/memory';
 import { mintBlockID } from '@heynixie/wire/text';
-import type { MemoryOrigin, MemorySubject } from '../types';
+import type { MemoryOrigin, MemorySubject, ShownMemorySource } from '../types';
 
 export interface CorePin {
   readonly itemID: string;
@@ -17,10 +17,11 @@ export interface CorePin {
   readonly source: ContentSource;
   readonly approval: MemoryApproval | null;
   readonly evidenceQuote: string | null;
+  readonly sources?: readonly ShownMemorySource[];
 }
 
 export interface CoreCountContext {
-  readonly gate: { readonly ownerName: string };
+  readonly ownerName: string;
 }
 
 const widestDay = Date.UTC(2000, 8, 30);
@@ -30,7 +31,7 @@ export function countPinnedCoreTokens(context: CoreCountContext, core: readonly 
     return 0;
   }
 
-  const lines = { ownerName: context.gate.ownerName, defaultZone: 'UTC', now: new Date(0) };
+  const lines = { ownerName: context.ownerName, defaultZone: 'UTC', now: new Date(0) };
 
   // The budget counts what the owner pinned. The fence markup around each item's text is a fixed
   // cost of rendering that the budget leaves out. Each item gets its own random fence, and only

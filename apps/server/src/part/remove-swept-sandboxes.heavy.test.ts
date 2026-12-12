@@ -16,7 +16,6 @@ import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import type { Sandbox } from '@heynixie/sandbox';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
 import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { checkerOwner } from '@heynixie/sessions/checker';
 import { conversationTaskID, taskCreatedCodec } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -144,7 +143,7 @@ async function setupTest() {
   };
 }
 
-test('it spares the sandboxes of the conversation, the checker and each open started task, with a stored runner or none, and removes the rest', async () => {
+test('it spares the sandboxes of the conversation and each open started task, with a stored runner or none, and removes the rest, such as the old checker', async () => {
   const ctx = await setupTest();
   const step = await ctx.seed.conversationStep();
   const stored = await ctx.seed.task({ starter: step.claim, name: 'Tide tables', brief: 'Tides.' });
@@ -153,7 +152,7 @@ test('it spares the sandboxes of the conversation, the checker and each open sta
   await ctx.seed.unrunnerTask('k3vq8m2xpa');
 
   await Promise.all(
-    [conversationTaskID, checkerOwner, stored, 'k3vq8m2xpa', closed, 'a-stranger'].map((owner) =>
+    [conversationTaskID, 'checker', stored, 'k3vq8m2xpa', closed, 'a-stranger'].map((owner) =>
       ctx.seed.sandbox(owner),
     ),
   );
@@ -165,7 +164,11 @@ test('it spares the sandboxes of the conversation, the checker and each open sta
     imageExemptOwners: [],
   });
 
-  expect(ctx.destroyed).toIncludeSameMembers([`sandbox-of-${closed}`, 'sandbox-of-a-stranger']);
+  expect(ctx.destroyed).toIncludeSameMembers([
+    'sandbox-of-checker',
+    `sandbox-of-${closed}`,
+    'sandbox-of-a-stranger',
+  ]);
 });
 
 test("it removes the leftover sandbox of an earlier release's worker run", async () => {

@@ -27,7 +27,7 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
     listItems: approvals.listItems.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      return readApprovalItems(context, deps, parts.readMemory);
+      return readApprovalItems(context, deps);
     }),
 
     readProposals: approvals.readProposals.handler(async (options) => {
@@ -37,7 +37,7 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
         options.errors.UNAUTHORIZED,
       );
 
-      return readApprovalProposals(context, deps, parts.readMemory, {
+      return readApprovalProposals(context, deps, {
         caller,
         proposalIDs: options.input.proposalIDs,
       });

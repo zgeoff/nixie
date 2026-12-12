@@ -14,7 +14,6 @@ async function setupTest() {
   const exampleDir = join(import.meta.dir, '../../../docs/guides/examples/note-taking');
 
   const nixie = await startE2ENixie({
-    isCheckerScripted: true,
     taskDefinitions: [
       {
         id: 'note-taking',
@@ -27,7 +26,7 @@ async function setupTest() {
   return { nixie };
 }
 
-test('it fires the daily note-taking example and saves a memory that cites the message it quotes', async () => {
+test('it fires the daily note-taking example and saves a memory that cites the message it came from', async () => {
   const ctx = await setupTest();
 
   const process = ctx.nixie.harness.start();
@@ -41,10 +40,6 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   ctx.nixie.model.addReplies({
     text: 'Noted.',
     when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
-  });
-
-  ctx.nixie.checkerModel.addReplies({
-    text: JSON.stringify({ verdict: 'asserted', reason: 'Stated.' }),
   });
 
   void process.request('sendMessage', { thread: 'conversation', text });
@@ -77,8 +72,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
           gist: 'plumber visit',
           topic: 'home',
           text: 'The plumber comes on Thursday at ten.',
-          quote: text,
-          eventID: readModelRequest(body).ownerEventID,
+          eventIDs: [readModelRequest(body).ownerEventID],
         }),
       },
     },
@@ -100,9 +94,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   await waitForCondition(async () => {
     const records = await ctx.nixie.readRecords();
 
-    return records.some(
-      (record) => record.kind === 'memory.version_added' || record.kind === 'memory.proposed',
-    );
+    return records.some((record) => record.kind === 'memory.version_added');
   });
 
   // The conversation can recall memory, so a second message has it read the saved item back.
@@ -156,10 +148,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
     return offered.length > 0 && !offered.includes('mcp__nixie__task_start');
   });
 
-  const writes = records.filter(
-    (record) => record.kind === 'memory.version_added' || record.kind === 'memory.proposed',
-  );
-
+  const writes = records.filter((record) => record.kind === 'memory.version_added');
   const [write] = writes;
 
   invariant(write !== undefined);
@@ -179,30 +168,23 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   expect(writes).toHaveLength(1);
   expect(write.payload).toMatchObject({ origin: 'task' });
 
-  // The gate decides whether the write applies or waits as a proposal. Either way the cited message
-  // backs it: an applied version names the message in its evidence, and a proposal is not filed as
-  // unbacked.
-  const evidence = write.payload['evidence'];
+  // The starter rules apply the write at once, and the version names the message it cites.
+  expect(write.payload).toMatchObject({
+    sources: [{ eventID: message.sequence, kind: 'owner_message' }],
+  });
 
-  const isBacked =
-    write.kind === 'memory.version_added'
-      ? typeof evidence === 'object' &&
-        evidence !== null &&
-        'recordSequence' in evidence &&
-        evidence.recordSequence === message.sequence
-      : write.payload['reviewReason'] !== 'no_quote';
-
-  expect(isBacked).toBe(true);
   expect(records.some((record) => record.kind === 'memory.batch_planned')).toBe(false);
 
   const resultBlock = z.object({ content: z.string() });
   const recalledMessage = z.object({ content: z.tuple([resultBlock]) });
-  const recalledItem = z.object({ quote: z.string() });
+  const recalledItem = z.object({ text: z.string() });
   const recallResult = z.object({ items: z.array(recalledItem) });
   const recalledContent = recalledMessage.parse(recalled).content[0].content;
   const recalledItems = recallResult.parse(JSON.parse(recalledContent));
 
-  expect(recalledItems.items.map((item) => item.quote)).toStrictEqual([text]);
+  expect(recalledItems.items.map((item) => item.text)).toStrictEqual([
+    'The plumber comes on Thursday at ten.',
+  ]);
 
   expect(oracle).toStrictEqual({
     repeatedStepKeys: [],

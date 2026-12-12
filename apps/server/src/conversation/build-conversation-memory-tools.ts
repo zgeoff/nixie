@@ -12,7 +12,7 @@ export interface ConversationMemory {
   readonly ownerName: string;
   readonly defaultZone: string;
 
-  // the tools that list and withdraw the proposals of every family, memory's among them
+  // the tools that list and withdraw the proposals of every family
   readonly proposals: ProposalsToolDeps;
 }
 
@@ -37,7 +37,6 @@ export function buildConversationMemoryTools(
       readUsage: (beforeSequence) => requireStore().readUsage(beforeSequence),
       readSavedTimes: (itemIDs) => requireStore().readSavedTimes(itemIDs),
       readUsageList: (request) => requireStore().readUsageList(request),
-      proposals: { listPending: () => requireStore().proposals.listPending() },
       readItemIDMap: (ids) => requireStore().readItemIDMap(ids),
       readShortIDs: (itemIDs) => requireStore().readShortIDs(itemIDs),
       writes: {
@@ -46,9 +45,9 @@ export function buildConversationMemoryTools(
         retire: (request) => requireStore().writes.retire(request),
         pin: (request) => requireStore().writes.pin(request),
         unpin: (request) => requireStore().writes.unpin(request),
-        readRememberSources: (request) => requireStore().writes.readRememberSources(request),
-        readRetireSources: (request) => requireStore().writes.readRetireSources(request),
         readItemSubject: (itemID) => requireStore().writes.readItemSubject(itemID),
+        readCitedSources: (eventIDs) => requireStore().writes.readCitedSources(eventIDs),
+        readItemSources: (itemIDs) => requireStore().writes.readItemSources(itemIDs),
         readItemLabels: (itemID) => requireStore().writes.readItemLabels(itemID),
         readTopics: (excludedItemID) => requireStore().writes.readTopics(excludedItemID),
         retopic: (request) => requireStore().writes.retopic(request),
@@ -58,7 +57,6 @@ export function buildConversationMemoryTools(
           requireStore().writes.removeRetopicCardOfForgotten(callSequence, itemIDs),
         writeFoldOrder: (request) => requireStore().writes.writeFoldOrder(request),
       },
-      renderReviewReason: (reason) => requireStore().renderReviewReason(reason),
       moments: {
         keep: (request) => requireStore().moments.keep(request),
         edit: (request) => requireStore().moments.edit(request),

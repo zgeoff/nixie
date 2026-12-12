@@ -59,10 +59,10 @@ test('it reads a readable item with every version and a forgotten item as only i
               proposalID: null,
               checks: null,
               writerModel: null,
-              checkerModel: null,
               snapshotHash: 'sha256:mock',
               recordedAt: '2026-10-12T09:00:00.000Z',
             },
+            sources: [],
           },
         ],
       },
@@ -142,12 +142,12 @@ test('it reads a kept moment with its span', async () => {
   });
 });
 
-test('it heads the file with schema version 11, the export time and the mock snapshot hash', () => {
+test('it heads the file with schema version 12, the export time and the mock snapshot hash', () => {
   const chunks = readMockMemoryExport(new Date('2026-10-14T08:00:00.000Z'));
 
   expect(JSON.parse(chunks.join(''))).toStrictEqual({
     header: {
-      schemaVersion: 11,
+      schemaVersion: 12,
       exportedAt: '2026-10-14T08:00:00.000Z',
       snapshotHash: 'sha256:mock',
     },

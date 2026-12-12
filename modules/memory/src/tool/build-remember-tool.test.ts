@@ -1,23 +1,21 @@
 import { expect, test } from 'bun:test';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startTestMemory } from '../test-utils';
-import { buildMockCheckerAnswer } from '../test-utils/build-mock-checker-answer';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
 import { seedBegunPurge } from '../test-utils/seed-begun-purge';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
+import { writeToolResultRecord } from '../test-utils/write-tool-result-record';
 import type { MemoryTables } from '../types';
 import { buildRememberTool } from './build-remember-tool';
 
-test('it stores a backed fact with the end time it is given, as a time in UTC', async () => {
+test('it stores a fact with the end time it is given, as a time in UTC', async () => {
   const memory = await startTestMemory({
-    gate: {
-      check: () => Promise.resolve(buildMockCheckerAnswer()),
-      clock: createFakeClock({ startMs: Date.parse('2026-10-19T08:30:00Z') }),
-    },
+    clock: createFakeClock({ startMs: Date.parse('2026-10-19T08:30:00Z') }),
   });
 
-  await writeOwnerMessageRecord(memory.log, {
+  const message = await writeOwnerMessageRecord(memory.log, {
     thread: 'conversation',
     text: "I'm in Lisbon this week",
     spans: [{ start: 0, end: 23, source: 'typed' }],
@@ -31,7 +29,7 @@ test('it stores a backed fact with the end time it is given, as a time in UTC', 
         gist: 'a gist',
         topic: 'a topic',
         text: 'Is in Lisbon this week',
-        quote: "I'm in Lisbon this week",
+        eventIDs: [String(message)],
         until: '2026-10-25T23:59:59+00:00',
       },
       toolUseID: null,
@@ -59,6 +57,7 @@ test('it refuses an end time that names no real day, and writes nothing', async 
         gist: 'a gist',
         topic: 'a topic',
         text: 'Is in Lisbon until the end of the month',
+        eventIDs: ['1'],
         until: '2026-02-31T23:59:59+00:00',
       },
       toolUseID: null,
@@ -66,7 +65,11 @@ test('it refuses an end time that names no real day, and writes nothing', async 
     buildMockToolContext(),
   );
 
-  const pending = await memory.store.proposals.listPending();
+  const items = await memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_items')
+    .select('item_id')
+    .execute();
 
   expect(outcome).toStrictEqual({
     status: 'error',
@@ -74,12 +77,18 @@ test('it refuses an end time that names no real day, and writes nothing', async 
       'until 2026-02-31T23:59:59+00:00 is not a real ISO time with an offset, such as 2026-10-19T23:59:59+01:00',
   });
 
-  expect(pending).toStrictEqual([]);
+  expect(items).toStrictEqual([]);
 });
 
 test('it answers an end time that has passed with a tool error', async () => {
   const memory = await startTestMemory({
-    gate: { clock: createFakeClock({ startMs: Date.parse('2026-10-26T08:30:00Z') }) },
+    clock: createFakeClock({ startMs: Date.parse('2026-10-26T08:30:00Z') }),
+  });
+
+  const message = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: "I'm in Lisbon this week",
+    spans: [{ start: 0, end: 23, source: 'typed' }],
   });
 
   const outcome = await buildRememberTool(memory.store).run(
@@ -90,6 +99,7 @@ test('it answers an end time that has passed with a tool error', async () => {
         gist: 'a gist',
         topic: 'a topic',
         text: 'Is in Lisbon this week',
+        eventIDs: [String(message)],
         until: '2026-10-25T23:59:59+00:00',
       },
       toolUseID: null,
@@ -103,10 +113,8 @@ test('it answers an end time that has passed with a tool error', async () => {
   });
 });
 
-test('it answers a quote of a message whose forget began with a tool error that says to write it again with no quote and no event ID', async () => {
-  const memory = await startTestMemory({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
-  });
+test('it answers a cited event whose forget began with UNKNOWN_EVENT, and writes nothing', async () => {
+  const memory = await startTestMemory();
 
   const sequence = await writeOwnerMessageRecord(memory.log, {
     thread: 'conversation',
@@ -124,17 +132,27 @@ test('it answers a quote of a message whose forget began with a tool error that 
         gist: 'a gist',
         topic: 'a topic',
         text: 'Grows chillies on the windowsill',
-        quote: 'I grow chillies on the windowsill',
+        eventIDs: [`#${String(sequence)}`],
       },
       toolUseID: null,
     },
     buildMockToolContext(),
   );
 
+  const items = await memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_items')
+    .select('item_id')
+    .execute();
+
   expect(outcome).toStrictEqual({
-    status: 'error',
-    message: `the message at sequence ${String(sequence)} was removed, so a quote of it cannot back this write. Write it again with no quote and no event ID`,
+    status: 'ok',
+    result: { status: 'error', code: 'UNKNOWN_EVENT', eventIDs: [String(sequence)] },
+    isError: true,
+    refusalCode: 'UNKNOWN_EVENT',
   });
+
+  expect(items).toStrictEqual([]);
 });
 
 test('it describes memory.remember with no word about pinning, and takes no pin input', async () => {
@@ -146,100 +164,28 @@ test('it describes memory.remember with no word about pinning, and takes no pin 
   expect(JSON.stringify(tool.input)).not.toInclude('"pin"');
 });
 
-test('it reads the sources of a remember from the quote in text the owner typed', async () => {
+test('it takes eventIDs and no quote or event ID of its own', async () => {
   const memory = await startTestMemory();
 
-  await writeOwnerMessageRecord(memory.log, {
-    thread: 'conversation',
-    text: 'I take my coffee black',
-    spans: [{ start: 0, end: 22, source: 'typed' }],
-  });
+  const schema = z
+    .object({ properties: z.record(z.string(), z.unknown()) })
+    .parse(deriveJSONSchema(buildRememberTool(memory.store).input, 'input'));
 
-  const input = {
-    text: 'Takes coffee black',
-    gist: 'black coffee',
-    topic: 'food',
-    quote: 'I take my coffee black',
-  };
+  const names = Object.keys(schema.properties);
 
-  const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
-    input,
-    buildMockToolContext(),
-  );
-
-  expect(facts).toStrictEqual({
-    status: 'ok',
-    sources: ['owner'],
-    args: { ...input, subject: 'owner' },
-  });
+  expect(names).toContain('eventIDs');
+  expect(names).not.toContain('quote');
+  expect(names).not.toContain('eventID');
 });
 
-test.each<['typed' | 'pasted', string, Record<string, string>]>([
-  [
-    'pasted',
-    'a quote in a pasted span',
-    {
-      gist: 'a gist',
-      topic: 'a topic',
-      text: 'Takes coffee black',
-      quote: 'I take my coffee black',
-    },
-  ],
-  ['typed', 'no quote', { gist: 'a gist', topic: 'a topic', text: 'Takes coffee black' }],
-  [
-    'typed',
-    'a quote the thread never held',
-    { gist: 'a gist', topic: 'a topic', text: 'Likes jazz', quote: 'I like jazz' },
-  ],
-  [
-    'typed',
-    'a self-note whose quote the owner typed',
-    {
-      gist: 'a gist',
-      topic: 'a topic',
-      text: 'I like quiet mornings',
-      subject: 'self',
-      quote: 'I take my coffee black',
-    },
-  ],
-])(
-  'it reads the source outside when the message is %s, for %s',
-  async (spanSource, _title, input) => {
-    const memory = await startTestMemory();
-
-    await writeOwnerMessageRecord(memory.log, {
-      thread: 'conversation',
-      text: 'I take my coffee black',
-      spans: [{ start: 0, end: 22, source: spanSource }],
-    });
-
-    const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
-      input,
-      buildMockToolContext(),
-    );
-
-    expect(facts).toStrictEqual({
-      status: 'ok',
-      sources: ['outside'],
-      args: { subject: 'owner', ...input },
-    });
-  },
-);
-
-test('it adds the source task to a remember that a task run makes', async () => {
+test('it gives a rule the subject of the write, and the sources of the step when it cites none new', async () => {
   const memory = await startTestMemory();
-
-  await writeOwnerMessageRecord(memory.log, {
-    thread: 'task-1',
-    text: 'I take my coffee black',
-    spans: [{ start: 0, end: 22, source: 'typed' }],
-  });
 
   const input = {
     text: 'Takes coffee black',
     gist: 'black coffee',
     topic: 'food',
-    quote: 'I take my coffee black',
+    eventIDs: ['1'],
   };
 
   const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
@@ -249,110 +195,84 @@ test('it adds the source task to a remember that a task run makes', async () => 
 
   expect(facts).toStrictEqual({
     status: 'ok',
-    sources: ['owner', 'task'],
     args: { ...input, subject: 'owner' },
+    sources: [],
   });
 });
 
-test('it reads the source outside for a write from a photo, whatever its quote', async () => {
+test('it gives a rule the outside source when it cites a tool result in an owner-only turn', async () => {
+  const memory = await startTestMemory();
+
+  const result = await writeToolResultRecord(memory.log, {
+    thread: 'conversation',
+    tool: 'mail.read',
+    page: 'Your parcel ships on Friday',
+  });
+
+  const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
+    {
+      text: 'A parcel ships on Friday',
+      gist: 'parcel',
+      topic: 'post',
+      eventIDs: [String(result)],
+    },
+    buildMockToolContext({
+      session: {
+        key: 'session-1',
+        invalidatedThrough: 0,
+        policy: {
+          context: 'conversation',
+          definitionID: null,
+          turnMessageSequence: 1,
+          sources: ['owner'],
+        },
+      },
+    }),
+  );
+
+  expect(facts).toMatchObject({ status: 'ok', sources: ['outside', 'owner'] });
+});
+
+test('it gives a rule the owner source of a photo the call names but leaves out of eventIDs', async () => {
   const memory = await startTestMemory();
 
   const photo = await writeOwnerMessageRecord(memory.log, {
     thread: 'conversation',
-    text: 'I take my coffee black',
+    text: 'This is my rowing boat',
     spans: [{ start: 0, end: 22, source: 'typed' }],
-    images: ['image/jpeg'],
+    images: ['image/png'],
   });
 
-  const input = {
-    text: 'Takes coffee black',
-    gist: 'black coffee',
-    topic: 'food',
-    quote: 'I take my coffee black',
-    image: { eventID: String(photo), number: 1 },
-  };
+  const result = await writeToolResultRecord(memory.log, {
+    thread: 'task-1',
+    tool: 'mail.read',
+    page: 'The boat club meets on Sundays',
+  });
 
   const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
-    input,
-    buildMockToolContext(),
-  );
-
-  expect(facts).toStrictEqual({
-    status: 'ok',
-    sources: ['outside'],
-    args: { ...input, subject: 'owner' },
-  });
-});
-
-test("it reads the owner source of a task's remember from the event on the conversation's thread", async () => {
-  const memory = await startTestMemory();
-
-  const sequence = await writeOwnerMessageRecord(memory.log, {
-    thread: 'conversation',
-    text: 'I take my coffee black',
-    spans: [{ start: 0, end: 22, source: 'typed' }],
-  });
-
-  const input = {
-    text: 'Takes coffee black',
-    gist: 'black coffee',
-    topic: 'food',
-    quote: 'I take my coffee black',
-    eventID: `#${String(sequence)}`,
-  };
-
-  const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
-    input,
+    {
+      text: 'Owns a rowing boat',
+      gist: 'rowing boat',
+      topic: 'hobbies',
+      eventIDs: [String(result)],
+      image: { eventID: String(photo), number: 1 },
+    },
     buildMockToolContext({ thread: 'task-1' }),
   );
 
-  expect(facts).toStrictEqual({
-    status: 'ok',
-    sources: ['owner', 'task'],
-    args: { ...input, subject: 'owner' },
-  });
+  expect(facts).toMatchObject({ status: 'ok', sources: ['outside', 'owner'] });
 });
 
-test("it reads the source outside and the gate finds no quote when a task's quote has no event and sits only on the conversation's thread", async () => {
-  const memory = await startTestMemory({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
+test('it refuses a text over the limit of its subject with the limit in the message', async () => {
+  const memory = await startTestMemory();
 
-  await writeOwnerMessageRecord(memory.log, {
-    thread: 'conversation',
-    text: 'I take my coffee black',
-    spans: [{ start: 0, end: 22, source: 'typed' }],
-  });
-
-  const input = {
-    text: 'Takes coffee black',
-    gist: 'black coffee',
-    topic: 'food',
-    quote: 'I take my coffee black',
-  };
-
-  const context = buildMockToolContext({ thread: 'task-1' });
-  const tool = buildRememberTool(memory.store);
-
-  const facts = await tool.resolvePolicyFacts?.(input, context);
-
-  const outcome = await tool.run(
-    { callID: 'call-1', tool: 'memory.remember', input, toolUseID: null },
-    context,
+  const facts = buildRememberTool(memory.store).resolvePolicyFacts?.(
+    { text: 'b'.repeat(2001), gist: 'g', topic: 't', eventIDs: ['1'] },
+    buildMockToolContext(),
   );
 
-  expect(facts).toStrictEqual({
-    status: 'ok',
-    sources: ['outside', 'task'],
-    args: { ...input, subject: 'owner' },
-  });
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('no_quote:'),
+  expect(facts).resolves.toMatchObject({
+    status: 'error',
+    message: expect.stringContaining('2,000'),
   });
 });

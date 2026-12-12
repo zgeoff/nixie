@@ -259,7 +259,6 @@ test("it renders a task's message in the same envelope as the inbox, with its ID
       to: 'conversation',
       kind: 'reply',
       replyTo: 'w7tn4c9rhz',
-      onBehalfOf: ['48212'],
       hop: 2,
       hopLimit: 20,
       wake: true,
@@ -279,7 +278,7 @@ test("it renders a task's message in the same envelope as the inbox, with its ID
 
   expect(line).toBe(
     [
-      `<task-message id="k3vq8m2xpa" from="task: planner" kind="reply" reply-to="w7tn4c9rhz" sent="Mon 12 Oct, 21:31, Sydney" on-behalf-of="48212" fence="${fence}">`,
+      `<task-message id="k3vq8m2xpa" from="task: planner" kind="reply" reply-to="w7tn4c9rhz" sent="Mon 12 Oct, 21:31, Sydney" fence="${fence}">`,
       'Thursday suits the dentist.',
       `</task-message fence="${fence}">`,
     ].join('\n'),
@@ -300,7 +299,6 @@ test('it renders a message the task sent as its own words, with the task it went
       to: 'conversation',
       kind: 'report',
       replyTo: null,
-      onBehalfOf: [],
       hop: 1,
       hopLimit: 20,
       wake: true,
@@ -332,7 +330,6 @@ test("it renders a forgotten task message's body as forgotten", () => {
       to: 'conversation',
       kind: 'chat',
       replyTo: null,
-      onBehalfOf: [],
       hop: 1,
       hopLimit: 20,
       wake: true,

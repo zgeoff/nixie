@@ -526,7 +526,6 @@ test('it wakes a task that no message wakes once, when the reply it waits on arr
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -548,7 +547,6 @@ test('it wakes a task that no message wakes once, when the reply it waits on arr
     kind: 'reply',
     body: 'Tuesday is free.',
     replyTo: question.messageID,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -617,7 +615,6 @@ test('it counts a proposal wait and a question wait as open waits, and neither o
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -644,7 +641,6 @@ test('it counts a proposal wait and a question wait as open waits, and neither o
     kind: 'reply',
     body: 'Tuesday is free.',
     replyTo: question.messageID,
-    onBehalfOf: [],
     wake: true,
   });
 

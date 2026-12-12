@@ -442,7 +442,6 @@ test('it reports the closing turn to the conversation with a wake, so the promis
       kind: 'report',
       body: 'The call c1 ended with no summary. Its record is the thread of the task call-task.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   ]);

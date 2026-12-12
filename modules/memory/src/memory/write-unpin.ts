@@ -1,12 +1,12 @@
-import type { UnpinRequest, WriteOutcome } from '../gate/gate-context';
 import { readNewestMessage } from '../message/read-newest-message';
 import { writePin } from '../pin/write-pin';
 import type { MemoryTables, StoreParts } from '../types';
 import { MemoryItemNotFoundError } from '../utils/error/memory-item-not-found-error';
 import { NotPinnedError } from '../utils/error/not-pinned-error';
-import { buildWriteGroup } from '../write/build-write-group';
+import { buildWriteNoticeKey } from '../write/build-write-notice-key';
+import type { UnpinWrite, WrittenItem } from '../write/types';
 
-export async function writeUnpin(parts: StoreParts, request: UnpinRequest): Promise<WriteOutcome> {
+export async function writeUnpin(parts: StoreParts, request: UnpinWrite): Promise<WrittenItem> {
   const item = await parts.context.log.writer.db
     .$extendTables<MemoryTables>()
     .selectFrom('memory_items')
@@ -38,8 +38,8 @@ export async function writeUnpin(parts: StoreParts, request: UnpinRequest): Prom
       thread: caller.thread,
       model: caller.model,
     },
-    noticeKey: buildWriteGroup(caller, newest).noticeKey,
+    noticeKey: buildWriteNoticeKey(caller, newest),
   });
 
-  return { status: 'applied', itemID: request.itemID, version: item.version + item.label_edits };
+  return { itemID: request.itemID, version: item.version + item.label_edits };
 }

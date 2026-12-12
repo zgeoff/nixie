@@ -209,8 +209,9 @@ async function prepareAct(
   return {
     destinations: [...reach.destinations],
 
-    // a plain link only loads a page; any other control acts on the tab's page
-    ...(reach.isPlainLink ? {} : { effects: ['send' as const] }),
+    // A plain link only loads a page. Any other control loads a page and acts on it, so a rule on
+    // either effect catches it.
+    ...(reach.isPlainLink ? {} : { effects: ['fetch' as const, 'send' as const] }),
     expectURL: url,
   };
 }

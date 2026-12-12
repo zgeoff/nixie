@@ -2,7 +2,20 @@ import type { Log, LogTables } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import { z } from 'zod';
-import type { OwnerMessage } from '../gate/gate-context';
+
+export interface MessageSpan {
+  readonly start: number;
+  readonly end: number;
+  readonly source: 'typed' | 'pasted' | 'dropped' | 'dictated' | 'unknown';
+}
+
+export interface OwnerMessage {
+  readonly sequence: number;
+  readonly text: string;
+  readonly spans: readonly MessageSpan[];
+  readonly sentAt: number;
+  readonly timeZone: string | null;
+}
 
 export interface OwnerMessageQuery {
   readonly thread: string;

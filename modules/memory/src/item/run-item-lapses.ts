@@ -11,7 +11,7 @@ export async function runItemLapses(parts: StoreParts): Promise<number> {
     .selectFrom('memory_items')
     .select(['item_id', 'version', 'label_edits'])
     .where('state', '=', 'active')
-    .where('until', '<=', parts.context.gate.clock.now())
+    .where('until', '<=', parts.context.clock.now())
     .orderBy('until')
     .execute();
 

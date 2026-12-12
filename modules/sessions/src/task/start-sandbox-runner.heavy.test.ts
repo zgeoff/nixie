@@ -294,7 +294,6 @@ async function setupTest(
             to: taskID,
             kind: 'request',
             replyTo: null,
-            onBehalfOf: [],
             hop: 1,
             hopLimit: 20,
             wake: true,
@@ -394,7 +393,6 @@ test.each([
         to: taskID,
         kind: 'report',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,
@@ -1108,7 +1106,6 @@ test('it rebuilds the session of a task whose imp is gone with the messages the 
       kind: 'report',
       body: 'High tide on Saturday is at 06:42 at Bramble Quay.',
       replyTo: null,
-      onBehalfOf: [],
       wake: false,
     },
   );

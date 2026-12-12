@@ -42,7 +42,7 @@ async function setupTest() {
   };
 }
 
-test("it proposes no skill when the calling step's own check refuses", async () => {
+test("it writes no skill when the calling step's own check refuses", async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -103,15 +103,15 @@ test("it proposes no skill when the calling step's own check refuses", async () 
     )
     .catch((error: unknown) => error);
 
-  const proposals = await readRecords(ctx.log, {
+  const written = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['skills.write_proposed'],
+    kinds: ['skills.write_applied'],
   });
 
-  expect({ outcome, proposals }).toStrictEqual({ outcome: expect.any(Error), proposals: [] });
+  expect({ outcome, written }).toStrictEqual({ outcome: expect.any(Error), written: [] });
 });
 
-test('it proposes a new skill for review with no check of a number the owner never typed, and records its files and the run that wrote it', async () => {
+test('it applies a new skill with no check of a number the owner never typed, and records the run that wrote it', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -168,41 +168,33 @@ test('it proposes a new skill for review with no check of a number the owner nev
     },
   );
 
-  const proposals = await readRecords(ctx.log, {
+  const records = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['skills.write_proposed'],
+    kinds: ['skills.write_applied'],
   });
 
   invariant(outcome.status === 'ok');
 
-  const proposalID = outcome.result['proposalID'];
-
-  invariant(typeof proposalID === 'string');
-
   expect(outcome.result).toStrictEqual({
-    status: 'pending',
-    proposalID,
-    message: `pending approval as ${proposalID}`,
+    status: 'applied',
+    message:
+      'applied tide-tables; it is in force for new tasks. Call skill.reload with tide-tables to ' +
+      'use it in this conversation.',
   });
 
   expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
 
-  expect(proposals.map((entry) => entry.record)).toMatchObject([
+  expect(records.map((entry) => entry.record)).toMatchObject([
     {
       thread: 'conversation',
       definitions: { snapshotHash: seeded.inForce?.snapshotHash },
       payload: {
-        proposalID: expect.stringMatching(/^[0-9a-f-]{36}$/u),
+        writeID: expect.any(String),
+        approvalID: expect.any(String),
         name: 'tide-tables',
         skillHash: expect.toSatisfy((hash: string) => /^[0-9a-f]{64}$/u.test(hash)),
         baseHash: null,
-        files: [
-          {
-            path: 'SKILL.md',
-            text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\nText +61455555555 at high tide.\n',
-          },
-        ],
-        untypedToken: null,
+        rule: null,
         provenance: { runID: 'run-1', callID: 'call-1', profile: 'standard' },
       },
     },
@@ -247,7 +239,7 @@ test('it adds the matching memory to the result of an applied write as related, 
     },
     {
       callSequence: 1,
-      namingRules: [{ id: 'allow-skill-writes', revision: 3 }],
+      allowedBy: { id: 'allow-skill-writes', revision: 3 },
       run: {
         runID: 'run-1',
         thread: 'conversation',
@@ -266,57 +258,6 @@ test('it adds the matching memory to the result of an applied write as related, 
   });
 
   expect(read.mock.calls).toStrictEqual([[`tide-tables\n${text}`]]);
-});
-
-test('it looks nothing up for a write that waits as a proposal', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  const seeded = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
-
-  const read = mock<(text: string) => Promise<{ shortID: string; text: string }[]>>(() =>
-    Promise.resolve([{ shortID: 'k3m9q2xzab', text: 'Tide tables come from the harbour office' }]),
-  );
-
-  const tool = buildSkillWriteTool({
-    log: ctx.log,
-    clock: createFakeClock({ startMs: 0 }),
-    readInForce: () => seeded.inForce,
-    runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
-    readSkillList: () => [],
-    relatedMemory: { read, timeoutMs: 1000, log: mock<RelatedMemoryLookup['log']>() },
-  });
-
-  const text = '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n';
-
-  const outcome = await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'skill.write',
-      input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text }] },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  expect(outcome).toMatchObject({ status: 'ok', result: { status: 'pending' } });
-  expect(read.mock.calls).toStrictEqual([]);
 });
 
 test('it records the version in force that a change to a skill would replace', async () => {
@@ -373,17 +314,17 @@ test('it records the version in force that a change to a skill would replace', a
     },
   );
 
-  const proposals = await readRecords(ctx.log, {
+  const applied = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['skills.write_proposed'],
+    kinds: ['skills.write_applied'],
   });
 
-  expect(proposals.map((entry) => entry.record.payload)).toMatchObject([
+  expect(applied.map((entry) => entry.record.payload)).toMatchObject([
     { baseHash: seeded.inForce?.skills[0]?.skillHash ?? null },
   ]);
 });
 
-test('it refuses 2 files at one path, and records no proposal', async () => {
+test('it refuses 2 files at one path, and writes nothing', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -437,7 +378,7 @@ test('it refuses 2 files at one path, and records no proposal', async () => {
 
   const proposals = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['skills.write_proposed'],
+    kinds: ['skills.write_applied'],
   });
 
   expect(outcome).toStrictEqual({
@@ -449,7 +390,7 @@ test('it refuses 2 files at one path, and records no proposal', async () => {
   expect(proposals).toStrictEqual([]);
 });
 
-test('it refuses a skill that fails a seed check, and records no proposal', async () => {
+test('it refuses a skill that fails a seed check, and writes nothing', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -499,7 +440,7 @@ test('it refuses a skill that fails a seed check, and records no proposal', asyn
 
   const proposals = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['skills.write_proposed'],
+    kinds: ['skills.write_applied'],
   });
 
   expect(outcome).toStrictEqual({
@@ -511,7 +452,7 @@ test('it refuses a skill that fails a seed check, and records no proposal', asyn
   expect(proposals).toStrictEqual([]);
 });
 
-test('it refuses a skill with every problem the seed checks find, and records no proposal', async () => {
+test('it refuses a skill with every problem the seed checks find, and writes nothing', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -562,7 +503,7 @@ test('it refuses a skill with every problem the seed checks find, and records no
 
   const proposals = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['skills.write_proposed'],
+    kinds: ['skills.write_applied'],
   });
 
   expect(outcome).toStrictEqual({
@@ -675,7 +616,7 @@ test('it refuses a write before the first seed', async () => {
   expect(outcome).toStrictEqual({ status: 'error', message: 'no definitions are in force yet' });
 });
 
-test('it applies a skill at once under an allow rule that names skill.write, and records the rule', async () => {
+test('it applies a skill at once, and records the rule that allowed it', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -729,7 +670,7 @@ test('it applies a skill at once under an allow rule that names skill.write, and
     },
     {
       callSequence: 1,
-      namingRules: [{ id: 'allow-skill-writes', revision: 3 }],
+      allowedBy: { id: 'allow-skill-writes', revision: 3 },
       run: {
         runID: 'run-1',
         thread: 'conversation',
@@ -743,7 +684,7 @@ test('it applies a skill at once under an allow rule that names skill.write, and
 
   const records = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['skills.write_applied', 'skills.write_proposed'],
+    kinds: ['skills.write_applied'],
   });
 
   const [stored] = written;
@@ -754,8 +695,8 @@ test('it applies a skill at once under an allow rule that names skill.write, and
   expect(outcome.result).toStrictEqual({
     status: 'applied',
     message:
-      'applied kite-forecast under the rule allow-skill-writes; it is in force for new tasks. ' +
-      'Call skill.reload with kite-forecast to use it in this conversation.',
+      'applied kite-forecast; it is in force for new tasks. Call skill.reload with ' +
+      'kite-forecast to use it in this conversation.',
   });
 
   expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
@@ -793,7 +734,7 @@ test('it applies a skill at once under an allow rule that names skill.write, and
   expect(seeds).toStrictEqual(['seed']);
 });
 
-test('it applies a skill that names a place the owner never typed, under an allow rule that names skill.write', async () => {
+test('it applies a skill that names a place the owner never typed', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -832,7 +773,7 @@ test('it applies a skill that names a place the owner never typed, under an allo
     },
     {
       callSequence: 1,
-      namingRules: [{ id: 'allow-skill-writes', revision: 1 }],
+      allowedBy: { id: 'allow-skill-writes', revision: 1 },
       run: {
         runID: 'run-1',
         thread: 'conversation',
@@ -850,7 +791,7 @@ test('it applies a skill that names a place the owner never typed, under an allo
   expect(written).toHaveLength(1);
 });
 
-test('it proposes a skill whose version in force moved since the call read it, under an allow rule that names skill.write', async () => {
+test('it refuses a skill whose version in force moved since the call read it', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -874,7 +815,7 @@ test('it proposes a skill whose version in force moved since the call read it, u
 
   const context = {
     callSequence: 1,
-    namingRules: [{ id: 'allow-skill-writes', revision: 1 }],
+    allowedBy: { id: 'allow-skill-writes', revision: 1 },
     run: {
       runID: 'run-1',
       thread: 'conversation',
@@ -919,12 +860,14 @@ test('it proposes a skill whose version in force moved since the call read it, u
     context,
   );
 
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result['status']).toBe('pending');
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message:
+      'kite-forecast changed since you read it, so nothing was written. Read it again with skill.read',
+  });
 });
 
-test('it describes a write that applies at once as in force for new tasks, and no approval of each one', async () => {
+test('it describes a write as in force for new tasks once it returns, and no approval of each one', async () => {
   const ctx = await setupTest();
 
   const tool = buildSkillWriteTool({
@@ -936,6 +879,6 @@ test('it describes a write that applies at once as in force for new tasks, and n
     readSkillList: () => [],
   });
 
-  expect(tool.description).toInclude('When it returns applied, it is in force for new tasks');
+  expect(tool.description).toInclude('It is in force for new tasks once it returns');
   expect(tool.description).not.toInclude('approves each proposal');
 });

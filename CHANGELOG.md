@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.163.0](https://github.com/zgeoff/nixie/compare/v0.162.0...v0.163.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **memory:** apply memory writes under the rules, citing events ([#1958](https://github.com/zgeoff/nixie/issues/1958))
+
+### Features
+
+* **memory:** apply memory writes under the rules, citing events ([#1958](https://github.com/zgeoff/nixie/issues/1958)) ([19c5f5c](https://github.com/zgeoff/nixie/commit/19c5f5c00f716713f06364d1cd09479706f38e13))
+
+## [0.162.0](https://github.com/zgeoff/nixie/compare/v0.161.0...v0.162.0) (2026-12-12)
+
+
+### Features
+
+* **models:** serve roles on the loop harness in a release build ([#1966](https://github.com/zgeoff/nixie/issues/1966)) ([6075e91](https://github.com/zgeoff/nixie/commit/6075e913b84825ff1a7fca7304fa9b410128edff))
+* **sessions:** add tool search to the loop harness ([#1965](https://github.com/zgeoff/nixie/issues/1965)) ([16677fd](https://github.com/zgeoff/nixie/commit/16677fd82bae6d4e919168aef671150a2bad8683))
+
 ## [0.161.0](https://github.com/zgeoff/nixie/compare/v0.160.0...v0.161.0) (2026-12-12)
 
 
