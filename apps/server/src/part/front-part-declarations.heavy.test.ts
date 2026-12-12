@@ -136,6 +136,7 @@ function setupTest() {
         scans: {
           scan: () => Promise.resolve({ kind: 'pass' as const }),
           scanText: () => Promise.resolve({ kind: 'pass' as const }),
+          scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
         },
         deniedRanges: [],
         timeZone: 'Pacific/Auckland',
@@ -285,6 +286,7 @@ function setupTest() {
         scans: {
           scan: () => Promise.resolve({ kind: 'pass' as const }),
           scanText: () => Promise.resolve({ kind: 'pass' as const }),
+          scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
         },
         deniedRanges: [],
         timeZone: 'Pacific/Auckland',
@@ -312,6 +314,7 @@ function setupTest() {
             request: { op: 'run', argv: ['true'], timeoutSeconds: 5 },
             scan: () => Promise.resolve({ kind: 'pass' as const }),
             scanText: () => Promise.resolve({ kind: 'pass' as const }),
+            scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
             timeoutMs: 5000,
           });
 

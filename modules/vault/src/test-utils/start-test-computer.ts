@@ -68,6 +68,7 @@ export async function startTestComputer(
     scans: {
       scan: () => Promise.resolve({ kind: 'pass' as const }),
       scanText: () => Promise.resolve({ kind: 'pass' as const }),
+      scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
     },
     deniedRanges: [],
     timeZone: 'UTC',
@@ -83,6 +84,7 @@ export async function startTestComputer(
     computer,
     log,
     findSecret: () => null,
+    findOwnSecret: () => null,
     isOwnerTyped: () => Promise.resolve(false),
     logger: () => {},
     deniedRanges: [],
@@ -101,6 +103,7 @@ export async function startTestComputer(
     timeoutMs: 10_000,
     scan: () => Promise.resolve({ kind: 'pass' as const }),
     scanText: () => Promise.resolve({ kind: 'pass' as const }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
   });
 
   state.requests.length = 0;

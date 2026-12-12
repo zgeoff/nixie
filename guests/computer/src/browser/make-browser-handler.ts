@@ -18,6 +18,7 @@ import { inspectTab } from './inspect-tab';
 import { launchBrowser } from './launch-browser';
 import { navigateTab } from './navigate-tab';
 import { openTab } from './open-tab';
+import { parseProxyCookies } from './parse-proxy-cookies';
 import { pickIPv4OnlyReply } from './pick-ipv4-only-reply';
 import { probeCardHeld } from './probe-card-held';
 import { probeCardShown } from './probe-card-shown';
@@ -112,7 +113,15 @@ export function makeBrowserHandler(
       checkAddress,
       resolveHost: options.resolveHost,
       scanURL: gate.scan,
-      scanText: gate.scanText,
+      scanText: async (text) => {
+        const parts = parseProxyCookies(text);
+
+        await gate.scanText(parts.rest);
+
+        if (parts.cookies !== null) {
+          await gate.scanCookies(parts.cookies);
+        }
+      },
       canTunnel: true,
       onIPv4OnlyHost: (host) => {
         ipv4OnlyHosts.push(host);

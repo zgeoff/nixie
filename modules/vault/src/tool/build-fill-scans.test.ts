@@ -20,6 +20,7 @@ function setupTest(
 
       return Promise.resolve({ kind: 'pass' as const });
     },
+    scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
   };
 
   const holders = [

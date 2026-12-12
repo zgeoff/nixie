@@ -214,6 +214,31 @@ test('it sends a hop frame while no request runs and waits for the answer', asyn
   ]);
 });
 
+test('it sends a Cookie header as a cookie hop and waits for the answer', async () => {
+  const ctx = setupTest();
+  const asks: { current: ComputerScanAsks | null } = { current: null };
+
+  const running = ctx.start(() => Promise.resolve({ kind: 'closed', ok: true }), {
+    onReady: (ready) => {
+      asks.current = ready;
+    },
+  });
+
+  const passed = asks.current?.askScanCookies('cookie: cart=c1');
+
+  await ctx.waitForFrames(1);
+  await ctx.send({ kind: 'hop-pass' });
+
+  const settled = await Promise.allSettled([passed]);
+
+  await ctx.close();
+
+  await running;
+
+  expect(ctx.sent).toStrictEqual([{ kind: 'hop-cookies', text: 'cookie: cart=c1' }]);
+  expect(settled).toStrictEqual([{ status: 'fulfilled', value: undefined }]);
+});
+
 test('it answers a hop from outside a request while a request is running', async () => {
   const ctx = setupTest();
   const asks: { current: ComputerScanAsks | null } = { current: null };

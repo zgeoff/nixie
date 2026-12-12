@@ -4,6 +4,7 @@ import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { makeTypedExemption } from '../page/make-typed-exemption';
 import { refuseFetchURL } from '../page/refuse-fetch-url';
 import type { SecretScan } from '../page/secret-scan';
+import { noSecretGuard } from '../utils/secret-guard';
 import type { ComputerToolOptions } from './computer-tool-options';
 import type { CallResult, ComputerScan, ScanVerdict } from './types';
 
@@ -53,6 +54,7 @@ export async function runComputerCall(
     timeoutMs: input.timeoutMs,
     scan: (url) => scanURL(url, scan, options.readGuard),
     scanText: (text) => scanText(text, scan),
+    scanCookies: (text) => scanCookies(text, options),
   });
 
   return sortCallResult(result);
@@ -62,16 +64,18 @@ export async function runComputerCall(
 export function makeActionScans(options: ComputerToolOptions): {
   readonly scan: ComputerScan;
   readonly scanText: ComputerScan;
+  readonly scanCookies: ComputerScan;
 } {
   return makeUnexemptScans(options);
 }
 
 // The scans of a request that no call made. They exempt nothing, and a refusal writes no record.
 export function makeUnexemptScans(
-  options: Pick<ComputerToolOptions, 'findSecret' | 'logger' | 'readGuard'>,
+  options: Pick<ComputerToolOptions, 'findSecret' | 'findOwnSecret' | 'logger' | 'readGuard'>,
 ): {
   readonly scan: ComputerScan;
   readonly scanText: ComputerScan;
+  readonly scanCookies: ComputerScan;
 } {
   const scan: SecretScan = {
     findSecret: options.findSecret,
@@ -82,6 +86,7 @@ export function makeUnexemptScans(
   return {
     scan: (url) => scanURL(url, scan, options.readGuard),
     scanText: (text) => scanText(text, scan),
+    scanCookies: (text) => scanCookies(text, options),
   };
 }
 
@@ -135,6 +140,37 @@ function scanText(text: string, scan: SecretScan): Promise<ScanVerdict> {
     kind: 'refuse',
     reason: `the request holds a secret (rule ${found.rule}), so it was not sent`,
   });
+}
+
+const storedCookieReason = 'the request’s cookies hold a stored secret, so it was not sent';
+
+// A browser request's Cookie header gets no public rule, because public rules match ordinary
+// cookies, such as a shop's cart cookie, and would block every later request to the site. It is
+// refused when it holds one of the user's own values or a stored secret, in any form either covers.
+async function scanCookies(
+  text: string,
+  options: Pick<ComputerToolOptions, 'findOwnSecret' | 'logger' | 'readGuard'>,
+): Promise<ScanVerdict> {
+  const found = options.findOwnSecret(text);
+
+  if (found !== null) {
+    options.logger(contentRefusalEvent, { rule: found.rule });
+
+    return {
+      kind: 'refuse',
+      reason: `the request holds a secret (rule ${found.rule}), so it was not sent`,
+    };
+  }
+
+  const scrub = await (options.readGuard?.() ?? noSecretGuard).readScrubber();
+
+  if (scrub(text) === text) {
+    return { kind: 'pass' };
+  }
+
+  options.logger(contentRefusalEvent, { rule: 'stored-secret' });
+
+  return { kind: 'refuse', reason: storedCookieReason };
 }
 
 export function sortCallResult(result: CallResult): ComputerOutcome {

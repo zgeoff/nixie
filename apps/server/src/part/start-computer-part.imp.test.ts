@@ -66,6 +66,7 @@ async function setupTest() {
     scans: {
       scan: () => Promise.resolve({ kind: 'pass' }),
       scanText: () => Promise.resolve({ kind: 'pass' }),
+      scanCookies: () => Promise.resolve({ kind: 'pass' }),
     },
     logger: () => {},
   });
@@ -77,6 +78,7 @@ async function setupTest() {
       request,
       scan: () => Promise.resolve({ kind: 'pass' }),
       scanText: () => Promise.resolve({ kind: 'pass' }),
+      scanCookies: () => Promise.resolve({ kind: 'pass' }),
       timeoutMs: 120_000,
     });
 
@@ -110,6 +112,7 @@ async function setupTest() {
       request,
       scan: () => Promise.resolve({ kind: 'pass' }),
       scanText: () => Promise.resolve({ kind: 'pass' }),
+      scanCookies: () => Promise.resolve({ kind: 'pass' }),
       timeoutMs: 120_000,
     });
 

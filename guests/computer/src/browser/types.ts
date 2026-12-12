@@ -39,4 +39,7 @@ export interface FillProgress {
 export interface ScanGate {
   readonly scan: (url: string) => Promise<void>;
   readonly scanText: (text: string) => Promise<void>;
+
+  // scans a request's Cookie header, which Chromium sends apart from the rest of the request
+  readonly scanCookies: (text: string) => Promise<void>;
 }

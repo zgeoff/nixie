@@ -12,7 +12,7 @@ import type { Definitions, Log } from '@heynixie/log/records';
 import { makeOwnerTypedCheck } from '@heynixie/memory';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox } from '@heynixie/sandbox';
-import { makeSecretFinder } from '@heynixie/secret-scan';
+import { makeOwnValueFinder, makeSecretFinder } from '@heynixie/secret-scan';
 import invariant from 'tiny-invariant';
 import { makeBlockedPlaceFinder } from '../place/make-blocked-place-finder';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
@@ -58,15 +58,14 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     ...(publicEgress?.egressDeny ?? []),
   ];
 
-  const findSecret = makeSecretFinder(
-    () =>
-      options.secrets.ownValues.read({
-        entries: webFetch.secretOwnValues,
-        minChars: webFetch.secretOwnValueMinChars,
-      }),
-    webFetch.secretOwnValueMinChars,
-  );
+  const readOwnValues = () =>
+    options.secrets.ownValues.read({
+      entries: webFetch.secretOwnValues,
+      minChars: webFetch.secretOwnValueMinChars,
+    });
 
+  const findSecret = makeSecretFinder(readOwnValues, webFetch.secretOwnValueMinChars);
+  const findOwnSecret = makeOwnValueFinder(readOwnValues, webFetch.secretOwnValueMinChars);
   const isTest = isTestSandbox(inputs.adapter);
   const records = makeTakeoverRecords({ log: inputs.log, definitions: inputs.definitions });
 
@@ -79,6 +78,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     timeZone: options.config.time.default_zone,
     scans: makeUnexemptScans({
       findSecret,
+      findOwnSecret,
       logger: options.log,
       readGuard: () => options.vaultSlot.readGuard(),
     }),
@@ -97,6 +97,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     computer,
     log: inputs.log,
     findSecret,
+    findOwnSecret,
     isOwnerTyped: makeOwnerTypedCheck(inputs.log),
     logger: options.log,
     deniedRanges,

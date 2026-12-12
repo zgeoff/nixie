@@ -71,6 +71,7 @@ async function setupTest() {
     scans: {
       scan: () => Promise.resolve({ kind: 'pass' as const }),
       scanText: () => Promise.resolve({ kind: 'pass' as const }),
+      scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
     },
     deniedRanges: [],
     timeZone: 'Pacific/Auckland',
@@ -86,6 +87,7 @@ async function setupTest() {
     computer,
     log: actions.context.log,
     findSecret: () => null,
+    findOwnSecret: () => null,
     isOwnerTyped: () => Promise.resolve(false),
     logger: () => {},
     deniedRanges: [],

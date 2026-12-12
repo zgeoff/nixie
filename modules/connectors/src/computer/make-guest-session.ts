@@ -4,6 +4,7 @@ import type { ExecStream } from '@heynixie/sandbox';
 import type {
   CardFramesPicked,
   ComputerContentHop,
+  ComputerCookieHop,
   ComputerReply,
   VNCFrame,
 } from '@heynixie/wire/computer';
@@ -15,6 +16,7 @@ import {
   vncChunkLimitBytes,
 } from '@heynixie/wire/computer';
 import type { FetchHop } from '@heynixie/wire/fetch';
+import { match } from 'ts-pattern';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 import { buildStderrTail } from './build-stderr-tail';
@@ -24,6 +26,7 @@ import type { ComputerCall, ComputerScan, ScanVerdict } from './types';
 export interface OutOfCallScans {
   readonly scan: ComputerScan;
   readonly scanText: ComputerScan;
+  readonly scanCookies: ComputerScan;
 }
 
 interface BrokenResult {
@@ -128,7 +131,11 @@ async function pumpFrames(
 
       if (frame.kind === 'card_frames_picked') {
         await answerFramesPicked(options, active.current, frame);
-      } else if (frame.kind === 'hop' || frame.kind === 'hop-content') {
+      } else if (
+        frame.kind === 'hop' ||
+        frame.kind === 'hop-content' ||
+        frame.kind === 'hop-cookies'
+      ) {
         await answerHop(options, active.current, frame);
       } else {
         const running = active.current;
@@ -242,7 +249,7 @@ async function probePickedFrames(
 async function answerHop(
   options: GuestSessionOptions,
   running: ActiveCall | null,
-  frame: FetchHop | ComputerContentHop,
+  frame: FetchHop | ComputerContentHop | ComputerCookieHop,
 ): Promise<void> {
   const scans = running?.call ?? options.scans;
 
@@ -264,10 +271,14 @@ async function answerHop(
 async function scanHop(
   options: GuestSessionOptions,
   scans: OutOfCallScans,
-  frame: FetchHop | ComputerContentHop,
+  frame: FetchHop | ComputerContentHop | ComputerCookieHop,
 ): Promise<ScanVerdict> {
   try {
-    return await (frame.kind === 'hop' ? scans.scan(frame.url) : scans.scanText(frame.text));
+    return await match(frame)
+      .with({ kind: 'hop' }, (hop) => scans.scan(hop.url))
+      .with({ kind: 'hop-content' }, (hop) => scans.scanText(hop.text))
+      .with({ kind: 'hop-cookies' }, (hop) => scans.scanCookies(hop.text))
+      .exhaustive();
   } catch (error) {
     options.logger('computer.scan_failed', { reason: String(error) }, 'warn');
 
