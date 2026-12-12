@@ -9,6 +9,7 @@ import { createFakeClock } from '@zgeoff/testing/clock';
 import type { CheckPromptProposal, PromptsTables } from '../types';
 import { buildPromptWriteTool } from './build-prompt-write-tool';
 import { readPendingPromptProposals } from './read-pending-prompt-proposals';
+import { readPromptApproval } from './read-prompt-approval';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -169,6 +170,39 @@ test('it leaves no pending proposal for an override that the rules allowed', asy
   const pending = await readPendingPromptProposals(context);
 
   expect(pending).toStrictEqual([]);
+});
+
+test('it keeps the reason of an override that the rules allowed for its export', async () => {
+  const ctx = await setupTest();
+
+  await buildPromptWriteTool({
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    checkProposal: () => [],
+  }).run(
+    buildMockToolCall({
+      callID: 'call-1',
+      tool: 'prompt.write',
+      input: {
+        id: 'compaction',
+        entry: { safety: 'prompts/compaction-safety.md' },
+        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        reason: 'The summaries ramble past the word target.',
+      },
+    }),
+    buildMockToolContext({ run: { runID: 'run-1' } }),
+  );
+
+  const [row] = await ctx.log.writer.db
+    .$extendTables<PromptsTables>()
+    .selectFrom('prompt_approvals')
+    .select('approval_id')
+    .execute();
+
+  const approval = await readPromptApproval(ctx.log.writer.db, row?.approval_id ?? '');
+
+  expect(approval.reason).toBe('The summaries ramble past the word target.');
 });
 
 test('it records the owner as the approver of a call that the owner approved', async () => {
