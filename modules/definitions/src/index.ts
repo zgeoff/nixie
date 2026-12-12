@@ -64,6 +64,8 @@ export type { SeedOptions, SeedResult } from './rule/run-seed';
 export { runSeed } from './rule/run-seed';
 export { runInForceSeed } from './seed/run-in-force-seed';
 export type { WrittenSkillEntry } from './written/read-written-skills';
+export type { WrittenSkillChange } from './written/read-written-skill-change';
+export { readWrittenSkillChange } from './written/read-written-skill-change';
 export { readWrittenSkills } from './written/read-written-skills';
 export { readSkillExportURLs } from './skill/read-skill-export-urls';
 

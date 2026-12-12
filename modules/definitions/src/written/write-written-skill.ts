@@ -1,6 +1,6 @@
 import type { Transaction } from 'kysely';
-import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import type { DefinitionsTables, SkillVersion } from '../types';
+import { readDefinitionsSkillRef } from './read-definitions-skill-ref';
 import { writeWrittenSkillState } from './write-written-skill-state';
 
 export interface WrittenSkillInput {
@@ -66,24 +66,12 @@ export async function writeWrittenSkill(
 }
 
 async function readDefinitionsBase(tx: Transaction<unknown>, name: string) {
-  const inForce = await readDefinitionsInForce(tx);
-
-  const row =
-    inForce === null
-      ? undefined
-      : await tx
-          .$extendTables<DefinitionsTables>()
-          .selectFrom('snapshot_skills')
-          .select(['skill_hash', 'origin'])
-          .where('snapshot_hash', '=', inForce.snapshotHash)
-          .where('name', '=', name)
-          .where('approval_id', 'is', null)
-          .executeTakeFirst();
+  const ref = await readDefinitionsSkillRef(tx, name);
 
   return {
-    base_hash: row?.skill_hash ?? null,
-    base_origin: row?.origin ?? null,
-    definitions_hash: row?.skill_hash ?? null,
-    definitions_origin: row?.origin ?? null,
+    base_hash: ref?.skillHash ?? null,
+    base_origin: ref?.origin ?? null,
+    definitions_hash: ref?.skillHash ?? null,
+    definitions_origin: ref?.origin ?? null,
   };
 }
