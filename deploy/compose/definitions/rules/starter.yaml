@@ -55,8 +55,14 @@ allow-wake-rules:
 
 allow-sign-in:
   outcome: allow
-  effects: [sign_in, account_create]
+  effects: [sign_in]
   note: A saved password signs in at once. A locked entry still asks.
+
+allow-sign-ups:
+  outcome: allow
+  effects: [account_create]
+  destinations: ['@known', '@self', '@task'] # a sign-up on any other site asks
+  note: nixie signs up at once on a site you know, and asks before signing up anywhere else.
 
 ask-rotating-saved-accounts:
   outcome: ask

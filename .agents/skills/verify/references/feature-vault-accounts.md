@@ -1,20 +1,23 @@
 # vault-accounts
 
 The assistant uses the vault in its own browser: it signs in to an account the vault holds, signs up
-for a new one, and pays with a card. A sign-in or a sign-up on an unlocked entry runs at once under
-the starter rule `allow-sign-in`, and nixie fills the page's fields itself. A locked entry waits on
-a card until the user taps. A password rotation for an account that nixie did not create also waits
-on a card. A purchase that an allow rule covers runs with no card. The model never sees a password
-or a card number. The page after a sign-in prints the password back, and the model's result shows
-the vault marker in its place, such as `[vault password removed: A3]`.
+for a new one, and pays with a card. A sign-in on an unlocked entry runs at once under the starter
+rule `allow-sign-in`, and nixie fills the page's fields itself. A sign-up runs at once under
+`allow-sign-ups` on a site the places directory marks as known or the user's own, and waits on a
+card on any other site. A locked entry waits on a card until the user taps. A password rotation for
+an account that nixie did not create also waits on a card. A purchase that an allow rule covers runs
+with no card. The model never sees a password or a card number. The page after a sign-in prints the
+password back, and the model's result shows the vault marker in its place, such as
+`[vault password removed: A3]`.
 
 ## Sub-features
 
 - sign-in: on an unlocked entry `account.sign_in` runs with no card: nixie fills the email and
   password fields and submits. On a locked entry it waits on a card that shows the account's short
   ID, label, group, username and origin, and the button "Sign in", which asks a fresh tap.
-- sign-up: `account.sign_up` runs with no card. nixie makes a password, fills the fields, submits,
-  and the vault page lists the new entry as ready and owned by the assistant.
+- sign-up: on a known site `account.sign_up` runs with no card. Mark the test site as known in the
+  places directory first, or the sign-up waits on a card. nixie makes a password, fills the fields,
+  submits, and the vault page lists the new entry as ready and owned by the assistant.
 - pay: the starter rule `allow-spending` allows `wallet.pay`, so nixie fills the card in the
   checkout's payment frame, clicks Pay, and records the purchase with no card and no passkey. The
   bank's limit on the card caps what nixie spends. The wallet page, `/wallet`, lists the purchase

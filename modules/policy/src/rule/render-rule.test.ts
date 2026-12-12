@@ -191,9 +191,10 @@ test('it renders every rule of the starter template as one sentence', async () =
       '**Allow** a call when every effect it has is `write` and every destination matches a place you know, one of your own or a destination of the task.',
     ],
     ['allow-shell', '**Allow** `computer.run` when every effect it has is `computer_run`.'],
+    ['allow-sign-in', '**Allow** a call when every effect it has is `sign_in`.'],
     [
-      'allow-sign-in',
-      '**Allow** a call when every effect it has is `account_create` or `sign_in`.',
+      'allow-sign-ups',
+      '**Allow** a call when every effect it has is `account_create` and every destination matches a place you know, one of your own or a destination of the task.',
     ],
     ['allow-spending', '**Allow** `wallet.pay` when every destination matches `*`.'],
     [

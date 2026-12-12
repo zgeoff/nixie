@@ -122,7 +122,7 @@ function setupTest() {
 
   const shop = { value: 'shop.example' };
 
-  const decideBrowser = readStarterDecisionPoint(
+  const decideWithKnownShop = readStarterDecisionPoint(
     () => ({
       effects: ['fetch'],
       destinations: [],
@@ -149,7 +149,7 @@ function setupTest() {
     },
   );
 
-  return { declaration, call, shop, decideBrowser };
+  return { declaration, call, shop, decideWithKnownShop };
 }
 
 test('it allows wallet.pay with no ask, under the starter rule for spending', async () => {
@@ -199,7 +199,7 @@ test.each(['computer.browser_fill', 'computer.browser_click'])(
   async (tool) => {
     const ctx = setupTest();
 
-    const decided = await ctx.decideBrowser(
+    const decided = await ctx.decideWithKnownShop(
       buildPolicyCall({
         tool,
         toolList: [tool],
@@ -221,7 +221,7 @@ test.each(['computer.browser_fill', 'computer.browser_click'])(
   async (tool) => {
     const ctx = setupTest();
 
-    const decided = await ctx.decideBrowser(
+    const decided = await ctx.decideWithKnownShop(
       buildPolicyCall({
         tool,
         toolList: [tool],
@@ -238,7 +238,7 @@ test.each(['computer.browser_fill', 'computer.browser_click'])(
 test('it allows a click on a plain link to any site, under the starter rule for reads', async () => {
   const ctx = setupTest();
 
-  const decided = await ctx.decideBrowser(
+  const decided = await ctx.decideWithKnownShop(
     buildPolicyCall({
       tool: 'computer.browser_click',
       toolList: ['computer.browser_click'],
@@ -304,12 +304,9 @@ test('it asks before a task.define that widens a rule, because policy_widen has 
   expect(decided.decision).toMatchObject({ outcome: 'ask' });
 });
 
-test.each<[string, 'sign_in' | 'account_create']>([
-  ['account.sign_in', 'sign_in'],
-  ['account.sign_up', 'account_create'],
-])('it allows %s, under the starter rule for sign-in', async (tool, effect) => {
+test('it allows account.sign_in on any site, under the starter rule for sign-in', async () => {
   const decide = readStarterDecisionPoint(() => ({
-    effects: [effect],
+    effects: ['sign_in'],
     destinations: [],
     requiresDestination: true,
     amount: null,
@@ -319,14 +316,46 @@ test.each<[string, 'sign_in' | 'account_create']>([
 
   const decided = await decide(
     buildPolicyCall({
-      tool,
-      toolList: [tool],
+      tool: 'account.sign_in',
+      toolList: ['account.sign_in'],
       args: { account: 'a1b2' },
       destinations: [{ value: 'library.example.org' }],
     }),
   );
 
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-sign-in' } });
+});
+
+test('it allows account.sign_up on a site you know, under the starter rule for sign-ups', async () => {
+  const ctx = setupTest();
+
+  const decided = await ctx.decideWithKnownShop(
+    buildPolicyCall({
+      tool: 'account.sign_up',
+      toolList: ['account.sign_up'],
+      effects: ['account_create'],
+      args: {},
+      destinations: [ctx.shop],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-sign-ups' } });
+});
+
+test('it asks before account.sign_up on a site you have not marked', async () => {
+  const ctx = setupTest();
+
+  const decided = await ctx.decideWithKnownShop(
+    buildPolicyCall({
+      tool: 'account.sign_up',
+      toolList: ['account.sign_up'],
+      effects: ['account_create'],
+      args: {},
+      destinations: [{ value: 'stranger.example' }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask' });
 });
 
 test.each([
