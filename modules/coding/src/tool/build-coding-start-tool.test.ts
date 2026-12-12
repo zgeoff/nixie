@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log/records';
+import {
+  buildPolicyCall,
+  buildRuleEntry,
+  readStarterDecisionPoint,
+} from '@heynixie/policy/test-utils';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
+import { codingDeclarations } from '../connector/coding-declarations';
 import { startTestCoding } from '../test-utils';
 
 async function setupTest() {
@@ -60,6 +66,35 @@ test('it names a repository with no host by its whole address, which no host rul
     status: 'ok',
     destinations: [{ value: 'file:///srv/garden.git' }],
   });
+});
+
+test('it asks before a start whose repository names no destination, whatever the allow rules say', async () => {
+  const ctx = await setupTest();
+  const resolved = await ctx.resolveDestinations({ repo: { ref: 'main' } });
+
+  invariant(resolved.status === 'ok');
+
+  const decide = readStarterDecisionPoint(() => codingDeclarations.start, {
+    extraRules: [
+      buildRuleEntry('allow-every-coding-start', {
+        outcome: 'allow',
+        effects: ['coding_start'],
+        destinations: ['*'],
+      }),
+    ],
+  });
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'coding.start',
+      toolList: ['coding.start'],
+      effects: ['coding_start'],
+      args: {},
+      destinations: resolved.destinations,
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask' });
 });
 
 test('it names the joined session, prefixed with the adapter ID, as the join destination', async () => {

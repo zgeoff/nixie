@@ -27,6 +27,7 @@ export const codingDeclarations = {
   start: {
     effects: ['coding_start'],
     destinations: [],
+    requiresDestination: true,
     amount: null,
     content: ['brief', 'name'],
     results: { taskID: 'owner_data', name: 'owner_data', note: 'owner_data' },
