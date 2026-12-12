@@ -70,8 +70,8 @@ function hasWord(words: readonly string[], word: string): boolean {
   return words.some((candidate) => isWordMatch(candidate, word));
 }
 
-// A word matches an equal word, or a longer word that holds it when it has at least this many
-// letters, so "emails" finds "email".
+// a word found inside another, as "ater" in "water", rarely shares its meaning, so only a stem at
+// the start counts
 const minStemLength = 4;
 
 function isWordMatch(first: string, second: string): boolean {
@@ -81,5 +81,5 @@ function isWordMatch(first: string, second: string): boolean {
 
   const [shorter, longer] = first.length < second.length ? [first, second] : [second, first];
 
-  return shorter.length >= minStemLength && longer.includes(shorter);
+  return shorter.length >= minStemLength && longer.startsWith(shorter);
 }
