@@ -60,7 +60,7 @@ async function setupTest() {
   };
 }
 
-test('it signs in to the page, and the password reaches no model request, record, server log or file', async () => {
+test('it signs in to the page at once, with no card, and the password reaches no model request, record, server log or file', async () => {
   const ctx = await setupTest();
 
   const process = ctx.nixie.harness.start();
@@ -96,20 +96,6 @@ test('it signs in to the page, and the password reaches no model request, record
     text: 'Sign in to the library card in your browser.',
   });
 
-  await waitFor(() => {
-    const requests = ctx.nixie.model.requests.map((request) => JSON.stringify(request.body));
-
-    expect(requests.some((text) => text.includes('Library sign-in'))).toBeTrue();
-  });
-
-  await waitFor(async () => {
-    const items = await api.client.approvals.listItems();
-
-    expect(items.items).toHaveLength(1);
-  });
-
-  await process.request('approveSignIn', null);
-
   const outcome = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'account.sign_in',
   );
@@ -132,6 +118,7 @@ test('it signs in to the page, and the password reaches no model request, record
   const serverLog = process.readOutput();
 
   const files = await ctx.nixie.readDataFiles();
+  const approvals = await api.client.approvals.listItems();
 
   await process.kill();
 
@@ -149,6 +136,7 @@ test('it signs in to the page, and the password reaches no model request, record
     signIn,
     taken: ctx.taken,
     holders,
+    approvals: approvals.items,
   }).toStrictEqual({
     status: 'done',
     signIn: {
@@ -162,6 +150,7 @@ test('it signs in to the page, and the password reaches no model request, record
     },
     taken: [ctx.username],
     holders: [],
+    approvals: [],
   });
 });
 
