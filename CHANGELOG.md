@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.160.0](https://github.com/zgeoff/nixie/compare/v0.159.0...v0.160.0) (2026-12-12)
+
+
+### Features
+
+* **wire:** mark a loop tool as deferred and a result's loaded tools ([#1961](https://github.com/zgeoff/nixie/issues/1961)) ([82dab82](https://github.com/zgeoff/nixie/commit/82dab820c4917746278b43165042f3cde64ae847))
+
 ## [0.159.0](https://github.com/zgeoff/nixie/compare/v0.158.0...v0.159.0) (2026-12-11)
 
 
