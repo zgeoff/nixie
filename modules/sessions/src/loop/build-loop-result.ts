@@ -4,6 +4,7 @@ import type { StepResult } from '@heynixie/tasks/task';
 import type { ConversationRun } from '../types';
 import { collectTurnEnded } from './collect-turn-ended';
 import { collectTurnRecords } from './collect-turn-records';
+import { loopSessionBoundary } from './constants';
 import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
 import type { StepState } from './types';
@@ -17,11 +18,6 @@ export interface LoopResultSource {
   readonly inbox: readonly LogRecord[];
   readonly records: readonly LogRecord[];
 }
-
-// The loop keeps no session, but a restart revives a waiting started task with no boundary as one
-// that never ran its brief, so each committed step stores this mark. An older harness reads no
-// session point from it, and starts a fresh session.
-const loopSessionBoundary = '{"harness":"loop"}';
 
 // An interrupt of a task keeps the task ready, with the mark on its turn's record, so the next step
 // sends a new request. A turn at the model call limit names no limit, as on the older harnesses, so
