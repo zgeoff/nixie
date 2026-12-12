@@ -26,6 +26,27 @@ test.each([
     },
     detail: 'the provider package declared no tool beds_water',
   },
+  {
+    case: 'a Responses body that lacks a call of the input',
+    api: 'openai-responses' as const,
+    payload: {
+      input: [
+        { type: 'additional_tools', tools: [{ name: 'tool_search' }, { name: 'beds_water' }] },
+      ],
+    },
+    detail: "the provider package sent 0 calls for the input's 1",
+  },
+  {
+    case: 'a Responses body that lacks the result that loads tools',
+    api: 'openai-responses' as const,
+    payload: {
+      input: [
+        { type: 'additional_tools', tools: [{ name: 'tool_search' }, { name: 'beds_water' }] },
+        { type: 'function_call', call_id: 'call_1', arguments: '{}' },
+      ],
+    },
+    detail: 'the provider package sent no result for call call_1|fc_1, which loads tools',
+  },
 ])('#addToolShapes refuses $case', (row) => {
   const shapes = addToolShapes(row.api, row.payload, {
     cacheKey: 'opening-41',

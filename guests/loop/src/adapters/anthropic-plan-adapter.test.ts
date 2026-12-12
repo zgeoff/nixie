@@ -366,6 +366,7 @@ test.each([
               role: 'assistant',
               content: [
                 { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'log' } },
+                { type: 'call', id: 'toolu_2', name: 'tool_search', input: { query: 'dig' } },
               ],
               source: {
                 provider: 'anthropic',
@@ -380,6 +381,12 @@ test.each([
               content: [{ type: 'text', text: row.loads.join(' ') }],
               loads: [...row.loads],
             },
+            {
+              role: 'result',
+              call: 1,
+              isError: false,
+              content: [{ type: 'text', text: 'No tool matches.' }],
+            },
           ],
         },
       }),
@@ -388,13 +395,21 @@ test.each([
     const body = parseRequestBody(api.requests[0]?.body);
     const messages = z.array(z.unknown()).parse(body['messages']);
 
-    expect(messages[2]).toMatchObject({
+    expect(messages[2]).toStrictEqual({
       role: 'user',
       content: [
         {
           type: 'tool_result',
           tool_use_id: 'toolu_1',
           content: row.references.map((name) => ({ type: 'tool_reference', tool_name: name })),
+          is_error: false,
+        },
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_2',
+          content: 'No tool matches.',
+          is_error: false,
+          cache_control: { type: 'ephemeral' },
         },
       ],
     });
@@ -503,14 +518,14 @@ test('it sends every tool and result as the package built them when nothing is d
       profile: { credential: { kind: 'claude_plan' } },
       input: {
         tools: [
-          { name: 'read', description: 'Reads a bed log.', inputSchema: { type: 'object' } },
+          { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
           { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
         ],
         messages: [
-          { role: 'user', content: [{ type: 'text', text: 'Read the log of bed 3.' }] },
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
           {
             role: 'assistant',
-            content: [{ type: 'call', id: 'toolu_1', name: 'read', input: { bed: 3 } }],
+            content: [{ type: 'call', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
             source: {
               provider: 'anthropic',
               api: 'anthropic-messages',
@@ -521,44 +536,73 @@ test('it sends every tool and result as the package built them when nothing is d
             role: 'result',
             call: 0,
             isError: false,
-            content: [{ type: 'text', text: 'Bed 3 was dug on Monday.' }],
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
           },
         ],
       },
     }),
   );
 
-  const body = parseRequestBody(api.requests[0]?.body);
-
-  const toolSchema = z.object({
-    name: z.string(),
-    defer_loading: z.boolean().optional(),
-    cache_control: z.unknown().optional(),
-  });
-
-  const tools = z.array(toolSchema).parse(body['tools']);
-  const messages = z.array(z.unknown()).parse(body['messages']);
-
-  expect({
-    tools: tools.map((tool) => [tool.name, tool.defer_loading, tool.cache_control]),
-    result: messages[2],
-  }).toStrictEqual({
-    tools: [
-      ['Read', undefined, undefined],
-      ['tool_search', undefined, { type: 'ephemeral' }],
-      ['__pi_deferred_placeholder__', true, undefined],
-    ],
-    result: {
-      role: 'user',
-      content: [
+  expect(api.requests[0]?.body).toBe(
+    JSON.stringify({
+      model: 'claude-sonnet-5-5',
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
         {
-          type: 'tool_result',
-          tool_use_id: 'toolu_1',
-          content: 'Bed 3 was dug on Monday.',
-          is_error: false,
+          role: 'assistant',
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+        },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_1',
+              content: 'Bed 3 is watered.',
+              is_error: false,
+              cache_control: { type: 'ephemeral' },
+            },
+          ],
+        },
+        { role: 'system', content: [], output_config: { effort: 'high' } },
+      ],
+      max_tokens: 128_000,
+      stream: true,
+      system: [
+        {
+          type: 'text',
+          text: "You are Claude Code, Anthropic's official CLI for Claude.",
           cache_control: { type: 'ephemeral' },
         },
+        { type: 'text', text: 'You tend the garden log.', cache_control: { type: 'ephemeral' } },
       ],
-    },
-  });
+      tools: [
+        {
+          name: 'beds_water',
+          description: 'Waters a bed.',
+          eager_input_streaming: true,
+          input_schema: { type: 'object', properties: {}, required: [] },
+        },
+        {
+          name: 'tool_search',
+          description: 'Finds a tool.',
+          eager_input_streaming: true,
+          input_schema: { type: 'object', properties: {}, required: [] },
+          cache_control: { type: 'ephemeral' },
+        },
+        {
+          name: '__pi_deferred_placeholder__',
+          description: 'Reserved placeholder. Never available. Never call this.',
+          input_schema: { type: 'object', properties: {}, required: [] },
+          defer_loading: true,
+        },
+      ],
+      thinking: {
+        type: 'adaptive',
+        display: 'summarized',
+        block_binding: { prefix_mismatch_behavior: 'drop_block' },
+      },
+      output_config: { effort: 'low' },
+    }),
+  );
 });

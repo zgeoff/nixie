@@ -317,12 +317,12 @@ test('it takes each deferred tool out of the additional_tools item, and adds no 
   });
 });
 
-test('it sends every tool in the additional_tools item when none is deferred', async () => {
+test('it sends every tool and result as the package built them when nothing is deferred', async () => {
   const ctx = setupTest();
 
   const api = serveScriptedModelAPI([
     buildResponsesStream({
-      items: [{ type: 'message', id: 'msg_1', text: 'Kale.' }],
+      items: [{ type: 'message', id: 'msg_1', text: 'Done.' }],
       status: 'completed',
     }),
   ]);
@@ -339,6 +339,138 @@ test('it sends every tool in the additional_tools item when none is deferred', a
           { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
           { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
         ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [{ type: 'call', id: 'call_1|fc_1', name: 'beds_water', input: { bed: 3 } }],
+            source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  expect(api.requests[0]?.body).toBe(
+    JSON.stringify({
+      model: 'gpt-6.2-sol',
+      store: false,
+      stream: true,
+      input: [
+        {
+          type: 'additional_tools',
+          role: 'developer',
+          tools: [
+            {
+              type: 'function',
+              name: 'beds_water',
+              description: 'Waters a bed.',
+              parameters: { type: 'object' },
+              strict: null,
+            },
+            {
+              type: 'function',
+              name: 'tool_search',
+              description: 'Finds a tool.',
+              parameters: { type: 'object' },
+              strict: null,
+            },
+          ],
+        },
+        { role: 'developer', content: 'You tend the garden log.' },
+        { role: 'user', content: [{ type: 'input_text', text: 'Water bed 3.' }] },
+        {
+          type: 'function_call',
+          id: 'fc_lxmq3j1alksqn',
+          call_id: 'call_1',
+          name: 'beds_water',
+          status: 'completed',
+          arguments: '{"bed":3}',
+        },
+        { type: 'function_call_output', call_id: 'call_1', output: 'Bed 3 is watered.' },
+      ],
+      text: { verbosity: 'low' },
+      include: ['reasoning.encrypted_content'],
+      prompt_cache_key: 'opening-41',
+      tool_choice: 'auto',
+      parallel_tool_calls: true,
+      max_output_tokens: 128_000,
+      reasoning: { effort: 'high', summary: 'auto' },
+    }),
+  );
+});
+
+// A provider can give a later call the ID of an earlier one, so only the result of the search
+// takes the pair, with the search's own arguments.
+test('it puts a tool search pair only after the search result when a later call repeats its ID', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'Done.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: {
+        api: 'openai-responses',
+        model: 'gpt-6.2-sol',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+      },
+      input: {
+        tools: [
+          { name: 'beds_list', description: 'Lists the beds.', inputSchema: { type: 'object' } },
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'call_1|fc_1', name: 'tool_search', input: { query: 'water' } },
+              { type: 'call', id: 'call_2|fc_2', name: 'beds_list', input: {} },
+            ],
+            source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+          {
+            role: 'result',
+            call: 1,
+            isError: false,
+            content: [{ type: 'text', text: 'Beds 1 to 4.' }],
+          },
+          {
+            role: 'assistant',
+            content: [{ type: 'call', id: 'call_1|fc_3', name: 'beds_water', input: { bed: 3 } }],
+            source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
       },
     }),
   );
@@ -346,11 +478,36 @@ test('it sends every tool in the additional_tools item when none is deferred', a
   const body = parseRequestBody(api.requests[0]?.body);
   const items = z.array(z.unknown()).parse(body['input']);
 
-  expect({ hasTools: Object.hasOwn(body, 'tools'), first: items[0] }).toStrictEqual({
-    hasTools: false,
-    first: {
-      type: 'additional_tools',
-      role: 'developer',
+  expect(items.slice(3)).toStrictEqual([
+    {
+      type: 'function_call',
+      id: expect.any(String),
+      call_id: 'call_1',
+      name: 'tool_search',
+      status: 'completed',
+      arguments: '{"query":"water"}',
+    },
+    {
+      type: 'function_call',
+      id: expect.any(String),
+      call_id: 'call_2',
+      name: 'beds_list',
+      status: 'completed',
+      arguments: '{}',
+    },
+    { type: 'function_call_output', call_id: 'call_1', output: 'beds_water' },
+    {
+      type: 'tool_search_call',
+      call_id: 'call_1_tool_search',
+      execution: 'client',
+      status: 'completed',
+      arguments: { query: 'water' },
+    },
+    {
+      type: 'tool_search_output',
+      call_id: 'call_1_tool_search',
+      execution: 'client',
+      status: 'completed',
       tools: [
         {
           type: 'function',
@@ -358,17 +515,21 @@ test('it sends every tool in the additional_tools item when none is deferred', a
           description: 'Waters a bed.',
           parameters: { type: 'object' },
           strict: null,
-        },
-        {
-          type: 'function',
-          name: 'tool_search',
-          description: 'Finds a tool.',
-          parameters: { type: 'object' },
-          strict: null,
+          defer_loading: true,
         },
       ],
     },
-  });
+    { type: 'function_call_output', call_id: 'call_2', output: 'Beds 1 to 4.' },
+    {
+      type: 'function_call',
+      id: expect.any(String),
+      call_id: 'call_1',
+      name: 'beds_water',
+      status: 'completed',
+      arguments: '{"bed":3}',
+    },
+    { type: 'function_call_output', call_id: 'call_1', output: 'Bed 3 is watered.' },
+  ]);
 });
 
 test.each([{ loads: ['beds_water'] }, { loads: ['beds_water', 'beds_dig'] }])(

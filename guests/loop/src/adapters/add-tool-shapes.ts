@@ -35,48 +35,69 @@ function writeToolShapes(api: OutputAPI, payload: unknown, input: FrameInput): J
 
   const declared = new Set(input.tools.map((tool) => tool.name));
 
-  const loads = collectLoads(input);
-  const undeclared = [...loads.values()].flat().find((name) => !declared.has(name));
+  const inputCalls = collectInputCalls(input);
+
+  const undeclared = [...inputCalls.loads.values()]
+    .flatMap((load) => load.names)
+    .find((name) => !declared.has(name));
 
   if (undeclared !== undefined) {
     throw new UnshapedInputError(`a result loads ${undeclared}, a tool the input lacks`);
   }
 
   return match(api)
-    .with('anthropic-messages', () => addMessagesShapes(payload, input, loads))
-    .with('openai-responses', () => addResponsesShapes(payload, input, loads))
+    .with('anthropic-messages', () => addMessagesShapes(payload, input, inputCalls))
+    .with('openai-responses', () => addResponsesShapes(payload, input, inputCalls))
     .exhaustive();
 }
 
-// The names each result loads, keyed by the ID of the call that result answers
-type Loads = ReadonlyMap<string, readonly string[]>;
+// A load names the tools a result loads, and the input's ID of the call that result answers.
+interface Load {
+  readonly callID: string;
+  readonly names: readonly string[];
+}
+
+// The input's calls in order, and each load keyed by its call's place among them. The package
+// sends each call in the same order, and may rewrite its ID, or repeat one the provider repeated.
+interface InputCalls {
+  readonly count: number;
+  readonly loads: ReadonlyMap<number, Load>;
+}
 
 // A result that loads nothing keeps its content, as any result does.
-function collectLoads(input: FrameInput): Loads {
-  const loads = new Map<string, readonly string[]>();
+function collectInputCalls(input: FrameInput): InputCalls {
+  const loads = new Map<number, Load>();
 
+  let count = 0;
+  let firstPlace = 0;
   let callIDs: readonly string[] = [];
 
   for (const message of input.messages) {
     if (message.role === 'assistant') {
       callIDs = message.content.flatMap((block) => (block.type === 'call' ? [block.id] : []));
+      firstPlace = count;
+      count += callIDs.length;
     } else if (message.role === 'result') {
       const callID = callIDs[message.call];
       const names = message.loads ?? [];
 
       if (callID !== undefined && names.length > 0) {
-        loads.set(callID, names);
+        loads.set(firstPlace + message.call, { callID, names });
       }
     }
   }
 
-  return loads;
+  return { count, loads };
 }
 
 // Messages API: the package sends the input's tools in order, then a deferred placeholder of its
 // own, and renames a few tools on a plan login. The API refuses a deferred tool that holds a cache
 // breakpoint, and a list in which every tool is deferred.
-function addMessagesShapes(payload: JSONRecord, input: FrameInput, loads: Loads): JSONRecord {
+function addMessagesShapes(
+  payload: JSONRecord,
+  input: FrameInput,
+  inputCalls: InputCalls,
+): JSONRecord {
   const tools = toRecords(payload['tools']);
   const isDeferred = input.tools.map((tool) => tool.isDeferred === true);
   const lastLoaded = isDeferred.lastIndexOf(false);
@@ -100,19 +121,23 @@ function addMessagesShapes(payload: JSONRecord, input: FrameInput, loads: Loads)
     }),
   );
 
-  const found = new Set<string>();
+  const matcher = buildLoadMatcher(inputCalls);
 
-  const toReferences = (block: JSONRecord): JSONRecord => {
-    const callID = String(block['tool_use_id']);
-    const names = block['type'] === 'tool_result' ? loads.get(callID) : undefined;
+  const toShapedBlock = (block: JSONRecord): JSONRecord => {
+    if (block['type'] === 'tool_use') {
+      matcher.addCall(String(block['id']), block);
 
-    if (names === undefined) {
       return block;
     }
 
-    found.add(callID);
+    const load =
+      block['type'] === 'tool_result' ? matcher.findLoad(String(block['tool_use_id'])) : undefined;
 
-    const references = names.map((name) => ({
+    if (load === undefined) {
+      return block;
+    }
+
+    const references = load.names.map((name) => ({
       type: 'tool_reference',
       tool_name: sentNames.get(name),
     }));
@@ -121,10 +146,10 @@ function addMessagesShapes(payload: JSONRecord, input: FrameInput, loads: Loads)
   };
 
   const messages = toRecords(payload['messages']).map((message) =>
-    toShapedMessage(message, toReferences),
+    toShapedMessage(message, toShapedBlock),
   );
 
-  checkEveryLoadSent(loads, found);
+  matcher.checkEveryLoadSent();
 
   return { ...payload, tools: shapedTools, messages };
 }
@@ -163,32 +188,89 @@ function toShapedTool(tool: JSONRecord, shape: ToolShape): JSONRecord {
   return shape.breakpoint === undefined ? tool : { ...tool, cache_control: shape.breakpoint };
 }
 
+// A sent load is a load, with the call the package sent for it.
+interface SentLoad extends Load {
+  readonly call: JSONRecord;
+}
+
+interface LoadMatcher {
+  readonly addCall: (id: string, call: JSONRecord) => void;
+  readonly findLoad: (id: string) => SentLoad | undefined;
+  readonly checkEveryLoadSent: () => void;
+}
+
+// The adapter gives the matcher the payload's calls and results in the order the package sent
+// them. A result answers the first call before it that carries its ID and has no result yet.
+function buildLoadMatcher(inputCalls: InputCalls): LoadMatcher {
+  const calls: { readonly id: string; readonly call: JSONRecord }[] = [];
+
+  const answered = new Set<number>();
+
+  const findLoad = (id: string): SentLoad | undefined => {
+    const place = calls.findIndex((call, index) => call.id === id && !answered.has(index));
+    const sent = calls[place];
+
+    if (sent === undefined) {
+      return undefined;
+    }
+
+    answered.add(place);
+
+    const load = inputCalls.loads.get(place);
+
+    return load === undefined ? undefined : { ...load, call: sent.call };
+  };
+
+  // A load whose result the payload lacks would never reach the model, so the request stops here.
+  const checkEveryLoadSent = (): void => {
+    if (calls.length !== inputCalls.count) {
+      throw new UnshapedInputError(
+        `the provider package sent ${calls.length} calls for the input's ${inputCalls.count}`,
+      );
+    }
+
+    const missing = [...inputCalls.loads].find(([place]) => !answered.has(place));
+
+    if (missing !== undefined) {
+      throw new UnshapedInputError(
+        `the provider package sent no result for call ${missing[1].callID}, which loads tools`,
+      );
+    }
+  };
+
+  return {
+    addCall: (id, call) => {
+      calls.push({ id, call });
+    },
+    findLoad,
+    checkEveryLoadSent,
+  };
+}
+
+// A message that is not a list of blocks holds no call and no result, and stays as it is.
 function toShapedMessage(
   message: JSONRecord,
-  toReferences: (block: JSONRecord) => JSONRecord,
+  toShapedBlock: (block: JSONRecord) => JSONRecord,
 ): JSONRecord {
-  if (message['role'] !== 'user' || !Array.isArray(message['content'])) {
+  if (!Array.isArray(message['content'])) {
     return message;
   }
 
-  return { ...message, content: toRecords(message['content']).map((block) => toReferences(block)) };
-}
+  const content = message['content'].map((block: unknown) =>
+    isRecord(block) ? toShapedBlock(block) : block,
+  );
 
-// A load whose result the payload lacks would never reach the model, so the request stops here.
-function checkEveryLoadSent(loads: Loads, found: ReadonlySet<string>): void {
-  const missing = [...loads.keys()].find((callID) => !found.has(callID));
-
-  if (missing !== undefined) {
-    throw new UnshapedInputError(
-      `the provider package sent no result for call ${missing}, which loads tools`,
-    );
-  }
+  return message['role'] === 'user' ? { ...message, content } : message;
 }
 
 // Responses API: the package declares the tools at the top level, or in an additional_tools item
 // at the head of the input, by model. The pair's call ID is the search call's with a fixed suffix,
-// so one input gives one payload.
-function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads): JSONRecord {
+// cut to fit, so one input gives one payload.
+function addResponsesShapes(
+  payload: JSONRecord,
+  input: FrameInput,
+  inputCalls: InputCalls,
+): JSONRecord {
   const deferred = new Set(
     input.tools.flatMap((tool) => (tool.isDeferred === true ? [tool.name] : [])),
   );
@@ -204,16 +286,7 @@ function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads
     ].map((tool) => [String(tool['name']), tool]),
   );
 
-  const callArguments = new Map(
-    items.flatMap((item) =>
-      item['type'] === 'function_call'
-        ? [[String(item['call_id']), parseArguments(item['arguments'])] as const]
-        : [],
-    ),
-  );
-
-  const sentLoads = new Map([...loads].map(([callID, names]) => [toSentCallID(callID), names]));
-  const found = new Set<string>();
+  const matcher = buildLoadMatcher(inputCalls);
 
   const toFoundDefinition = (name: string): JSONRecord => {
     const definition = definitions.get(name);
@@ -231,15 +304,20 @@ function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads
     }
 
     const callID = String(item['call_id']);
-    const names = item['type'] === 'function_call_output' ? sentLoads.get(callID) : undefined;
 
-    if (names === undefined) {
+    if (item['type'] === 'function_call') {
+      matcher.addCall(callID, item);
+
       return [item];
     }
 
-    found.add(callID);
+    const load = item['type'] === 'function_call_output' ? matcher.findLoad(callID) : undefined;
 
-    const pairID = `${callID}_tool_search`;
+    if (load === undefined) {
+      return [item];
+    }
+
+    const pairID = toPairID(callID);
 
     return [
       item,
@@ -248,19 +326,19 @@ function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads
         call_id: pairID,
         execution: 'client',
         status: 'completed',
-        arguments: callArguments.get(callID) ?? {},
+        arguments: parseArguments(load.call['arguments']),
       },
       {
         type: 'tool_search_output',
         call_id: pairID,
         execution: 'client',
         status: 'completed',
-        tools: names.map((name) => toFoundDefinition(name)),
+        tools: load.names.map((name) => toFoundDefinition(name)),
       },
     ];
   });
 
-  checkEveryLoadSent(sentLoads, found);
+  matcher.checkEveryLoadSent();
 
   const shaped = { ...payload, input: shapedInput };
 
@@ -268,6 +346,20 @@ function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads
   return Array.isArray(payload['tools'])
     ? { ...shaped, tools: toLoadedTools(toRecords(payload['tools']), deferred) }
     : shaped;
+}
+
+function toLoadedTools(tools: readonly JSONRecord[], deferred: ReadonlySet<string>): JSONRecord[] {
+  return tools.filter((tool) => !deferred.has(String(tool['name'])));
+}
+
+const pairIDSuffix = '_tool_search';
+
+// The Responses API takes a tool search call ID of at most 64 characters, and the package sends a
+// call ID of up to 64.
+const maxPairIDLength = 64;
+
+function toPairID(callID: string): string {
+  return `${callID.slice(0, maxPairIDLength - pairIDSuffix.length)}${pairIDSuffix}`;
 }
 
 function parseArguments(value: unknown): unknown {
@@ -282,13 +374,4 @@ function parseArguments(value: unknown): unknown {
   } catch {
     return {};
   }
-}
-
-// The package sends the part of a Responses call ID before the bar, which holds the item ID.
-function toSentCallID(callID: string): string {
-  return callID.split('|')[0] ?? callID;
-}
-
-function toLoadedTools(tools: readonly JSONRecord[], deferred: ReadonlySet<string>): JSONRecord[] {
-  return tools.filter((tool) => !deferred.has(String(tool['name'])));
 }

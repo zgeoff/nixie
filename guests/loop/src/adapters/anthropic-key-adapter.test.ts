@@ -655,27 +655,155 @@ test('it sends every tool and result as the package built them when nothing is d
     }),
   );
 
+  expect(api.requests[0]?.body).toBe(
+    JSON.stringify({
+      model: 'claude-sonnet-5-5',
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+        {
+          role: 'assistant',
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+        },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_1',
+              content: 'Bed 3 is watered.',
+              is_error: false,
+              cache_control: { type: 'ephemeral' },
+            },
+          ],
+        },
+        { role: 'system', content: [], output_config: { effort: 'high' } },
+      ],
+      max_tokens: 128_000,
+      stream: true,
+      system: [
+        { type: 'text', text: 'You tend the garden log.', cache_control: { type: 'ephemeral' } },
+      ],
+      tools: [
+        {
+          name: 'beds_water',
+          description: 'Waters a bed.',
+          eager_input_streaming: true,
+          input_schema: { type: 'object', properties: {}, required: [] },
+        },
+        {
+          name: 'tool_search',
+          description: 'Finds a tool.',
+          eager_input_streaming: true,
+          input_schema: { type: 'object', properties: {}, required: [] },
+          cache_control: { type: 'ephemeral' },
+        },
+        {
+          name: '__pi_deferred_placeholder__',
+          description: 'Reserved placeholder. Never available. Never call this.',
+          input_schema: { type: 'object', properties: {}, required: [] },
+          defer_loading: true,
+        },
+      ],
+      thinking: {
+        type: 'adaptive',
+        display: 'summarized',
+        block_binding: { prefix_mismatch_behavior: 'drop_block' },
+      },
+      output_config: { effort: 'low' },
+    }),
+  );
+});
+
+// A provider can give a later call the ID of an earlier one, so only the result of the search
+// takes the references.
+test('it sends tool_reference blocks only in the search result when a later call repeats its ID', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          { name: 'beds_list', description: 'Lists the beds.', inputSchema: { type: 'object' } },
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'water' } },
+              { type: 'call', id: 'toolu_2', name: 'beds_list', input: {} },
+            ],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+          {
+            role: 'result',
+            call: 1,
+            isError: false,
+            content: [{ type: 'text', text: 'Beds 1 to 4.' }],
+          },
+          {
+            role: 'assistant',
+            content: [{ type: 'call', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
+      },
+    }),
+  );
+
   const body = parseRequestBody(api.requests[0]?.body);
-
-  const toolSchema = z.object({
-    name: z.string(),
-    defer_loading: z.boolean().optional(),
-    cache_control: z.unknown().optional(),
-  });
-
-  const tools = z.array(toolSchema).parse(body['tools']);
   const messages = z.array(z.unknown()).parse(body['messages']);
 
-  expect({
-    tools: tools.map((tool) => [tool.name, tool.defer_loading, tool.cache_control]),
-    result: messages[2],
-  }).toStrictEqual({
-    tools: [
-      ['beds_water', undefined, undefined],
-      ['tool_search', undefined, { type: 'ephemeral' }],
-      ['__pi_deferred_placeholder__', true, undefined],
-    ],
-    result: {
+  expect(messages.slice(2, 5)).toStrictEqual([
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: [{ type: 'tool_reference', tool_name: 'beds_water' }],
+          is_error: false,
+        },
+        { type: 'tool_result', tool_use_id: 'toolu_2', content: 'Beds 1 to 4.', is_error: false },
+      ],
+    },
+    {
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+    },
+    {
       role: 'user',
       content: [
         {
@@ -687,7 +815,7 @@ test('it sends every tool and result as the package built them when nothing is d
         },
       ],
     },
-  });
+  ]);
 });
 
 test('it keeps the content of a search result that loads nothing', async () => {
@@ -744,12 +872,15 @@ test('it keeps the content of a search result that loads nothing', async () => {
 });
 
 // The package rewrites a call ID that the Messages API refuses, such as one a Responses answer
-// gave, so the result that loads tools no longer carries the ID of its call.
-test('it refuses a load whose result the package sent under another call ID, and sends nothing', async () => {
+// gave.
+test('it sends tool_reference blocks in a search result under the call ID the package sent', async () => {
   const ctx = setupTest();
-  const api = serveScriptedModelAPI([]);
 
-  const answer = await ctx.requestAnswer(
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
     buildMockRequestFrame({
       input: {
         tools: [
@@ -782,12 +913,19 @@ test('it refuses a load whose result the package sent under another call ID, and
     }),
   );
 
-  expect({ answer, requests: api.requests.length }).toStrictEqual({
-    answer: {
-      type: 'failed',
-      error: 'invalid_request',
-      detail: 'the provider package sent no result for call call_1|fc_1, which loads tools',
-    },
-    requests: 0,
+  const body = parseRequestBody(api.requests[0]?.body);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect(messages[2]).toStrictEqual({
+    role: 'user',
+    content: [
+      {
+        type: 'tool_result',
+        tool_use_id: 'call_1_fc_1',
+        content: [{ type: 'tool_reference', tool_name: 'beds_water' }],
+        is_error: false,
+        cache_control: { type: 'ephemeral' },
+      },
+    ],
   });
 });
