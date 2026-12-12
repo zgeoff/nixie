@@ -17,7 +17,9 @@ question and for a follow-up.
   records of what the model was sent, such as `transcript_opened` and `request_started`. The box
   keeps its state on the device across a reload.
 - tool-search: before the model calls a deferred tool, it calls `tool.search`, whose result loads
-  that tool. The turn shows a group for the search, such as "tool search: task list definitions",
+  that tool. A tool is deferred unless its definition sets `loaded`. The search and the call are
+  separate steps, and each step is a collapsed group of its own between the message and the reply.
+  The line of the search's group reads such as "tool search: task list definitions", and it comes
   before the group of the deferred tool's call.
 - kept-reply: on the loop harness, a reply that nixie stored before a step was interrupted shows as
   sent, with no "Not sent" label.
@@ -48,8 +50,9 @@ bun verify conversation turn
 
 To see a search, queue a reply that calls a deferred tool, such as `task.list_definitions`. The
 scripted model calls `tool.search` first, then the tool the search loaded. It skips the search for a
-tool that an earlier search in the conversation loaded, so run `up --restart` first when an earlier
-turn called the tool. The query reads only the tool calls after your last message:
+tool that an earlier search in the conversation loaded. When an earlier turn called the tool, run
+`up --restart` first: the fresh start has an empty conversation, with no tool loaded. The query
+reads only the tool calls after your last message:
 
 ```wringer
 bun verify action script-reply --text 'No task is defined yet.' --mcp-call '{"tool":"task.list_definitions","input":{}}'
@@ -60,9 +63,9 @@ bun verify browser snapshot --until-text 'No task is defined yet.'
 bun verify db query "select kind, json_extract(payload, '$.tool') as tool from records where thread = 'conversation' and kind = 'tool_called' and sequence > (select max(sequence) from records where thread = 'conversation' and kind = 'owner_message') order by sequence desc"
 ```
 
-Expect: the turn shows the groups "tool search: task list definitions", then "task list
-definitions", then the reply. The query's rows show `task.list_definitions`, then `tool.search`,
-newest first.
+Expect: under your message, the turn shows a collapsed group whose line holds "tool search: task
+list definitions", then one whose line holds "task list definitions", then the reply. The query's
+rows show `task.list_definitions`, then `tool.search`, newest first.
 
 Attach audio on `local`. A browser that `bun verify` drives can't choose a file, so the test build
 drops a 60 second MP3 named `harbour.mp3` onto the message box when the browser presses

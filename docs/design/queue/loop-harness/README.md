@@ -53,15 +53,16 @@ The owner has answered every question of the design, and what stays open is a me
 
 - Parts 1 to 6 are built: the records, the step with its recovery and a crash test for each kill
   point, the guest with its 4 adapters and its profile, compaction and images, tool search, and the
-  forgets in flight. Of part 7, a release build serves the conversation, task and checker roles on a
-  profile with `harness: loop`, and the client shows kept replies and hides transcript records by
-  default. The call role and the removal of the 2 older harnesses are still unbuilt in part 7. The
-  loop harness refuses the call role until the voice call design
+  forgets in flight. Of part 7, a release build serves the conversation and task roles on a profile
+  with `harness: loop`, and the client shows kept replies and hides transcript records by default.
+  The call role and the removal of the 2 older harnesses are still unbuilt in part 7. The loop
+  harness refuses the call role until the voice call design
   ([Linear](https://linear.app/zgeoff/issue/GEO-2986)). The test build, the preview and the verify
   build run the conversation and task roles on the loop harness, and the call role on the Agent SDK
-  harness. The Compose recipe and the reference Kubernetes manifests keep the Agent SDK harness
-  until they pin a release whose config accepts a loop profile. A part counts as built when its code
-  is merged with its tests against a scripted model.
+  harness. The Compose recipe and the reference Kubernetes manifests keep the Agent SDK harness: the
+  release they pin refuses a loop profile in its config, and they move with their pins
+  ([Linear](https://linear.app/zgeoff/issue/GEO-3053)). A part counts as built when its code is
+  merged with its tests against a scripted model.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
