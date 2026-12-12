@@ -70,8 +70,8 @@ A rule's destinations hold patterns and three keywords:
 | `@task`  | the definition of the task run that makes the call names it in its destinations |
 
 `@task` covers nothing for a call made outside a task run, and a task definition's destinations give
-no permission unless a rule names `@task`. A wildcard pattern in a task definition never covers an
-email address. A pattern that starts with `@` and is no keyword fails the rules file's check.
+no permission unless a rule names `@task`. A pattern that starts with `@` and is no keyword fails
+the rules file's check.
 
 The outcome of a rule decides how its patterns match. An allow rule reads a pattern as text, so `*`
 covers every destination, email addresses included, and `*@example.org` covers each address at that

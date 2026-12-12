@@ -55,9 +55,9 @@ session, when nixie creates a joined task and when it commits the binding after 
 before either write can miss a concurrent join. If a joining task still holds the open binding,
 nixie reports the conflict when it processes the spawn result and leaves the session with that task.
 
-Under the starter rules, the user must approve a start or join even if they requested it in the
-current turn. Nixie can spawn the session through the queue under the same rules. See
-[rules](../policy/rules.md) and [approvals](../policy/approvals.md).
+Under the starter rules, a start or join applies at once, and nixie spawns the session through the
+queue under the same rules. A rule that asks about `coding.start` holds it for the user's approval.
+See [rules](../policy/rules.md) and [approvals](../policy/approvals.md).
 
 ## Messages and steers
 

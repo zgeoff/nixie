@@ -2,14 +2,13 @@
 
 nixie acts as the client for external Model Context Protocol (MCP) servers, including servers the
 user runs. The assistant calls tools through the proxy. The proxy pins the form the assistant sees
-and checks each call against that pin before sending it. The proxy holds a server or tool for review
-when it detects wider access or input. The user approves server access and signs in with OAuth.
-Policy decides whether the assistant can make a particular call.
+and checks each call against that pin before sending it. The proxy holds a tool for review when it
+detects wider input. A server entry in the config is the user's approval of that server, and the
+user signs in with OAuth. Policy decides whether the assistant can make a particular call.
 
 ```mermaid
 flowchart LR
-    Config["Server configuration"] --> Approval["Server approval"]
-    Approval --> SignIn["OAuth sign-in"]
+    Config["Server configuration"] --> SignIn["OAuth sign-in"]
     SignIn --> Listing["Tool listing"]
     Listing --> Pin["Tool pin"]
     Pin --> Registry["Tool registry"]
@@ -28,26 +27,25 @@ Read [tool calls](./tool-calls.md) for how the registry offers tools to the assi
 calls. Read about the [decision point](../policy/decision-point.md) for how nixie uses a tool's
 declaration to decide a call.
 
-## Server approval and sign-in
+## Server configuration and sign-in
 
 At startup the proxy compares the configured access with the active server settings in the event
-log. The proxy puts new servers and servers requesting wider access on hold. The hold also blocks
-calls under the old configuration. A new URL or OAuth client ID, an added scope, or a private
-network range that reaches beyond the old range counts as widening. If the configuration only
-narrows access, the proxy applies the change at startup. It discards the grant if the change drops a
-scope. After approval for a different URL or client ID, the user needs a new grant. When the user
-removes a server, the proxy drops the server's credential references and keeps its pins for
-comparison if the server returns. The [approval system](../policy/approvals.md) binds an answer to
-the operation still attached to the server or tool.
+log, and applies each difference at once, because the config entry is the user's consent. A new URL
+or OAuth client ID needs a new grant, and the user signs in again. If the change drops a scope, the
+proxy discards the grant. When the user removes a server, the proxy drops the server's credential
+references and keeps its pins for comparison if the server returns. A server that an earlier release
+held for approval stays held until its entry differs from the facts that the user declined. The
+[approval system](../policy/approvals.md) binds an answer to the operation still attached to the
+server or tool.
 
-The proxy refuses to start sign-in before server approval. It checks that the OAuth discovery
-response matches the configured resource and the expected issuer. It also checks that the issuer
-supports PKCE with S256. On return, the proxy consumes the pending sign-in and requires a code and
-the discovered issuer. The proxy keeps the verifier in memory, so the user must start sign-in again
-if the sign-in expires or the proxy restarts. The proxy records the issuer and the token and
-revocation endpoints with the credential references. If discovery turns up a different binding, the
-user must sign in again. The [credential store](./credentials.md) holds the grant and attaches the
-token to requests to the MCP server's origin. Keep discovery, listing and calls on the
+The proxy refuses to start sign-in for a server that is held or removed. It checks that the OAuth
+discovery response matches the configured resource and the expected issuer. It also checks that the
+issuer supports PKCE with S256. On return, the proxy consumes the pending sign-in and requires a
+code and the discovered issuer. The proxy keeps the verifier in memory, so the user must start
+sign-in again if the sign-in expires or the proxy restarts. The proxy records the issuer and the
+token and revocation endpoints with the credential references. If discovery turns up a different
+binding, the user must sign in again. The [credential store](./credentials.md) holds the grant and
+attaches the token to requests to the MCP server's origin. Keep discovery, listing and calls on the
 [checked outbound request path](./outbound-requests.md). The configured private range applies to the
 MCP server's host, and the discovery fetcher disables redirects.
 
@@ -90,7 +88,7 @@ The proxy uses the override in the active [definitions snapshot](../core/definit
 exposed tool's declaration. Without an override, the proxy declares a read if the hints are valid
 and the read-only hint is true. With neither hint, the proxy defaults to a write that can delete and
 send. The proxy hides the tool if either the read-only or destructive hint is malformed. These
-effects are inputs to policy. Server approval and the legacy `trusted` setting confer no call
+effects are inputs to policy. A server entry and the legacy `trusted` setting confer no call
 permission.
 
 Check the override's argument names against the form and its recovery tool against the server's
@@ -111,10 +109,11 @@ Without one it uses text and supported images. An MCP error can carry server tex
 expects structured output. Treat server results and error text as outside content.
 
 The [action queue](../core/actions.md) uses the proxy's connector for calls with queued effects. The
-runner can ask for approval again before the first attempt if the pin or declaration changes. For a
-call with a recorded pin, a changed pin or declaration snapshot blocks automatic recovery. Through
-an override, nixie can fill an idempotency key with the action ID or use a read tool to check
-whether the effect happened. Omit the generated key from the assistant's input schema and the tool's
-policy declaration. For a recovery check, use the queued arguments and a tool that declares only a
-read. An invalid or image-only check is inconclusive. A timeout or a reply outside the output schema
-can leave a queued call's outcome unknown because the server may already have acted.
+runner asks for approval again before the first attempt if the tool's pin moved, and decides the
+call again under the rules in force otherwise. For a call with a recorded pin, a changed pin or
+declaration snapshot blocks automatic recovery. Through an override, nixie can fill an idempotency
+key with the action ID or use a read tool to check whether the effect happened. Omit the generated
+key from the assistant's input schema and the tool's policy declaration. For a recovery check, use
+the queued arguments and a tool that declares only a read. An invalid or image-only check is
+inconclusive. A timeout or a reply outside the output schema can leave a queued call's outcome
+unknown because the server may already have acted.

@@ -154,11 +154,11 @@ task definition gains a skill, nixie can add it at the version in force while re
 pins. On reload, nixie tries a source seed and uses the definitions in force to update selected pins
 or drop skills the caller can no longer load.
 
-A skill written inside nixie can take effect after review or under an explicit allow rule for
-`skill.write`. A written skill in force takes precedence over a source skill of the same name. When
-you vendor a skill, nixie opens a pull request with the upstream files and lock entry. nixie refuses
-to overwrite a skill that the repo holds without a lock entry. The seed can put the vendored version
-in force after reading it from the source.
+A skill written inside nixie takes effect when the rules allow the write, and an ask rule holds the
+write as an action proposal. A written skill in force takes precedence over a source skill of the
+same name. When you vendor a skill, nixie opens a pull request with the upstream files and lock
+entry. nixie refuses to overwrite a skill that the repo holds without a lock entry. The seed can put
+the vendored version in force after reading it from the source.
 
 ## Prompts
 
@@ -169,9 +169,8 @@ parser refuses missing files and references to values outside the registry's con
 part that reads itself or a later part. nixie can accept an override that replaces the built-in
 safety part or omits it from the layout. If nixie accepts such an override, it can log the change.
 
-The assistant uses `prompt.write` to propose a change for the user to approve. nixie refuses
-approval if the override in force has moved from the proposal's base or if the edited proposal fails
-validation. The export checks the resulting manifest and part files with the definitions parser in a
-mode that skips task declaration validation. After approval, nixie passes the change to the exporter
-for a pull request. nixie uses the change when rendering prompts after a seed accepts it from the
-local source.
+The assistant uses `prompt.write` to write a change. nixie refuses a change that fails validation.
+The export checks the resulting manifest and part files with the definitions parser in a mode that
+skips task declaration validation. When the rules allow the write, nixie passes the change to the
+exporter for a pull request at once, and the user merges that pull request. nixie uses the change
+when rendering prompts after a seed accepts it from the local source.
