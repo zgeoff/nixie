@@ -119,7 +119,9 @@ test('it applies the edit of a started task that reads memory, made by the task,
   const findRecalled = () =>
     ctx.nixie.model.requests
       .slice(requestsBefore)
-      .filter((request) => collectOfferedToolNames(request.body).includes('mcp__nixie__task_start'))
+      .filter((request) =>
+        collectOfferedToolNames(request.body ?? {}).includes('mcp__nixie__task_start'),
+      )
       .flatMap((request) => request.body?.messages ?? [])
       .map((message) => JSON.stringify(message))
       .find((message) => message.includes('tool_result') && message.includes('about'));

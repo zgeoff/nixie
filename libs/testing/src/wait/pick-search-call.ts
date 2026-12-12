@@ -22,7 +22,7 @@ export function pickSearchCall(
   );
 
   const isLoaded = (body.messages ?? [])
-    .flatMap((message) => (Array.isArray(message.content) ? message.content : []))
+    .flatMap((message) => z.array(z.unknown()).safeParse(message.content).data ?? [])
     .flatMap((block: unknown) => {
       const content = z.looseObject({ content: z.array(z.unknown()) }).safeParse(block).data;
 
