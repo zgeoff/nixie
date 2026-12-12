@@ -128,7 +128,9 @@ test("it keeps a search's loads, runs the search once and the loaded send once a
       (record) => record.kind === 'tool_called' && record.payload['tool'] === 'tool.search',
     ).length,
     sends: ctx.nixie.provider.calls.map((call) => call.body),
-    isSendDeferred: tools.some((tool) => tool.name === 'mcp__nixie__test_send' && tool.isDeferred),
+    isSendDeferred: tools.some(
+      (tool) => tool.name === 'mcp__nixie__test_send' && tool.isDeferred === true,
+    ),
     lastTool: tools.at(-1)?.name,
     loads: resumed?.messages.flatMap((message) => message.loads ?? []),
     ended: records
