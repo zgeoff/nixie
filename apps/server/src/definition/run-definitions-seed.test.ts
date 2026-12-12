@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildBuiltInBudgets, readBudgetsInForce } from '@heynixie/budgets';
+import { readBudgetsInForce } from '@heynixie/budgets';
 import { buildRenamedCondition, nixieSchema } from '@heynixie/db/migration';
 import {
   createPathSource,
@@ -25,7 +25,7 @@ import { buildRuleCall, evaluateRetiredCondition } from '@heynixie/policy/test-u
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
-import { paidToolLimits, paidToolNames } from '../budget/paid-tool-names';
+import { paidToolBudgets } from '../budget/paid-tool-names';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';
 import { buildOldRuleRow, toCanonical } from '../test-utils/build-old-rule-row';
@@ -764,9 +764,7 @@ test('it seeds the definitions of the compose recipe with its starter rules and 
     proposals,
   }).toStrictEqual({
     status: 'seeded',
-    budgets: buildBuiltInBudgets(paidToolNames, paidToolLimits).toSorted((left, right) =>
-      left.id < right.id ? -1 : 1,
-    ),
+    budgets: paidToolBudgets.toSorted((left, right) => (left.id < right.id ? -1 : 1)),
     hasShellRule: true,
     proposals: [],
   });

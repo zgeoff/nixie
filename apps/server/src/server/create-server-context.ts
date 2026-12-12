@@ -26,7 +26,7 @@ import type { TaskRunnerRegistry } from '@heynixie/tasks/runner';
 import type { RunSettings } from '@heynixie/tasks/runs';
 import type { TaskLimits } from '@heynixie/tasks/task';
 import { readDefinitionNextFire } from '@heynixie/triggers/source';
-import { paidToolLimits, paidToolNames } from '../budget/paid-tool-names';
+import { paidToolBudgets } from '../budget/paid-tool-names';
 import type { InForce } from '../types';
 import { buildServerLog } from './build-server-log';
 import { makeReadZone } from './make-read-zone';
@@ -78,17 +78,14 @@ export async function createServerContext(
 
   const log = buildServerLog(writer, deploymentKey);
   const definitions = () => ({ snapshotHash: inForce.read()?.snapshotHash ?? '' });
+  const callBudgets = options.features.includes('voice') ? [callBudgetName] : [];
 
   const budgets = {
     log,
     clock: writer.clock,
     zone: options.defaultZone,
     definitions,
-    builtIn: () =>
-      buildBuiltInBudgets(
-        [...paidToolNames, ...(options.features.includes('voice') ? [callBudgetName] : [])],
-        paidToolLimits,
-      ),
+    builtIn: () => [...paidToolBudgets, ...buildBuiltInBudgets(callBudgets)],
   };
 
   const spendContext: SpendContext | null =
