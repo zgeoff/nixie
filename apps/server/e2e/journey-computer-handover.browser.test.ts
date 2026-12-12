@@ -25,6 +25,9 @@ async function setupTest() {
   return {
     ...journey,
     bannerText: 'asks you to take over the computer: a CAPTCHA blocks the sign-in',
+
+    // the step after the tool call reads the record of the ask with the call's result, so the ask
+    // wakes no further step that needs a reply
     buildAskReplies: () => [
       {
         toolUse: {
@@ -33,14 +36,12 @@ async function setupTest() {
         },
       },
       { text: 'I asked you to take over.' },
-      { text: 'I wait for you.' },
     ],
     api,
     siteURL: `http://pages.test:${String(site.port)}`,
     send: (text: string, reply: string) =>
       sendClientMessage(api.client, { text }, reply, { timeoutMs: 8000 }),
 
-    // the turn also reads the record of its own ask or cancel, which a further reply answers
     waitForEndedTurns: (count: number) =>
       waitForCondition(async () => {
         const records = await journey.nixie.readRecords();
@@ -92,7 +93,6 @@ test('it clears the banner of an open page when the assistant cancels its ask wi
   ctx.nixie.model.addReplies(
     { toolUse: { name: 'mcp__nixie__computer_handover_cancel', input: {} } },
     { text: 'I withdrew the ask.' },
-    { text: 'The ask is gone.' },
   );
 
   await ctx.send('Never mind the sign-in.', 'I withdrew the ask.');
