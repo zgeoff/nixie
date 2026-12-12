@@ -3,8 +3,8 @@ import { probeProcessGone, readDescendants, waitForCondition } from '@heynixie/t
 import { createTestClient } from './create-test-client';
 import { startSpawnedNixie } from './start-spawned-nixie';
 
-test('it stops the guest of a turn still running once the test finishes', async () => {
-  const nixie = await startSpawnedNixie();
+test('it stops the guest of a turn still running once the test finishes, on the Agent SDK harness', async () => {
+  const nixie = await startSpawnedNixie({ isAgentSDKHarness: true });
 
   const server = nixie.harness.start();
 
