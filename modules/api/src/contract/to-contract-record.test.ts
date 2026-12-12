@@ -848,7 +848,7 @@ test('it carries a kept moment with its IDs and its title', () => {
   });
 });
 
-test('it carries a skill that a rule applied as a notice with its name, its version and the rule', () => {
+test('it carries a skill that a rule applied as a notice with its approval, name, version and rule', () => {
   const record = buildMockLogRecord({
     sequence: 21,
     recordedAt: new Date('2026-10-10T12:00:06Z'),
@@ -870,6 +870,7 @@ test('it carries a skill that a rule applied as a notice with its name, its vers
     recordedAt: new Date('2026-10-10T12:00:06Z'),
     sequence: 21,
     skillNotice: {
+      approvalID: '2b7e4c1a-9d3f-4e8a-b6c5-0f1e2d3c4b5a',
       name: 'kite-forecast',
       skillHash: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
       isNew: true,

@@ -4,6 +4,7 @@ import { createApprovalProcedures } from '../approval/create-approval-procedures
 import { createComputerProcedures } from '../computer/create-computer-procedures';
 import { createConnectionProcedures } from '../connection/create-connection-procedures';
 import { createDefinitionProcedures } from '../definition/create-definition-procedures';
+import { createWrittenSkillProcedures } from '../definition/create-written-skill-procedures';
 import { createSignOutProcedure } from '../device/create-sign-out-procedure';
 import { createErasureProcedures } from '../erasure/create-erasure-procedures';
 import { createFilesProcedures } from '../file/create-files-procedures';
@@ -54,7 +55,16 @@ export function createAPIRouter(
     connections: createConnectionProcedures(context),
     mcp: (context.readFeatureProcedures?.().mcp ?? createMcpOffProcedures)(context),
     conversation: createConversationProcedures(context),
-    definitions: { ...createDefinitionProcedures(context, readDefinitions), ...views.definitions },
+    definitions: {
+      ...createDefinitionProcedures(context, readDefinitions),
+      ...createWrittenSkillProcedures({
+        ...context,
+        runInForceSeed: async () => {
+          await parts.runInForceSeed();
+        },
+      }),
+      ...views.definitions,
+    },
     devices: (context.readFeatureProcedures?.().devices ?? createDevicesOffProcedures)(context),
     erasure: createErasureProcedures(context),
     files: createFilesProcedures(context),

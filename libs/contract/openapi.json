@@ -2220,6 +2220,27 @@
           "message"
         ]
       },
+      "NotInForce": {
+        "title": "NOT_IN_FORCE",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "NOT_IN_FORCE"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {}
+        },
+        "required": [
+          "defined",
+          "code",
+          "message"
+        ]
+      },
       "Replaced": {
         "title": "REPLACED",
         "type": "object",
@@ -2311,7 +2332,7 @@
           "data"
         ]
       },
-      "NotInForce": {
+      "NotInForce2": {
         "title": "NOT_IN_FORCE",
         "type": "object",
         "properties": {
@@ -3976,6 +3997,9 @@
                           "skillNotice": {
                             "type": "object",
                             "properties": {
+                              "approvalID": {
+                                "type": "string"
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -3990,6 +4014,7 @@
                               }
                             },
                             "required": [
+                              "approvalID",
                               "name",
                               "skillHash",
                               "isNew",
@@ -4807,6 +4832,9 @@
                             "skillNotice": {
                               "type": "object",
                               "properties": {
+                                "approvalID": {
+                                  "type": "string"
+                                },
                                 "name": {
                                   "type": "string"
                                 },
@@ -4821,6 +4849,7 @@
                                 }
                               },
                               "required": [
+                                "approvalID",
                                 "name",
                                 "skillHash",
                                 "isNew",
@@ -25015,6 +25044,217 @@
         }
       }
     },
+    "/definitions/readSkillChange": {
+      "post": {
+        "operationId": "definitions.readSkillChange",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approvalID": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "approvalID"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "isInForce": {
+                      "type": "boolean"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "after": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "before",
+                          "after"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "isInForce",
+                    "files"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device session is missing, lapsed or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Unauthorized"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No skill nixie wrote has this approval ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/definitions/undoSkill": {
+      "post": {
+        "operationId": "definitions.undoSkill",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approvalID": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "approvalID"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "approvalID": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "approvalID"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device session is missing, lapsed or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Unauthorized"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No skill nixie wrote has this approval ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The skill nixie wrote is no longer in force",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/NotInForce"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/definitions/undo": {
       "post": {
         "operationId": "definitions.undo",
@@ -25122,7 +25362,7 @@
                       "$ref": "#/components/schemas/RepoMoved"
                     },
                     {
-                      "$ref": "#/components/schemas/NotInForce"
+                      "$ref": "#/components/schemas/NotInForce2"
                     },
                     {
                       "$ref": "#/components/schemas/OneShotOverRepo"
@@ -34014,6 +34254,9 @@
                                     "skillNotice": {
                                       "type": "object",
                                       "properties": {
+                                        "approvalID": {
+                                          "type": "string"
+                                        },
                                         "name": {
                                           "type": "string"
                                         },
@@ -34028,6 +34271,7 @@
                                         }
                                       },
                                       "required": [
+                                        "approvalID",
                                         "name",
                                         "skillHash",
                                         "isNew",
