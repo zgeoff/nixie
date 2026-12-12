@@ -155,10 +155,12 @@ pins. On reload, nixie tries a source seed and uses the definitions in force to 
 or drop skills the caller can no longer load.
 
 A skill written inside nixie takes effect when the rules allow the write, and an ask rule holds the
-write as an action proposal. A written skill in force takes precedence over a source skill of the
-same name. When you vendor a skill, nixie opens a pull request with the upstream files and lock
-entry. nixie refuses to overwrite a skill that the repo holds without a lock entry. The seed can put
-the vendored version in force after reading it from the source.
+write as an action proposal. The starter rule `allow-notes` allows skill and prompt writes, so an
+upgraded deployment needs no change unless the user removed that rule. A written skill in force
+takes precedence over a source skill of the same name. When you vendor a skill, nixie opens a pull
+request with the upstream files and lock entry. nixie refuses to overwrite a skill that the repo
+holds without a lock entry. The seed can put the vendored version in force after reading it from the
+source.
 
 ## Prompts
 

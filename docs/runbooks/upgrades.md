@@ -91,10 +91,11 @@ older release's compatibility with the database, configuration and shared format
    - To see and edit the budgets of the paid tools, set `format: 5` in your repo's `nixie.yaml` and
      copy [`budgets/paid-tools.yaml`](../../deploy/compose/definitions/budgets/paid-tools.yaml) into
      it. Without that file, nixie keeps the same amounts.
-   - Expect a skill write to apply at once, and a prompt write to open its pull request at once,
-     when your rules allow the write. A server that your config adds or widens applies at start, and
-     an open proposal for one closes at that start. A server that an earlier release held after you
-     declined it stays held: change its entry, or remove it and add it again, to apply it.
+   - Expect a skill write to apply at once, and a prompt write to open its pull request at once. The
+     starter rule `allow-notes` allows both, so you need no change unless you removed that rule. A
+     server that your config adds or widens applies at start, and an open or lapsed proposal for one
+     closes at that start. A server that an earlier release held after you declined it stays held:
+     change its entry, or remove it and add it again, to apply it.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see
