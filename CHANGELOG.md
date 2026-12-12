@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.161.0](https://github.com/zgeoff/nixie/compare/v0.160.0...v0.161.0) (2026-12-12)
+
+
+### Features
+
+* **loop:** write each model api's tool search shapes in its payload ([#1963](https://github.com/zgeoff/nixie/issues/1963)) ([92ac85f](https://github.com/zgeoff/nixie/commit/92ac85fa8088b59dd3d6b2c70f12c3a52ab4a5da))
+
 ## [0.160.0](https://github.com/zgeoff/nixie/compare/v0.159.0...v0.160.0) (2026-12-12)
 
 
