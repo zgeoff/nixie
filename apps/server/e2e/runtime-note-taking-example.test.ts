@@ -44,7 +44,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   });
 
   ctx.nixie.checkerModel.addReplies({
-    toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
+    text: JSON.stringify({ verdict: 'asserted', reason: 'Stated.' }),
   });
 
   void process.request('sendMessage', { thread: 'conversation', text });

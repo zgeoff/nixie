@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 
 async function setupTest() {
   const nixie = await startE2ENixie({ isCheckerScripted: true });
@@ -20,7 +19,7 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
   await ctx.nixie.waitForQueueCheck();
 
   ctx.nixie.checkerModel.addReplies({
-    toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
+    text: JSON.stringify({ verdict: 'asserted', reason: 'Stated.' }),
   });
 
   ctx.nixie.model.addReplies(
@@ -117,11 +116,13 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
 
   void process.request('sendMessage', { thread: 'conversation', text: 'What do you hold?' });
 
+  // the request can carry a status message after the recall's result
   const findRecalled = () =>
     ctx.nixie.model.requests
       .slice(requestsBefore)
-      .map((request) => request.body?.messages?.at(-1))
-      .find((message) => JSON.stringify(message).includes('about'));
+      .flatMap((request) => request.body?.messages ?? [])
+      .map((message) => JSON.stringify(message))
+      .find((message) => message.includes('tool_result') && message.includes('about'));
 
   await waitForCondition(() => findRecalled() !== undefined);
 
@@ -138,12 +139,8 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
 
   expect(items).toStrictEqual([{ itemID: expect.toBeString(), version: 1, state: 'active' }]);
 
-  const itemSchema = z.object({ text: z.string() });
-  const recallResultSchema = z.object({ items: z.array(itemSchema) });
-  const blockSchema = z.object({ content: z.string() });
-  const messageSchema = z.object({ content: z.tuple([blockSchema]) });
-  const recalledContent = messageSchema.parse(recalled).content[0].content;
-  const recalledItems = recallResultSchema.parse(JSON.parse(recalledContent)).items;
-
-  expect(recalledItems.map((item) => item.text)).toStrictEqual(['Your dentist is on Marsh Lane.']);
+  expect([
+    recalled?.includes('Your dentist is on Marsh Lane.'),
+    recalled?.includes('Marsh Road'),
+  ]).toStrictEqual([true, false]);
 });

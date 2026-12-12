@@ -2,12 +2,14 @@ import { expect, test } from 'bun:test';
 import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, whose task resumes its session after a crash; the loop
+  // harness's task report suite holds the loop harness's case
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test("it keeps a waiting started task's imp through a crash, and resumes the same session at its next step", async () => {
+test("it keeps a waiting started task's imp through a crash, and resumes the same session at its next step, on the Agent SDK harness", async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -84,7 +86,7 @@ test("it keeps a waiting started task's imp through a crash, and resumes the sam
   });
 });
 
-test('it ends a started task run in one report when its step crashes after an action ran and reruns', async () => {
+test('it ends a started task run in one report when its step crashes after an action ran and reruns, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();

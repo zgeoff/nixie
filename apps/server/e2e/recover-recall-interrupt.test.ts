@@ -3,12 +3,13 @@ import { readTestSessionDeliveries, startE2ENixie } from '@heynixie/server/test-
 import { z } from 'zod';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isCheckerScripted: true });
+  // the suite tests the Agent SDK harness, whose session counts what each turn delivered
+  const nixie = await startE2ENixie({ isCheckerScripted: true, isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it counts only the recall whose result reached the model as held when its turn is interrupted at a later recall', async () => {
+test('it counts only the recall whose result reached the model as held when its turn is interrupted at a later recall, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();

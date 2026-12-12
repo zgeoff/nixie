@@ -17,7 +17,10 @@ async function setupTest() {
 
   onTestFinished(() => google.stop());
 
+  // the suite tests the Agent SDK harness, whose guest keeps a session transcript that a forget
+  // purges; the loop harness's forget suite holds the loop harness's case
   const nixie = await startE2ENixie({
+    isAgentSDKHarness: true,
     googleURL: google.url,
     googleAPI: google.api,
     extraRulesText: [
@@ -132,7 +135,7 @@ async function setupTest() {
   };
 }
 
-test('it takes the subject of a Gmail mail that woke the conversation out of the session and the logged requests, when the account is forgotten', async () => {
+test('it takes the subject of a Gmail mail that woke the conversation out of the session and the logged requests, when the account is forgotten, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const subject = 'Heron-ledger-7Q2X';

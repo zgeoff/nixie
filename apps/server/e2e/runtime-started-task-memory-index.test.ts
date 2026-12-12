@@ -4,12 +4,13 @@ import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isCheckerScripted: true });
+  // the suite tests the Agent SDK harness, whose session opening reports the memory index
+  const nixie = await startE2ENixie({ isCheckerScripted: true, isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it opens a started task that reads memory with the count of remembered items and no recall record', async () => {
+test('it opens a started task that reads memory with the count of remembered items and no recall record, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const process = ctx.nixie.harness.start();

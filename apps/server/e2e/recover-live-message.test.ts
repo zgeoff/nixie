@@ -3,12 +3,13 @@ import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, which delivers a live message inside a turn
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it leaves a live message unread when nixie dies before the step commits, and the rerun delivers it once', async () => {
+test('it leaves a live message unread when nixie dies before the step commits, and the rerun delivers it once, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();

@@ -3,12 +3,13 @@ import { startE2ENixie } from '@heynixie/server/test-utils';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, which hands a live message to the model inside a turn
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it hands a message sent during a turn to the model at its next tool boundary, and the step commit marks it read', async () => {
+test('it hands a message sent during a turn to the model at its next tool boundary, and the step commit marks it read, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -54,7 +55,7 @@ test('it hands a message sent during a turn to the model at its next tool bounda
   expect(committed.payload['readCursor']).toBeGreaterThanOrEqual(liveSequence);
 });
 
-test('it ends an interrupted turn, and the message the turn left unread starts the next turn', async () => {
+test('it ends an interrupted turn, and the message the turn left unread starts the next turn, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();

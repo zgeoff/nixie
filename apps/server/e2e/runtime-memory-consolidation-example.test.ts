@@ -40,7 +40,7 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
 
   ctx.nixie.checkerModel.addReplies(
     ...[1, 2].map(() => ({
-      toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
+      text: JSON.stringify({ verdict: 'asserted', reason: 'Stated.' }),
     })),
   );
 

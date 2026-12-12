@@ -123,7 +123,9 @@ test('it sends the subject and text that the user edited on the card and gives t
 
   const [sent] = ctx.google.gmail.sent;
 
-  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
+  // the call and the reply that follows it take a step each, and the step that reads the result
+  // comes third
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:3');
 
   const records = await ctx.nixie.readRecords();
 
@@ -211,9 +213,9 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
   const ctx = await setupTest();
   const asked = await ctx.askForSend({ text: 'The notes are attached.' });
 
-  // a kill before the turn that asked commits reruns that turn, and the rerun takes the reply
-  // scripted for the turn that reads the result
-  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
+  // a kill before the reply that follows the call commits reruns that step, and the rerun takes
+  // the reply scripted for the step that reads the result
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
   await asked.process.request('arm', { point: 'attempt.result.before' });
 
   const answering = asked.api.client.approvals.answerProposal({
@@ -249,8 +251,8 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
 
   const result = await ctx.readSentResult();
 
-  // the turn that reads the result commits its step before the process stops
-  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
+  // the step that reads the result commits before the process stops
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:3');
   await second.kill();
 
   const records = await ctx.nixie.readRecords();
