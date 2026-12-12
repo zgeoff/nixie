@@ -315,7 +315,7 @@ test('it asks about a start under a rule on the second variant only, and starts 
   expect(proposals.map((entry) => entry.record.payload['tool'])).toStrictEqual(['watcher.start']);
 });
 
-test('it refuses a sandbox start with no persona and memory read before the starter rule can ask, and writes no proposal', async () => {
+test('it starts a sandbox task with no persona and memory read, for the rules to decide', async () => {
   const base = setupTest();
 
   const ctx = await base.startTaskStart();
@@ -325,20 +325,12 @@ test('it refuses a sandbox start with no persona and memory read before the star
     [],
   );
 
-  expect(result).toStrictEqual({
-    content: [
-      {
-        type: 'text',
-        text: 'a task with persona none cannot read memory, so nixie started nothing',
-      },
-    ],
-    isError: true,
-  });
-
   const created = await ctx.readCreated();
-  const proposals = await ctx.readProposals();
 
-  expect([created, proposals]).toStrictEqual([[], []]);
+  expect([result.isError, created.map((payload) => payload['runner'])]).toStrictEqual([
+    undefined,
+    ['sandbox'],
+  ]);
 });
 
 test('it refuses a task.start input that holds the fields of another registered runner, and starts nothing', async () => {
