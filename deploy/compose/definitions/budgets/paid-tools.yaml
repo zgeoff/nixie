@@ -1,0 +1,33 @@
+# The budgets of the tools that charge a price for each call. Edit a limit here, then raise it with
+# an approval, because a higher limit asks first. A tool without a budget here takes $5 a day and
+# $50 a month.
+
+web.search-day:
+  counts: tool:web.search
+  limit: 5
+  period: day
+
+web.search-month:
+  counts: tool:web.search
+  limit: 50
+  period: month
+
+image.draw-day:
+  counts: tool:image.draw
+  limit: 2
+  period: day
+
+image.draw-month:
+  counts: tool:image.draw
+  limit: 20
+  period: month
+
+audio.listen-day:
+  counts: tool:audio.listen
+  limit: 1
+  period: day
+
+audio.listen-month:
+  counts: tool:audio.listen
+  limit: 10
+  period: month
