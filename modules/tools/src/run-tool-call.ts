@@ -1,6 +1,6 @@
 import type { Decision, JSONObject } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
-import type { CallDestination, NamingRule, PolicyDecision } from '@heynixie/policy/rules';
+import type { AllowingRule, CallDestination, PolicyDecision } from '@heynixie/policy/rules';
 import {
   findConnectionDenial,
   makeFaultSafeDecisionPoint,
@@ -430,7 +430,7 @@ interface AllowedCall {
   readonly loaded: DefinitionVersion;
   readonly options: ToolCallOptions;
 
-  readonly allowedBy?: NamingRule;
+  readonly allowedBy?: AllowingRule;
 }
 
 async function tryRunAllowedCall(allowed: AllowedCall): Promise<Settled> {

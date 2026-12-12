@@ -66,7 +66,7 @@ export type {
   Effect,
   EffectDeclaration,
   EffectOverride,
-  NamingRule,
+  AllowingRule,
   ConnectionScope,
   PolicyCall,
   PolicyDecision,

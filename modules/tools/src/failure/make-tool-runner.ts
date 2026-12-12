@@ -1,4 +1,4 @@
-import type { NamingRule } from '@heynixie/policy/rules';
+import type { AllowingRule } from '@heynixie/policy/rules';
 import type { ToolCallOptions } from '../call-record/tool-call-options';
 import type { RegisteredTool, ToolCall, ToolOutcome, ToolRun } from '../types';
 import { buildRetryDependencies } from './build-retry-dependencies';
@@ -10,7 +10,7 @@ interface DirectCall {
   readonly run: ToolRun;
   readonly callSequence: number;
   readonly options: ToolCallOptions;
-  readonly allowedBy?: NamingRule;
+  readonly allowedBy?: AllowingRule;
 }
 
 // What runs one direct call of a tool. A tool that reaches a provider runs inside the retries, and the failure of any tool becomes the message the model reads.

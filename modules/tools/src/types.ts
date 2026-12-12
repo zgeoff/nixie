@@ -6,10 +6,10 @@ import type {
   WriteTransaction,
 } from '@heynixie/log/records';
 import type {
+  AllowingRule,
   CallDestination,
   Effect,
   EffectDeclaration,
-  NamingRule,
   RuleSource,
 } from '@heynixie/policy/rules';
 import type { SandboxRef, ToolTarget } from '@heynixie/sandbox';
@@ -64,7 +64,7 @@ export interface ToolContext extends ToolResolveContext {
   readonly isApproved?: true;
 
   // The rule that allowed the call, present only when a rule did.
-  readonly allowedBy?: NamingRule;
+  readonly allowedBy?: AllowingRule;
 
   // Set on a call of a tool that has `reachesProvider`. It aborts when the call's time budget ends,
   // so the tool passes it to each request it sends.

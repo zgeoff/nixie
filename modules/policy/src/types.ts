@@ -159,8 +159,8 @@ export interface DecisionDetail {
   readonly conditionErrors?: readonly ConditionError[];
 }
 
-// The rule that decided a call.
-export interface NamingRule {
+// The allow rule that let a call run.
+export interface AllowingRule {
   readonly id: string;
   readonly revision: number;
 }
