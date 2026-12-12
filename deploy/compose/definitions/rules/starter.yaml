@@ -51,7 +51,7 @@ allow-scheduling:
 allow-wake-rules:
   outcome: allow
   tools: [gmail.wake_set]
-  note: A wake rule for your mail applies at once. Widening a rule still asks.
+  note: A wake rule for your mail applies at once.
 
 allow-sign-in:
   outcome: allow
