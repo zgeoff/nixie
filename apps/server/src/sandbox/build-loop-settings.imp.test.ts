@@ -2,7 +2,12 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { buildHostHeldName } from '@heynixie/credentials';
 import { makeKeyedFetch } from '@heynixie/egress/test-utils';
-import { bindHarness, buildGatewayBaseURL } from '@heynixie/models';
+import {
+  bindHarness,
+  buildGatewayBaseURL,
+  toolFieldsSchema,
+  transcriptOpenedFieldsSchema,
+} from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
@@ -11,6 +16,7 @@ import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { buildGuestCommand, startLoopGuest } from '@heynixie/sessions/runner';
 import { createSpendGateway } from '@heynixie/spend-model-gateway';
 import { waitForCondition } from '@heynixie/testing';
+import { buildToolSearchTool, renderDeferredToolBlock } from '@heynixie/tools/search';
 import type { FrameInput, LoopGuestFrame, LoopTurnProfile } from '@heynixie/wire/loop';
 import { loopGuestFrameSchema } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
@@ -340,7 +346,7 @@ function setupTest() {
         system: 'You answer in one short sentence.',
         tools: [
           {
-            name: 'read_tide',
+            name: 'mcp__nixie__read_tide',
             description: 'Reads the time of the next high tide at a harbour.',
             inputSchema: {
               type: 'object',
@@ -350,9 +356,8 @@ function setupTest() {
             isDeferred: true,
           },
           {
-            name: 'tool_search',
-            description:
-              'Finds deferred tools by what they do, and loads them so you can call them.',
+            name: 'mcp__nixie__tool_search',
+            description: buildToolSearchTool().description,
             inputSchema: {
               type: 'object',
               properties: { query: { type: 'string' } },
@@ -365,10 +370,7 @@ function setupTest() {
             role: 'user',
             content: [
               { type: 'text', text: 'When is the next high tide at Port Elm? Use a tool.' },
-              {
-                type: 'text',
-                text: 'Deferred tools. You cannot call one of these until tool_search loads it:\n- read_tide',
-              },
+              { type: 'text', text: renderDeferredToolBlock(['mcp__nixie__read_tide']) ?? '' },
             ],
           },
         ],
@@ -396,8 +398,8 @@ function setupTest() {
               role: 'result',
               call: 0,
               isError: false,
-              content: [{ type: 'text', text: '{"tools":["read_tide"]}' }],
-              loads: ['read_tide'],
+              content: [{ type: 'text', text: '{"tools":["mcp__nixie__read_tide"]}' }],
+              loads: ['mcp__nixie__read_tide'],
             },
           ],
         },
@@ -651,8 +653,25 @@ test.skipIf(!hasImpHost)(
     const conversation = exited.records.filter((record) => record.thread === 'conversation');
     const facts = collectLoopFacts(conversation, []);
 
+    // the host's own writes: the opening's deferred flag and the search result's loads
+    const readable = conversation.flatMap((record) =>
+      record.erasable.status === 'readable' ? [{ kind: record.kind, ...record.erasable }] : [],
+    );
+
+    const openingTools = readable
+      .filter((record) => record.kind === 'model.transcript_opened')
+      .flatMap((record) => transcriptOpenedFieldsSchema.parse(record.fields).tools);
+
+    const loads = readable
+      .filter((record) => record.kind === 'model.input_added')
+      .flatMap((record) => toolFieldsSchema.safeParse(record.fields).data?.messages[0].loads ?? []);
+
     expect({
       calls: facts.calls.map((call) => [call.tool, call.outcomes]),
+      isPlaceListDeferred: openingTools.some(
+        (tool) => tool.name === 'mcp__nixie__place_list' && tool.isDeferred === true,
+      ),
+      loads,
       turnEnds: facts.turnEnds,
       keyedRequests: booted.countKeyedRequests(),
       keyHolders: booted.collectKeyHolders(exited.records),
@@ -661,6 +680,8 @@ test.skipIf(!hasImpHost)(
         ['tool.search', ['result']],
         ['place.list', ['result']],
       ],
+      isPlaceListDeferred: true,
+      loads: ['mcp__nixie__place_list'],
       turnEnds: ['finished'],
       keyedRequests: 3,
       keyHolders: [],
@@ -933,7 +954,7 @@ test.skipIf(liveMode?.row !== 'held-secret')(
 
     expect(turn).toStrictEqual({
       types: ['answer', 'answer'],
-      calls: ['tool_search', 'read_tide'],
+      calls: ['mcp__nixie__tool_search', 'mcp__nixie__read_tide'],
     });
   },
 );

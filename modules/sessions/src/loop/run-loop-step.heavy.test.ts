@@ -920,6 +920,41 @@ test('it loads the tools a search finds, and runs a later call of a loaded tool 
   });
 });
 
+test('it gives a search that finds nothing a result that loads nothing and is no error', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__tool_search', input: { query: 'water the beans' } },
+        ]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('No tool waters the beans.') },
+    ],
+    { toolSearch: true },
+  );
+
+  await ctx.writeMessage('Water the beans.');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const last = started.scripted.sent.at(-1);
+
+  invariant(last?.type === 'request', 'the step sent no request');
+
+  expect(last.input.messages.filter((message) => message.role === 'result')).toStrictEqual([
+    {
+      role: 'result',
+      call: 0,
+      isError: false,
+      content: [{ type: 'text', text: '{"tools":[]}' }],
+      loads: [],
+    },
+  ]);
+});
+
 test('it gives a call of a deferred tool that no search loaded an error result, and never runs the tool', async () => {
   const ctx = await setupTest();
 
