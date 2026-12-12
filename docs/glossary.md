@@ -21,7 +21,7 @@ a term's links to read more.
 | Lease            | A runner's time-limited claim to work on a task step. [Claims and leases](architecture/core/tasks.md#claims-and-leases)                                      |
 | Code run         | An execution of code the assistant submits to a disposable sandbox. [Sandbox access](architecture/connectors/sandboxes.md#sandbox-access)                    |
 | Model profile    | A named configuration for running a model. [Model gateway](architecture/policy/model-gateway.md)                                                             |
-| Model role       | A job that uses a model profile, such as the checker, which reviews a skill before nixie adds it. [Model gateway](architecture/policy/model-gateway.md)      |
+| Model role       | A job that uses a model profile, such as the conversation or a task. [Model gateway](architecture/policy/model-gateway.md)                                   |
 
 ## Policy and approvals
 
