@@ -61,9 +61,8 @@ older release's compatibility with the database, configuration and shared format
      to write again each fact you still want.
    - Remove the keys that the release no longer reads, such as `owner.pronouns`, the memory write
      limits, and `policy.consent`. nixie logs `config.unknown_key` for each one that remains.
-   - Remove `memory.checker_timeout_ms`, `skills.checker_timeout_ms` and `models.roles.checker`.
-     nixie no longer runs a model to review a skill that `skill.vendor` brings in, so it reads none
-     of these keys, and it logs `config.unknown_key` for each one that remains.
+   - Remove `memory.checker_timeout_ms`, `skills.checker_timeout_ms` and `models.roles.checker`,
+     because nixie no longer runs a model to review a skill that `skill.vendor` brings in.
    - Keep a backup from before the upgrade if you may roll back. The release adds a column to the
      memory versions, and an older release cannot open the database after it.
 

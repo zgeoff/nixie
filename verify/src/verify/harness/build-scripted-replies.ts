@@ -229,14 +229,14 @@ export function buildScriptedReplies(
   ];
 }
 
-// The conversation's turn alone offers the task start tool, loaded or deferred. The consent checker's
-// request and the SDK's own requests offer none of nixie's tools.
+// The conversation's turn alone offers the task start tool, loaded or deferred. The SDK's own
+// requests offer none of nixie's tools.
 export function isConversationTurn(body: ScriptedBody): boolean {
   return collectOfferedToolNames(body).includes('mcp__nixie__task_start');
 }
 
-// The consent checker asks the same model before a Gmail wake rule is set, so those replies wait
-// for a request that offers the wake tool.
+// The replies for a Gmail wake rule wait for a request that offers the wake tool, so an earlier
+// request of the same turn cannot take them.
 function pickTurnFilter(reply: z.output<typeof controlRoutes.addReply.input>): {
   when?: (body: ScriptedBody) => boolean;
 } {
