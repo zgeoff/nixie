@@ -276,3 +276,656 @@ test('it sends the profile effort in a system message after the input', async ()
     last: { role: 'system', content: [], output_config: { effort: 'medium' } },
   });
 });
+
+test('it sends each deferred tool with defer_loading, and the breakpoint on the last tool', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+
+  const toolSchema = z.object({
+    name: z.string(),
+    defer_loading: z.boolean().optional(),
+    cache_control: z.unknown().optional(),
+  });
+
+  const tools = z.array(toolSchema).parse(body['tools']);
+
+  expect(tools.map((tool) => [tool.name, tool.defer_loading, tool.cache_control])).toStrictEqual([
+    ['beds_water', true, undefined],
+    ['tool_search', undefined, { type: 'ephemeral' }],
+    ['__pi_deferred_placeholder__', true, undefined],
+  ]);
+});
+
+test('it moves the breakpoint off a deferred last tool onto the last tool that is loaded', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          { name: 'beds_list', description: 'Lists the beds.', inputSchema: { type: 'object' } },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          {
+            name: 'beds_dig',
+            description: 'Digs a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+
+  const toolSchema = z.object({
+    name: z.string(),
+    defer_loading: z.boolean().optional(),
+    cache_control: z.unknown().optional(),
+  });
+
+  const tools = z.array(toolSchema).parse(body['tools']);
+
+  expect(tools.map((tool) => [tool.name, tool.defer_loading, tool.cache_control])).toStrictEqual([
+    ['beds_list', undefined, undefined],
+    ['tool_search', undefined, { type: 'ephemeral' }],
+    ['beds_water', true, undefined],
+    ['beds_dig', true, undefined],
+    ['__pi_deferred_placeholder__', true, undefined],
+  ]);
+});
+
+test.each([{ loads: ['beds_water'] }, { loads: ['beds_water', 'beds_dig'] }])(
+  'it sends a tool_reference block for each tool a result loads, $loads',
+  async (row) => {
+    const ctx = setupTest();
+
+    const api = serveScriptedModelAPI([
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+    ]);
+
+    await ctx.requestAnswer(
+      buildMockRequestFrame({
+        input: {
+          tools: [
+            { name: 'beds_list', description: 'Lists the beds.', inputSchema: { type: 'object' } },
+            {
+              name: 'beds_water',
+              description: 'Waters a bed.',
+              inputSchema: { type: 'object' },
+              isDeferred: true,
+            },
+            {
+              name: 'beds_dig',
+              description: 'Digs a bed.',
+              inputSchema: { type: 'object' },
+              isDeferred: true,
+            },
+            { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+          ],
+          messages: [
+            { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+            {
+              role: 'assistant',
+              content: [
+                { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'water' } },
+                { type: 'call', id: 'toolu_2', name: 'beds_list', input: {} },
+              ],
+              source: {
+                provider: 'anthropic',
+                api: 'anthropic-messages',
+                model: 'claude-sonnet-5-5',
+              },
+            },
+            {
+              role: 'result',
+              call: 0,
+              isError: false,
+              content: [{ type: 'text', text: row.loads.join(' ') }],
+              loads: [...row.loads],
+            },
+            {
+              role: 'result',
+              call: 1,
+              isError: false,
+              content: [{ type: 'text', text: 'Beds 1 to 4.' }],
+            },
+          ],
+        },
+      }),
+    );
+
+    const body = parseRequestBody(api.requests[0]?.body);
+    const messages = z.array(z.unknown()).parse(body['messages']);
+
+    expect(messages[2]).toMatchObject({
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: row.loads.map((name) => ({ type: 'tool_reference', tool_name: name })),
+        },
+        { type: 'tool_result', tool_use_id: 'toolu_2', content: 'Beds 1 to 4.' },
+      ],
+    });
+  },
+);
+
+test('it sends the same bytes twice for an input that defers and loads a tool', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const frame = buildMockRequestFrame({
+    input: {
+      tools: [
+        {
+          name: 'beds_water',
+          description: 'Waters a bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+        { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+      ],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'water' } },
+          ],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-sonnet-5-5' },
+        },
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'beds_water' }],
+          loads: ['beds_water'],
+        },
+      ],
+    },
+  });
+
+  await ctx.requestAnswer(frame);
+  await ctx.requestAnswer(frame);
+
+  expect(api.requests[0]?.body).toBe(api.requests[1]?.body ?? '');
+});
+
+test('it refuses a result that loads a tool the input lacks, and sends nothing', async () => {
+  const ctx = setupTest();
+  const api = serveScriptedModelAPI([]);
+
+  const answer = await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'water' } },
+            ],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+        ],
+      },
+    }),
+  );
+
+  expect({ answer, requests: api.requests.length }).toStrictEqual({
+    answer: {
+      type: 'failed',
+      error: 'invalid_request',
+      detail: 'a result loads beds_water, a tool the input lacks',
+    },
+    requests: 0,
+  });
+});
+
+test('it refuses an input in which every tool is deferred, and sends nothing', async () => {
+  const ctx = setupTest();
+  const api = serveScriptedModelAPI([]);
+
+  const answer = await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+        ],
+      },
+    }),
+  );
+
+  expect({ answer, requests: api.requests.length }).toStrictEqual({
+    answer: {
+      type: 'failed',
+      error: 'invalid_request',
+      detail: 'every tool of the input is deferred',
+    },
+    requests: 0,
+  });
+});
+
+test('it keeps the content of a result that loads tools in a check, which sends no tools', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: '{"ok":true}' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'water' } },
+            ],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+        ],
+      },
+      output: { type: 'object', properties: { ok: { type: 'boolean' } } },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect(messages[2]).toMatchObject({
+    role: 'user',
+    content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'beds_water' }],
+  });
+});
+
+test('it sends every tool and result as the package built them when nothing is deferred', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [{ type: 'call', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  expect(api.requests[0]?.body).toBe(
+    JSON.stringify({
+      model: 'claude-sonnet-5-5',
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+        {
+          role: 'assistant',
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+        },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_1',
+              content: 'Bed 3 is watered.',
+              is_error: false,
+              cache_control: { type: 'ephemeral' },
+            },
+          ],
+        },
+        { role: 'system', content: [], output_config: { effort: 'high' } },
+      ],
+      max_tokens: 128_000,
+      stream: true,
+      system: [
+        { type: 'text', text: 'You tend the garden log.', cache_control: { type: 'ephemeral' } },
+      ],
+      tools: [
+        {
+          name: 'beds_water',
+          description: 'Waters a bed.',
+          eager_input_streaming: true,
+          input_schema: { type: 'object', properties: {}, required: [] },
+        },
+        {
+          name: 'tool_search',
+          description: 'Finds a tool.',
+          eager_input_streaming: true,
+          input_schema: { type: 'object', properties: {}, required: [] },
+          cache_control: { type: 'ephemeral' },
+        },
+        {
+          name: '__pi_deferred_placeholder__',
+          description: 'Reserved placeholder. Never available. Never call this.',
+          input_schema: { type: 'object', properties: {}, required: [] },
+          defer_loading: true,
+        },
+      ],
+      thinking: {
+        type: 'adaptive',
+        display: 'summarized',
+        block_binding: { prefix_mismatch_behavior: 'drop_block' },
+      },
+      output_config: { effort: 'low' },
+    }),
+  );
+});
+
+// A provider can give a later call the ID of an earlier one, so only the result of the search
+// takes the references.
+test('it sends tool_reference blocks only in the search result when a later call repeats its ID', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          { name: 'beds_list', description: 'Lists the beds.', inputSchema: { type: 'object' } },
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'water' } },
+              { type: 'call', id: 'toolu_2', name: 'beds_list', input: {} },
+            ],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+          {
+            role: 'result',
+            call: 1,
+            isError: false,
+            content: [{ type: 'text', text: 'Beds 1 to 4.' }],
+          },
+          {
+            role: 'assistant',
+            content: [{ type: 'call', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect(messages.slice(2, 5)).toStrictEqual([
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: [{ type: 'tool_reference', tool_name: 'beds_water' }],
+          is_error: false,
+        },
+        { type: 'tool_result', tool_use_id: 'toolu_2', content: 'Beds 1 to 4.', is_error: false },
+      ],
+    },
+    {
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+    },
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: 'Bed 3 is watered.',
+          is_error: false,
+          cache_control: { type: 'ephemeral' },
+        },
+      ],
+    },
+  ]);
+});
+
+test('it keeps the content of a search result that loads nothing', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Prune bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'prune' } },
+            ],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'No tool matches.' }],
+            loads: [],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect(messages[2]).toMatchObject({
+    role: 'user',
+    content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'No tool matches.' }],
+  });
+});
+
+// The package rewrites a call ID that the Messages API refuses, such as one a Responses answer
+// gave.
+test('it sends tool_reference blocks in a search result under the call ID the package sent', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'call_1|fc_1', name: 'tool_search', input: { query: 'water' } },
+            ],
+            source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect(messages[2]).toStrictEqual({
+    role: 'user',
+    content: [
+      {
+        type: 'tool_result',
+        tool_use_id: 'call_1_fc_1',
+        content: [{ type: 'tool_reference', tool_name: 'beds_water' }],
+        is_error: false,
+        cache_control: { type: 'ephemeral' },
+      },
+    ],
+  });
+});

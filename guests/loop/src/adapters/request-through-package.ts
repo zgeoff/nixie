@@ -10,6 +10,7 @@ import { createModels } from '@earendil-works/pi-ai/models';
 import type { FrameInput, JSONObject, LoopTurnProfile, ModelAnswer } from '@heynixie/wire/loop';
 import type { OutputAPI } from './add-output-format';
 import { addOutputFormat } from './add-output-format';
+import { addToolShapes } from './add-tool-shapes';
 import { buildEventTap } from './build-event-tap';
 import { parseAPIError } from './parse-api-error';
 import { parseStreamEvent } from './parse-stream-event';
@@ -139,10 +140,21 @@ export async function requestThroughPackage(
     return new Response(response.body.pipeThrough(tap), response);
   };
 
+  // An input the model API would refuse never reaches it, and a retry would send it again.
+  const writeToolShapes = (payload: unknown): unknown => {
+    const shapes = addToolShapes(route.outputAPI, payload, request.input);
+
+    if (shapes.type === 'refused') {
+      return refuseResponse(shapes.detail, 'invalid_request');
+    }
+
+    return shapes.payload;
+  };
+
   const stream = models.streamSimple(
     route.defineModel(listed, request.profile.baseURL),
     toPackageContext(request.input, request.output !== undefined),
-    buildStreamOptions(route, request, readRecordedResponse),
+    buildStreamOptions(route, request, readRecordedResponse, writeToolShapes),
   );
 
   const message = await stream.result();
@@ -162,16 +174,15 @@ export async function requestThroughPackage(
 }
 
 // The session ID is the opening record's cache key. Every option that would keep state between
-// requests, or send a second request, is off.
+// requests, or send a second request, is off. A check sends no tools, so it takes no tool search
+// shapes, and an input with no deferred tool and no load gets no payload hook at all.
 function buildStreamOptions(
   route: PackageRoute,
   request: ModelRequest,
   send: SendRequest,
+  writeToolShapes: (payload: unknown) => unknown,
 ): SimpleStreamOptions {
-  const output = request.output;
-
-  const toOutputPayload = (payload: unknown): unknown =>
-    output === undefined ? payload : addOutputFormat(route.outputAPI, payload, output);
+  const onPayload = pickPayloadHook(route, request, writeToolShapes);
 
   const readPackageResponse = (
     input: string | URL | Request,
@@ -181,7 +192,7 @@ function buildStreamOptions(
   return {
     ...(route.apiKey === undefined ? {} : { apiKey: route.apiKey }),
     ...(route.transport === undefined ? {} : { transport: route.transport }),
-    ...(output === undefined ? {} : { onPayload: toOutputPayload }),
+    ...(onPayload === undefined ? {} : { onPayload }),
     maxRetries: 0,
     cacheRetention: request.profile.cacheLifetime,
     sessionId: request.input.cacheKey,
@@ -190,6 +201,27 @@ function buildStreamOptions(
     signal: request.signal,
     fetch: Object.assign(readPackageResponse, { preconnect: fetch.preconnect }),
   };
+}
+
+function pickPayloadHook(
+  route: PackageRoute,
+  request: ModelRequest,
+  writeToolShapes: (payload: unknown) => unknown,
+): ((payload: unknown) => unknown) | undefined {
+  const output = request.output;
+
+  if (output !== undefined) {
+    return (payload) => addOutputFormat(route.outputAPI, payload, output);
+  }
+
+  return hasToolSearch(request.input) ? writeToolShapes : undefined;
+}
+
+function hasToolSearch(input: FrameInput): boolean {
+  return (
+    input.tools.some((tool) => tool.isDeferred === true) ||
+    input.messages.some((message) => message.role === 'result' && (message.loads?.length ?? 0) > 0)
+  );
 }
 
 function readURL(input: string | URL | Request): string {
