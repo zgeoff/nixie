@@ -33,5 +33,6 @@ export const reservedServerIDs: readonly string[] = [
   'task',
   'tasks',
   'time',
+  'tool',
   'web',
 ];
