@@ -132,10 +132,11 @@ test('it sends the Cookie header to the cookie scan and leaves it out of the req
 
   const upTexts = ctx.scannedTexts.filter((text) => text.startsWith('POST '));
 
-  expect({ upTexts, cookies: ctx.scannedCookies }).toStrictEqual({
-    upTexts: [expect.not.stringContaining('cart=c1')],
-    cookies: expect.arrayContaining(['cookie: cart=c1']),
-  });
+  expect({
+    upTextCount: upTexts.length,
+    isCookieInText: upTexts.some((text) => text.includes('cart=c1')),
+    isCookieScanned: ctx.scannedCookies.includes('cookie: cart=c1'),
+  }).toStrictEqual({ upTextCount: 1, isCookieInText: false, isCookieScanned: true });
 });
 
 test('it stops a request whose Cookie header the cookie scan refuses', async () => {
