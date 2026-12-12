@@ -280,7 +280,6 @@ function addMisfitIssue(issues: z.core.$RefinementCtx, check: MisfitCheck): void
 const callRoleReason =
   'because a call answers and hangs up at the end of each task step, and a turn on it spans steps';
 
-// The reason a harness that names its roles leaves this one out, and the harnesses to set instead.
 function formatRoleFix(check: MisfitCheck): string {
   const fitting = check.ids.filter(
     (id) => checkHarnessFit({ harness: id }, check.role, check.capabilities).fits,

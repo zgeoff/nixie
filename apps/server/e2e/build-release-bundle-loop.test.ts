@@ -12,7 +12,7 @@ async function setupTest() {
   return { outdir: join(directory, 'out') };
 }
 
-test('it starts a release bundle with the conversation, task and checker roles on a loop profile', async () => {
+test('it loads a release bundle with the conversation, task and checker roles on a loop profile, and retries adding its images to the imp host before its runners start', async () => {
   const ctx = await setupTest();
 
   await writeReleaseBundle(ctx.outdir);
@@ -26,9 +26,9 @@ test('it starts a release bundle with the conversation, task and checker roles o
 
   const release = nixie.harness.start();
 
-  const listening = await release.waitForLogEvent('http.listening');
+  const retry = await release.waitForLogEvent('start.retry');
 
-  expect(listening).toMatchObject({ event: 'http.listening' });
+  expect(retry).toMatchObject({ event: 'start.retry', step: 'add_images' });
 });
 
 test('it refuses to start a release bundle with the call role on a loop profile, and says which harness to set', async () => {
