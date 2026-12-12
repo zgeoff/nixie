@@ -14,7 +14,8 @@ interface OracleReport {
 
   readonly strayCalls: readonly (string | null)[];
 
-  // the sequence of each reply that no void names, in a step that never committed
+  // the sequence of each reply that no void names, in a step that never committed, unless the loop
+  // harness kept it as it writes a kept reply, which stands whatever becomes of its step
   readonly strayReplies: readonly number[];
 
   readonly heldLeases: readonly string[];
@@ -158,9 +159,9 @@ function collectStrayCalls(
     });
 }
 
-function collectStrayReplies(
-  records: Awaited<ReturnType<SpawnedNixie['readRecords']>>,
-): readonly number[] {
+type OracleRecord = Awaited<ReturnType<SpawnedNixie['readRecords']>>[number];
+
+function collectStrayReplies(records: readonly OracleRecord[]): readonly number[] {
   const voided = new Set(
     records
       .filter((record) => record.kind === 'model.reply_voided')
@@ -168,6 +169,7 @@ function collectStrayReplies(
   );
 
   const committedRuns = collectCommittedRuns(records);
+  const runStarts = collectRunStarts(records);
 
   return records
     .filter((record) => {
@@ -177,7 +179,8 @@ function collectStrayReplies(
         record.kind === 'model.reply' &&
         typeof runID === 'string' &&
         !voided.has(record.sequence) &&
-        !committedRuns.has(runID)
+        !committedRuns.has(runID) &&
+        !isValidKeptReply(record, records, runStarts.get(runID))
       );
     })
     .map((record) => record.sequence);
@@ -212,4 +215,64 @@ function collectCommittedRuns(
   }
 
   return committed;
+}
+
+// Each run's ID, its step key and lease generation, with the sequence of the step start that
+// began it.
+function collectRunStarts(records: readonly OracleRecord[]): ReadonlyMap<string, number> {
+  const starts = new Map<string, number>();
+
+  for (const record of records.filter((entry) => entry.kind === 'task.step_started')) {
+    const runID = `${String(record.payload['stepKey'])}@${String(record.payload['generation'])}`;
+
+    starts.set(runID, record.sequence);
+  }
+
+  return starts;
+}
+
+// The loop harness writes a kept reply in one transaction with the message that answers its
+// request, only while no message names that request and only behind its run's lease, which a stop
+// or a close frees.
+function isValidKeptReply(
+  reply: OracleRecord,
+  records: readonly OracleRecord[],
+  runStart: number | undefined,
+): boolean {
+  const messageID = reply.payload['messageID'];
+
+  const request = records.find(
+    (record) =>
+      record.kind === 'model.request_started' &&
+      record.thread === reply.thread &&
+      `loop-request-${record.sequence}` === messageID,
+  );
+
+  const message = records.find((record) => record.sequence === reply.sequence - 1);
+
+  const replies = records.filter(
+    (record) =>
+      record.kind === 'model.reply' &&
+      record.thread === reply.thread &&
+      record.payload['messageID'] === messageID,
+  );
+
+  const isAfterEnd = records.some(
+    (record) =>
+      (record.kind === 'task.stopped' || record.kind === 'task.closed') &&
+      record.thread === reply.thread &&
+      record.sequence > (runStart ?? 0) &&
+      record.sequence < reply.sequence,
+  );
+
+  return (
+    reply.payload['isKept'] === true &&
+    runStart !== undefined &&
+    request !== undefined &&
+    message?.kind === 'model.message' &&
+    message.thread === reply.thread &&
+    message.payload['request'] === request.sequence &&
+    replies.length === 1 &&
+    !isAfterEnd
+  );
 }

@@ -2,11 +2,20 @@ import { buildIdentitySeeder } from '@heynixie/api/test-utils';
 import type { IdentitySeederDeps } from '@heynixie/api/test-utils';
 import { systemClock } from '@heynixie/clock';
 import { buildConnectorSeeder } from '@heynixie/connectors/test-utils';
+import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { readTestRecordRows } from '@heynixie/log/test-utils';
+import {
+  messageFieldsSchema,
+  modelMessageCodec,
+  modelReplyCodec,
+  modelRequestStartedCodec,
+} from '@heynixie/models';
 import { seedTranscriptRecords } from '@heynixie/models/test-utils';
-import { writeCallTask } from '@heynixie/tasks/runner';
+import { seedKeptReply } from '@heynixie/sessions/test-utils';
+import { buildStepRunID, writeCallTask } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID, writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import type { BegunPurgeOptions } from './seed-begun-purge';
@@ -66,6 +75,91 @@ export function buildBootSeeder(files: BootSeederFiles) {
             erasable: { text: 'A reply no step kept.' },
           },
         ]);
+      }),
+
+    // a conversation step's kept reply, stored with its message, whose step never commits
+    keptReply: () =>
+      runInDataLog(files, async (context) => {
+        const step = await buildTaskSeeder({ context }).conversationStep();
+
+        await seedKeptReply(context, {
+          claim: step.claim,
+          thread: conversationTaskID,
+          text: 'The morning tide is at 06:42.',
+        });
+      }),
+
+    // a second kept reply for one request, which no code writes: the loop harness stores a reply
+    // only while no message names its request; returns both replies' sequences
+    repeatedKeptReply: () =>
+      runInDataLog(files, async (context) => {
+        const step = await buildTaskSeeder({ context }).conversationStep();
+
+        const reply = await seedKeptReply(context, {
+          claim: step.claim,
+          thread: conversationTaskID,
+          text: 'The morning tide is at 06:42.',
+        });
+
+        const [repeated] = await writeRecords(context.log, [
+          {
+            kind: modelReplyCodec.kind,
+            definitions: context.definitions(),
+            thread: conversationTaskID,
+            payload: reply.payload,
+            erasable: { text: 'The morning tide is at 06:42.' },
+          },
+        ]);
+
+        invariant(repeated, 'the repeated reply was written');
+
+        return [reply.sequence, repeated.sequence];
+      }),
+
+    // a kept reply, with its request and message, written after a stop of its run, which no code
+    // writes: a stop frees the lease that each write of the step checks; returns the reply's
+    // sequence in a list
+    keptReplyAfterStop: () =>
+      runInDataLog(files, async (context) => {
+        const step = await buildTaskSeeder({ context }).conversationStep();
+
+        await writeTaskControl(context, { taskID: conversationTaskID, control: 'stop' });
+
+        const [request] = await writeRecords(context.log, [
+          buildRawRequestStart(context, step.claim.stepKey),
+        ]);
+
+        invariant(request, 'the request was written');
+
+        const [, reply] = await writeRecords(context.log, [
+          buildRawMessage(context, request.sequence),
+          buildRawKeptReply(context, request.sequence, buildStepRunID(step.claim)),
+        ]);
+
+        invariant(reply, 'the reply was written');
+
+        return [reply.sequence];
+      }),
+
+    // a kept reply whose request has no message, which no code writes: the loop harness stores
+    // both in one transaction; returns the reply's sequence in a list
+    keptReplyWithoutMessage: () =>
+      runInDataLog(files, async (context) => {
+        const step = await buildTaskSeeder({ context }).conversationStep();
+
+        const [request] = await writeRecords(context.log, [
+          buildRawRequestStart(context, step.claim.stepKey),
+        ]);
+
+        invariant(request, 'the request was written');
+
+        const [reply] = await writeRecords(context.log, [
+          buildRawKeptReply(context, request.sequence, buildStepRunID(step.claim)),
+        ]);
+
+        invariant(reply, 'the reply was written');
+
+        return [reply.sequence];
       }),
 
     // a call of the code tool, whose forget destroys the sandbox that the call's ID owns, then
@@ -129,4 +223,51 @@ async function runInDataLog<Result>(
   } finally {
     await testLog.writer.stop();
   }
+}
+
+const rawModel = { model: 'claude-test-1', profile: 'loop-test' };
+
+function buildRawRequestStart(context: TasksContext, stepKey: string): RecordInput {
+  return {
+    kind: modelRequestStartedCodec.kind,
+    definitions: context.definitions(),
+    thread: conversationTaskID,
+    payload: modelRequestStartedCodec.encode({
+      ...rawModel,
+      purpose: 'turn',
+      stepKey,
+      inputHash: 'a1'.repeat(32),
+    }),
+  };
+}
+
+function buildRawMessage(context: TasksContext, request: number): RecordInput {
+  return {
+    kind: modelMessageCodec.kind,
+    definitions: context.definitions(),
+    thread: conversationTaskID,
+    payload: modelMessageCodec.encode({ ...rawModel, request, stop: 'end', calls: 0 }),
+    erasable: messageFieldsSchema.parse({
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'The morning tide is at 06:42.' }],
+        source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+      },
+    }),
+  };
+}
+
+function buildRawKeptReply(context: TasksContext, request: number, runID: string): RecordInput {
+  return {
+    kind: modelReplyCodec.kind,
+    definitions: context.definitions(),
+    thread: conversationTaskID,
+    payload: modelReplyCodec.encode({
+      ...rawModel,
+      messageID: `loop-request-${request}`,
+      runID,
+      isKept: true,
+    }),
+    erasable: { text: 'The morning tide is at 06:42.' },
+  };
 }
