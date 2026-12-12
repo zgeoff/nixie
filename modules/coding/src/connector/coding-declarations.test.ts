@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { EffectDeclaration } from '@heynixie/policy/rules';
-import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import {
+  buildPolicyCall,
+  readStarterDecisionPoint,
+  readStarterRules,
+} from '@heynixie/policy/test-utils';
 import { codingDeclarations } from './coding-declarations';
 
 function setupTest() {
@@ -16,27 +20,43 @@ function setupTest() {
 
   return {
     decide: readStarterDecisionPoint(findDeclaration),
+    decideWithKnownHost: readStarterDecisionPoint(findDeclaration, {
+      readInputs: () =>
+        Promise.resolve({
+          rules: readStarterRules(),
+          places: [
+            {
+              placeID: 'p-code',
+              shortID: 'p-code',
+              key: { kind: 'site', domain: 'code.example.org', subdomains: false },
+              mark: 'known',
+              name: null,
+            },
+          ],
+          tools: new Map(),
+        }),
+    }),
   };
 }
 
 test.each([
   {
-    label: 'a start of a session the user asked for',
+    label: 'a start whose repository names no host',
     tool: 'coding.start',
     toolList: ['coding.start'],
     args: { name: 'Login fix', brief: 'Fix it.', repo: { url: 'x', ref: 'main' } },
     destinations: [],
-    outcome: 'allow',
-    rule: 'allow-coding-spawns',
+    outcome: 'ask',
+    rule: null,
   },
   {
     label: 'a join of a running session',
     tool: 'coding.start',
     toolList: ['coding.start'],
     args: { name: 'Billing', brief: 'Watch it.', session: 'cs4k' },
-    destinations: [],
-    outcome: 'allow',
-    rule: 'allow-coding-spawns',
+    destinations: ['atc:cloud.3f9a1c2e.7c1d0e55'],
+    outcome: 'ask',
+    rule: null,
   },
   {
     label: 'the spawn that a start queued',
@@ -106,15 +126,20 @@ test.each([
   });
 });
 
-test('it allows a coding start whatever the source of its text, under the starter rule for coding sessions', async () => {
+test('it allows a coding start on a host you know whatever the source of its text, under the starter rule for coding sessions', async () => {
   const ctx = setupTest();
 
-  const decided = await ctx.decide(
+  const decided = await ctx.decideWithKnownHost(
     buildPolicyCall({
       tool: 'coding.start',
       toolList: ['coding.start'],
       sources: ['outside'],
-      args: { name: 'Login fix', brief: 'Fix it.', session: 'cs4k' },
+      args: {
+        name: 'Login fix',
+        brief: 'Fix it.',
+        repo: { url: 'https://code.example.org/acme/garden.git', ref: 'main' },
+      },
+      destinations: [{ value: 'code.example.org' }],
     }),
   );
 
