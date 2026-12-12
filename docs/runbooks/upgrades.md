@@ -70,23 +70,25 @@ older release's compatibility with the database, configuration and shared format
    deployment seeded its starter rules at its first seed, so it keeps them and keeps asking until
    you change them:
 
-   - Copy `allow-shell`, `allow-browser-acts`, `allow-scheduling` and `allow-sign-in` from the
-     starter rules into your rules. Delete each `allow-shell-*` rule that `allow-shell` replaces.
-     Without the copies, a shell command, a typed or clicked control on a site you know, a task
-     definition and a sign-in each ask.
+   - Copy `allow-shell`, `allow-browser-acts`, `allow-scheduling`, `allow-wake-rules` and
+     `allow-sign-in` from the starter rules into your rules. Delete each `allow-shell-*` rule that
+     `allow-shell` replaces. Without the copies, a shell command, a typed or clicked control on a
+     site you know, a task definition, a Gmail wake rule and a sign-in each ask.
    - Copy `ask-rotating-saved-accounts` from the starter rules. It asks before nixie changes the
      password of an account that nixie did not create, which the code refused before.
    - Add `coding.start` to the `tools` of `allow-coding-spawns`, and delete `ask-coding-sessions`
      and `ask-stranger-with-memory`. Without that, a coding start and a task with no persona that
      reads memory keep asking.
    - Set `voice.rings_per_hour` and `models.limits.modelCallsPerTurn` to change the 3 rings an hour
-     and the 100 model requests in a task turn. Without them, nixie keeps today's values.
+     and the 100 model requests in a task turn. Without them, nixie keeps 3 rings and 100 model
+     requests.
    - To see and edit the budgets of the paid tools, set `format: 5` in your repo's `nixie.yaml` and
      copy [`budgets/paid-tools.yaml`](../../deploy/compose/definitions/budgets/paid-tools.yaml) into
      it. Without that file, nixie keeps the same amounts.
    - Expect a skill write to apply at once, and a prompt write to open its pull request at once,
      when your rules allow the write. A server that your config adds or widens applies at start, and
-     an open proposal for one closes at that start.
+     an open proposal for one closes at that start. A server that an earlier release held after you
+     declined it stays held: change its entry, or remove it and add it again, to apply it.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see

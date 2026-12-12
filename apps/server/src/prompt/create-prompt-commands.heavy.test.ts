@@ -107,7 +107,7 @@ test('it opens a pull request at once for a prompt write that the rules allow, w
   expect(nixie.guest.turns.at(-1)?.input).toMatchObject([
     {
       text: expect.stringMatching(
-        /opened https:\/\/github\.test\/harbour\/definitions\/pull\/1 with your prompt proposal \S+ \(compaction\)\. The override applies after that pull request merges and live is promoted in the definitions repo\./u,
+        /opened https:\/\/github\.test\/harbour\/definitions\/pull\/1 with your prompt override [a-z0-9]{10} \(compaction\)\. The override applies after that pull request merges and live is promoted in the definitions repo\./u,
       ),
     },
   ]);

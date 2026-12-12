@@ -264,6 +264,22 @@ test.each(['task.define', 'task.undefine'])(
   },
 );
 
+test('it allows gmail.wake_set, which declares schedule and write, under the starter rule for wake rules', async () => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects: ['schedule', 'write'],
+    destinations: [],
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(
+    buildPolicyCall({ tool: 'gmail.wake_set', toolList: ['gmail.wake_set'], args: {} }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-wake-rules' } });
+});
+
 test('it asks before a task.define that widens a rule, because policy_widen has no starter allow', async () => {
   const decide = readStarterDecisionPoint(() => ({
     effects: ['schedule'],

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readdir, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
 import { getTestDumpFolder, startTestAccountTools } from '../test-utils';
@@ -277,6 +278,36 @@ test.each([
   const resolved = await ctx.resolveInput('account.rotate', entry.input);
 
   expect(resolved).toStrictEqual({ ...entry.input, createdBy: row.createdBy });
+});
+
+test.each([
+  { title: 'an account the assistant made', isAssistantOwned: true, outcome: 'allow' },
+  { title: 'an account the assistant did not make', isAssistantOwned: false, outcome: 'ask' },
+])('it decides a rotation of $title as $outcome under the shipped starter rules', async (row) => {
+  const ctx = await setupTest();
+  const entry = await ctx.addEntry(row.isAssistantOwned);
+  const input = await ctx.resolveInput('account.rotate', entry.input);
+  const prepared = await ctx.prepareReady('account.rotate', input);
+
+  const declaration = ctx.accounts.tools.find(
+    (tool) => tool.name === 'account.rotate',
+  )?.declaration;
+
+  invariant(declaration, 'the rotate tool declares its effects');
+
+  const decide = readStarterDecisionPoint(() => declaration);
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'account.rotate',
+      toolList: ['account.rotate'],
+      args: input,
+      destinations: prepared.destinations.map((value) => ({ value })),
+      ...(prepared.entryGroup === undefined ? {} : { entryGroup: prepared.entryGroup }),
+    }),
+  );
+
+  expect(decided.decision.outcome).toBe(row.outcome);
 });
 
 test.each([

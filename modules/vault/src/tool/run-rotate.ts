@@ -112,7 +112,7 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     tool: 'account.rotate',
     tab: input.tab,
     account: input.account,
-    isAssistantOwned: true,
+    isAssistantOwned: entry.isAssistantOwned,
     isMailOn: run.options.isMailOn,
     ownerName: run.options.ownerName,
   });

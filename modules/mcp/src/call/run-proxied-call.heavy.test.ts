@@ -1496,7 +1496,7 @@ test('it sends no first attempt of a queued call, and leaves it pending to ask a
   ]);
 });
 
-test('it sends no first attempt of a queued call, and leaves it pending to ask again, once its override is replaced with another idempotency argument', async () => {
+test('it sends the first attempt of a queued call under the override that replaced its own, because the rules decide the call again', async () => {
   const ctx = await setupTest();
 
   const keyedCreate = {
@@ -1552,12 +1552,12 @@ test('it sends no first attempt of a queued call, and leaves it pending to ask a
   });
 
   expect([ran.actions.map((action) => action.status), ctx.site.calls.length]).toStrictEqual([
-    ['pending'],
-    0,
+    ['done'],
+    1,
   ]);
 });
 
-test('it sends no first attempt of a queued call, and leaves it pending to ask again, once an override is added for its tool', async () => {
+test('it sends the first attempt of a queued call once an override is added for its tool, because the rules decide the call again', async () => {
   const ctx = await setupTest();
 
   const ran = await ctx.callInStep(['tracker.*'], async () => {
@@ -1580,12 +1580,12 @@ test('it sends no first attempt of a queued call, and leaves it pending to ask a
   });
 
   expect([ran.actions.map((action) => action.status), ctx.site.calls.length]).toStrictEqual([
-    ['pending'],
-    0,
+    ['done'],
+    1,
   ]);
 });
 
-test('it sends no first attempt of a queued call, and leaves it pending to ask again, once the override of its tool is removed', async () => {
+test('it sends the first attempt of a queued call once the override of its tool is removed, because the rules decide the call again', async () => {
   const ctx = await setupTest();
 
   ctx.setOverrides(
@@ -1612,8 +1612,8 @@ test('it sends no first attempt of a queued call, and leaves it pending to ask a
   });
 
   expect([ran.actions.map((action) => action.status), ctx.site.calls.length]).toStrictEqual([
-    ['pending'],
-    0,
+    ['done'],
+    1,
   ]);
 });
 

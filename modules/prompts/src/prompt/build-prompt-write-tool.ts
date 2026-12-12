@@ -1,3 +1,4 @@
+import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolCall, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
@@ -113,7 +114,7 @@ async function runPromptWrite(
   });
 
   const proposal = {
-    proposalID: crypto.randomUUID(),
+    proposalID: createShortID(),
     promptID: input.id,
     proposalHash,
     baseHash: buildPromptOverrideHash(inForce.prompts[input.id]),

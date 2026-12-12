@@ -251,6 +251,79 @@ test("it resolves a skill nixie wrote by keeping the definitions' version, which
   });
 });
 
+test('it holds a skill write that an ask rule names as an action proposal, and an approval writes the skill', async () => {
+  const ctx = await startInProcessNixie({
+    extraRulesText: 'ask-skill-writes:\n  outcome: ask\n  tools: [skill.write]\n',
+  });
+
+  const api = await createTestClient(ctx);
+
+  ctx.guest.addReplies(
+    {
+      toolUse: {
+        name: 'skill.write',
+        input: {
+          name: 'tide-tables',
+          files: [
+            {
+              path: 'SKILL.md',
+              text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+            },
+          ],
+        },
+      },
+    },
+    { text: 'Waiting.' },
+  );
+
+  await api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Write a skill for reading tide tables.',
+    thread: 'conversation',
+  });
+
+  await waitForCondition(async () => {
+    const page = await api.client.conversation.read({ thread: 'conversation' });
+
+    return page.records.some((record) => record.message?.text === 'Waiting.');
+  });
+
+  const before = await runHostCommand(ctx.configPath, ['skill-written']);
+  const listed = await api.client.approvals.listItems();
+
+  const [item] = listed.items;
+
+  invariant(item, 'the ask rule holds the write as a proposal');
+
+  await api.client.approvals.answerProposal({
+    proposalID: item.proposal.proposalID,
+    actionHash: item.proposal.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await waitForCondition(async () => {
+    const written = await runHostCommand(ctx.configPath, ['skill-written']);
+
+    return JSON.parse(written.stdout).length === 1;
+  });
+
+  ctx.signalStop();
+
+  const run = await ctx.waitForExit();
+
+  expect({
+    before: JSON.parse(before.stdout),
+    proposed: run.records.filter((record) => record.kind === 'policy.action_proposed'),
+    applied: run.records.filter((record) => record.kind === 'skills.write_applied'),
+  }).toMatchObject({
+    before: [],
+    proposed: [{ payload: { tool: 'skill.write' } }],
+    applied: [{ payload: { name: 'tide-tables', rule: null } }],
+  });
+});
+
 test('it refuses an approval with no --hash, and reaches no server', async () => {
   const host = buildRecordingHostTransport('/run/nixie/control.sock');
 

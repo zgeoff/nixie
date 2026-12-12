@@ -54,6 +54,11 @@ allow-scheduling:
   effects: [schedule]
   note: A task you define or remove, or a wake rule, applies at once. Widening a rule still asks.
 
+allow-wake-rules:
+  outcome: allow
+  tools: [gmail.wake_set]
+  note: A wake rule for your mail applies at once. Widening a rule still asks.
+
 allow-sign-in:
   outcome: allow
   effects: [sign_in, account_create]

@@ -205,6 +205,7 @@ test('it renders every rule of the starter template as one sentence', async () =
       '**Allow** `coding.stop` when `origin` is `started` and every destination matches `atc:*`.',
     ],
     ['allow-take-back', '**Allow** a call when every effect it has is `computer_take_back`.'],
+    ['allow-wake-rules', '**Allow** `gmail.wake_set`.'],
     ['ask-exports', '**Ask** before a call when it has the effect `export`.'],
     ['ask-permanent-deletes', '**Ask** before a call when it has the effect `delete`.'],
     ['ask-rotating-saved-accounts', '**Ask** before `account.rotate` when `createdBy` is `user`.'],
