@@ -3,9 +3,7 @@ import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 
 async function setupTest() {
-  // the suite tests the Agent SDK harness: on the loop harness a restart revives a started task
-  // that waits with every message read, because its committed steps keep no session boundary
-  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
+  const nixie = await startE2ENixie();
 
   return { nixie };
 }
@@ -193,6 +191,9 @@ test.each([
         },
       },
       { text: 'Noted.' },
+      { text: 'Noted.' },
+
+      // the conversation reads the task's report in a turn of its own
       { text: 'Noted.' },
     );
 

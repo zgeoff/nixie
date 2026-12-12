@@ -18,6 +18,11 @@ export interface LoopResultSource {
   readonly records: readonly LogRecord[];
 }
 
+// The loop keeps no session, but a restart revives a waiting started task with no boundary as one
+// that never ran its brief, so each committed step stores this mark. An older harness reads no
+// session point from it, and starts a fresh session.
+const loopSessionBoundary = '{"harness":"loop"}';
+
 // An interrupt of a task keeps the task ready, with the mark on its turn's record, so the next step
 // sends a new request. A turn at the model call limit names no limit, as on the older harnesses, so
 // the task run counts one turn and ends on no meter.
@@ -57,7 +62,7 @@ export function buildLoopResult(
     acknowledged: source.inbox
       .map((record) => record.sequence)
       .filter((sequence) => named.has(sequence)),
-    sessionBoundary: null,
+    sessionBoundary: loopSessionBoundary,
   };
 }
 

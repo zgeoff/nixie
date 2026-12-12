@@ -127,7 +127,9 @@ Where a step meets the records and results that exist:
 - The step returns the `StepResult` that `buildStepResult` returns today. Its `next` is `continue`
   while the turn goes on, and after an interrupt of a task that is not the conversation. Its `next`
   is `wait` for every other end that `pickTurnEnd` gives. Its `acknowledged` names the inbox
-  sequences that the step's input records name, and its `sessionBoundary` is null.
+  sequences that the step's input records name. Its `sessionBoundary` is a fixed mark that names the
+  loop, because the restart sweep revives a waiting started task with no boundary as one that never
+  ran its brief.
 - The commit's own check, `pickNextState`, makes the task `ready` after a `wait` when unread input
   waits. A message that arrives during a turn's last round therefore starts the next turn.
 - `pickStepState` reads no further back than the last step commit, so it never ends a turn. A step
