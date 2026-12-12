@@ -171,9 +171,14 @@ test('it shows the banner for an ask after a CAPTCHA, then takes over from it an
     "!document.body.innerText.includes('asks you to take over the computer')",
   );
 
+  // the hand-back wakes the conversation, which needs a reply
+  ctx.nixie.model.addReplies({ text: 'You handed the computer back.' });
+
   await ctx.view.evaluate("document.querySelector('main button').click()");
 
   await waitForCondition(() => ctx.probeRecord('computer.takeover_ended'));
+
+  await ctx.waitForEndedTurns(2);
 
   const kinds = await ctx.readKinds();
 
@@ -187,4 +192,6 @@ test('it shows the banner for an ask after a CAPTCHA, then takes over from it an
     'computer.takeover_started',
     'computer.takeover_ended',
   ]);
+
+  expect(kinds).not.toContain('task.step_errored');
 });
