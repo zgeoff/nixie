@@ -11,5 +11,5 @@ test('it reports the own-value rule for a text that holds an own value percent-e
 test('it reports nothing for a public key, because it runs no public rule', () => {
   const find = makeOwnValueFinder(() => [buildKey('alphanumeric', 20, 9)], 8);
 
-  expect(find(`cookie: id=ghp_${buildKey('alphanumeric', 36)}`)).toBeNull();
+  expect(find(`cookie: id=ghp_${buildKey('alphanumeric', 36)}`)).toStrictEqual(null);
 });
