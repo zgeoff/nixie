@@ -1,4 +1,5 @@
 import type { SessionStart } from '../types';
+import { isLoopToolSearch } from '../utils/is-loop-tool-search';
 import { buildLoopStepError } from './build-loop-step-error';
 import { buildRefusedError } from './build-refused-error';
 import type { OpeningDefinitions } from './build-transcript-opened';
@@ -30,10 +31,8 @@ export async function runLoopTurn(loop: LoopStep): Promise<void> {
   await runCompactedRequest(loop, { sent, start, compaction: null });
 }
 
-// A loop profile turns tool search on unless it sets `tool_search: false`.
 async function readOpeningDefinitions(loop: LoopStep): Promise<OpeningDefinitions> {
-  const profile = loop.step.run.profile.profile;
-  const toolSearch = profile.harness === 'loop' && profile.toolSearch;
+  const toolSearch = isLoopToolSearch(loop.step.run.profile);
 
   const tools = await loop.step.run.endpoint.readTools(loop.token, toolSearch);
   const system = await readLoopSystemPrompt(loop.step);

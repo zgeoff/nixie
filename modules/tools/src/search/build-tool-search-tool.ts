@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineTool } from '../define/define-tool';
 import type { ToolDefinition } from '../types';
-import { defaultSearchLimit, maxSearchLimit, toolSearchName } from './constants';
+import { defaultSearchLimit, toolSearchName } from './constants';
 import { pickSearchMatches } from './pick-search-matches';
 
 const toolSearchInput = z.strictObject({
@@ -14,10 +14,9 @@ const toolSearchInput = z.strictObject({
   limit: z
     .int()
     .min(1)
-    .max(maxSearchLimit)
     .optional()
     .describe(
-      `The most tools to load, from 1 to ${String(maxSearchLimit)}. Leave it out to load up to ${String(defaultSearchLimit)}.`,
+      `The most tools to load, 1 or more. Leave it out to load up to ${String(defaultSearchLimit)}.`,
     ),
 });
 
