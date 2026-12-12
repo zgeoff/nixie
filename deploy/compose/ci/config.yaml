@@ -7,12 +7,14 @@ server:
 models:
   profiles:
     chat:
-      harness: agent-sdk
+      harness: loop
+      api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: x-api-key
       model: claude-haiku-5-5
       effort: low
+      # the model's context window in tokens, from the provider's model list
+      context_window: 1000000
       # Anthropic's list prices for Claude Haiku 5.5, in US dollars per million tokens, from
       # https://platform.claude.com/docs/en/about-claude/pricing: the base set for a prompt up to
       # 100,000 tokens and the long-prompt set for a longer one
@@ -29,8 +31,30 @@ models:
           cache_write_1h: 1
           cached_input: 0.05
           output: 2.5
+    # the call role's profile, because the loop harness serves no call
+    call:
+      harness: agent-sdk
+      base_url: https://api.anthropic.com
+      credential: deployment:anthropic
+      auth_header: x-api-key
+      model: claude-haiku-5-5
+      effort: low
+      prices:
+        input: 0.1
+        cache_write: 0.125
+        cache_write_1h: 0.2
+        cached_input: 0.01
+        output: 0.5
+        long_prompt:
+          over_tokens: 100000
+          input: 0.5
+          cache_write: 0.625
+          cache_write_1h: 1
+          cached_input: 0.05
+          output: 2.5
   roles:
     conversation: chat
+    call: call
 sandbox:
   adapter: test
 # the assistant's computer and its code tool, which each need their sandbox image

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { bindHarness, modelRoles, resolveRoleProfile } from '@heynixie/models';
 import { z } from 'zod';
 import { loadDeploymentConfig } from './load-deployment-config';
 import { readDeploymentConfig } from './read-deployment-config';
@@ -282,13 +283,33 @@ test("it loads the preview's configuration on the test sandbox, with its invente
 
   expect(config.sandbox).toStrictEqual({ adapter: 'test' });
   expect(config.owner.name).toBe('Juniper Vale');
-  expect(config.models.roles).toStrictEqual({ conversation: 'preview' });
 
   // the host's credential broker replaces only the authorization header
-  expect(config.models.profiles['preview']).toStrictEqual(
-    expect.objectContaining({ authHeader: 'bearer' }),
-  );
+  expect(
+    (['conversation', 'call'] as const).map(
+      (role) => bindHarness(resolveRoleProfile(config.models, role)).secretHeader,
+    ),
+  ).toStrictEqual(['bearer', 'bearer']);
 });
+
+test.each([
+  ['the compose recipe on the test sandbox', '../../../../deploy/compose/ci/config.yaml'],
+  ['the preview', '../../../../preview/config.yaml'],
+])(
+  'it runs the conversation, task and checker roles on the loop harness, and the call role on the agent-sdk harness, in the config of %s',
+  async (_name, path) => {
+    const config = await loadDeploymentConfig(join(import.meta.dir, path));
+
+    expect(
+      modelRoles.map((role) => [role, resolveRoleProfile(config.models, role).harness]),
+    ).toStrictEqual([
+      ['conversation', 'loop'],
+      ['task', 'loop'],
+      ['checker', 'loop'],
+      ['call', 'agent-sdk'],
+    ]);
+  },
+);
 
 test("it reads the list prices of the preview's model, with the long-prompt set above 100,000 tokens", async () => {
   const config = await loadDeploymentConfig(
