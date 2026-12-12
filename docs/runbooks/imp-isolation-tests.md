@@ -253,17 +253,19 @@ stand-in takes the impd token from nixie's environment.
 
 Each test also reads the whole log after nixie stops, with every erasable field and attachment
 decrypted. It checks that no payload, erasable field or attachment holds the key, as it is or
-base64-encoded, and that a `model.reply` record holds the reply's text, which shows the read
-decrypted the fields. A field or an attachment that the read cannot decrypt fails the test.
+base64-encoded. Each test but the search test also checks that a `model.reply` record holds the
+reply's text, which shows the read decrypted the fields. A field or an attachment that the read
+cannot decrypt fails the test.
 
 ### Run the live rows by hand
 
 The 3 live rows of the same suite start the guest of the manifest's `loop` image in an imp, and run
 one turn with a tool call against a real model API. The turn sends a request that offers a tool,
 then a request with the tool's result. In the third row, the model searches for a deferred tool,
-then calls the tool that the search loaded. The third row runs only for a credential that impd
-holds. Each request leaves the imp through impd's broker, which adds the credential. The live rows
-check the guest, the broker and the provider, and run no nixie role. To check the roles, run
+then asks for a call of the tool that the search loaded, and the row ends there without sending that
+call's result. The third row runs only for a credential that impd holds. Each request leaves the imp
+through impd's broker, which adds the credential. The live rows check the guest, the broker and the
+provider, and run no nixie role. To check the roles, run
 [Check the loop harness](#check-the-loop-harness).
 
 Each row spends 2 requests from the credential's account, so CI never runs one. Set

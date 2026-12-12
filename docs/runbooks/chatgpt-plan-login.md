@@ -158,6 +158,11 @@ answer holds no token and no email.
          effort: low
    ```
 
+   To run the conversation, task or checker role on the plan through the loop harness, add the
+   profile in
+   [Move a role to the loop harness](../guides/loop-harness.md#run-a-role-on-a-chatgpt-plan-login)
+   in place of this one.
+
    Set `effort` to the reasoning effort the tasks need
    ([conversation turns](../architecture/core/conversation-turns.md)). Set no `prices` on the
    profile: with `spendStop` set, the nixie server refuses to start when a profile sets them, and

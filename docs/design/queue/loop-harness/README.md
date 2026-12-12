@@ -66,10 +66,10 @@ The owner has answered every question of the design, and what stays open is a me
   input tokens on the ChatGPT plan. No spike sent a load with an Anthropic API key.
 - In a real sandbox, behind nixie's credential broker, the 4 scripted rows of the
   [imp suite](../../../runbooks/imp-isolation-tests.md#check-the-loop-harness) passed. So did the
-  live rows on a Claude plan login, one of them a search and then a call of the tool it loaded, and
-  the live row on a ChatGPT plan through the model gateway's plan route. No live row has run on an
-  OpenAI API key or an Anthropic API key, so a profile on either key runs unmeasured. Those
-  measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979).
+  live rows on a Claude plan login, one of them a search and then a request to call the tool it
+  loaded, and the live row on a ChatGPT plan through the model gateway's plan route. No live row has
+  run on an OpenAI API key or an Anthropic API key, so a profile on either key runs unmeasured.
+  Those measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979).
 
 Build the parts in this order. Each ships on its own, and no role uses the harness before the last.
 
