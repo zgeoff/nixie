@@ -412,6 +412,39 @@ test("it gives the loop conversation's profile the image limit a test names", as
   expect(config.models.profiles['scripted']).toMatchObject({ images: { count: 3, bytes: 4096 } });
 });
 
+test('it puts the checker on the agent-sdk profile beside a loop conversation', async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    loopGuest: 'scripted',
+  });
+
+  const config = await loadDeploymentConfig(files.configPath);
+
+  expect(config.models.roles).toStrictEqual({
+    conversation: 'scripted',
+    call: 'scripted-direct',
+    checker: 'scripted-direct',
+  });
+});
+
+test('it leaves each loop role a test names unset, so it runs on the loop profile', async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    loopGuest: 'scripted',
+    loopRoles: ['checker'],
+  });
+
+  const config = await loadDeploymentConfig(files.configPath);
+
+  expect(config.models.roles).toStrictEqual({ conversation: 'scripted', call: 'scripted-direct' });
+});
+
 test('it leaves the prices of each profile out when a gateway prices the replies', async () => {
   const ctx = await setupTest();
 
