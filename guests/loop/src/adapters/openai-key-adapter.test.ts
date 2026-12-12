@@ -464,8 +464,8 @@ test('it puts a tool search pair only after the search result when a later call 
   ]);
 });
 
-// The Responses API takes a tool search call ID of at most 64 characters.
-test('it cuts a long search call ID so the tool search pair ID fits in 64 characters', async () => {
+// The Responses API takes a unique tool search call ID of at most 64 characters.
+test('it gives a long search call ID a tool search pair ID of 64 characters with a hash of the call ID', async () => {
   const ctx = setupTest();
 
   const api = serveScriptedModelAPI([
@@ -519,8 +519,8 @@ test('it cuts a long search call ID so the tool search pair ID fits in 64 charac
 
   expect(items.slice(4, 7).map((item) => item.call_id)).toStrictEqual([
     'call_kale0123456789kale0123456789kale0123456789kale01234',
-    'call_kale0123456789kale0123456789kale0123456789kale0_tool_search',
-    'call_kale0123456789kale0123456789kale0123456789kale0_tool_search',
+    'call_kale0123456789kale0123456789kale01_c16cd576ddb9_tool_search',
+    'call_kale0123456789kale0123456789kale01_c16cd576ddb9_tool_search',
   ]);
 });
 

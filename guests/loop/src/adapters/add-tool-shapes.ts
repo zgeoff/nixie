@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FrameInput } from '@heynixie/wire/loop';
 import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -265,7 +266,7 @@ function toShapedMessage(
 
 // Responses API: the package declares the tools at the top level, or in an additional_tools item
 // at the head of the input, by model. The pair's call ID is the search call's with a fixed suffix,
-// cut to fit, so one input gives one payload.
+// and a long one is cut and given a hash of the whole ID, so one input gives one payload.
 function addResponsesShapes(
   payload: JSONRecord,
   input: FrameInput,
@@ -354,12 +355,22 @@ function toLoadedTools(tools: readonly JSONRecord[], deferred: ReadonlySet<strin
 
 const pairIDSuffix = '_tool_search';
 
-// The Responses API takes a tool search call ID of at most 64 characters, and the package sends a
-// call ID of up to 64.
+// The Responses API takes a unique tool search call ID of at most 64 characters, and the package
+// sends a call ID of up to 64. A cut alone would give 2 IDs that share a prefix one pair ID.
 const maxPairIDLength = 64;
+const pairIDHashLength = 12;
 
 function toPairID(callID: string): string {
-  return `${callID.slice(0, maxPairIDLength - pairIDSuffix.length)}${pairIDSuffix}`;
+  const pairID = `${callID}${pairIDSuffix}`;
+
+  if (pairID.length <= maxPairIDLength) {
+    return pairID;
+  }
+
+  const hash = createHash('sha256').update(callID).digest('hex').slice(0, pairIDHashLength);
+  const prefixLength = maxPairIDLength - pairIDSuffix.length - pairIDHashLength - 1;
+
+  return `${callID.slice(0, prefixLength)}_${hash}${pairIDSuffix}`;
 }
 
 function parseArguments(value: unknown): unknown {
