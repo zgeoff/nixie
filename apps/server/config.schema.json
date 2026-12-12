@@ -507,6 +507,12 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "modelCallsPerTurn": {
+              "default": 100,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "additionalProperties": false
@@ -2200,6 +2206,12 @@
         },
         "ring_seconds": {
           "default": 45,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rings_per_hour": {
+          "default": 3,
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991

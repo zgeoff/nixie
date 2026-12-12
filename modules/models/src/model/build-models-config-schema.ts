@@ -105,6 +105,9 @@ const limitsSchema = z.strictObject({
   // how many requests in a row of one conversation turn may end with no answer before the turn
   // waits for the owner
   unansweredRequests: z.int().positive().default(3),
+
+  // how many model requests one turn of a task may make, so a model that loops on tool calls stops
+  modelCallsPerTurn: z.int().positive().default(100),
 });
 
 export interface ModelsConfigSchemaOptions {

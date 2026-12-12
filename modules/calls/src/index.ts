@@ -23,7 +23,7 @@ export { readDoNotDisturb } from './do-not-disturb/read-do-not-disturb';
 export type { AnswerRefusal, AnswerResult } from './answer/answer-call';
 export { answerCall } from './answer/answer-call';
 export type { VoiceConfig } from './config/voice-config-schema';
-export { voiceConfigSchema } from './config/voice-config-schema';
+export { defaultRingsPerHour, voiceConfigSchema } from './config/voice-config-schema';
 export { callStartedCodec } from './record/call-started-codec';
 export { callAnsweredCodec } from './record/call-answered-codec';
 export { callEndedCodec } from './utils/call-ended-codec';

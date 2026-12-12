@@ -81,6 +81,7 @@ export interface ModelsConfig {
     readonly day: DayLimits;
     readonly month: MonthLimits;
     readonly unansweredRequests: number;
+    readonly modelCallsPerTurn: number;
   };
 }
 

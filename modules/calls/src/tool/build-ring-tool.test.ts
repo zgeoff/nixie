@@ -13,7 +13,7 @@ async function setupTest(options: TestCallsOptions = {}) {
   return {
     ...ctx,
     ring: (reason: string, thread: string) =>
-      buildRingTool(() => ctx.context).run(
+      buildRingTool(() => ctx.context, 3).run(
         buildMockToolCall({ tool: 'call.ring', input: { reason } }),
         buildMockToolContext({ run: { thread } }),
       ),
@@ -63,7 +63,7 @@ test('it answers a ring while a call runs as call_running', async () => {
 });
 
 test('it answers with a tool error when calls are off', async () => {
-  const outcome = await buildRingTool(() => {}).run(
+  const outcome = await buildRingTool(() => {}, 3).run(
     buildMockToolCall({ tool: 'call.ring', input: { reason: 'A parcel.' } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
@@ -72,4 +72,10 @@ test('it answers with a tool error when calls are off', async () => {
     status: 'error',
     message: 'Calls are off. Send a message instead.',
   });
+});
+
+test('it names the most rings in an hour that it was built with', () => {
+  const tool = buildRingTool(() => {}, 5);
+
+  expect(tool.description).toInclude('can ring at most 5 times an hour');
 });

@@ -29,6 +29,7 @@ test('it builds a default models config', () => {
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
       unansweredRequests: 3,
+      modelCallsPerTurn: 100,
     },
   });
 });

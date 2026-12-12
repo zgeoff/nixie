@@ -33,6 +33,9 @@ export interface TestCallsOptions {
 
   // the voice config's `ring_in_quiet_hours`
   readonly ringInQuietHours?: boolean;
+
+  // the voice config's `rings_per_hour`
+  readonly ringsPerHour?: number;
 }
 
 interface SentRing {
@@ -129,6 +132,7 @@ export function buildTestCallsContext(
             credential: 'deployment:speech_key',
             ring_in_quiet_hours: options.ringInQuietHours ?? false,
             ring_seconds: 45,
+            rings_per_hour: options.ringsPerHour ?? 3,
           },
     speech: options.speech === 'absent' ? null : speech,
     readVoiceDefinitions: () => voice,

@@ -2,6 +2,7 @@ import { deploymentReference } from '@heynixie/credentials';
 import { z } from 'zod';
 
 export const defaultRingSeconds = 45;
+export const defaultRingsPerHour = 3;
 
 // The voice section. A config without it turns calls off. The price per minute, the voice and the
 // fixed lines live in the `voice/` files of the definitions.
@@ -16,6 +17,9 @@ export const voiceConfigSchema = z.strictObject({
 
   // an unanswered ring ends as missed after this many seconds
   ring_seconds: z.int().positive().default(defaultRingSeconds),
+
+  // the most rings in an hour, so a thread that rings again on each missed ring stops
+  rings_per_hour: z.int().positive().default(defaultRingsPerHour),
 });
 
 export type VoiceConfig = z.infer<typeof voiceConfigSchema>;

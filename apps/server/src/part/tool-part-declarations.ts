@@ -1,4 +1,4 @@
-import { buildHangUpTool, buildRingTool } from '@heynixie/calls';
+import { buildHangUpTool, buildRingTool, defaultRingsPerHour } from '@heynixie/calls';
 import { buildFileSendTool } from '@heynixie/connectors/code';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
@@ -376,7 +376,15 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             calls === null
               ? []
               : [buildHangUpTool(() => calls.context, parts.get('context').apiContext)],
-          ringTools: calls === null ? [] : [buildRingTool(() => calls.context)],
+          ringTools:
+            calls === null
+              ? []
+              : [
+                  buildRingTool(
+                    () => calls.context,
+                    calls.context.voice?.rings_per_hour ?? defaultRingsPerHour,
+                  ),
+                ],
         },
       );
     },

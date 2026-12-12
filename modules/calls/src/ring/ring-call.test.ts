@@ -189,6 +189,23 @@ test('it stops a fourth ring within an hour with a sentence, and sends no push f
   ]);
 });
 
+test('it stops a ring past the most rings in an hour that the voice config sets', async () => {
+  const ctx = await setupTest({ ringsPerHour: 1 });
+  const first = await ringCall(ctx.context, { thread: conversationTaskID, reason: 'One.' });
+
+  const callID = first.kind === 'ringing' ? first.callID : '';
+
+  await hangUpCall(ctx.context, callID);
+
+  const second = await ringCall(ctx.context, { thread: conversationTaskID, reason: 'Two.' });
+
+  expect(second).toStrictEqual({
+    kind: 'failed',
+    message:
+      'You rang 1 times in the last hour, the most you can in an hour. Send a message instead.',
+  });
+});
+
 test('it rings again once an hour has passed since the third ring', async () => {
   const ctx = await setupTest();
 

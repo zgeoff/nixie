@@ -43,6 +43,7 @@ test('it reads a direct profile with its context tokens, cache lifetime and pric
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
       unansweredRequests: 3,
+      modelCallsPerTurn: 100,
     },
   });
 });
@@ -118,6 +119,7 @@ test('it reads an aggregator profile with its provider pin and the role map into
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
       unansweredRequests: 3,
+      modelCallsPerTurn: 100,
     },
   });
 });
@@ -347,6 +349,7 @@ test('it reads the selectable models and the task run limits that the config set
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
       unansweredRequests: 3,
+      modelCallsPerTurn: 100,
     },
   });
 });
@@ -483,6 +486,31 @@ test('it reads the count of unanswered requests that the config sets', () => {
   });
 
   expect(result.data?.limits.unansweredRequests).toBe(5);
+});
+
+test('it reads the most model requests of a task turn that the config sets, and defaults to 100', () => {
+  const profiles = {
+    'chat-direct': {
+      harness: 'agent-sdk',
+      base_url: 'https://api.anthropic.com',
+      credential: 'deployment:anthropic',
+      auth_header: 'x-api-key',
+      model: 'claude-test-1',
+      effort: 'medium',
+    },
+  };
+
+  const set = modelsConfigSchema.safeParse({
+    profiles,
+    roles: { conversation: 'chat-direct' },
+    limits: { modelCallsPerTurn: 40 },
+  });
+
+  const left = modelsConfigSchema.safeParse({ profiles, roles: { conversation: 'chat-direct' } });
+
+  expect([set.data?.limits.modelCallsPerTurn, left.data?.limits.modelCallsPerTurn]).toStrictEqual([
+    40, 100,
+  ]);
 });
 
 test('it refuses a day turn cap below the day turns', () => {
