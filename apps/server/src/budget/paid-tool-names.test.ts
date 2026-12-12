@@ -1,7 +1,19 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseBudgetFiles } from '@heynixie/policy/budget';
 import { paidToolBudgets, paidToolNames } from './paid-tool-names';
 
-test('it reads a day and a month budget for each paid tool from the starter budgets', () => {
+function setupTest() {
+  const path = join(
+    import.meta.dir,
+    '../../../../deploy/compose/definitions/budgets/paid-tools.yaml',
+  );
+
+  return { readStarterText: () => readFileSync(path, 'utf8') };
+}
+
+test('it holds a day and a month budget for each paid tool', () => {
   const ids = paidToolBudgets.map((budget) => budget.id).toSorted();
 
   expect(ids).toStrictEqual(
@@ -9,11 +21,13 @@ test('it reads a day and a month budget for each paid tool from the starter budg
   );
 });
 
-test('it takes the amounts of a paid tool from the starter budgets', () => {
-  expect(paidToolBudgets).toContainEqual({
-    id: 'image.draw-month',
-    counts: 'tool:image.draw',
-    limitMicros: 20_000_000,
-    period: 'month',
+test('it ships a starter budgets file that holds the built-in budgets of the paid tools', () => {
+  const ctx = setupTest();
+  const parsed = parseBudgetFiles(new Map([['budgets/paid-tools.yaml', ctx.readStarterText()]]));
+
+  expect(parsed).toStrictEqual({
+    status: 'parsed',
+    warnings: [],
+    budgets: paidToolBudgets.map((budget) => ({ path: 'budgets/paid-tools.yaml', budget })),
   });
 });
