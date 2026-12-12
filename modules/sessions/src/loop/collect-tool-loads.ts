@@ -9,9 +9,9 @@ import { toSDKToolName } from '@heynixie/tools/names';
 import type { StepToolSearch } from '@heynixie/tools/search';
 import { toolSearchName } from '@heynixie/tools/search';
 
-// The tools the transcript's opening defers, and those a result before `beforeSequence` loaded, from
-// the records alone, so a step after a kill reads the loads that the cut step stored. Null when the
-// opening offers no search tool, or a forget removed its key.
+// The tools the transcript's opening holds and defers, and those a result before `beforeSequence`
+// loaded, from the records alone, so a step after a kill reads the loads that the cut step stored.
+// Null when the opening offers no search tool, or a forget removed its key.
 export function collectToolLoads(
   transcript: readonly LogRecord[],
   beforeSequence: number,
@@ -40,7 +40,11 @@ export function collectToolLoads(
       ),
   );
 
-  return { deferred, loaded: deferred.filter((name) => loads.has(name)) };
+  return {
+    listed: tools.map((tool) => tool.name),
+    deferred,
+    loaded: deferred.filter((name) => loads.has(name)),
+  };
 }
 
 function isToolInput(record: LogRecord): boolean {

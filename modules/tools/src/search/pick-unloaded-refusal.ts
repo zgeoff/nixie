@@ -6,7 +6,7 @@ import type { StepToolSearch } from './types';
 // loaded, or null for a call that may run. A model API takes such a call, so nixie refuses it.
 export function pickUnloadedRefusal(
   modelName: string,
-  search: StepToolSearch | undefined,
+  search: Pick<StepToolSearch, 'deferred' | 'loaded'> | undefined,
 ): string | null {
   if (
     search === undefined ||

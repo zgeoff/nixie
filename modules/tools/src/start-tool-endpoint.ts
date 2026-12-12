@@ -9,7 +9,7 @@ import type { ToolCallOptions } from './call-record/tool-call-options';
 import { createRunServer } from './create-run-server';
 import { runToolCall } from './run-tool-call';
 import { collectSearchableTools } from './search/collect-searchable-tools';
-import { toolSearchName } from './search/constants';
+import { collectTranscriptToolNames } from './search/collect-transcript-tool-names';
 import { pickUnloadedRefusal } from './search/pick-unloaded-refusal';
 import { readLiveTools } from './tool-list/read-live-tools';
 import { readStepToolDeclarations } from './tool-list/read-step-tool-declarations';
@@ -150,7 +150,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
       const live = await readLiveTools(run, spec.options);
 
       const search = step.toolSearch;
-      const names = search === undefined ? live.names : [...live.names, toolSearchName];
+      const names = collectTranscriptToolNames(live.names, search);
 
       // the model calls a tool by the name it reads, and the records name it by nixie's own
       const tool = findHeldToolName(request.tool, names) ?? request.tool;

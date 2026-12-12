@@ -11,6 +11,9 @@ export interface SearchableTool {
 
 // What a loop step's call knows of its transcript's tool search, each by the name the model reads.
 export interface StepToolSearch {
+  // each tool the transcript's opening holds, the only tools a call of the transcript may name
+  readonly listed: readonly string[];
+
   // each tool the transcript's opening defers
   readonly deferred: readonly string[];
 

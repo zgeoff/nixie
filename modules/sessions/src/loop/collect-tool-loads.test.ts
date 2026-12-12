@@ -45,6 +45,12 @@ test.each([
   ];
 
   expect(collectToolLoads(transcript, testCase.beforeSequence)).toStrictEqual({
+    listed: [
+      'mcp__nixie__beds_read',
+      'mcp__nixie__seeds_order',
+      'mcp__nixie__tide_read',
+      'mcp__nixie__tool_search',
+    ],
     deferred: ['mcp__nixie__seeds_order', 'mcp__nixie__tide_read'],
     loaded: testCase.loaded,
   });
