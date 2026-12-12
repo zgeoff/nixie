@@ -71,6 +71,8 @@ const runsFolder = join(import.meta.dir, 'runs');
 const counterFile = join(runsFolder, 'requests-sent.jsonl');
 const args = process.argv.slice(2);
 const isDry = args.includes('--dry');
+// --first stops each sequence after its first request, to see which tool the model calls first.
+const isFirstOnly = args.includes('--first');
 const routeName = args.find((arg) => arg in routes);
 
 if (routeName === undefined || !(routeName in routes)) {
@@ -264,7 +266,7 @@ function findCall(answer: ModelAnswer, name: string): number {
 async function runControl(nonce: string): Promise<void> {
   const first = await sendStep('control', 1, nonce, []);
 
-  if (first.type !== 'answer' || !first.message.content.some((block) => block.type === 'call')) {
+  if (isFirstOnly || first.type !== 'answer' || !first.message.content.some((block) => block.type === 'call')) {
     return;
   }
 
@@ -279,7 +281,7 @@ async function runLoad(nonce: string): Promise<void> {
   const first = await sendStep('load', 1, nonce, []);
   const searchCall = findCall(first, searchToolName);
 
-  if (first.type !== 'answer' || searchCall === -1) {
+  if (isFirstOnly || first.type !== 'answer' || searchCall === -1) {
     return;
   }
 

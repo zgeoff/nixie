@@ -1,4 +1,8 @@
 import type { ToolDeclaration } from '../../libs/wire/src/entries/loop/index.ts';
+import { buildToolSearchTool } from '../../modules/tools/src/search/build-tool-search-tool.ts';
+import { toolSearchName } from '../../modules/tools/src/search/constants.ts';
+import { renderDeferredToolBlock } from '../../modules/tools/src/search/render-deferred-tool-block.ts';
+import { toSDKToolName } from '../../modules/tools/src/tool-name/to-sdk-tool-name.ts';
 
 // The opening of one transcript: its system prompt, its tool list, which of those tools are
 // deferred, and the first user message, which ends with the block of deferred names.
@@ -9,7 +13,9 @@ export interface Opening {
   readonly userText: string;
 }
 
-export const searchToolName = 'mcp__nixie__tool_search';
+// The search tool's name and description, and the block of deferred names, come from the product,
+// so the spike measures the wording the loop harness sends.
+export const searchToolName = toSDKToolName(toolSearchName);
 export const loadedToolName = 'mcp__nixie__tide_read';
 
 // About 2,600 tokens, past the smallest cacheable prefix of each model the spike calls: 512 on
@@ -66,8 +72,7 @@ export function buildOpening(nonce: string): Opening {
     },
     {
       name: searchToolName,
-      description:
-        'Finds deferred tools by what they do, and loads them so you can call them. Returns the names of the tools it loaded. Call it before you call any tool in the list of deferred tools.',
+      description: buildToolSearchTool().description,
       inputSchema: {
         type: 'object',
         properties: { query: { type: 'string', description: 'What the tool must do, in a few words.' } },
@@ -81,11 +86,6 @@ export function buildOpening(nonce: string): Opening {
     system: `You are a harbour assistant. Reference ${nonce}.\n\n${filler}`,
     tools,
     deferred,
-    userText: [
-      'When is the next high tide at Dunmore pier? Use a tool to find out.',
-      '',
-      'Deferred tools. You cannot call one of these until mcp__nixie__tool_search loads it:',
-      ...deferred.map((name) => `- ${name}`),
-    ].join('\n'),
+    userText: ['When is the next high tide at Dunmore pier? Use a tool to find out.', '', renderDeferredToolBlock(deferred) ?? ''].join('\n'),
   };
 }
