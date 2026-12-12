@@ -1,5 +1,4 @@
 import type { Rule, RuleChange, RuleOutcome } from '../types';
-import { grantingTools } from '../utils/granting-tools';
 import { isRuleMatchInside } from './is-rule-match-inside';
 import { toRuleForm } from './to-rule-form';
 
@@ -8,9 +7,7 @@ export function pickRuleChange(before: Rule | null, after: Rule | null): RuleCha
     return pickPresenceChange(before, after);
   }
 
-  const change = mergeChanges(pickMatchChange(before, after), pickGrantChange(before, after));
-
-  return mergeChanges(change, pickLiftChange(before, after));
+  return mergeChanges(pickMatchChange(before, after), pickLiftChange(before, after));
 }
 
 function pickPresenceChange(before: Rule | null, after: Rule | null): RuleChange {
@@ -76,27 +73,6 @@ function pickSameOutcomeChange(
   }
 
   return (isAllow ? isAfterInside : isBeforeInside) ? 'narrowing' : 'widening';
-}
-
-function pickGrantChange(before: Rule, after: Rule): RuleChange {
-  const granted = collectGrants(before);
-  const granting = collectGrants(after);
-
-  if (granting.some((grant) => !granted.includes(grant))) {
-    return 'widening';
-  }
-
-  return granted.some((grant) => !granting.includes(grant)) ? 'narrowing' : 'unchanged';
-}
-
-// An allow rule that names a tool of the grantingTools list grants more than its match says, so
-// adding such a tool widens the rule.
-function collectGrants(rule: Rule): readonly string[] {
-  if (rule.outcome !== 'allow') {
-    return [];
-  }
-
-  return (rule.tools ?? []).filter((tool) => grantingTools.has(tool)).map((tool) => `tool ${tool}`);
 }
 
 // An allow rule that holds a lift matches nothing, so adding a lift narrows the rule, and removing

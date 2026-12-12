@@ -117,7 +117,6 @@ export type {
 } from '../../condition/types';
 
 export { matchRule } from '../../rule/is-rule-match';
-export { grantingTools } from '../../utils/granting-tools';
 export { collectTaskRuleChanges } from '../../rule/collect-task-rule-changes';
 
 export type {

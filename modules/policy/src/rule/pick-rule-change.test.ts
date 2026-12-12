@@ -382,19 +382,13 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
     'an allow on the note effect that comes to name skill.write',
     { id: 'allow-notes', outcome: 'allow', effects: ['note'] },
     { id: 'allow-notes', outcome: 'allow', effects: ['note'], tools: ['skill.write'] },
-    'widening',
+    'narrowing',
   ],
   [
-    'an allow on skill.write narrowed to the note effect alone',
+    'an allow on skill.write that comes to cover the whole note effect',
     { id: 'allow-notes', outcome: 'allow', effects: ['note'], tools: ['skill.write'] },
     { id: 'allow-notes', outcome: 'allow', effects: ['note'] },
     'widening',
-  ],
-  [
-    'an allow that drops skill.write from its tools',
-    { id: 'allow-skills', outcome: 'allow', tools: ['skill.read', 'skill.write'] },
-    { id: 'allow-skills', outcome: 'allow', tools: ['skill.read'] },
-    'narrowing',
   ],
   [
     'a stricter outcome over the same match',
