@@ -241,7 +241,7 @@ test('it asks to widen the rules for a grant, and asks about each invite until a
   ]);
 });
 
-test('it asks about a job the owner asked for, until a rule allows it', async () => {
+test('it allows a job the owner asked for, under the starter rule for scheduling', async () => {
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([
@@ -259,20 +259,17 @@ test('it asks about a job the owner asked for, until a rule allows it', async ()
     },
   ]);
 
-  expect(lines).toStrictEqual([
-    'job.create: ask at stage 9 (no_rule)',
-    'job.create: ask at stage 9 (no_rule)',
-  ]);
+  expect(lines).toStrictEqual(['job.create: allow at stage 7', 'job.create: allow at stage 7']);
 });
 
-test('it asks about a job that nobody asked for', async () => {
+test('it allows a job that nobody asked for, under the starter rule for scheduling', async () => {
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([
     { tool: 'job.create', args: { tools: ['web.fetch', 'notes.write'] }, context: 'task' },
   ]);
 
-  expect(lines).toStrictEqual(['job.create: ask at stage 9 (no_rule)']);
+  expect(lines).toStrictEqual(['job.create: allow at stage 7']);
 });
 
 test('it asks before deleting for good, even when the owner asked', async () => {

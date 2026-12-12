@@ -42,7 +42,7 @@ test('it asks the decision point about each host that the page declares, as a re
 
   expect(prepared).toMatchObject({
     destinations: ['tides.example', 'weather.example'],
-    effects: ['read'],
+    effects: ['note', 'read'],
   });
 });
 

@@ -337,7 +337,7 @@ test('it sends a changed event with the tasks topic when the owner sends a messa
   expect(changed).toStrictEqual({ kind: 'changed', topics: ['tasks'] });
 });
 
-test('it sends a changed event with the approvals topic when a prompt override is proposed', async () => {
+test('it sends a changed event with the approvals topic when a prompt override is written', async () => {
   const ctx = await setupTest();
   const changes = await ctx.follow();
 
@@ -357,7 +357,7 @@ test('it sends a changed event with the approvals topic when a prompt override i
 
   const changed = await changes.readChanged();
 
-  expect(changed).toStrictEqual({ kind: 'changed', topics: ['approvals', 'tasks'] });
+  expect(changed).toStrictEqual({ kind: 'changed', topics: ['approvals'] });
 });
 
 test('it sends a changed event with the triggers and definitions topics when a definition is armed', async () => {
