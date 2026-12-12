@@ -76,9 +76,11 @@ older release's compatibility with the database, configuration and shared format
      rule, a sign-in and a sign-up on a site you know each ask.
    - Copy `ask-rotating-saved-accounts` from the starter rules. It asks before nixie changes the
      password of an account that nixie did not create, which the code refused before.
-   - Add `coding.start` to the `tools` of `allow-coding-spawns`, and delete `ask-coding-sessions`
-     and `ask-stranger-with-memory`. Without that, a coding start and a task with no persona that
-     reads memory keep asking.
+   - Add `coding.start` to the `tools` of `allow-coding-spawns`, with
+     `destinations: ['@known', '@self', '@task']`, and delete `ask-coding-sessions` and
+     `ask-stranger-with-memory`. Without that, a coding start and a task with no persona that reads
+     memory keep asking. With it, a start on a repository host you marked as known runs at once, and
+     a start on any other host, or a join of a session, asks.
    - Set `voice.rings_per_hour` and `models.limits.modelCallsPerTurn` to change the 3 rings an hour
      and the 100 model requests in a task turn. Without them, nixie keeps 3 rings and 100 model
      requests.

@@ -55,9 +55,12 @@ session, when nixie creates a joined task and when it commits the binding after 
 before either write can miss a concurrent join. If a joining task still holds the open binding,
 nixie reports the conflict when it processes the spawn result and leaves the session with that task.
 
-Under the starter rules, a start or join applies at once, and nixie spawns the session through the
-queue under the same rules. A rule that asks about `coding.start` holds it for the user's approval.
-See [rules](../policy/rules.md) and [approvals](../policy/approvals.md).
+A start names its repository's host as the destination of the call, and a join names its session as
+`<adapter ID>:<session ID>`. Under the starter rules, a start on a host that the places directory
+marks as known or the user's own applies at once. A start on any other host, and a join, asks. nixie
+spawns the session through the queue under the same rules. A rule that asks about `coding.start`
+holds it for the user's approval. See [rules](../policy/rules.md) and
+[approvals](../policy/approvals.md).
 
 ## Messages and steers
 

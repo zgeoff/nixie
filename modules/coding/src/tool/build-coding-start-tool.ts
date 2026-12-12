@@ -1,8 +1,11 @@
+import type { JSONObject } from '@heynixie/log/records';
 import { buildRunnerStartTool } from '@heynixie/tasks/runner';
 import type { TaskMessaging, TaskStartBounds } from '@heynixie/tasks/task';
-import type { ToolDefinition } from '@heynixie/tools/definition';
+import type { DestinationResolution, ToolDefinition } from '@heynixie/tools/definition';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
+import { z } from 'zod';
 import { codingToolNames } from '../connector/coding-tool-names';
+import { readSessionByShortID } from '../session/read-session-by-short-id';
 import type { CodingAdapter, CodingToolContext } from '../types';
 
 // What the conversation holds that `coding.start` shares with `task.start`.
@@ -30,5 +33,48 @@ export function buildCodingStartTool(
       'coding.read, steer it with coding.steer, and the events in wake come to you as it works.',
     runner: adapter.id,
     relatedMemory: start.relatedMemory,
+    resolveDestinations: (input) => resolveStartDestinations(context, adapter, input),
   });
+}
+
+const repoSchema = z.object({ url: z.string() });
+
+// A start reaches the host of its repository, and a join reaches its session, named as
+// '<adapter ID>:<session ID>' as the session's other calls are.
+async function resolveStartDestinations(
+  context: CodingToolContext,
+  adapter: CodingAdapter,
+  input: JSONObject,
+): Promise<DestinationResolution> {
+  const repo = repoSchema.safeParse(input['repo']);
+  const session = input['session'];
+
+  if (typeof session === 'string') {
+    const sessionID = await readSessionByShortID(context.tasks.log, adapter.id, session);
+
+    return {
+      status: 'ok',
+      destinations: [{ value: `${adapter.id}:${sessionID ?? session}` }],
+    };
+  }
+
+  return {
+    status: 'ok',
+    destinations: repo.success ? [{ value: pickRepoHost(repo.data.url) }] : [],
+  };
+}
+
+const scpPattern = /^[^@/\s]+@(?<host>[^:/\s]+):/u;
+
+// The host of a Git remote, from a URL or from the SSH form `user@host:path`. A remote in neither
+// form stays as it is, so no rule that names a host covers it.
+function pickRepoHost(url: string): string {
+  const trimmed = url.trim();
+  const scp = scpPattern.exec(trimmed)?.groups?.['host'];
+
+  if (!trimmed.includes('://') && scp !== undefined) {
+    return scp.toLowerCase();
+  }
+
+  return URL.canParse(trimmed) ? new URL(trimmed).hostname.toLowerCase() : trimmed;
 }

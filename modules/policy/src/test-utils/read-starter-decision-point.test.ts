@@ -358,6 +358,68 @@ test('it asks before account.sign_up on a site you have not marked', async () =>
   expect(decided.decision).toMatchObject({ outcome: 'ask' });
 });
 
+test('it allows coding.start on a repository host you know, under the starter rule for coding', async () => {
+  const ctx = setupTest();
+
+  const decided = await ctx.decideWithKnownShop(
+    buildPolicyCall({
+      tool: 'coding.start',
+      toolList: ['coding.start'],
+      effects: ['coding_start'],
+      args: {},
+      destinations: [ctx.shop],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({
+    outcome: 'allow',
+    rule: { id: 'allow-coding-spawns' },
+  });
+});
+
+test.each([
+  { title: 'a repository host you have not marked', destination: 'code.stranger.example' },
+  { title: 'a session that nixie did not start', destination: 'atc:cloud.3f9a1c2e.7c1d0e55' },
+])('it asks before coding.start on $title', async (row) => {
+  const ctx = setupTest();
+
+  const decided = await ctx.decideWithKnownShop(
+    buildPolicyCall({
+      tool: 'coding.start',
+      toolList: ['coding.start'],
+      effects: ['coding_start'],
+      args: {},
+      destinations: [{ value: row.destination }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask' });
+});
+
+test('it allows the spawn that a coding start queues, under the starter rule for coding', async () => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects: ['coding_start'],
+    destinations: [],
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'coding.spawn',
+      toolList: ['coding.spawn'],
+      effects: ['coding_start'],
+      args: {},
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({
+    outcome: 'allow',
+    rule: { id: 'allow-coding-spawns' },
+  });
+});
+
 test.each([
   { title: 'an account nixie did not create', createdBy: 'user', outcome: 'ask' },
   { title: 'an account nixie created', createdBy: 'nixie', outcome: 'allow' },

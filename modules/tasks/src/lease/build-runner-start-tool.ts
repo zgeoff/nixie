@@ -53,6 +53,9 @@ export function buildRunnerStartTool(
     }),
     declaration: addRelatedResult(runner.start.declaration),
     execution: 'direct',
+    ...(spec.resolveDestinations === undefined
+      ? {}
+      : { resolveDestinations: spec.resolveDestinations }),
     resolvePolicyFacts: async (input, tool) => {
       const planned = await planStart(context, planner, input, tool);
 

@@ -165,7 +165,10 @@ test('it renders every rule of the starter template as one sentence', async () =
       'allow-coding-input',
       '**Allow** `coding.message` or `coding.steer` when every destination matches `atc:*`.',
     ],
-    ['allow-coding-spawns', '**Allow** `coding.spawn` or `coding.start`.'],
+    [
+      'allow-coding-spawns',
+      '**Allow** `coding.spawn` or `coding.start` when every destination matches a place you know, one of your own or a destination of the task.',
+    ],
     [
       'allow-memory-writes',
       '**Allow** `memory.edit`, `memory.pin`, `memory.remember`, `memory.retire` or `memory.retopic`.',

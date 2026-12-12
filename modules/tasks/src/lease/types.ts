@@ -1,4 +1,4 @@
-import type { ToolRun } from '@heynixie/tools/definition';
+import type { ToolDefinition, ToolRun } from '@heynixie/tools/definition';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { TaskMessaging, TasksContext } from '../types';
 
@@ -21,4 +21,7 @@ export interface RunnerStartSpec {
   // the skills the starting run can read; without it, a starter holds the run's own list,
   // which the conversation's run lacks
   readonly readStarterSkills?: ((run: ToolRun) => Promise<readonly string[]>) | undefined;
+
+  // the places a start reaches, for a runner whose start input names them
+  readonly resolveDestinations?: ToolDefinition['resolveDestinations'];
 }

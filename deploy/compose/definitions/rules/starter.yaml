@@ -98,7 +98,10 @@ ask-exports:
 allow-coding-spawns:
   outcome: allow
   tools: [coding.start, coding.spawn]
-  note: A coding session starts or joins at once, and its spawn needs no second ask.
+  destinations: ['@known', '@self', '@task'] # a start on any other repository host, or a join, asks
+  note:
+    nixie starts a coding session at once on a repository host you know. Any other start, and a
+    join, asks.
 
 allow-coding-input:
   outcome: allow

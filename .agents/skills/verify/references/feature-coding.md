@@ -1,9 +1,10 @@
 # coding
 
 The model can start a coding session in another program through the coding gateway. The starter rule
-`allow-coding-spawns` applies each `coding.start` at once. nixie starts one session, binds it to a
-task of its own, and shows the session's state on the tasks page as it changes. A stop of the task
-also stops its session.
+`allow-coding-spawns` applies a `coding.start` at once on a repository host that the places
+directory marks as known, and asks before a start on any other host or a join. nixie starts one
+session, binds it to a task of its own, and shows the session's state on the tasks page as it
+changes. A stop of the task also stops its session.
 
 ## Sub-features
 
@@ -26,7 +27,10 @@ also stops its session.
 Run `up --restart` with `NIXIE_VERIFY_CODING=1`, which runs the coding gateway as a double. Queue a
 reply that starts a coding task and send a message as the [chat map](feature-chat.md) says:
 
+Mark the repository's host as known first, or the start waits on a card:
+
 ```wringer
+bun verify action trust-site --domain example.net
 bun verify action script-reply --text 'I asked to start the session.' --coding-task '{"name":"Login fix","brief":"Fix the login test.","repo":{"url":"https://example.net/acme/app.git","ref":"main"}}'
 bun verify proposals --tool coding.start
 ```
