@@ -55,9 +55,11 @@ export function pickRingRefusal(facts: RingFacts): RingStop | null {
   }
 
   if (facts.recentRings >= facts.ringsPerHour) {
+    const count = facts.ringsPerHour === 1 ? 'once' : `${String(facts.ringsPerHour)} times`;
+
     return {
       kind: 'failed',
-      message: `You rang ${String(facts.ringsPerHour)} times in the last hour, the most you can in an hour. Send a message instead.`,
+      message: `You rang ${count} in the last hour, the most you can in an hour. Send a message instead.`,
     };
   }
 
