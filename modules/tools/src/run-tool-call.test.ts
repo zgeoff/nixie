@@ -4320,6 +4320,50 @@ test('it queues a prepared call with the prepared effects and a hash that covers
   );
 });
 
+test('it queues a prepared call under the prepared effects alone, so a rule for them allows it', async () => {
+  const ctx = await setupTest({
+    rules: [
+      {
+        id: 'allow-example',
+        revision: 1,
+        rule: {
+          id: 'allow-example',
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: ['example.org'],
+        },
+      },
+    ],
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'test.act',
+        execution: 'queued',
+        declaration: { effects: ['fetch', 'send'] },
+        prepare: () => Promise.resolve({ destinations: ['example.org'], effects: ['send'] }),
+      }),
+    ],
+  });
+
+  const call = runToolCall(
+    { tool: 'test.act', input: { query: 't1' }, toolUseID: 'toolu_u1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['test.act'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  await waitForCondition(() => ctx.queue.waits.length === 1);
+
+  ctx.queue.drainWaits();
+
+  await call;
+
+  expect(ctx.queue.actions[0]?.action.effects).toStrictEqual(['send']);
+});
+
 test('it queues a prepared call with the prepared effects and a hash that covers the expected window', async () => {
   const seen: string[] = [];
 
@@ -5043,7 +5087,7 @@ test('it says no allow rule matched when no rule covers a held call', async () =
       buildMockJsonToolDefinition({
         name: 'notes_plan',
         execution: 'direct',
-        declaration: { effects: ['schedule'] },
+        declaration: { effects: ['memory_write'] },
       }),
     ],
   });
@@ -5063,7 +5107,7 @@ test('it says no allow rule matched when no rule covers a held call', async () =
     {
       type: 'text',
       text: expect.stringMatching(
-        / Held because no allow rule matched\. The call's effects are schedule\.$/u,
+        / Held because no allow rule matched\. The call's effects are memory_write\.$/u,
       ),
     },
   ]);
@@ -5191,7 +5235,7 @@ test('it fences a destination that no allow rule covers inside the held call res
       buildMockJsonToolDefinition({
         name: 'notes_plan',
         execution: 'direct',
-        declaration: { effects: ['schedule'], destinations: ['to'] },
+        declaration: { effects: ['memory_write'], destinations: ['to'] },
         input: { properties: { to: { type: 'array', items: { type: 'string' } } } },
       }),
     ],
@@ -5212,7 +5256,7 @@ test('it fences a destination that no allow rule covers inside the held call res
     {
       type: 'text',
       text: expect.stringMatching(
-        /Held because no allow rule covers every destination of the call, <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\. The call's effects are schedule\.$/u,
+        /Held because no allow rule covers every destination of the call, <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\. The call's effects are memory_write\.$/u,
       ),
     },
   ]);

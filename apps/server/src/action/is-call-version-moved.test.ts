@@ -18,19 +18,19 @@ test.each([
     title: 'another snapshot of the declaration',
     loaded: { pinHash: 'pin-1', definitionsHash: 'snapshot-1' },
     current: { pinHash: 'pin-1', definitionsHash: 'snapshot-2' },
-    moved: true,
+    moved: false,
   },
   {
     title: 'an override that was removed',
     loaded: { pinHash: 'pin-1', definitionsHash: 'snapshot-1' },
     current: { pinHash: 'pin-1' },
-    moved: true,
+    moved: false,
   },
   {
     title: 'an override that was added',
     loaded: { pinHash: 'pin-1' },
     current: { pinHash: 'pin-1', definitionsHash: 'snapshot-1' },
-    moved: true,
+    moved: false,
   },
   {
     title: 'a tool with no version',

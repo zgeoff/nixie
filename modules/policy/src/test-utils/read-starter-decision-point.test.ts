@@ -2,8 +2,9 @@ import { expect, test } from 'bun:test';
 import { buildPolicyCall } from './build-policy-call';
 import { buildRuleEntry } from './build-rule-entry';
 import { readStarterDecisionPoint } from './read-starter-decision-point';
+import { readStarterRules } from './read-starter-rules';
 
-test('it asks before a sandbox task start with memory read and no persona, under the starter rule', async () => {
+test('it allows a sandbox task start with memory read and no persona, under the starter rule for notes', async () => {
   const decide = readStarterDecisionPoint(() => ({
     effects: ['note'],
     destinations: [],
@@ -20,11 +21,7 @@ test('it asks before a sandbox task start with memory read and no persona, under
     }),
   );
 
-  expect(decided.decision).toMatchObject({
-    outcome: 'ask',
-    cause: 'ask_rule',
-    rule: { id: 'ask-stranger-with-memory' },
-  });
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-notes' } });
 });
 
 test('it allows computer.take_back, under the starter rule for taking the computer back', async () => {
@@ -83,23 +80,14 @@ test('it allows task.close with no approval, under the starter rule for notes', 
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-notes' } });
 });
 
-test.each<[string, string]>([
-  ['ls', 'ls'],
-  ['ls -la /var/log', 'ls'],
-  ['pwd', 'pwd'],
-  ['cat notes.txt', 'cat'],
-  ['df -h', 'df'],
-  ['which git', 'which'],
-  ['head -n 5 notes.txt', 'head'],
-  ['tail -n 20 build.log', 'tail'],
-  ['wc -l notes.txt', 'wc'],
-  ['grep -rn todo .', 'grep'],
-  ['du -sh .', 'du'],
-  ['stat notes.txt', 'stat'],
-  ["grep -r 'two words' .", 'grep'],
-  ['ls -l | ls', 'ls'],
-  ['cat notes.txt && cat build.log', 'cat'],
-])('it allows the read-only command %s under the starter rule for %s', async (command, name) => {
+test.each([
+  'ls -la /var/log',
+  'cat notes.txt && cat build.log',
+  'rm notes.txt',
+  'ls > out.txt',
+  'sudo ls',
+  'cat $(echo notes.txt)',
+])('it allows the command %s, under the starter rule for the shell', async (command) => {
   const decide = readStarterDecisionPoint(() => ({
     effects: ['computer_run'],
     destinations: [],
@@ -112,74 +100,7 @@ test.each<[string, string]>([
     buildPolicyCall({ tool: 'computer.run', toolList: ['computer.run'], args: { command } }),
   );
 
-  expect(decided.decision).toMatchObject({
-    outcome: 'allow',
-    rule: { id: `allow-shell-${name}` },
-  });
-});
-
-test.each<[string, string]>([
-  ['ls > out.txt', 'a redirection'],
-  ['ls >> out.txt', 'an appending redirection'],
-  ['ls 2> err.txt', 'a redirection of stderr'],
-  ['ls &> all.txt', 'a redirection of both streams'],
-  ['cat <<< hello', 'a here-string'],
-  ['cat <<END\nhello\nEND', 'a here-doc'],
-  ['ls | tee out.txt', 'a pipe into tee'],
-  ['ls | sh', 'a pipe into a shell'],
-  ['ls | xargs rm', 'a pipe into xargs'],
-  ['ls |& grep draft', 'a pipe of both streams'],
-  ['cat $(echo notes.txt)', 'a command substitution'],
-  ['cat `echo notes.txt`', 'a backtick substitution'],
-  ['cat <(ls)', 'a process substitution'],
-  ['ls {x}>(touch notes.txt)', 'a process substitution glued to a word'],
-  ['ls; rm notes.txt', 'a ; before another command'],
-  ['ls && rm notes.txt', 'an && before another command'],
-  ['ls || rm notes.txt', 'an || before another command'],
-  ['ls\nrm notes.txt', 'a second line'],
-  ['ls &', 'a background job'],
-  ['(ls)', 'a subshell'],
-  ['{ ls; }', 'a group'],
-  ['env ls', 'an env wrapper'],
-  ['xargs ls', 'an xargs wrapper'],
-  ['sudo ls', 'a sudo wrapper'],
-  ["sh -c 'ls'", 'an sh -c wrapper'],
-  ['bash -c ls', 'a bash -c wrapper'],
-  ['FOO=1 ls', 'a variable assignment'],
-  ['ls $HOME', 'a variable expansion'],
-  ['"ls x" notes', 'a quoted command name with a space'],
-  ['rm notes.txt', 'a command off the list'],
-  ['/bin/ls', 'a command named by its path'],
-  ["find . -name '*.md'", 'find, which the rules leave out'],
-  ['find . -exec rm {} +', 'find with -exec'],
-  ["find . -ex'ec' rm {} +", 'find with a quoted -exec'],
-  ['find -exec rm {} +', 'find with -exec and no start path'],
-  [String.raw`find . -execdir rm {} \;`, 'find with -execdir'],
-  ['find . -delete', 'find with -delete'],
-  [String.raw`find . -ok rm {} \;`, 'find with -ok'],
-  [String.raw`find . -okdir rm {} \;`, 'find with -okdir'],
-  ['find . -fprint out.txt', 'find with -fprint'],
-  ['find . -fprint0 out.txt', 'find with -fprint0'],
-  ['find . -fprintf out.txt %p', 'find with -fprintf'],
-  ['find . -fls out.txt', 'find with -fls'],
-  ['file -zS archive.Z', 'file, which -z lets run a decompressor'],
-  ['file -p notes.txt', 'file, which -p lets rewrite the times'],
-  ['ls | grep draft', 'a pipe between 2 listed commands'],
-  ['ls && pwd', 'a chain of 2 listed commands'],
-])('it asks before the command %s, %s, under the starter rules', async (command) => {
-  const decide = readStarterDecisionPoint(() => ({
-    effects: ['computer_run'],
-    destinations: [],
-    amount: null,
-    content: ['command'],
-    results: {},
-  }));
-
-  const decided = await decide(
-    buildPolicyCall({ tool: 'computer.run', toolList: ['computer.run'], args: { command } }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask' });
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-shell' } });
 });
 
 function setupTest() {
@@ -199,7 +120,36 @@ function setupTest() {
     destinations: [{ value: 'site:shop.example' }],
   };
 
-  return { declaration, call };
+  const shop = { value: 'shop.example' };
+
+  const decideBrowser = readStarterDecisionPoint(
+    () => ({
+      effects: ['fetch'],
+      destinations: [],
+      requiresDestination: true,
+      amount: null,
+      content: [],
+      results: {},
+    }),
+    {
+      readInputs: () =>
+        Promise.resolve({
+          rules: readStarterRules(),
+          places: [
+            {
+              placeID: 'p-shop',
+              shortID: 'p-shop',
+              key: { kind: 'site', domain: 'shop.example', subdomains: false },
+              mark: 'known',
+              name: null,
+            },
+          ],
+          tools: new Map(),
+        }),
+    },
+  );
+
+  return { declaration, call, shop, decideBrowser };
 }
 
 test('it allows wallet.pay with no ask, under the starter rule for spending', async () => {
@@ -242,4 +192,167 @@ test('it matches nothing for an allow rule that holds a lift', async () => {
   const decided = await decide(buildPolicyCall(ctx.call));
 
   expect(decided.decision).toMatchObject({ outcome: 'ask', cause: 'no_rule' });
+});
+
+test.each(['computer.browser_fill', 'computer.browser_click'])(
+  'it allows %s that sends to a site the user knows, under the starter rule for browser acts',
+  async (tool) => {
+    const ctx = setupTest();
+
+    const decided = await ctx.decideBrowser(
+      buildPolicyCall({
+        tool,
+        toolList: [tool],
+        effects: ['send'],
+        args: { tab: 't1', element: 'E4' },
+        destinations: [ctx.shop],
+      }),
+    );
+
+    expect(decided.decision).toMatchObject({ outcome: 'allow' });
+  },
+);
+
+test.each(['computer.browser_fill', 'computer.browser_click'])(
+  'it asks before %s that sends to a site the user has not marked',
+  async (tool) => {
+    const ctx = setupTest();
+
+    const decided = await ctx.decideBrowser(
+      buildPolicyCall({
+        tool,
+        toolList: [tool],
+        effects: ['send'],
+        args: { tab: 't1', element: 'E4' },
+        destinations: [{ value: 'stranger.example' }],
+      }),
+    );
+
+    expect(decided.decision).toMatchObject({ outcome: 'ask' });
+  },
+);
+
+test('it allows a click on a plain link to any site, under the starter rule for reads', async () => {
+  const ctx = setupTest();
+
+  const decided = await ctx.decideBrowser(
+    buildPolicyCall({
+      tool: 'computer.browser_click',
+      toolList: ['computer.browser_click'],
+      args: { tab: 't1', element: 'E2' },
+      destinations: [{ value: 'stranger.example' }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
+});
+
+test.each([
+  ['task.define', ['schedule']],
+  ['task.undefine', ['schedule']],
+])('it allows %s, under the starter rule for scheduling', async (tool, effects) => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects,
+    destinations: [],
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(buildPolicyCall({ tool, toolList: [tool], args: {} }));
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-scheduling' } });
+});
+
+test('it asks before a task.define that widens a rule, because policy_widen has no starter allow', async () => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects: ['schedule'],
+    destinations: [],
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'task.define',
+      toolList: ['task.define'],
+      args: {},
+      effects: ['schedule', 'policy_widen'],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask' });
+});
+
+test.each([
+  ['account.sign_in', 'sign_in'],
+  ['account.sign_up', 'account_create'],
+])('it allows %s, under the starter rule for sign-in', async (tool, effect) => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects: [effect],
+    destinations: [],
+    requiresDestination: true,
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool,
+      toolList: [tool],
+      args: { account: 'a1b2' },
+      destinations: [{ value: 'library.example.org' }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-sign-in' } });
+});
+
+test.each([
+  { title: 'an account nixie did not create', createdBy: 'user', outcome: 'ask' },
+  { title: 'an account nixie created', createdBy: 'nixie', outcome: 'allow' },
+])('it decides account.rotate of $title as $outcome', async (row) => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects: ['sign_in'],
+    destinations: [],
+    requiresDestination: true,
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'account.rotate',
+      toolList: ['account.rotate'],
+      args: { account: 'a1b2', createdBy: row.createdBy },
+      destinations: [{ value: 'library.example.org' }],
+    }),
+  );
+
+  expect(decided.decision.outcome).toBe(row.outcome);
+});
+
+test('it decides a call by the effects its prepare step set, in place of the declared ones', async () => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects: ['fetch', 'send'],
+    destinations: [],
+    requiresDestination: true,
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'computer.link_probe',
+      toolList: ['computer.link_probe'],
+      effects: ['fetch'],
+      destinations: [{ value: 'stranger.example' }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
 });

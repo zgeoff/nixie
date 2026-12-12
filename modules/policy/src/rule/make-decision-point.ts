@@ -5,6 +5,7 @@ import type {
   ConditionError,
   DecisionDetail,
   DecisionPoint,
+  Effect,
   EffectDeclaration,
   NamingRule,
   PolicyCall,
@@ -48,7 +49,10 @@ export function makeDecisionPoint(options: DecisionPointOptions): DecisionPoint 
     const declaration =
       declared === null || call.effects === undefined
         ? declared
-        : { ...declared, effects: [...new Set([...declared.effects, ...call.effects])] };
+        : {
+            ...declared,
+            effects: collectCallEffects(declared, options.findDeclaration(call.tool), call.effects),
+          };
 
     if (declaration === null || declaration.effects.length === 0) {
       return buildStageDenial(
@@ -79,6 +83,18 @@ export function makeDecisionPoint(options: DecisionPointOptions): DecisionPoint 
 
 function makeProgress(): StageProgress {
   return { stage: 1 };
+}
+
+// A call's own effects stand in place of the ones the tool's code declares. An effect that only a
+// snapshot declares for the tool stays, because it is the user's.
+function collectCallEffects(
+  declared: EffectDeclaration,
+  inCode: EffectDeclaration | null,
+  own: readonly Effect[],
+): readonly Effect[] {
+  const added = declared.effects.filter((effect) => !(inCode?.effects ?? []).includes(effect));
+
+  return [...new Set([...own, ...added])];
 }
 
 function buildStageDenial(call: PolicyCall, stage: PolicyStage, sentence: string): PolicyDecision {

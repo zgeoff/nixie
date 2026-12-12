@@ -209,7 +209,7 @@ async function prepareAct(
   return {
     destinations: [...reach.destinations],
 
-    // a plain link only loads a page; any other control acts on the tab's page
+    // a plain link only loads a page; any other control acts on the tab's page, and only sends
     ...(reach.isPlainLink ? {} : { effects: ['send' as const] }),
     expectURL: url,
   };

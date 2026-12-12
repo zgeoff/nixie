@@ -29,7 +29,7 @@ import type { PaidGate } from './paid/types';
 import { buildConditionNotice } from './policy-call/build-condition-notice';
 import { buildConnectionScope } from './policy-call/build-connection-scope';
 import { buildToolPolicyCall } from './policy-call/build-tool-policy-call';
-import { joinEffects, pickCallDeclaration } from './policy-call/pick-call-declaration';
+import { pickCallDeclaration } from './policy-call/pick-call-declaration';
 import { pickVariant } from './policy-call/pick-variant';
 import { readAskedRepeat } from './policy-call/read-asked-repeat';
 import { resolveCallDeadline } from './policy-call/resolve-call-deadline';
@@ -518,10 +518,7 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
       expectWindow: allowed.prepared?.expectWindow,
     }),
     deadlineAt: allowed.deadlineAt,
-    effects: joinEffects(
-      allowed.registered.definition.declaration.effects,
-      allowed.prepared?.effects ?? [],
-    ),
+    effects: pickCallDeclaration(allowed.registered, allowed.prepared?.effects)?.effects ?? [],
     destinations: allowed.destinations,
     content: allowed.registered.definition.declaration.content,
     ...(allowed.prepared?.expectURL === undefined ? {} : { expectURL: allowed.prepared.expectURL }),

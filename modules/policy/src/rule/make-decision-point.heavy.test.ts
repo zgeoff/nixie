@@ -185,14 +185,14 @@ test('it asks at stage 4 for a call that a tool marks always asked, whatever the
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
 });
 
-test('it reports the effects it judged, with the ones the call added, on an ask', async () => {
+test('it reports the effects it judged, which the call set in place of the declared ones, on an ask', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
   });
 
   const decided = await ctx.decide(buildPolicyCall({ effects: ['policy_widen'] }));
 
-  expect(decided.effects).toStrictEqual(['write', 'policy_widen']);
+  expect(decided.effects).toStrictEqual(['policy_widen']);
 });
 
 test('it allows a purchase with no ask when an allow rule matches it', async () => {

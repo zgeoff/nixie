@@ -26,7 +26,7 @@ export interface ToolPolicyFacts {
   // set by the tool, in place of the step's sources
   readonly sources?: readonly RuleSource[];
 
-  // the effects the tool's prepare step added to the declared ones
+  // the effects the tool's prepare step set in place of the declared ones
   readonly effects?: readonly Effect[];
 
   // what the run's tool list allows the call's connection

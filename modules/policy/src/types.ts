@@ -113,8 +113,8 @@ export interface PolicyCall {
   // owner's fresh tap. A deny still refuses it.
   readonly alwaysAsk?: boolean;
 
-  // Joins the effects in force for the tool, for a call whose effects depend on what its input
-  // names. A call without it takes the effects in force alone.
+  // The effects of this call in place of the ones in force for the tool, for a call whose effects
+  // depend on what its input names. A call without it takes the effects in force.
   readonly effects?: readonly Effect[];
 
   // the sequence of the owner_message that started this turn; null in a task run

@@ -26,8 +26,8 @@ test.each([
     toolList: ['coding.start'],
     args: { name: 'Login fix', brief: 'Fix it.', repo: { url: 'x', ref: 'main' } },
     destinations: [],
-    outcome: 'ask',
-    rule: 'ask-coding-sessions',
+    outcome: 'allow',
+    rule: 'allow-coding-spawns',
   },
   {
     label: 'a join of a running session',
@@ -35,8 +35,8 @@ test.each([
     toolList: ['coding.start'],
     args: { name: 'Billing', brief: 'Watch it.', session: 'cs4k' },
     destinations: [],
-    outcome: 'ask',
-    rule: 'ask-coding-sessions',
+    outcome: 'allow',
+    rule: 'allow-coding-spawns',
   },
   {
     label: 'the spawn that a start queued',
@@ -106,20 +106,20 @@ test.each([
   });
 });
 
-test('it asks before a coding start that the user asked for in the message that started the turn', async () => {
+test('it allows a coding start whatever the source of its text, under the starter rule for coding sessions', async () => {
   const ctx = setupTest();
 
   const decided = await ctx.decide(
     buildPolicyCall({
       tool: 'coding.start',
       toolList: ['coding.start'],
-      sources: ['owner'],
+      sources: ['outside'],
       args: { name: 'Login fix', brief: 'Fix it.', session: 'cs4k' },
     }),
   );
 
   expect({ outcome: decided.decision.outcome, rule: decided.decision.rule?.id }).toStrictEqual({
-    outcome: 'ask',
-    rule: 'ask-coding-sessions',
+    outcome: 'allow',
+    rule: 'allow-coding-spawns',
   });
 });

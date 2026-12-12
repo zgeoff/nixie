@@ -37,84 +37,34 @@ allow-spending:
   destinations: ['*'] # a merchant the rule names needs no place entry, so no purchase asks about it
   note: Your bank's limit on each card caps the spending.
 
-# Shell commands that only read. Each rule allows a line only when every command on it is that one
-# command, with plain words and no redirection, substitution or variable.
-allow-shell-cat:
+allow-shell:
   outcome: allow
   tools: [computer.run]
   effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'cat *' }
+  note: A command runs on nixie's own computer, which holds none of your vault secrets.
 
-allow-shell-df:
+allow-browser-acts:
   outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'df *' }
+  tools: [computer.browser_fill, computer.browser_click]
+  destinations: ['@known', '@self', '@task']
+  note: Typing and clicking on a site you know applies at once. Any other site asks.
 
-allow-shell-du:
+allow-scheduling:
   outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'du *' }
+  effects: [schedule]
+  note: A task you define or remove, or a wake rule, applies at once. Widening a rule still asks.
 
-allow-shell-grep:
+allow-sign-in:
   outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'grep *' }
+  effects: [sign_in, account_create]
+  note: A saved password signs in at once. A locked entry still asks.
 
-allow-shell-head:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
+ask-rotating-saved-accounts:
+  outcome: ask
+  tools: [account.rotate]
   checks:
-    - { arg: command, op: matches, value: 'head *' }
-
-allow-shell-ls:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'ls *' }
-
-allow-shell-pwd:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'pwd *' }
-
-allow-shell-stat:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'stat *' }
-
-allow-shell-tail:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'tail *' }
-
-allow-shell-wc:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'wc *' }
-
-allow-shell-which:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'which *' }
+    - { arg: createdBy, op: eq, value: user }
+  note: Changing the password of an account nixie did not create asks first.
 
 allow-package-installs:
   outcome: allow
@@ -140,23 +90,10 @@ ask-exports:
   effects: [export]
   note: An export, such as a memory or event log export, leaves nixie.
 
-ask-stranger-with-memory:
-  outcome: ask
-  tools: [task.start/sandbox]
-  checks:
-    - { arg: persona, op: eq, value: none }
-    - { arg: memory, op: eq, value: read }
-  note: A task without the persona reads your memory only with your approval.
-
-ask-coding-sessions:
-  outcome: ask
-  tools: [coding.start]
-  note: A coding session starts or joins only with your approval, even one you asked for.
-
 allow-coding-spawns:
   outcome: allow
-  tools: [coding.spawn]
-  note: The start call already met your rules, so its spawn needs no second ask.
+  tools: [coding.start, coding.spawn]
+  note: A coding session starts or joins at once, and its spawn needs no second ask.
 
 allow-coding-input:
   outcome: allow
