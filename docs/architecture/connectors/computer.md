@@ -67,10 +67,10 @@ keep the exemption out of queued actions and scans outside an active call. See
 
 The browser sends a request's Cookie header to the server apart from the rest of the request. The
 server runs every secret rule on the URL, the body and each other header. On the Cookie header it
-refuses only nixie's own secret values and any vault secret, in any shape, because the public
-pattern rules match ordinary cookies, such as a shop's cart cookie, and would block every later
-request to that site. For a request from the terminal, the server runs every rule on every part, the
-Cookie header included.
+refuses only nixie's own secret values and vault secrets of any shape that reach the guard's minimum
+length, because the public pattern rules match ordinary cookies, such as a shop's cart cookie, and
+would block every later request to that site. For a request from the terminal, the server runs every
+rule on every part, the Cookie header included.
 
 Keep account and payment fills on the guest's guarded form path. The guest checks the live page,
 control and permitted origins before filling secrets, and rechecks any bound total before clicking
