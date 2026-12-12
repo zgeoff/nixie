@@ -306,7 +306,7 @@ test('it holds a skill write that an ask rule names as an action proposal, and a
   await waitForCondition(async () => {
     const written = await runHostCommand(ctx.configPath, ['skill-written']);
 
-    return JSON.parse(written.stdout).length === 1;
+    return z.array(z.unknown()).parse(JSON.parse(written.stdout)).length === 1;
   });
 
   ctx.signalStop();
@@ -314,7 +314,7 @@ test('it holds a skill write that an ask rule names as an action proposal, and a
   const run = await ctx.waitForExit();
 
   expect({
-    before: JSON.parse(before.stdout),
+    before: z.array(z.unknown()).parse(JSON.parse(before.stdout)),
     proposed: run.records.filter((record) => record.kind === 'policy.action_proposed'),
     applied: run.records.filter((record) => record.kind === 'skills.write_applied'),
   }).toMatchObject({
