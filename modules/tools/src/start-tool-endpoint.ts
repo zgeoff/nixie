@@ -8,9 +8,14 @@ import { settleOpenCall } from './call-record/settle-open-call';
 import type { ToolCallOptions } from './call-record/tool-call-options';
 import { createRunServer } from './create-run-server';
 import { runToolCall } from './run-tool-call';
+import { collectSearchableTools } from './search/collect-searchable-tools';
+import { toolSearchName } from './search/constants';
+import { pickUnloadedRefusal } from './search/pick-unloaded-refusal';
 import { readLiveTools } from './tool-list/read-live-tools';
-import { readToolDeclarations } from './tool-list/read-tool-declarations';
+import { readStepToolDeclarations } from './tool-list/read-step-tool-declarations';
 import { collectHeldToolNames } from './tool-name/collect-held-tool-names';
+import { findHeldToolName } from './tool-name/find-held-tool-name';
+import { toSDKToolName } from './tool-name/to-sdk-tool-name';
 import type { GuestToolRun, RunEndpoint, StepCallHooks, ToolEndpoint, ToolRun } from './types';
 
 export interface ToolEndpointOptions extends Omit<ToolCallOptions, 'queuedWaitMs'> {
@@ -134,23 +139,35 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       return runApprovedCall(request, { ...run, tools: [...names.held] }, spec.options);
     },
-    readTools: (stepToken) => {
+    readTools: (stepToken, toolSearch) => {
       const run = readStepRun(stepRuns, stepToken, state.isRevoked);
 
-      return readToolDeclarations(run, spec.options);
+      return readStepToolDeclarations(run, spec.options, toolSearch);
     },
     runCall: async (stepToken, request, step) => {
       const run = readStepRun(stepRuns, stepToken, state.isRevoked);
 
       const live = await readLiveTools(run, spec.options);
 
+      const search = step.toolSearch;
+      const names = search === undefined ? live.names : [...live.names, toolSearchName];
+
+      // the model calls a tool by the name it reads, and the records name it by nixie's own
+      const tool = findHeldToolName(request.tool, names) ?? request.tool;
+      const refusal = pickUnloadedRefusal(toSDKToolName(tool), search);
+
       return runToolCall(
-        { ...request, toolUseID: null },
+        { ...request, tool, toolUseID: null, ...(refusal === null ? {} : { refusal }) },
         {
           ...run,
-          tools: live.names,
+          tools: names,
           turnStepKeys: step.turnStepKeys,
           requireUncut: step.requireUncut,
+          ...(search === undefined
+            ? {}
+            : {
+                searchableTools: collectSearchableTools(search.deferred, live.names, spec.options),
+              }),
         },
         buildStepCallOptions(spec.options, step),
       );

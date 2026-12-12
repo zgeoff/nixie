@@ -6,7 +6,7 @@ import type { ProposalConfig } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { ToolGroupContext } from '../deferral/types';
 import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
-import type { WrittenResult } from './types';
+import type { KeyedResult } from './types';
 
 export interface WrittenAsk {
   readonly thread: string;
@@ -45,7 +45,7 @@ export interface ToolCallOptions {
   readonly writeBesideResult?: (
     tx: WriteTransaction,
     callKey: string,
-    written: WrittenResult,
+    written: KeyedResult,
   ) => Promise<void>;
 
   // what a paid tool charges; a deployment with a paid tool sets it

@@ -13,6 +13,7 @@
     "./registry": "./src/entries/registry/index.ts",
     "./related": "./src/entries/related/index.ts",
     "./run": "./src/entries/run/index.ts",
+    "./search": "./src/entries/search/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {

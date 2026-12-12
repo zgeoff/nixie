@@ -14,7 +14,7 @@ export type {
   WrittenAsk,
 } from '../../call-record/tool-call-options';
 
-export type { WrittenResult } from '../../call-record/types';
+export type { KeyedResult, WrittenResult } from '../../call-record/types';
 export { settleOpenCall } from '../../call-record/settle-open-call';
 export { renderChangedSentence } from '../../call-record/render-changed-sentence';
 export { defaultDetailChars } from '../../failure/constants';

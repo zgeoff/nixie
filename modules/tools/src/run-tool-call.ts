@@ -68,6 +68,9 @@ export interface ToolCallRequest {
   // `${sequence of the model message}:${the call's place in it}`, which finds the call after a
   // crash; a call with one checks its step's lease in each write and runs writeBesideResult
   readonly callKey?: string;
+
+  // the error the caller decided the call gets before it runs, which the call's records hold
+  readonly refusal?: string;
 }
 
 export async function runToolCall(
@@ -75,7 +78,7 @@ export async function runToolCall(
   run: ToolRun,
   options: ToolCallOptions,
 ): Promise<CallToolResult> {
-  const { parent, callKey, ...fields } = request;
+  const { parent, callKey, refusal: earlyRefusal, ...fields } = request;
   const requested: ToolCall = { ...fields, callID: crypto.randomUUID() };
   const definitions = options.definitions();
   const found = options.registry.findTool(requested.tool);
@@ -91,6 +94,10 @@ export async function runToolCall(
 
   const requestRecorder = makeCallRecorder(requested, run, options, recordedFields);
   const loaded = { pinHash, definitionsHash: found?.definition.definitionsHash };
+
+  if (earlyRefusal !== undefined) {
+    return writeRefusedCall(requestRecorder, earlyRefusal);
+  }
 
   if (
     found !== null &&
