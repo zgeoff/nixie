@@ -135,10 +135,16 @@ test.each([
   expect([isPublished, isRuntime]).toStrictEqual([row.isAccepted, row.isAccepted]);
 });
 
-test('it refuses a loop profile, whose harness a release build gives no role', () => {
+test('it accepts a loop profile, which a release build gives the conversation role', () => {
+  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
+
+  onTestFinished(() => {
+    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
+  });
+
   const ctx = setupTest();
 
-  const result = ctx.validate({
+  const config = {
     models: {
       profiles: {
         main: {
@@ -151,14 +157,26 @@ test('it refuses a loop profile, whose harness a release build gives no role', (
           context_window: 200_000,
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
+        voice: {
+          harness: 'agent-sdk',
+          base_url: 'https://models.example.com',
+          credential: 'deployment:models',
+          auth_header: 'x-api-key',
+          model: 'claude-haiku-5-5',
+          effort: 'medium',
+          prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+        },
       },
-      roles: { conversation: 'main' },
+      roles: { conversation: 'main', call: 'voice' },
     },
     imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
     definitions: { source: { kind: 'path', path: '/definitions' } },
-  });
+  };
 
-  expect(result.errors).toPartiallyContain({ instanceLocation: '#/models/profiles/main' });
+  const isPublished = ctx.validate(config).valid;
+  const isRuntime = deploymentConfigSchema.safeParse(config).success;
+
+  expect([isPublished, isRuntime]).toStrictEqual([true, true]);
 });
 
 test('it refuses an unknown key in a section', () => {
