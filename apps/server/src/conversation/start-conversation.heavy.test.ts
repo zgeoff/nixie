@@ -74,7 +74,11 @@ function setupTest() {
 
           runners.last = await startConversation({
             context,
-            models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1', ...config }),
+            models: buildTestModelsConfig({
+              modelURL: 'http://127.0.0.1:1',
+              harness: 'agent-sdk',
+              ...config,
+            }),
             memorySettings: { ownerName: 'the owner', ...config.memorySettings },
             messaging: {
               directory: [],

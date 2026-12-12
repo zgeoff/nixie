@@ -4,7 +4,7 @@ import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isLoopHarness: true });
+  const nixie = await startE2ENixie({ isLoopGuestScripted: true });
 
   return { nixie };
 }

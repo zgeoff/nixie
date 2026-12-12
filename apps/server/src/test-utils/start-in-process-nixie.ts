@@ -196,7 +196,10 @@ async function startFirstRun(
 
   stack.defer(() => model.stop());
 
+  // the stub guest answers the turn frames of the conversation guest, which only the Agent SDK
+  // harness sends
   const files = await writeBootFiles(directory, model.url, {
+    harness: 'agent-sdk',
     config: options.extraConfig ?? [],
     secrets: options.extraSecrets ?? [],
     definitions: options.extraDefinitions ?? [],

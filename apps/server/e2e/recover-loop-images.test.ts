@@ -8,7 +8,7 @@ import { modelInputSchema } from '@heynixie/wire/loop';
 import { z } from 'zod';
 
 async function setupTest() {
-  const options = { isLoopHarness: true, loopImages: { count: 2, bytes: 1_000_000 } };
+  const options = { isLoopGuestScripted: true, loopImages: { count: 2, bytes: 1_000_000 } };
 
   // the same turns with no kill, whose input the recovered one must equal
   const nixie = await startE2ENixie(options);

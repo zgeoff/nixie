@@ -95,7 +95,10 @@ test('it refuses a manifest that lacks the image a part needs, before any image 
 
   await writeFile(
     files.manifestPath,
-    JSON.stringify({ conversation: `ghcr.io/example/nixie-conversation@sha256:${'a'.repeat(64)}` }),
+    JSON.stringify({
+      conversation: `ghcr.io/example/nixie-conversation@sha256:${'a'.repeat(64)}`,
+      loop: `ghcr.io/example/nixie-loop@sha256:${'9'.repeat(64)}`,
+    }),
   );
 
   expect(
@@ -106,7 +109,7 @@ test('it refuses a manifest that lacks the image a part needs, before any image 
       log: mock<Logger>(),
     }),
   ).rejects.toThrow(
-    'nixie refuses to start: the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds conversation',
+    'nixie refuses to start: the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds conversation, loop',
   );
 });
 
@@ -125,6 +128,7 @@ test('it starts with a manifest that holds no render image, and holds none for i
       fetch: `ghcr.io/example/nixie-fetch@sha256:${'f'.repeat(64)}`,
       computer: `ghcr.io/example/nixie-computer@sha256:${'a'.repeat(64)}`,
       code: `ghcr.io/example/nixie-code@sha256:${'d'.repeat(64)}`,
+      loop: `ghcr.io/example/nixie-loop@sha256:${'9'.repeat(64)}`,
     }),
   );
 
@@ -135,7 +139,13 @@ test('it starts with a manifest that holds no render image, and holds none for i
     log: mock<Logger>(),
   });
 
-  expect(Object.keys(inputs.images)).toStrictEqual(['conversation', 'fetch', 'computer', 'code']);
+  expect(Object.keys(inputs.images)).toStrictEqual([
+    'loop',
+    'conversation',
+    'fetch',
+    'computer',
+    'code',
+  ]);
 });
 
 test('it gives the images that the profiles and the parts need', async () => {
@@ -154,6 +164,7 @@ test('it gives the images that the profiles and the parts need', async () => {
   });
 
   expect(Object.keys(inputs.images)).toStrictEqual([
+    'loop',
     'conversation',
     'fetch',
     'computer',

@@ -3,7 +3,7 @@ import { startE2ENixie } from '@heynixie/server/test-utils';
 import { z } from 'zod';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isLoopHarness: true, isLoopToolSearch: true });
+  const nixie = await startE2ENixie({ isLoopGuestScripted: true, isLoopToolSearch: true });
 
   const toolSchema = z.object({ name: z.string(), isDeferred: z.literal(true).optional() });
   const loadsSchema = z.array(z.string()).optional();

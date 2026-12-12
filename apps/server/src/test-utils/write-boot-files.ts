@@ -88,10 +88,14 @@ export interface BootFileExtras {
   // the context window of the conversation's profile, which sets where a compaction starts
   readonly conversationContextTokens?: number;
 
-  // puts the conversation's profile on the loop harness, whose requests the crash harness's
-  // scripted guest answers, or the loop guest in each step's sandbox, which needs a model that the
-  // provider package lists
-  readonly loopGuest?: 'scripted' | 'sandbox';
+  // puts every profile on the Agent SDK harness, for a suite whose stand-in guest answers the turn
+  // frames of the conversation guest; left out, the conversation, task and checker roles run on
+  // the loop harness
+  readonly harness?: 'agent-sdk';
+
+  // the crash harness's scripted guest answers each loop step's requests; left out, the loop guest
+  // runs in each step's sandbox and sends its requests to the model URL
+  readonly isLoopGuestScripted?: boolean;
 
   // the loop profile's image limit, which keeps the profile's default when left out
   readonly loopImages?: { readonly count: number; readonly bytes: number };
@@ -100,9 +104,9 @@ export interface BootFileExtras {
   // a scripted call of a deferred tool runs with no search first
   readonly isLoopToolSearch?: boolean;
 
-  // leaves these roles unset beside a loop conversation, so each runs on the loop profile; left
-  // out, each runs on the agent-sdk profile
-  readonly loopRoles?: readonly ('checker' | 'call')[];
+  // the roles that run on an agent-sdk profile beside a loop conversation; left out, only the call
+  // role does, because the loop harness serves no call role
+  readonly agentSDKRoles?: readonly ('checker' | 'call')[];
 
   readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
@@ -277,17 +281,6 @@ function buildConfigLines(
   modelURL: string,
   extras: BootFileExtras,
 ): readonly string[] {
-  const roleModels = Object.entries(extras.roleModelURLs ?? {});
-  const selectableModels = Object.entries(extras.selectableModelURLs ?? {});
-
-  // A gateway prices each reply, so a profile behind one sets no prices.
-  const priceLines =
-    extras.isGatewayPriced === true
-      ? []
-      : [
-          '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
-        ];
-
   return [
     'server:',
     `  data_dir: ${join(directory, 'data')}`,
@@ -295,42 +288,7 @@ function buildConfigLines(
     '  port: 0',
     `  secrets_file: ${join(directory, 'secrets.yaml')}`,
     ...(extras.logLevel === undefined ? [] : [`  log_level: ${extras.logLevel}`]),
-    'models:',
-    '  profiles:',
-    ...(extras.loopGuest === undefined
-      ? buildAgentSDKProfileLines(modelURL, extras, priceLines)
-      : buildLoopProfileLines(modelURL, extras, priceLines)),
-    ...roleModels.flatMap(([role, url]) => [
-      `    scripted-${role}:`,
-      '      harness: agent-sdk',
-      `      base_url: ${url}`,
-      '      credential: deployment:scripted',
-      '      auth_header: x-api-key',
-      '      model: claude-test-1',
-      '      effort: low',
-      ...priceLines,
-    ]),
-    ...selectableModels.flatMap(([name, url]) => [
-      `    selectable-${name}:`,
-      '      harness: agent-sdk',
-      `      base_url: ${url}`,
-      '      credential: deployment:scripted',
-      '      auth_header: bearer',
-      `      model: claude-${name}-test-model`,
-      '      effort: low',
-      ...priceLines,
-    ]),
-    '  roles:',
-    '    conversation: scripted',
-    ...roleModels.map(([role]) => `    ${role}: scripted-${role}`),
-    ...(extras.loopGuest === undefined
-      ? []
-      : buildDirectRoleLines(roleModels, extras.loopRoles ?? [])),
-    ...(selectableModels.length === 0 ? [] : ['  selectable:']),
-    ...selectableModels.map(
-      ([name]) =>
-        `    ${name}: { profile: selectable-${name}, description: "The ${name} test model" }`,
-    ),
+    ...buildModelsLines(modelURL, extras),
     'imp:',
     `  url: ${extras.impd?.url ?? 'http://127.0.0.1:7070'}`,
     ...(extras.isComputerOff === true ? [] : ['computer: {}']),
@@ -343,75 +301,146 @@ function buildConfigLines(
   ];
 }
 
+interface TestProfile {
+  readonly id: string;
+  readonly url: string;
+  readonly credential: string;
+
+  // the conversation's profile takes the context window and the image limit a test names
+  readonly isConversation: boolean;
+
+  // a selectable model's name, which an agent-sdk profile puts in its model ID
+  readonly selectableName?: string;
+}
+
+// The conversation's profile, a profile for each role and selectable model a test names on the same
+// harness, and on the loop harness an agent-sdk profile for each role that runs on the Agent SDK.
+function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly string[] {
+  const roleModels = Object.entries(extras.roleModelURLs ?? {});
+  const selectableModels = Object.entries(extras.selectableModelURLs ?? {});
+  const isAgentSDK = extras.harness === 'agent-sdk';
+
+  // A gateway prices each reply, so a profile behind one sets no prices.
+  const priceLines =
+    extras.isGatewayPriced === true
+      ? []
+      : [
+          '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
+        ];
+
+  const buildProfileLines = (profile: TestProfile): readonly string[] => {
+    const contextTokens = profile.isConversation ? extras.conversationContextTokens : undefined;
+
+    return isAgentSDK
+      ? buildAgentSDKProfileLines(profile, priceLines, contextTokens)
+      : buildLoopProfileLines(profile, extras, priceLines);
+  };
+
+  const directRoles = isAgentSDK
+    ? []
+    : (extras.agentSDKRoles ?? ['call']).filter(
+        (role) => !roleModels.some(([named]) => named === role),
+      );
+
+  return [
+    'models:',
+    '  profiles:',
+    ...buildProfileLines({
+      id: 'scripted',
+      url: modelURL,
+      credential: pickConversationCredential(extras),
+      isConversation: true,
+    }),
+    ...roleModels.flatMap(([role, url]) =>
+      buildProfileLines({
+        id: `scripted-${role}`,
+        url,
+        credential: 'deployment:scripted',
+        isConversation: false,
+      }),
+    ),
+    ...selectableModels.flatMap(([name, url]) =>
+      buildProfileLines({
+        id: `selectable-${name}`,
+        url,
+        credential: 'deployment:scripted',
+        isConversation: false,
+        selectableName: name,
+      }),
+    ),
+    ...(directRoles.length === 0
+      ? []
+      : buildAgentSDKProfileLines(
+          {
+            id: 'scripted-direct',
+            url: modelURL,
+            credential: 'deployment:scripted',
+            isConversation: false,
+          },
+          priceLines,
+        )),
+    '  roles:',
+    '    conversation: scripted',
+    ...roleModels.map(([role]) => `    ${role}: scripted-${role}`),
+    ...directRoles.map((role) => `    ${role}: scripted-direct`),
+    ...(selectableModels.length === 0 ? [] : ['  selectable:']),
+    ...selectableModels.map(
+      ([name]) =>
+        `    ${name}: { profile: selectable-${name}, description: "The ${name} test model" }`,
+    ),
+  ];
+}
+
 function buildAgentSDKProfileLines(
-  modelURL: string,
+  profile: TestProfile,
+  priceLines: readonly string[],
+  contextTokens?: number,
+): readonly string[] {
+  return [
+    `    ${profile.id}:`,
+    '      harness: agent-sdk',
+    `      base_url: ${profile.url}`,
+    `      credential: ${profile.credential}`,
+    `      auth_header: ${profile.selectableName === undefined ? 'x-api-key' : 'bearer'}`,
+    `      model: ${profile.selectableName === undefined ? 'claude-test-1' : `claude-${profile.selectableName}-test-model`}`,
+    '      effort: low',
+    ...(contextTokens === undefined ? [] : [`      context_tokens: ${String(contextTokens)}`]),
+    ...priceLines,
+  ];
+}
+
+// a window so wide that no test's transcript reaches a compaction
+const loopWindowTokens = 10_000_000;
+
+// The real loop guest asks the provider package for the profile's model, which lists only real
+// model IDs, and the scripted guest reads none.
+function buildLoopProfileLines(
+  profile: TestProfile,
   extras: BootFileExtras,
   priceLines: readonly string[],
 ): readonly string[] {
+  const conversation: Pick<BootFileExtras, 'conversationContextTokens' | 'loopImages'> =
+    profile.isConversation ? extras : {};
+
   return [
-    '    scripted:',
-    '      harness: agent-sdk',
-    `      base_url: ${modelURL}`,
-    `      credential: ${pickConversationCredential(extras)}`,
-    '      auth_header: x-api-key',
-    '      model: claude-test-1',
+    `    ${profile.id}:`,
+    '      harness: loop',
+    '      api: anthropic-messages',
+    `      base_url: ${profile.url}`,
+    `      credential: ${profile.credential}`,
+    `      model: ${extras.isLoopGuestScripted === true ? 'claude-test-1' : 'claude-sonnet-5-5'}`,
     '      effort: low',
-    ...(extras.conversationContextTokens === undefined
+    `      context_window: ${String(conversation.conversationContextTokens ?? loopWindowTokens)}`,
+    ...(conversation.loopImages === undefined
       ? []
-      : [`      context_tokens: ${String(extras.conversationContextTokens)}`]),
+      : [
+          `      images: { count: ${String(conversation.loopImages.count)}, bytes: ${String(conversation.loopImages.bytes)} }`,
+        ]),
+    ...(extras.isLoopToolSearch === true ? [] : ['      tool_search: false']),
     ...priceLines,
   ];
 }
 
 function pickConversationCredential(extras: BootFileExtras): string {
   return extras.modelCredential === 'stored' ? 'stored:work-key' : 'deployment:scripted';
-}
-
-// a window so wide that no test's transcript reaches a compaction
-const loopWindowTokens = 10_000_000;
-
-// The loop conversation's profile, and an agent-sdk profile for the call role, which the loop
-// harness never serves, and for the checker, so no check takes a reply the conversation's guest
-// queued.
-function buildLoopProfileLines(
-  modelURL: string,
-  extras: BootFileExtras,
-  priceLines: readonly string[],
-): readonly string[] {
-  return [
-    '    scripted:',
-    '      harness: loop',
-    '      api: anthropic-messages',
-    `      base_url: ${modelURL}`,
-    `      credential: ${pickConversationCredential(extras)}`,
-    `      model: ${extras.loopGuest === 'sandbox' ? 'claude-sonnet-5-5' : 'claude-test-1'}`,
-    '      effort: low',
-    `      context_window: ${String(extras.conversationContextTokens ?? loopWindowTokens)}`,
-    ...(extras.loopImages === undefined
-      ? []
-      : [
-          `      images: { count: ${String(extras.loopImages.count)}, bytes: ${String(extras.loopImages.bytes)} }`,
-        ]),
-    ...(extras.isLoopToolSearch === true ? [] : ['      tool_search: false']),
-    ...priceLines,
-    '    scripted-direct:',
-    '      harness: agent-sdk',
-    `      base_url: ${modelURL}`,
-    '      credential: deployment:scripted',
-    '      auth_header: x-api-key',
-    '      model: claude-test-1',
-    '      effort: low',
-    ...priceLines,
-  ];
-}
-
-function buildDirectRoleLines(
-  roleModels: readonly [string, string][],
-  loopRoles: readonly string[],
-): readonly string[] {
-  const named = new Set([...roleModels.map(([role]) => role), ...loopRoles]);
-
-  return ['call', 'checker']
-    .filter((role) => !named.has(role))
-    .map((role) => `    ${role}: scripted-direct`);
 }

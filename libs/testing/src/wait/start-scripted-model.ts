@@ -2,6 +2,7 @@ import type { ModelAPIEndpointName } from '@heynixie/wire/gateway';
 import { findModelAPIEndpoint, modelAPIs } from '@heynixie/wire/gateway';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { pickSearchCall } from './pick-search-call';
 
 export interface ScriptedUsage {
   readonly input_tokens: number;
@@ -111,7 +112,14 @@ export interface ScriptedModel {
   readonly stop: () => Promise<void>;
 }
 
-export function startScriptedModel(): ScriptedModel {
+export interface ScriptedModelOptions {
+  // answers a request that offers a reply's tool deferred, and has not loaded it, with a search
+  // that loads the tool, and keeps the reply for the next request, as a model on a harness with
+  // tool search does
+  readonly isSearchFirst?: boolean;
+}
+
+export function startScriptedModel(options: ScriptedModelOptions = {}): ScriptedModel {
   const requests: ScriptedModelRequest[] = [];
   const script: ScriptedReply[] = [];
 
@@ -120,7 +128,7 @@ export function startScriptedModel(): ScriptedModel {
 
     requests.push(recorded);
 
-    const response = renderResponse(request.method, recorded, script);
+    const response = renderResponse(request.method, recorded, script, options);
 
     await response.gate;
 
@@ -164,12 +172,15 @@ function renderResponse(
   method: string,
   request: ScriptedModelRequest,
   script: ScriptedReply[],
+  options: ScriptedModelOptions,
 ): RenderedResponse {
   const endpoint = findScriptedEndpoint(method, request.path);
 
   return match(endpoint)
     .with('count_tokens', () => ({ response: Response.json({ input_tokens: 10 }) }))
-    .with('messages', 'responses', (name) => renderScriptedReply(name, request.body, script))
+    .with('messages', 'responses', (name) =>
+      renderScriptedReply(name, request.body, script, options),
+    )
     .with('models', null, () => ({ response: renderNotFound() }))
     .exhaustive();
 }
@@ -185,6 +196,7 @@ function renderScriptedReply(
   endpoint: 'messages' | 'responses',
   body: ScriptedModelBody | null,
   script: ScriptedReply[],
+  options: ScriptedModelOptions,
 ): RenderedResponse {
   if (body === null) {
     return { response: renderNotFound() };
@@ -193,11 +205,19 @@ function renderScriptedReply(
   // A reply with a `when` answers only a request whose body it accepts, so two callers that ask
   // at the same time each get their own reply.
   const index = script.findIndex((entry) => entry.when === undefined || entry.when(body));
-  const scripted = index === -1 ? undefined : script.splice(index, 1)[0];
+  const queued = index === -1 ? undefined : script[index];
 
-  if (scripted === undefined) {
+  if (queued === undefined) {
     return { response: renderRefusal('the scripted model has no reply left') };
   }
+
+  const searchCall =
+    options.isSearchFirst === true && 'toolUse' in queued && queued.toolUse !== undefined
+      ? pickSearchCall(queued.toolUse.name, body)
+      : null;
+
+  const scripted: ScriptedReply =
+    searchCall === null ? (script.splice(index, 1)[0] ?? queued) : { toolUse: searchCall };
 
   const reply = resolveToolInput(scripted, body);
   const model = body.model ?? 'stub';

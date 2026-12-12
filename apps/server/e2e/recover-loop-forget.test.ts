@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 async function setupTest() {
   const nixie = await startE2ENixie({
-    isLoopHarness: true,
+    isLoopGuestScripted: true,
     extraConfig: [
       'phone:',
       '  number: deployment:phone_number',

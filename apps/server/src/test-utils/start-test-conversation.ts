@@ -35,6 +35,8 @@ export async function startTestConversation(
 
   await createConversationTask(options.context);
 
+  // the server's stub guest answers the turn frames of the conversation guest, which only the
+  // Agent SDK harness sends
   const runner = await startConversation({
     context: options.context,
     models: modelsConfigSchema.parse({
