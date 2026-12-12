@@ -28,7 +28,7 @@ async function setupTest() {
   const root = join(server.dataDir, 'definitions');
 
   await mkdir(join(root, 'rules'), { recursive: true });
-  await writeFile(join(root, 'nixie.yaml'), 'format: 3\n');
+  await writeFile(join(root, 'nixie.yaml'), 'format: 4\n');
   await writeFile(join(root, 'persona.md'), '# Persona\n');
 
   const tools = {
@@ -55,6 +55,10 @@ async function setupTest() {
         buildPolicy: () => ({ rules: [], tools: [] }),
       }),
     writeRules: (text: string) => writeFile(join(root, 'rules', 'starter.yaml'), text),
+    writeTask: async (id: string, yaml: string) => {
+      await mkdir(join(root, 'tasks', id), { recursive: true });
+      await writeFile(join(root, 'tasks', id, 'task.yaml'), yaml);
+    },
     warn: () => warnUpgradedRules({ context: server.context, log, tools }, memory),
     warnWithTools: (definitions: readonly ToolDefinition[]) =>
       warnUpgradedRules({ context: server.context, log, tools: { definitions } }, memory),
@@ -125,6 +129,47 @@ test('it logs nothing when no rule has a * pattern and a rule allows installs', 
   await ctx.warn();
 
   expect(ctx.log).not.toHaveBeenCalled();
+});
+
+test('it names each task definition whose * destination covers addresses', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRules(
+    [
+      'allow-package-installs:',
+      '  outcome: allow',
+      '  tools: [device.add_package]',
+      'allow-memory-writes:',
+      '  outcome: allow',
+      '  tools: [memory.remember]',
+    ].join('\n'),
+  );
+
+  await ctx.writeTask(
+    'tell-anyone',
+    "name: Tell anyone\nbrief: Send the garden news.\ndestinations: ['*']\n",
+  );
+
+  await ctx.writeTask(
+    'tell-the-club',
+    "name: Tell the club\nbrief: Send the club news.\ndestinations: ['*@garden.example']\n",
+  );
+
+  await ctx.writeTask(
+    'tell-sam',
+    "name: Tell Sam\nbrief: Send Sam the news.\ndestinations: ['sam@example.org']\n",
+  );
+
+  await ctx.runSeed();
+  await ctx.warn();
+
+  expect(ctx.log.mock.calls).toStrictEqual([
+    [
+      'policy.tasks_cover_addresses',
+      { definitionIDs: 'tell-anyone, tell-the-club', action: expect.any(String) },
+      'warn',
+    ],
+  ]);
 });
 
 test('it leaves a rule for sites only out of the address rules, and still names the missing install rule', async () => {

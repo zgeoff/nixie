@@ -81,6 +81,10 @@ older release's compatibility with the database, configuration and shared format
      `ask-stranger-with-memory`. Without that, a coding start and a task with no persona that reads
      memory keep asking. With it, a start on a repository host you marked as known runs at once, and
      a start on any other host, or a join of a session, asks.
+   - Check the `destinations` of each task definition that holds a pattern with `*`. From this
+     release, `*` in a task's destinations covers email addresses too, so a task with `*` can write
+     to anyone. Narrow each task that covers more addresses than you want. At each start, nixie logs
+     `policy.tasks_cover_addresses` with the ID of each such task in force.
    - Set `voice.rings_per_hour` and `models.limits.modelCallsPerTurn` to change the 3 rings an hour
      and the 100 model requests in a task turn. Without them, nixie keeps 3 rings and 100 model
      requests.

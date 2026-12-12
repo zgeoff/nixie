@@ -1,7 +1,12 @@
 import type { RuleInForceEntry } from '@heynixie/definitions';
-import { readRulesInForce } from '@heynixie/definitions';
+import {
+  readDefinitionDestinations,
+  readDefinitionsInForce,
+  readRulesInForce,
+} from '@heynixie/definitions';
 import type { LapsedMemoryProposal } from '@heynixie/memory';
 import { isAddressPattern, isToolMatch } from '@heynixie/policy/rules';
+import type { Kysely } from 'kysely';
 import type { ServerParts } from '../types';
 import type { Tools } from './tools';
 
@@ -31,6 +36,20 @@ export async function warnUpgradedRules(
       {
         ruleIDs: findings.addressRuleIDs.join(', '),
         action: 'Narrow each rule whose * pattern covers more addresses than you want',
+      },
+      'warn',
+    );
+  }
+
+  const taskIDs = await readAddressTaskIDs(parts.context.log.writer.db);
+
+  if (taskIDs.length > 0) {
+    parts.log(
+      'policy.tasks_cover_addresses',
+      {
+        definitionIDs: taskIDs.join(', '),
+        action:
+          'Narrow the destinations of each task whose * pattern covers more addresses than you want',
       },
       'warn',
     );
@@ -127,4 +146,22 @@ function collectUpgradedRules(
         ),
     ),
   };
+}
+
+// The task definitions in force whose destinations hold a `*` pattern that can match an email
+// address, which `@task` lets a call of the task reach.
+async function readAddressTaskIDs(db: Kysely<unknown>): Promise<readonly string[]> {
+  const inForce = await readDefinitionsInForce(db);
+
+  const found: string[] = [];
+
+  for (const task of inForce?.tasks ?? []) {
+    const destinations = await readDefinitionDestinations(db, task.hash);
+
+    if (destinations.some((pattern) => isAddressPattern(pattern))) {
+      found.push(task.id);
+    }
+  }
+
+  return found.toSorted();
 }
