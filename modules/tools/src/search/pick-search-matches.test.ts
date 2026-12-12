@@ -32,7 +32,31 @@ test.each<{ row: string; query: string; limit: number; expected: string[] }>([
     limit: 1,
     expected: ['mcp__nixie__mail_send'],
   },
+  {
+    row: 'a query word that a word of the text starts with',
+    query: 'emails',
+    limit: 5,
+    expected: ['mcp__nixie__mail_send', 'mcp__nixie__mail_search'],
+  },
+  {
+    row: 'a query word that starts with a word of the name',
+    query: 'writes',
+    limit: 5,
+    expected: ['mcp__nixie__note_write'],
+  },
   { row: 'no word that matches', query: 'water the beans', limit: 5, expected: [] },
+  {
+    row: 'no word that starts with the query word, though a word holds it',
+    query: 'ater',
+    limit: 5,
+    expected: [],
+  },
+  {
+    row: 'no word of the name that starts with the query word, though one holds it',
+    query: 'rite',
+    limit: 5,
+    expected: [],
+  },
   { row: 'only skipped words', query: 'the of and', limit: 5, expected: [] },
 ])('it finds tools by $row', (testCase) => {
   const tools = [
@@ -50,7 +74,7 @@ test.each<{ row: string; query: string; limit: number; expected: string[] }>([
     },
     {
       name: 'mcp__nixie__mail_search',
-      description: 'Searches the mailbox for messages.',
+      description: 'Searches the email inbox for messages.',
       argumentNames: ['query'],
       hint: null,
     },
@@ -58,6 +82,12 @@ test.each<{ row: string; query: string; limit: number; expected: string[] }>([
       name: 'mcp__nixie__tide_read',
       description: 'Reads the tide table for a harbour pier.',
       argumentNames: ['pier'],
+      hint: null,
+    },
+    {
+      name: 'mcp__nixie__note_write',
+      description: 'Keeps a note to read later.',
+      argumentNames: ['text'],
       hint: null,
     },
   ];
