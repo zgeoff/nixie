@@ -279,7 +279,10 @@ test.each([
   expect([isPublished, isRuntime]).toStrictEqual([row.isAccepted, row.isAccepted]);
 });
 
-test('it accepts the call role on a loop profile, which a release build refuses', () => {
+test.each([
+  { name: 'that names it', roles: { conversation: 'main', call: 'main' } },
+  { name: "that takes the conversation's profile", roles: { conversation: 'main' } },
+])('it accepts a call role on a loop profile $name, which a release build refuses', (row) => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 
   onTestFinished(() => {
@@ -302,7 +305,7 @@ test('it accepts the call role on a loop profile, which a release build refuses'
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
       },
-      roles: { conversation: 'main', call: 'main' },
+      roles: row.roles,
     },
     imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
     definitions: { source: { kind: 'path', path: '/definitions' } },
@@ -313,6 +316,51 @@ test('it accepts the call role on a loop profile, which a release build refuses'
 
   expect(isSchemaValid).toBeTrue();
   expect(isNixieValid).toBeFalse();
+});
+
+test('it agrees with the runtime check on a ChatGPT plan login on a loop profile with no spendStop section', () => {
+  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
+
+  onTestFinished(() => {
+    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
+  });
+
+  const ctx = setupTest();
+
+  const config = {
+    models: {
+      profiles: {
+        main: {
+          harness: 'loop',
+          api: 'openai-responses',
+          base_url: 'https://chatgpt.com',
+          credential: 'deployment:models',
+          plan_login: true,
+          model: 'model-large',
+          effort: 'medium',
+          context_window: 200_000,
+          prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+        },
+        voice: {
+          harness: 'agent-sdk',
+          base_url: 'https://models.example.com',
+          credential: 'deployment:models',
+          auth_header: 'x-api-key',
+          model: 'claude-haiku-5-5',
+          effort: 'medium',
+          prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+        },
+      },
+      roles: { conversation: 'main', call: 'voice' },
+    },
+    imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+    definitions: { source: { kind: 'path', path: '/definitions' } },
+  };
+
+  const isPublished = ctx.validate(config).valid;
+  const isRuntime = deploymentConfigSchema.safeParse(config).success;
+
+  expect([isPublished, isRuntime]).toStrictEqual([false, false]);
 });
 
 test('it refuses an unknown key in a section', () => {
