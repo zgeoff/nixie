@@ -10,11 +10,27 @@ export type ToolShapes =
   | { readonly type: 'refused'; readonly detail: string };
 
 // The provider package sends every tool as loaded, so the adapter writes each API's tool search
-// shapes into the request body the package built. An input the API would refuse is refused here,
-// before it reaches the API.
+// shapes into the request body the package built. An input it cannot shape is refused here, before
+// it reaches the API, because each request of that input would fail the same way.
 export function addToolShapes(api: OutputAPI, payload: unknown, input: FrameInput): ToolShapes {
+  try {
+    return { type: 'shaped', payload: writeToolShapes(api, payload, input) };
+  } catch (error) {
+    if (error instanceof UnshapedInputError) {
+      return { type: 'refused', detail: error.message };
+    }
+
+    throw error;
+  }
+}
+
+class UnshapedInputError extends Error {
+  override name = 'UnshapedInputError';
+}
+
+function writeToolShapes(api: OutputAPI, payload: unknown, input: FrameInput): JSONRecord {
   if (!isRecord(payload)) {
-    throw new TypeError('the provider package built a request body that is not an object');
+    throw new UnshapedInputError('the provider package built a request body that is not an object');
   }
 
   const declared = new Set(input.tools.map((tool) => tool.name));
@@ -23,7 +39,7 @@ export function addToolShapes(api: OutputAPI, payload: unknown, input: FrameInpu
   const undeclared = [...loads.values()].flat().find((name) => !declared.has(name));
 
   if (undeclared !== undefined) {
-    return { type: 'refused', detail: `a result loads ${undeclared}, a tool the input lacks` };
+    throw new UnshapedInputError(`a result loads ${undeclared}, a tool the input lacks`);
   }
 
   return match(api)
@@ -60,13 +76,13 @@ function collectLoads(input: FrameInput): Loads {
 // Messages API: the package sends the input's tools in order, then a deferred placeholder of its
 // own, and renames a few tools on a plan login. The API refuses a deferred tool that holds a cache
 // breakpoint, and a list in which every tool is deferred.
-function addMessagesShapes(payload: JSONRecord, input: FrameInput, loads: Loads): ToolShapes {
+function addMessagesShapes(payload: JSONRecord, input: FrameInput, loads: Loads): JSONRecord {
   const tools = toRecords(payload['tools']);
   const isDeferred = input.tools.map((tool) => tool.isDeferred === true);
   const lastLoaded = isDeferred.lastIndexOf(false);
 
   if (input.tools.length > 0 && lastLoaded === -1) {
-    return { type: 'refused', detail: 'every tool of the input is deferred' };
+    throw new UnshapedInputError('every tool of the input is deferred');
   }
 
   const sentNames = new Map(
@@ -110,7 +126,7 @@ function addMessagesShapes(payload: JSONRecord, input: FrameInput, loads: Loads)
 
   checkEveryLoadSent(loads, found);
 
-  return { type: 'shaped', payload: { ...payload, tools: shapedTools, messages } };
+  return { ...payload, tools: shapedTools, messages };
 }
 
 function toRecords(value: unknown): JSONRecord[] {
@@ -124,7 +140,7 @@ function getSentName(tools: readonly JSONRecord[], index: number): string {
   const name = tools[index]?.['name'];
 
   if (typeof name !== 'string') {
-    throw new TypeError(`the provider package sent no tool in the input's place ${index}`);
+    throw new UnshapedInputError(`the provider package sent no tool in the input's place ${index}`);
   }
 
   return name;
@@ -163,14 +179,16 @@ function checkEveryLoadSent(loads: Loads, found: ReadonlySet<string>): void {
   const missing = [...loads.keys()].find((callID) => !found.has(callID));
 
   if (missing !== undefined) {
-    throw new Error(`the provider package sent no result for call ${missing}, which loads tools`);
+    throw new UnshapedInputError(
+      `the provider package sent no result for call ${missing}, which loads tools`,
+    );
   }
 }
 
 // Responses API: the package declares the tools at the top level, or in an additional_tools item
 // at the head of the input, by model. The pair's call ID is the search call's with a fixed suffix,
 // so one input gives one payload.
-function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads): ToolShapes {
+function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads): JSONRecord {
   const deferred = new Set(
     input.tools.flatMap((tool) => (tool.isDeferred === true ? [tool.name] : [])),
   );
@@ -201,7 +219,7 @@ function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads
     const definition = definitions.get(name);
 
     if (definition === undefined) {
-      throw new TypeError(`the provider package declared no tool ${name}`);
+      throw new UnshapedInputError(`the provider package declared no tool ${name}`);
     }
 
     return { ...definition, defer_loading: true };
@@ -213,11 +231,7 @@ function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads
     }
 
     const callID = String(item['call_id']);
-
-    const isOutput =
-      item['type'] === 'function_call_output' || item['type'] === 'custom_tool_call_output';
-
-    const names = isOutput ? sentLoads.get(callID) : undefined;
+    const names = item['type'] === 'function_call_output' ? sentLoads.get(callID) : undefined;
 
     if (names === undefined) {
       return [item];
@@ -251,12 +265,9 @@ function addResponsesShapes(payload: JSONRecord, input: FrameInput, loads: Loads
   const shaped = { ...payload, input: shapedInput };
 
   // A top-level list the package left out stays out, so the body changes only where it must.
-  return {
-    type: 'shaped',
-    payload: Array.isArray(payload['tools'])
-      ? { ...shaped, tools: toLoadedTools(toRecords(payload['tools']), deferred) }
-      : shaped,
-  };
+  return Array.isArray(payload['tools'])
+    ? { ...shaped, tools: toLoadedTools(toRecords(payload['tools']), deferred) }
+    : shaped;
 }
 
 function parseArguments(value: unknown): unknown {

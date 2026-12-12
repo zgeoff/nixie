@@ -490,3 +490,75 @@ test('it sends the same bytes twice for an input that defers and loads a tool', 
 
   expect(api.requests[0]?.body).toBe(api.requests[1]?.body ?? '');
 });
+
+test('it sends every tool and result as the package built them when nothing is deferred', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: { credential: { kind: 'claude_plan' } },
+      input: {
+        tools: [
+          { name: 'read', description: 'Reads a bed log.', inputSchema: { type: 'object' } },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Read the log of bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [{ type: 'call', id: 'toolu_1', name: 'read', input: { bed: 3 } }],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 was dug on Monday.' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+
+  const toolSchema = z.object({
+    name: z.string(),
+    defer_loading: z.boolean().optional(),
+    cache_control: z.unknown().optional(),
+  });
+
+  const tools = z.array(toolSchema).parse(body['tools']);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect({
+    tools: tools.map((tool) => [tool.name, tool.defer_loading, tool.cache_control]),
+    result: messages[2],
+  }).toStrictEqual({
+    tools: [
+      ['Read', undefined, undefined],
+      ['tool_search', undefined, { type: 'ephemeral' }],
+      ['__pi_deferred_placeholder__', true, undefined],
+    ],
+    result: {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: 'Bed 3 was dug on Monday.',
+          is_error: false,
+          cache_control: { type: 'ephemeral' },
+        },
+      ],
+    },
+  });
+});

@@ -530,3 +530,60 @@ test('it takes each deferred tool out of the top-level tool list', async () => {
     },
   ]);
 });
+
+test('it puts no tool search pair after a search result that loads nothing', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'Done.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: { api: 'openai-responses', model: 'gpt-6.2-sol' },
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Prune bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'call_1|fc_1', name: 'tool_search', input: { query: 'prune' } },
+            ],
+            source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'No tool matches.' }],
+            loads: [],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const items = z.array(z.object({ type: z.string().optional() })).parse(body['input']);
+
+  expect(items.map((item) => item.type)).toStrictEqual([
+    'additional_tools',
+    undefined,
+    undefined,
+    'function_call',
+    'function_call_output',
+    'configuration_update',
+  ]);
+});

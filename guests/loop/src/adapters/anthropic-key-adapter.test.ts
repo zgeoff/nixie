@@ -618,3 +618,176 @@ test('it keeps the content of a result that loads tools in a check, which sends 
     content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'beds_water' }],
   });
 });
+
+test('it sends every tool and result as the package built them when nothing is deferred', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [{ type: 'call', id: 'toolu_1', name: 'beds_water', input: { bed: 3 } }],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+
+  const toolSchema = z.object({
+    name: z.string(),
+    defer_loading: z.boolean().optional(),
+    cache_control: z.unknown().optional(),
+  });
+
+  const tools = z.array(toolSchema).parse(body['tools']);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect({
+    tools: tools.map((tool) => [tool.name, tool.defer_loading, tool.cache_control]),
+    result: messages[2],
+  }).toStrictEqual({
+    tools: [
+      ['beds_water', undefined, undefined],
+      ['tool_search', undefined, { type: 'ephemeral' }],
+      ['__pi_deferred_placeholder__', true, undefined],
+    ],
+    result: {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: 'Bed 3 is watered.',
+          is_error: false,
+          cache_control: { type: 'ephemeral' },
+        },
+      ],
+    },
+  });
+});
+
+test('it keeps the content of a search result that loads nothing', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Prune bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'tool_search', input: { query: 'prune' } },
+            ],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'No tool matches.' }],
+            loads: [],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const messages = z.array(z.unknown()).parse(body['messages']);
+
+  expect(messages[2]).toMatchObject({
+    role: 'user',
+    content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'No tool matches.' }],
+  });
+});
+
+// The package rewrites a call ID that the Messages API refuses, such as one a Responses answer
+// gave, so the result that loads tools no longer carries the ID of its call.
+test('it refuses a load whose result the package sent under another call ID, and sends nothing', async () => {
+  const ctx = setupTest();
+  const api = serveScriptedModelAPI([]);
+
+  const answer = await ctx.requestAnswer(
+    buildMockRequestFrame({
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'call_1|fc_1', name: 'tool_search', input: { query: 'water' } },
+            ],
+            source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+        ],
+      },
+    }),
+  );
+
+  expect({ answer, requests: api.requests.length }).toStrictEqual({
+    answer: {
+      type: 'failed',
+      error: 'invalid_request',
+      detail: 'the provider package sent no result for call call_1|fc_1, which loads tools',
+    },
+    requests: 0,
+  });
+});
