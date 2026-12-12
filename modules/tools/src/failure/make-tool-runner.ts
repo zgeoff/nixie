@@ -10,7 +10,7 @@ interface DirectCall {
   readonly run: ToolRun;
   readonly callSequence: number;
   readonly options: ToolCallOptions;
-  readonly namingRules?: readonly NamingRule[];
+  readonly allowedBy?: NamingRule;
 }
 
 // What runs one direct call of a tool. A tool that reaches a provider runs inside the retries, and the failure of any tool becomes the message the model reads.
@@ -23,7 +23,7 @@ export function makeToolRunner(
       run: direct.run,
       callSequence: direct.callSequence,
       ...(signal === undefined ? {} : { signal }),
-      ...(direct.namingRules === undefined ? {} : { namingRules: direct.namingRules }),
+      ...(direct.allowedBy === undefined ? {} : { allowedBy: direct.allowedBy }),
     });
 
   const dependencies = buildRetryDependencies(direct.options);

@@ -1,15 +1,17 @@
 import type { ParsedSkill } from '@heynixie/definitions';
 import { writeWrittenSkill } from '@heynixie/definitions';
-import type { Definitions, Log } from '@heynixie/log/records';
+import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { skillsWriteAppliedCodec } from '../write/skills-write-applied-codec';
 import { readCurrentSkillHashes } from './read-current-skill-hashes';
 
-interface RuleAppliedSkill {
+interface AppliedSkill {
   readonly writeID: string;
   readonly skill: ParsedSkill;
   readonly baseHash: string | null;
-  readonly rule: { readonly id: string; readonly revision: number };
+
+  // the rule that allowed the write, absent for a write that the user approved
+  readonly rule: { readonly id: string; readonly revision: number } | null;
   readonly thread: string;
   readonly definitions: Definitions;
   readonly provenance: {
@@ -18,13 +20,18 @@ interface RuleAppliedSkill {
     readonly profile: string;
   };
   readonly at: number;
+
+  // throws when the step that made the call may store nothing more
+  readonly requireUncut?: (tx: WriteTransaction) => Promise<void>;
 }
 
-// Stores the skill and its record in one transaction, as an approval does. Returns false and writes
+// Stores the skill and its record in one transaction. Returns false and writes
 // nothing when the version in force moved past the base the caller read, because applying would
 // replace a version the model never saw.
-export function writeRuleAppliedSkill(log: Log, applied: RuleAppliedSkill): Promise<boolean> {
+export function writeAppliedSkill(log: Log, applied: AppliedSkill): Promise<boolean> {
   return withWriteTransaction(log.writer, async (tx) => {
+    await applied.requireUncut?.(tx);
+
     const current = await readCurrentSkillHashes(tx);
 
     if ((current.get(applied.skill.name) ?? null) !== applied.baseHash) {
@@ -51,7 +58,8 @@ export function writeRuleAppliedSkill(log: Log, applied: RuleAppliedSkill): Prom
           name: applied.skill.name,
           skillHash: applied.skill.skillHash,
           baseHash: applied.baseHash,
-          rule: { id: applied.rule.id, revision: applied.rule.revision },
+          rule:
+            applied.rule === null ? null : { id: applied.rule.id, revision: applied.rule.revision },
           provenance: applied.provenance,
         }),
       },

@@ -223,7 +223,7 @@ test('it refuses a report shape that uses a keyword outside the table', () => {
   });
 });
 
-test('it refuses a stranger that reads memory', () => {
+test('it plans a stranger that reads memory, for the rules to decide', () => {
   expect(
     planTaskStart(
       { persona: 'none', memory: 'read' },
@@ -235,7 +235,7 @@ test('it refuses a stranger that reads memory', () => {
       },
       buildMockTaskStartBounds(),
     ),
-  ).toStrictEqual({ status: 'refused', refusal: { reason: 'stranger_with_memory' } });
+  ).toMatchObject({ status: 'planned', options: { persona: 'none', memory: 'read' } });
 });
 
 test('it refuses a task that reads memory for a starter that does not', () => {

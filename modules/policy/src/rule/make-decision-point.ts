@@ -7,7 +7,6 @@ import type {
   DecisionPoint,
   Effect,
   EffectDeclaration,
-  NamingRule,
   PolicyCall,
   PolicyDecision,
   PolicyInputs,
@@ -24,7 +23,6 @@ import { findConnectionDenial } from './find-connection-denial';
 import { getFixedRules } from './get-fixed-rules';
 import type { DestinationFacts } from './is-rule-destination-match';
 import { isRuleMatch, matchRule } from './is-rule-match';
-import { isToolNamed } from './is-tool-named';
 import { legacyDestinations } from './legacy-destinations';
 import { pickRuleOutcome } from './pick-rule-outcome';
 import { renderDenySentence } from './render-deny-sentence';
@@ -278,14 +276,10 @@ function buildDecision(
     ...(conditionErrors.length === 0 ? {} : { conditionErrors }),
   };
 
-  const naming =
-    verdict.outcome === 'allow' && verdict.verdict !== undefined ? listNamingRules(run) : [];
-
   return {
     decision: detail,
     sentence,
     ...(verdict.outcome === 'ask' ? { effects: run.declaration.effects } : {}),
-    ...(naming.length === 0 ? {} : { namingRules: naming }),
   };
 }
 
@@ -313,24 +307,6 @@ function collectConditionErrors(
           ]
         : [];
     });
-}
-
-// A pattern such as * matches every tool, so only the exact name lets a rule speak for one tool.
-function listNamingRules(run: StageRun): readonly NamingRule[] {
-  return listMatchedAllowEntries(run)
-    .filter((entry) => isToolNamed(entry.rule, run.call.tool))
-    .map((entry) => ({ id: entry.id, revision: entry.revision }));
-}
-
-function listMatchedAllowEntries(run: StageRun): readonly RuleEntry[] {
-  const matched = run.entries.filter(
-    (entry) => entry.rule.outcome === 'allow' && isRuleMatch(entry.rule, run.ruleCall),
-  );
-
-  return matched
-    .map((entry) => entry.id)
-    .toSorted()
-    .flatMap((id) => matched.find((entry) => entry.id === id) ?? []);
 }
 
 interface AskVerdict {

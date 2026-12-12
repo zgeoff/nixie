@@ -162,7 +162,7 @@ export interface DecisionDetail {
   readonly conditionErrors?: readonly ConditionError[];
 }
 
-// An allow rule that matched the call and lists the call's tool by its exact name.
+// The rule that decided a call.
 export interface NamingRule {
   readonly id: string;
   readonly revision: number;
@@ -175,9 +175,6 @@ export interface PolicyDecision {
   // present only on an ask: the effects the decision judged, which the snapshot's declaration and
   // the call's own added effects set
   readonly effects?: readonly Effect[];
-
-  // present only on an allow by a rule, when a matched allow rule lists the tool by its exact name
-  readonly namingRules?: readonly NamingRule[];
 }
 
 export interface RuleEntry {

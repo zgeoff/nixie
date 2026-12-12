@@ -402,7 +402,9 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
     ...rest,
     registered,
     decision: stored,
-    ...(policy.namingRules === undefined ? {} : { namingRules: policy.namingRules }),
+    ...(policy.decision.rule === null
+      ? {}
+      : { allowedBy: { id: policy.decision.rule.id, revision: policy.decision.rule.revision } }),
   });
 }
 
@@ -421,7 +423,7 @@ interface AllowedCall {
   readonly loaded: DefinitionVersion;
   readonly options: ToolCallOptions;
 
-  readonly namingRules?: readonly NamingRule[];
+  readonly allowedBy?: NamingRule;
 }
 
 async function tryRunAllowedCall(allowed: AllowedCall): Promise<Settled> {

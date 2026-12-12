@@ -62,9 +62,8 @@ export interface ToolContext extends ToolResolveContext {
   // will do uses to run what the user saw.
   readonly isApproved?: true;
 
-  // The allow rules that matched the call and list the tool by its exact name, present only when
-  // a rule allowed the call and one such rule matched.
-  readonly namingRules?: readonly NamingRule[];
+  // The rule that allowed the call, present only when a rule did.
+  readonly allowedBy?: NamingRule;
 
   // Set on a call of a tool that has `reachesProvider`. It aborts when the call's time budget ends,
   // so the tool passes it to each request it sends.

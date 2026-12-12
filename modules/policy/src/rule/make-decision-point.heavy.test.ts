@@ -799,7 +799,7 @@ test.each([
   expect(decided.decision).toMatchObject({ outcome: 'allow', stage: 7, rule: { id: 'edits' } });
 });
 
-test('it lets an allow rule that names memory.edit allow a re-file, and names the rule', async () => {
+test('it lets an allow rule that names memory.edit allow a re-file', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
     rules: [buildRuleEntry('edits', { outcome: 'allow', tools: ['memory.edit'] })],
@@ -810,7 +810,6 @@ test('it lets an allow rule that names memory.edit allow a re-file, and names th
   );
 
   expect(decided.decision).toMatchObject({ outcome: 'allow', stage: 7, rule: { id: 'edits' } });
-  expect(decided.namingRules).toStrictEqual([{ id: 'edits', revision: 2 }]);
 });
 
 test('it does not let an allow rule that names memory.retopic cover memory.edit', async () => {
@@ -870,52 +869,6 @@ test('it asks for a task.define at stage 9 when no rule allows it', async () => 
     destinations: [],
     snapshot: 'snapshot-1',
   });
-});
-
-test('it lists each matched allow rule that names the tool exactly, and leaves out a rule on its effect alone', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
-    rules: [
-      buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] }),
-      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill.write'] }),
-      buildRuleEntry('allow-skill-tools', { outcome: 'allow', tools: ['skill_*'] }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
-  );
-
-  expect(decided.namingRules).toStrictEqual([{ id: 'allow-skill-writes', revision: 2 }]);
-});
-
-test('it lists no naming rule when only a rule on the note effect allows the call', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
-    rules: [buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
-  );
-
-  expect([decided.decision.outcome, decided.namingRules]).toStrictEqual(['allow', undefined]);
-});
-
-test('it lists no naming rule when a deny rule refuses a call that an allow rule names', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
-    rules: [
-      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill.write'] }),
-      buildRuleEntry('deny-skill-writes', { outcome: 'deny', tools: ['skill.write'] }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
-  );
-
-  expect([decided.decision.outcome, decided.namingRules]).toStrictEqual(['deny', undefined]);
 });
 
 test('it allows at stage 7 when the condition of an allow rule is true', async () => {
