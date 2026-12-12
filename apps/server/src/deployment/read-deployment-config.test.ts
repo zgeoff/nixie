@@ -84,6 +84,9 @@ test.each([
   { key: 'memory_consolidation', role: '', section: 'memory_consolidation: { enabled: false }' },
   { key: 'models.roles.memory-writer', role: '    memory-writer: {}', section: '' },
   { key: 'models.roles.memory-consolidator', role: '    memory-consolidator: {}', section: '' },
+  { key: 'models.roles.checker', role: '    checker: chat-direct', section: '' },
+  { key: 'memory.checker_timeout_ms', role: '', section: 'memory: { checker_timeout_ms: 20000 }' },
+  { key: 'skills.checker_timeout_ms', role: '', section: 'skills: { checker_timeout_ms: 20000 }' },
 ])('it loads a file that holds the retired key $key, and names it', async (row) => {
   const ctx = await setupTest();
 

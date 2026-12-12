@@ -99,7 +99,6 @@ interface TaskRunner extends ModelGrantHolder {
 
 export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, SandboxRunner>({
   role: 'task',
-  entry: 'turn',
   start: async (options, session) => {
     const runner: TaskRunner = {
       options,

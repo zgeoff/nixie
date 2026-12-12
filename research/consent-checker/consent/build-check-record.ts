@@ -1,7 +1,5 @@
-// oxlint-disable @stylistic/lines-around-comment -- turbo reads @boundaries-ignore only on the line above an import, and the import sort keeps no blank line there
-// @boundaries-ignore a spike imports the code it measures
-import { parseCheckerAnswer } from '../../../modules/sessions/src/checker/parse-checker-answer.ts';
 import { buildCheckFingerprint } from './build-check-fingerprint.ts';
+import { parseCheckerAnswer } from './parse-checker-answer.ts';
 import type { PaidReply } from './run-paid-query.ts';
 import type { CheckRecord, ConsentCase, RecordSource } from './types.ts';
 import { emptyAnswerReason, noOutputFailure } from './types.ts';

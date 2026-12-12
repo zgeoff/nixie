@@ -5,7 +5,6 @@ import {
   manifestPath,
   skillsLockPath,
 } from '@heynixie/definitions';
-import type { RunCheck } from '@heynixie/sessions/checker-types';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
@@ -14,14 +13,11 @@ import { makeKeyedQueue } from './make-keyed-queue';
 import { parseSkillVendorInput } from './parse-skill-vendor-input';
 import { parseVendoredSkill } from './parse-vendored-skill';
 import { renderSkillVendorReport } from './render-skill-vendor-report';
-import { runSkillVendorReview } from './run-skill-vendor-review';
 import type { SkillSource } from './skill-source';
 
 export interface SkillVendorContext {
   readonly source: SkillSource;
   readonly repo: DefinitionsRepo;
-
-  readonly readReviewer: () => RunCheck | null;
 }
 
 export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinition {
@@ -52,10 +48,6 @@ export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinitio
           'The full 40-character commit SHA to pin, never a branch, a tag or a short SHA, ' +
             'because only a full SHA cannot move.',
         ),
-      review: z
-        .boolean()
-        .exactOptional()
-        .describe('true to add a model review to the report, as advice. Leave it out for none.'),
     }),
     output: z.strictObject({ name: z.string(), contentHash: z.string(), pullRequest: z.string() }),
     declaration: {
@@ -81,15 +73,6 @@ async function runSkillVendor(
     return { status: 'error', message: input.reason };
   }
 
-  const reviewer = call.input['review'] === true ? context.readReviewer() : null;
-
-  if (call.input['review'] === true && reviewer === null) {
-    return {
-      status: 'error',
-      message: 'no review model runs in this deployment, so call again without review',
-    };
-  }
-
   const read = await context.source.readSkill(input.source, defaultSizeLimits);
 
   if (read.status === 'refused') {
@@ -104,14 +87,12 @@ async function runSkillVendor(
 
   const checked = parsed.skill;
   const name = checked.name;
-  const review = reviewer === null ? null : await runSkillVendorReview(reviewer, checked.files);
 
   const report = renderSkillVendorReport({
     files: checked.files,
     frontmatter: checked.frontmatter,
     signature: read.skill.signature,
     skipped: read.skill.skipped,
-    review,
   });
 
   // A pull request write updates the branch and then the body, so two calls for one skill that

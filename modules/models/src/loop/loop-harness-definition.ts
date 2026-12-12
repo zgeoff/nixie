@@ -46,8 +46,7 @@ export const loopHarnessDefinition: HarnessDefinition<'loop', LoopProfile> = {
       env: {},
     }),
 
-    // a check sends one request frame, so the checker starts the same entry as a turn
-    guest: { package: 'loop', entries: { turn: 'main', check: 'main' } },
+    guest: { package: 'loop', entries: { turn: 'main' } },
     imageKey: 'loop',
     sizeRows: { conversation: 'loop', systemTask: 'loop' },
     toolUseMetaKey: null,

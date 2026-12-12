@@ -27,13 +27,13 @@ test('it reads a source with its base URL and its folder', () => {
   expect(parsed.closeWaitMs).toBe(500);
 });
 
-test('it refuses the checker role, saying that the log cannot capture it', () => {
+test('it refuses the checker role, saying that nixie has no checker and to remove the role', () => {
   const result = turnInputLogConfigSchema.safeParse({ roles: ['checker'] });
 
   expect(result.error?.issues).toStrictEqual([
     expect.objectContaining({
       path: ['roles', 0],
-      message: 'the checker sends no turn frame, so the log cannot capture it',
+      message: 'nixie has no checker, so remove this role',
     }),
   ]);
 });

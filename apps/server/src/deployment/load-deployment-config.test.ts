@@ -106,7 +106,7 @@ test('it reads every section, with the default of each setting the file leaves o
       lapse_days: { action: 3, skill: 14, rule_change: 14, prompt: 14 },
       passkey_window_minutes: 10,
     },
-    skills: { catalogShare: 0.02, checkerTimeoutMs: 20_000 },
+    skills: { catalogShare: 0.02 },
     backup: { isEnabled: true, intervalMs: 3_600_000 },
   });
 });

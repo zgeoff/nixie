@@ -33,7 +33,7 @@ test('it exits non-zero with the usage when a flag is missing', async () => {
   });
 });
 
-test('it writes the turn and check bundles with the CLI path in them', async () => {
+test('it writes the turn bundle with the CLI path in it', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'nixie-guest-bundles-'));
 
   onTestFinished(() => rm(outDir, { recursive: true, force: true }));
@@ -43,6 +43,6 @@ test('it writes the turn and check bundles with the CLI path in them', async () 
   const files = await readdir(outDir);
   const main = await readFile(join(outDir, 'main.js'), 'utf8');
 
-  expect(files.toSorted()).toStrictEqual(['check.js', 'main.js']);
+  expect(files.toSorted()).toStrictEqual(['main.js']);
   expect(main).toInclude('"/app/claude"');
 });

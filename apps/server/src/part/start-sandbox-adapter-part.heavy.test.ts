@@ -84,13 +84,13 @@ test('it applies the watcher to the adapter passed in as createSandboxAdapter, s
     toolTarget: ctx.endpoint.getToolTarget,
   });
 
-  const sandbox = await adapter.create(buildMockSandboxSpec({ kind: 'checker' }));
+  const sandbox = await adapter.create(buildMockSandboxSpec({ kind: 'conversation' }));
 
   ctx.stack.defer(() => sandbox.destroy());
 
   await writeMemoryKills(sandbox, 1);
 
-  const stream = await sandbox.spawn({ argv: ['check'], maxMessageBytes: 1024 });
+  const stream = await sandbox.spawn({ argv: ['turn'], maxMessageBytes: 1024 });
 
   await stream.stop();
 

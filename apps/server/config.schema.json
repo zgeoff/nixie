@@ -382,10 +382,6 @@
             "worker": {
               "not": {}
             },
-            "checker": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]*$"
-            },
             "call": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9-]*$"
@@ -1901,12 +1897,6 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 0.5
-        },
-        "checker_timeout_ms": {
-          "default": 20000,
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
         }
       },
       "additionalProperties": false

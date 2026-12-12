@@ -269,7 +269,6 @@ test('it serves skill.vendor when the deployment exports to a definitions repo',
       readSkill: () => Promise.resolve({ status: 'refused', reason: 'no read in this test' }),
     },
     repo: ctx.definitionsRepo,
-    readReviewer: () => null,
   });
 
   expect(tools.map((tool) => tool.name)).toContain('skill.vendor');

@@ -96,7 +96,7 @@ export interface BootFileExtras {
   // the loop profile's image limit, which keeps the profile's default when left out
   readonly loopImages?: { readonly count: number; readonly bytes: number };
 
-  readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
+  readonly roleModelURLs?: Readonly<Partial<Record<'call' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
 }
@@ -361,8 +361,7 @@ function pickConversationCredential(extras: BootFileExtras): string {
 const loopWindowTokens = 10_000_000;
 
 // The loop conversation's profile, and an agent-sdk profile for the call role, which the loop
-// harness never serves, and for the checker, so no check takes a reply the conversation's guest
-// queued.
+// harness never serves.
 function buildLoopProfileLines(
   modelURL: string,
   extras: BootFileExtras,
@@ -397,7 +396,5 @@ function buildLoopProfileLines(
 function buildDirectRoleLines(roleModels: readonly [string, string][]): readonly string[] {
   const named = new Set(roleModels.map(([role]) => role));
 
-  return ['call', 'checker']
-    .filter((role) => !named.has(role))
-    .map((role) => `    ${role}: scripted-direct`);
+  return ['call'].filter((role) => !named.has(role)).map((role) => `    ${role}: scripted-direct`);
 }

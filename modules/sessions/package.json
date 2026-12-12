@@ -4,8 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./checker": "./src/entries/checker/index.ts",
-    "./checker-types": "./src/entries/checker-types/index.ts",
     "./events": "./src/entries/events/index.ts",
     "./memory": "./src/entries/memory/index.ts",
     "./records": "./src/entries/records/index.ts",

@@ -20,7 +20,7 @@ export interface TurnInputLogConfig {
 }
 
 const refusedRoles = {
-  checker: 'the checker sends no turn frame, so the log cannot capture it',
+  checker: 'nixie has no checker, so remove this role',
   worker: 'nixie has no workers, and a started task does their job, so remove this role',
 } as const;
 

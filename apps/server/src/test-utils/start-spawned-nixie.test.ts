@@ -248,10 +248,3 @@ test('it writes the log level it names into the configuration', async () => {
 
   expect(config.server.logLevel).toBe('warn');
 });
-
-test('it gives the checker its own scripted model when asked', async () => {
-  const nixie = await startSpawnedNixie({ isCheckerScripted: true });
-  const config = await loadDeploymentConfig(nixie.configPath);
-
-  expect(config.models.profiles['scripted-checker']?.baseURL).toBe(nixie.checkerModel.url);
-});

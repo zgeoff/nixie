@@ -37,14 +37,14 @@ test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockModelsConfig({
       profiles: { 'chat-direct': { model: 'claude-test-1' }, background: {} },
-      roles: { checker: 'background' },
+      roles: { task: 'background' },
     }),
   ).toMatchObject({
     profiles: {
       'chat-direct': { id: 'chat-direct', model: 'claude-test-1' },
       background: { id: 'background' },
     },
-    roles: { conversation: 'chat-direct', checker: 'background' },
+    roles: { conversation: 'chat-direct', task: 'background' },
   });
 });
 

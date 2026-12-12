@@ -34,7 +34,7 @@ export const codexHarnessDefinition: HarnessDefinition<'codex', CodexProfile> = 
         : { reference: secret.reference, fingerprint: secret.fingerprint }),
       env: { [codexAPIKeyEnvName]: nixieBrokerPlaceholder },
     }),
-    guest: { package: 'codex', entries: { turn: 'main', check: null } },
+    guest: { package: 'codex', entries: { turn: 'main' } },
     imageKey: 'codex',
     sizeRows: { conversation: null, systemTask: 'codexTask' },
     toolUseMetaKey: 'callId',

@@ -37,7 +37,7 @@ export const agentSDKHarnessDefinition: HarnessDefinition<'agent-sdk', AgentSDKP
         : { reference: secret.reference, fingerprint: secret.fingerprint }),
       env: buildGrantEnv(secret.header),
     }),
-    guest: { package: 'conversation', entries: { turn: 'main', check: 'check' } },
+    guest: { package: 'conversation', entries: { turn: 'main' } },
     imageKey: 'conversation',
     sizeRows: { conversation: 'conversation', systemTask: 'systemTask' },
     toolUseMetaKey: 'claudecode/toolUseId',

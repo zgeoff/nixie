@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { CheckerAnswer } from './checker-request';
+
+export interface CheckerAnswer {
+  readonly verdict: 'asserted' | 'not_asserted' | 'unsure';
+  readonly reason: string;
+  readonly model: string;
+  readonly failure: 'unreadable' | null;
+}
 
 const checkerOutput = z.strictObject({
   verdict: z.enum(['asserted', 'not_asserted', 'unsure']),

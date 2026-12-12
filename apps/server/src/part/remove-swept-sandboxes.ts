@@ -1,7 +1,6 @@
 import { computerOwner, legacyComputerOwners } from '@heynixie/connectors/computer';
 import type { StaleSandboxesOptions } from '@heynixie/sandbox';
 import { removeStaleSandboxes } from '@heynixie/sandbox';
-import { checkerOwner } from '@heynixie/sessions/checker';
 import type { TasksContext } from '@heynixie/tasks/task';
 
 type SweptSandboxesOptions = Omit<StaleSandboxesOptions, 'log' | 'keptOwners'>;
@@ -20,6 +19,6 @@ export async function removeSweptSandboxes(
     ...options,
     log: context.log,
     imageExemptOwners: [...options.imageExemptOwners, ...legacyOwners, computerOwner],
-    keptOwners: [checkerOwner, computerOwner, ...legacyOwners, ...kept],
+    keptOwners: [computerOwner, ...legacyOwners, ...kept],
   });
 }
