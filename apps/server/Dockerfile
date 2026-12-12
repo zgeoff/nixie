@@ -7,7 +7,7 @@
 # apps/server/sandbox-manifest.json:
 #   docker build -f apps/server/Dockerfile -t nixie .
 
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
 WORKDIR /repo
 
 # binaries.txt alone, so a source change leaves the download cached
@@ -49,7 +49,7 @@ RUN ORT=$(echo node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-nod
   && cp -r "$ORT/bin/napi-v6/linux/x64" /out/app/node_modules/onnxruntime-node/bin/napi-v6/linux/ \
   && cp -r "$COMMON/package.json" "$COMMON/dist" /out/app/node_modules/onnxruntime-common/
 
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
 COPY --from=build /out/bin/sops /usr/local/bin/sops
 COPY --from=build /out/app/ /app/
 COPY --from=build /out/encoder/ /app/encoder/

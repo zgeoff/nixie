@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "@heynixie/testing": "workspace:*",
-    "@types/bun": "1.4.4"
+    "@types/bun": "1.4.5"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
