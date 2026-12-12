@@ -16,6 +16,9 @@ question and for a follow-up.
   unticked by default. Ticked, the "Step" line of each turn on the loop harness also names the
   records of what the model was sent, such as `transcript_opened` and `request_started`. The box
   keeps its state on the device across a reload.
+- tool-search: before the model calls a deferred tool, it calls `tool.search`, whose result loads
+  that tool. The turn shows a group for the search, such as "tool search: task list definitions",
+  before the group of the deferred tool's call.
 - kept-reply: on the loop harness, a reply that nixie stored before a step was interrupted shows as
   sent, with no "Not sent" label.
 - audio: an audio message shows an "Audio" list under its text, with each file's name and length.
@@ -43,6 +46,22 @@ bun verify browser snapshot --until-text 'The heron left the pond at dawn.'
 bun verify conversation turn
 ```
 
+To see a search, queue a reply that calls a deferred tool, such as `task.list_definitions`. The
+scripted model calls `tool.search` first, then the tool the search loaded:
+
+```wringer
+bun verify action script-reply --text 'No task is defined yet.' --mcp-call '{"tool":"task.list_definitions","input":{}}'
+bun verify browser goto /
+bun verify browser type --role textbox --name Message --value 'Which tasks can you run?'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'No task is defined yet.'
+bun verify db query "select kind, json_extract(payload, '$.tool') as tool from records where thread = 'conversation' and kind = 'tool_called' order by sequence desc limit 2"
+```
+
+Expect: the turn shows the groups "tool search: task list definitions", then "task list
+definitions", then the reply. The query's rows show `task.list_definitions`, then `tool.search`,
+newest first.
+
 Attach audio on `local`. A browser that `bun verify` drives can't choose a file, so the test build
 drops a 60 second MP3 named `harbour.mp3` onto the message box when the browser presses
 Control+Shift+Y. Queue the listen turn first:
@@ -62,18 +81,17 @@ call's outcome beyond the page:
 bun verify db query "select kind, payload from records where kind = 'tool_result' order by sequence desc limit 2"
 ```
 
-Run the conversation on the loop harness with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`. On the
-first turn of a transcript, nixie writes `transcript_opened`, `input_added`, `request_started` and
-`message`. On a later turn of the same transcript, nixie writes the same records except
-`transcript_opened`. A run keeps the rows of earlier checks, so read the line of the turn you sent.
-Open the turn's group, then its "Step" group, and read its line with the box unticked and ticked.
-nixie writes `request_ended` only for a request that gets no answer. To see one, send a message with
-no reply queued, which fails the turn, as [Drive this app](../SKILL.md#drive-this-app) says.
+On the first turn of a transcript, nixie writes `transcript_opened`, `input_added`,
+`request_started` and `message`. On a later turn of the same transcript, nixie writes the same
+records except `transcript_opened`. A run keeps the rows of earlier checks, so read the line of the
+turn you sent. Open the turn's group, then its "Step" group, and read its line with the box unticked
+and ticked. nixie writes `request_ended` only for a request that gets no answer. To see one, send a
+message with no reply queued, which fails the turn, as [Drive this app](../SKILL.md#drive-this-app)
+says.
 
-For a kept reply, start the loop harness again with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`,
-and queue an answer that nixie keeps with `action script-kept-reply-kill`. The action kills nixie
-once the step stores that answer. `bun verify` then starts nixie again, and nixie ends the killed
-step as interrupted:
+For a kept reply, run `bun verify up --restart`, and queue an answer that nixie keeps with
+`action script-kept-reply-kill`. The action kills nixie once the step stores that answer.
+`bun verify` then starts nixie again, and nixie ends the killed step as interrupted:
 
 ```wringer
 bun verify sign-in

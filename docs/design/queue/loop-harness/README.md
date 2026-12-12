@@ -57,8 +57,11 @@ The owner has answered every question of the design, and what stays open is a me
   profile with `harness: loop`, and the client shows kept replies and hides transcript records by
   default. The call role and the removal of the 2 older harnesses are still unbuilt in part 7. The
   loop harness refuses the call role until the voice call design
-  ([Linear](https://linear.app/zgeoff/issue/GEO-2986)), and the 2 older harnesses stay the default.
-  A part counts as built when its code is merged with its tests against a scripted model.
+  ([Linear](https://linear.app/zgeoff/issue/GEO-2986)). The test build, the preview and the verify
+  build run the conversation, task and checker roles on the loop harness, and the call role on the
+  Agent SDK harness. The Compose recipe and the reference Kubernetes manifests keep the Agent SDK
+  harness until they pin a release whose config accepts a loop profile. A part counts as built when
+  its code is merged with its tests against a scripted model.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.

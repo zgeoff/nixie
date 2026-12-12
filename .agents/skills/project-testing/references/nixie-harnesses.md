@@ -2,14 +2,17 @@
 
 Pick the harness by what the suite needs:
 
-- Use the spawned harness, `startE2ENixie`, in a suite in `apps/server/e2e/`, when the suite needs
-  the real conversation guest, a crash, a signal, an exit code, or a restart on the same data
-  directory. Only a child process gives a test those. The conversation guest is the program that
-  runs each turn through the Agent SDK inside a sandbox, as the
-  [glossary](../../../../docs/glossary.md) says.
+- Use the spawned harness, `startE2ENixie`, in a suite in `apps/server/e2e/`, when the suite needs a
+  real guest, a crash, a signal, an exit code, or a restart on the same data directory. Only a child
+  process gives a test those. The spawned harness runs the conversation, task and checker roles on
+  the loop harness, with the loop guest in each step's sandbox, and the call role on the Agent SDK
+  harness. Pass `isAgentSDKHarness: true` only in a suite that tests the Agent SDK harness, and
+  `isLoopGuestScripted: true` in a crash suite that scripts each step's answer.
 - Use the in-process harness, `startInProcessNixie`, for every other suite that starts nixie, except
-  a browser journey, which starts nixie through `startWebJourney`. Only an in-process test can read
-  the turn frames: the messages each turn sends to the conversation guest.
+  a browser journey, which starts nixie through `startWebJourney`. The in-process harness runs every
+  role on the Agent SDK harness. Only an in-process test can read the turn frames: the messages each
+  turn sends to the conversation guest, the program that runs each turn through the Agent SDK inside
+  a sandbox, as the [glossary](../../../../docs/glossary.md) says.
 
 Put an in-process suite in a `*.test.ts` file beside the source file it tests. When it runs one flow
 across several packages, put it beside the source file in `apps/server/src/` that wires those
@@ -52,6 +55,9 @@ first start. To run one file, run `bun x rig e2e <path>`.
 
 - The test process holds a scripted model, and a provider double that answers in place of the
   outside service that a connector's tool reaches.
+- Queue one reply for each model request. On the loop harness, each request is a step of its own, so
+  the step key `<thread>:<n>` counts requests. A step whose request finds no reply left fails at
+  once.
 - A fault point is a named place in the server. An action or a step that reaches an armed fault
   point reports its arrival and waits there until the test releases it or kills nixie.
 - Each start of nixie runs one action of its own, on the `queue-check` thread, to check its action
