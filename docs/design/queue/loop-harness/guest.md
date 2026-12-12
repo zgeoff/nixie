@@ -384,9 +384,9 @@ The `checker` role:
   request's cached tokens, and build the stored input again to check that the second request repeats
   each earlier message of the first byte for byte, once the cache markers are removed. Part 5 is
   built on the 3 routes that passed, and does not wait for this route, because no deployment holds
-  an Anthropic API key to measure with. Run the measurement before a release build serves a profile
-  on that route. When the route refuses a shape or misses the cache, serve no profile on that route
-  with tool search on, and bring the result to the owner.
+  an Anthropic API key to measure with. A release build serves a profile on that route before the
+  measurement runs. When the route refuses a shape or misses the cache, serve no profile on that
+  route with tool search on, and bring the result to the owner.
 - **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
   skills that name a tool then stay true, and the tools module holds both directions of the mapping.
   A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to
@@ -438,9 +438,8 @@ The `checker` role:
   plan logins, and no spike sent a load with an Anthropic API key. Run the measurement in
   [Designer's calls and assumptions](#designers-calls-and-assumptions). Part 5 does not wait for it.
   [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
-- **For a measurement: does the guest behave the same in a real sandbox, with a Claude plan token
-  behind a stand-in?** Each spike ran the guest and the host as 2 processes on one machine, with no
-  broker of nixie's. One spike sent ChatGPT plan requests of this shape through the model gateway's
-  plan route, outside a sandbox. The measurement runs a whole turn with tools in a real sandbox, on
-  each credential kind. Until then the harness serves no role in a release build.
+- **For a measurement: does the guest behave the same in a real sandbox on an API key?** A turn with
+  tools passed in a real sandbox, behind nixie's broker, on a Claude plan login and on a ChatGPT
+  plan through the model gateway's plan route. No turn has run there on an OpenAI API key or an
+  Anthropic API key, and a release build serves a profile on either key unmeasured.
   [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)

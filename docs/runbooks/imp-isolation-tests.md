@@ -238,17 +238,18 @@ stand-in takes the impd token from nixie's environment.
    bun run test:imp apps/server/src/sandbox/build-loop-settings.imp.test.ts
    ```
 
-   Expect `3 pass`, `2 skip` and `0 fail`. The 2 skips are the live rows, which run only by hand, as
+   Expect `4 pass`, `3 skip` and `0 fail`. The 3 skips are the live rows, which run only by hand, as
    [Run the live rows by hand](#run-the-live-rows-by-hand) says. The lane builds nixie's test bundle
-   before the tests start. A skipped test has not passed. When one of the other 3 skips, check that
+   before the tests start. A skipped test has not passed. When one of the other 4 skips, check that
    the shell sets `NIXIE_IMP_TEST_URL`, `NIXIE_IMP_TEST_TOKEN`, `NIXIE_IMP_TEST_LOOP_MANIFEST`,
    `NIXIE_IMP_TEST_LOOP_RELAY` and `NIXIE_IMP_TEST_LOOP_MODEL_PORT`.
 
-| Test                                 | What a pass shows                                                                                                                                                                                                                         |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A conversation turn with a tool call | The guest's 2 requests reached the model with the key that impd added, nixie kept the reply, and each `model.message` record holds its request's usage.                                                                                   |
-| A started task that ends             | The task's report ended its task run when its turn ended, the task closed, and the report woke the conversation.                                                                                                                          |
-| A guest killed after a tool call     | The tool call ran and settled, then the guest died while the next request waited for its answer. nixie ended that request as `failed` with the error `guest`, sent the same input again in the next step, and did not run the call again. |
+| Test                                     | What a pass shows                                                                                                                                                                                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A conversation turn with a tool call     | The guest's 2 requests reached the model with the key that impd added, nixie kept the reply, and each `model.message` record holds its request's usage.                                                                                   |
+| A search, then a call of the loaded tool | The transcript opened with `place.list` deferred, the search result loaded it, the call ran, and each of the turn's 3 requests carried the key that impd added.                                                                           |
+| A started task that ends                 | The task's report ended its task run when its turn ended, the task closed, and the report woke the conversation.                                                                                                                          |
+| A guest killed after a tool call         | The tool call ran and settled, then the guest died while the next request waited for its answer. nixie ended that request as `failed` with the error `guest`, sent the same input again in the next step, and did not run the call again. |
 
 Each test also reads the whole log after nixie stops, with every erasable field and attachment
 decrypted. It checks that no payload, erasable field or attachment holds the key, as it is or
@@ -257,16 +258,18 @@ decrypted the fields. A field or an attachment that the read cannot decrypt fail
 
 ### Run the live rows by hand
 
-The 2 live rows of the same suite start the guest of the manifest's `loop` image in an imp, and run
+The 3 live rows of the same suite start the guest of the manifest's `loop` image in an imp, and run
 one turn with a tool call against a real model API. The turn sends a request that offers a tool,
-then a request with the tool's result. Each request leaves the imp through impd's broker, which adds
-the credential. The live rows check the guest, the broker and the provider, and run no nixie role.
-To check the roles, run [Check the loop harness](#check-the-loop-harness).
+then a request with the tool's result. In the third row, the model searches for a deferred tool,
+then calls the tool that the search loaded. The third row runs only for a credential that impd
+holds. Each request leaves the imp through impd's broker, which adds the credential. The live rows
+check the guest, the broker and the provider, and run no nixie role. To check the roles, run
+[Check the loop harness](#check-the-loop-harness).
 
 Each row spends 2 requests from the credential's account, so CI never runs one. Set
 `NIXIE_IMP_LIVE_LOOP` to the one credential you check, and the suite runs only that credential's
-row. With `NIXIE_IMP_LIVE_LOOP` unset, the suite skips both rows. The suite refuses to load in these
-cases:
+rows. With `NIXIE_IMP_LIVE_LOOP` unset, the suite skips all 3 rows. The suite refuses to load in
+these cases:
 
 - `NIXIE_IMP_LIVE_LOOP` names no credential in the table below.
 - `NIXIE_IMP_LIVE_LOOP` is unset, and the shell sets another `NIXIE_IMP_LIVE_LOOP_` variable or one
@@ -335,11 +338,13 @@ The suite takes the model API and its base URL from the credential. Pass the mod
      bun run test:imp apps/server/src/sandbox/build-loop-settings.imp.test.ts -t 'live turn'
    ```
 
-   Expect `1 pass` for your credential's row, and `1 skip` for the other row. A pass shows 2
-   answers. The first stops on a call to `read_tide`. The second ends with text that holds the
-   tool's result, `06:42`. Each answer holds usage with output tokens. When the first request fails,
-   the test fails with the guest's error code, such as `auth` for a credential the API refused, and
-   never with the API's own error text.
+   For an API key or a Claude plan, expect `2 pass` and `1 skip`. For a ChatGPT plan, expect
+   `1 pass` and `2 skip`. A pass of the tool turn shows 2 answers. The first stops on a call to
+   `read_tide`. The second ends with text that holds the tool's result, `06:42`. Each answer holds
+   usage with output tokens. A pass of the search turn shows 2 answers, which call
+   `mcp__nixie__tool_search`, then `mcp__nixie__read_tide`. When the first request fails, the test
+   fails with the guest's error code, such as `auth` for a credential the API refused, and never
+   with the API's own error text.
 
 5. If you added a secret in step 2 for this run only, remove it.
 
