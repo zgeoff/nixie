@@ -175,9 +175,9 @@ route.
 The spike sent 24 live requests of the 28 it may spend. On the OpenAI API, 3 sequences stopped after
 their first request, because the model called the note tool and the spike then expected the search.
 The control now answers whichever tool the model calls first, with the same text, and its third try
-sent both requests. With the product's wording, `--first` stopped 6 more sequences after request 1
-on purpose, whichever tool the model called. So of the 9 below, 3 stopped on an unexpected call and
-6 by the flag.
+sent both requests. With the product's wording, the spike ran 6 more sequences with `--first`, which
+stops each after request 1 whichever tool the model called. So of the 9 below, 3 stopped on an
+unexpected call and 6 by the flag.
 
 | Route        | Requests | Sequences                                         |
 | ------------ | -------- | ------------------------------------------------- |

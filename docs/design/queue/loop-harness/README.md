@@ -57,8 +57,8 @@ The owner has answered every question of the design, and what stays open is a me
   the client shows kept replies and hides transcript records by default. A part counts as built when
   its code is merged with its tests against a scripted model. Tool search has 2 tests that have not
   run: a search and a loaded call in a real sandbox, and the same turn with a live model. The spike
-  below sent tool search's shapes live before the search tool was built, so it does not stand for
-  them.
+  below sent tool search's shapes to live models before the search tool was built, so its results
+  count as neither test.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
