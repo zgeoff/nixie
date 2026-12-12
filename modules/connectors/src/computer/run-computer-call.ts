@@ -142,7 +142,7 @@ function scanText(text: string, scan: SecretScan): Promise<ScanVerdict> {
   });
 }
 
-const vaultCookieReason = 'the request’s cookies hold a stored secret, so it was not sent';
+const storedCookieReason = 'the request’s cookies hold a stored secret, so it was not sent';
 
 // A browser request's Cookie header gets no public rule, because public rules match ordinary
 // cookies, such as a shop's cart cookie, and would block every later request to the site. It is
@@ -170,7 +170,7 @@ async function scanCookies(
 
   options.logger(contentRefusalEvent, { rule: 'stored-secret' });
 
-  return { kind: 'refuse', reason: vaultCookieReason };
+  return { kind: 'refuse', reason: storedCookieReason };
 }
 
 export function sortCallResult(result: CallResult): ComputerOutcome {
