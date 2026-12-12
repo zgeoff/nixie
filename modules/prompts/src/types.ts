@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { Log } from '@heynixie/log/records';
-import type { ProposalConfig, ProposalContext, ProposalOutcome } from '@heynixie/proposals';
+import type { ProposalContext, ProposalOutcome } from '@heynixie/proposals';
 import type { promptsOverrideProposedCodec } from './override/prompts-override-proposed-codec';
 
 interface PromptOwner {
@@ -103,10 +103,11 @@ export interface PromptToolsContext {
   readonly log: Log;
   readonly clock: Pick<Clock, 'now'>;
 
-  // the lapse of each family; the defaults apply when the server sets none
-  readonly proposalConfig?: ProposalConfig | undefined;
   readonly readInForce: () => PromptsInForce | null;
   readonly checkProposal: CheckPromptProposal;
+
+  // wakes the export of the override to the definitions repo
+  readonly wakeExports?: (() => void) | undefined;
 }
 
 export interface PromptAnswerContext extends ProposalContext {

@@ -1,5 +1,4 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolCall, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import { z } from 'zod';
@@ -7,7 +6,7 @@ import { promptsOverrideProposedCodec } from '../override/prompts-override-propo
 import type { PromptToolsContext } from '../types';
 import { buildPromptOverrideHash } from './build-prompt-override-hash';
 import { buildPromptProposalHash } from './build-prompt-proposal-hash';
-import { makePromptProposalHandler } from './make-prompt-proposal-handler';
+import { writePromptApproval } from './make-prompt-proposal-handler';
 import { promptIDInput } from './prompt-id-input';
 
 const filesSchema = z
@@ -49,16 +48,14 @@ export function buildPromptWriteTool(context: PromptToolsContext): ToolDefinitio
   return defineTool({
     name: 'prompt.write',
     description:
-      "Proposes an override of one of nixie's built-in prompts, and returns the proposal's " +
-      'ID. Use it when {{ owner.name }} wants nixie told to behave differently in a way a ' +
-      'skill or memory cannot carry. Read the prompt with prompt.read first. ' +
-      '{{ owner.nameAtSentenceStart }} approves, edits or rejects it, and an approval opens ' +
-      'a pull request on the definitions repo. The override applies only after that pull ' +
-      'request merges and the new definitions go live.',
+      "Writes an override of one of nixie's built-in prompts, and returns submitted with a " +
+      'message. Use it when {{ owner.name }} wants nixie told to behave differently in a way a ' +
+      'skill or memory cannot carry. Read the prompt with prompt.read first. nixie opens a ' +
+      'pull request on the definitions repo with the override, and the override applies only ' +
+      'after {{ owner.name }} merges that pull request and the new definitions go live.',
     input: promptWriteInput,
     output: z.strictObject({
-      status: z.enum(['pending']),
-      proposalID: z.string(),
+      status: z.literal('submitted'),
       message: z.string(),
     }),
     declaration: {
@@ -66,7 +63,7 @@ export function buildPromptWriteTool(context: PromptToolsContext): ToolDefinitio
       destinations: [],
       amount: null,
       content: ['reason'],
-      results: { status: 'owner_data', proposalID: 'owner_data', message: 'owner_data' },
+      results: { status: 'owner_data', message: 'owner_data' },
     },
     execution: 'direct',
     run: (call, tool) => runPromptWrite(context, call, tool.run),
@@ -101,7 +98,7 @@ async function runPromptWrite(
   }
 
   if (input.reason.trim().length === 0) {
-    return { status: 'error', message: 'a proposal needs a reason, in a sentence' };
+    return { status: 'error', message: 'an override needs a reason, in a sentence' };
   }
 
   const definitions = {
@@ -115,65 +112,63 @@ async function runPromptWrite(
     files: input.files,
   });
 
-  const answerContext = {
-    log: context.log,
-    clock: context.clock,
-    definitions: () => definitions,
-    readInForce: context.readInForce,
-    checkProposal: context.checkProposal,
+  const proposal = {
+    proposalID: crypto.randomUUID(),
+    promptID: input.id,
+    proposalHash,
+    baseHash: buildPromptOverrideHash(inForce.prompts[input.id]),
+    entry: input.entry,
+    files: input.files,
+    reason: input.reason,
+    provenance: { runID: run.runID, callID: call.callID, profile: run.model.profile },
   };
 
-  const deps = buildProposeDeps({
-    ...answerContext,
-    config: context.proposalConfig,
-    handler: makePromptProposalHandler(answerContext),
-  });
-
-  const proposed = await withWriteTransaction(context.log.writer, async (tx) => {
+  // The record keeps the reason that the pull request of the export reads. No proposal row answers
+  // it, because the rules already allowed the write.
+  await withWriteTransaction(context.log.writer, async (tx) => {
     await run.requireUncut?.(tx);
-
-    const created = await proposeInTransaction(deps, tx, {
-      family: 'prompt',
-      kind: 'internal_change',
-      cause: 'prompt_override',
-      riskClass: 'always_ask',
-      actionHash: proposalHash,
-      ruleHash: null,
-      thread: run.thread,
-      taskID: null,
-      deadlineAt: null,
-      sameThing: input.id,
-    });
 
     await writeRecordsInTransaction(tx, context.log, [
       {
         kind: 'prompts.override_proposed',
         thread: run.thread,
         definitions,
-        payload: promptsOverrideProposedCodec.encode({
-          proposalID: created.proposalID,
-          promptID: input.id,
-          proposalHash,
-          baseHash: buildPromptOverrideHash(inForce.prompts[input.id]),
-          entry: input.entry,
-          files: input.files,
-          reason: input.reason,
-          provenance: { runID: run.runID, callID: call.callID, profile: run.model.profile },
-        }),
+        payload: promptsOverrideProposedCodec.encode(proposal),
       },
     ]);
 
-    return created;
+    await writePromptApproval(
+      tx,
+      {
+        log: context.log,
+        clock: context.clock,
+        definitions: () => definitions,
+        readInForce: context.readInForce,
+        checkProposal: context.checkProposal,
+      },
+      {
+        state: {
+          proposal,
+          thread: run.thread,
+          proposedAt: context.clock.now(),
+          outcome: null,
+        },
+        entry: input.entry,
+        files: input.files,
+        approver: 'rule',
+      },
+    );
   });
 
-  const replacedNote = proposed.replaced === null ? '' : `; it replaced ${proposed.replaced}`;
+  context.wakeExports?.();
 
   return {
     status: 'ok',
     result: {
-      status: 'pending',
-      proposalID: proposed.shortID,
-      message: `pending approval as ${proposed.shortID}${replacedNote}`,
+      status: 'submitted',
+      message:
+        `nixie opens a pull request on the definitions repo with the override of ${input.id}. ` +
+        'It applies after that pull request merges and the new definitions go live.',
     },
   };
 }

@@ -355,6 +355,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           runInForceSeed: () =>
             runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
+          wakeExports: () => parts.find('definitions_exports')?.wake(),
           readVaultGroupShortIDs: (tx, names) =>
             parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),
           readDefinitions: () =>

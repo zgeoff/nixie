@@ -117,7 +117,6 @@ export async function startConversationEndpoint(
       relatedMemory,
       log: options.context.log,
       clock: options.context.clock,
-      proposalConfig: buildProposalConfig(options.config),
       readInForce: tools.readInForce,
       refreshDefinitions: tools.refreshDefinitions,
       runInForceSeed: tools.runInForceSeed,
@@ -128,9 +127,9 @@ export async function startConversationEndpoint(
   const promptContext = {
     log: options.context.log,
     clock: options.context.clock,
-    proposalConfig: buildProposalConfig(options.config),
     readInForce: tools.readInForce,
     checkProposal: checkPromptProposal,
+    wakeExports: tools.wakeExports,
   };
 
   // An approved override reaches the definitions only through the export's pull request, so
