@@ -10,7 +10,7 @@ interface KeptReplyKillContext {
 export const keptReplyKillAction = {
   name: 'script-kept-reply-kill',
   summary:
-    "Queue the scripted model's answer that holds the reply --text and a clock read, and the closing reply --closing, then kill nixie once the conversation's step stores that answer. The harness starts nixie again, which ends the cut step as interrupted, and the next step sends the closing request. Needs a start with NIXIE_VERIFY_LOOP=1, which runs the conversation on the loop harness",
+    "Queue the scripted model's answer that holds the reply --text and a clock read, and the closing reply --closing, then kill nixie once the conversation's step stores that answer. The harness starts nixie again, which ends the cut step as interrupted, and the next step sends the closing request",
   effect: 'write',
   targets: ['local'],
   input: controlRoutes.addKeptReplyKill.input,

@@ -13,9 +13,6 @@ export interface KeptReplyKillDependencies {
 
   // the nixie process that runs now, which the harness replaces after each exit
   readonly readServer: () => KilledServer;
-
-  // whether the harness runs the conversation on the loop harness, which the fault point needs
-  readonly isLoopOn: boolean;
 }
 
 const point = 'loop.message.stored';
@@ -27,10 +24,6 @@ export async function runKeptReplyKill(
   dependencies: KeptReplyKillDependencies,
   reply: z.output<typeof controlRoutes.addKeptReplyKill.input>,
 ): Promise<number> {
-  if (!dependencies.isLoopOn) {
-    throw new Error('the harness runs no loop harness: start it with NIXIE_VERIFY_LOOP=1');
-  }
-
   const server = dependencies.readServer();
 
   await server.request('arm', { point, kind: 'task', workID: 'conversation', times: 1 });

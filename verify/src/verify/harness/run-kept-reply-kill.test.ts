@@ -48,7 +48,6 @@ function setupTest() {
             },
           },
           readServer: () => server,
-          isLoopOn: true,
         },
         { text: 'The kettle is on.', closing: 'Tea in 4 minutes.' },
       ),
@@ -96,19 +95,4 @@ test('it kills nothing when nixie exits before the step stores the answer', asyn
   await Promise.resolve();
 
   expect(ctx.calls).not.toContainEqual(['kill']);
-});
-
-test('it refuses a harness that runs no loop harness', () => {
-  expect(
-    runKeptReplyKill(
-      {
-        model: { addReplies: () => {} },
-        readServer: () => {
-          throw new Error('the refusal reads no server');
-        },
-        isLoopOn: false,
-      },
-      { text: 'The kettle is on.', closing: 'Tea in 4 minutes.' },
-    ),
-  ).rejects.toThrow(/NIXIE_VERIFY_LOOP=1/u);
 });
