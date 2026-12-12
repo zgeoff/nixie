@@ -12,7 +12,6 @@ import type { MessageAnswer } from './build-message-record';
 import { buildMessageRecord } from './build-message-record';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { buildTranscriptOpened } from './build-transcript-opened';
-import { collectCallableTools } from './collect-callable-tools';
 import { collectTranscript } from './collect-transcript';
 import { pickOpeningTools } from './pick-opening-tools';
 import { readOpeningMessages } from './read-opening-messages';
@@ -36,8 +35,7 @@ export async function writeCompactionRecords(
 ): Promise<number | null> {
   const opening = await readOpeningMessages(loop, { kind: 'compaction' }, answer.summary);
 
-  // each tool the superseded transcript could call, which the new opening loads from the start
-  const callable = collectCallableTools(collectTranscript(loop.records));
+  const tools = pickOpeningTools(collectTranscript(loop.records));
 
   const written = await writeStepRecords(
     loop,
@@ -48,7 +46,7 @@ export async function writeCompactionRecords(
         buildTranscriptOpened(loop, {
           reason: 'compaction',
           summary: getSummarySequence(records),
-          sent: { ...answer.sent, tools: pickOpeningTools(answer.sent.tools, callable) },
+          sent: { ...answer.sent, tools },
           messages: opening.messages,
         }),
       ],

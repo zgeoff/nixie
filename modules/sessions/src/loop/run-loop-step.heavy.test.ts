@@ -11,7 +11,7 @@ import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import { buildToolSearchTool } from '@heynixie/tools/search';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockToolDefinition, buildServerToolSource } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -45,6 +45,9 @@ interface RunnerOverrides {
 
   // the context window, which leaves the step no compaction unless a test gives one
   readonly contextTokens?: number;
+
+  // the names the task run may call besides the test's own tools, such as a server's wildcard
+  readonly toolNames?: readonly string[];
 }
 
 async function setupTest() {
@@ -75,6 +78,9 @@ async function setupTest() {
   });
 
   const noteReads = { count: 0 };
+
+  // a tool server that serves none of its tools until a test exposes them
+  const server = buildServerToolSource(['boxxy.item_get', 'boxxy.item_list']);
 
   const host = await startTestSessionHost({
     clock,
@@ -112,6 +118,7 @@ async function setupTest() {
       }),
       buildToolSearchTool(),
     ],
+    sources: [server.source],
   });
 
   const credentials = await createTestCredentials({
@@ -124,6 +131,7 @@ async function setupTest() {
     ...host,
     clock,
     noteReads,
+    server,
     startRunner: async (replies: readonly ScriptedReply[], overrides: RunnerOverrides = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
 
@@ -144,7 +152,13 @@ async function setupTest() {
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
         tools: overrides.tools ?? host.endpoint,
-        toolNames: ['notes_read', 'beds_photo', 'bed_photo', 'bed_label'],
+        toolNames: [
+          'notes_read',
+          'beds_photo',
+          'bed_photo',
+          'bed_label',
+          ...(overrides.toolNames ?? []),
+        ],
         image: 'conversation',
         limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
         command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
@@ -1126,5 +1140,61 @@ test('it opens a compaction with each loaded tool unflagged and the same tools h
         '- mcp__nixie__beds_photo\n- mcp__nixie__bed_photo\n- mcp__nixie__bed_label',
     },
     noteReads: 1,
+  });
+});
+
+test("it opens a compaction with the superseded opening's tools and hash when a server gains a tool before the compacting step", async () => {
+  const ctx = await setupTest();
+
+  ctx.server.expose(['boxxy.item_get']);
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([
+          { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
+        ]),
+      },
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { toolSearch: true, contextTokens: 200_000, toolNames: ['boxxy.*'] },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+
+  ctx.server.expose(['boxxy.item_get', 'boxxy.item_list']);
+
+  await ctx.runNextStep(started.runner);
+
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  const compacted = openings.at(-1);
+
+  invariant(compacted?.erasable.status === 'readable', 'the compaction wrote no opening');
+
+  expect({
+    reasons: openings.map((record) => record.payload['reason']),
+    toolsHashes: new Set(openings.map((record) => record.payload['toolsHash'])).size,
+    tools: transcriptOpenedFieldsSchema
+      .parse(compacted.erasable.fields)
+      .tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
+  }).toStrictEqual({
+    reasons: ['first', 'compaction'],
+    toolsHashes: 1,
+    tools: [
+      ['mcp__nixie__notes_read', false],
+      ['mcp__nixie__beds_photo', true],
+      ['mcp__nixie__bed_photo', true],
+      ['mcp__nixie__bed_label', true],
+      ['mcp__nixie__boxxy_item_get', true],
+      ['mcp__nixie__tool_search', false],
+    ],
   });
 });

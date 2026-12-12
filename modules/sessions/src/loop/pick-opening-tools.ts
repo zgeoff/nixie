@@ -1,12 +1,23 @@
+import type { LogRecord } from '@heynixie/log/records';
+import { modelTranscriptOpenedCodec, transcriptOpenedFieldsSchema } from '@heynixie/models';
 import type { ToolDeclaration } from '@heynixie/wire/loop';
+import invariant from 'tiny-invariant';
+import { collectCallableTools } from './collect-callable-tools';
 
-// The tool list of a compaction's opening: each tool the superseded transcript could call holds no
-// deferred flag, so the model never searches for a tool twice. The list keeps its order, and the
-// tools hash leaves the flag out, so the new opening keeps the hash.
-export function pickOpeningTools(
-  tools: readonly ToolDeclaration[],
-  callable: readonly string[],
-): ToolDeclaration[] {
+// The superseded opening's tools, in order, with no deferred flag on each tool that transcript could
+// call, so the model never searches twice. A tool the registry gained since stays out, so the tools
+// hash, which leaves the flag out, holds.
+export function pickOpeningTools(transcript: readonly LogRecord[]): ToolDeclaration[] {
+  const opening = transcript.find((record) => record.kind === modelTranscriptOpenedCodec.kind);
+
+  invariant(
+    opening?.erasable.status === 'readable',
+    'a compaction sums up a transcript whose opening is readable',
+  );
+
+  const tools = transcriptOpenedFieldsSchema.parse(opening.erasable.fields).tools;
+  const callable = collectCallableTools(transcript);
+
   return tools.map((tool) => {
     if (tool.isDeferred !== true || !callable.includes(tool.name)) {
       return tool;
