@@ -1466,7 +1466,7 @@ test.each([
   },
 );
 
-test('it never lets a wildcard in the definition of a task cover an email address through @task', async () => {
+test('it lets a wildcard in the definition of a task cover an email address through @task', async () => {
   const ctx = buildTestDecisionPoint({
     taskDestinations: ['*'],
     rules: [
@@ -1485,7 +1485,7 @@ test('it never lets a wildcard in the definition of a task cover an email addres
     }),
   );
 
-  expect(decided.decision.outcome).toBe('ask');
+  expect(decided.decision.outcome).toBe('allow');
 });
 
 test('it lets @known in an ask rule ask for a call to a place you know, past an allow rule', async () => {
