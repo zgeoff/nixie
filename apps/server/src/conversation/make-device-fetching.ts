@@ -63,7 +63,6 @@ export function makeDeviceFetching(options: DeviceFetchingOptions): DeviceFetchi
         sources: stored.inputs.sources,
         at: options.clock.now(),
         turnMessageSequence: stored.inputs.turnMessageSequence,
-        onBehalfOf: stored.inputs.onBehalfOf,
         snapshot: options.definitions().snapshotHash,
       });
 

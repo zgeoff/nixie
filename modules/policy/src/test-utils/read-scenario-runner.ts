@@ -88,7 +88,6 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
       sources: step.sources ?? ['own_data'],
       at: step.at ?? scenarioStartMs,
       turnMessageSequence: null,
-      onBehalfOf: [],
       snapshot: 'snapshot-1',
     });
 

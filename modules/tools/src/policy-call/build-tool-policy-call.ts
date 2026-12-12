@@ -12,7 +12,6 @@ const defaultFrame: StepPolicyFrame = {
   context: 'task',
   definitionID: null,
   turnMessageSequence: null,
-  onBehalfOf: [],
   sources: [],
 };
 
@@ -54,7 +53,6 @@ export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): Polic
     sources: facts.sources ?? frame.sources,
     at: facts.at,
     turnMessageSequence: frame.turnMessageSequence,
-    onBehalfOf: frame.onBehalfOf,
     snapshot: facts.definitions.snapshotHash,
     ...(facts.effects === undefined ? {} : { effects: facts.effects }),
     ...(facts.entryGroup === undefined ? {} : { entryGroup: facts.entryGroup }),

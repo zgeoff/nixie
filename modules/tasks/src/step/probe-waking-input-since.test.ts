@@ -40,7 +40,6 @@ test('it finds nothing when only a message that did not wake the task arrived af
         to: claim.lease.workID,
         kind: 'chat',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,

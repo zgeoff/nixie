@@ -21,100 +21,7 @@ async function setupTest() {
   return nixie;
 }
 
-test('it lists a skill proposal, rejects it with your reason, and the next turn reads the reason', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'skill.write',
-        input: {
-          name: 'tide-tables',
-          files: [
-            {
-              path: 'SKILL.md',
-              text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
-            },
-          ],
-        },
-      },
-    },
-    { text: 'Proposed.' },
-    { text: 'Understood.' },
-  );
-
-  await api.client.conversation.send({
-    clientMessageId: crypto.randomUUID(),
-    spans: [],
-    text: 'Write a skill for reading tide tables.',
-    thread: 'conversation',
-  });
-
-  await waitForCondition(async () => {
-    const page = await api.client.conversation.read({ thread: 'conversation' });
-
-    return page.records.some((record) => record.message?.text === 'Proposed.');
-  });
-
-  const listed = await runHostCommand(ctx.configPath, ['skill-pending']);
-
-  const [{ proposalID, skillHash }] = z
-    .tuple([z.object({ proposalID: z.string(), skillHash: z.string() })])
-    .parse(JSON.parse(listed.stdout));
-
-  await runHostCommand(ctx.configPath, [
-    'skill-reject',
-    proposalID,
-    '--hash',
-    skillHash,
-    '--reason',
-    'the tide tables come from a feed',
-  ]);
-
-  const after = await runHostCommand(ctx.configPath, ['skill-pending']);
-
-  await api.client.conversation.send({
-    clientMessageId: crypto.randomUUID(),
-    spans: [],
-    text: 'Fine, never mind.',
-    thread: 'conversation',
-  });
-
-  await waitForCondition(async () => {
-    const page = await api.client.conversation.read({ thread: 'conversation' });
-
-    return page.records.some((record) => record.message?.text === 'Understood.');
-  });
-
-  expect(JSON.parse(listed.stdout)).toMatchObject([
-    {
-      proposalID,
-      name: 'tide-tables',
-      baseHash: null,
-      inForce: null,
-      untypedToken: null,
-      files: [
-        {
-          path: 'SKILL.md',
-          text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
-        },
-      ],
-    },
-  ]);
-
-  expect(JSON.parse(after.stdout)).toStrictEqual([]);
-
-  expect(ctx.guest.turns.at(-1)?.input).toMatchObject([
-    {
-      text: expect.stringMatching(
-        /Your skill write [a-z0-9]{10} \(Write the skill tide-tables\.\) was declined: the tide tables come from a feed/u,
-      ),
-    },
-  ]);
-});
-
-test('it lists a new version beside the version in force with no untyped token, and an approval puts it in force', async () => {
+test('it puts a skill that nixie wrote in force at once, and lists it as written beside the version it replaced', async () => {
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
@@ -137,7 +44,7 @@ test('it lists a new version beside the version in force with no untyped token, 
         input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text: proposedText }] },
       },
     },
-    { text: 'Proposed.' },
+    { text: 'Written.' },
   );
 
   await api.client.conversation.send({
@@ -150,24 +57,14 @@ test('it lists a new version beside the version in force with no untyped token, 
   await waitForCondition(async () => {
     const page = await api.client.conversation.read({ thread: 'conversation' });
 
-    return page.records.some((record) => record.message?.text === 'Proposed.');
+    return page.records.some((record) => record.message?.text === 'Written.');
   });
 
-  const listed = await runHostCommand(ctx.configPath, ['skill-pending']);
-
-  const [{ proposalID, skillHash }] = z
-    .tuple([z.object({ proposalID: z.string(), skillHash: z.string() })])
-    .parse(JSON.parse(listed.stdout));
-
-  const approved = await runHostCommand(ctx.configPath, [
-    'skill-approve',
-    proposalID,
-    '--hash',
-    skillHash,
-  ]);
-
-  const after = await runHostCommand(ctx.configPath, ['skill-pending']);
   const written = await runHostCommand(ctx.configPath, ['skill-written']);
+
+  const [{ skillHash }] = z
+    .tuple([z.object({ skillHash: z.string() })])
+    .parse(JSON.parse(written.stdout));
 
   ctx.signalStop();
 
@@ -175,31 +72,12 @@ test('it lists a new version beside the version in force with no untyped token, 
 
   const seeds = run.records.filter((record) => record.kind === 'definitions_seeded');
 
-  expect(JSON.parse(listed.stdout)).toMatchObject([
-    {
-      proposalID,
-      name: 'tide-tables',
-      files: [{ path: 'SKILL.md', text: proposedText }],
-      inForce: { origin: 'definitions', files: [{ path: 'SKILL.md', text: inForceText }] },
-      untypedToken: null,
-      isStale: false,
-    },
-  ]);
-
-  expect(JSON.parse(approved.stdout)).toStrictEqual({
-    proposalID,
-    approvalID: expect.toBeString(),
-    skillHash,
-  });
-
-  expect(JSON.parse(after.stdout)).toStrictEqual([]);
-
   expect(JSON.parse(written.stdout)).toMatchObject([
-    { proposalID, name: 'tide-tables', skillHash, isConflict: false },
+    { name: 'tide-tables', skillHash, isConflict: false },
   ]);
 
-  expect(run.records.filter((record) => record.kind === 'skills.write_approved')).toMatchObject([
-    { thread: 'conversation', payload: { proposalID, skillHash, approver: 'owner' } },
+  expect(run.records.filter((record) => record.kind === 'skills.write_applied')).toMatchObject([
+    { thread: 'conversation', payload: { name: 'tide-tables', skillHash } },
   ]);
 
   expect(seeds.at(-1)).toMatchObject({
@@ -207,85 +85,6 @@ test('it lists a new version beside the version in force with no untyped token, 
       skills: [{ name: 'tide-tables', skillHash, origin: 'nixie' }],
       skillChanges: { added: [], changed: ['tide-tables'], removed: [] },
     },
-  });
-});
-
-test('it approves your edited files in place of the proposal, and puts them in force', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  const definitions = join(ctx.directory, 'definitions');
-  const proposedText = '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n';
-
-  const editedFiles = [
-    {
-      path: 'SKILL.md',
-      text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides, by port\n',
-    },
-  ];
-
-  const edited = checkSkillFiles('tide-tables', editedFiles);
-
-  invariant('skillHash' in edited);
-
-  await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
-
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'skill.write',
-        input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text: proposedText }] },
-      },
-    },
-    { text: 'Proposed.' },
-  );
-
-  await api.client.conversation.send({
-    clientMessageId: crypto.randomUUID(),
-    spans: [],
-    text: 'Write a tide tables skill.',
-    thread: 'conversation',
-  });
-
-  await waitForCondition(async () => {
-    const page = await api.client.conversation.read({ thread: 'conversation' });
-
-    return page.records.some((record) => record.message?.text === 'Proposed.');
-  });
-
-  const listed = await runHostCommand(ctx.configPath, ['skill-pending']);
-
-  const [{ proposalID, skillHash }] = z
-    .tuple([z.object({ proposalID: z.string(), skillHash: z.string() })])
-    .parse(JSON.parse(listed.stdout));
-
-  const approved = await runHostCommand(ctx.configPath, [
-    'skill-approve',
-    proposalID,
-    '--hash',
-    skillHash,
-    '--files',
-    JSON.stringify(editedFiles),
-  ]);
-
-  ctx.signalStop();
-
-  const run = await ctx.waitForExit();
-
-  const seeds = run.records.filter((record) => record.kind === 'definitions_seeded');
-
-  expect(JSON.parse(approved.stdout)).toStrictEqual({
-    proposalID,
-    approvalID: expect.toBeString(),
-    skillHash: edited.skillHash,
-  });
-
-  expect(run.records.filter((record) => record.kind === 'skills.write_approved')).toMatchObject([
-    { payload: { proposalID, skillHash: edited.skillHash, isEdited: true } },
-  ]);
-
-  expect(seeds.at(-1)).toMatchObject({
-    payload: { skills: [{ name: 'tide-tables', skillHash: edited.skillHash, origin: 'nixie' }] },
   });
 });
 
@@ -309,7 +108,7 @@ test("it resolves a conflict by keeping nixie's version, which stays in force wi
         input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text: proposedText }] },
       },
     },
-    { text: 'Proposed.' },
+    { text: 'Written.' },
     { toolUse: { name: 'skill.reload_all', input: {} } },
     { text: 'Reloaded.' },
   );
@@ -324,25 +123,14 @@ test("it resolves a conflict by keeping nixie's version, which stays in force wi
   await waitForCondition(async () => {
     const page = await api.client.conversation.read({ thread: 'conversation' });
 
-    return page.records.some((record) => record.message?.text === 'Proposed.');
+    return page.records.some((record) => record.message?.text === 'Written.');
   });
 
-  const listed = await runHostCommand(ctx.configPath, ['skill-pending']);
+  const first = await runHostCommand(ctx.configPath, ['skill-written']);
 
-  const [{ proposalID, skillHash }] = z
-    .tuple([z.object({ proposalID: z.string(), skillHash: z.string() })])
-    .parse(JSON.parse(listed.stdout));
-
-  const approved = await runHostCommand(ctx.configPath, [
-    'skill-approve',
-    proposalID,
-    '--hash',
-    skillHash,
-  ]);
-
-  const approvalID = z
-    .object({ approvalID: z.string() })
-    .parse(JSON.parse(approved.stdout)).approvalID;
+  const [{ approvalID, skillHash }] = z
+    .tuple([z.object({ approvalID: z.string(), skillHash: z.string() })])
+    .parse(JSON.parse(first.stdout));
 
   await writeFile(
     join(definitions, 'skills', 'tide-tables', 'SKILL.md'),
@@ -411,7 +199,7 @@ test("it resolves a skill nixie wrote by keeping the definitions' version, which
         },
       },
     },
-    { text: 'Proposed.' },
+    { text: 'Written.' },
   );
 
   await api.client.conversation.send({
@@ -424,25 +212,14 @@ test("it resolves a skill nixie wrote by keeping the definitions' version, which
   await waitForCondition(async () => {
     const page = await api.client.conversation.read({ thread: 'conversation' });
 
-    return page.records.some((record) => record.message?.text === 'Proposed.');
+    return page.records.some((record) => record.message?.text === 'Written.');
   });
 
-  const listed = await runHostCommand(ctx.configPath, ['skill-pending']);
+  const first = await runHostCommand(ctx.configPath, ['skill-written']);
 
-  const [{ proposalID, skillHash }] = z
-    .tuple([z.object({ proposalID: z.string(), skillHash: z.string() })])
-    .parse(JSON.parse(listed.stdout));
-
-  const approved = await runHostCommand(ctx.configPath, [
-    'skill-approve',
-    proposalID,
-    '--hash',
-    skillHash,
-  ]);
-
-  const approvalID = z
-    .object({ approvalID: z.string() })
-    .parse(JSON.parse(approved.stdout)).approvalID;
+  const [{ approvalID }] = z
+    .tuple([z.object({ approvalID: z.string() })])
+    .parse(JSON.parse(first.stdout));
 
   const resolved = await runHostCommand(ctx.configPath, [
     'skill-resolve',

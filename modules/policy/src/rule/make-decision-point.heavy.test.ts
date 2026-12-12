@@ -655,7 +655,7 @@ test('it asks about test.send and allows actions.log in the release bundle, whic
       '  readTaskDestinations: async () => [],',
       '  readConsent: async () => null,',
       '});',
-      'const base = { context: "task", definitionID: null, args: {}, destinations: [], sources: [], at: 1, turnMessageSequence: null, onBehalfOf: [], snapshot: "s" };',
+      'const base = { context: "task", definitionID: null, args: {}, destinations: [], sources: [], at: 1, turnMessageSequence: null, snapshot: "s" };',
       'const send = (await decide({ ...base, tool: "test.send", toolList: ["test.send"] })).decision;',
       'const log = (await decide({ ...base, tool: "actions.log", toolList: ["actions.log"] })).decision;',
       'console.log(JSON.stringify([send.outcome + send.stage, log.outcome + log.stage]));',

@@ -86,7 +86,7 @@ export const decisionSchema = z.object({
       canLift: z.boolean().exactOptional(),
       liftBudget: z.string().exactOptional(),
       turnMessageSequence: z.number().nullable(),
-      onBehalfOf: z.number().array(),
+      onBehalfOf: z.number().array().exactOptional(),
       effects: z.string().array().exactOptional(),
     })
     .exactOptional(),

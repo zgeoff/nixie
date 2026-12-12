@@ -39,7 +39,6 @@ async function setupTest() {
         kind: 'request',
         body,
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       },
     );

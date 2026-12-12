@@ -237,7 +237,6 @@ test('#tasks.list names the task that a task with an open question waits on', as
         to: 'conversation',
         kind: 'question',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,

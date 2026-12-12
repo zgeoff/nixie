@@ -23,7 +23,6 @@ export async function writeTaskMessageRecord(
         to: message.thread,
         kind: 'report',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 6,
         wake: true,

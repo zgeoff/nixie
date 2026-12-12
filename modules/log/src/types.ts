@@ -118,7 +118,9 @@ export interface DecisionInputs {
   };
   readonly sources: readonly ('owner' | 'own_data' | 'task' | 'outside')[];
   readonly turnMessageSequence: number | null;
-  readonly onBehalfOf: readonly number[];
+
+  // only a record written before the field went holds it
+  readonly onBehalfOf?: readonly number[];
 
   // the group of the entry the call named, which a rule that lists groups matched
   readonly entryGroup?: string | null;

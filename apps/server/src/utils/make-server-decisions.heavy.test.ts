@@ -197,7 +197,6 @@ function setupTest() {
             sources: ['owner'],
             at: api.clock.now(),
             turnMessageSequence: null,
-            onBehalfOf: [],
             snapshot: inForce.snapshotHash,
           };
 

@@ -398,7 +398,6 @@ test('it releases the waits a stopped task opened and keeps the waits on it', as
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -414,7 +413,6 @@ test('it releases the waits a stopped task opened and keeps the waits on it', as
     kind: 'request',
     body: 'Book the dentist.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -474,7 +472,6 @@ test('it releases every wait of a closed task', async () => {
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -490,7 +487,6 @@ test('it releases every wait of a closed task', async () => {
     kind: 'request',
     body: 'Book the dentist.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 

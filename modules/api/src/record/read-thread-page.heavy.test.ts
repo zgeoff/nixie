@@ -356,7 +356,6 @@ test('it names the sender of a task message from a task the conversation started
         to: 'conversation',
         kind: 'report',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,

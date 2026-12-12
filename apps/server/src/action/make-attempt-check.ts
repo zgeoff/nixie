@@ -75,7 +75,6 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       ...(stored.inputs.alwaysAsk === true ? { alwaysAsk: true } : {}),
       at: options.clock.now(),
       turnMessageSequence: stored.inputs.turnMessageSequence,
-      onBehalfOf: stored.inputs.onBehalfOf,
       snapshot: options.definitions().snapshotHash,
       ...(stored.inputs.effects === undefined
         ? {}
@@ -143,7 +142,6 @@ async function decideRunnerAction(
     destinations,
     at: options.clock.now(),
     turnMessageSequence: null,
-    onBehalfOf: [],
     snapshot: options.definitions().snapshotHash,
   });
 

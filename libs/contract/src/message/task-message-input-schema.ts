@@ -6,6 +6,5 @@ export const taskMessageInputSchema = z.object({
   kind: taskMessageKindSchema,
   body: z.string(),
   replyTo: z.string().optional(),
-  onBehalfOf: z.string().array().optional(),
   wake: z.boolean().optional(),
 });

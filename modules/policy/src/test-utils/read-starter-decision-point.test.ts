@@ -247,22 +247,22 @@ test('it allows a click on a plain link to any site, under the starter rule for 
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
 });
 
-test.each([
-  ['task.define', ['schedule']],
-  ['task.undefine', ['schedule']],
-])('it allows %s, under the starter rule for scheduling', async (tool, effects) => {
-  const decide = readStarterDecisionPoint(() => ({
-    effects,
-    destinations: [],
-    amount: null,
-    content: [],
-    results: {},
-  }));
+test.each(['task.define', 'task.undefine'])(
+  'it allows %s, under the starter rule for scheduling',
+  async (tool) => {
+    const decide = readStarterDecisionPoint(() => ({
+      effects: ['schedule'],
+      destinations: [],
+      amount: null,
+      content: [],
+      results: {},
+    }));
 
-  const decided = await decide(buildPolicyCall({ tool, toolList: [tool], args: {} }));
+    const decided = await decide(buildPolicyCall({ tool, toolList: [tool], args: {} }));
 
-  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-scheduling' } });
-});
+    expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-scheduling' } });
+  },
+);
 
 test('it asks before a task.define that widens a rule, because policy_widen has no starter allow', async () => {
   const decide = readStarterDecisionPoint(() => ({
@@ -285,7 +285,7 @@ test('it asks before a task.define that widens a rule, because policy_widen has 
   expect(decided.decision).toMatchObject({ outcome: 'ask' });
 });
 
-test.each([
+test.each<[string, 'sign_in' | 'account_create']>([
   ['account.sign_in', 'sign_in'],
   ['account.sign_up', 'account_create'],
 ])('it allows %s, under the starter rule for sign-in', async (tool, effect) => {

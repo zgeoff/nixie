@@ -120,9 +120,6 @@ export interface PolicyCall {
   // the sequence of the owner_message that started this turn; null in a task run
   readonly turnMessageSequence: number | null;
 
-  // sequences of owner messages that a task_message carried to this task
-  readonly onBehalfOf: readonly number[];
-
   // the snapshot hash of the definitions the call runs under
   readonly snapshot: string;
 }

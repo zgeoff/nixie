@@ -10,7 +10,6 @@ test('it stores the rule without its others, and the inputs a replay needs', () 
     definitionID: 'weekly',
     sources: ['own_data'],
     turnMessageSequence: null,
-    onBehalfOf: [4, 9],
     destinations: [{ value: 'sam@example.org' }],
   });
 
@@ -38,7 +37,6 @@ test('it stores the rule without its others, and the inputs a replay needs', () 
       definitionID: 'weekly',
       sources: ['own_data'],
       turnMessageSequence: null,
-      onBehalfOf: [4, 9],
     },
   });
 });

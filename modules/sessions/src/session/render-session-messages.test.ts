@@ -27,7 +27,6 @@ test('it frames each task message in the inbox, after the note on messages past 
         to: 'sweeper',
         kind: 'request',
         replyTo: null,
-        onBehalfOf: [],
         hop: 21,
         hopLimit: 20,
         wake: true,

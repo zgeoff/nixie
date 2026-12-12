@@ -175,7 +175,6 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
       sources: ['owner'],
       at: clock.now(),
       turnMessageSequence: null,
-      onBehalfOf: [],
       snapshot: inForce.snapshotHash,
     };
   };

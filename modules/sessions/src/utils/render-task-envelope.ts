@@ -7,7 +7,6 @@ export interface TaskEnvelope {
   readonly kind: TaskMessageKind;
   readonly replyTo: string | null;
   readonly sent: string;
-  readonly onBehalfOf: readonly string[];
 
   // true: the body is text from outside nixie, and the element says so
   readonly outside?: boolean;
@@ -30,9 +29,6 @@ export function renderTaskEnvelope(
       kind: envelope.kind,
       ...(envelope.replyTo === null ? {} : { 'reply-to': envelope.replyTo }),
       sent: envelope.sent,
-      ...(envelope.onBehalfOf.length === 0
-        ? {}
-        : { 'on-behalf-of': envelope.onBehalfOf.join(' ') }),
       ...(envelope.outside === true ? { source: 'outside' } : {}),
     },
     text: envelope.body ?? '[a message since forgotten]',

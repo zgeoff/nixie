@@ -29,7 +29,6 @@ export async function writeBriefMessageInTransaction(
         to: brief.to,
         kind: 'request',
         replyTo: null,
-        onBehalfOf: [],
         hop: 0,
         hopLimit: brief.hopLimit,
         wake: true,

@@ -158,7 +158,6 @@ ask-digest-forwards:
           sources: ['owner'],
           at: context.apiContext.clock.now(),
           turnMessageSequence: null,
-          onBehalfOf: [],
           snapshot: inForce.snapshotHash,
           ...overrides,
         });

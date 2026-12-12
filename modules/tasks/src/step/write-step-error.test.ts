@@ -475,7 +475,6 @@ test('it wakes the conversation with a report that holds the last error when a t
         to: 'conversation',
         kind: 'report',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: expect.any(Number),
         wake: true,

@@ -31,15 +31,6 @@ const inputSchema = z.strictObject({
       'For a reply, the ID of the message it answers, as that message shows it. Leave ' +
         'it out for a message that answers none.',
     ),
-  onBehalfOf: z
-    .array(z.string().regex(/^#?[0-9]{1,15}$/u))
-    .max(20)
-    .exactOptional()
-    .describe(
-      "The event IDs of {{ owner.name }}'s own messages that asked for this, such as " +
-        '["#123"]. A task message you got lists its own in on-behalf-of, and you may pass ' +
-        'those on. Leave it out when {{ owner.name }} asked for none of it.',
-    ),
   wake: z
     .boolean()
     .exactOptional()
@@ -63,9 +54,7 @@ export function buildTaskMessageTool(
       'a message can wake, you wait on that task until its reply comes, even with wake ' +
       'false. A task that a message ' +
       'cannot wake, such as one asleep until its next run, reads the message then, and any ' +
-      'reply comes as a new message. A finished task takes no messages. A message never counts as ' +
-      "{{ owner.name }}'s own words, so when {{ owner.name }} asked for what it passes on, " +
-      'name the messages that asked in onBehalfOf.',
+      'reply comes as a new message. A finished task takes no messages.',
     input: inputSchema,
     output: z.strictObject({
       messageID: z.string(),
@@ -97,7 +86,6 @@ export function buildTaskMessageTool(
         kind: input.kind,
         body: input.body,
         replyTo: input.replyTo ?? null,
-        onBehalfOf: input.onBehalfOf ?? [],
         wake: input.wake ?? true,
         stepRunID: tool.run.stepRunID ?? null,
       });
@@ -131,8 +119,6 @@ export function buildTaskMessageTool(
 }
 
 function renderRefusal(messaging: TaskMessaging, refusal: TaskMessageRefusal): string {
-  const owner = messaging.ownerName;
-
   return match(refusal)
     .with({ reason: 'empty_body' }, () => 'a message needs a body')
     .with({ reason: 'self' }, () => 'a task cannot message itself')
@@ -147,11 +133,6 @@ function renderRefusal(messaging: TaskMessaging, refusal: TaskMessageRefusal): s
     .with(
       { reason: 'unknown_reply' },
       (unknown) => `replyTo names ${unknown.messageID}, which is no message sent to you`,
-    )
-    .with(
-      { reason: 'not_owner_message' },
-      (stranger) =>
-        `onBehalfOf takes only the event IDs of ${owner}'s own messages, and ${stranger.eventIDs.map((eventID) => `#${eventID}`).join(', ')} ${stranger.eventIDs.length === 1 ? 'is' : 'are'} not`,
     )
     .with(
       { reason: 'stale_step' },

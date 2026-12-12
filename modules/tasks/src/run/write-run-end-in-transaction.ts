@@ -129,7 +129,6 @@ export async function writeRunEndInTransaction(
           to: target,
           kind: 'report',
           replyTo: null,
-          onBehalfOf: [],
           hop: task.step_hop + 1,
           hopLimit: context.runSettings.hopLimit,
           wake: delivery.delivery === 'wake',

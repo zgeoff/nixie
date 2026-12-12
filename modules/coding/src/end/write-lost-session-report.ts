@@ -69,7 +69,6 @@ export async function writeLostSessionReport(
           `so it could not stop it. Find it in ${adapter.id}'s own list of sessions, or join it ` +
           'by calling coding.start with its session ID.',
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       },
       { messaging, senderHop: 0, stepKey: `lost:${spawn.taskID}` },

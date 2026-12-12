@@ -35,7 +35,6 @@ export function buildLogExportCall(options: LogExportCallOptions): PolicyCall {
     sources: ['owner'],
     at: options.at,
     turnMessageSequence: null,
-    onBehalfOf: [],
     snapshot: options.snapshot,
   };
 }

@@ -11,7 +11,6 @@ export function buildPolicyCall(overrides: Partial<PolicyCall> = {}): PolicyCall
     sources: ['owner'],
     at: 1_794_550_000_000,
     turnMessageSequence: null,
-    onBehalfOf: [],
     snapshot: 'snapshot-1',
     ...overrides,
   };

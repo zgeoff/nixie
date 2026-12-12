@@ -224,7 +224,6 @@ test('it gives a rule the outside source when it cites a tool result in an owner
           context: 'conversation',
           definitionID: null,
           turnMessageSequence: 1,
-          onBehalfOf: [],
           sources: ['owner'],
         },
       },

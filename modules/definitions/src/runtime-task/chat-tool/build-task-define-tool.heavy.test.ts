@@ -95,7 +95,6 @@ async function setupTest() {
         sources: ['owner'],
         at: ctx.clock.now(),
         turnMessageSequence: null,
-        onBehalfOf: [],
         snapshot: 'sha256:test',
         ...(prepared.effects === undefined ? {} : { effects: prepared.effects }),
       };

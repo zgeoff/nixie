@@ -129,7 +129,6 @@ async function writeStrandedReport(
       kind: 'report',
       body: renderNoSummaryReport(call.callID, call.taskID),
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
     { messaging: options.messaging, senderHop: 0, stepKey: `${call.taskID}:end` },
