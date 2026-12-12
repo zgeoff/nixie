@@ -9,8 +9,8 @@ computer page shows the desktop live, and the user can take it over and hand it 
 ## Sub-features
 
 - shell: `computer.write_file` and `computer.read_file` keep files under the shell's own folder.
-  Each result says whether the computer's disk was new. `computer.run` runs a command, and waits for
-  approval first.
+  Each result says whether the computer's disk was new. `computer.run` runs a command at once under
+  the starter rule `allow-shell`.
 - browser: `computer.browser_open`, `computer.browser_navigate` and `computer.browser_reload` run at
   once on a site that no place names, and nixie stores each page it loads.
 - screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits on a
@@ -92,5 +92,5 @@ asks the user to take over, for that reason, once you send a message as the
 - With one reply queued, the hand-back's turn fails with "Claude API error" and retries on nixie's
   clock. Queue 2 more replies, and move the clock a minute to retry it.
 - `use-computer` waits for nothing: read the page or the records until the closing reply shows.
-- `--kind shell-processes` leaves a held `computer.run` on the approvals page, which a later
-  "Approve all routine" approves. Drive it last, or answer its card.
+- `--kind shell-processes` runs its `computer.run` calls at once, so no card waits on the approvals
+  page.
