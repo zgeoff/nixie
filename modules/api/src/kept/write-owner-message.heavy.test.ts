@@ -212,7 +212,7 @@ test('it encrypts the spans with the text and keeps neither in plain text', asyn
   expect(database).not.toInclude('pasted');
 });
 
-test('it labels the whole message unknown when its spans leave a gap', async () => {
+test('it makes the whole message one typed span, labelled unknown, when its spans leave a gap', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
@@ -239,7 +239,7 @@ test('it labels the whole message unknown when its spans leave a gap', async () 
     status: 'readable',
     fields: {
       text: 'hello PASTED',
-      spans: [{ start: 0, end: 12, source: 'unknown' }],
+      spans: [{ start: 0, end: 12, source: 'typed' }],
       sessionLabel: 'laptop',
     },
   });

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startTestMemoryStore } from '@heynixie/memory/test-utils';
+import { startTestMemoryStore, writeOwnerMessageRecord } from '@heynixie/memory/test-utils';
 import { buildPolicyCall } from '@heynixie/policy/test-utils';
 import invariant from 'tiny-invariant';
 import { buildTestConversationTools } from './build-test-conversation-tools';
@@ -94,7 +94,12 @@ test('it refuses a memory tool call before the store is set', async () => {
       {
         callID: 'call-1',
         tool: 'memory.remember',
-        input: { text: 'Bakes rye bread on Sundays.', gist: 'rye bread', topic: 'food' },
+        input: {
+          text: 'Bakes rye bread on Sundays.',
+          gist: 'rye bread',
+          topic: 'food',
+          eventIDs: ['#1'],
+        },
         toolUseID: null,
       },
       {
@@ -124,11 +129,22 @@ test('it runs a memory tool call on the store set', async () => {
 
   tools.setStore(store);
 
+  const asked = await writeOwnerMessageRecord(ctx.server.context.log, {
+    thread: 'conversation',
+    text: 'I bake rye bread on Sundays.',
+    spans: [{ start: 0, end: 28, source: 'typed' }],
+  });
+
   const outcome = await remember.run(
     {
       callID: 'call-1',
       tool: 'memory.remember',
-      input: { text: 'Bakes rye bread on Sundays.', gist: 'rye bread', topic: 'food' },
+      input: {
+        text: 'Bakes rye bread on Sundays.',
+        gist: 'rye bread',
+        topic: 'food',
+        eventIDs: [`#${String(asked)}`],
+      },
       toolUseID: null,
     },
     {
@@ -142,5 +158,5 @@ test('it runs a memory tool call on the store set', async () => {
     },
   );
 
-  expect(outcome).toMatchObject({ status: 'ok', result: { status: 'proposed' } });
+  expect(outcome).toMatchObject({ status: 'ok', result: { status: 'applied' } });
 });

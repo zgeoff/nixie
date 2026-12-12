@@ -396,7 +396,7 @@ test('#conversation.send stores an MP3 under the message, and the thread lists i
   expect(page.records.find((record) => record.sequence === sent.sequence)?.message).toStrictEqual({
     clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
     audio: [{ mediaType: 'audio/mpeg', bytes: song.size, durationSeconds: 214, name: 'song.mp3' }],
-    spans: [{ start: 0, end: 23, source: 'unknown' }],
+    spans: [{ start: 0, end: 23, source: 'typed' }],
     text: 'What does the vocal do?',
   });
 });
