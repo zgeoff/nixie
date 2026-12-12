@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import type { CheckRequest } from '@heynixie/wire/fetch';
-import { checkReplySchema } from '@heynixie/wire/fetch';
 import {
   decodeTurnFrame,
   encodeHostFrame,
@@ -1271,62 +1269,6 @@ test('it keeps the inputs that completed before a later input fails, and resumes
   invariant(next.ended !== null);
 
   expect(next.ended.isError).toBeUndefined();
-});
-
-test('it answers a check in a checker sandbox with the queued answer, then fails the next with none queued', async () => {
-  const ctx = await setupTest();
-
-  const sandbox = await ctx.stub.adapter.create(
-    buildMockSandboxSpec({ kind: 'checker', owner: 'checker' }),
-  );
-
-  ctx.stub.addCheckAnswers({ verdict: 'asserted', reason: 'Stated.' });
-
-  const request: CheckRequest = {
-    profile: {
-      harness: 'agent-sdk',
-      model: 'claude-test-1',
-      baseURL: 'http://127.0.0.1:9',
-      effort: 'low',
-      authHeader: 'x-api-key',
-      contextTokens: null,
-      cacheTTL: '5m',
-      requestRewrite: null,
-    },
-    systemPrompt: 'You check one candidate memory.',
-    input: '<owner_message>\nI swim on Fridays\n</owner_message>',
-  };
-
-  const answered = await sandbox.spawn({ argv: ['check'], maxMessageBytes: 1 << 20 });
-
-  await answered.send(new TextEncoder().encode(JSON.stringify(request)));
-
-  const unanswered = await sandbox.spawn({ argv: ['check'], maxMessageBytes: 1 << 20 });
-
-  await unanswered.send(new TextEncoder().encode(JSON.stringify(request)));
-
-  const replies = await Promise.all(
-    [answered, unanswered].map(async (stream) => {
-      const messages = await Array.fromAsync(stream.messages);
-
-      return messages.map((message) => decodeTurnFrame(checkReplySchema, message));
-    }),
-  );
-
-  expect(replies).toStrictEqual([
-    [
-      {
-        kind: 'answer',
-        output: { verdict: 'asserted', reason: 'Stated.' },
-        costUSD: 0,
-        durationMs: 0,
-        apiMs: 0,
-      },
-    ],
-    [{ kind: 'failed', reason: 'the stub check holds no answer' }],
-  ]);
-
-  expect(ctx.stub.checks).toStrictEqual([request, request]);
 });
 
 test('it reads no kills from a sandbox whose disk holds no count', async () => {

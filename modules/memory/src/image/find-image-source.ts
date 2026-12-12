@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ImageRef } from '../gate/gate-context';
+import type { ImageRef } from '../write/types';
 
 const imageChecks = z.object({
   image: z.object({

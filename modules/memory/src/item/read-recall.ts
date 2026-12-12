@@ -28,7 +28,7 @@ export async function readRecall(parts: StoreParts, request: RecallRequest): Pro
   const states: readonly MemoryState[] =
     request.includeRetired === true ? ['active', 'retired'] : ['active'];
 
-  const lapsedBefore = request.includeRetired === true ? null : parts.context.gate.clock.now();
+  const lapsedBefore = request.includeRetired === true ? null : parts.context.clock.now();
 
   const candidates = await readCandidates(parts, { request, limit, states, lapsedBefore });
 

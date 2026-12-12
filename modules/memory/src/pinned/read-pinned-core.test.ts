@@ -37,6 +37,7 @@ test('it reads every pinned active item in the order you pinned them', async () 
       subject: 'owner',
       origin: 'owner',
       source: 'owner',
+      sources: [],
       recordedAt: expect.toBeNumber(),
       text: 'Uses they/them',
       evidenceQuote: null,
@@ -59,6 +60,7 @@ test('it reads every pinned active item in the order you pinned them', async () 
       subject: 'owner',
       origin: 'owner',
       source: 'owner',
+      sources: [],
       recordedAt: expect.toBeNumber(),
       text: 'Goes by Sam',
       evidenceQuote: null,
@@ -120,7 +122,7 @@ test('it never reads an item that a forget began', async () => {
 test('it leaves a pinned item out from its end time, before any sweep runs', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   await memory.store.remember({
     text: 'Is in Lisbon this week',

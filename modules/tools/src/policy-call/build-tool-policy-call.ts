@@ -12,7 +12,6 @@ const defaultFrame: StepPolicyFrame = {
   context: 'task',
   definitionID: null,
   turnMessageSequence: null,
-  onBehalfOf: [],
   sources: [],
 };
 
@@ -26,7 +25,7 @@ export interface ToolPolicyFacts {
   // set by the tool, in place of the step's sources
   readonly sources?: readonly RuleSource[];
 
-  // the effects the tool's prepare step added to the declared ones
+  // the effects the tool's prepare step set in place of the declared ones
   readonly effects?: readonly Effect[];
 
   // what the run's tool list allows the call's connection
@@ -54,7 +53,6 @@ export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): Polic
     sources: facts.sources ?? frame.sources,
     at: facts.at,
     turnMessageSequence: frame.turnMessageSequence,
-    onBehalfOf: frame.onBehalfOf,
     snapshot: facts.definitions.snapshotHash,
     ...(facts.effects === undefined ? {} : { effects: facts.effects }),
     ...(facts.entryGroup === undefined ? {} : { entryGroup: facts.entryGroup }),

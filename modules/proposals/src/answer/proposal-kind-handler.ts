@@ -76,13 +76,6 @@ export interface ProposalAnswerInput {
         readonly files?: readonly { readonly path: string; readonly text: string }[] | undefined;
       }
     | undefined;
-  readonly memory?:
-    | {
-        readonly editedText?: string | undefined;
-        readonly revisionOf?: { readonly itemID: string; readonly version: number } | undefined;
-        readonly ignoreCloseMatch?: boolean | undefined;
-      }
-    | undefined;
 
   // an edit of a mail card's subject and text, on approve
   readonly mail?:
@@ -96,16 +89,7 @@ export type AnswerResult =
       readonly state: 'approved';
       readonly rule?: { readonly id: string; readonly revision: number };
     }
-  | { readonly proposalID: string; readonly state: 'declined' | 'deferred' }
-  | {
-      readonly proposalID: string;
-      readonly state: 'pending';
-      readonly closeMatch: {
-        readonly itemID: string;
-        readonly text: string;
-        readonly version: number;
-      };
-    };
+  | { readonly proposalID: string; readonly state: 'declined' | 'deferred' };
 
 export type ProposalRefusal =
   | { readonly error: 'NOT_FOUND' }
@@ -130,7 +114,7 @@ export type ApplyOutcome =
       readonly result: AnswerResult | ClosedResult;
       readonly afterCommit?: () => Promise<void>;
 
-      // the ID the apply made, such as memory's approval; goes into the settlement
+      // the ID the apply made, such as a rule's revision; goes into the settlement
       readonly usedBy: string | null;
 
       // the family's own line for the proposer, such as "call skill.reload"
@@ -241,7 +225,7 @@ export interface ProposalHashes {
   readonly place?: { readonly read: string; readonly act: string } | null;
 }
 
-// actions, memory, skills and the rule changes of definitions each register one
+// actions, skills and the rule changes of definitions each register one
 export interface ProposalKindHandler {
   readonly family: ProposalFamily;
 

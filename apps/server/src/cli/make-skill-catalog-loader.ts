@@ -11,7 +11,7 @@ export interface SkillCatalogLoaderOptions {
   readonly readInForce: () => DefinitionsInForce | null;
 
   readonly harness: Pick<Harness, 'contextWindow'>;
-  readonly skills: SkillsConfig;
+  readonly skills: Pick<SkillsConfig, 'catalogShare'>;
 }
 
 export function makeSkillCatalogLoader(

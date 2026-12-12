@@ -12,7 +12,7 @@ async function setupTest() {
   return { outdir: join(directory, 'out') };
 }
 
-test('it loads a release bundle with the conversation, task and checker roles on a loop profile, and goes on to add its images to the imp host', async () => {
+test('it loads a release bundle with the conversation and task roles on a loop profile, and goes on to add its images to the imp host', async () => {
   const ctx = await setupTest();
 
   await writeReleaseBundle(ctx.outdir);
@@ -21,7 +21,6 @@ test('it loads a release bundle with the conversation, task and checker roles on
     release: join(ctx.outdir, 'main.js'),
     isDataEmpty: true,
     isLoopHarness: true,
-    loopRoles: ['checker'],
   });
 
   const release = nixie.harness.start();
@@ -40,7 +39,7 @@ test('it refuses to start a release bundle with the call role on a loop profile,
     release: join(ctx.outdir, 'main.js'),
     isDataEmpty: true,
     isLoopHarness: true,
-    loopRoles: ['checker', 'call'],
+    loopRoles: ['call'],
   });
 
   const release = nixie.harness.start();

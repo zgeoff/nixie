@@ -110,10 +110,10 @@ test('it forgets nothing and says why when an item was restored after the list l
 
       draft.versions.push({
         change: 'restored',
-        checkerModel: null,
         checks: null,
         evidence: null,
         evidenceQuote: null,
+        sources: [],
         image: null,
         isUnreadable: false,
         origin: 'owner',

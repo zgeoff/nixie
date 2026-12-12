@@ -45,9 +45,9 @@ Keep the schemas and declaration in agreement so the endpoint can check inputs a
 according to their sources. Use object schemas and match the source map to the top-level output
 fields. The registry checks both at registration. For tools without preparation, match the execution
 mode to the effects of the tool and its variants. The registry checks that they agree. A queued tool
-can declare reading effects and add a queued effect during preparation. For Zod definitions, read
-the Zod schema to see what passes validation. The registry validates with Zod and derives the
-advertised JSON Schema from the Zod schema.
+can declare reading effects and set a queued effect in their place during preparation. For Zod
+definitions, read the Zod schema to see what passes validation. The registry validates with Zod and
+derives the advertised JSON Schema from the Zod schema.
 
 ## Deferred tools
 
@@ -82,10 +82,9 @@ a pin or declaration can change while the decision is pending.
 When retrying a transient failure in a direct provider tool, use one time limit for attempts and
 waits. The endpoint can return an action ID after waiting up to a limit for queued work. The
 assistant can then continue while the queue still owns the work. When an ask verdict opens a
-proposal, the endpoint returns the proposal's short ID. Nixie can send an ask verdict for a memory
-write to the memory gate. Nixie checks successful typed results against the output schema. In a tool
-reply, nixie wraps the typed result as untrusted text when every entry in its source map is
-untrusted. Mark untrusted fields in a mixed result.
+proposal, the endpoint returns the proposal's short ID. Nixie checks successful typed results
+against the output schema. In a tool reply, nixie wraps the typed result as untrusted text when
+every entry in its source map is untrusted. Mark untrusted fields in a mixed result.
 
 ## The call record
 

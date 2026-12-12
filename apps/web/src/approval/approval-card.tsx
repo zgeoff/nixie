@@ -15,7 +15,6 @@ import { ApprovalControls } from './approval-controls';
 import { ApprovalImages } from './approval-images';
 import { ApprovalMailEditor } from './approval-mail-editor';
 import { ApprovalMailHTML } from './approval-mail-html';
-import { ApprovalMemoryBody } from './approval-memory-body';
 import { ApprovalPackage } from './approval-package';
 import { ApprovalRuleEditor } from './approval-rule-editor';
 import { ApprovalRuleNotice } from './approval-rule-notice';
@@ -85,7 +84,6 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
   const [shown] = useState(item);
   const [outcome, setOutcome] = useState<ApprovalOutcome | null>(null);
   const [ruleID, setRuleID] = useState<string | null>(null);
-  const [draft, setDraft] = useState<string | null>(null);
   const [mailDraft, setMailDraft] = useState<MailDraft | null>(null);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
   const [hasSeenBounds, setSeenBounds] = useState(false);
@@ -127,17 +125,10 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
       (outcome?.status === 'answered' && outcome.result.state === 'approved'));
 
   const isLifting = proposal.riskClass === 'lifting';
-  const memory = body?.memory;
   const proposedRule = proposal.cause === 'proposed_rule' ? body?.rule : undefined;
-  const editedText = memory === undefined || draft === null || draft === memory.text ? null : draft;
   const mailEdit = body?.mailEdit;
   const editedMail = mailDraft === null || body === null ? null : pickMailEdit(body, mailDraft);
   const isDroppingHTML = body?.html !== undefined && editedMail?.text !== undefined;
-
-  const closeMatch =
-    outcome?.status === 'answered' && outcome.result.state === 'pending'
-      ? outcome.result.closeMatch
-      : null;
 
   return (
     <section
@@ -151,17 +142,13 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
         <p>The details of this proposal are gone, so it cannot be shown.</p>
       ) : (
         <>
-          {memory === undefined ? (
-            <p className={css({ fontWeight: 'semibold' })}>
-              {proposal.kind === 'internal_change' ? (
-                <RuleSentence sentence={body.sentence} />
-              ) : (
-                body.sentence
-              )}
-            </p>
-          ) : (
-            <ApprovalMemoryBody draft={draft} memory={memory} onDraft={setDraft} />
-          )}
+          <p className={css({ fontWeight: 'semibold' })}>
+            {proposal.kind === 'internal_change' ? (
+              <RuleSentence sentence={body.sentence} />
+            ) : (
+              body.sentence
+            )}
+          </p>
           {isLifting && !hasSeenBounds && isOpen ? (
             <button
               onClick={() => {
@@ -189,7 +176,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
           {body.package === undefined ? null : <ApprovalPackage package={body.package} />}
           {body.code === undefined ? null : <ApprovalCode code={body.code} />}
           {body.screen === undefined ? null : <ApprovalScreen screen={body.screen} />}
-          <p className={meta}>Asked because: {formatApprovalCause({ proposal, body })}</p>
+          <p className={meta}>Asked because: {formatApprovalCause({ proposal })}</p>
         </>
       )}
       {item.task === null ? null : <p className={meta}>Task: {item.task.name}</p>}
@@ -206,42 +193,6 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
       {isOpen ? <p className={meta}>{formatLapsesIn(proposal.lapsesAt, new Date())}</p> : null}
       {state === null ? null : <p role="status">{state}</p>}
       {changes.length === 0 && !isChanged ? null : <ApprovalChanges changes={changes} />}
-      {closeMatch === null ? null : (
-        <div aria-label="An active item already says this" role="group">
-          <p className={meta}>An active item already says this: “{closeMatch.text}”</p>
-          <button
-            disabled={answerer.isPending}
-            onClick={() => {
-              answerer.send({
-                proposalID: proposal.proposalID,
-                actionHash: proposal.actionHash,
-                choice: 'approve',
-                memory: {
-                  ...(editedText === null ? {} : { editedText }),
-                  revisionOf: { itemID: closeMatch.itemID, version: closeMatch.version },
-                },
-              });
-            }}
-            type="button"
-          >
-            Revise that item
-          </button>
-          <button
-            disabled={answerer.isPending}
-            onClick={() => {
-              answerer.send({
-                proposalID: proposal.proposalID,
-                actionHash: proposal.actionHash,
-                choice: 'approve',
-                memory: { ...(editedText === null ? {} : { editedText }), ignoreCloseMatch: true },
-              });
-            }}
-            type="button"
-          >
-            Add as a new item
-          </button>
-        </div>
-      )}
       {ruleDraft === null ? null : (
         <ApprovalRuleEditor
           draft={ruleDraft}
@@ -255,19 +206,14 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
         />
       )}
       <OutcomeLine isFailed={answerer.isFailed} outcome={outcome} />
-      {isOpen && body !== null && closeMatch === null ? (
+      {isOpen && body !== null ? (
         <ApprovalControls
           answerer={answerer}
           defer={props.defer}
           editedMail={editedMail}
-          editedText={editedText}
           isApprovable={!isLifting || hasSeenBounds}
-          isEditable={
-            (memory?.operation === 'remember' && memory.labels?.isLabelOnly !== true) ||
-            proposedRule !== undefined ||
-            mailEdit !== undefined
-          }
-          isEditing={draft !== null || ruleDraft !== null || mailDraft !== null}
+          isEditable={proposedRule !== undefined || mailEdit !== undefined}
+          isEditing={ruleDraft !== null || mailDraft !== null}
           isRuleProposal={proposal.cause === 'proposed_rule'}
           item={item}
           onEditToggle={() => {
@@ -288,13 +234,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
               const nextRule = ruleDraft === null ? toRuleDraft(proposedRule) : null;
 
               setRuleDraft(nextRule);
-
-              return;
             }
-
-            const next = draft === null ? (memory?.text ?? null) : null;
-
-            setDraft(next);
           }}
         />
       ) : null}

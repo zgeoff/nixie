@@ -228,7 +228,6 @@ test('it rebuilds the task messages and their waits equal to the live ones after
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -240,7 +239,6 @@ test('it rebuilds the task messages and their waits equal to the live ones after
     kind: 'request',
     body: 'Hold Wednesday too.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -253,7 +251,6 @@ test('it rebuilds the task messages and their waits equal to the live ones after
     kind: 'reply',
     body: 'Tuesday is free.',
     replyTo: question.messageID,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -311,7 +308,6 @@ test('it releases only the open waits when a task finishes, and leaves an answer
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -323,7 +319,6 @@ test('it releases only the open waits when a task finishes, and leaves an answer
     kind: 'request',
     body: 'Hold Wednesday too.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -339,7 +334,6 @@ test('it releases only the open waits when a task finishes, and leaves an answer
     kind: 'reply',
     body: 'Tuesday is free.',
     replyTo: question.messageID,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -391,7 +385,6 @@ test('it opens a wait for a question recorded before messages said whether they 
         to: 'conversation',
         kind: 'question',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,

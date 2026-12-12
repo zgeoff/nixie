@@ -1,10 +1,7 @@
 import { faker } from '@faker-js/faker';
-import type { MemoryWriteVerdict, ToolContext, ToolRun } from '@heynixie/tools/definition';
+import type { ToolContext, ToolRun } from '@heynixie/tools/definition';
 
-export function buildMockToolContext(
-  overrides: Partial<ToolRun> = {},
-  verdict?: MemoryWriteVerdict,
-): ToolContext {
+export function buildMockToolContext(overrides: Partial<ToolRun> = {}): ToolContext {
   return {
     run: {
       runID: faker.string.uuid(),
@@ -17,6 +14,5 @@ export function buildMockToolContext(
       ...overrides,
     },
     callSequence: 1,
-    ...(verdict === undefined ? {} : { verdict }),
   };
 }

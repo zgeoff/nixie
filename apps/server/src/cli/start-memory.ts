@@ -3,14 +3,10 @@ import { toErrorFields } from '@heynixie/logger';
 import type { LogIndexErasure, StartedMemoryStore } from '@heynixie/memory';
 import { startLapseSweep, startMemoryStore } from '@heynixie/memory';
 import { buildItemLinkCounts } from '@heynixie/notebook';
-import type { RunCheck } from '@heynixie/sessions/checker-types';
 import type { ServerParts } from '../types';
-
-const dayMs = 24 * 60 * 60 * 1000;
 
 export async function startMemory(
   parts: ServerParts,
-  check: RunCheck,
   erasure: ErasureRegistry,
   logIndex: LogIndexErasure,
 ): Promise<StartedMemoryStore> {
@@ -33,23 +29,8 @@ export async function startMemory(
             },
           },
         }),
-    gate: {
-      check,
-      clock: parts.context.clock,
-      defaultZone: parts.config.time.default_zone,
-      limits: {
-        ...parts.config.memory.limits,
-        linkMaxAgeMs: parts.config.policy.consent.linkMaxAgeMs,
-        proposalLapseMs: parts.config.approvals.lapse_days.memory * dayMs,
-      },
-      ownerName: parts.config.owner.name,
-      ownerPronouns: parts.config.owner.pronouns,
-      getPromptsInForce: () => {
-        const inForce = parts.inForce.read();
-
-        return { snapshotHash: inForce?.snapshotHash ?? '', prompts: inForce?.prompts ?? {} };
-      },
-    },
+    clock: parts.context.clock,
+    ownerName: parts.config.owner.name,
   });
 
   await parts.cleanup.defer(() => store.stop());

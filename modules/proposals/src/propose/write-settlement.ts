@@ -21,6 +21,9 @@ export interface SettlementFacts {
 
   // true when the proposer's own call withdrew the proposal
   readonly byProposer: boolean;
+
+  // the sentence a family with no handler gives its proposal; absent, the handler's stands
+  readonly sentence?: string;
 }
 
 // Writes proposals.settled on each proposer's thread, in the transaction that settled the row.
@@ -40,7 +43,7 @@ export async function writeSettlement(
   const proposers = pickStakes(deps, facts).filter((stake) => !left.has(stake.thread));
 
   const replaced = await readReplacedShortID(tx, row);
-  const sentence = await readSentence(deps, tx, row);
+  const sentence = await readSentence(deps, tx, facts);
 
   const targets =
     proposers.length === 0
@@ -145,8 +148,13 @@ async function readReplacedShortID(
 async function readSentence(
   deps: ProposeDeps,
   tx: Transaction<unknown>,
-  row: SharedProposal,
+  facts: SettlementFacts,
 ): Promise<string | null> {
+  if (facts.sentence !== undefined) {
+    return facts.sentence;
+  }
+
+  const row = facts.row;
   const handler = deps.handlers.get(row.family);
 
   // a family that owns its transaction reads its bodies through its own store

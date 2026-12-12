@@ -147,7 +147,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first proposes that memory, with --reminder it first sets that reminder and writes a note of the memory that the result names as related, with --forget-message it first asks to erase the record with that event ID, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first starts that task, whose first turn proposes the JSON's memory when it has one, with --coding-task it first starts that coding task on atc, with --mail-watch it first sets a wake rule on the assistant's mailbox for mail from that address, with --mail-read it first lists the unread mail from that address and opens the newest, with --mcp-call it first calls that tool of an MCP server, named server.tool, with that input, with --skill-read it first reads each of those skills, with --phone-watch it first sets a wake rule on the assistant's phone for texts from that number, with --phone-read it first lists the texts from that number and opens the newest, with --phone-send it first queues a text to the number --to with the body --body, with --gmail-watch it first sets a wake rule on the connected Google account's mail for mail from that address, with --gmail-reply it first searches the connected Google account's mail, opens the first mail and replies to it, with --calendar-invite it first lists the connected Google account's events and invites a guest to a new one, with --drive-create it first searches the connected Google account's files and creates a text file, with --handover it first asks the user to take over the computer, for that reason, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that short ID, and with --forget-note it first forgets the note with that short ID, and with --output-tokens the closing reply reports that many output tokens, which a spending gateway prices",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's first message, with --reminder it first sets that reminder and writes a note of the memory that the result names as related, with --forget-message it first asks to erase the record with that event ID, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first starts that task, whose first turn proposes the JSON's memory when it has one, with --coding-task it first starts that coding task on atc, with --mail-watch it first sets a wake rule on the assistant's mailbox for mail from that address, with --mail-read it first lists the unread mail from that address and opens the newest, with --mcp-call it first calls that tool of an MCP server, named server.tool, with that input, with --skill-read it first reads each of those skills, with --phone-watch it first sets a wake rule on the assistant's phone for texts from that number, with --phone-read it first lists the texts from that number and opens the newest, with --phone-send it first queues a text to the number --to with the body --body, with --gmail-watch it first sets a wake rule on the connected Google account's mail for mail from that address, with --gmail-reply it first searches the connected Google account's mail, opens the first mail and replies to it, with --calendar-invite it first lists the connected Google account's events and invites a guest to a new one, with --drive-create it first searches the connected Google account's files and creates a text file, with --handover it first asks the user to take over the computer, for that reason, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that short ID, and with --forget-note it first forgets the note with that short ID, and with --output-tokens the closing reply reports that many output tokens, which a spending gateway prices",
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.addReply.input,
@@ -253,16 +253,6 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.approveHeldMandate.input,
       data: controlRoutes.approveHeldMandate.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.approveHeldMandate, input),
-    })
-    .action({
-      name: 'approve-held-mcp',
-      summary:
-        'Approve each pending MCP card, whose button reads Add the server, as the owner would. The browser that `bun verify` drives cannot, because the answer takes a passkey. Needs a start with NIXIE_VERIFY_MCP=1',
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.approveHeldMcp.input,
-      data: controlRoutes.approveHeldMcp.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.approveHeldMcp, input),
     })
     .action({
       name: 'probe-route',

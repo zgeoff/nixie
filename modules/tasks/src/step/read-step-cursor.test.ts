@@ -74,7 +74,6 @@ test('it leaves nothing unread when only a message that did not wake the task st
         to: claim.lease.workID,
         kind: 'chat',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,

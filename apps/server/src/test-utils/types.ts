@@ -51,8 +51,6 @@ interface ModelRoute {
 }
 
 export interface SpawnedNixieOptions {
-  readonly isCheckerScripted?: boolean;
-
   readonly extraConfig?: readonly string[];
 
   // the address of a fake Google, which a test build reaches Google's endpoints at
@@ -69,7 +67,7 @@ export interface SpawnedNixieOptions {
   // the URL of a double of atc-gateway that the coding runner calls in place of the configured one
   readonly atcURL?: string;
 
-  // settings of the config's `memory` section beside the checker timeout, by their config names
+  // settings of the config's `memory` section, by their config names
   readonly memoryConfig?: Readonly<Record<string, number>>;
 
   // lines for the secrets file, such as a connector credential

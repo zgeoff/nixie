@@ -20,7 +20,7 @@ export async function readUsageList(
   parts: StoreParts,
   request: UsageListRequest,
 ): Promise<readonly UsageListEntry[]> {
-  const nowMs = parts.context.gate.clock.now();
+  const nowMs = parts.context.clock.now();
 
   const usage = await readMemoryUsage(parts, request.beforeSequence);
 

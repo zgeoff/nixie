@@ -68,7 +68,6 @@ test('it asks for one approve per routine row against the hash its line shows', 
 test.each([
   ['an always-ask row', { group: 'always_ask' as const, riskClass: 'always_ask' as const }],
   ['a lifting row', { group: 'always_ask' as const, riskClass: 'lifting' as const }],
-  ['a memory row', { group: 'memory' as const, kind: 'memory_write' as const }],
   ['a deferred row', { group: 'deferred' as const, state: 'deferred' as const }],
 ])('it leaves %s out of a batch', (_name, overrides) => {
   const ctx = setupTest();
@@ -86,12 +85,4 @@ test('it splits more than 100 rows into calls of at most 100', () => {
   const calls = buildBatchAnswers(entries, () => crypto.randomUUID());
 
   expect(calls.map((call) => call.length)).toStrictEqual([100, 1]);
-});
-
-test('it builds no call when no row is batchable', () => {
-  const ctx = setupTest();
-
-  expect(
-    buildBatchAnswers([ctx.buildEntry('a', { group: 'memory', kind: 'memory_write' })], () => 'x'),
-  ).toStrictEqual([]);
 });

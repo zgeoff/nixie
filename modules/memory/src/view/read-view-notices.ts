@@ -1,8 +1,7 @@
 import type { Log } from '@heynixie/log/records';
-import type { MemoryNotice, NoticeEntry } from '../gate/gate-context';
 import { isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';
 import { readMemoryNotices } from '../memory/read-memory-notices';
-import type { MemoryChange, MemoryTables, StoreParts } from '../types';
+import type { MemoryChange, MemoryNotice, MemoryTables, NoticeEntry, StoreParts } from '../types';
 import type { ViewNotice } from './memory-view';
 import { parseNoticeKey } from './parse-notice-key';
 import { readViewItems } from './read-view-items';

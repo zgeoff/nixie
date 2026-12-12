@@ -12,8 +12,8 @@ test('it builds no fields when every prompt keeps its built-in safety part', () 
 test('it names each prompt whose safety part is replaced or left out of its template', () => {
   expect(
     buildPromptSafetyLogFields({
-      'retirement-checker': { parts: { safety: 'Give a reason.' }, template: null },
+      session: { parts: { safety: 'Give a reason.' }, template: null },
       compaction: { parts: {}, template: '{{ parts.instruction }}' },
     }),
-  ).toStrictEqual({ 'retirement-checker': 'replaced', compaction: 'omitted' });
+  ).toStrictEqual({ session: 'replaced', compaction: 'omitted' });
 });

@@ -1,7 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import type { PinnedCoreView } from '@heynixie/memory';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
-import invariant from 'tiny-invariant';
+import { startMemoryStore } from '@heynixie/memory';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
@@ -12,21 +11,8 @@ async function setupTest() {
   const memory = await startMemoryStore({
     log: api.context.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: api.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: api.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => memory.stop());
@@ -146,17 +132,8 @@ test('#memory.retire takes and returns the revision of an item after a label edi
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
+      stepSources: ['owner'],
     },
-  });
-
-  const [proposal] = await ctx.memory.proposals.listPending();
-
-  invariant(proposal);
-
-  await ctx.memory.proposals.approve({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    identityID: 'host',
   });
 
   const page = await client.memory.listItems({ state: 'active' });
@@ -193,17 +170,8 @@ test('#memory.retire refuses the version an item had before a label edit', async
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
+      stepSources: ['owner'],
     },
-  });
-
-  const [proposal] = await ctx.memory.proposals.listPending();
-
-  invariant(proposal);
-
-  await ctx.memory.proposals.approve({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    identityID: 'host',
   });
 
   const retire = buildTestClient(ctx.url, laptop.token).memory.retire({

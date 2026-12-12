@@ -35,7 +35,6 @@ export type FaultPointID =
   | 'memory.recall.ranked'
   | 'memory.recall.checked'
   | 'memory.lapse.read'
-  | 'memory.approval.opened'
   | 'memory.purge.keys_created'
   | 'memory.purge.closed'
   | 'memory.purge.keys_removed'

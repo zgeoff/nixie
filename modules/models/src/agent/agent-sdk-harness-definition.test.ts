@@ -45,7 +45,7 @@ test('it binds the Agent SDK record, which speaks the Anthropic Messages API', (
   expect(harness).toMatchObject({
     id: 'agent-sdk',
     api: 'anthropic-messages',
-    guest: { package: 'conversation', entries: { turn: 'main', check: 'check' } },
+    guest: { package: 'conversation', entries: { turn: 'main' } },
     imageKey: 'conversation',
     toolUseMetaKey: 'claudecode/toolUseId',
     toolCallWaitMs: 900_000,

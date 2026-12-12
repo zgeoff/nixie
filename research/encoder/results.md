@@ -7,8 +7,7 @@ CPU time, peak memory and what each one takes to ship in the nixie image. It is 
 
 The encoder serves retrieval only. Per-turn retrieval and the recall tools search with it, and the
 memory writer meets it through the items retrieval hands it when it looks for a near-duplicate. The
-[quote check](../../docs/architecture/core/memory.md#the-write-gate) compares text exactly and never
-uses the encoder.
+quote check that memory writes ran then compared text exactly and never used the encoder.
 
 ## Question
 

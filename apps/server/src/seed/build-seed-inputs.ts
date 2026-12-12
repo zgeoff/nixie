@@ -1,8 +1,6 @@
 import type { DefinitionsSource, SnapshotPolicy, TaskSeedContext } from '@heynixie/definitions';
 import { createPathSource, makeCheckTaskStart } from '@heynixie/definitions';
-import { buildCheckerRules } from '@heynixie/memory';
 import { getFixedRules } from '@heynixie/policy/rules';
-import type { PromptOverrides } from '@heynixie/prompts';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
@@ -10,7 +8,7 @@ import { buildSnapshotPolicy } from './build-snapshot-policy';
 
 export interface SeedInputs {
   readonly source: DefinitionsSource;
-  readonly buildPolicy: (prompts: PromptOverrides) => SnapshotPolicy;
+  readonly buildPolicy: () => SnapshotPolicy;
   readonly tasks: TaskSeedContext;
 }
 
@@ -58,15 +56,6 @@ export function buildSeedInputs(
         conversationTools: [...conversationTools, ...serverTools],
       }),
     },
-    buildPolicy: (prompts) => ({
-      ...policy,
-      rules: [
-        ...policy.rules,
-        ...buildCheckerRules(config.owner.name, prompts).map((rule) => ({
-          id: rule.id,
-          prompt: rule.prompt,
-        })),
-      ],
-    }),
+    buildPolicy: () => policy,
   };
 }

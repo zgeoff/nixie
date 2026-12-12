@@ -1,14 +1,13 @@
 # Memory
 
-nixie keeps facts and notes that the assistant can use across sessions. An assistant's write can
-change what a later session learns, so nixie checks the user's authority before applying it. Nixie
-holds proposed changes for the user's review and excludes them from recall. The user can retire an
-item to take it out of recall or forget it to destroy the stored content.
+nixie keeps facts and notes that the assistant can use across sessions. A memory write applies under
+the user's rules, like any other action, and shows the user a notice with an undo. The user can
+retire an item to take it out of recall or forget it to destroy the stored content.
 
 A memory item is a saved statement. Its provenance records who wrote it and under what authority.
-Evidence is a quote from a source message that backs the statement or shows the user's intent to
-retire it. An item about the user has the subject `owner`. A shared item records something between
-the user and nixie. A self-note records something about nixie in its own voice.
+Each version names the events it cites, so the user can check the statement against where it came
+from. An item about the user has the subject `owner`. A shared item records something between the
+user and nixie. A self-note records something about nixie in its own voice.
 
 Before changing how nixie saves, recalls or erases memory, trace that operation through the code.
 Check when an item enters or leaves recall and which text version the assistant can receive.
@@ -32,62 +31,64 @@ past its end time as retired before the sweep records the retirement, so a delay
 it in the pinned core or normal recall. When undoing a text write, add a version from readable
 history. When undoing the first write, retire the item.
 
-## The write gate
+## Writing memory
 
 ```mermaid
 flowchart LR
-    A["Assistant requests a gated memory write"] --> P["Policy decision"]
+    A["Assistant calls a memory tool"] --> P["Policy decision"]
     P -->|Denied| R["Refusal"]
-    P -->|Memory evaluates the write| G["Write gate"]
-    G -->|Passes| W["Item change and notice"]
-    G -->|Needs review| Q["Memory proposal"]
-    G -->|Invalid caller or write| R
+    P -->|Ask or no rule| Q["Action proposal"]
+    P -->|Allow| S["Read the cited events"]
+    S -->|"An event does not open"| E["UNKNOWN_EVENT error"]
+    S --> W["Item change and notice"]
+    Q -->|Approved| S
 ```
 
-Check whether the tool call can proceed at the [decision point](../policy/decision-point.md). Skip
-the quote, destination and checker tests when an allow rule covers the write, because the user has
-already consented. Send the write to review if its text or labels contain invisible format
-characters. To cover a photo write, require a rule that checks the image argument. To cover a
-self-note write, require a rule that checks the subject. For a photo in a self-note, require one
-rule that checks both.
+Memory holds no gate of its own. Every memory tool call goes through the
+[decision point](../policy/decision-point.md), which sees the call's arguments, the subject
+included. The starter rule `allow-memory-writes` allows the 5 write tools in every context. An ask
+rule, or no rule at all, holds the call as an ordinary [action proposal](../policy/approvals.md),
+and the approved call runs once.
 
-For an ordinary text write without a covering rule, require a quote that matches the user's typed
-words. Exclude pasted or dictated spans and quoted blocks. Accept record citations beyond the
-recent-message window from any thread. Check destination-like tokens in the text and labels
-separately against the user's typed words in the turn's message or eligible linked messages. A quote
-can support the fact while the destination still needs review.
+`memory.remember` takes `eventIDs`, 1 to 20 events, and `memory.edit` takes them optionally. Each
+event must open through the same read as `log.read` with a `record`. When one does not, the call
+returns the error `UNKNOWN_EVENT` with the IDs that failed, and writes nothing. Code, never an
+argument, sets each source from the event's record: its ID, its kind (the user's message, a message
+of the assistant, a tool result or a task message), the tool of a tool result and the task of a task
+message.
 
-Give the checker the source message with evidence and pasted spans marked, the proposed text and any
-proposed end time. Keep the rest of the conversation out of that check. The checker must confirm the
-user asserted the statement, including the time limit if supplied. Send the write for review if the
-checker is uncertain or times out. If the write applies, record its provenance and a notice so the
-user can see and undo the change. Recheck the evidence and the definitions used by the checker at
-commit. Nixie can forget the source or update the definitions while the checker is answering.
+An edit keeps the sources of the version it edits and adds the new ones. An edit that names items in
+`mergedItemIDs` also keeps the sources of each one, a forgotten source included, so a merge loses no
+citation. Code reads the merged items' sources, and the rules see them as sources of the write. A
+photo's message counts as a cited event whether or not the call lists it. A restore keeps the
+sources of the version it copies. A write with no cited event, such as a label edit, keeps the
+sources it has.
 
-Without a covering rule, send photo writes, self-note text writes, subject changes, label-only edits
-and pins to review. A task without a self-note grant or covering rule cannot write self-note text or
-labels. If a task can call the tool only through that grant, refuse writes about the user and moves
-of self-notes to another subject. If no rule covers a retirement request, require the thread to have
-recalled the target text version and check a quote in which the user asks to retire it. If no ask
-rule applies, the conversation and tasks with the self-note grant can retire self-notes without that
-quote.
+The provenance source is `owner` only when every cited event is the user's message and the step that
+writes has read only the user's content. Otherwise it is `untrusted`. Code never refuses a weak
+citation. The tool descriptions ask the assistant to cite the events a memory rests on, so the user
+can check the memory against its origin later.
 
-## Memory proposals
+Refuse a write whose text or labels contain an invisible format character, with an error that names
+the character and its position. Refuse a write that cites an event whose forget has begun. A task
+that holds a memory tool only through its self-note grant writes self-notes alone. Refuse a write
+for an item whose purge is unfinished, because a value sealed then would sit under a key the purge
+is about to delete.
 
-Store the encrypted proposed change and its evidence in memory. Keep the shared answer and
-settlement in [approvals](../policy/approvals.md). When merging matching open proposals across
-threads, keep the original change bound to the answer and include the joining thread in settlement.
-Keep retirement requests separate.
+A version stores its sources beside its text. Forgetting a cited event leaves the source in place
+and shows it as forgotten. An item's line in a session and in the pinned core names its first 3
+sources and counts the rest, and the pinned-core budget counts that same line. The memory view lists
+every source. A version written before sources existed keeps the quote it stored, and the views read
+both forms.
 
-Bind the answer to the stored action hash. Check the deadline and target again when applying the
-change, and commit approval with the item change so a failed write does not consume the approval.
-Bind an edit proposal that includes labels to the revision. If the proposal omits labels, allow it
-to apply after a label edit if the text version matches. If the user replaces the proposed text,
-drop the proposed quote as evidence for the replacement.
+## Proposals from an older release
 
-Nixie can pause approval of a new item if it finds a close match among live items with the same
-subject. The user can then revise the matching item or save a separate one. Check again at commit so
-two concurrent approvals cannot both pass the same duplicate check.
+An older release held writes for review as memory proposals. nixie keeps their tables so the history
+reads as before, and nothing writes a new one. At the upgrade, each proposal still open lapses
+through the shared settlement. The settlement note on the proposer's thread holds the fact's text,
+so the assistant can read the fact there and write it again. The start-up notice lists each proposal
+by its short ID and the kind of change, with no text. The upgrade closes each memory proposal whose
+shared row is gone, and logs its ID.
 
 ## Memory in a session
 
@@ -116,17 +117,16 @@ kept moment, even if nixie saved the moment after expiry began but before it rem
 ## Forgetting an item
 
 Bind a single-item forget to the revision the caller saw. At the start, hide the item from recall
-and edits, clear its index entries and mark its evidence ineligible for another automatic write. The
-job can take longer to destroy the keys. Destroying the item's key family leaves gaps in history and
-makes proposals sealed under those keys unreadable. Keep new-item proposals pending even when
-forgetting all saved items, because each proposal has its own key.
+and edits, and clear its index entries. The job can take longer to destroy the keys. Destroying the
+item's key family leaves gaps in history and makes proposals of an older release that were sealed
+under those keys unreadable.
 
 Use memory to identify the sessions and saved turn inputs to clean up during
 [forgetting](forgetting.md). Mark the local forget complete after cleanup. If a forget stops after
 the item becomes unreadable, retry it to finish.
 
-Once forgetting starts on a source record, refuse writes that quote it. Capture the affected item
-IDs in the same commit so nixie can find them after a restart. When purging evidence, remove old
-versions and lapse open proposals on the affected item. Keep the current text readable. If the
-current text shares a key the purge must delete, reseal the text first. If an item forget owns the
-keys, wait for it to finish before forgetting the source record.
+Once forgetting starts on a source record, refuse writes that cite it. Capture the affected item IDs
+in the same commit so nixie can find them after a restart. When purging evidence of an older
+release, remove old versions that quote the record. Keep the current text readable. If the current
+text shares a key the purge must delete, reseal the text first. If an item forget owns the keys,
+wait for it to finish before forgetting the source record.

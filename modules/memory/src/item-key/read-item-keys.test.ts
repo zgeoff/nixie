@@ -6,9 +6,8 @@ import invariant from 'tiny-invariant';
 import { itemLabelsCodec } from '../label/item-labels-codec';
 import { proposalLabelsCodec } from '../label/proposal-labels-codec';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
-import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
-import { createQuotedProposal } from '../test-utils/create-quoted-proposal';
 import { seedBegunPurge } from '../test-utils/seed-begun-purge';
+import { declineMemoryProposal, seedQuotedProposal } from '../test-utils/seed-memory-proposal';
 import { seedSharedKeyVersion } from '../test-utils/seed-shared-key-version';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
@@ -142,7 +141,7 @@ test('it answers removed for each older version and proposal of an item with an 
     provenance: buildMockProvenance(),
   });
 
-  await createQuotedProposal(ctx.memory, {
+  await seedQuotedProposal(ctx.memory, {
     message: 'I now keep three hives.',
     text: 'Keeps three hives',
     quote: 'I now keep three hives',
@@ -372,28 +371,21 @@ test('it leaves every value of an item no purge reached readable through the rea
     provenance: buildMockProvenance(),
   });
 
-  const rejected = await createQuotedProposal(ctx.memory, {
+  const rejected = await seedQuotedProposal(ctx.memory, {
     message: 'I keep three hives now.',
     text: 'Keeps three hives on the allotment',
     quote: 'I keep three hives',
     target: second,
   });
 
-  await ctx.memory.store.proposals.reject({
-    proposalID: rejected.proposal.proposalID,
-    actionHash: rejected.proposal.actionHash,
-    identityID: 'identity-1',
-    reason: 'Still two hives',
-  });
+  await declineMemoryProposal(ctx.memory, rejected.proposal, 'Still two hives');
 
-  await ctx.writeMessage('I keep four hives now.');
-
-  await ctx.memory.store.writes.remember({
+  await seedQuotedProposal(ctx.memory, {
+    message: 'I keep four hives now.',
     text: 'Keeps four hives on the allotment',
     quote: 'I keep four hives',
     target: second,
     labels: { gist: 'keeps four hives', topic: 'garden', triggers: ['hives'] },
-    caller: buildMockWriteCaller(),
   });
 
   // 0.77.0 ships this version reader and the lookup unchanged. It reads each version under its own

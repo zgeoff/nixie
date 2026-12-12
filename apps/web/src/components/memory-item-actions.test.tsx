@@ -165,10 +165,10 @@ test('it changes nothing and says why when the item changed after the confirmati
     data(draft) {
       draft.versions.push({
         change: 'edited',
-        checkerModel: null,
         checks: null,
         evidence: null,
         evidenceQuote: null,
+        sources: [],
         image: null,
         isUnreadable: false,
         origin: 'owner',
@@ -218,10 +218,10 @@ test('it shows the item new text once a stale confirmation closes', async () => 
     data(draft) {
       draft.versions.push({
         change: 'edited',
-        checkerModel: null,
         checks: null,
         evidence: null,
         evidenceQuote: null,
+        sources: [],
         image: null,
         isUnreadable: false,
         origin: 'owner',

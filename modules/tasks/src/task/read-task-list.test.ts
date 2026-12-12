@@ -149,7 +149,6 @@ test('it lists each task with the model it started on and the kind of the last m
     kind: 'progress',
     body: 'Two beds get too little sun.',
     replyTo: null,
-    onBehalfOf: [],
     wake: false,
   });
 
@@ -219,7 +218,6 @@ test('it shows a task that asked a question as waiting on the task it asked', as
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -281,7 +279,6 @@ test.each(['question', 'request'] as const)(
       kind,
       body: 'Keep the note about the allotment.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     });
 
@@ -352,7 +349,6 @@ test('it clears the wait when the asked task replies to the question, by its ID'
     kind: 'question',
     body: 'Is Tuesday free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -367,7 +363,6 @@ test('it clears the wait when the asked task replies to the question, by its ID'
     kind: 'reply',
     body: 'Tuesday is free.',
     replyTo: question.messageID,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -437,7 +432,6 @@ test('it clears the wait when the task that asked finishes', async () => {
     kind: 'request',
     body: 'Ask about Tuesday.',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -501,7 +495,6 @@ test('it clears the wait when the asked task stops on its errors', async () => {
     kind: 'question',
     body: 'Does this plan hold up?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 

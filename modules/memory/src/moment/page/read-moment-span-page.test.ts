@@ -511,7 +511,6 @@ test("it reads each record of a task's thread, with the tool calls of another ru
         to: 'conversation',
         kind: 'report',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,

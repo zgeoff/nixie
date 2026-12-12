@@ -10,7 +10,6 @@ test('it starts the task on its role profile, in a sandbox with the shared limit
 
   const startTask = makeSystemTaskRunner({
     role: 'task',
-    entry: 'turn',
     start: (_options, session) => {
       sessions.push(session);
 
@@ -61,55 +60,11 @@ test('it starts the task on its role profile, in a sandbox with the shared limit
   ]);
 });
 
-test('it runs the check guest for a task whose entry is the check', async () => {
-  const commands: SystemTaskSession['command'][] = [];
-
-  const startTask = makeSystemTaskRunner({
-    role: 'checker',
-    entry: 'check',
-    start: (_options, session) => {
-      commands.push(session.command);
-
-      return Promise.resolve({});
-    },
-  });
-
-  await startTask({
-    models: modelsConfigSchema.parse({
-      profiles: {
-        'chat-direct': {
-          harness: 'agent-sdk',
-          base_url: 'http://127.0.0.1:1',
-          credential: 'deployment:anthropic',
-          auth_header: 'x-api-key',
-          model: 'claude-test-1',
-          effort: 'low',
-          prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-        },
-      },
-      roles: { conversation: 'chat-direct' },
-    }),
-    credentials: await createTestCredentials({
-      model_credentials: { anthropic: 'not-a-real-key' },
-    }),
-    sandboxes: buildStubSandboxes().adapter,
-    images: { conversation: 'nixie-conversation-0123456789ab' },
-  });
-
-  expect(commands).toStrictEqual([
-    {
-      argv: ['bun', '--no-install', '/app/conversation/check.js'],
-      env: { HOME: '/home/nixie' },
-    },
-  ]);
-});
-
 test('it stops the parts the start registered, the last registered first, when the runner stops', async () => {
   const stopped: string[] = [];
 
   const startTask = makeSystemTaskRunner({
     role: 'task',
-    entry: 'turn',
     start: (_options, session) => {
       session.defer(() => {
         stopped.push('endpoint');
@@ -159,7 +114,6 @@ test('it stops the parts a failed start registered, then rethrows its error', as
 
   const startTask = makeSystemTaskRunner({
     role: 'task',
-    entry: 'turn',
     start: (_options, session) => {
       session.defer(() => {
         stopped.push('endpoint');

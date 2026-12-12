@@ -78,6 +78,14 @@ export async function startTestAccountTools() {
     return prepared;
   };
 
+  const resolveInput = async (name: string, input: JSONObject) => {
+    const resolved = await findTool(name).resolveInput?.(input, { run });
+
+    invariant(resolved?.status === 'ok', `the tool ${name} resolves its input`);
+
+    return resolved.input;
+  };
+
   const prepareReady = async (name: string, input: JSONObject): Promise<Prepared> => {
     const prepared = await prepare(name, input);
 
@@ -167,6 +175,7 @@ export async function startTestAccountTools() {
     signedIn,
     signUpInput,
     prepare,
+    resolveInput,
     prepareReady,
     runApproved,
     runCall,

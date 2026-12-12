@@ -50,8 +50,7 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
     readState: () =>
       readNoticeState({
         log: context.log,
-        readApprovalCount: () =>
-          readNoticeApprovalCount(context, deps, options.proposalParts.readMemory),
+        readApprovalCount: () => readNoticeApprovalCount(context, deps),
         readUnsettledCount: readUnsettled,
         isSpendOn: parts.spendContext !== null,
       }),

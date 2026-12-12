@@ -11,14 +11,12 @@ import type { ModelProfile, ModelRole } from '../types';
 import type { HarnessProfileSchema } from './build-models-config-schema';
 import type { ModelGrantSecret } from './grant-model-secret';
 
-export type HarnessEntry = 'turn' | 'check';
-
 export interface HarnessGuest {
   // the guest's folder under guests/
   readonly package: string;
 
-  // the file under the guest's src/ that runs each entry, or null for an entry the guest lacks
-  readonly entries: { readonly turn: string; readonly check: string | null };
+  // the file under the guest's src/ that runs a turn
+  readonly entries: { readonly turn: string };
 }
 
 export interface HarnessSession {

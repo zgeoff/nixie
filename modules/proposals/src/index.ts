@@ -124,5 +124,4 @@ export { buildDiscardedOutcome } from './propose/build-discarded-outcome';
 export { readProposalStates } from './rows/read-proposal-states';
 export type { TaskProposalQuery } from './rows/read-task-proposals';
 export { readTaskProposals } from './rows/read-task-proposals';
-export type { OpenProposalWithdrawal } from './propose/withdraw-open-proposals-in-transaction';
 export { withdrawOpenProposalsInTransaction } from './propose/withdraw-open-proposals-in-transaction';

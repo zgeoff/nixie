@@ -13,7 +13,15 @@ export const mcpServerChangedCodec = defineRecordCodec(
   kind,
   z.object({
     serverID: z.string(),
-    cause: z.enum(['held', 'approved', 'narrowed', 'restored', 'removed', 'signed_in']),
+    cause: z.enum([
+      'held',
+      'approved',
+      'configured',
+      'narrowed',
+      'restored',
+      'removed',
+      'signed_in',
+    ]),
     state: z.enum(['held', 'added', 'removed']),
     facts: serverFactsSchema.nullable(),
     requested: serverFactsSchema.nullable(),

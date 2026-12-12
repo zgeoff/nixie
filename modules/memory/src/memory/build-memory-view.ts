@@ -8,7 +8,6 @@ import type { MemoryView } from '../view/memory-view';
 import { readViewMatches } from '../view/read-view-matches';
 import { readViewNotices } from '../view/read-view-notices';
 import { readViewPage } from '../view/read-view-page';
-import { readViewProposals } from '../view/read-view-proposals';
 import { readMemoryExport } from './read-memory-export';
 
 export function buildMemoryView(parts: StoreParts): MemoryView {
@@ -19,7 +18,6 @@ export function buildMemoryView(parts: StoreParts): MemoryView {
     readMatchingItems: (query) => readViewMatches(parts, query),
     readPinnedCore: () => readPinnedCoreView(parts),
     readItem: (itemID) => readItemDetail(log, itemID),
-    readProposals: () => readViewProposals(parts),
     readForgetPreview: (target) => readForgetPreview(log, target),
     readRetiredForgetPreview: () => readRetiredForgetPreview(log),
     readForgetStatus: (itemIDs) =>

@@ -1,5 +1,4 @@
-import type { MemoryNotice, NoticeEntry } from '../gate/gate-context';
-import type { MemoryTables, StoreParts } from '../types';
+import type { MemoryNotice, MemoryTables, NoticeEntry, StoreParts } from '../types';
 
 export async function readMemoryNotices(
   parts: StoreParts,

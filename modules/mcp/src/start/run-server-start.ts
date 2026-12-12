@@ -1,7 +1,7 @@
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
-import { withdrawProposal, writeMcpProposal } from '../proposal/write-mcp-proposal';
+import { withdrawProposal } from '../proposal/write-mcp-proposal';
 import { mcpServerChangedCodec } from '../record/mcp-server-changed-codec';
 import type { McpServerRow } from '../rows/mcp-tables';
 import { readServerRows } from '../rows/read-server-rows';
@@ -21,9 +21,9 @@ export interface ServerStartDeps {
   readonly removeCredentials: (credentialIDs: readonly string[]) => Promise<void>;
 }
 
-// Compares each config entry with the facts in use and writes what the start owes: one proposal for
-// each widening, which holds the server; a record for each narrowing and each removal, which apply
-// at once. A removed server loses its grant and keeps its pins. Returns the steps it took.
+// Compares each config entry with the facts in use and writes what the start owes: a record for
+// each addition, widening, narrowing and removal, which all apply at once. A removed server loses
+// its grant and keeps its pins. Returns the steps it took.
 export async function runServerStart(
   context: McpContext,
   deps: ServerStartDeps,
@@ -58,30 +58,6 @@ async function writeStep(
   step: ServerStartStep,
   row: McpServerRow | undefined,
 ): Promise<void> {
-  if (step.action === 'propose') {
-    const proposalID = await writeMcpProposal(tx, context, {
-      operation: { change: 'server', serverID: step.serverID, facts: step.facts },
-      replacesProposalID: step.replacesProposalID,
-    });
-
-    const isReturning = row === undefined || row.state === 'removed';
-    const kept = isReturning ? null : row;
-
-    await writeRecordsInTransaction(tx, context.log, [
-      buildServerChanged(context, {
-        serverID: step.serverID,
-        cause: 'held',
-        state: 'held',
-        facts: isReturning ? null : toFactsInUse(row),
-        requested: step.facts,
-        proposalID,
-        credentials: toCredentialFields(kept),
-      }),
-    ]);
-
-    return;
-  }
-
   await withdrawProposal(tx, context, row?.proposal_id ?? null);
 
   const changed = buildStepRecord(context, step, row);
@@ -89,39 +65,29 @@ async function writeStep(
   await writeRecordsInTransaction(tx, context.log, [changed]);
 }
 
-interface ServerChange {
-  readonly serverID: string;
-  readonly cause: 'held' | 'narrowed' | 'restored' | 'removed';
-  readonly state: 'held' | 'added' | 'removed';
-  readonly facts: ServerFacts | null;
-  readonly requested: ServerFacts | null;
-  readonly proposalID: string | null;
-  readonly credentials: CredentialFields;
-}
-
-function buildServerChanged(context: McpContext, change: ServerChange): RecordInput {
-  return {
-    kind: mcpServerChangedCodec.kind,
-    definitions: context.definitions(),
-    payload: mcpServerChangedCodec.encode({
-      serverID: change.serverID,
-      cause: change.cause,
-      state: change.state,
-      facts: change.facts,
-      requested: change.requested,
-      proposalID: change.proposalID,
-      clientCredentialID: change.credentials.clientCredentialID,
-      grantCredentialID: change.credentials.grantCredentialID,
-      grantBinding: change.credentials.grantBinding,
-    }),
-  };
-}
-
 function buildStepRecord(
   context: McpContext,
-  step: Exclude<ServerStartStep, { readonly action: 'propose' }>,
+  step: ServerStartStep,
   row: McpServerRow | undefined,
 ): RecordInput {
+  if (step.action === 'apply') {
+    return buildServerChanged(context, {
+      serverID: step.serverID,
+      cause: 'configured',
+      state: 'added',
+      facts: step.facts,
+      requested: null,
+      proposalID: null,
+      credentials: step.isNewGrant
+        ? {
+            clientCredentialID: crypto.randomUUID(),
+            grantCredentialID: crypto.randomUUID(),
+            grantBinding: null,
+          }
+        : toCredentialFields(row),
+    });
+  }
+
   if (step.action === 'narrow') {
     return buildServerChanged(context, {
       serverID: step.serverID,
@@ -159,13 +125,41 @@ function buildStepRecord(
   });
 }
 
+interface ServerChange {
+  readonly serverID: string;
+  readonly cause: 'configured' | 'narrowed' | 'restored' | 'removed';
+  readonly state: 'held' | 'added' | 'removed';
+  readonly facts: ServerFacts | null;
+  readonly requested: ServerFacts | null;
+  readonly proposalID: string | null;
+  readonly credentials: CredentialFields;
+}
+
+function buildServerChanged(context: McpContext, change: ServerChange): RecordInput {
+  return {
+    kind: mcpServerChangedCodec.kind,
+    definitions: context.definitions(),
+    payload: mcpServerChangedCodec.encode({
+      serverID: change.serverID,
+      cause: change.cause,
+      state: change.state,
+      facts: change.facts,
+      requested: change.requested,
+      proposalID: change.proposalID,
+      clientCredentialID: change.credentials.clientCredentialID,
+      grantCredentialID: change.credentials.grantCredentialID,
+      grantBinding: change.credentials.grantBinding,
+    }),
+  };
+}
+
 // The credentials a committed step leaves behind: both of a removed server, and the grant of a
 // server whose entry dropped a scope.
 function collectForgottenCredentials(
   step: ServerStartStep,
   row: McpServerRow | undefined,
 ): string[] {
-  if (step.action === 'remove') {
+  if (step.action === 'remove' || (step.action === 'apply' && step.isNewGrant)) {
     return [row?.client_credential_id ?? null, row?.grant_credential_id ?? null].filter(
       (id) => id !== null,
     );

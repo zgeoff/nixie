@@ -147,7 +147,6 @@ async function setupTest() {
               definitionID: 'board-notes',
               sources: ['task'],
               turnMessageSequence: null,
-              onBehalfOf: [],
             },
           },
           erasable: { input: args, destinations: [] },

@@ -3,7 +3,7 @@ import { getRowSubject } from '../utils/get-row-subject';
 import type { ItemState } from './types';
 
 export async function readItemStates(parts: StoreParts): Promise<readonly ItemState[]> {
-  const now = parts.context.gate.clock.now();
+  const now = parts.context.clock.now();
 
   const rows = await parts.context.log.writer.db
     .$extendTables<MemoryTables>()

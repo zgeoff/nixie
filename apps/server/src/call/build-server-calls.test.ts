@@ -65,6 +65,7 @@ async function setupTest() {
   const nixie = await startInProcessNixie({
     extraConfig: ['voice:', '  provider: gpt-live', '  credential: deployment:speech'],
     extraSecrets: ['connector_credentials:', '  speech: speech-key-a'],
+    extraRulesText: 'ask-shell:\n  outcome: ask\n  tools: [computer.run]\n',
     speech,
     beforeStart: async (files) => {
       const root = join(dirname(files.dataDir), 'definitions');

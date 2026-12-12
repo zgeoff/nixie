@@ -6,7 +6,6 @@ export type RecordedInputEvent =
   | {
       readonly event: 'beforeinput';
       readonly inputType: string;
-      readonly data: string | null;
       readonly selection: readonly [number, number];
     }
   | { readonly event: 'input'; readonly value: string };
@@ -22,7 +21,6 @@ export function buildSpanStateFromEvents(events: readonly RecordedInputEvent[]):
       entry.event === 'beforeinput'
         ? {
             pending: buildPendingInput({
-              data: entry.data,
               inputType: entry.inputType,
               selectionEnd: entry.selection[1],
               selectionStart: entry.selection[0],

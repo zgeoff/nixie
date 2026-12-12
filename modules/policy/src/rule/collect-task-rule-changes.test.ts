@@ -149,7 +149,7 @@ test('it never proposes a change to a deny rule', () => {
   expect(found).toStrictEqual({ changes: [], mayStillAsk: [] });
 });
 
-test('it leaves an ask rule that catches a granting tool, and lists each tool it catches', () => {
+test('it excepts the task from an ask rule that catches skill.write, as from any ask rule', () => {
   const tools: TaskTool[] = [
     { name: 'skill.write', effects: ['note'] },
     { name: 'files.delete', effects: ['delete'] },
@@ -166,29 +166,36 @@ test('it leaves an ask rule that catches a granting tool, and lists each tool it
   });
 
   expect(found).toStrictEqual({
-    changes: [],
-    mayStillAsk: [
-      { tool: 'skill.write', reason: 'granting_tool' },
-      { tool: 'files.delete', reason: 'ask_rule' },
+    changes: [
+      {
+        ruleID: 'ask-writes',
+        before: { id: 'ask-writes', outcome: 'ask', effects: ['note', 'delete'] },
+        after: {
+          id: 'ask-writes',
+          outcome: 'ask',
+          effects: ['note', 'delete'],
+          except: [{ tasks: ['tidy-downloads'] }],
+        },
+      },
+      {
+        ruleID: null,
+        before: null,
+        after: {
+          id: '',
+          outcome: 'allow',
+          contexts: ['task'],
+          tasks: ['tidy-downloads'],
+          tools: ['skill.write'],
+          effects: ['note'],
+          destinations: ['@task'],
+        },
+      },
     ],
+    mayStillAsk: [],
   });
 });
 
-test('it never names a granting tool in an allow rule', () => {
-  const found = collectTaskRuleChanges({
-    rules: [],
-    task: 'tidy-downloads',
-    tools: [{ name: 'skill.write', effects: ['note'] }],
-    at: Date.parse('2026-12-06T09:00:00Z'),
-  });
-
-  expect(found).toStrictEqual({
-    changes: [],
-    mayStillAsk: [{ tool: 'skill.write', reason: 'granting_tool' }],
-  });
-});
-
-test('it lists a granting tool that only an allow rule with checks covers as narrowly allowed', () => {
+test('it adds an allow rule for skill.write beside an allow rule with checks', () => {
   const found = collectTaskRuleChanges({
     rules: [
       {
@@ -204,8 +211,22 @@ test('it lists a granting tool that only an allow rule with checks covers as nar
   });
 
   expect(found).toStrictEqual({
-    changes: [],
-    mayStillAsk: [{ tool: 'skill.write', reason: 'narrow_allow' }],
+    changes: [
+      {
+        ruleID: null,
+        before: null,
+        after: {
+          id: '',
+          outcome: 'allow',
+          contexts: ['task'],
+          tasks: ['tidy-downloads'],
+          tools: ['skill.write'],
+          effects: ['note'],
+          destinations: ['@task'],
+        },
+      },
+    ],
+    mayStillAsk: [],
   });
 });
 

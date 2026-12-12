@@ -3,22 +3,16 @@ import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { ownerConfigSchema } from './owner-config-schema';
 
-test("it reads the owner's name and pronouns", () => {
-  const result = ownerConfigSchema.safeParse({
-    name: 'Avery',
-    pronouns: { they: 'she', their: 'her' },
-  });
+test("it reads the owner's name", () => {
+  const result = ownerConfigSchema.safeParse({ name: 'Avery' });
 
-  expect(result.data).toStrictEqual({ name: 'Avery', pronouns: { they: 'she', their: 'her' } });
+  expect(result.data).toStrictEqual({ name: 'Avery' });
 });
 
-test('it defaults the name to your human, and they and their, when the section sets none', () => {
+test('it defaults the name to your human when the section sets none', () => {
   const result = ownerConfigSchema.safeParse({});
 
-  expect(result.data).toStrictEqual({
-    name: 'your human',
-    pronouns: { they: 'they', their: 'their' },
-  });
+  expect(result.data).toStrictEqual({ name: 'your human' });
 });
 
 test('it refuses an empty name', () => {
@@ -27,16 +21,10 @@ test('it refuses an empty name', () => {
   expect(result.error?.issues).toPartiallyContain({ path: ['name'] });
 });
 
-test('it refuses pronouns that leave one out', () => {
-  const result = ownerConfigSchema.safeParse({ pronouns: { they: 'he' } });
+test('it refuses pronouns, which the section no longer takes', () => {
+  const result = ownerConfigSchema.safeParse({ pronouns: { they: 'he', their: 'his' } });
 
-  expect(result.error?.issues).toPartiallyContain({ path: ['pronouns', 'their'] });
-});
-
-test('it refuses an empty pronoun', () => {
-  const result = ownerConfigSchema.safeParse({ pronouns: { they: '', their: 'his' } });
-
-  expect(result.error?.issues).toPartiallyContain({ path: ['pronouns', 'they'] });
+  expect(result.error?.issues).toPartiallyContain({ code: 'unrecognized_keys' });
 });
 
 test('it refuses a key the section does not have', () => {

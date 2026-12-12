@@ -14,7 +14,6 @@ test('it builds a request from the conversation to a task at the given hop', () 
       to: 't4m2',
       kind: 'request',
       replyTo: null,
-      onBehalfOf: [],
       hop: 3,
       hopLimit: 20,
       wake: true,

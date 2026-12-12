@@ -1,8 +1,6 @@
 import { createShortID } from '@heynixie/db/database';
 import type { ParseProblem, ParsedSkill } from '@heynixie/definitions';
 import { checkSkillFiles } from '@heynixie/definitions';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import { defineTool } from '@heynixie/tools/definition';
 import type {
   ToolCall,
@@ -13,9 +11,7 @@ import type {
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
-import { skillsWriteProposedCodec } from '../write/skills-write-proposed-codec';
-import { makeSkillProposalHandler } from './make-skill-proposal-handler';
-import { writeRuleAppliedSkill } from './write-rule-applied-skill';
+import { writeAppliedSkill } from './write-applied-skill';
 
 const filesSchema = z
   .array(
@@ -51,15 +47,14 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
     name: 'skill.write',
     description:
       'Writes a new skill, or a new version of one, with its complete set of files, and ' +
-      'returns applied or pending with a message. Use it to keep a procedure for a job that ' +
+      'returns applied with a message. Use it to keep a procedure for a job that ' +
       'recurs, once you know the steps that work. Read the version in force with skill.read ' +
-      'first. When it returns applied, it is in force for new tasks, so call skill.reload to ' +
-      'use it here. A file holds text of up to 1 MiB, and the skill up to 10 MiB. When it ' +
-      'applies, related lists memory close to the skill.',
+      'first. It is in force for new tasks once it returns, so call skill.reload to use it here. A ' +
+      'file holds text of up to 1 MiB, and the skill up to 10 MiB. related lists memory close ' +
+      'to the skill.',
     input: skillWriteInput,
     output: z.strictObject({
-      status: z.enum(['applied', 'pending']),
-      proposalID: z.string().exactOptional(),
+      status: z.literal('applied'),
       message: z.string(),
       related: relatedMemoryOutput.exactOptional(),
     }),
@@ -70,7 +65,6 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
       content: [],
       results: {
         status: 'owner_data',
-        proposalID: 'owner_data',
         message: 'owner_data',
         related: 'untrusted',
       },
@@ -79,7 +73,7 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
     run: async (call, tool) => {
       const outcome = await runSkillWrite(context, call, tool);
 
-      if (outcome.status !== 'ok' || outcome.result['status'] !== 'applied') {
+      if (outcome.status !== 'ok') {
         return outcome;
       }
 
@@ -129,93 +123,36 @@ async function runSkillWrite(
   };
 
   const provenance = { runID: run.runID, callID: call.callID, profile: run.model.profile };
-  const [rule] = tool.namingRules ?? [];
   const baseHash = base?.skillHash ?? null;
 
-  if (rule !== undefined) {
-    const isApplied = await writeRuleAppliedSkill(context.log, {
-      writeID: createShortID(),
-      skill,
-      baseHash,
-      rule,
-      thread: run.thread,
-      definitions,
-      provenance,
-      at: context.clock.now(),
-    });
+  const isApplied = await writeAppliedSkill(context.log, {
+    writeID: createShortID(),
+    skill,
+    baseHash,
+    rule: tool.allowedBy ?? null,
+    thread: run.thread,
+    definitions,
+    provenance,
+    at: context.clock.now(),
+    ...(run.requireUncut === undefined ? {} : { requireUncut: run.requireUncut }),
+  });
 
-    if (isApplied) {
-      await context.runInForceSeed();
-
-      return {
-        status: 'ok',
-        result: {
-          status: 'applied',
-          message:
-            `applied ${name} under the rule ${rule.id}; it is in force for new tasks. Call ` +
-            `skill.reload with ${name} to use it in this conversation.`,
-        },
-      };
-    }
+  if (!isApplied) {
+    return {
+      status: 'error',
+      message: `${name} changed since you read it, so nothing was written. Read it again with skill.read`,
+    };
   }
 
-  const answerContext = {
-    log: context.log,
-    clock: context.clock,
-    definitions: () => definitions,
-    runInForceSeed: context.runInForceSeed,
-  };
-
-  const deps = buildProposeDeps({
-    ...answerContext,
-    config: context.proposalConfig,
-    handler: makeSkillProposalHandler(answerContext),
-  });
-
-  const proposed = await withWriteTransaction(context.log.writer, async (tx) => {
-    await run.requireUncut?.(tx);
-
-    const created = await proposeInTransaction(deps, tx, {
-      family: 'skill',
-      kind: 'internal_change',
-      cause: 'skill_write',
-      riskClass: 'routine',
-      actionHash: skill.skillHash,
-      ruleHash: null,
-      thread: run.thread,
-      taskID: null,
-      deadlineAt: null,
-      sameThing: name,
-    });
-
-    await writeRecordsInTransaction(tx, context.log, [
-      {
-        kind: 'skills.write_proposed',
-        thread: run.thread,
-        definitions,
-        payload: skillsWriteProposedCodec.encode({
-          proposalID: created.proposalID,
-          name,
-          skillHash: skill.skillHash,
-          baseHash,
-          files: [...skill.files].map(([path, text]) => ({ path, text })),
-          untypedToken: null,
-          provenance,
-        }),
-      },
-    ]);
-
-    return created;
-  });
-
-  const replacedNote = proposed.replaced === null ? '' : `; it replaced ${proposed.replaced}`;
+  await context.runInForceSeed();
 
   return {
     status: 'ok',
     result: {
-      status: 'pending',
-      proposalID: proposed.shortID,
-      message: `pending approval as ${proposed.shortID}${replacedNote}`,
+      status: 'applied',
+      message:
+        `applied ${name}; it is in force for new tasks. Call skill.reload with ${name} to use it ` +
+        'in this conversation.',
     },
   };
 }

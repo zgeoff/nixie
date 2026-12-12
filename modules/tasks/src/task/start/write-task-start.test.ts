@@ -135,7 +135,6 @@ test('it writes the task and its brief record in one start, with the brief unrea
       to: created?.thread,
       kind: 'request',
       replyTo: null,
-      onBehalfOf: [],
       hop: 0,
       hopLimit: 7,
       wake: true,

@@ -6,12 +6,12 @@ import type {
   ToolOutcome,
 } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import type { ModelWriteStore } from '../gate/gate-context';
 import type { ItemIDStore } from '../types';
 import { readItemIDs } from '../utils/item/read-item-ids';
 import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { runWriteCall } from '../write/run-write-call';
+import type { ModelWriteStore } from '../write/types';
 
 const unpinOutput = z.strictObject({
   status: z.enum(['applied']),

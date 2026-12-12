@@ -68,7 +68,7 @@ export type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
 export type { CodexProfile } from './codex/codex-harness-definition';
 export { planLogin } from './codex/plan-login';
 export { bindHarness, harnesses } from './model/bind-harness';
-export type { Harness, HarnessEntry, HarnessGuest, HarnessSession } from './model/harness';
+export type { Harness, HarnessGuest, HarnessSession } from './model/harness';
 export { modelRoles } from './role/model-roles';
 export { resolveRoleProfile } from './role/resolve-role-profile';
 

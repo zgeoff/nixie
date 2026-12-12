@@ -1,6 +1,6 @@
 import type { Decision, JSONObject } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
-import type { CallDestination, NamingRule, PolicyDecision } from '@heynixie/policy/rules';
+import type { AllowingRule, CallDestination, PolicyDecision } from '@heynixie/policy/rules';
 import {
   findConnectionDenial,
   makeFaultSafeDecisionPoint,
@@ -28,10 +28,8 @@ import { tryPreparePaidCall } from './paid/try-prepare-paid-call';
 import type { PaidGate } from './paid/types';
 import { buildConditionNotice } from './policy-call/build-condition-notice';
 import { buildConnectionScope } from './policy-call/build-connection-scope';
-import { buildHoldCause } from './policy-call/build-hold-cause';
-import { buildMemoryVerdict, isMemoryRuleAsk } from './policy-call/build-memory-verdict';
 import { buildToolPolicyCall } from './policy-call/build-tool-policy-call';
-import { joinEffects, pickCallDeclaration } from './policy-call/pick-call-declaration';
+import { pickCallDeclaration } from './policy-call/pick-call-declaration';
 import { pickVariant } from './policy-call/pick-variant';
 import { readAskedRepeat } from './policy-call/read-asked-repeat';
 import { resolveCallDeadline } from './policy-call/resolve-call-deadline';
@@ -46,7 +44,6 @@ import { toCallToolResult } from './settle/to-call-tool-result';
 import type { Settled } from './settle/types';
 import type {
   DirectResult,
-  MemoryWriteVerdict,
   OpenRepeat,
   PrepareRefusal,
   Prepared,
@@ -224,7 +221,7 @@ export async function runToolCall(
     ...(effects === undefined ? {} : { effects }),
     ...(prepared?.entryGroup === undefined ? {} : { entryGroup: prepared.entryGroup }),
     ...(prepared?.alwaysAsk === true ? { alwaysAsk: true } : {}),
-    ...(facts === null ? {} : { sources: facts.sources }),
+    ...(facts?.sources === undefined ? {} : { sources: facts.sources }),
   });
 
   const policy = await decide(policyCall);
@@ -320,10 +317,9 @@ export async function runToolCall(
 
   const result = toCallToolResult(recorded.settled);
 
-  const notices = [
-    buildConditionNotice(policy.decision.conditionErrors ?? []),
-    isProposedMemoryWrite(policy, recorded.settled) ? buildHoldCause(policy) : null,
-  ].filter((notice) => notice !== null);
+  const notices = [buildConditionNotice(policy.decision.conditionErrors ?? [])].filter(
+    (notice) => notice !== null,
+  );
 
   return notices.length === 0
     ? result
@@ -396,7 +392,7 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
     return Promise.resolve(message);
   }
 
-  if (policy.decision.outcome === 'ask' && !isMemoryRuleAsk(policy)) {
+  if (policy.decision.outcome === 'ask') {
     invariant(repeatOf !== null && registered !== null, 'an ask with no message repeats an action');
 
     // an action that the task's step runs settles in no turn that repeats the call
@@ -409,14 +405,13 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
 
   invariant(registered !== null, 'a call with no message is registered');
 
-  const verdict = buildMemoryVerdict(policy);
-
   return tryRunAllowedCall({
     ...rest,
     registered,
     decision: stored,
-    ...(verdict === undefined ? {} : { verdict }),
-    ...(policy.namingRules === undefined ? {} : { namingRules: policy.namingRules }),
+    ...(policy.decision.rule === null
+      ? {}
+      : { allowedBy: { id: policy.decision.rule.id, revision: policy.decision.rule.revision } }),
   });
 }
 
@@ -435,8 +430,7 @@ interface AllowedCall {
   readonly loaded: DefinitionVersion;
   readonly options: ToolCallOptions;
 
-  readonly verdict?: MemoryWriteVerdict;
-  readonly namingRules?: readonly NamingRule[];
+  readonly allowedBy?: AllowingRule;
 }
 
 async function tryRunAllowedCall(allowed: AllowedCall): Promise<Settled> {
@@ -533,10 +527,7 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
       expectWindow: allowed.prepared?.expectWindow,
     }),
     deadlineAt: allowed.deadlineAt,
-    effects: joinEffects(
-      allowed.registered.definition.declaration.effects,
-      allowed.prepared?.effects ?? [],
-    ),
+    effects: pickCallDeclaration(allowed.registered, allowed.prepared?.effects)?.effects ?? [],
     destinations: allowed.destinations,
     content: allowed.registered.definition.declaration.content,
     ...(allowed.prepared?.expectURL === undefined ? {} : { expectURL: allowed.prepared.expectURL }),
@@ -550,15 +541,4 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
     timeoutMs: allowed.options.queuedWaitMs,
     reserveImages: allowed.run.session?.reserveImages,
   });
-}
-
-// An ask rule on a memory write holds it as a memory proposal, which the memory tool reports in its
-// own result, so only a result that names a proposal got held.
-function isProposedMemoryWrite(policy: PolicyDecision, settled: Settled): boolean {
-  return (
-    isMemoryRuleAsk(policy) &&
-    settled.reply.kind === 'typed' &&
-    settled.reply.isError !== true &&
-    'proposalID' in settled.reply.result
-  );
 }

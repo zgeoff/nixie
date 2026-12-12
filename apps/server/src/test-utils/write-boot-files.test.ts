@@ -44,18 +44,18 @@ test('it gives each role the model it names', async () => {
   const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
     config: [],
     secrets: [],
-    roleModelURLs: { task: 'http://127.0.0.1:4020', checker: 'http://127.0.0.1:4030' },
+    roleModelURLs: { task: 'http://127.0.0.1:4020', call: 'http://127.0.0.1:4030' },
   });
 
   const config = await loadDeploymentConfig(files.configPath);
 
   expect(config.models.roles).toMatchObject({
     task: 'scripted-task',
-    checker: 'scripted-checker',
+    call: 'scripted-call',
   });
 
   expect(config.models.profiles['scripted-task']?.baseURL).toBe('http://127.0.0.1:4020');
-  expect(config.models.profiles['scripted-checker']?.baseURL).toBe('http://127.0.0.1:4030');
+  expect(config.models.profiles['scripted-call']?.baseURL).toBe('http://127.0.0.1:4030');
 });
 
 test('it gives each selectable model a priced profile of its own at the URL it names', async () => {
@@ -412,37 +412,33 @@ test("it gives the loop conversation's profile the image limit a test names", as
   expect(config.models.profiles['scripted']).toMatchObject({ images: { count: 3, bytes: 4096 } });
 });
 
-test('it puts the checker on the agent-sdk profile beside a loop conversation', async () => {
+test('it puts the call role on the agent-sdk profile beside a loop conversation', async () => {
   const ctx = await setupTest();
 
   const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
     config: [],
     secrets: [],
     loopGuest: 'scripted',
-  });
-
-  const config = await loadDeploymentConfig(files.configPath);
-
-  expect(config.models.roles).toStrictEqual({
-    conversation: 'scripted',
-    call: 'scripted-direct',
-    checker: 'scripted-direct',
-  });
-});
-
-test('it leaves each loop role a test names unset, so it runs on the loop profile', async () => {
-  const ctx = await setupTest();
-
-  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
-    config: [],
-    secrets: [],
-    loopGuest: 'scripted',
-    loopRoles: ['checker'],
   });
 
   const config = await loadDeploymentConfig(files.configPath);
 
   expect(config.models.roles).toStrictEqual({ conversation: 'scripted', call: 'scripted-direct' });
+});
+
+test('it leaves the call role unset when a test names it, so the load refuses it on the loop profile', async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    loopGuest: 'scripted',
+    loopRoles: ['call'],
+  });
+
+  const load = loadDeploymentConfig(files.configPath);
+
+  expect(load).rejects.toThrow('the call role runs on the profile scripted');
 });
 
 test('it leaves the prices of each profile out when a gateway prices the replies', async () => {

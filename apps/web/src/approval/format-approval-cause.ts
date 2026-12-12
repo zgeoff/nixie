@@ -1,9 +1,5 @@
-import { formatReviewReason } from '../proposal/format-review-reason';
-import type { MemoryProposal } from '../types';
-
 interface CauseFacts {
   readonly proposal: { readonly cause: string };
-  readonly body: { readonly memory?: Pick<MemoryProposal, 'reason'> | undefined };
 }
 
 const causes: Readonly<Record<string, string>> = {
@@ -26,11 +22,5 @@ const causes: Readonly<Record<string, string>> = {
 // The plain words for why a proposal waits. A cause this client does not know reads as a generic
 // reason, because a newer release can add one.
 export function formatApprovalCause(item: CauseFacts): string {
-  const memory = item.body.memory;
-
-  if (memory !== undefined) {
-    return formatReviewReason(memory.reason);
-  }
-
   return causes[item.proposal.cause] ?? 'it needs your answer.';
 }

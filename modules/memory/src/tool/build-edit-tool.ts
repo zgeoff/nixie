@@ -2,7 +2,6 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { GatedRememberRequest, ModelWriteStore } from '../gate/gate-context';
 import { labelInputSchema } from '../label/label-input-schema';
 import { pickTopicSpelling } from '../label/pick-topic-spelling';
 import type { ItemIDStore, Labels } from '../types';
@@ -11,20 +10,27 @@ import { readItemIDs } from '../utils/item/read-item-ids';
 import { makeInputRecorder } from '../utils/make-input-recorder';
 import { memoryWriteOutput } from '../utils/memory-write-output';
 import { parseUntilInput } from '../utils/parse-until-input';
+import { eventIDInputSchema, toEventSequences } from '../utils/schema/event-id-input-schema';
 import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { untilInputSchema } from '../utils/schema/until-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
+import { collectWriteSources } from '../write/collect-write-sources';
 import { findTextLimitError } from '../write/find-text-limit-error';
 import { resolveWriteFacts } from '../write/resolve-write-facts';
 import { runWriteCall } from '../write/run-write-call';
+import type { ModelWriteStore, RememberWrite } from '../write/types';
 import { changeOfMindGuidance } from './change-of-mind-guidance';
 
 const editDescription =
-  'Rewrites a memory item as a new version, and keeps the old version in its history. Use it ' +
-  'when a fact changed, was wrong, or sits under the wrong subject or labels. To add a fact, use ' +
-  'memory.remember; to drop one, use memory.retire. Back new text with ' +
-  "{{ owner.name }}'s exact words, in quote and eventID, when you have them. To " +
-  `split an item that holds 2 facts, edit it down to one and remember the other. ${changeOfMindGuidance}`;
+  'Rewrites a memory item as a new version, keeps the old version in its history, and returns ' +
+  'the item and its version. Use it when a fact changed, was wrong, or sits under the wrong ' +
+  'subject or labels. The new version keeps the events the item already cites. When the edit ' +
+  'brings in a fact from other events, cite them in eventIDs, so {{ owner.name }} can check ' +
+  'the memory later against where it came from. To merge items that say the same thing, edit ' +
+  'the one that stays and name the others in mergedItemIDs. To add a fact, use ' +
+  'memory.remember; to drop one, use memory.retire. To split an item that holds 2 facts, edit ' +
+  'it down to one and ' +
+  `remember the other. ${changeOfMindGuidance}`;
 
 const editInput = z.strictObject({
   itemID: itemInputSchema.itemID,
@@ -36,7 +42,7 @@ const editInput = z.strictObject({
     .describe(
       'The whole new text, which replaces the old. At most 6,000 characters when the item ends ' +
         'up a self-note, and 2,000 otherwise. Leave it out to change only labels, and then pass ' +
-        'no quote, eventID, until or subject.',
+        'no eventIDs, until or subject.',
     ),
   gist: labelInputSchema.gist
     .exactOptional()
@@ -50,22 +56,25 @@ const editInput = z.strictObject({
       `${labelInputSchema.triggers.description} The list replaces the old one, so [] clears ` +
         'it. Leave it out to keep the old list.',
     ),
-  quote: z
-    .string()
-    .min(1)
-    .max(2000)
+  eventIDs: z
+    .array(eventIDInputSchema)
+    .max(20)
     .exactOptional()
     .describe(
-      'The exact words that {{ owner.name }} typed in one message to state the new text. ' +
-        'Pasted or quoted text never counts.',
+      'The events that the new text brings in, at most 20: a message of {{ owner.name }}, one of ' +
+        'your replies, a tool result or a task message. They add to the events the item already ' +
+        'cites. Leave it out when the edit brings in no new fact. An event that log.read cannot ' +
+        'open, such as a forgotten one, changes nothing and comes back as UNKNOWN_EVENT.',
     ),
-  eventID: z
-    .string()
-    .regex(/^#?[1-9][0-9]{0,14}$/u)
+  mergedItemIDs: z
+    .array(itemInputSchema.itemID)
+    .min(1)
+    .max(20)
     .exactOptional()
     .describe(
-      "The eventID of the quoted message: the number after # in its stamp, or a log.read entry's " +
-        'eventID, such as 4182.',
+      'The items whose facts the new text takes in, when you merge items that say the same ' +
+        'thing. The new version keeps the events each one cites, so you need not list them in ' +
+        'eventIDs. Retire each merged item only after this edit applies.',
     ),
   until: untilInputSchema
     .nullable()
@@ -94,20 +103,17 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
       effects: ['memory_write'],
       destinations: [],
       amount: null,
-      content: ['text', 'quote', 'gist', 'topic', 'triggers'],
+      content: ['text', 'gist', 'topic', 'triggers'],
       results: {
         status: 'owner_data',
         itemID: 'owner_data',
         version: 'owner_data',
-        proposalID: 'owner_data',
-        reason: 'owner_data',
-        merged: 'owner_data',
       },
     },
     execution: 'direct',
 
-    recordInput: makeInputRecorder(['text', 'quote', 'gist', 'topic', 'triggers']),
-    resolvePolicyFacts: (rawInput, context) =>
+    recordInput: makeInputRecorder(['text', 'gist', 'topic', 'triggers']),
+    resolvePolicyFacts: (rawInput, tool) =>
       resolveWriteFacts(async () => {
         const input = editInput.parse(rawInput);
 
@@ -123,11 +129,17 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
           throw new TextLimitError(limitError);
         }
 
+        const mergedItemIDs = await readItemIDs(memory, input.mergedItemIDs ?? []);
+        const merged = await memory.writes.readItemSources(mergedItemIDs);
+
+        const cited = await memory.writes.readCitedSources([
+          ...toEventSequences(input.eventIDs ?? []),
+          ...merged.map((source) => source.eventID),
+        ]);
+
         return {
-          sources: await memory.writes.readRememberSources(
-            buildEditRequest(input, itemID, undefined, context),
-          ),
           args: { ...rawInput, subject },
+          sources: collectWriteSources(tool.run, cited.ruleSources),
         };
       }),
     run: async (call, context) => {
@@ -158,12 +170,14 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
               target: { itemID, version: input.version },
               labels,
               caller: buildWriteCaller(context, 'memory.edit'),
-              ...(context.verdict === undefined ? {} : { verdict: context.verdict }),
             });
           }
 
+          const mergedItemIDs = await readItemIDs(memory, input.mergedItemIDs ?? []);
+
           return memory.writes.remember({
-            ...buildEditRequest(input, itemID, parsed.until, context),
+            ...buildEditWrite(input, itemID, parsed.until, context),
+            ...(mergedItemIDs.length === 0 ? {} : { mergedItemIDs }),
             ...(labels === null ? {} : { labels }),
           });
         },
@@ -175,26 +189,9 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
 
 type EditInput = z.output<typeof editInput>;
 
-function buildEditRequest(
-  input: EditInput,
-  itemID: string,
-  until: number | null | undefined,
-  context: Pick<ToolContext, 'run' | 'verdict'>,
-): GatedRememberRequest {
-  return {
-    text: input.text ?? '',
-    target: { itemID, version: input.version },
-    caller: buildWriteCaller(context, 'memory.edit'),
-    ...(context.verdict === undefined ? {} : { verdict: context.verdict }),
-    ...(input.quote === undefined ? {} : { quote: input.quote }),
-    ...(input.eventID === undefined ? {} : { eventID: Number(input.eventID.replace(/^#/u, '')) }),
-    ...(until === undefined ? {} : { until }),
-    ...(input.subject === undefined ? {} : { subject: input.subject }),
-  };
-}
-
 const labelOnlyRefusal =
-  'refused: an edit of labels only, with no text, takes none of quote, eventID, until and subject';
+  'refused: an edit of labels only, with no text, takes none of eventIDs, mergedItemIDs, until ' +
+  'and subject';
 
 function pickLabelRefusal(input: EditInput): string | null {
   const hasLabel =
@@ -207,8 +204,8 @@ function pickLabelRefusal(input: EditInput): string | null {
   const isLabelOnly = input.text === undefined;
 
   const hasTextOnlyField =
-    input.quote !== undefined ||
-    input.eventID !== undefined ||
+    input.eventIDs !== undefined ||
+    input.mergedItemIDs !== undefined ||
     input.until !== undefined ||
     input.subject !== undefined;
 
@@ -235,5 +232,21 @@ async function mergeLabels(
     gist: input.gist ?? current.gist,
     topic,
     triggers: input.triggers ?? current.triggers,
+  };
+}
+
+function buildEditWrite(
+  input: EditInput,
+  itemID: string,
+  until: number | null | undefined,
+  context: Pick<ToolContext, 'run'>,
+): RememberWrite {
+  return {
+    text: input.text ?? '',
+    eventIDs: toEventSequences(input.eventIDs ?? []),
+    target: { itemID, version: input.version },
+    caller: buildWriteCaller(context, 'memory.edit'),
+    ...(until === undefined ? {} : { until }),
+    ...(input.subject === undefined ? {} : { subject: input.subject }),
   };
 }

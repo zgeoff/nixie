@@ -1,4 +1,4 @@
-import { buildHangUpTool, buildRingTool } from '@heynixie/calls';
+import { buildHangUpTool, buildRingTool, defaultRingsPerHour } from '@heynixie/calls';
 import { buildFileSendTool } from '@heynixie/connectors/code';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
@@ -256,7 +256,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'memory',
       'notebook',
       'server_parts',
-      'checker',
       'definitions_exports',
       'erasure',
       'connections',
@@ -356,6 +355,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           runInForceSeed: () =>
             runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
+          wakeExports: () => parts.find('definitions_exports')?.wake(),
           readVaultGroupShortIDs: (tx, names) =>
             parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),
           readDefinitions: () =>
@@ -370,14 +370,21 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
               : {
                   source: buildGitHubSkillSource(parts.get('web_fetch').readSkillPage),
                   repo: buildGitHubDefinitionsRepo(definitionsExport.repo),
-                  readReviewer: () => parts.find('checker')?.check ?? null,
                 },
           isPromptExported: definitionsExport !== null,
           callTools:
             calls === null
               ? []
               : [buildHangUpTool(() => calls.context, parts.get('context').apiContext)],
-          ringTools: calls === null ? [] : [buildRingTool(() => calls.context)],
+          ringTools:
+            calls === null
+              ? []
+              : [
+                  buildRingTool(
+                    () => calls.context,
+                    calls.context.voice?.rings_per_hour ?? defaultRingsPerHour,
+                  ),
+                ],
         },
       );
     },

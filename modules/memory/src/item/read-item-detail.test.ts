@@ -10,7 +10,7 @@ async function setupTest() {
   return { memory: await startTestMemory() };
 }
 
-test("it reads a version's provenance with the writer's and the checker's models", async () => {
+test("it reads a version's provenance with the writer's model, and no source of an older version", async () => {
   const ctx = await setupTest();
 
   const item = await ctx.memory.store.remember({
@@ -49,7 +49,7 @@ test("it reads a version's provenance with the writer's and the checker's models
         checker: { verdict: 'asserted', model: 'checker-model-1', failure: null },
       },
       writerModel: 'writer-model-1',
-      checkerModel: 'checker-model-1',
+      sources: [],
       evidenceQuote: null,
       evidence: null,
       image: null,
@@ -59,7 +59,7 @@ test("it reads a version's provenance with the writer's and the checker's models
   ]);
 });
 
-test('it reads the image an approved photo version came from, in the thread of its proposal', async () => {
+test('it reads the image a photo version came from, in the thread of its message, and the message as its source', async () => {
   const ctx = await setupTest();
 
   const photo = await writeOwnerMessageRecord(ctx.memory.log, {
@@ -69,26 +69,23 @@ test('it reads the image an approved photo version came from, in the thread of i
     images: ['image/png', 'image/jpeg'],
   });
 
-  await ctx.memory.store.writes.remember({
+  const written = await ctx.memory.store.writes.remember({
     text: 'Owns a red kayak',
+    eventIDs: [photo],
     image: { messageSequence: photo, image: 2 },
     caller: buildMockWriteCaller(),
   });
 
-  const [pending] = await ctx.memory.store.proposals.listPending();
+  invariant(written.status === 'applied');
 
-  invariant(pending);
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: pending.proposalID,
-    actionHash: pending.actionHash,
-    identityID: 'identity-1',
-  });
-
-  const detail = await ctx.memory.store.view.readItem(pending.itemID);
+  const detail = await ctx.memory.store.view.readItem(written.itemID);
 
   expect(detail?.versions).toMatchObject([
-    { version: 1, image: { thread: 'conversation', messageSequence: photo, image: 2 } },
+    {
+      version: 1,
+      image: { thread: 'conversation', messageSequence: photo, image: 2 },
+      sources: [{ eventID: photo, kind: 'owner_message', isForgotten: false }],
+    },
   ]);
 });
 
@@ -293,53 +290,23 @@ test('it reads no image for a version of a forgotten item made from a photo', as
     images: ['image/jpeg'],
   });
 
-  await ctx.memory.store.writes.remember({
+  const written = await ctx.memory.store.writes.remember({
     text: 'Owns a red kayak',
+    eventIDs: [photo],
     image: { messageSequence: photo, image: 1 },
     caller: buildMockWriteCaller(),
   });
 
-  const [pending] = await ctx.memory.store.proposals.listPending();
-
-  invariant(pending);
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: pending.proposalID,
-    actionHash: pending.actionHash,
-    identityID: 'identity-1',
-  });
+  invariant(written.status === 'applied');
 
   await ctx.memory.store.forget({
-    target: { itemID: pending.itemID, version: 1 },
+    target: { itemID: written.itemID, version: 1 },
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  const detail = await ctx.memory.store.view.readItem(pending.itemID);
+  const detail = await ctx.memory.store.view.readItem(written.itemID);
 
   expect(detail?.versions).toMatchObject([{ version: 1, status: 'shredded', image: null }]);
-});
-
-test('it reads no checker model for a version no checker saw', async () => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Plays the cello on Thursdays',
-    provenance: {
-      origin: 'conversation',
-      source: 'owner',
-      taskID: 'conversation',
-      proposalID: null,
-      checks: { rule: 'remember-anything', tokens: 'pass' },
-      model: 'conversation-model-1',
-    },
-  });
-
-  const detail = await ctx.memory.store.view.readItem(item.itemID);
-
-  expect(detail?.versions[0]).toMatchObject({
-    writerModel: 'conversation-model-1',
-    checkerModel: null,
-  });
 });
 
 test('it reads an item that does not exist as null', async () => {

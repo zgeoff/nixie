@@ -13,8 +13,6 @@ import type { LogRecord } from '../../modules/log/src/entries/records/index';
 // @boundaries-ignore a spike imports the code it measures
 import type { GuestFrame, InboxMessage } from '../../libs/wire/src/entries/guest/index';
 // @boundaries-ignore a spike imports the code it measures
-import { runCheckQuery } from '../../guests/conversation/src/check/run-check-query';
-// @boundaries-ignore a spike imports the code it measures
 import { runTurn } from '../../guests/conversation/src/turn/run-turn';
 // @boundaries-ignore a spike imports the code it measures
 import { encodeInboxUUID } from '../../modules/sessions/src/inbox/encode-inbox-uuid';
@@ -40,8 +38,6 @@ import { buildVersionStatus } from '../../apps/server/src/conversation/build-ver
 import { renderRetrievedItems } from '../../modules/sessions/src/retrieved/render-retrieved-items';
 // @boundaries-ignore a spike imports the code it measures
 import { renderPrompt } from '../../modules/prompts/src/prompt/render-prompt';
-// @boundaries-ignore a spike imports the code it measures
-import { buildCheckerEvalInput, loadCheckerCorpus } from '../../modules/memory/src/evals';
 import type { ToolSet } from './build-role-tools';
 import { buildRoleTools } from './build-role-tools';
 import { fixtures } from './spike-fixtures';
@@ -77,7 +73,6 @@ const view = {
 const dir = import.meta.dir;
 const runners: Record<string, () => Promise<readonly SessionResult[]>> = {
   conversation: runConversation,
-  checker: runChecker,
   task: runTasks,
   worker: runWorkers,
 };
@@ -166,51 +161,6 @@ async function runConversation(): Promise<readonly SessionResult[]> {
     });
 
     results.push(result.session);
-  }
-  return results;
-}
-
-// the production checker prompt on the eval corpus's first 12 pairs, one fresh query each
-async function runChecker(): Promise<readonly SessionResult[]> {
-  const corpus = await loadCheckerCorpus(join(dir, '../../modules/memory/evals/memory-checker/corpus.json'));
-  const prompt = renderPrompt('content-checker', { owner: { name: fixtures.ownerName } }, {});
-  const pairs = corpus.samples
-    .flatMap((sample) => sample.pairs.map((pair) => ({ sample, pair })))
-    .slice(0, 12);
-  const home = await mkdtemp(join(tmpdir(), 'turn-tokens-'));
-  const results: SessionResult[] = [];
-
-  for (const [index, { sample, pair }] of pairs.entries()) {
-    const label = `check-${index + 1}`;
-    // oxlint-disable-next-line no-await-in-loop -- one call at a time keeps the counts apart
-    const reply = await runCheckQuery(
-      {
-        profile: {
-          harness: 'agent-sdk',
-          model,
-          baseURL: `${proxy.url}/${label}`,
-          effort: effort as Effort,
-          authHeader: 'x-api-key',
-          contextTokens: null,
-          cacheTTL: '5m',
-          requestRewrite: null,
-        },
-        systemPrompt: prompt,
-        input: buildCheckerEvalInput(sample, pair, fixtures.ownerName),
-      },
-      { env: buildGuestEnv(home) },
-    );
-
-    await proxy.waitForCounts();
-    results.push({
-      label,
-      guestUsage: null,
-      modelCalls: null,
-      toolCalls: [],
-      calls: proxy.calls.filter((call) => call.tag === label),
-      replies: [reply.kind === 'answer' ? JSON.stringify(reply.output) : reply.reason],
-      error: reply.kind === 'answer' ? null : reply.reason,
-    });
   }
   return results;
 }

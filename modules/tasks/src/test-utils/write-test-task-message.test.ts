@@ -46,7 +46,6 @@ test("it sends the message as the sender's step that holds its lease now", async
       kind: 'chat',
       body: 'Hello.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );

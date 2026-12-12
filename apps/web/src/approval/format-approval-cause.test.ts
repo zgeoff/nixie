@@ -31,12 +31,3 @@ test('it words a cause it does not know as a generic reason', () => {
 
   expect(formatApprovalCause(ctx.buildCauseFacts('a_later_cause'))).toBe('it needs your answer.');
 });
-
-test('it words a memory proposal by its review reason', () => {
-  const facts = {
-    proposal: { cause: 'no_quote' },
-    body: { memory: { reason: 'no_quote' as const } },
-  };
-
-  expect(formatApprovalCause(facts)).toBe('No quote from you backs it.');
-});

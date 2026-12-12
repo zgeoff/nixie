@@ -4,7 +4,6 @@ import type { HeldTestStore } from '@heynixie/credentials/test-utils';
 import type { Logger } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import type { McpOverrides } from '../override/types';
-import { readServerRows } from '../rows/read-server-rows';
 import type { FinishResult } from '../signin/create-sign-in';
 import { startMcp } from '../start-mcp';
 import type { Mcp } from '../start-mcp';
@@ -48,9 +47,6 @@ export interface StandInMcp {
   // Sets the override files of the definitions that the proxy reads, and moves the definitions to
   // the snapshot that held them. The proxy reads them again at its next refresh or refit.
   readonly setOverrides: (servers: McpOverrides, snapshotHash?: string) => void;
-
-  // approves the server's proposal, so the server joins as added
-  readonly approveServer: () => Promise<void>;
 
   // Presses Connect, signs in on the stand-in's page, and lets the return finish the sign-in.
   // `iss` replaces the issuer the return carries.
@@ -153,15 +149,6 @@ export async function startStandInMcp(options: StandInMcpOptions = {}): Promise<
       overrides.servers = servers;
 
       test.moveSnapshot(snapshotHash);
-    },
-    approveServer: async () => {
-      const rows = await readServerRows(test.log.writer.db);
-
-      const proposalID = rows.find((row) => row.server_id === 'tracker')?.proposal_id ?? null;
-
-      invariant(proposalID !== null, 'the start proposed the server');
-
-      await test.answer(proposalID, 'approve');
     },
     signIn: async (signingIn, iss) => {
       const connected = await signingIn.connect('tracker', standInNixieOrigin);

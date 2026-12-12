@@ -24,7 +24,7 @@ test.each([
     'quote_not_typed',
   ],
   ['a proposal the checker was unsure of', 'checker_unsure'],
-] as const)('it marks %s as approved and not pasted', (_name, reason) => {
+])('it marks %s as approved and not pasted', (_name, reason) => {
   expect(buildVersionApproval({ operation: 'remember', reason })).toStrictEqual({
     isQuotePasted: false,
   });

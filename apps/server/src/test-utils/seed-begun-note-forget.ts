@@ -1,7 +1,7 @@
 import { systemClock } from '@heynixie/clock';
 import { makeErasureRunner } from '@heynixie/log/erasure';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import { startMemoryStore } from '@heynixie/memory';
 import { buildNotebookMemory, defaultNotebookSettings, startNotebook } from '@heynixie/notebook';
 import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';
@@ -33,21 +33,8 @@ export async function seedBegunNoteForget(
       log: testLog.context.log,
       definitions: testLog.context.definitions,
       erasure: runner,
-      gate: {
-        check: () =>
-          Promise.resolve({
-            verdict: 'unsure',
-            reason: 'no checker is wired',
-            model: 'no-checker',
-            failure: 'error',
-          }),
-        clock: systemClock,
-        defaultZone: 'UTC',
-        limits: defaultGateLimits,
-        ownerName: 'the owner',
-        ownerPronouns: defaultOwnerPronouns,
-        getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-      },
+      clock: systemClock,
+      ownerName: 'the owner',
     });
 
     try {

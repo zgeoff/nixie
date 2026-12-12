@@ -6,7 +6,6 @@ import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { defaultGateLimits } from '../gate/default-gate-limits';
 import { buildMemoryTools } from '../memory/build-memory-tools';
 import type { TestMemoryOptions } from '../test-utils';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
@@ -31,10 +30,8 @@ async function setupTest(config: TestMemoryOptions = {}) {
   );
 
   const tool = registry.findTool('memory.recall');
-  const retireTool = registry.findTool('memory.retire');
 
   invariant(tool);
-  invariant(retireTool);
 
   const context = {
     callSequence: 1,
@@ -94,11 +91,6 @@ async function setupTest(config: TestMemoryOptions = {}) {
         isValid,
       };
     },
-    retireOutcome: (input: JSONObject) =>
-      retireTool.definition.run(
-        { callID: 'call-2', tool: 'memory.retire', input, toolUseID: null },
-        context,
-      ),
     readRecallRecords: () =>
       readRecords(memory.log, { afterSequence: 0, kinds: ['memory.recalled'] }),
     readUUIDs: (shortIDs: readonly string[]) => memory.store.readItemIDMap(shortIDs),
@@ -244,7 +236,7 @@ test('it returns the first 20 of 30 named IDs and lists the other 10 in the orde
   expect(page.searched).toStrictEqual({ itemIDs: shortIDs });
 });
 
-test('it records exactly the versions of the page it returned, and sends an omitted item to review when the model retires it', async () => {
+test('it records exactly the versions of the page it returned', async () => {
   const ctx = await setupTest();
 
   const items = [];
@@ -262,32 +254,11 @@ test('it records exactly the versions of the page it returned, and sends an omit
   const records = await ctx.readRecallRecords();
   const uuids = await ctx.readUUIDs(page.items.map((item) => item.itemID));
 
-  const omittedID = page.leftOut?.itemIDs[0];
-
-  invariant(omittedID !== undefined);
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'drop the last kayak note',
-    spans: [{ start: 0, end: 24, source: 'typed' }],
-  });
-
-  const retired = await ctx.retireOutcome({
-    itemID: omittedID,
-    version: 1,
-    intentQuote: 'drop the last kayak note',
-  });
-
   expect(records.at(-1)?.record.payload['items']).toMatchObject(
     page.items.map((item) => ({ itemID: uuids.get(item.itemID), version: 1 })),
   );
 
   expect(records.at(-1)?.record.payload['items']).toHaveLength(page.items.length);
-
-  expect(retired).toMatchObject({
-    status: 'ok',
-    result: { status: 'proposed', reason: expect.toStartWith('ambiguous_target') },
-  });
 });
 
 test('it fits one item of 40 long versions to the page limit and records only the versions it returned', async () => {
@@ -319,9 +290,7 @@ test('it fits one item of 40 long versions to the page limit and records only th
 });
 
 test('it fits one item with 60 label edits to the page limit and keeps its newest label revision', async () => {
-  const ctx = await setupTest({
-    gate: { limits: { ...defaultGateLimits, proposalCap: 100 } },
-  });
+  const ctx = await setupTest();
 
   const item = await ctx.memory.store.remember({
     text: 'The piano is tuned each March by the same tuner',
@@ -336,16 +305,6 @@ test('it fits one item with 60 label edits to the page limit and keeps its newes
       target: { itemID: item.itemID, version: index },
       labels: { gist: `${'g'.repeat(70)} ${index}`, topic: 'home', triggers },
       caller: buildMockWriteCaller(),
-    });
-
-    const [proposal] = await ctx.memory.store.proposals.listPending();
-
-    invariant(proposal);
-
-    await ctx.memory.store.proposals.approve({
-      proposalID: proposal.proposalID,
-      actionHash: proposal.actionHash,
-      identityID: 'host',
     });
   }
 

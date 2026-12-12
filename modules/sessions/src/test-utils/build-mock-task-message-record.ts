@@ -12,7 +12,6 @@ export function buildMockTaskMessageRecord(sequence: number, hop: number): LogRe
       to: 't4m2',
       kind: 'request',
       replyTo: null,
-      onBehalfOf: [],
       hop,
       hopLimit: 20,
       wake: true,

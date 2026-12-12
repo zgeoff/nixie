@@ -6,7 +6,7 @@ import type { ProposeDeps } from '../answer/types';
 import type { ProposalFamily } from '../rows/proposal-tables';
 
 export const defaultProposalConfig: ProposalConfig = {
-  lapseDays: { action: 3, memory: 14, skill: 14, rule_change: 14, prompt: 14 },
+  lapseDays: { action: 3, skill: 14, rule_change: 14, prompt: 14 },
 };
 
 export interface ProposeDepsBase {

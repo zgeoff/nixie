@@ -105,7 +105,6 @@ export interface SpawnedNixie extends BootFiles {
   readonly harness: SpawnedNixieHarness;
   readonly model: ScriptedModel;
 
-  readonly checkerModel: ScriptedModel;
   readonly provider: ProviderDouble;
   readonly readRecords: () => Promise<readonly TestRecord[]>;
 
@@ -183,10 +182,10 @@ export async function createSpawnedNixie(
   const files = await writeBootFiles(
     directory,
     route?.baseURL ?? doubles.model.url,
-    buildBootExtras(
-      { ...options, extraConfig: [...(options.extraConfig ?? []), ...(route?.config ?? [])] },
-      doubles,
-    ),
+    buildBootExtras({
+      ...options,
+      extraConfig: [...(options.extraConfig ?? []), ...(route?.config ?? [])],
+    }),
   );
 
   if (options.isDataEmpty !== true) {
@@ -267,29 +266,23 @@ export async function createSpawnedNixie(
   };
 }
 
-type TestDoubles = Pick<SpawnedNixie, 'model' | 'provider' | 'checkerModel'>;
+type TestDoubles = Pick<SpawnedNixie, 'model' | 'provider'>;
 
 function startDoubles(stack: AsyncDisposableStack): TestDoubles {
   const model = startScriptedModel();
 
   stack.defer(() => model.stop());
 
-  const checkerModel = startScriptedModel();
-
-  stack.defer(() => checkerModel.stop());
-
   const provider = startProviderDouble();
 
   stack.defer(() => provider.stop());
 
-  return { model, checkerModel, provider };
+  return { model, provider };
 }
 
-const checkerTimeoutMs = 60 * 60 * 1000;
 const defaultVoicePricePerMinute = 0.05;
 
-// A test that scripts the checker's answers gives it its own model.
-function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
+function buildBootExtras(options: SpawnedNixieOptions) {
   const voicePricePerMinute =
     options.isVoiceOff === true
       ? undefined
@@ -297,14 +290,14 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
 
   return {
     config: [
-      // The checker's timeout runs on the harness clock, which a suite advances in steps while the
-      // check starts the real SDK on the wall clock. On a busy host 2 steps outran the default
-      // timeout mid-check, and the write became a proposal instead of the active item.
-      'memory:',
-      `  checker_timeout_ms: ${String(checkerTimeoutMs)}`,
-      ...Object.entries(options.memoryConfig ?? {}).map(
-        ([name, value]) => `  ${name}: ${String(value)}`,
-      ),
+      ...(Object.keys(options.memoryConfig ?? {}).length === 0
+        ? []
+        : [
+            'memory:',
+            ...Object.entries(options.memoryConfig ?? {}).map(
+              ([name, value]) => `  ${name}: ${String(value)}`,
+            ),
+          ]),
       ...(voicePricePerMinute === undefined
         ? []
         : ['voice:', '  provider: gpt-live', '  credential: deployment:speech']),
@@ -324,7 +317,6 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.logLevel === undefined ? {} : { logLevel: options.logLevel }),
     ...(options.modelCredential === undefined ? {} : { modelCredential: options.modelCredential }),
     ...((options.extraConfig ?? []).includes('spendStop:') ? { isGatewayPriced: true } : {}),
-    ...buildRoleModelExtras(options, doubles),
     ...(options.release === undefined ? {} : { sandboxAdapter: 'imp' as const }),
     ...(options.backups === undefined ? {} : { isBackupOn: options.backups }),
     ...(options.taskDefinitions === undefined ? {} : { taskDefinitions: options.taskDefinitions }),
@@ -342,12 +334,6 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.loopBundle === undefined ? {} : { loopGuest: 'sandbox' as const }),
     ...(options.impd === undefined ? {} : { impd: options.impd, loopGuest: 'sandbox' as const }),
   };
-}
-
-function buildRoleModelExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
-  return options.isCheckerScripted === true
-    ? { roleModelURLs: { checker: doubles.checkerModel.url } }
-    : {};
 }
 
 type LogReader = Pick<

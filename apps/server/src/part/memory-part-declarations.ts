@@ -10,7 +10,6 @@ import type { AnyPartDeclaration } from '../types';
 import { buildSeedingConnections } from './build-seeding-connections';
 import { makeRetriedStart } from './make-retried-start';
 import type { ServerPartValues } from './server-part-values';
-import { startChecker } from './start-checker';
 import { startConnectionsPart } from './start-connections-part';
 import { startHeldCredentialsPart } from './start-held-credentials-part';
 import { startLogIndexPart } from './start-log-index-part';
@@ -24,13 +23,6 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
     needs: ['inputs', 'context'],
     start: (reader) =>
       startLogIndexPart(reader.get('inputs').options, reader.get('context').apiContext.log),
-  },
-  {
-    name: 'checker',
-    needs: ['inputs', 'server_parts', 'conversation_imp'],
-    start: makeRetriedStart('checker', (parts, reader) =>
-      startChecker(parts, reader.get('inputs').options.harness),
-    ),
   },
   {
     name: 'erasure',
@@ -90,14 +82,9 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   },
   {
     name: 'memory',
-    needs: ['server_parts', 'checker', 'erasure', 'log_index'],
+    needs: ['server_parts', 'erasure', 'log_index'],
     start: makeRetriedStart('memory', (parts, reader) =>
-      startMemory(
-        parts,
-        reader.get('checker').check,
-        reader.get('erasure'),
-        reader.get('log_index'),
-      ),
+      startMemory(parts, reader.get('erasure'), reader.get('log_index')),
     ),
   },
   {

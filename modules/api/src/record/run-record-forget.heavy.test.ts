@@ -237,7 +237,7 @@ test('it writes erasure.finished after the last mark of every item of the set', 
   expect(purged).toSatisfyAll((sequence: number) => sequence < forgotten);
 });
 
-test('it reads every value the purge deletes as removed from the forget start, and refuses a proposal for the item', async () => {
+test('it reads every value the purge deletes as removed from the forget start, and refuses a write for the item', async () => {
   const ctx = await setupTest();
   const seeded = await seedQuotedMemoryItems(ctx.context, ctx.memory);
 
@@ -247,6 +247,7 @@ test('it reads every value the purge deletes as removed from the forget start, a
 
   const proposal = ctx.memory.writes.remember({
     text: 'The cat uses the flap every evening',
+    eventIDs: [seeded.otherSequence],
     target: seeded.quoting,
     caller: buildMockWriteCaller(),
   });

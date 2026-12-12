@@ -8,6 +8,7 @@ import {
   buildTestDecisionPoint,
   buildTestDeclaration,
 } from '../test-utils/build-test-decision-point';
+import { readStarterDecisionPoint } from '../test-utils/read-starter-decision-point';
 import { replayDecision } from './replay-decision';
 import { toStoredDecision } from './to-stored-decision';
 
@@ -184,14 +185,14 @@ test('it asks at stage 4 for a call that a tool marks always asked, whatever the
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
 });
 
-test('it reports the effects it judged, with the ones the call added, on an ask', async () => {
+test('it reports the effects it judged, which the call set in place of the declared ones, on an ask', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
   });
 
   const decided = await ctx.decide(buildPolicyCall({ effects: ['policy_widen'] }));
 
-  expect(decided.effects).toStrictEqual(['write', 'policy_widen']);
+  expect(decided.effects).toStrictEqual(['policy_widen']);
 });
 
 test('it allows a purchase with no ask when an allow rule matches it', async () => {
@@ -654,7 +655,7 @@ test('it asks about test.send and allows actions.log in the release bundle, whic
       '  readTaskDestinations: async () => [],',
       '  readConsent: async () => null,',
       '});',
-      'const base = { context: "task", definitionID: null, args: {}, destinations: [], sources: [], at: 1, turnMessageSequence: null, onBehalfOf: [], snapshot: "s" };',
+      'const base = { context: "task", definitionID: null, args: {}, destinations: [], sources: [], at: 1, turnMessageSequence: null, snapshot: "s" };',
       'const send = (await decide({ ...base, tool: "test.send", toolList: ["test.send"] })).decision;',
       'const log = (await decide({ ...base, tool: "actions.log", toolList: ["actions.log"] })).decision;',
       'console.log(JSON.stringify([send.outcome + send.stage, log.outcome + log.stage]));',
@@ -710,7 +711,7 @@ test('it allows at stage 7 a task call with a destination when the run read outs
   expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['allow', 7]);
 });
 
-test('it gates a memory write at stage 8 when no rule decides it', async () => {
+test('it asks at stage 9 for a memory write that no rule decides', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
     rules: [buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] })],
@@ -720,53 +721,52 @@ test('it gates a memory write at stage 8 when no rule decides it', async () => {
 
   expect(decided).toStrictEqual({
     decision: {
-      outcome: 'gate',
-      stage: 8,
+      outcome: 'ask',
+      stage: 9,
       rule: null,
+      cause: 'no_rule',
       destinations: [],
       snapshot: 'snapshot-1',
     },
     sentence: null,
-    memoryWrite: { allowing: [] },
+    effects: ['memory_write'],
   });
 });
 
-test('it allows a memory write at stage 7 and lists every allow rule that matched, by ID', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-    rules: [
-      buildRuleEntry('b-owner', { outcome: 'allow', effects: ['memory_write'] }),
-      buildRuleEntry('a-self', {
-        outcome: 'allow',
-        effects: ['memory_write'],
-        checks: [{ arg: 'subject', op: 'eq', value: 'self' }],
-      }),
-      buildRuleEntry('c-notes', { outcome: 'allow', effects: ['note'] }),
-    ],
-  });
+test.each(['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin', 'memory.retopic'])(
+  'it allows %s at stage 7 under the shipped starter rules',
+  async (tool) => {
+    const declaration = buildTestDeclaration({ effects: ['memory_write'], destinations: [] });
+    const decide = readStarterDecisionPoint(() => declaration);
 
-  const decided = await ctx.decide(buildPolicyCall({ args: { subject: 'self' } }));
+    const decided = await decide(buildPolicyCall({ tool, toolList: [tool] }));
 
-  expect(decided.decision).toStrictEqual({
+    expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['allow', 7]);
+  },
+);
+
+test('it allows memory.unpin, which declares note, at stage 7 under the shipped starter rules', async () => {
+  const declaration = buildTestDeclaration({ effects: ['note'], destinations: [], content: [] });
+  const decide = readStarterDecisionPoint(() => declaration);
+
+  const decided = await decide(
+    buildPolicyCall({ tool: 'memory.unpin', toolList: ['memory.unpin'] }),
+  );
+
+  expect(decided.decision).toMatchObject({
     outcome: 'allow',
     stage: 7,
-    rule: { id: 'a-self', revision: 2, others: ['b-owner'] },
-    destinations: [],
-    snapshot: 'snapshot-1',
-  });
-
-  expect(decided.memoryWrite).toStrictEqual({
-    allowing: [
-      { id: 'a-self', revision: 2, checks: [{ arg: 'subject', op: 'eq', value: 'self' }] },
-      { id: 'b-owner', revision: 2, checks: [] },
-    ],
+    rule: { id: 'allow-notes' },
   });
 });
 
 test('it asks at stage 6 for a memory write that an ask rule names', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-    rules: [buildRuleEntry('ask-memory', { outcome: 'ask', effects: ['memory_write'] })],
+    rules: [
+      buildRuleEntry('allow-memory', { outcome: 'allow', effects: ['memory_write'] }),
+      buildRuleEntry('ask-memory', { outcome: 'ask', effects: ['memory_write'] }),
+    ],
   });
 
   const decided = await ctx.decide(buildPolicyCall());
@@ -779,20 +779,27 @@ test('it asks at stage 6 for a memory write that an ask rule names', async () =>
   });
 });
 
-test('it asks at stage 9 for a re-file that no rule decides', async () => {
+test.each([
+  ['a self-note', 'self'],
+  ['a move from self to another subject', ['owner', 'self']],
+])('it lets an allow rule with no subject check allow a re-file of %s', async (_name, subject) => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
+    rules: [buildRuleEntry('edits', { outcome: 'allow', tools: ['memory.edit'] })],
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'memory.retopic', toolList: ['memory.retopic'] }),
+    buildPolicyCall({
+      tool: 'memory.retopic',
+      toolList: ['memory.retopic'],
+      args: { subject },
+    }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
-  expect(decided.memoryWrite).toStrictEqual({ allowing: [], holdsAsAction: true });
+  expect(decided.decision).toMatchObject({ outcome: 'allow', stage: 7, rule: { id: 'edits' } });
 });
 
-test('it lets an allow rule that names memory.edit allow a re-file, and tells the tool which rule', async () => {
+test('it lets an allow rule that names memory.edit allow a re-file', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
     rules: [buildRuleEntry('edits', { outcome: 'allow', tools: ['memory.edit'] })],
@@ -803,63 +810,6 @@ test('it lets an allow rule that names memory.edit allow a re-file, and tells th
   );
 
   expect(decided.decision).toMatchObject({ outcome: 'allow', stage: 7, rule: { id: 'edits' } });
-  expect(decided.namingRules).toStrictEqual([{ id: 'edits', revision: 2 }]);
-
-  expect(decided.memoryWrite).toStrictEqual({
-    allowing: [{ id: 'edits', revision: 2, checks: [] }],
-    holdsAsAction: true,
-  });
-});
-
-test.each([
-  ['a self-note', 'self'],
-  ['a move from self to another subject', ['owner', 'self']],
-])(
-  'it holds a re-file of %s that only an allow rule with no subject check allows',
-  async (_name, subject) => {
-    const ctx = buildTestDecisionPoint({
-      declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-      rules: [buildRuleEntry('edits', { outcome: 'allow', tools: ['memory.edit'] })],
-    });
-
-    const decided = await ctx.decide(
-      buildPolicyCall({
-        tool: 'memory.retopic',
-        toolList: ['memory.retopic'],
-        args: { subject },
-      }),
-    );
-
-    expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
-    expect(decided.memoryWrite).toStrictEqual({ allowing: [], holdsAsAction: true });
-  },
-);
-
-test('it lets an allow rule that checks subject eq self allow a re-file into self', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-    rules: [
-      buildRuleEntry('self-edits', {
-        outcome: 'allow',
-        tools: ['memory.edit'],
-        checks: [{ arg: 'subject', op: 'eq', value: 'self' }],
-      }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'memory.retopic',
-      toolList: ['memory.retopic'],
-      args: { subject: 'self' },
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({
-    outcome: 'allow',
-    stage: 7,
-    rule: { id: 'self-edits' },
-  });
 });
 
 test('it does not let an allow rule that names memory.retopic cover memory.edit', async () => {
@@ -872,10 +822,10 @@ test('it does not let an allow rule that names memory.retopic cover memory.edit'
     buildPolicyCall({ tool: 'memory.edit', toolList: ['memory.edit'] }),
   );
 
-  expect(decided.decision.outcome).toBe('gate');
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
 });
 
-test('it holds a re-file that an ask rule on memory.edit names as an action proposal', async () => {
+test('it asks at stage 6 for a re-file that an ask rule on memory.edit names', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
     rules: [buildRuleEntry('ask-edits', { outcome: 'ask', tools: ['memory.edit'] })],
@@ -886,7 +836,6 @@ test('it holds a re-file that an ask rule on memory.edit names as an action prop
   );
 
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 6, cause: 'ask_rule' });
-  expect(decided.memoryWrite).toMatchObject({ holdsAsAction: true });
 });
 
 test('it leaves a call that declares note to the rules on note when a rule asks about memory_write', async () => {
@@ -901,7 +850,6 @@ test('it leaves a call that declares note to the rules on note when a rule asks 
   const decided = await ctx.decide(buildPolicyCall());
 
   expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['allow', 7]);
-  expect(decided.memoryWrite).toBeUndefined();
 });
 
 test('it asks for a task.define at stage 9 when no rule allows it', async () => {
@@ -921,52 +869,6 @@ test('it asks for a task.define at stage 9 when no rule allows it', async () => 
     destinations: [],
     snapshot: 'snapshot-1',
   });
-});
-
-test('it lists each matched allow rule that names the tool exactly, and leaves out a rule on its effect alone', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
-    rules: [
-      buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] }),
-      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill.write'] }),
-      buildRuleEntry('allow-skill-tools', { outcome: 'allow', tools: ['skill_*'] }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
-  );
-
-  expect(decided.namingRules).toStrictEqual([{ id: 'allow-skill-writes', revision: 2 }]);
-});
-
-test('it lists no naming rule when only a rule on the note effect allows the call', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
-    rules: [buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
-  );
-
-  expect([decided.decision.outcome, decided.namingRules]).toStrictEqual(['allow', undefined]);
-});
-
-test('it lists no naming rule when a deny rule refuses a call that an allow rule names', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
-    rules: [
-      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill.write'] }),
-      buildRuleEntry('deny-skill-writes', { outcome: 'deny', tools: ['skill.write'] }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
-  );
-
-  expect([decided.decision.outcome, decided.namingRules]).toStrictEqual(['deny', undefined]);
 });
 
 test('it allows at stage 7 when the condition of an allow rule is true', async () => {
@@ -1564,7 +1466,7 @@ test.each([
   },
 );
 
-test('it never lets a wildcard in the definition of a task cover an email address through @task', async () => {
+test('it lets a wildcard in the definition of a task cover an email address through @task', async () => {
   const ctx = buildTestDecisionPoint({
     taskDestinations: ['*'],
     rules: [
@@ -1583,7 +1485,7 @@ test('it never lets a wildcard in the definition of a task cover an email addres
     }),
   );
 
-  expect(decided.decision.outcome).toBe('ask');
+  expect(decided.decision.outcome).toBe('allow');
 });
 
 test('it lets @known in an ask rule ask for a call to a place you know, past an allow rule', async () => {

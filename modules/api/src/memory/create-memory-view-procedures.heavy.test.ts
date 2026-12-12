@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import { startMemoryStore } from '@heynixie/memory';
+import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';
@@ -15,21 +16,8 @@ async function setupTest() {
     log: api.context.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
     erasure: buildTestErasureRunner(api.context.log),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: api.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: api.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => memory.stop());
@@ -293,7 +281,7 @@ test('#memory.readPinnedCore reads the pinned items with the core size against i
   });
 });
 
-test("#memory.readItem reads a version's quote inside the message it came from", async () => {
+test('#memory.readItem reads each event a version cites, with its text', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
@@ -309,46 +297,34 @@ test("#memory.readItem reads a version's quote inside the message it came from",
     thread: 'conversation',
   });
 
-  const item = await ctx.memory.remember({
+  const written = await ctx.memory.writes.remember({
     text: "The user's sister Ana lives in Porto",
-    evidenceQuote: 'my sister Ana lives in Porto',
-    evidence: { recordSequence: sent.sequence, start: 11, end: 39 },
-    provenance: {
-      origin: 'conversation',
-      source: 'owner',
-      taskID: 'conversation',
-      proposalID: null,
-      checks: { checker: { verdict: 'asserted', model: 'checker-model-1', failure: null } },
-      model: 'writer-model-1',
-    },
+    eventIDs: [sent.sequence],
+    caller: buildMockWriteCaller(),
   });
 
-  const detail = await client.memory.readItem({ itemID: item.itemID });
+  invariant(written.status === 'applied');
 
-  expect(detail.versions).toStrictEqual([
+  const detail = await client.memory.readItem({ itemID: written.itemID });
+
+  expect(detail.versions).toMatchObject([
     {
       version: 1,
       change: 'created',
       state: 'active',
-      origin: 'conversation',
       source: 'owner',
-      recordedAt: expect.toBeValidDate(),
-      taskID: 'conversation',
-      proposalID: null,
-      checks: { checker: { verdict: 'asserted', model: 'checker-model-1', failure: null } },
-      writerModel: 'writer-model-1',
-      checkerModel: 'checker-model-1',
-      evidenceQuote: 'my sister Ana lives in Porto',
-      isRemoved: false,
-      isBridge: false,
-      evidence: {
-        sequence: sent.sequence,
-        start: 11,
-        end: 39,
-        message: { status: 'readable', text: 'Quick one: my sister Ana lives in Porto now.' },
-      },
-      image: null,
-      status: 'readable',
+      evidence: null,
+      evidenceQuote: null,
+      sources: [
+        {
+          eventID: sent.sequence,
+          kind: 'owner_message',
+          isForgotten: false,
+          task: null,
+          tool: null,
+          text: 'Quick one: my sister Ana lives in Porto now.',
+        },
+      ],
       text: "The user's sister Ana lives in Porto",
     },
   ]);
@@ -372,8 +348,9 @@ test('#memory.readItem reads an approved photo version with the thread, sequence
 
   invariant(photo);
 
-  await ctx.memory.writes.remember({
+  const written = await ctx.memory.writes.remember({
     text: 'Owns a red kayak',
+    eventIDs: [photo.sequence],
     image: { messageSequence: photo.sequence, image: 2 },
     caller: {
       origin: 'conversation',
@@ -381,21 +358,14 @@ test('#memory.readItem reads an approved photo version with the thread, sequence
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
+      stepSources: ['owner'],
     },
   });
 
-  const [pending] = await ctx.memory.proposals.listPending();
-
-  invariant(pending);
-
-  await ctx.memory.proposals.approve({
-    proposalID: pending.proposalID,
-    actionHash: pending.actionHash,
-    identityID: 'identity-1',
-  });
+  invariant(written.status === 'applied');
 
   const detail = await buildTestClient(ctx.url, laptop.token).memory.readItem({
-    itemID: pending.itemID,
+    itemID: written.itemID,
   });
 
   expect(detail.versions.map((version) => version.image)).toStrictEqual([

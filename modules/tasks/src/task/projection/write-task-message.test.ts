@@ -64,7 +64,6 @@ test('it refuses a message from a step whose task another runner reclaimed, and 
       kind: 'question',
       body: 'Is Tuesday free?',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
       stepRunID: buildStepRunID(lost),
     },
@@ -116,7 +115,6 @@ test('it refuses a message from a step whose lease expired, and writes nothing',
       kind: 'chat',
       body: 'Still here.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
       stepRunID: buildStepRunID(claim),
     },
@@ -162,7 +160,6 @@ test('it delivers a message to the task it names and wakes it', async () => {
       kind: 'report',
       body: 'The week is planned.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );
@@ -192,7 +189,6 @@ test('it delivers a message to the task it names and wakes it', async () => {
       to: 'conversation',
       kind: 'report',
       replyTo: null,
-      onBehalfOf: [],
       hop: 1,
       hopLimit: 20,
       wake: true,
@@ -239,7 +235,6 @@ test('it leaves the receiver waiting for its next wake when the sender asks for 
       kind: 'progress',
       body: 'Half the week is planned.',
       replyTo: null,
-      onBehalfOf: [],
       wake: false,
     },
   );
@@ -292,7 +287,6 @@ test('it holds a message for an asleep task, with no wake', async () => {
       kind: 'chat',
       body: 'Nice weather for it.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );
@@ -333,7 +327,6 @@ test('it refuses a message to the sender itself', async () => {
       kind: 'chat',
       body: 'Hello me.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );
@@ -368,7 +361,6 @@ test('it refuses a message to a task the directory does not list', async () => {
       kind: 'chat',
       body: 'Anything queued?',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );
@@ -419,7 +411,6 @@ test('it refuses a message to a task that has finished', async () => {
       kind: 'request',
       body: 'Water the ferns.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );
@@ -464,7 +455,6 @@ test('it refuses a reply to a message that was never sent to the sender', async 
       kind: 'reply',
       body: 'Yes, Tuesday.',
       replyTo: 'z9z9z9z9z9',
-      onBehalfOf: [],
       wake: true,
     },
   );
@@ -473,110 +463,6 @@ test('it refuses a reply to a message that was never sent to the sender', async 
     status: 'refused',
     refusal: { reason: 'unknown_reply', messageID: 'z9z9z9z9z9' },
   });
-});
-
-test("it refuses on-behalf-of IDs that do not name the owner's messages", async () => {
-  const ctx = await setupTest();
-
-  await createSystemTask(ctx.context, 'planner');
-  await createConversationTask(ctx.context);
-  await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
-
-  const outcome = await writeTestTaskMessage(
-    ctx.context,
-    {
-      directory: [
-        {
-          taskID: 'planner',
-          name: 'Planner',
-          brief: 'Plans the week.',
-          wakeable: true,
-          speaker: 'plain_task' as const,
-        },
-        {
-          taskID: 'conversation',
-          name: 'Conversation',
-          brief: 'Talks.',
-          wakeable: true,
-          speaker: 'conversation' as const,
-        },
-      ],
-      hopLimit: 20,
-    },
-    {
-      from: 'planner',
-      to: 'conversation',
-      kind: 'request',
-      body: 'Book the table, as asked.',
-      replyTo: null,
-      onBehalfOf: ['#1', '#404'],
-      wake: true,
-    },
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'refused',
-    refusal: { reason: 'not_owner_message', eventIDs: ['1', '404'] },
-  });
-});
-
-test("it stores on-behalf-of IDs that name the owner's messages", async () => {
-  const ctx = await setupTest();
-
-  await createSystemTask(ctx.context, 'planner');
-  await createConversationTask(ctx.context);
-
-  const [owned] = await writeInboxRecords(ctx.context, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'planner',
-      contentSource: 'owner',
-      erasable: { text: 'book us a table for Friday' },
-    },
-  ]);
-
-  invariant(owned);
-
-  await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
-
-  await writeTestTaskMessage(
-    ctx.context,
-    {
-      directory: [
-        {
-          taskID: 'planner',
-          name: 'Planner',
-          brief: 'Plans the week.',
-          wakeable: true,
-          speaker: 'plain_task' as const,
-        },
-        {
-          taskID: 'conversation',
-          name: 'Conversation',
-          brief: 'Talks.',
-          wakeable: true,
-          speaker: 'conversation' as const,
-        },
-      ],
-      hopLimit: 20,
-    },
-    {
-      from: 'planner',
-      to: 'conversation',
-      kind: 'request',
-      body: 'Book the table, as asked.',
-      replyTo: null,
-      onBehalfOf: [`#${owned.sequence}`],
-      wake: true,
-    },
-  );
-
-  const entries = await readRecords(ctx.context.log, { afterSequence: 0, thread: 'conversation' });
-
-  const message = entries.find((entry) => entry.record.kind === 'task_message')?.record;
-
-  expect(message?.payload['onBehalfOf']).toStrictEqual([String(owned.sequence)]);
 });
 
 test('it delivers a message past the hop limit without a wake and tells the owner once', async () => {
@@ -617,7 +503,6 @@ test('it delivers a message past the hop limit without a wake and tells the owne
     kind: 'question',
     body: 'Shall I plan Sunday too?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -627,7 +512,6 @@ test('it delivers a message past the hop limit without a wake and tells the owne
     kind: 'chat',
     body: 'Or leave it free?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -705,7 +589,6 @@ test('it tells the owner nothing waits when the message past the limit asks noth
       kind: 'chat',
       body: 'Sunday stays free.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );
@@ -751,7 +634,6 @@ test('it stops waking a chain of tasks that message each other at the hop limit'
         kind: 'chat',
         body: 'One more idea.',
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       }),
     );
@@ -837,7 +719,6 @@ test('it starts the count again when the owner writes to a task in a held exchan
         kind: 'chat',
         body: 'Still here.',
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       }),
     );
@@ -924,7 +805,6 @@ test('it starts the count again when a timer wakes a task in a held exchange', a
         kind: 'chat',
         body: 'Morning check-in.',
         replyTo: null,
-        onBehalfOf: [],
         wake: true,
       }),
     );
@@ -1003,7 +883,6 @@ test('it sends a reply to the brief of the sender to its starter, with no wait o
     kind: 'reply',
     body: 'Which harbour?',
     replyTo: briefMessageID,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -1083,7 +962,6 @@ test.each([
         kind: 'reply',
         body: 'Which harbour?',
         replyTo: replyTo === 'sender' ? 'k3x9m2p7qa' : 'other',
-        onBehalfOf: [],
         wake: true,
       },
     );
@@ -1112,7 +990,6 @@ test('it refuses a reply that names the sender own task ID once the sender has a
     kind: 'reply',
     body: 'Which harbour?',
     replyTo: taskID,
-    onBehalfOf: [],
     wake: true,
   });
 

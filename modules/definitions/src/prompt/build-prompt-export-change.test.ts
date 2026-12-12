@@ -55,7 +55,7 @@ test("it moves a part file that another prompt reads to the prompt's own folder,
     reason: 'Shorter summaries.',
     text: { agentName: null, ownerName: 'the owner' },
     sizes: new Map(),
-    manifest: 'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/shared.md\n',
+    manifest: 'format: 3\nprompts:\n  task:\n    instructions: prompts/shared.md\n',
   });
 
   expect(change.files).toStrictEqual(
@@ -63,13 +63,13 @@ test("it moves a part file that another prompt reads to the prompt's own folder,
       ['prompts/compaction/shared.md', 'Keep it to {{ summary.words }} words.\n'],
       [
         'nixie.yaml',
-        'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/shared.md\n  compaction:\n    instruction: "prompts/compaction/shared.md"\n',
+        'format: 3\nprompts:\n  task:\n    instructions: prompts/shared.md\n  compaction:\n    instruction: "prompts/compaction/shared.md"\n',
       ],
     ]),
   );
 
   expect(change.body).toInclude(
-    'The proposal names `prompts/shared.md`, which the `retirement-checker` prompt reads too, so the change writes the part to `prompts/compaction/shared.md`.',
+    'The proposal names `prompts/shared.md`, which the `task` prompt reads too, so the change writes the part to `prompts/compaction/shared.md`.',
   );
 });
 
@@ -156,14 +156,14 @@ test('it keeps a part file of the replaced entry that another prompt reads', () 
     text: { agentName: null, ownerName: 'the owner' },
     sizes: new Map(),
     manifest:
-      'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/shared.md\n  compaction:\n    instruction: prompts/shared.md\n',
+      'format: 3\nprompts:\n  task:\n    instructions: prompts/shared.md\n  compaction:\n    instruction: prompts/shared.md\n',
   });
 
   expect(change.files).toStrictEqual(
     new Map([
       [
         'nixie.yaml',
-        'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/shared.md\n  compaction:\n    _template: "Summarize in {{ summary.words }} words."\n',
+        'format: 3\nprompts:\n  task:\n    instructions: prompts/shared.md\n  compaction:\n    _template: "Summarize in {{ summary.words }} words."\n',
       ],
     ]),
   );
@@ -181,7 +181,7 @@ test("it refuses a part file that another prompt reads when that prompt also rea
       text: { agentName: null, ownerName: 'the owner' },
       sizes: new Map(),
       manifest:
-        'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/shared.md\n    safety: prompts/compaction/shared.md\n',
+        'format: 3\nprompts:\n  task:\n    instructions: prompts/shared.md\n    safety: prompts/compaction/shared.md\n',
     }),
   ).toThrowWithMessage(
     Error,
@@ -203,7 +203,7 @@ test("it refuses a part file that another prompt reads when the proposal holds a
       reason: 'Shorter summaries.',
       text: { agentName: null, ownerName: 'the owner' },
       sizes: new Map(),
-      manifest: 'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/shared.md\n',
+      manifest: 'format: 3\nprompts:\n  task:\n    instructions: prompts/shared.md\n',
     }),
   ).toThrowWithMessage(
     Error,

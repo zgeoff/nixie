@@ -1,6 +1,6 @@
-import type { NamingRule } from '@heynixie/policy/rules';
+import type { AllowingRule } from '@heynixie/policy/rules';
 import type { ToolCallOptions } from '../call-record/tool-call-options';
-import type { MemoryWriteVerdict, RegisteredTool, ToolCall, ToolOutcome, ToolRun } from '../types';
+import type { RegisteredTool, ToolCall, ToolOutcome, ToolRun } from '../types';
 import { buildRetryDependencies } from './build-retry-dependencies';
 import { renderFailedOutcome } from './render-failed-outcome';
 import { runWithRetries } from './run-with-retries';
@@ -10,8 +10,7 @@ interface DirectCall {
   readonly run: ToolRun;
   readonly callSequence: number;
   readonly options: ToolCallOptions;
-  readonly verdict?: MemoryWriteVerdict;
-  readonly namingRules?: readonly NamingRule[];
+  readonly allowedBy?: AllowingRule;
 }
 
 // What runs one direct call of a tool. A tool that reaches a provider runs inside the retries, and the failure of any tool becomes the message the model reads.
@@ -24,8 +23,7 @@ export function makeToolRunner(
       run: direct.run,
       callSequence: direct.callSequence,
       ...(signal === undefined ? {} : { signal }),
-      ...(direct.verdict === undefined ? {} : { verdict: direct.verdict }),
-      ...(direct.namingRules === undefined ? {} : { namingRules: direct.namingRules }),
+      ...(direct.allowedBy === undefined ? {} : { allowedBy: direct.allowedBy }),
     });
 
   const dependencies = buildRetryDependencies(direct.options);

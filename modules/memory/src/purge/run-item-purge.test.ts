@@ -3,15 +3,14 @@ import { stat } from 'node:fs/promises';
 import { readRecordKeys, readRecords, removeRecordKey } from '@heynixie/log/records';
 import { getDataFilePath, getWALPath } from '@heynixie/log/storage';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
-import { readProposal } from '@heynixie/proposals';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { createMemoryItem } from '../test-utils/create-memory-item';
-import type { QuotedProposal } from '../test-utils/create-quoted-proposal';
-import { createQuotedProposal } from '../test-utils/create-quoted-proposal';
 import { readPurgeRows } from '../test-utils/read-purge-rows';
 import { seedBegunPurge } from '../test-utils/seed-begun-purge';
+import type { QuotedProposal } from '../test-utils/seed-memory-proposal';
+import { declineMemoryProposal, seedQuotedProposal } from '../test-utils/seed-memory-proposal';
 import { seedSharedKeyVersion } from '../test-utils/seed-shared-key-version';
 import { startKeyStoreReader } from '../test-utils/start-key-store-reader';
 import { startNextTestMemory } from '../test-utils/start-next-test-memory';
@@ -22,7 +21,7 @@ import type { MemoryTables } from '../types';
 async function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-11-02T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock }, keyStoreBusyTimeoutMs: 50 });
+  const memory = await startTestMemory({ clock, keyStoreBusyTimeoutMs: 50 });
 
   return {
     memory,
@@ -40,7 +39,6 @@ async function setupTest() {
         | 'memory.evidence_purged'
         | 'memory.version_keyed'
         | 'proposals.settled'
-        | 'memory.proposal_lapsed'
         | 'memory.labelled'
       )[],
     ) => {
@@ -54,12 +52,7 @@ async function setupTest() {
       return new Set(rows.map((row) => row.key_id));
     },
     reject: (proposal: QuotedProposal, reason: string) =>
-      memory.store.proposals.reject({
-        proposalID: proposal.proposal.proposalID,
-        actionHash: proposal.proposal.actionHash,
-        identityID: 'identity-1',
-        reason,
-      }),
+      declineMemoryProposal(memory, proposal.proposal, reason),
   };
 }
 
@@ -191,7 +184,7 @@ test("it deletes only the item's own keys and its rejection keys, and keeps ever
     provenance: buildMockProvenance(),
   });
 
-  const rejected = await createQuotedProposal(ctx.memory, {
+  const rejected = await seedQuotedProposal(ctx.memory, {
     message: 'I keep three hives now.',
     text: 'Keeps three hives',
     quote: 'I keep three hives',
@@ -204,7 +197,7 @@ test("it deletes only the item's own keys and its rejection keys, and keeps ever
 
   const afterRejection = await ctx.readKeyIDs();
 
-  await createQuotedProposal(ctx.memory, {
+  await seedQuotedProposal(ctx.memory, {
     message: 'I keep four hives now.',
     text: 'Keeps four hives',
     quote: 'I keep four hives',
@@ -227,7 +220,7 @@ test("it deletes only the item's own keys and its rejection keys, and keeps ever
     provenance: buildMockProvenance(),
   });
 
-  const otherRejected = await createQuotedProposal(ctx.memory, {
+  const otherRejected = await seedQuotedProposal(ctx.memory, {
     message: 'I keep seven hens now.',
     text: 'Keeps seven hens',
     quote: 'I keep seven hens',
@@ -236,7 +229,7 @@ test("it deletes only the item's own keys and its rejection keys, and keeps ever
 
   await ctx.reject(otherRejected, 'Still six hens');
 
-  await createQuotedProposal(ctx.memory, {
+  await seedQuotedProposal(ctx.memory, {
     message: 'I keep eight hens now.',
     text: 'Keeps eight hens',
     quote: 'I keep eight hens',
@@ -299,81 +292,6 @@ test('it writes nothing when the purge runs again', async () => {
 
   expect(again).toBe('skipped');
   expect(after).toHaveLength(before.length);
-});
-
-test('it lapses each pending proposal of the item', async () => {
-  const ctx = await setupTest();
-  const recordSequence = await ctx.writeMessage('I keep bees on the allotment.');
-
-  const item = await ctx.memory.store.remember({
-    text: 'Keeps bees on the allotment',
-    evidence: { recordSequence, start: 0, end: 11 },
-    evidenceQuote: 'I keep bees',
-    provenance: buildMockProvenance(),
-  });
-
-  const proposed = await createQuotedProposal(ctx.memory, {
-    message: 'I now keep three hives.',
-    text: 'Keeps three hives',
-    quote: 'I now keep three hives',
-    target: item,
-  });
-
-  await seedBegunPurge(ctx.memory.log, { recordSequence, itemIDs: [item.itemID] });
-
-  await ctx.memory.store.purgeItemEvidence({ recordSequence, itemID: item.itemID });
-
-  const outcomes = await ctx.readKinds(['proposals.settled', 'memory.proposal_lapsed']);
-  const row = await readProposal(ctx.memory.writer.db, proposed.proposal.proposalID);
-  const pending = await ctx.memory.store.proposals.listPending();
-
-  expect(
-    outcomes.map((record) => [
-      record.kind,
-      record.payload['proposalID'],
-      record.payload['outcome'],
-    ]),
-  ).toStrictEqual([['proposals.settled', proposed.proposal.proposalID, 'lapsed']]);
-
-  expect(row?.state).toBe('lapsed');
-  expect(pending).toStrictEqual([]);
-});
-
-test('it lapses a pending proposal for a new item and deletes its key', async () => {
-  const ctx = await setupTest();
-
-  const quoted = await createQuotedProposal(ctx.memory, {
-    message: 'I keep bees on the allotment.',
-    text: 'The owner keeps bees.',
-    quote: 'I keep bees',
-  });
-
-  await seedBegunPurge(ctx.memory.log, {
-    recordSequence: quoted.recordSequence,
-    itemIDs: [quoted.proposal.itemID],
-  });
-
-  const result = await ctx.memory.store.purgeItemEvidence({
-    recordSequence: quoted.recordSequence,
-    itemID: quoted.proposal.itemID,
-  });
-
-  const keys = await readRecordKeys(ctx.memory.log, [quoted.proposal.itemID]);
-  const [closed] = await ctx.readKinds(['memory.evidence_purge_closed']);
-  const outcomes = await ctx.readKinds(['proposals.settled', 'memory.proposal_lapsed']);
-  const row = await readProposal(ctx.memory.writer.db, quoted.proposal.proposalID);
-  const pending = await ctx.memory.store.proposals.listPending();
-
-  expect(result).toBe('purged');
-  expect(keys.has(quoted.proposal.itemID)).toBe(false);
-  expect(pending).toStrictEqual([]);
-  expect(outcomes.map((record) => record.kind)).toStrictEqual(['proposals.settled']);
-  expect(row?.state).toBe('lapsed');
-
-  expect(closed?.payload).toMatchObject({
-    closedKeyIDs: [quoted.proposal.itemID],
-    generationKeyID: null,
-  });
 });
 
 test('it waits for the open forget of an item that is forgetting, then marks its purge', async () => {
@@ -546,7 +464,7 @@ test.each([
       .purgeItemEvidence({ recordSequence, itemID: first.itemID })
       .catch((error: unknown) => error);
 
-    const restarted = await startNextTestMemory(ctx.memory, { gate: { clock: ctx.clock } });
+    const restarted = await startNextTestMemory(ctx.memory, { clock: ctx.clock });
 
     await restarted.store.finishEvidencePurges({ recordSequence });
 
@@ -611,7 +529,7 @@ test('it counts the purge as done only after the key store checkpoint has cleare
 test('it does not count the purge of a pending proposal for a new item as done while the key store checkpoint is blocked', async () => {
   const ctx = await setupTest();
 
-  const quoted = await createQuotedProposal(ctx.memory, {
+  const quoted = await seedQuotedProposal(ctx.memory, {
     message: 'I keep bees on the allotment.',
     text: 'The owner keeps bees.',
     quote: 'I keep bees',

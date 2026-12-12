@@ -1,5 +1,5 @@
 import { systemClock } from '@heynixie/clock';
-import { createProposal } from '@heynixie/memory/test-utils';
+import { declineMemoryProposal, seedMemoryProposal } from '@heynixie/memory/test-utils';
 import { startDataLog } from './start-data-log';
 import { startSeedMemory } from './start-seed-memory';
 import type { BootFiles } from './write-boot-files';
@@ -43,18 +43,17 @@ export async function seedMemoryItems(
         provenance,
       });
 
-      const rejected = await createProposal(memory, {
+      const rejected = await seedMemoryProposal(data.context, {
         text: 'Keeps three hives on the allotment',
         target: second,
       });
 
-      await memory.proposals.reject({
-        proposalID: rejected.proposalID,
-        actionHash: rejected.actionHash,
-        identityID: 'identity-1',
-      });
+      await declineMemoryProposal(data.context, rejected);
 
-      await createProposal(memory, { text: 'Keeps four hives on the allotment', target: second });
+      await seedMemoryProposal(data.context, {
+        text: 'Keeps four hives on the allotment',
+        target: second,
+      });
 
       return { itemID: first.itemID };
     } finally {

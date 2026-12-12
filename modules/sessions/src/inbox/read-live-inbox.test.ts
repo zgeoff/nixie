@@ -525,7 +525,6 @@ test('it does not mark a task message as cutting a call, even when the harness c
         to: 'conversation',
         kind: 'request',
         replyTo: null,
-        onBehalfOf: [],
         hop: 0,
         hopLimit: 20,
         wake: true,

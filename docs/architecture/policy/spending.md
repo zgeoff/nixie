@@ -53,7 +53,8 @@ request at its dollar limit, the runner can end the step as a spending stop. Use
 recorded at or after the step began. With the records meter, the runner prices reported calls and
 interrupts the turn when the allowance runs out. If the user raises the allowance, subtract the
 amount spent on that work from the new total. Restore the full allowance when the user restarts the
-task run.
+task run. Set `models.limits.modelCallsPerTurn` in the config to cap the model requests in one turn
+of a task, 100 by default, so a model that loops on tool calls stops.
 
 ## Charging a turn
 

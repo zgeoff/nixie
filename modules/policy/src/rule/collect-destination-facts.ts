@@ -17,19 +17,9 @@ export function collectDestinationFacts(
     return {
       isKnown: covering.some((place) => place.mark === 'known'),
       isSelf: covering.some((place) => place.mark === 'self'),
-      isTask: taskDestinations.some((pattern) => isTaskCovering(pattern, destination.value)),
+      isTask: taskDestinations.some((pattern) =>
+        isDestinationPatternMatch(pattern, destination.value),
+      ),
     };
   });
-}
-
-// A task's wildcard pattern never covers an email address, so a definition that lists `*` cannot
-// reach every address that a rule that names @task covers.
-function isTaskCovering(pattern: string, value: string): boolean {
-  return isEmailAddress(value) && pattern.includes('*')
-    ? false
-    : isDestinationPatternMatch(pattern, value);
-}
-
-function isEmailAddress(value: string): boolean {
-  return /^[^@\s]+@[^@\s]+$/u.test(value);
 }

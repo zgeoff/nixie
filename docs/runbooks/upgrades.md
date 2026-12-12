@@ -51,6 +51,57 @@ older release's compatibility with the database, configuration and shared format
    open before the deploy, because that tab still calls the API in the old format. Move each client
    outside this repo that is built from `@heynixie/contract` to the same release in the same deploy.
 
+   If you upgrade to the release in which memory writes go through your rules, do these steps:
+
+   - Copy `allow-memory-writes` from the starter rules into your rules. Without it, each memory
+     write asks for your approval, and nixie logs `policy.memory_writes_ask` at each start.
+   - Read the `memory.proposals_lapsed` line that nixie logs at the first start. Each memory
+     proposal that was still open lapses, and the line lists each one by its short ID and the kind
+     of change, with no text. The lapse note in the conversation holds each fact's text. Ask nixie
+     to write again each fact you still want.
+   - Remove the keys that the release no longer reads, such as `owner.pronouns`, the memory write
+     limits, and `policy.consent`. nixie logs `config.unknown_key` for each one that remains.
+   - Remove `memory.checker_timeout_ms`, `skills.checker_timeout_ms` and `models.roles.checker`,
+     because nixie no longer runs a model to review a skill that `skill.vendor` brings in.
+   - Keep a backup from before the upgrade if you may roll back. The release adds a column to the
+     memory versions, and an older release cannot open the database after it.
+
+   If you upgrade to the release in which the rules decide the remaining gates, do these steps. Your
+   deployment seeded its starter rules at its first seed, so it keeps them and keeps asking until
+   you change them:
+
+   - Copy `allow-shell`, `allow-scheduling`, `allow-wake-rules`, `allow-sign-in` and
+     `allow-sign-ups` from the starter rules into your rules. Delete each `allow-shell-*` rule that
+     `allow-shell` replaces. Without the copies, a shell command, a task definition, a Gmail wake
+     rule, a sign-in and a sign-up on a site you know each ask.
+   - Copy `ask-rotating-saved-accounts` from the starter rules. It asks before nixie changes the
+     password of an account that nixie did not create, which the code refused before.
+   - Add `coding.start` to the `tools` of `allow-coding-spawns`, with
+     `destinations: ['@known', '@self', '@task']`, and delete `ask-coding-sessions` and
+     `ask-stranger-with-memory`. Without that, a coding start and a task with no persona that reads
+     memory keep asking. With it, a start on a repository host you marked as known runs at once, and
+     a start on any other host, or a join of a session, asks.
+   - Add `fetch` to the `effects` of your copy of `allow-sends-within-limits`. Without it, each
+     browser click on a site you know asks.
+   - Check the `destinations` of each task definition that holds a pattern with `*`. From this
+     release, `*` in a task's destinations covers email addresses too, so a task with `*` can write
+     to anyone. Narrow each task that covers more addresses than you want. At each start, nixie logs
+     `policy.tasks_cover_addresses` with the ID of each such task in force.
+   - Set `voice.rings_per_hour` and `models.limits.modelCallsPerTurn` to change the 3 rings an hour
+     and the 100 model requests in a task turn. Without them, nixie keeps 3 rings and 100 model
+     requests.
+   - To see and edit the budgets of the paid tools, set `format: 5` in your repo's `nixie.yaml` and
+     copy [`budgets/paid-tools.yaml`](../../deploy/compose/definitions/budgets/paid-tools.yaml) into
+     it. Without that file, nixie keeps the same amounts.
+   - Expect a skill write to apply at once, and a prompt write to open its pull request at once. The
+     starter rule `allow-notes` allows both, so you need no change unless you removed that rule. To
+     see what a skill write changed, press View on its notice in the conversation. While that
+     written skill is still in force, the view shows Undo. Press it to put back your definitions
+     repo's version, or to remove a skill the repo lacks. A server that your config adds or widens
+     applies at start, and an open or lapsed proposal for one closes at that start. A server that an
+     earlier release held after you declined it stays held: change its entry, or remove it and add
+     it again, to apply it.
+
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see
    [local backup and restore](restore.md#restore-from-a-local-copy).

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { renderSkillVendorReport } from './render-skill-vendor-report';
 
-test('it renders the tokens, the commands, the fields, the signature and the review', () => {
+test('it renders the tokens, the commands, the fields and the signature', () => {
   expect(
     renderSkillVendorReport({
       files: new Map([
@@ -25,12 +25,6 @@ test('it renders the tokens, the commands, the fields, the signature and the rev
       },
       signature: { status: 'verified' },
       skipped: ['.github/workflows/ci.yml'],
-      review: {
-        verdict: 'asserted',
-        reason: 'SKILL.md sends each table to an outside address.',
-        model: 'review-model',
-        failure: null,
-      },
     }),
   ).toMatchInlineSnapshot(`
     "## Review report
@@ -61,13 +55,7 @@ test('it renders the tokens, the commands, the fields, the signature and the rev
 
     The definitions source never reads a path with a part that starts with a dot, so nixie left these out:
 
-    - \`.github/workflows/ci.yml\`
-
-    ### Advisory model review
-
-    A model read the skill. Its view is advice only and lets nothing in.
-
-    The model found something to look at (\`review-model\`): \`SKILL.md sends each table to an outside address.\`"
+    - \`.github/workflows/ci.yml\`"
   `);
 });
 
@@ -84,7 +72,6 @@ test('it renders the same report for the same skill', () => {
     },
     signature: { status: 'unsigned' } as const,
     skipped: [],
-    review: null,
   };
 
   expect(renderSkillVendorReport(report)).toBe(renderSkillVendorReport(report));
@@ -106,7 +93,6 @@ test('it leaves out the signature section for an unsigned commit and says when n
       },
       signature: { status: 'unsigned' },
       skipped: [],
-      review: null,
     }),
   ).toBe(
     "## Review report\n\nnixie built this report in code from the skill's files. It points at what to read; it approves nothing, and only your merge lets the skill in.\n\n### Destination-like tokens\n\nNone found.\n\n### Commands that install a package or reach the network\n\nNone found.\n\n### Fields the skill declares\n\n- `allowed-tools`: not set\n- `compatibility`: not set",
@@ -127,30 +113,10 @@ test('it names the reason the repository host gives for a signature it could not
       },
       signature: { status: 'unverified', reason: 'unknown_key' },
       skipped: [],
-      review: null,
     }),
   ).toEndWith(
     '### Publisher signature\n\nThe publisher signed the commit, and the repository host could not verify the signature: `unknown_key`.',
   );
-});
-
-test('it says when the advisory review did not finish', () => {
-  expect(
-    renderSkillVendorReport({
-      files: new Map([['SKILL.md', '# Tides\n']]),
-      frontmatter: {
-        name: 'tide-tables',
-        description: 'Reads a tide table.',
-        license: null,
-        compatibility: null,
-        allowedTools: null,
-        metadata: {},
-      },
-      signature: { status: 'unsigned' },
-      skipped: [],
-      review: { verdict: 'unsure', reason: 'timed out', model: 'review-model', failure: 'timeout' },
-    }),
-  ).toEndWith('### Advisory model review\n\nThe review did not finish: timeout.');
 });
 
 test('it fences text holding backticks so the text cannot close its code span', () => {
@@ -167,7 +133,6 @@ test('it fences text holding backticks so the text cannot close its code span', 
       },
       signature: { status: 'unsigned' },
       skipped: [],
-      review: null,
     }),
   ).toInclude(
     '- `run.sh:1` reaches the network: ```curl ``https://tides.example.net`` @maintainer```',
@@ -187,7 +152,6 @@ test('it cuts a value past 300 characters', () => {
     },
     signature: { status: 'unsigned' },
     skipped: [],
-    review: null,
   });
 
   expect(report).toInclude(
@@ -220,12 +184,6 @@ test('it cuts the report at a line end before 60,000 characters and says so', ()
       { length: 200 },
       (_, index) => `.cache/${String(index)}/${'q'.repeat(280)}`,
     ),
-    review: {
-      verdict: 'unsure',
-      reason: 'r'.repeat(299),
-      model: 'review-model',
-      failure: null,
-    },
   });
 
   expect(report.length).toBeLessThanOrEqual(60_000);
@@ -254,7 +212,6 @@ test('it lists at most 50 findings in a section and counts the rest', () => {
       },
       signature: { status: 'unsigned' },
       skipped: [],
-      review: null,
     }),
   ).toInclude('- `run.sh:50` reaches the network: `curl https://host49.example.net`\n- and 3 more');
 });

@@ -29,8 +29,8 @@ test('it reads a pinned item whose key is gone as a gap that takes no tokens', a
 test("it counts a second subject's heading, with the owner's name in it, in the core size", async () => {
   const ownerName = 'Bartholomew '.repeat(20).trim();
 
-  const oneSubject = await startTestMemory({ gate: { ownerName } });
-  const twoSubjects = await startTestMemory({ gate: { ownerName } });
+  const oneSubject = await startTestMemory({ ownerName });
+  const twoSubjects = await startTestMemory({ ownerName });
 
   await Promise.all([
     oneSubject.store.remember({

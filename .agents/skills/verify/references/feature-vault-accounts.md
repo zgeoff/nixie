@@ -1,21 +1,23 @@
 # vault-accounts
 
 The assistant uses the vault in its own browser: it signs in to an account the vault holds, signs up
-for a new one, and pays with a card. nixie holds a sign-in or a sign-up on a card, and once the user
-approves, nixie fills the page's fields itself. A purchase that an allow rule covers runs with no
-card. The model never sees a password or a card number. The page after a sign-in prints the password
-back, and the model's result shows the vault marker in its place, such as
+for a new one, and pays with a card. A sign-in on an unlocked entry runs at once under the starter
+rule `allow-sign-in`, and nixie fills the page's fields itself. A sign-up runs at once under
+`allow-sign-ups` on a site the places directory marks as known or the user's own, and waits on a
+card on any other site. A locked entry waits on a card until the user taps. A password rotation for
+an account that nixie did not create also waits on a card. A purchase that an allow rule covers runs
+with no card. The model never sees a password or a card number. The page after a sign-in prints the
+password back, and the model's result shows the vault marker in its place, such as
 `[vault password removed: A3]`.
 
 ## Sub-features
 
-- sign-in: `account.sign_in` waits on a card that shows the account's short ID, label, group,
-  username and origin, and the button "Sign in". On an unlocked entry the button needs no passkey;
-  on a locked entry it asks a fresh tap. After it, nixie fills the email and password fields and
-  submits.
-- sign-up: `account.sign_up` waits with the label, the username, the group and the origin, and the
-  button "Sign up". nixie makes a password, fills the fields, submits, and the vault page lists the
-  new entry as ready and owned by the assistant.
+- sign-in: on an unlocked entry `account.sign_in` runs with no card: nixie fills the email and
+  password fields and submits. On a locked entry it waits on a card that shows the account's short
+  ID, label, group, username and origin, and the button "Sign in", which asks a fresh tap.
+- sign-up: on a known site `account.sign_up` runs with no card. Mark the test site as known in the
+  places directory first, or the sign-up waits on a card. nixie makes a password, fills the fields,
+  submits, and the vault page lists the new entry as ready and owned by the assistant.
 - pay: the starter rule `allow-spending` allows `wallet.pay`, so nixie fills the card in the
   checkout's payment frame, clicks Pay, and records the purchase with no card and no passkey. The
   bank's limit on the card caps what nixie spends. The wallet page, `/wallet`, lists the purchase
@@ -28,24 +30,22 @@ back, and the model's result shows the vault marker in its place, such as
 
 - Ask in the conversation for the assistant to sign in, sign up or buy something. The model opens
   the page in its browser and calls the tool.
-- Open "Proposals", expand the entry, and press "Sign in" or "Sign up".
 - Open "Wallet" to read the purchases.
 
 ## How to drive it
 
 Start the run with `NIXIE_VERIFY_VAULT=1`, or `NIXIE_VERIFY_WALLET=1` for a payment. Each action
 adds what the vault page adds, sends the user's message and queues the model's turn, which opens a
-test build page. Queue the reply for the turn after the answer, then read the held call:
+test build page. Queue the closing reply, then read that no card waited:
 
 ```wringer
 bun verify action sign-in-to-account --text 'The assistant is waiting to sign in.'
 bun verify action script-reply --text 'Thanks, you are signed in.'
 bun verify proposals --tool account.sign_in
-bun verify browser goto /proposals
 ```
 
-Expand the entry, and press "Sign in". Then read what the model got, which shows the sign-in with
-the vault marker in place of the password, the action, and that the password reached no record:
+Expect an empty list. Then read what the model got, which shows the sign-in with the vault marker in
+place of the password, the action, and that the password reached no record:
 
 ```wringer
 bun verify model input

@@ -94,8 +94,6 @@ export type ApprovalRead = ReadonlyDeep<
 
 export type ApprovalBody = ApprovalItem['body'];
 
-export type MemoryProposal = NonNullable<ApprovalBody['memory']>;
-
 export type MemoryNotice = ReadonlyDeep<
   ContractOutputs['memory']['listNotices']['notices'][number]
 >;

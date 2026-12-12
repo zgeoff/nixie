@@ -20,7 +20,6 @@ test('it refuses a move of an owner item through a tool that only the grant give
       origin: 'task',
       thread: 'task-1',
       taskID: 'task-1',
-      hasSelfNoteGrant: true,
       isSelfNoteOnly: true,
     }),
   });

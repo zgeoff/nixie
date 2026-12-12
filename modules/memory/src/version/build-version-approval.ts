@@ -1,10 +1,11 @@
 import type { MemoryApproval } from '@heynixie/sessions/memory';
-import type { ReviewReason } from '../gate/gate-context';
 import type { ProposalOperationKind } from '../types';
 
+// The proposal that an older release held a version's write for, which the user approved. Nothing
+// holds a write as a proposal now, and a version from then reads as it did.
 export interface ApprovedProposal {
   readonly operation: ProposalOperationKind;
-  readonly reason: ReviewReason;
+  readonly reason: string;
 }
 
 export function buildVersionApproval(proposal: ApprovedProposal | null): MemoryApproval | null {

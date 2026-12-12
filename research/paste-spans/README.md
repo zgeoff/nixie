@@ -2,8 +2,11 @@
 
 This spike records, in a text box, which spans of a message you typed and which arrived by paste,
 drop or another route, and keeps those spans correct through later edits. The memory write rules of
-[0008](../../docs/decisions/0008-memory-write-review.md) need the record, because a quote from a
-pasted span never counts as your evidence. The page runs the span logic that the web client ships.
+[0008](../../docs/decisions/0008-memory-write-review.md) once needed the record, because a quote
+from a pasted span never counted as your evidence. Memory writes now cite events and quote nothing,
+so the web client keeps only the paste and drop labels from `inputType` and counts every other input
+as typed. The page runs the span logic that the web client ships, so it no longer reproduces the
+`unknown` labels that the findings below record.
 
 ## Question
 
@@ -13,21 +16,26 @@ on an Android phone insert pasted text that the client labels as typed?
 
 ## Answer
 
+These findings describe an earlier client, which labelled an input `unknown` when it could not tell.
+The client no longer applies that rule.
+
 - Chromium, Firefox and WebKit label a paste right and keep the spans right through every edit.
-- The label comes from `inputType`, and every input type outside the typed list becomes `unknown`.
+- The label comes from `inputType`, and every input type outside the typed list, apart from a drop,
+  becomes `unknown`.
 - On Android, Gboard's clipboard chip and Gboard's own undo insert pasted text as one `insertText`,
   which the first run labelled `typed`.
 - A rule that one `insertText` of more than one word counts as `unknown` caught both, and a second
   run confirmed it, once Gboard's split of a run-together word counted as typed.
 - Gboard's voice typing inserts each spoken sentence as one composition of several words, which the
-  voice typing run labelled `typed`, against the rule in
-  [memory writes](../../docs/architecture/core/memory.md#the-write-gate) that dictated text never
-  counts as evidence. The client applies the multi-word rule to a composition as well, and labels it
-  `unknown`.
+  voice typing run labelled `typed`, against the rule in the memory quote check of the time that
+  dictated text never counts as evidence. The client applies the multi-word rule to a composition as
+  well, and labels it `unknown`.
 - React Native's `TextInput` has no paste event, so a multi-character insertion that no native hook
   named counts as `unknown` there.
 
-Label by `inputType`, fail closed to `unknown`, and treat a multi-word `insertText` or
+The web client labels by `inputType`: a paste or a drop is `pasted` or `dropped`, and every other
+input is `typed`, since no memory write needs the stronger claim now. A client that needs to trust
+`typed` again should fail closed to `unknown` and treat a multi-word `insertText` or
 `insertCompositionText` as `unknown`. A dictated single word still lands `typed` under that rule,
 because a keyboard marks no dictation.
 

@@ -107,6 +107,23 @@ export async function readLogEntry(
   query: LogEntryQuery,
   taskNames: ReadonlyMap<string, string> = new Map(),
 ): Promise<LogEntry | null> {
+  const read = await readLogEntryRecord(log, query, taskNames);
+
+  return read?.entry ?? null;
+}
+
+export interface LogEntryRecord {
+  readonly entry: LogEntry;
+  readonly record: LogRecord;
+}
+
+// The entry of readLogEntry with the record it shows, for a caller that needs what the record
+// holds beyond the text.
+export async function readLogEntryRecord(
+  log: Pick<Log, 'deploymentKey' | 'writer'>,
+  query: LogEntryQuery,
+  taskNames: ReadonlyMap<string, string> = new Map(),
+): Promise<LogEntryRecord | null> {
   const [read] = await readRecords(log, {
     afterSequence: query.sequence - 1,
     beforeSequence: query.sequence + 1,
@@ -127,7 +144,10 @@ export async function readLogEntry(
   const lookup = await readToolShortIDs(log, [read.record]);
   const expired = await readExpiredShredded(log, [read.record]);
 
-  return markExpired(buildScannedEntry(read.record, lookup, taskNames).entry, expired);
+  return {
+    entry: markExpired(buildScannedEntry(read.record, lookup, taskNames).entry, expired),
+    record: read.record,
+  };
 }
 
 export interface LogEntriesQuery {

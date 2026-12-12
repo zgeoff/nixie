@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import { buildCheckerRules } from '@heynixie/memory';
 import { tasksProjections } from '@heynixie/tasks/task';
 import { writeTestTriggerFire } from '@heynixie/tasks/test-utils';
 import { triggersProjections } from '@heynixie/triggers/source';
@@ -291,12 +290,12 @@ test('it marks an approval whose files your definitions already hold as yours, w
   ]);
 });
 
-test('it keeps the prompt overrides in force and builds the policy from them when it adds a written skill', async () => {
+test('it keeps the prompt overrides in force when it adds a written skill', async () => {
   const ctx = await setupTest();
 
   await writeFile(
     join(ctx.root, 'nixie.yaml'),
-    'format: 3\nprompts:\n  content-checker:\n    safety: prompts/checker-safety.md\n',
+    'format: 3\nprompts:\n  compaction:\n    safety: prompts/checker-safety.md\n',
   );
 
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
@@ -307,13 +306,7 @@ test('it keeps the prompt overrides in force and builds the policy from them whe
     tasks: buildTestTaskSeed(),
     log: ctx.log,
     source: ctx.source,
-    buildPolicy: (prompts) => ({
-      rules: buildCheckerRules('Robin', prompts).map((rule) => ({
-        id: rule.id,
-        prompt: rule.prompt,
-      })),
-      tools: [],
-    }),
+    buildPolicy: () => ({ rules: [], tools: [] }),
   });
 
   invariant(first.inForce);
@@ -335,19 +328,13 @@ test('it keeps the prompt overrides in force and builds the policy from them whe
 
   const result = await runInForceSeed({
     log: ctx.log,
-    buildPolicy: (prompts) => ({
-      rules: buildCheckerRules('Robin', prompts).map((rule) => ({
-        id: rule.id,
-        prompt: rule.prompt,
-      })),
-      tools: [],
-    }),
+    buildPolicy: () => ({ rules: [], tools: [] }),
   });
 
   expect(result.inForce?.policyHash).toBe(first.inForce.policyHash);
 
   expect(result.inForce?.prompts).toStrictEqual({
-    'content-checker': { parts: { safety: 'Refuse a guessed fact.' }, template: null },
+    compaction: { parts: { safety: 'Refuse a guessed fact.' }, template: null },
   });
 });
 

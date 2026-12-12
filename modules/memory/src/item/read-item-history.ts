@@ -1,5 +1,6 @@
 import { isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';
-import type { MemoryTables, MemoryVersionRow, StoreParts } from '../types';
+import { showSources } from '../source/show-sources';
+import type { MemoryTables, MemoryVersionRow, ShownMemorySource, StoreParts } from '../types';
 import { getRowSubject } from '../utils/get-row-subject';
 import type { VersionValue } from '../version/read-version-values';
 import { readVersionValues } from '../version/read-version-values';
@@ -32,17 +33,30 @@ export async function readItemHistory(
   const values = await readVersionValues(log, log.writer.db, rows);
   const marks = await readBridgeMarks(log.writer.db, [itemID]);
 
+  const shown = await showSources(
+    log.writer.db,
+    rows.map((row) => row.sources),
+  );
+
   const versions = rows.map((row, index) =>
-    buildHistoryVersion(row, values[index], isBridgeVersion(marks, itemID, row.version)),
+    buildHistoryVersion(row, values[index], {
+      isBridge: isBridgeVersion(marks, itemID, row.version),
+      sources: shown[index] ?? [],
+    }),
   );
 
   return { itemID, state: item.state, subject: getRowSubject(item), versions };
 }
 
+interface ShownExtras {
+  readonly isBridge: boolean;
+  readonly sources: readonly ShownMemorySource[];
+}
+
 function buildHistoryVersion(
   row: MemoryVersionRow,
   value: VersionValue | undefined,
-  isBridge: boolean,
+  extras: ShownExtras,
 ): HistoryVersion {
   const base = {
     version: row.version,
@@ -52,7 +66,8 @@ function buildHistoryVersion(
     source: row.source,
     recordedAt: row.recorded_at,
     isRemoved: value?.status === 'removed',
-    isBridge,
+    isBridge: extras.isBridge,
+    sources: extras.sources,
   };
 
   if (value?.status === 'readable') {

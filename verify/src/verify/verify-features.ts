@@ -14,7 +14,7 @@ export const verifyFeatures = [
     summary: 'Reset the conversation from the host',
     area: 'Conversation',
   },
-  { name: 'memory', summary: 'Approve a proposed memory, and browse memory', area: 'Conversation' },
+  { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
   { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
   { name: 'images', summary: 'Draw and edit a picture, and browse images', area: 'Conversation' },
   {

@@ -52,28 +52,6 @@
           "default": "your human",
           "type": "string",
           "minLength": 1
-        },
-        "pronouns": {
-          "default": {
-            "they": "they",
-            "their": "their"
-          },
-          "type": "object",
-          "properties": {
-            "they": {
-              "type": "string",
-              "minLength": 1
-            },
-            "their": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "they",
-            "their"
-          ],
-          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -404,10 +382,6 @@
             "worker": {
               "not": {}
             },
-            "checker": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]*$"
-            },
             "call": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9-]*$"
@@ -530,6 +504,12 @@
             },
             "unansweredRequests": {
               "default": 3,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "modelCallsPerTurn": {
+              "default": 100,
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
@@ -1540,34 +1520,6 @@
     "memory": {
       "type": "object",
       "properties": {
-        "evidence_window": {
-          "default": 20,
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
-        },
-        "proposal_lapse_days": {
-          "description": "Moved: set approvals.lapse_days.memory.",
-          "not": {}
-        },
-        "proposal_cap": {
-          "default": 10,
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
-        },
-        "close_match_score": {
-          "default": 0.6,
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "checker_timeout_ms": {
-          "default": 20000,
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
-        },
         "pinned_core_tokens": {
           "default": 2000,
           "type": "integer",
@@ -1772,21 +1724,6 @@
     "policy": {
       "type": "object",
       "properties": {
-        "consent": {
-          "default": {
-            "link_max_age": 24
-          },
-          "type": "object",
-          "properties": {
-            "link_max_age": {
-              "default": 24,
-              "description": "Hours from when you typed a message. A message that a task passes on counts as typed by you for this long, when memory checks a quote against your words.",
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
-          },
-          "additionalProperties": false
-        },
         "proposed_rules": {
           "default": {
             "approvals": 3,
@@ -1844,7 +1781,6 @@
         },
         "lapse_days": {
           "action": 3,
-          "memory": 14,
           "skill": 14,
           "rule_change": 14,
           "prompt": 14
@@ -1886,7 +1822,6 @@
         "lapse_days": {
           "default": {
             "action": 3,
-            "memory": 14,
             "skill": 14,
             "rule_change": 14,
             "prompt": 14
@@ -1896,13 +1831,6 @@
             "action": {
               "default": 3,
               "description": "Days a held action waits before it lapses.",
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            },
-            "memory": {
-              "default": 14,
-              "description": "Days a memory proposal waits before it lapses.",
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
@@ -2278,6 +2206,12 @@
         },
         "ring_seconds": {
           "default": 45,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rings_per_hour": {
+          "default": 3,
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991

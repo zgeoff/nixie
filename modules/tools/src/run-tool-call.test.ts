@@ -2024,7 +2024,7 @@ test('it writes the call and its result in one commit for a result its prepare s
   });
 });
 
-test('it runs a memory write that no rule decides with the gate verdict, and writes no action proposal', async () => {
+test('it runs a memory write under the starter rule that allows memory writes, and writes no action proposal', async () => {
   const contexts: ToolContext[] = [];
 
   const ctx = await setupTest({
@@ -2054,12 +2054,17 @@ test('it runs a memory write that no rule decides with the gate verdict, and wri
 
   const entries = await readRecords(ctx.log, { afterSequence: 0 });
 
-  expect(contexts.map((context) => context.verdict)).toStrictEqual([{ kind: 'gate' }]);
+  expect(contexts).toHaveLength(1);
   expect(entries.map((entry) => entry.record.kind)).toStrictEqual(['tool_called', 'tool_result']);
-  expect(entries[0]?.record.decision).toMatchObject({ outcome: 'gate', stage: 8, rule: null });
+
+  expect(entries[0]?.record.decision).toMatchObject({
+    outcome: 'allow',
+    stage: 7,
+    rule: { id: 'allow-memory-writes' },
+  });
 });
 
-test('it runs a memory write that allow rules decide with every rule that matched and its checks', async () => {
+test('it runs a memory write that an allow rule decides, and names the rule in the decision', async () => {
   const contexts: ToolContext[] = [];
 
   const ctx = await setupTest({
@@ -2112,15 +2117,7 @@ test('it runs a memory write that allow rules decide with every rule that matche
 
   const entries = await readRecords(ctx.log, { afterSequence: 0 });
 
-  expect(contexts.map((context) => context.verdict)).toStrictEqual([
-    {
-      kind: 'rule-allow',
-      rules: [
-        { id: 'allow-memory', revision: 3, checks: [] },
-        { id: 'allow-self', revision: 3, checks: [{ arg: 'subject', op: 'eq', value: 'self' }] },
-      ],
-    },
-  ]);
+  expect(contexts).toHaveLength(1);
 
   expect(entries[0]?.record.decision).toMatchObject({
     outcome: 'allow',
@@ -2128,156 +2125,6 @@ test('it runs a memory write that allow rules decide with every rule that matche
     rule: { id: 'allow-memory', revision: 3 },
     inputs: { sources: ['outside'] },
   });
-});
-
-test('it reads the sources a tool sets, so an allow rule on owner leaves a write from outside to the gate', async () => {
-  const contexts: ToolContext[] = [];
-
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'memory.remember',
-        declaration: { effects: ['memory_write'] },
-        run: (_call, context) => {
-          contexts.push(context);
-
-          return Promise.resolve({ status: 'ok', result: { text: 'kept' } });
-        },
-        resolvePolicyFacts: (input) =>
-          Promise.resolve({ status: 'ok', sources: ['outside'], args: input }),
-      }),
-    ],
-    rules: [
-      {
-        id: 'allow-owner',
-        revision: 3,
-        rule: {
-          id: 'allow-owner',
-          outcome: 'allow',
-          effects: ['memory_write'],
-          sources: ['owner'],
-        },
-      },
-    ],
-  });
-
-  await runToolCall(
-    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  expect(contexts.map((context) => context.verdict)).toStrictEqual([{ kind: 'gate' }]);
-});
-
-test('it runs a memory write that an ask rule decides with the ask verdict, and writes no action proposal', async () => {
-  const contexts: ToolContext[] = [];
-
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'memory.remember',
-        declaration: { effects: ['memory_write'] },
-        run: (_call, context) => {
-          contexts.push(context);
-
-          return Promise.resolve({ status: 'ok', result: { text: 'kept' } });
-        },
-      }),
-    ],
-    rules: [
-      {
-        id: 'ask-memory',
-        revision: 3,
-        rule: { id: 'ask-memory', outcome: 'ask', effects: ['memory_write'] },
-      },
-    ],
-  });
-
-  const result = await runToolCall(
-    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  const entries = await readRecords(ctx.log, { afterSequence: 0 });
-
-  expect(result.isError).toBeUndefined();
-
-  expect(contexts.map((context) => context.verdict)).toStrictEqual([
-    { kind: 'rule-ask', rule: { id: 'ask-memory', revision: 3 } },
-  ]);
-
-  expect(entries.map((entry) => entry.record.kind)).toStrictEqual(['tool_called', 'tool_result']);
-
-  expect(entries[0]?.record.decision).toMatchObject({
-    outcome: 'ask',
-    stage: 6,
-    cause: 'ask_rule',
-    rule: { id: 'ask-memory', revision: 3 },
-  });
-});
-
-test('it runs a memory write that an allow rule with a condition on the subject covers with the allow verdict', async () => {
-  const contexts: ToolContext[] = [];
-
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'memory.remember',
-        declaration: { effects: ['memory_write'], content: ['query'] },
-        resolvePolicyFacts: (input) =>
-          Promise.resolve({
-            status: 'ok',
-            sources: ['outside'],
-            args: { ...input, subject: 'owner' },
-          }),
-        run: (_call, context) => {
-          contexts.push(context);
-
-          return Promise.resolve({ status: 'ok', result: { text: 'kept' } });
-        },
-      }),
-    ],
-    rules: [
-      {
-        id: 'allow-owner-facts',
-        revision: 3,
-        rule: {
-          id: 'allow-owner-facts',
-          outcome: 'allow',
-          tools: ['memory.remember'],
-          cel: 'args.subject == "owner"',
-          note: 'Facts about the user only.',
-        },
-      },
-    ],
-  });
-
-  await runToolCall(
-    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  expect(contexts.map((context) => context.verdict)).toStrictEqual([
-    { kind: 'rule-allow', rules: [{ id: 'allow-owner-facts', revision: 3, checks: [] }] },
-  ]);
 });
 
 test('it asks on the action card for a memory write whose ask rule errors, and the card names that rule and its code', async () => {
@@ -2447,46 +2294,6 @@ test('it returns the error of a tool that cannot set its policy facts, and never
   expect(contexts).toStrictEqual([]);
 });
 
-test('it gives a tool no verdict when the decision read a snapshot declaration that says note, so the tool runs every check', async () => {
-  const contexts: ToolContext[] = [];
-
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'memory.remember',
-        declaration: { effects: ['memory_write'] },
-        run: (_call, context) => {
-          contexts.push(context);
-
-          return Promise.resolve({ status: 'ok', result: { text: 'kept' } });
-        },
-      }),
-    ],
-    snapshotTools: new Map([
-      [
-        'memory.remember',
-        { effects: ['note'], destinations: [], amount: null, content: [], results: {} },
-      ],
-    ]),
-  });
-
-  await runToolCall(
-    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  const entries = await readRecords(ctx.log, { afterSequence: 0 });
-
-  expect(contexts.map((context) => context.verdict)).toStrictEqual([undefined]);
-  expect(entries[0]?.record.decision).toMatchObject({ outcome: 'allow', stage: 7 });
-});
-
 test('it writes an action proposal for an ask rule on note when the snapshot declaration says note', async () => {
   const contexts: ToolContext[] = [];
 
@@ -2540,7 +2347,7 @@ test('it writes an action proposal for an ask rule on note when the snapshot dec
   ]);
 });
 
-test('it holds a re-file that no rule allows as one action proposal, and stores what it prepared with the call', async () => {
+test('it holds a re-file that an ask rule matches as one action proposal, and stores what it prepared with the call', async () => {
   const contexts: ToolContext[] = [];
 
   const ctx = await setupTest({
@@ -2556,6 +2363,13 @@ test('it holds a re-file that no rule allows as one action proposal, and stores 
           return Promise.resolve({ status: 'ok', result: { text: 'moved' } });
         },
       }),
+    ],
+    rules: [
+      {
+        id: 'ask-memory',
+        revision: 3,
+        rule: { id: 'ask-memory', outcome: 'ask', effects: ['memory_write'] },
+      },
     ],
   });
 
@@ -2620,49 +2434,6 @@ test('it lets a tool settle the attachments it prepared once the call record hol
   );
 
   expect(settled).toStrictEqual([1]);
-});
-
-test('it gates a memory write when the snapshot declaration keeps note beside memory_write until the owner approves its removal', async () => {
-  const contexts: ToolContext[] = [];
-
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'memory.remember',
-        declaration: { effects: ['memory_write'] },
-        run: (_call, context) => {
-          contexts.push(context);
-
-          return Promise.resolve({ status: 'ok', result: { text: 'kept' } });
-        },
-      }),
-    ],
-    snapshotTools: new Map([
-      [
-        'memory.remember',
-        {
-          effects: ['memory_write', 'note'],
-          destinations: [],
-          amount: null,
-          content: [],
-          results: {},
-        },
-      ],
-    ]),
-  });
-
-  await runToolCall(
-    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  expect(contexts.map((context) => context.verdict)).toStrictEqual([{ kind: 'gate' }]);
 });
 
 test('it denies the call one past its task run cap and never runs the tool', async () => {
@@ -4549,6 +4320,50 @@ test('it queues a prepared call with the prepared effects and a hash that covers
   );
 });
 
+test('it queues a prepared call under the prepared effects alone, so a rule for them allows it', async () => {
+  const ctx = await setupTest({
+    rules: [
+      {
+        id: 'allow-example',
+        revision: 1,
+        rule: {
+          id: 'allow-example',
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: ['example.org'],
+        },
+      },
+    ],
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'test.act',
+        execution: 'queued',
+        declaration: { effects: ['fetch', 'send'] },
+        prepare: () => Promise.resolve({ destinations: ['example.org'], effects: ['send'] }),
+      }),
+    ],
+  });
+
+  const call = runToolCall(
+    { tool: 'test.act', input: { query: 't1' }, toolUseID: 'toolu_u1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['test.act'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  await waitForCondition(() => ctx.queue.waits.length === 1);
+
+  ctx.queue.drainWaits();
+
+  await call;
+
+  expect(ctx.queue.actions[0]?.action.effects).toStrictEqual(['send']);
+});
+
 test('it queues a prepared call with the prepared effects and a hash that covers the expected window', async () => {
   const seen: string[] = [];
 
@@ -5272,7 +5087,7 @@ test('it says no allow rule matched when no rule covers a held call', async () =
       buildMockJsonToolDefinition({
         name: 'notes_plan',
         execution: 'direct',
-        declaration: { effects: ['schedule'] },
+        declaration: { effects: ['memory_write'] },
       }),
     ],
   });
@@ -5292,7 +5107,7 @@ test('it says no allow rule matched when no rule covers a held call', async () =
     {
       type: 'text',
       text: expect.stringMatching(
-        / Held because no allow rule matched\. The call's effects are schedule\.$/u,
+        / Held because no allow rule matched\. The call's effects are memory_write\.$/u,
       ),
     },
   ]);
@@ -5374,7 +5189,7 @@ test('it names the effect of the snapshot declaration that always asks in a held
   ]);
 });
 
-test('it names the ask rule in the result of a memory write that the rule holds', async () => {
+test('it names the ask rule in the held result of a memory write', async () => {
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({
@@ -5407,41 +5222,11 @@ test('it names the ask rule in the result of a memory write that the rule holds'
   expect(result.content).toStrictEqual([
     {
       type: 'text',
-      text: 'Held by the rule `ask-memory`, which asks for calls with the effects memory_write; an ask rule outranks any allow rule that also matches.',
+      text: expect.stringContaining(
+        'Held by the rule `ask-memory`, which asks for calls with the effects memory_write',
+      ),
     },
   ]);
-});
-
-test('it adds no cause to a memory write that an ask rule matched but the tool did not hold', async () => {
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'memory.remember',
-        declaration: { effects: ['memory_write'] },
-        run: () => Promise.resolve({ status: 'ok', result: { text: 'kept' } }),
-      }),
-    ],
-    rules: [
-      {
-        id: 'ask-memory',
-        revision: 3,
-        rule: { id: 'ask-memory', outcome: 'ask', effects: ['memory_write'] },
-      },
-    ],
-  });
-
-  const result = await runToolCall(
-    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  expect(result.content).toStrictEqual([]);
 });
 
 test('it fences a destination that no allow rule covers inside the held call result', async () => {
@@ -5450,7 +5235,7 @@ test('it fences a destination that no allow rule covers inside the held call res
       buildMockJsonToolDefinition({
         name: 'notes_plan',
         execution: 'direct',
-        declaration: { effects: ['schedule'], destinations: ['to'] },
+        declaration: { effects: ['memory_write'], destinations: ['to'] },
         input: { properties: { to: { type: 'array', items: { type: 'string' } } } },
       }),
     ],
@@ -5471,7 +5256,7 @@ test('it fences a destination that no allow rule covers inside the held call res
     {
       type: 'text',
       text: expect.stringMatching(
-        /Held because no allow rule covers every destination of the call, <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\. The call's effects are schedule\.$/u,
+        /Held because no allow rule covers every destination of the call, <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\. The call's effects are memory_write\.$/u,
       ),
     },
   ]);

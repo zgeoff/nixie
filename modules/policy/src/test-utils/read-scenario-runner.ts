@@ -88,7 +88,6 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
       sources: step.sources ?? ['own_data'],
       at: step.at ?? scenarioStartMs,
       turnMessageSequence: null,
-      onBehalfOf: [],
       snapshot: 'snapshot-1',
     });
 
@@ -127,6 +126,11 @@ const scenarioTools: ReadonlyMap<string, readonly [readonly Effect[], readonly s
     ['home.lights', [['device'], []]],
     ['rules.add', [['policy_widen'], []]],
     ['device.add_package', [['install_package'], ['registry']]],
+    ['memory.remember', [['memory_write'], []]],
+    ['memory.edit', [['memory_write'], []]],
+    ['memory.retire', [['memory_write'], []]],
+    ['memory.pin', [['memory_write'], []]],
+    ['memory.retopic', [['memory_write'], []]],
   ],
 );
 

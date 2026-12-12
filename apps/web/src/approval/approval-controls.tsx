@@ -15,9 +15,6 @@ export interface ApprovalControlsProps {
   // false until a lifting proposal's rule bounds are on screen
   readonly isApprovable: boolean;
 
-  // the text a memory edit asks for, or null
-  readonly editedText: string | null;
-
   // the parts of a mail the user changed, or null
   readonly editedMail: MailEdit | null;
 
@@ -57,7 +54,6 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
   const choices = item.choices;
   const isBusy = props.answerer.isPending;
   const base = { proposalID: proposal.proposalID, actionHash: proposal.actionHash };
-  const memory = props.editedText === null ? {} : { memory: { editedText: props.editedText } };
   const mail = props.editedMail === null ? {} : { mail: props.editedMail };
   const places = item.body?.places;
   const place = item.body?.place;
@@ -139,7 +135,6 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
             props.answerer.send({
               ...base,
               choice: 'approve',
-              ...memory,
               ...mail,
               ...tickedPlaces,
             });

@@ -211,13 +211,13 @@ function renderUnusableSentence(unusable: readonly string[]): string {
 }
 
 // A define that sets `memory` to `self_notes` hands the task the self-note write tools, so the call
-// adds `policy_widen` to the tool's effects: stage 4 then asks before it applies, and a deny rule on
+// adds `policy_widen` to the tool's effects, beside `schedule`: stage 4 then asks before it applies, and a deny rule on
 // any effect of the tool still denies at stage 3.
 function prepareDefine(input: JSONObject) {
   const parsed = resolvedTaskDefineInputSchema.safeParse(input);
 
   return parsed.success && parsed.data.memory === 'self_notes'
-    ? { destinations: [], effects: ['policy_widen'] as const }
+    ? { destinations: [], effects: ['schedule', 'policy_widen'] as const }
     : { destinations: [] };
 }
 

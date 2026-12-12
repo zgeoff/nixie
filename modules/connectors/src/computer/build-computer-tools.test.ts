@@ -1,6 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildActionHash } from '@heynixie/policy/action';
-import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
+import { buildPlaceRuleBody } from '@heynixie/policy/place';
+import {
+  buildAllowingDecisionPoint,
+  buildPolicyCall,
+  buildRuleEntry,
+  readStarterDecisionPoint,
+  readStarterRules,
+} from '@heynixie/policy/test-utils';
 import { buildSandboxSpec } from '@heynixie/sandbox';
 import type {
   DirectResult,
@@ -427,9 +434,163 @@ test('it prepares a click with the host of the tab as its destination and the UR
 
   expect(prepared).toStrictEqual({
     destinations: ['site.test'],
-    effects: ['send'],
+    effects: ['fetch', 'send'],
     expectURL: 'https://site.test/form',
   });
+});
+
+test.each([
+  { tool: 'computer.browser_click', title: 'a site you know', mark: 'known', outcome: 'allow' },
+  {
+    tool: 'computer.browser_click',
+    title: 'a site you have not marked',
+    mark: null,
+    outcome: 'ask',
+  },
+  { tool: 'computer.browser_fill', title: 'a site you know', mark: 'known', outcome: 'allow' },
+  {
+    tool: 'computer.browser_fill',
+    title: 'a site you have not marked',
+    mark: null,
+    outcome: 'ask',
+  },
+] as const)(
+  'it decides $tool on a control that acts on $title as $outcome, under the starter rules',
+  async (row) => {
+    const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });
+
+    await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+    const input = { tab: 't1', element: 'E1', value: 'Sam' };
+
+    const prepared = await ctx.prepare(row.tool, input);
+
+    invariant('destinations' in prepared, 'the click is prepared');
+
+    const decide = readStarterDecisionPoint((tool) => ctx.tool(tool).declaration, {
+      readInputs: () =>
+        Promise.resolve({
+          rules: readStarterRules(),
+          places: [
+            {
+              placeID: 'p-site',
+              shortID: 'p-site',
+              key: { kind: 'site', domain: 'site.test', subdomains: false },
+              mark: row.mark,
+              name: null,
+            },
+          ],
+          tools: new Map(),
+        }),
+    });
+
+    const decided = await decide(
+      buildPolicyCall({
+        tool: row.tool,
+        toolList: [row.tool],
+        args: input,
+        effects: prepared.effects ?? ctx.tool(row.tool).declaration.effects,
+        destinations: prepared.destinations.map((value) => ({ value })),
+      }),
+    );
+
+    expect(decided.decision.outcome).toBe(row.outcome);
+  },
+);
+
+test('it allows a click on a plain link to a site you have not marked, under the starter rule for reads', async () => {
+  const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });
+
+  ctx.lookups.element = {
+    kind: 'element',
+    ok: true,
+    element: {
+      role: 'link',
+      href: 'https://other.test/next',
+      isInForm: false,
+      hasClickHandler: false,
+    },
+  };
+
+  await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  const prepared = await ctx.prepare('computer.browser_click', { tab: 't1', element: 'E1' });
+
+  invariant('destinations' in prepared, 'the click is prepared');
+
+  const decide = readStarterDecisionPoint((tool) => ctx.tool(tool).declaration);
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'computer.browser_click',
+      toolList: ['computer.browser_click'],
+      args: { tab: 't1', element: 'E1' },
+      destinations: prepared.destinations.map((value) => ({ value })),
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
+});
+
+test('it allows a click on a control that acts on a site at Act, under the place rule for acting', async () => {
+  const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });
+
+  await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  const prepared = await ctx.prepare('computer.browser_click', { tab: 't1', element: 'E1' });
+
+  invariant('destinations' in prepared, 'the click is prepared');
+
+  const placeAct = buildPlaceRuleBody('act', ['site.test']);
+
+  invariant(placeAct, 'the place rule for acting has a body');
+
+  const decide = readStarterDecisionPoint((tool) => ctx.tool(tool).declaration, {
+    readInputs: () =>
+      Promise.resolve({
+        rules: [buildRuleEntry('place-act', placeAct)],
+        places: [],
+        tools: new Map(),
+      }),
+  });
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'computer.browser_click',
+      toolList: ['computer.browser_click'],
+      args: { tab: 't1', element: 'E1' },
+      effects: prepared.effects ?? [],
+      destinations: prepared.destinations.map((value) => ({ value })),
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'place-act' } });
+});
+
+test('it asks before a click on a control that acts when an ask rule catches fetches', async () => {
+  const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });
+
+  await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  const prepared = await ctx.prepare('computer.browser_click', { tab: 't1', element: 'E1' });
+
+  invariant('destinations' in prepared, 'the click is prepared');
+
+  const decide = readStarterDecisionPoint((tool) => ctx.tool(tool).declaration, {
+    extraRules: [buildRuleEntry('ask-fetches', { outcome: 'ask', effects: ['fetch'] })],
+  });
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'computer.browser_click',
+      toolList: ['computer.browser_click'],
+      args: { tab: 't1', element: 'E1' },
+      effects: prepared.effects ?? [],
+      destinations: prepared.destinations.map((value) => ({ value })),
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', rule: { id: 'ask-fetches' } });
 });
 
 test('it prepares a plain link click as a fetch of the tab host and the link host', async () => {

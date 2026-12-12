@@ -8,12 +8,7 @@ import type { Log } from '@heynixie/log/records';
 import { logProjections, readRecords } from '@heynixie/log/records';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import type { MomentTarget } from '@heynixie/memory';
-import {
-  defaultGateLimits,
-  defaultOwnerPronouns,
-  memoryProjections,
-  startMemoryStore,
-} from '@heynixie/memory';
+import { memoryProjections, startMemoryStore } from '@heynixie/memory';
 import {
   buildStubEncoder,
   createMemoryItem,
@@ -101,21 +96,8 @@ export async function startTestNotebook(options: TestNotebookOptions = {}) {
     erasure: runner,
     linkCounts: buildItemLinkCounts(log),
     ...(semanticSearch === undefined ? {} : { semanticSearch }),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock,
+    ownerName: 'the owner',
   });
 
   stack.defer(() => memory.stop());

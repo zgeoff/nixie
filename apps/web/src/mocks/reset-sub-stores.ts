@@ -6,6 +6,7 @@ import { pushStore } from './push-store';
 import { spendStore } from './spend-store';
 import { vaultStore } from './vault-store';
 import { walletStore } from './wallet-store';
+import { writtenSkillRows } from './written-skill-rows';
 
 // Resets each store that keeps its own state, beside the collections of the main store.
 export function resetSubStores(): void {
@@ -17,4 +18,5 @@ export function resetSubStores(): void {
   vaultStore.reset();
   walletStore.reset();
   mockViewStore.reset();
+  writtenSkillRows.clear();
 }

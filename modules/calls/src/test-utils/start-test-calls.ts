@@ -129,6 +129,7 @@ export function buildTestCallsContext(
             credential: 'deployment:speech_key',
             ring_in_quiet_hours: options.ringInQuietHours ?? false,
             ring_seconds: 45,
+            rings_per_hour: 3,
           },
     speech: options.speech === 'absent' ? null : speech,
     readVoiceDefinitions: () => voice,

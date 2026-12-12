@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import { startMemoryStore } from '@heynixie/memory';
 import { buildStubEncoder } from '@heynixie/memory/test-utils';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';
@@ -20,21 +20,8 @@ async function setupTest() {
       encoder: buildStubEncoder([['treats', 'snacks']]),
       onError: mock<(error: unknown) => void>(),
     },
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: api.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: api.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => memory.stop());

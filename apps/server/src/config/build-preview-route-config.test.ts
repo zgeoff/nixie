@@ -147,7 +147,6 @@ test('it leaves a ChatGPT plan profile on the loop harness alone, and routes a C
       '  roles:',
       '    conversation: loop-chatgpt',
       '    task: loop-claude',
-      '    checker: quick',
       '    call: quick',
       'spendStop:',
       '  control: http://127.0.0.1:18091',

@@ -1,5 +1,4 @@
 import type {
-  HarnessEntry,
   ModelCredentials,
   ModelMeter,
   ModelRole,
@@ -46,7 +45,6 @@ export interface SystemTaskSession {
 
 export interface SystemTaskSpec<Options extends SystemTaskOptions, Task> {
   readonly role: ModelRole;
-  readonly entry: HarnessEntry;
   readonly start: (options: Options, session: SystemTaskSession) => Promise<Task>;
 }
 
@@ -67,7 +65,7 @@ export function makeSystemTaskRunner<Options extends SystemTaskOptions, Task ext
         profile,
         image: getHarnessImage(options.images, harness.imageKey),
         limits: sandboxSizes[harness.sizeRows.systemTask],
-        command: buildGuestCommand(options.sandboxes, harness.guest, spec.entry),
+        command: buildGuestCommand(options.sandboxes, harness.guest),
         defer: (stop) => {
           started.defer(stop);
         },

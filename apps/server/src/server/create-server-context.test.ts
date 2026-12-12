@@ -6,13 +6,7 @@ import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
 import { seedCodeRunFiles } from '@heynixie/connectors/test-utils';
 import { createPathSource, runSeed, writeMandateProposal } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import {
-  readRecords,
-  withWriteTransaction,
-  writeRecordsInTransaction,
-} from '@heynixie/log/records';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
-import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { writeActionProposal } from '@heynixie/policy/action';
 import { promptsOverrideProposedCodec } from '@heynixie/prompts';
 import {
@@ -21,13 +15,11 @@ import {
   readOpenProposals,
   readProposalStates,
 } from '@heynixie/proposals';
-import { isInboxRecord } from '@heynixie/tasks/inbox';
 import { writeTaskControl } from '@heynixie/tasks/task';
 import {
   buildTestRunSettings,
   buildTestTaskRunners,
   createTestTaskInState,
-  readTestTasks,
 } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestLog } from '../test-utils/start-test-log';
@@ -71,30 +63,6 @@ async function setupTest() {
   invariant(seeded.status === 'seeded', 'the definitions seed');
 
   server.inForce.set(seeded.inForce);
-
-  const store = await startMemoryStore({
-    log: context.log,
-    definitions: context.definitions,
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: context.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
-  });
-
-  stack.defer(() => store.stop());
-
-  const readMemory = () => store;
 
   return {
     context,
@@ -171,42 +139,8 @@ async function setupTest() {
           ),
         );
       },
-      taskWithProposal: async () => {
-        const task = await createTestTaskInState(context, 'running');
-
-        await store.writes.remember({
-          text: 'Keeps a rowing boat at the lake',
-          caller: buildMockWriteCaller({
-            origin: 'task',
-            thread: task.taskID,
-            taskID: task.taskID,
-          }),
-        });
-
-        return task.taskID;
-      },
     },
     stopTask: (taskID: string) => writeTaskControl(context, { taskID, control: 'stop' }),
-    stopTaskAndRollBack: (taskID: string) => {
-      const withdraw = context.withdrawTaskProposals;
-
-      invariant(
-        withdraw !== undefined,
-        'the server context wires the withdrawal of a stopped task',
-      );
-
-      return writeTaskControl(
-        {
-          ...context,
-          withdrawTaskProposals: async (tx, id) => {
-            await withdraw(tx, id);
-
-            throw new Error('the stop fails after its withdrawal');
-          },
-        },
-        { taskID, control: 'stop' },
-      );
-    },
     readOpenProposalIDs: async () => {
       const open = await readOpenProposals(context.log.writer.db, context.clock.now());
 
@@ -219,31 +153,13 @@ async function setupTest() {
     },
     listApprovalProposalIDs: async () => {
       const deps = buildProposalCoreDeps(context, {
-        readMemory,
+        readMemory: () => null,
         runInForceSeed: () => Promise.resolve(),
       });
 
-      const listed = await readApprovalItems(context, deps, readMemory);
+      const listed = await readApprovalItems(context, deps);
 
       return listed.items.map((item) => item.proposal.proposalID);
-    },
-    listPending: () => store.proposals.listPending(),
-    readTaskStates: async () => {
-      const tasks = await readTestTasks(context.log.writer);
-
-      return tasks.map((task) => task.state);
-    },
-    readInboxSettlements: async () => {
-      const settled = await readRecords(context.log, {
-        afterSequence: 0,
-        kinds: ['proposals.settled'],
-      });
-
-      return settled.map((entry) => ({
-        thread: entry.record.thread,
-        outcome: entry.record.payload['outcome'],
-        isInbox: isInboxRecord(entry.record),
-      }));
     },
   };
 }
@@ -270,40 +186,6 @@ test('it gives the API the stored files of the log, with the bytes of each', asy
     name: entry.name,
     text: new TextDecoder().decode(bytes),
   }).toStrictEqual({ listed: [[fileID, 'orders.csv']], name: 'orders.csv', text: 'a,b\n' });
-});
-
-test('it withdraws the open memory proposals of a task that the owner stops', async () => {
-  const ctx = await setupTest();
-  const taskID = await ctx.seed.taskWithProposal();
-
-  await ctx.stopTask(taskID);
-
-  const pending = await ctx.listPending();
-
-  expect(pending).toStrictEqual([]);
-});
-
-test('it settles the withdrawn proposal in the inbox of the stopped task', async () => {
-  const ctx = await setupTest();
-  const taskID = await ctx.seed.taskWithProposal();
-
-  await ctx.stopTask(taskID);
-
-  const settlements = await ctx.readInboxSettlements();
-
-  expect(settlements).toStrictEqual([{ thread: taskID, outcome: 'withdrawn', isInbox: true }]);
-});
-
-test('it leaves the task running and its proposal open when the stop fails after the withdrawal', async () => {
-  const ctx = await setupTest();
-  const taskID = await ctx.seed.taskWithProposal();
-
-  await Promise.allSettled([ctx.stopTaskAndRollBack(taskID)]);
-
-  const pending = await ctx.listPending();
-  const states = await ctx.readTaskStates();
-
-  expect([pending.length, states]).toStrictEqual([1, ['running']]);
 });
 
 test('it settles the open action proposal of a task that the owner stops as withdrawn', async () => {

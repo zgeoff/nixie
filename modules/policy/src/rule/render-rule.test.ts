@@ -165,7 +165,14 @@ test('it renders every rule of the starter template as one sentence', async () =
       'allow-coding-input',
       '**Allow** `coding.message` or `coding.steer` when every destination matches `atc:*`.',
     ],
-    ['allow-coding-spawns', '**Allow** `coding.spawn`.'],
+    [
+      'allow-coding-spawns',
+      '**Allow** `coding.spawn` or `coding.start` when every destination matches a place you know, one of your own or a destination of the task.',
+    ],
+    [
+      'allow-memory-writes',
+      '**Allow** `memory.edit`, `memory.pin`, `memory.remember`, `memory.retire` or `memory.retopic`.',
+    ],
     [
       'allow-narrowing',
       '**Allow** a call when every effect it has is `budget_lower` or `policy_narrow`.',
@@ -177,33 +184,31 @@ test('it renders every rule of the starter template as one sentence', async () =
     ],
     ['allow-reads', '**Allow** a call when every effect it has is `fetch` or `read`.'],
     ['allow-sandboxed-code', '**Allow** a call when every effect it has is `code_run`.'],
+    ['allow-scheduling', '**Allow** a call when every effect it has is `schedule`.'],
     [
       'allow-sends-within-limits',
-      '**Allow** a call when every effect it has is `send` and every destination matches a place you know, one of your own or a destination of the task.',
+      '**Allow** a call when every effect it has is `fetch` or `send` and every destination matches a place you know, one of your own or a destination of the task.',
     ],
     [
       'allow-service-writes',
       '**Allow** a call when every effect it has is `write` and every destination matches a place you know, one of your own or a destination of the task.',
     ],
-    ...['cat', 'df', 'du', 'grep', 'head', 'ls', 'pwd', 'stat', 'tail', 'wc', 'which'].map(
-      (name) => [
-        `allow-shell-${name}`,
-        `**Allow** \`computer.run\` when every effect it has is \`computer_run\` and \`command\` matches \`${name} *\`.`,
-      ],
-    ),
+    ['allow-shell', '**Allow** `computer.run` when every effect it has is `computer_run`.'],
+    ['allow-sign-in', '**Allow** a call when every effect it has is `sign_in`.'],
+    [
+      'allow-sign-ups',
+      '**Allow** a call when every effect it has is `account_create` and every destination matches a place you know, one of your own or a destination of the task.',
+    ],
     ['allow-spending', '**Allow** `wallet.pay` when every destination matches `*`.'],
     [
       'allow-stop-started-sessions',
       '**Allow** `coding.stop` when `origin` is `started` and every destination matches `atc:*`.',
     ],
     ['allow-take-back', '**Allow** a call when every effect it has is `computer_take_back`.'],
-    ['ask-coding-sessions', '**Ask** before `coding.start`.'],
+    ['allow-wake-rules', '**Allow** `gmail.wake_set`.'],
     ['ask-exports', '**Ask** before a call when it has the effect `export`.'],
     ['ask-permanent-deletes', '**Ask** before a call when it has the effect `delete`.'],
-    [
-      'ask-stranger-with-memory',
-      '**Ask** before starting a task in sandbox when `memory` is `read` and `persona` is `none`.',
-    ],
+    ['ask-rotating-saved-accounts', '**Ask** before `account.rotate` when `createdBy` is `user`.'],
   ]);
 });
 

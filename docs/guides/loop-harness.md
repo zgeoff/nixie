@@ -1,10 +1,10 @@
 # Move a role to the loop harness
 
-Run the conversation, task and checker roles on the loop harness by pointing each role at a profile
-with `harness: loop`. A profile with `harness: agent-sdk` or `harness: codex` keeps working as
-before, so you can move a role and move it back with the same edit. A role you leave unset under
-`models.roles` runs on the conversation's profile, so to move one role alone, set each of the others
-to its own profile first. To see how the harness runs a turn, read the
+Run the conversation and task roles on the loop harness by pointing each role at a profile with
+`harness: loop`. A profile with `harness: agent-sdk` or `harness: codex` keeps working as before, so
+you can move a role and move it back with the same edit. A role you leave unset under `models.roles`
+runs on the conversation's profile, so to move one role alone, set each of the others to its own
+profile first. To see how the harness runs a turn, read the
 [loop harness design](../design/queue/loop-harness/README.md).
 
 ## Before you start

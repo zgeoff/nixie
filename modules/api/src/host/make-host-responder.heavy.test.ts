@@ -119,7 +119,7 @@ test('#makeHostResponder answers 503 to a memory procedure before the memory sto
   });
 
   const client = buildHostTestClient(respond);
-  const listed = client.memory.proposals.list();
+  const listed = client.memory.subjects();
 
   await listed.catch(() => {});
 

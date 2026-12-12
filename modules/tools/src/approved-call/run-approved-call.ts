@@ -214,7 +214,11 @@ async function tryRunApproved(
 ): Promise<Settled> {
   try {
     const paid = await runPaidCall(registered, { call, run: facts.run }, options, () =>
-      registered.definition.run(call, { run: facts.run, callSequence: facts.callSequence }),
+      registered.definition.run(call, {
+        run: facts.run,
+        callSequence: facts.callSequence,
+        isApproved: true,
+      }),
     );
 
     const outcome = paid.outcome;

@@ -54,9 +54,9 @@ bun verify browser click --role link --name 'Device view'
 ```
 
 Each step returns what the speech layer said in `data.speech`. After `propose`, the region
-"Captions" shows the user's line and the speech layer's, and the region "Proposals from this call"
-shows the memory card. Queue the reply of the call's closing turn, hang up on the page, and read how
-the call ended:
+"Captions" shows the user's line and the speech layer's, and the memory page holds the item that the
+call's turn saved. Queue the reply of the call's closing turn, hang up on the page, and read how the
+call ended:
 
 ```wringer
 bun verify action script-reply --text 'The call is over.'

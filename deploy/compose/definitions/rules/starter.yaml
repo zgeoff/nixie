@@ -18,7 +18,7 @@ allow-service-writes:
 
 allow-sends-within-limits:
   outcome: allow
-  effects: [send]
+  effects: [send, fetch] # fetch too, so a browser click that sends is covered
   destinations: ['@known', '@self', '@task'] # a send to anyone else asks, a reply included
   note: A send to someone you know, to yourself or to a place of the task goes. Any other asks.
 
@@ -37,90 +37,50 @@ allow-spending:
   destinations: ['*'] # a merchant the rule names needs no place entry, so no purchase asks about it
   note: Your bank's limit on each card caps the spending.
 
-# Shell commands that only read. Each rule allows a line only when every command on it is that one
-# command, with plain words and no redirection, substitution or variable.
-allow-shell-cat:
+allow-shell:
   outcome: allow
   tools: [computer.run]
   effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'cat *' }
+  note: A command runs on nixie's own computer, which holds none of your vault secrets.
 
-allow-shell-df:
+allow-scheduling:
   outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'df *' }
+  effects: [schedule]
+  note: A task you define or remove, or a wake rule, applies at once. Widening a rule still asks.
 
-allow-shell-du:
+allow-wake-rules:
   outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'du *' }
+  tools: [gmail.wake_set]
+  note: A wake rule for your mail applies at once.
 
-allow-shell-grep:
+allow-sign-in:
   outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'grep *' }
+  effects: [sign_in]
+  note: A saved password signs in at once. A locked entry still asks.
 
-allow-shell-head:
+allow-sign-ups:
   outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'head *' }
+  effects: [account_create]
+  destinations: ['@known', '@self', '@task'] # a sign-up on any other site asks
+  note: nixie signs up at once on a site you know, and asks before signing up anywhere else.
 
-allow-shell-ls:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
+ask-rotating-saved-accounts:
+  outcome: ask
+  tools: [account.rotate]
   checks:
-    - { arg: command, op: matches, value: 'ls *' }
-
-allow-shell-pwd:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'pwd *' }
-
-allow-shell-stat:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'stat *' }
-
-allow-shell-tail:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'tail *' }
-
-allow-shell-wc:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'wc *' }
-
-allow-shell-which:
-  outcome: allow
-  tools: [computer.run]
-  effects: [computer_run]
-  checks:
-    - { arg: command, op: matches, value: 'which *' }
+    - { arg: createdBy, op: eq, value: user }
+  note: Changing the password of an account nixie did not create asks first.
 
 allow-package-installs:
   outcome: allow
   tools: [device.add_package]
   destinations: ['*'] # the registry host needs no place entry, so no install asks about it
   note: The tool installs an exact version and checks its hash against the registry.
+
+allow-memory-writes:
+  outcome: allow
+  tools: [memory.remember, memory.edit, memory.retire, memory.pin, memory.retopic]
+  note: A memory write applies at once, with a notice you can undo it from.
 
 allow-narrowing:
   outcome: allow
@@ -135,23 +95,13 @@ ask-exports:
   effects: [export]
   note: An export, such as a memory or event log export, leaves nixie.
 
-ask-stranger-with-memory:
-  outcome: ask
-  tools: [task.start/sandbox]
-  checks:
-    - { arg: persona, op: eq, value: none }
-    - { arg: memory, op: eq, value: read }
-  note: A task without the persona reads your memory only with your approval.
-
-ask-coding-sessions:
-  outcome: ask
-  tools: [coding.start]
-  note: A coding session starts or joins only with your approval, even one you asked for.
-
 allow-coding-spawns:
   outcome: allow
-  tools: [coding.spawn]
-  note: The start call already met your rules, so its spawn needs no second ask.
+  tools: [coding.start, coding.spawn]
+  destinations: ['@known', '@self', '@task'] # a start on any other repository host, or a join, asks
+  note:
+    nixie starts a coding session at once on a repository host you know. Any other start, and a
+    join, asks.
 
 allow-coding-input:
   outcome: allow

@@ -1,4 +1,4 @@
-import type { Approval, ContentSource, RecordInput } from '@heynixie/log/records';
+import type { ContentSource, RecordInput } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { LabelChange, LabelOrigin, Labels, MemorySubject, StoreParts } from '../types';
@@ -31,14 +31,6 @@ export interface LabelWrite {
 
   // the notice that the write joins, for a write the user learns of from a notice
   readonly noticeKey?: string;
-
-  readonly approval?: {
-    readonly envelope: Approval;
-    readonly record: RecordInput;
-
-    // runs in the same transaction, after the approval record and the write it approves
-    readonly writeSettlement?: (tx: Transaction<unknown>) => Promise<void>;
-  };
 }
 
 // Every memory.labelled record comes from here, so the in-memory entries never miss one. The
@@ -59,7 +51,6 @@ export async function writeLabelsInTransaction(
     definitions: parts.context.definitions(),
     ...(write.thread === undefined ? {} : { thread: write.thread }),
     contentSource: write.source,
-    ...(write.approval === undefined ? {} : { approval: write.approval.envelope }),
     payload: {
       itemID: write.itemID,
       revision: write.revision,
@@ -76,12 +67,7 @@ export async function writeLabelsInTransaction(
     },
   };
 
-  await writeRecordsInTransaction(tx, parts.context.log, [
-    ...(write.approval === undefined ? [] : [write.approval.record]),
-    labelled,
-  ]);
-
-  await write.approval?.writeSettlement?.(tx);
+  await writeRecordsInTransaction(tx, parts.context.log, [labelled]);
 
   parts.labels.set(write.itemID, write.labels);
 

@@ -477,6 +477,7 @@ export interface NixieTables {
     readonly model: string | null;
     readonly until: number | null;
     readonly previous_subject: string | null;
+    readonly sources: string | null;
   };
   readonly moment_links: {
     readonly link_key: string;

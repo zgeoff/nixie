@@ -37,6 +37,20 @@ test.each([
     },
   },
   {
+    name: 'nixie rang 5 times in the last hour, where the config allows 5',
+    facts: { recentRings: 5, ringsPerHour: 5 },
+    stop: {
+      kind: 'failed',
+      message:
+        'You rang 5 times in the last hour, the most you can in an hour. Send a message instead.',
+    },
+  },
+  {
+    name: 'nixie rang 3 times in the last hour, where the config allows 4',
+    facts: { recentRings: 3, ringsPerHour: 4 },
+    stop: null,
+  },
+  {
     name: 'nixie rang 2 times in the last hour',
     facts: { recentRings: 2 },
     stop: null,
@@ -72,6 +86,7 @@ test.each([
     isQuietHeld: false,
     deviceCount: 2,
     recentRings: 0,
+    ringsPerHour: 3,
     isVoiceOn: true,
     hasSpeechLayer: true,
     pricePerMinuteMicros: 50_000,

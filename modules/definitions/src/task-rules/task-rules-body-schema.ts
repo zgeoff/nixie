@@ -6,6 +6,8 @@ const ruleFormSchema = JSON_OBJECT_SCHEMA;
 const effectsSchema = z.enum(effectNames).array();
 const toolSchema = z.object({ name: z.string(), effects: effectsSchema });
 const connectionSchema = z.object({ tool: z.string(), account: z.string() });
+
+// Only `ask_rule` is written now. The other two stay because the log keeps cards that hold them.
 const askReasonSchema = z.enum(['ask_rule', 'narrow_allow', 'granting_tool']);
 
 const changeSchema = z.object({

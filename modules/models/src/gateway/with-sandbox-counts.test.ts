@@ -18,7 +18,7 @@ function setupTest() {
   };
 }
 
-test.each(['conversation', 'checker', 'worker'] as const)(
+test.each(['conversation', 'worker'] as const)(
   'it registers a %s sandbox as count only before it returns',
   async (kind) => {
     const ctx = setupTest();

@@ -3,6 +3,7 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/r
 import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { countRingLeftMs } from '../config/count-ring-left-ms';
+import { defaultRingsPerHour } from '../config/voice-config-schema';
 import { readDoNotDisturb } from '../do-not-disturb/read-do-not-disturb';
 import { callRangCodec } from '../record/call-rang-codec';
 import { callStartedCodec } from '../record/call-started-codec';
@@ -45,6 +46,7 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
       isQuietHeld: isQuietHours && context.voice?.ring_in_quiet_hours !== true,
       deviceCount,
       recentRings: await countRingsAfter(tx, nowMs - hourMs),
+      ringsPerHour: context.voice?.rings_per_hour ?? defaultRingsPerHour,
       isVoiceOn: context.voice !== null,
       hasSpeechLayer: context.speech !== null,
       pricePerMinuteMicros: voice.pricePerMinuteMicros,

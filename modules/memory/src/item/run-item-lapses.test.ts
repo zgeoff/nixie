@@ -8,7 +8,7 @@ import { startTestMemory } from '../test-utils/start-test-memory';
 test('it retires a lapsed item once, with the lapse origin, and leaves an item with no end time alone', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const lapsing = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -55,7 +55,7 @@ test('it retires a lapsed item once, with the lapse origin, and leaves an item w
 test('it leaves an item whose end time is still to come active', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -75,7 +75,7 @@ test('it leaves an item whose end time is still to come active', async () => {
 test('it takes a pinned item that lapses out of the pinned core', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -101,7 +101,7 @@ test('it takes a pinned item that lapses out of the pinned core', async () => {
 test('it skips an item that an edit changed after the sweep read it, and retires it on the next sweep', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -139,7 +139,7 @@ test('it skips an item that an edit changed after the sweep read it, and retires
 test('it retires the other lapsed items when one has no readable key, and reports that one', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const keyless = await memory.store.remember({
     text: 'Is in Lisbon this week',

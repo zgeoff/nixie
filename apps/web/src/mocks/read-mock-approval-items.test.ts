@@ -29,7 +29,7 @@ test('it lists the open rows in the digest order', async () => {
     ['always_ask', 'Always row.'],
     ['routine', 'Allotment row.'],
     ['routine', 'Boat row.'],
-    ['memory', 'Memory row.'],
+    ['routine', 'Memory row.'],
     ['deferred', 'Deferred row.'],
   ]);
 });

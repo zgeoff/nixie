@@ -1,7 +1,5 @@
 export type { PageFetchReply, PageFrame, PageFrameInput } from '../../page/build-page-frame';
 export { buildPageFrame } from '../../page/build-page-frame';
-export type { CheckReply, CheckRequest } from '../../fetch/check-request-schema';
-export { checkReplySchema, checkRequestSchema } from '../../fetch/check-request-schema';
 export { defaultFetchTextBytes } from '../../fetch/default-fetch-text-bytes';
 export { decodeFetchGuestFrame } from '../../fetch/decode-fetch-guest-frame';
 export { decodeFetchReply } from '../../fetch/decode-fetch-reply';

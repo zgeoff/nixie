@@ -27,7 +27,7 @@ test('it binds the Codex record, which speaks the OpenAI Responses API', () => {
   expect(harness).toMatchObject({
     id: 'codex',
     api: 'openai-responses',
-    guest: { package: 'codex', entries: { turn: 'main', check: null } },
+    guest: { package: 'codex', entries: { turn: 'main' } },
     imageKey: 'codex',
     sizeRows: { conversation: null, systemTask: 'codexTask' },
     toolUseMetaKey: 'callId',

@@ -95,7 +95,6 @@ async function setupTest() {
         sources: ['owner'],
         at: ctx.clock.now(),
         turnMessageSequence: null,
-        onBehalfOf: [],
         snapshot: 'sha256:test',
         ...(prepared.effects === undefined ? {} : { effects: prepared.effects }),
       };
@@ -458,7 +457,7 @@ test('it declares policy_widen for a call that sets self notes, so the call asks
   );
 
   expect(prepared).toStrictEqual([
-    { destinations: [], effects: ['policy_widen'] },
+    { destinations: [], effects: ['schedule', 'policy_widen'] },
     { destinations: [] },
     { destinations: [] },
   ]);
@@ -791,14 +790,14 @@ test('it denies at stage 2 a define that pins a tool to a connection that the li
   expect(text).toContain('cannot define a job');
 });
 
-test('it lets a define that pins a tool to the connection of its run reach the approval', async () => {
+test('it lets a define that pins a tool to the connection of its run pass stage 2', async () => {
   const ctx = await setupTest();
 
   await ctx.seed();
 
   const text = await ctx.callDefineFromPinnedRun(['k3x9m2p7qa']);
 
-  expect(text).toContain('Waiting for approval');
+  expect(text).not.toContain('cannot define a job');
 });
 
 test('it replaces the named connections of a call that lists no connector tool with an empty pin map', async () => {

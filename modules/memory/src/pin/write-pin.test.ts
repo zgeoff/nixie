@@ -203,8 +203,41 @@ test('it rejects a new pinned item that takes the pinned core past 2,000 tokens'
   expect(remember).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
+test('it counts the events a new pinned item cites against the pinned core budget', async () => {
+  const ctx = await setupTest();
+
+  const provenance = {
+    origin: 'owner',
+    source: 'owner',
+    taskID: null,
+    proposalID: null,
+    checks: null,
+  } as const;
+
+  await ctx.memory.store.remember({
+    text: 'Keeps a long packing list for trips. '.repeat(119),
+    isPinned: true,
+    provenance,
+  });
+
+  const text = 'Keeps a long packing list for trips. '.repeat(92);
+
+  const sources = Array.from({ length: 20 }, (_, index) => ({
+    eventID: 4000 + index,
+    kind: 'tool_result' as const,
+    tool: 'mail.read',
+    task: null,
+  }));
+
+  const cited = ctx.memory.store.remember({ text, isPinned: true, provenance, sources });
+
+  await cited.catch(() => {});
+
+  expect(cited).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
+});
+
 test('it counts the owner name each pinned line shows against the pinned core budget', async () => {
-  const memory = await startTestMemory({ gate: { ownerName: 'Bartholomew '.repeat(100).trim() } });
+  const memory = await startTestMemory({ ownerName: 'Bartholomew '.repeat(100).trim() });
 
   const remember = memory.store.remember({
     text: 'Keeps a long reading list for winter. '.repeat(190),
@@ -218,7 +251,7 @@ test('it counts the owner name each pinned line shows against the pinned core bu
 });
 
 test('it pins an item that fits the pinned core budget beside a short owner name', async () => {
-  const memory = await startTestMemory({ gate: { ownerName: 'Robin' } });
+  const memory = await startTestMemory({ ownerName: 'Robin' });
 
   const ref = await memory.store.remember({
     text: 'Keeps a long reading list for winter. '.repeat(190),

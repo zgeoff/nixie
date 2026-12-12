@@ -16,7 +16,7 @@ export interface SkillCatalogQuery {
 export interface SkillCatalogReader {
   readonly log: Log;
   readonly readInForce: () => DefinitionsInForce | null;
-  readonly skills: SkillsConfig;
+  readonly skills: Pick<SkillsConfig, 'catalogShare'>;
 }
 
 // The catalog of a run whose list is its own: the skills on the list that the thread pinned, and

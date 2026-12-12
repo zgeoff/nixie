@@ -1,1 +1,1 @@
-export const modelRoles = ['conversation', 'task', 'checker', 'call'] as const;
+export const modelRoles = ['conversation', 'task', 'call'] as const;

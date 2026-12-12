@@ -14,9 +14,6 @@ export interface AccountCallPreparation {
 
   // true for add_origin, which needs a tab on an origin the entry does not hold yet
   readonly isNewOrigin: boolean;
-
-  // true for rotate, which changes only the password of an account the assistant made
-  readonly isOwnRequired?: boolean;
 }
 
 // Reads the entry and the tab before the decision, and keeps what it read for the attempt. The
@@ -34,13 +31,6 @@ export async function prepareAccountCall(
 
   if (!isAccountTarget(target)) {
     return target;
-  }
-
-  if (preparation.isOwnRequired === true && !target.entry.isAssistantOwned) {
-    return refuseAccount(
-      'NOT_OWN_ACCOUNT',
-      `${preparation.account} is not an account you made, so you cannot rotate its password. Ask the user to change it in the vault`,
-    );
   }
 
   const holdsOrigin = target.entry.origins.includes(target.origin);

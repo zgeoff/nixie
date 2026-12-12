@@ -29,6 +29,7 @@ test('it builds a default models config', () => {
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
       unansweredRequests: 3,
+      modelCallsPerTurn: 100,
     },
   });
 });
@@ -37,14 +38,14 @@ test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockModelsConfig({
       profiles: { 'chat-direct': { model: 'claude-test-1' }, background: {} },
-      roles: { checker: 'background' },
+      roles: { task: 'background' },
     }),
   ).toMatchObject({
     profiles: {
       'chat-direct': { id: 'chat-direct', model: 'claude-test-1' },
       background: { id: 'background' },
     },
-    roles: { conversation: 'chat-direct', checker: 'background' },
+    roles: { conversation: 'chat-direct', task: 'background' },
   });
 });
 

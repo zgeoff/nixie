@@ -1,10 +1,8 @@
 import { mock, onTestFinished } from 'bun:test';
 import type { ErasureRegistry } from '@heynixie/log/erasure';
 import type { TasksContext } from '@heynixie/tasks/task';
-import { defaultGateLimits } from '../gate/default-gate-limits';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
 import { startMemoryStore } from '../memory/start-memory-store';
-import { defaultOwnerPronouns } from '../owner/default-owner-pronouns';
 import type { TurnMemorySettings } from '../turn/types';
 import type { ItemLinkCounts } from '../types';
 import { buildStubEncoder } from './build-stub-encoder';
@@ -34,21 +32,8 @@ export async function startTestMemoryStore(
             onError: mock<(error: unknown) => void>(),
           },
         }),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: context.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: context.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => store.stop());

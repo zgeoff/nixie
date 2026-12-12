@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readBudgetsInForce } from '@heynixie/budgets';
 import { buildRenamedCondition, nixieSchema } from '@heynixie/db/migration';
 import {
   createPathSource,
@@ -24,6 +25,7 @@ import { buildRuleCall, evaluateRetiredCondition } from '@heynixie/policy/test-u
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { paidToolBudgets } from '../budget/paid-tool-names';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';
 import { buildOldRuleRow, toCanonical } from '../test-utils/build-old-rule-row';
@@ -158,7 +160,6 @@ ask-digest-forwards:
           sources: ['owner'],
           at: context.apiContext.clock.now(),
           turnMessageSequence: null,
-          onBehalfOf: [],
           snapshot: inForce.snapshotHash,
           ...overrides,
         });
@@ -734,4 +735,37 @@ test.each([
   expect(evaluateCondition({ cel: renamed, note: 'n' }, call)).toStrictEqual(
     evaluateRetiredCondition(cel, call),
   );
+});
+
+test('it seeds the definitions of the compose recipe with its starter rules and the budgets that the built-in budgets hold, and asks nothing', async () => {
+  const ctx = await setupTest();
+
+  const parts: SeedParts = {
+    config: {},
+    context: ctx.context.apiContext,
+    source: createPathSource({
+      directory: join(import.meta.dir, '../../../../deploy/compose/definitions'),
+    }),
+    tasks: buildTestTaskSeed(),
+    buildPolicy: () => ({ rules: [], tools: [] }),
+    inForce: ctx.context.inForce,
+    state: buildStartState({ isReady: true, reason: null }),
+    log: () => {},
+  };
+
+  const seeded = await runDefinitionsSeed(parts);
+  const rules = await readRulesInForce(ctx.context.apiContext.log.writer.db);
+  const proposals = await readRuleProposals(ctx.context.apiContext.log.writer.db);
+
+  expect({
+    status: seeded.status,
+    budgets: await readBudgetsInForce(ctx.context.apiContext.log.writer.db),
+    hasShellRule: rules.some((entry) => entry.ruleID === 'allow-shell'),
+    proposals,
+  }).toStrictEqual({
+    status: 'seeded',
+    budgets: paidToolBudgets.toSorted((left, right) => (left.id < right.id ? -1 : 1)),
+    hasShellRule: true,
+    proposals: [],
+  });
 });

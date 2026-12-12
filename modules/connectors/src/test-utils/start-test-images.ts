@@ -1,5 +1,5 @@
 import type { BudgetsContext } from '@heynixie/budgets';
-import { budgetProjections, buildBuiltInBudgets } from '@heynixie/budgets';
+import { budgetProjections } from '@heynixie/budgets';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import type { DecisionPoint, RuleEntry } from '@heynixie/policy/rules';
 import { buildAllowingDecisionPoint, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
@@ -74,10 +74,15 @@ export async function startTestImages(options: TestImagesOptions) {
     clock,
     zone: 'UTC',
     definitions: () => ({ snapshotHash: 'sha256:test' }),
-    builtIn: () =>
-      buildBuiltInBudgets(['image.draw'], {
-        'image.draw': { dayMicros: 2_000_000, monthMicros: 20_000_000 },
-      }),
+    builtIn: () => [
+      { id: 'image.draw-day', counts: 'tool:image.draw', limitMicros: 2_000_000, period: 'day' },
+      {
+        id: 'image.draw-month',
+        counts: 'tool:image.draw',
+        limitMicros: 20_000_000,
+        period: 'month',
+      },
+    ],
   };
 
   const decide: DecisionPoint =

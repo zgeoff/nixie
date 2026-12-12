@@ -13,7 +13,7 @@ import { buildForgottenKind } from './build-forgotten-kind';
 async function setupTest(pageSize?: number) {
   const clock = createFakeClock({ startMs: Date.UTC(2025, 9, 14, 3, 5) });
 
-  const memory = await startTestMemory({ logClock: clock, gate: { clock } });
+  const memory = await startTestMemory({ logClock: clock, clock });
 
   const readLines = async (off?: ForgottenKind) => {
     const notices = {

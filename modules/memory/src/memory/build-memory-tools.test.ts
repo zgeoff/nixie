@@ -1,28 +1,23 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import type { JSONObject, LogTables } from '@heynixie/log/records';
+import type { LogTables } from '@heynixie/log/records';
 import { readRecordKeys, readRecords } from '@heynixie/log/records';
-import type { EffectDeclaration, Rule, RuleEntry } from '@heynixie/policy/rules';
+import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
 import {
   buildAllowingDecisionPoint,
   readStarterDecisionPoint,
   readStarterRules,
 } from '@heynixie/policy/test-utils';
-import { readProposal } from '@heynixie/proposals';
+import { readOpenProposals } from '@heynixie/proposals';
 import type { ToolRun } from '@heynixie/tools/definition';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ToolCallOptions } from '@heynixie/tools/run';
 import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { defaultGateLimits } from '../gate/default-gate-limits';
 import type { TestMemoryOptions } from '../test-utils';
-import {
-  buildMockCheckerAnswer,
-  createProposal,
-  readItemShortID,
-  startTestMemory,
-} from '../test-utils';
+import { readItemShortID, startTestMemory } from '../test-utils';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
 import { writeModelReplyRecord } from '../test-utils/write-model-reply-record';
@@ -62,7 +57,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
   return {
     memory,
     registry,
-    rememberAsTask: (input: Record<string, string>, run: Partial<ToolRun>) => {
+    rememberAsTask: (input: Record<string, string | readonly string[]>, run: Partial<ToolRun>) => {
       const tool = registry.findTool('memory.remember');
 
       invariant(tool);
@@ -75,7 +70,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
             gist: 'a gist',
             topic: 'a topic',
             text: 'Allergic to hazelnuts',
-            quote: "I'm allergic to hazelnuts",
+            eventIDs: [],
             ...input,
           },
           toolUseID: null,
@@ -107,20 +102,11 @@ async function setupTest(config: TestMemoryOptions = {}) {
         caller: {
           origin: 'conversation',
           thread: 'conversation',
+          stepSources: ['owner'],
           taskID: 'conversation',
           runID: 'conversation',
           model: 'test-model',
         },
-      });
-
-      const [proposal] = await memory.store.proposals.listPending();
-
-      invariant(proposal, 'the label-only edit left no proposal');
-
-      await memory.store.proposals.approve({
-        proposalID: proposal.proposalID,
-        actionHash: proposal.actionHash,
-        identityID: 'host',
       });
 
       return { itemID: item.itemID, shortID: await readItemShortID(memory.log, item.itemID) };
@@ -141,7 +127,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
       }),
     callTool: (
       tool: string,
-      input: Record<string, string | number>,
+      input: Record<string, string | number | readonly string[]>,
       decide: ToolCallOptions['decide'],
     ) =>
       runToolCall(
@@ -190,772 +176,6 @@ test('it declares read for the reads, memory_write for remember, edit, retire an
     ['moment.find', ['read']],
     ['moment.read', ['read']],
   ]);
-});
-
-test('it applies a backed fact with the caller and model of the run, never of the arguments', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const tool = ctx.registry.findTool('memory.remember');
-
-  invariant(tool);
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'task-9',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Allergic to hazelnuts',
-        quote: "I'm allergic to hazelnuts",
-      },
-      toolUseID: null,
-    },
-    buildMockToolContext({
-      thread: 'task-9',
-      model: { model: 'test-model', profile: 'standard' },
-    }),
-  );
-
-  invariant(outcome.status === 'ok' && typeof outcome.result['itemID'] === 'string');
-
-  const row = await ctx.memory.writer.db
-    .$extendTables<MemoryTables>()
-    .selectFrom('memory_versions')
-    .innerJoin('memory_items', 'memory_items.item_id', 'memory_versions.item_id')
-    .select(['origin', 'source', 'task_id', 'model'])
-    .where('memory_items.short_id', '=', outcome.result['itemID'])
-    .executeTakeFirstOrThrow();
-
-  expect(outcome).toStrictEqual({
-    status: 'ok',
-    result: { status: 'applied', itemID: expect.toBeString(), version: 1 },
-  });
-
-  expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
-
-  expect(row).toStrictEqual({
-    origin: 'task',
-    source: 'owner',
-    task_id: 'task-9',
-    model: 'test-model',
-  });
-});
-
-test('it applies a fact quoted from a message outside the window by its event ID', async () => {
-  const ctx = await setupTest({
-    gate: {
-      check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })),
-      limits: {
-        evidenceWindow: 1,
-        linkMaxAgeMs: 86_400_000,
-        proposalLapseMs: 1000,
-        proposalCap: 10,
-        closeMatchScore: 0.6,
-      },
-    },
-  });
-
-  const tool = ctx.registry.findTool('memory.remember');
-
-  invariant(tool);
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'My bike is the green one',
-    spans: [{ start: 0, end: 24, source: 'typed' }],
-  });
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'Thanks',
-    spans: [{ start: 0, end: 6, source: 'typed' }],
-  });
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Bike is the green one',
-        quote: 'My bike is the green one',
-        eventID: String(sequence),
-      },
-      toolUseID: null,
-    },
-    buildMockToolContext(),
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'ok',
-    result: { status: 'applied', itemID: expect.toBeString(), version: 1 },
-  });
-});
-
-test('it returns a proposal with the sentence for its reason, not an error, for a fact with no quote', async () => {
-  const ctx = await setupTest();
-
-  const tool = ctx.registry.findTool('memory.remember');
-
-  invariant(tool);
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.remember',
-      input: { gist: 'a gist', topic: 'a topic', text: 'Allergic to hazelnuts' },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    reason:
-      "no_quote: Saved as a proposal for the owner to review. The write gave no quote, or neither the owner's last 20 messages nor the message its eventID names contains it.",
-    merged: false,
-  });
-
-  expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
-});
-
-test("it writes no proposal when the calling step's own check refuses", async () => {
-  const ctx = await setupTest();
-
-  const tool = ctx.registry.findTool('memory.remember');
-
-  invariant(tool);
-
-  const outcome = await tool.definition
-    .run(
-      {
-        callID: 'call-1',
-        tool: 'memory.remember',
-        input: { gist: 'a gist', topic: 'a topic', text: 'Allergic to hazelnuts' },
-        toolUseID: null,
-      },
-      {
-        callSequence: 1,
-        run: {
-          runID: 'run-1',
-          thread: 'conversation',
-          tools: [],
-          model: { model: 'test-model', profile: 'standard' },
-          requireUncut: () =>
-            Promise.reject(new Error('a forget finished after the step claimed the task')),
-        },
-      },
-    )
-    .catch((error: unknown) => error);
-
-  const proposals = await readRecords(ctx.memory.log, {
-    afterSequence: 0,
-    kinds: ['memory.proposed'],
-  });
-
-  expect({ outcome, proposals }).toStrictEqual({ outcome: expect.any(Error), proposals: [] });
-});
-
-test('it returns a proposal with the photo sentence for a fact from an image of the owner', async () => {
-  const ctx = await setupTest();
-
-  const photo = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'I ride this green cargo bike',
-    spans: [{ start: 0, end: 28, source: 'typed' }],
-    images: ['image/jpeg'],
-  });
-
-  const tool = ctx.registry.findTool('memory.remember');
-
-  invariant(tool);
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Rides a green cargo bike',
-        quote: 'I ride this green cargo bike',
-        image: { eventID: `#${String(photo)}`, number: 1 },
-      },
-      toolUseID: null,
-    },
-    buildMockToolContext(),
-  );
-
-  const [proposal] = await ctx.memory.store.proposals.listPending();
-
-  invariant(proposal);
-
-  const row = await readProposal(ctx.memory.log.writer.db, proposal.proposalID);
-
-  invariant(row);
-
-  expect(outcome).toStrictEqual({
-    status: 'ok',
-    hidden: {
-      uuids: { [row.shortID]: proposal.proposalID },
-    },
-    result: {
-      status: 'proposed',
-      proposalID: row.shortID,
-      reason:
-        'from_photo: Saved as a proposal for the owner to review. It comes from a photo, and a memory from a photo waits for their review unless an allow rule covers it.',
-      merged: false,
-    },
-  });
-});
-
-test('it returns an image source that is no image of the owner to the model as an error', async () => {
-  const ctx = await setupTest();
-
-  const message = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'I ride a green cargo bike',
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const tool = ctx.registry.findTool('memory.remember');
-
-  invariant(tool);
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Rides a green cargo bike',
-        image: { eventID: String(message), number: 1 },
-      },
-      toolUseID: null,
-    },
-    buildMockToolContext(),
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message: `#${String(message)} holds no image 1 of the owner's in this thread, so nothing was saved.`,
-  });
-});
-
-test.each(['shared', 'self'] as const)(
-  'it proposes a memory with the %s subject the call names',
-  async (subject) => {
-    const ctx = await setupTest();
-
-    const tool = ctx.registry.findTool('memory.remember');
-
-    invariant(tool);
-
-    await tool.definition.run(
-      {
-        callID: 'call-1',
-        tool: 'memory.remember',
-        input: {
-          gist: 'a gist',
-          topic: 'a topic',
-          text: 'Calls the garden shed the cabin',
-          subject,
-        },
-        toolUseID: null,
-      },
-      {
-        callSequence: 1,
-        run: {
-          runID: 'run-1',
-          thread: 'conversation',
-          tools: [],
-          model: { model: 'test-model', profile: 'standard' },
-        },
-      },
-    );
-
-    const pending = await ctx.memory.store.proposals.listPending();
-
-    expect(pending.map((proposal) => [proposal.subject, proposal.text])).toStrictEqual([
-      [subject, 'Calls the garden shed the cabin'],
-    ]);
-  },
-);
-
-test('it gives the token sentence for a fact with a number its typed quote lacks', async () => {
-  const ctx = await setupTest({ gate: { ownerName: 'Avery' } });
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'My phone number changed',
-    spans: [{ start: 0, end: 23, source: 'typed' }],
-  });
-
-  const result = await runToolCall(
-    {
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Phone number is 0412 555 019',
-        quote: 'My phone number changed',
-      },
-      toolUseID: null,
-    },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    ctx.toolCallOptions,
-  );
-
-  expect(result.structuredContent).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    reason:
-      "token_missing: Saved as a proposal for Avery to review. The new text has a number, address, handle or link that isn't in the quote, or in what Avery typed in their last 20 messages.",
-    merged: false,
-  });
-});
-
-test('it applies a write under an allow rule though the owner never typed the number, because the rule is their consent', async () => {
-  const ctx = await setupTest({ gate: { ownerName: 'Avery' } });
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'My phone number changed',
-    spans: [{ start: 0, end: 23, source: 'typed' }],
-  });
-
-  const result = await runToolCall(
-    {
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Phone number is 0412 555 019',
-        quote: 'Phone number is 0412 555 019',
-      },
-      toolUseID: null,
-    },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    {
-      ...ctx.toolCallOptions,
-      decide: buildAllowingDecisionPoint({
-        allowing: [{ id: 'rule-a', revision: 2, checks: [] }],
-      }),
-    },
-  );
-
-  expect(result.structuredContent).toStrictEqual({
-    status: 'applied',
-    itemID: expect.toBeString(),
-    version: 1,
-  });
-});
-
-test("it names the gate's configured window in the sentence for a quote older than that window", async () => {
-  const ctx = await setupTest({
-    gate: {
-      check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })),
-      limits: { ...defaultGateLimits, evidenceWindow: 2 },
-      ownerName: 'Avery',
-    },
-  });
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'I keep bees on the roof',
-    spans: [{ start: 0, end: 23, source: 'typed' }],
-  });
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'The kettle is broken',
-    spans: [{ start: 0, end: 20, source: 'typed' }],
-  });
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'Back by six',
-    spans: [{ start: 0, end: 11, source: 'typed' }],
-  });
-
-  const result = await runToolCall(
-    {
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Keeps bees on the roof',
-        quote: 'I keep bees on the roof',
-      },
-      toolUseID: null,
-    },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    ctx.toolCallOptions,
-  );
-
-  expect(result.structuredContent).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    reason:
-      "no_quote: Saved as a proposal for Avery to review. The write gave no quote, or neither Avery's last 2 messages nor the message its eventID names contains it.",
-    merged: false,
-  });
-});
-
-test('it applies a backed edit of the item its short ID names as a new version and keeps the old version in history', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const item = await ctx.memory.store.remember({
-    text: 'Lives on Elm Street',
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
-
-  invariant(shortID);
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: 'I live on Oak Avenue now',
-    spans: [{ start: 0, end: 24, source: 'typed' }],
-  });
-
-  const result = await runToolCall(
-    {
-      tool: 'memory.edit',
-      input: {
-        itemID: shortID,
-        version: 1,
-        text: 'Lives on Oak Avenue',
-        quote: 'I live on Oak Avenue now',
-      },
-      toolUseID: null,
-    },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.edit'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    ctx.toolCallOptions,
-  );
-
-  const history = await ctx.memory.store.readHistory(item.itemID);
-
-  expect(result.structuredContent).toStrictEqual({
-    status: 'applied',
-    itemID: shortID,
-    version: 2,
-  });
-
-  expect(history?.versions).toMatchObject([
-    { version: 1, change: 'created', text: 'Lives on Elm Street' },
-    { version: 2, change: 'edited', origin: 'conversation', text: 'Lives on Oak Avenue' },
-  ]);
-});
-
-test('it turns an edit with no backing words into a proposal with the sentence for its reason', async () => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Drinks oat milk',
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  const result = await runToolCall(
-    {
-      tool: 'memory.edit',
-      input: { itemID: item.itemID, version: 1, text: 'Drinks almond milk' },
-      toolUseID: null,
-    },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.edit'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    ctx.toolCallOptions,
-  );
-
-  const pending = await ctx.memory.store.proposals.listPending();
-  const history = await ctx.memory.store.readHistory(item.itemID);
-
-  expect(result.structuredContent).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    reason:
-      "no_quote: Saved as a proposal for the owner to review. The write gave no quote, or neither the owner's last 20 messages nor the message its eventID names contains it.",
-    merged: false,
-  });
-
-  expect(pending).toMatchObject([
-    {
-      operation: 'remember',
-      itemID: item.itemID,
-      targetVersion: 1,
-      text: 'Drinks almond milk',
-      reason: 'no_quote',
-    },
-  ]);
-
-  expect(history?.versions).toMatchObject([{ version: 1, text: 'Drinks oat milk' }]);
-});
-
-test('it records an edit call with neither its text nor its quote, which the gate has not checked', async () => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Owns a tabby cat called Miso',
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  await runToolCall(
-    {
-      tool: 'memory.edit',
-      input: {
-        itemID: item.itemID,
-        version: 1,
-        text: 'Owns two tabby cats called Miso and Udon',
-        quote: 'Owns two tabby cats called Miso and Udon',
-      },
-      toolUseID: null,
-    },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.edit'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    ctx.toolCallOptions,
-  );
-
-  const entries = await readRecords(ctx.memory.log, { afterSequence: 0, limit: 1000 });
-
-  expect(entries.find((entry) => entry.record.kind === 'tool_called')?.record).toMatchObject({
-    erasable: {
-      status: 'readable',
-      fields: { input: { itemID: item.itemID, version: 1 } },
-    },
-  });
-
-  expect(JSON.stringify(entries)).not.toInclude('Udon');
-});
-
-test('it returns a stale edit to the model as an error that names the item by its short ID', async () => {
-  const ctx = await setupTest();
-
-  const tool = ctx.registry.findTool('memory.edit');
-
-  const item = await ctx.memory.store.remember({
-    text: 'Lives on Elm Street',
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
-
-  invariant(tool);
-
-  await ctx.memory.store.retire({
-    target: item,
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.edit',
-      input: { itemID: item.itemID, version: 1, text: 'Lives on Oak Avenue' },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message: `memory item ${shortID} is at version 2, not the version 1 the caller read`,
-  });
-});
-
-test('it returns an edit of an ID that names no item to the model as an error with that ID', async () => {
-  const ctx = await setupTest();
-
-  const tool = ctx.registry.findTool('memory.edit');
-
-  invariant(tool);
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.edit',
-      input: { itemID: 'z9z9z9z9z9', version: 1, text: 'Lives on Oak Avenue' },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message: 'no memory item z9z9z9z9z9 to change',
-  });
-});
-
-test('it retires the item its short ID names when the model read it and you asked to retire it', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const tool = ctx.registry.findTool('memory.retire');
-
-  const item = await ctx.memory.store.remember({
-    text: 'Lives on Elm Street',
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  const [shortID] = await Promise.all([
-    readItemShortID(ctx.memory.log, item.itemID),
-    writeOwnerMessageRecord(ctx.memory.log, {
-      thread: 'conversation',
-      text: 'I moved out of Elm Street',
-      spans: [{ start: 0, end: 25, source: 'typed' }],
-    }),
-  ]);
-
-  invariant(tool);
-
-  await ctx.memory.store.recall({ itemIDs: [item.itemID], thread: 'conversation' });
-
-  const outcome = await tool.definition.run(
-    {
-      callID: 'call-1',
-      tool: 'memory.retire',
-      input: { itemID: shortID, version: 1, intentQuote: 'I moved out of Elm Street' },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  const history = await ctx.memory.store.readHistory(item.itemID);
-
-  expect(outcome).toStrictEqual({
-    status: 'ok',
-    result: { status: 'applied', itemID: shortID, version: 2 },
-  });
-
-  expect(history?.versions.at(-1)).toMatchObject({ change: 'retired', origin: 'conversation' });
-});
-
-test('it returns a full proposal cap to the model as an error', async () => {
-  const memory = await startTestMemory({
-    gate: {
-      limits: {
-        evidenceWindow: 20,
-        linkMaxAgeMs: 86_400_000,
-        proposalLapseMs: 1000,
-        proposalCap: 1,
-        closeMatchScore: 0.6,
-      },
-    },
-  });
-
-  const tool = buildToolRegistry(
-    buildMemoryTools(memory.store, {
-      clock: { now: () => Date.now() },
-      ownerName: 'the owner',
-      defaultZone: 'UTC',
-    }),
-    testToolTextValues,
-  ).findTool('memory.remember');
-
-  const call = {
-    callID: 'call-1',
-    tool: 'memory.remember',
-    input: { gist: 'a gist', topic: 'a topic', text: 'Likes jazz' },
-    toolUseID: null,
-  };
-
-  const context = {
-    callSequence: 1,
-    run: {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: [],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-  };
-
-  invariant(tool);
-
-  await tool.definition.run(call, context);
-
-  const outcome = await tool.definition.run(
-    { ...call, callID: 'call-2', input: { text: 'Likes opera', gist: 'opera', topic: 'music' } },
-    context,
-  );
-
-  expect(outcome).toMatchObject({ status: 'error', message: expect.toInclude('memory proposals') });
 });
 
 test('it recalls items with a result that its output schema accepts', async () => {
@@ -1190,52 +410,6 @@ test('it recalls a version with no quote or model without them', async () => {
   });
 });
 
-test('it recalls an approved proposal as approved by the owner, with its stored source still outside content', async () => {
-  const ctx = await setupTest();
-
-  setSystemTime(new Date(Date.UTC(2026, 9, 13, 9, 30)));
-  onTestFinished(() => setSystemTime());
-
-  const pending = await createProposal(ctx.memory.store, { text: 'Keeps a fern on the desk' });
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: pending.proposalID,
-    actionHash: pending.actionHash,
-    identityID: 'identity-1',
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, pending.itemID);
-
-  const result = await runToolCall(
-    { tool: 'memory.recall', input: {}, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.recall'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    ctx.toolCallOptions,
-  );
-
-  const row = await ctx.memory.writer.db
-    .$extendTables<MemoryTables>()
-    .selectFrom('memory_versions')
-    .select('source')
-    .where('item_id', '=', pending.itemID)
-    .executeTakeFirst();
-
-  expect(result.structuredContent).toMatchObject({
-    items: [
-      {
-        text: 'Keeps a fern on the desk',
-        about: `${shortID} v1 · 13 Oct · you noted it · unconfirmed · the owner approved`,
-      },
-    ],
-  });
-
-  expect(row?.source).toBe('untrusted');
-});
-
 test('it recalls each past version with the version that replaced it', async () => {
   const ctx = await setupTest();
 
@@ -1392,11 +566,9 @@ test('it gives the model a recalled item and leaves no readable copy once the it
 });
 
 test('it applies a remembered fact and leaves no readable copy of its text once it is forgotten', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
+  const ctx = await setupTest();
 
-  await writeOwnerMessageRecord(ctx.memory.log, {
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
     thread: 'conversation',
     text: "I'm allergic to hazelnuts",
     spans: [{ start: 0, end: 25, source: 'typed' }],
@@ -1409,7 +581,7 @@ test('it applies a remembered fact and leaves no readable copy of its text once 
         gist: 'a gist',
         topic: 'a topic',
         text: 'Allergic to hazelnuts',
-        quote: "I'm allergic to hazelnuts",
+        eventIDs: [String(message)],
       },
       toolUseID: null,
     },
@@ -1447,9 +619,7 @@ test('it applies a remembered fact and leaves no readable copy of its text once 
 });
 
 test('it leaves no readable label of a forgotten item in a record, a column or the label entries', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
+  const ctx = await setupTest();
 
   const run = {
     runID: 'run-1',
@@ -1469,7 +639,7 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
     'tuning reminder',
   ];
 
-  await writeOwnerMessageRecord(ctx.memory.log, {
+  const piano = await writeOwnerMessageRecord(ctx.memory.log, {
     thread: 'conversation',
     text: 'The piano is tuned each March',
     spans: [{ start: 0, end: 29, source: 'typed' }],
@@ -1483,7 +653,7 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
         topic: 'instrument-care',
         triggers: ['piano tuner'],
         text: 'The piano is tuned each March',
-        quote: 'The piano is tuned each March',
+        eventIDs: [String(piano)],
       },
       toolUseID: null,
     },
@@ -1514,16 +684,6 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
     ctx.toolCallOptions,
   );
 
-  const [approvable] = await ctx.memory.store.proposals.listPending();
-
-  invariant(approvable, 'the label-only edit left no proposal');
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: approvable.proposalID,
-    actionHash: approvable.actionHash,
-    identityID: 'host',
-  });
-
   await runToolCall(
     {
       tool: 'memory.edit',
@@ -1551,11 +711,6 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
         .selectFrom('memory_labels')
         .selectAll()
         .execute(),
-      proposals: await db
-        .$extendTables<MemoryTables>()
-        .selectFrom('memory_proposals')
-        .selectAll()
-        .execute(),
     });
   };
 
@@ -1569,10 +724,8 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
     ctx.toolCallOptions,
   );
 
-  const waiting = await ctx.memory.store.proposals.listPending();
-
   await ctx.memory.store.forget({
-    target: { itemID: item.item_id, version: 2 },
+    target: { itemID: item.item_id, version: 3 },
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
@@ -1587,7 +740,7 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
     .select('sealed')
     .execute();
 
-  await writeOwnerMessageRecord(ctx.memory.log, {
+  const violin = await writeOwnerMessageRecord(ctx.memory.log, {
     thread: 'conversation',
     text: 'The violin is restrung each June',
     spans: [{ start: 0, end: 32, source: 'typed' }],
@@ -1600,7 +753,7 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
         gist: 'Another gist',
         topic: 'INSTRUMENT-CARE',
         text: 'The violin is restrung each June',
-        quote: 'The violin is restrung each June',
+        eventIDs: [String(violin)],
       },
       toolUseID: null,
     },
@@ -1614,13 +767,10 @@ test('it leaves no readable label of a forgotten item in a record, a column or t
     ctx.toolCallOptions,
   );
 
-  expect(labelTexts).toSatisfyAll((text: string) =>
-    JSON.stringify([shown, waiting]).includes(text),
-  );
-
+  expect(labelTexts).toSatisfyAll((text: string) => JSON.stringify(shown).includes(text));
   expect(labelTexts).toSatisfyAll((text: string) => !after.includes(text));
   expect(keys.size).toBe(0);
-  expect(sealedLabels).toHaveLength(2);
+  expect(sealedLabels).toHaveLength(3);
   expect(recalled.structuredContent).toMatchObject({ items: [{ topic: 'INSTRUMENT-CARE' }] });
 });
 
@@ -1659,34 +809,6 @@ test('it recalls an item at its revision after a label edit, in its memory line 
   });
 });
 
-test('it lists a text edit proposed after a label edit at the revision it read, and stores the text version', async () => {
-  const ctx = await setupTest();
-  const item = await ctx.createRelabelledItem('The piano is tuned each March');
-
-  await ctx.memory.store.writes.remember({
-    text: 'The piano is tuned each April',
-    target: { itemID: item.itemID, version: 2 },
-    caller: {
-      origin: 'conversation',
-      thread: 'conversation',
-      taskID: 'conversation',
-      runID: 'conversation',
-      model: 'test-model',
-    },
-  });
-
-  const [listed] = await ctx.memory.store.proposals.listPending();
-
-  const row = await ctx.memory.writer.db
-    .$extendTables<MemoryTables>()
-    .selectFrom('memory_proposals')
-    .select('target_version')
-    .executeTakeFirstOrThrow();
-
-  expect(listed?.targetVersion).toBe(2);
-  expect(row.target_version).toBe(1);
-});
-
 test('it names the revision in the stale error for an edit that read the version before a label edit', async () => {
   const ctx = await setupTest();
   const item = await ctx.createRelabelledItem('The piano is tuned each March');
@@ -1712,9 +834,7 @@ test('it names the revision in the stale error for an edit that read the version
 });
 
 test('it retires an item at its revision when the model read its text before a label edit', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
+  const ctx = await setupTest();
 
   const item = await ctx.memory.store.remember({
     text: 'Lives on Elm Street',
@@ -1738,26 +858,17 @@ test('it retires an item at its revision when the model read its text before a l
     caller: {
       origin: 'conversation',
       thread: 'conversation',
+      stepSources: ['owner'],
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
     },
   });
 
-  const [proposal] = await ctx.memory.store.proposals.listPending();
-
-  invariant(proposal);
-
-  await ctx.memory.store.proposals.approve({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    identityID: 'host',
-  });
-
   const result = await runToolCall(
     {
       tool: 'memory.retire',
-      input: { itemID: shortID, version: 2, intentQuote: 'I moved out of Elm Street' },
+      input: { itemID: shortID, version: 2 },
       toolUseID: null,
     },
     {
@@ -1810,543 +921,6 @@ test('it pins, unpins and forgets an item by the revision a recall shows, and re
   expect(started.map((entry) => entry.record.payload)).toMatchObject([
     { targetID: item.itemID, version: 1 },
   ]);
-});
-
-test('it records a remember call with neither its text nor its quote, which the gate has not checked', async () => {
-  const ctx = await setupTest();
-
-  await runToolCall(
-    {
-      tool: 'memory.remember',
-      input: {
-        gist: 'a gist',
-        topic: 'a topic',
-        text: 'Sister Ada lives in Leeds',
-        quote: 'Sister Ada lives in Leeds',
-        subject: 'owner',
-      },
-      toolUseID: null,
-    },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      tools: ['memory.remember'],
-      model: { model: 'test-model', profile: 'standard' },
-    },
-    ctx.toolCallOptions,
-  );
-
-  const entries = await readRecords(ctx.memory.log, { afterSequence: 0, limit: 1000 });
-
-  expect(entries.find((entry) => entry.record.kind === 'tool_called')?.record).toMatchObject({
-    erasable: { status: 'readable', fields: { input: { subject: 'owner' } } },
-  });
-});
-
-test.each([
-  [
-    'a remember with an itemID and a version',
-    'memory.remember',
-    { text: 'x', itemID: 'item-a', version: 1 },
-  ],
-  ['a remember with no text', 'memory.remember', { quote: 'x' }],
-  ['an edit with no version', 'memory.edit', { itemID: 'item-a', text: 'x' }],
-  ['an edit with no itemID', 'memory.edit', { version: 1, text: 'x' }],
-  ['a remember with no gist', 'memory.remember', { text: 'x', topic: 'a topic' }],
-  ['a remember with no topic', 'memory.remember', { text: 'x', gist: 'a gist' }],
-  [
-    'a remember with a gist that spans 2 lines',
-    'memory.remember',
-    { text: 'x', gist: 'first\nsecond', topic: 'a topic' },
-  ],
-  [
-    'a remember with 6 trigger phrases',
-    'memory.remember',
-    { text: 'x', gist: 'a gist', topic: 'a topic', triggers: ['a', 'b', 'c', 'd', 'e', 'f'] },
-  ],
-  ['an edit with a pin', 'memory.edit', { itemID: 'item-a', version: 1, text: 'x', pin: true }],
-  ['a remember with a pin', 'memory.remember', { text: 'x', pin: true }],
-  ['a retire with no version', 'memory.retire', { itemID: 'item-a' }],
-  ['a pin with no version', 'memory.pin', { itemID: 'item-a' }],
-  ['a pin with text', 'memory.pin', { itemID: 'item-a', version: 1, text: 'x' }],
-  ['an unpin with no itemID', 'memory.unpin', {}],
-  ['an unpin with a version', 'memory.unpin', { itemID: 'item-a', version: 1 }],
-  ['a remember with an empty quote', 'memory.remember', { text: 'x', quote: '' }],
-  [
-    'a remember with an event ID that is not a number',
-    'memory.remember',
-    { text: 'x', eventID: 'e1' },
-  ],
-  [
-    'an edit with an event ID of 0',
-    'memory.edit',
-    { itemID: 'item-a', version: 1, text: 'x', eventID: '0' },
-  ],
-  ['a recall with an unknown argument', 'memory.recall', { everything: true }],
-  ['a recall with a cursor no page returned', 'memory.recall', { after: 'abc' }],
-])('it refuses %s', async (_label, name, input) => {
-  const ctx = await setupTest();
-
-  const check = ctx.registry.findTool(name)?.parseInput(input);
-
-  expect(check).toMatchObject({ isValid: false });
-});
-
-test.each([
-  ['memory.remember', { text: 'Keeps a brass compass', gist: 'brass compass', topic: 'gear' }],
-  ['memory.edit', { version: 1, text: 'Keeps a silver compass' }],
-  ['memory.retire', { version: 1 }],
-  ['memory.pin', { version: 1 }],
-])(
-  'it shows the short ID of the proposal that %s makes, as its shared row holds it, and hides its UUID',
-  async (name, input) => {
-    const ctx = await setupTest();
-
-    const item = await ctx.memory.store.remember({
-      text: 'Keeps a copper compass',
-      provenance: {
-        origin: 'owner',
-        source: 'owner',
-        taskID: null,
-        proposalID: null,
-        checks: null,
-      },
-    });
-
-    const call = (tool: string, toolInput: JSONObject) =>
-      runToolCall(
-        { tool, input: toolInput, toolUseID: null },
-        {
-          runID: 'run-1',
-          thread: 'conversation',
-          tools: [tool],
-          model: { model: 'test-model', profile: 'standard' },
-        },
-        ctx.toolCallOptions,
-      );
-
-    const writeInput = name === 'memory.remember' ? input : { itemID: item.itemID, ...input };
-
-    const written = await call(name, writeInput);
-    const pending = await ctx.memory.store.proposals.listPending();
-
-    const [proposal] = pending;
-
-    invariant(proposal);
-
-    const shared = await readProposal(ctx.memory.log.writer.db, proposal.proposalID);
-
-    invariant(shared);
-
-    const shortID = shared.shortID;
-
-    const entries = await readRecords(ctx.memory.log, { afterSequence: 0, limit: 1000 });
-
-    expect(written.structuredContent).toMatchObject({ status: 'proposed', proposalID: shortID });
-
-    expect(entries.find((entry) => entry.record.kind === 'tool_result')?.record).toMatchObject({
-      erasable: {
-        status: 'readable',
-        fields: { hidden: { uuids: { [shortID]: proposal.proposalID } } },
-      },
-    });
-  },
-);
-
-test("it saves a task's memory from the user's message on the conversation's thread with no proposal", async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const outcome = await ctx.rememberAsTask(
-    { eventID: `#${String(sequence)}` },
-    { thread: 'task-4' },
-  );
-
-  invariant(outcome.status === 'ok' && typeof outcome.result['itemID'] === 'string');
-
-  const row = await ctx.memory.writer.db
-    .$extendTables<MemoryTables>()
-    .selectFrom('memory_versions')
-    .innerJoin('memory_items', 'memory_items.item_id', 'memory_versions.item_id')
-    .select(['memory_versions.item_id as item_id', 'origin', 'task_id'])
-    .where('memory_items.short_id', '=', outcome.result['itemID'])
-    .executeTakeFirstOrThrow();
-
-  const [added, ...others] = await readRecords(ctx.memory.log, {
-    afterSequence: sequence,
-    kinds: ['memory.version_added'],
-  });
-
-  const notices = await ctx.memory.store.readNotices('task-4');
-  const kinds = await ctx.readRecordKinds(sequence);
-
-  expect(outcome.result).toStrictEqual({
-    status: 'applied',
-    itemID: expect.toBeString(),
-    version: 1,
-  });
-
-  const pending = await ctx.memory.store.proposals.listPending();
-
-  expect(row).toStrictEqual({ item_id: expect.any(String), origin: 'task', task_id: 'task-4' });
-  expect(added?.record.payload).toMatchObject({ itemID: row.item_id, version: 1 });
-  expect(pending).toStrictEqual([]);
-  expect(kinds).toContain('memory.version_added');
-  expect(kinds).not.toContain('memory.proposed');
-
-  invariant(added);
-
-  expect(others).toStrictEqual([]);
-
-  expect(notices).toStrictEqual([
-    {
-      noticeKey: expect.toStartWith('run/'),
-      thread: 'task-4',
-      remembered: 1,
-      retired: 0,
-      proposed: 0,
-      entries: [
-        {
-          itemID: row.item_id,
-          change: 'created',
-          version: 1,
-          proposalID: null,
-          sequence: added.record.sequence,
-        },
-      ],
-    },
-  ]);
-});
-
-test("it saves nothing of a task's save that fails inside its write transaction", async () => {
-  const gate = { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) };
-
-  const message = {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' as const }],
-  };
-
-  // The last definitions read of a save runs inside the write transaction, after the version
-  // record landed. A first save counts the reads.
-  const counted = { reads: 0 };
-
-  const dry = await setupTest({
-    gate,
-    definitions: () => {
-      counted.reads += 1;
-
-      return { snapshotHash: 'sha256:test' };
-    },
-  });
-
-  const dryEvent = await writeOwnerMessageRecord(dry.memory.log, message);
-
-  await dry.rememberAsTask({ eventID: `#${String(dryEvent)}` }, { thread: 'task-4' });
-
-  const attempt = { reads: 0 };
-
-  const ctx = await setupTest({
-    gate,
-    definitions: () => {
-      attempt.reads += 1;
-
-      if (attempt.reads === counted.reads) {
-        throw new Error('the definitions read failed');
-      }
-
-      return { snapshotHash: 'sha256:test' };
-    },
-  });
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, message);
-
-  const save = ctx.rememberAsTask({ eventID: `#${String(sequence)}` }, { thread: 'task-4' });
-
-  const [settled] = await Promise.allSettled([save]);
-
-  const versions = await ctx.memory.writer.db
-    .$extendTables<MemoryTables>()
-    .selectFrom('memory_versions')
-    .select('item_id')
-    .execute();
-
-  const kinds = await ctx.readRecordKinds(sequence);
-  const notices = await ctx.memory.store.readNotices('task-4');
-
-  expect(settled?.status).toBe('rejected');
-  expect(attempt.reads).toBe(counted.reads);
-  expect(versions).toStrictEqual([]);
-  expect(kinds).not.toContain('memory.version_added');
-  expect(notices).toStrictEqual([]);
-});
-
-test('it proposes a task save the checker does not assert, with one proposal record', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'unsure' })) },
-  });
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const outcome = await ctx.rememberAsTask(
-    { eventID: `#${String(sequence)}` },
-    { thread: 'task-4' },
-  );
-
-  const kinds = await ctx.readRecordKinds(sequence);
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('checker_unsure:'),
-  });
-
-  expect(kinds.filter((kind) => kind === 'memory.proposed')).toHaveLength(1);
-  expect(kinds).not.toContain('memory.version_added');
-});
-
-test("it proposes a task save that cites a reply on the conversation's thread as not typed", async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const sequence = await writeModelReplyRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-  });
-
-  const outcome = await ctx.rememberAsTask(
-    { eventID: `#${String(sequence)}` },
-    { thread: 'task-4' },
-  );
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('quote_not_typed:'),
-  });
-});
-
-test("it searches only the task's own thread for a task quote with no event ID", async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const outcome = await ctx.rememberAsTask({}, { thread: 'task-4' });
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('no_quote:'),
-  });
-});
-
-test('it proposes a task save whose cited message backed an item the user forgot', async () => {
-  const ctx = await setupTest({
-    gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
-  });
-
-  const sequence = await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text: "I'm allergic to hazelnuts",
-    spans: [{ start: 0, end: 25, source: 'typed' }],
-  });
-
-  const forgotten = await ctx.memory.store.remember({
-    text: 'Allergic to nuts',
-    evidenceQuote: "I'm allergic to hazelnuts",
-    evidence: { recordSequence: sequence, start: 0, end: 25 },
-    provenance: buildMockProvenance(),
-  });
-
-  await ctx.memory.store.forget({ target: forgotten, provenance: buildMockProvenance() });
-
-  const outcome = await ctx.rememberAsTask(
-    { eventID: `#${String(sequence)}` },
-    { thread: 'task-4' },
-  );
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    merged: false,
-    reason: expect.toStartWith('forgotten_evidence:'),
-  });
-});
-
-test.each<{ by: string; rule: Omit<Rule, 'id'> }>([
-  { by: 'tool name', rule: { outcome: 'allow', tools: ['memory.edit', 'memory.pin'] } },
-  { by: 'the memory_write effect', rule: { outcome: 'allow', effects: ['memory_write'] } },
-])('it applies a label-only edit at once under an allow rule by $by', async (testCase) => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Keeps a kettlebell by the door',
-    labels: { gist: 'kettlebell', topic: 'home', triggers: [] },
-    provenance: buildMockProvenance(),
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
-
-  const decide = ctx.buildStarterDecisionPoint({
-    extraRules: [
-      { id: 'allow-memory', revision: 2, rule: { id: 'allow-memory', ...testCase.rule } },
-    ],
-  });
-
-  const result = await ctx.callTool(
-    'memory.edit',
-    { itemID: shortID, version: 1, gist: 'kettlebell by the door' },
-    decide,
-  );
-
-  const labels = await ctx.memory.store.writes.readItemLabels(item.itemID);
-  const pending = await ctx.memory.store.proposals.listPending();
-
-  expect(result.structuredContent).toStrictEqual({
-    status: 'applied',
-    itemID: shortID,
-    version: 2,
-  });
-
-  expect(labels.gist).toBe('kettlebell by the door');
-  expect(pending).toStrictEqual([]);
-});
-
-test.each<{ by: string; rule: Omit<Rule, 'id'> }>([
-  { by: 'tool name', rule: { outcome: 'allow', tools: ['memory.edit', 'memory.pin'] } },
-  { by: 'the memory_write effect', rule: { outcome: 'allow', effects: ['memory_write'] } },
-])('it applies a pin at once under an allow rule by $by', async (testCase) => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Keeps a kettlebell by the door',
-    provenance: buildMockProvenance(),
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
-
-  const decide = ctx.buildStarterDecisionPoint({
-    extraRules: [
-      { id: 'allow-memory', revision: 2, rule: { id: 'allow-memory', ...testCase.rule } },
-    ],
-  });
-
-  const result = await ctx.callTool('memory.pin', { itemID: shortID, version: 1 }, decide);
-  const core = await ctx.memory.store.readPinnedCore();
-  const pending = await ctx.memory.store.proposals.listPending();
-
-  expect(result.structuredContent).toStrictEqual({
-    status: 'applied',
-    itemID: shortID,
-    version: 1,
-  });
-
-  expect(core).toMatchObject([{ itemID: item.itemID }]);
-  expect(pending).toStrictEqual([]);
-});
-
-test('it leaves a label-only edit a proposal under the starter rules', async () => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Keeps a kettlebell by the door',
-    labels: { gist: 'kettlebell', topic: 'home', triggers: [] },
-    provenance: buildMockProvenance(),
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
-
-  const result = await ctx.callTool(
-    'memory.edit',
-    { itemID: shortID, version: 1, gist: 'kettlebell by the door' },
-    ctx.buildStarterDecisionPoint(),
-  );
-
-  expect(result.structuredContent).toMatchObject({
-    status: 'proposed',
-    reason: expect.stringMatching(/^labels: /u),
-  });
-});
-
-test('it leaves a pin a proposal under the starter rules', async () => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Keeps a kettlebell by the door',
-    provenance: buildMockProvenance(),
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
-
-  const result = await ctx.callTool(
-    'memory.pin',
-    { itemID: shortID, version: 1 },
-    ctx.buildStarterDecisionPoint(),
-  );
-
-  expect(result.structuredContent).toMatchObject({
-    status: 'proposed',
-    reason: expect.stringMatching(/^pinned: /u),
-  });
-});
-
-test('it leaves a pin a proposal when the snapshot still declares the pin as a note', async () => {
-  const ctx = await setupTest();
-
-  const item = await ctx.memory.store.remember({
-    text: 'Keeps a kettlebell by the door',
-    provenance: buildMockProvenance(),
-  });
-
-  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
-
-  const noteDeclaration: EffectDeclaration = {
-    effects: ['note'],
-    destinations: [],
-    amount: null,
-    content: [],
-    results: {},
-  };
-
-  const result = await ctx.callTool(
-    'memory.pin',
-    { itemID: shortID, version: 1 },
-    ctx.buildSnapshotDecisionPoint(new Map([['memory.pin', noteDeclaration]])),
-  );
-
-  expect(result.structuredContent).toMatchObject({
-    status: 'proposed',
-    reason: expect.stringMatching(/^pinned: /u),
-  });
 });
 
 test('it denies a pin before the tool runs under a deny rule on the tool', async () => {
@@ -2404,123 +978,20 @@ test('it still applies an unpin at once under the starter rules', async () => {
   expect(core).toStrictEqual([]);
 });
 
-test('it proposes a self-note of 5,000 characters with no rule, and saves it whole when the owner approves', async () => {
-  const ctx = await setupTest();
-
-  const text = 'I like the quiet before the kettle boils. '.repeat(120).slice(0, 5000);
-
-  await ctx.callTool(
-    'memory.remember',
-    { gist: 'a gist', topic: 'a topic', text, subject: 'self' },
-    buildAllowingDecisionPoint(),
-  );
-
-  const [proposal] = await ctx.memory.store.proposals.listPending();
-
-  invariant(proposal, 'the self-note left no proposal');
-
-  const approval = await ctx.memory.store.proposals.approve({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    identityID: 'host',
-  });
-
-  const itemID = z.object({ itemID: z.string() }).parse(approval).itemID;
-
-  const recalled = await ctx.memory.store.recall({ itemIDs: [itemID] });
-
-  expect(proposal.text).toBe(text);
-  expect(recalled.items.map((item) => item.text)).toStrictEqual([text]);
-});
-
-test('it saves a self-note proposal whole when the owner approves it edited to 5,000 characters', async () => {
-  const ctx = await setupTest();
-
-  await ctx.callTool(
-    'memory.remember',
-    {
-      gist: 'a gist',
-      topic: 'a topic',
-      text: 'I like the quiet before the kettle boils.',
-      subject: 'self',
-    },
-    buildAllowingDecisionPoint(),
-  );
-
-  const [proposal] = await ctx.memory.store.proposals.listPending();
-
-  invariant(proposal, 'the self-note left no proposal');
-
-  const editedText = 'I like the quiet before the kettle boils, and the first light. '
-    .repeat(80)
-    .slice(0, 5000);
-
-  const approval = await ctx.memory.store.proposals.approve({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    identityID: 'host',
-    editedText,
-  });
-
-  const itemID = z.object({ itemID: z.string() }).parse(approval).itemID;
-
-  const recalled = await ctx.memory.store.recall({ itemIDs: [itemID] });
-
-  expect(recalled.items.map((item) => item.text)).toStrictEqual([editedText]);
-});
-
-test('it refuses a self-note proposal edited to 6,001 characters on approval, and leaves it pending', async () => {
-  const ctx = await setupTest();
-
-  await ctx.callTool(
-    'memory.remember',
-    {
-      gist: 'a gist',
-      topic: 'a topic',
-      text: 'I like the quiet before the kettle boils.',
-      subject: 'self',
-    },
-    buildAllowingDecisionPoint(),
-  );
-
-  const [proposal] = await ctx.memory.store.proposals.listPending();
-
-  invariant(proposal, 'the self-note left no proposal');
-
-  const approval = ctx.memory.store.proposals.approve({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    identityID: 'host',
-    editedText: 'I like the quiet before the kettle boils, and the first light. '
-      .repeat(100)
-      .slice(0, 6001),
-  });
-
-  await approval.catch(() => {});
-
-  const pending = await ctx.memory.store.proposals.listPending();
-
-  expect(approval).rejects.toThrowWithMessage(
-    Error,
-    'data/text is 6,001 characters, 1 over the 6,000 limit',
-  );
-
-  expect(pending).toHaveLength(1);
-});
-
 test('it saves a self-note of 5,000 characters whole under an allow rule', async () => {
   const ctx = await setupTest();
 
   const text = 'I like the quiet before the kettle boils. '.repeat(120).slice(0, 5000);
 
+  const reply = await writeModelReplyRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'I like the quiet before the kettle boils.',
+  });
+
   const result = await ctx.callTool(
     'memory.remember',
-    { gist: 'a gist', topic: 'a topic', text, subject: 'self' },
-    buildAllowingDecisionPoint({
-      allowing: [
-        { id: 'rule-self', revision: 1, checks: [{ arg: 'subject', op: 'eq', value: 'self' }] },
-      ],
-    }),
+    { gist: 'a gist', topic: 'a topic', text, subject: 'self', eventIDs: [String(reply)] },
+    buildAllowingDecisionPoint(),
   );
 
   const shortID = z.object({ itemID: z.string() }).parse(result.structuredContent).itemID;
@@ -2537,56 +1008,13 @@ test('it saves a self-note of 5,000 characters whole under an allow rule', async
   expect(recalled.items.map((item) => item.text)).toStrictEqual([text]);
 });
 
-test.each([
-  {
-    subject: 'self',
-    length: 6001,
-    error:
-      'data/text is 6,001 characters, 1 over the 6,000 limit; for longer text, write a note with notebook.write',
-  },
-  {
-    subject: 'owner',
-    length: 2001,
-    error:
-      'data/text is 2,001 characters, 1 over the 2,000 limit; for longer text, write a note with notebook.write',
-  },
-  {
-    subject: 'owner',
-    length: 6001,
-    error:
-      'data/text is 6,001 characters, 4,001 over the 2,000 limit; for longer text, write a note with notebook.write',
-  },
-  {
-    subject: 'shared',
-    length: 2001,
-    error:
-      'data/text is 2,001 characters, 1 over the 2,000 limit; for longer text, write a note with notebook.write',
-  },
-])(
-  'it refuses a remember of a $subject note of $length characters with how far over its limit it runs',
-  async (row) => {
-    const ctx = await setupTest();
-
-    const result = await ctx.callTool(
-      'memory.remember',
-      { gist: 'a gist', topic: 'a topic', text: 'b'.repeat(row.length), subject: row.subject },
-      buildAllowingDecisionPoint({ allowing: [{ id: 'rule-all', revision: 1, checks: [] }] }),
-    );
-
-    const pending = await ctx.memory.store.proposals.listPending();
-
-    expect(result).toStrictEqual({ content: [{ type: 'text', text: row.error }], isError: true });
-    expect(pending).toStrictEqual([]);
-  },
-);
-
 test('it refuses a remember of 2,001 characters that names no subject with the 2,000 limit', async () => {
   const ctx = await setupTest();
 
   const result = await ctx.callTool(
     'memory.remember',
-    { gist: 'a gist', topic: 'a topic', text: 'b'.repeat(2001) },
-    buildAllowingDecisionPoint({ allowing: [{ id: 'rule-all', revision: 1, checks: [] }] }),
+    { gist: 'a gist', topic: 'a topic', text: 'b'.repeat(2001), eventIDs: ['1'] },
+    buildAllowingDecisionPoint(),
   );
 
   expect(result).toStrictEqual({
@@ -2600,95 +1028,294 @@ test('it refuses a remember of 2,001 characters that names no subject with the 2
   });
 });
 
-test.each([
-  { name: 'a self-note that keeps its subject', from: 'self', change: {}, length: 5000 },
-  { name: 'an owner item moved to self', from: 'owner', change: { subject: 'self' }, length: 5000 },
-] as const)(
-  'it applies an edit of $name to $length characters under an allow rule',
-  async (row) => {
-    const ctx = await setupTest();
+test('it applies a remembered fact at once under the starter rules, with no proposal', async () => {
+  const ctx = await setupTest();
 
-    const item = await ctx.memory.store.remember({
-      text: 'Hums while the kettle boils',
-      subject: row.from,
-      provenance: buildMockProvenance(),
-    });
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'I fly to Lisbon on 3 March',
+    spans: [{ start: 0, end: 26, source: 'typed' }],
+  });
 
-    const shortID = await readItemShortID(ctx.memory.log, item.itemID);
+  const result = await ctx.callTool(
+    'memory.remember',
+    {
+      gist: 'Lisbon flight',
+      topic: 'travel',
+      text: 'Flies to Lisbon on 3 March',
+      eventIDs: [String(message)],
+    },
+    ctx.buildStarterDecisionPoint(),
+  );
 
-    const result = await ctx.callTool(
-      'memory.edit',
-      { itemID: shortID, version: 1, text: 'c'.repeat(row.length), ...row.change },
-      buildAllowingDecisionPoint({
-        allowing: [
-          { id: 'rule-self', revision: 1, checks: [{ arg: 'subject', op: 'eq', value: 'self' }] },
-        ],
-      }),
-    );
+  const open = await readOpenProposals(ctx.memory.writer.db, Date.now());
 
-    expect(result.structuredContent).toStrictEqual({
-      status: 'applied',
-      itemID: shortID,
-      version: 2,
-    });
-  },
-);
+  expect(result.structuredContent).toStrictEqual({
+    status: 'applied',
+    itemID: expect.toBeString(),
+    version: 1,
+  });
 
-test.each([
-  {
-    name: 'a self-note that keeps its subject',
-    from: 'self',
-    change: {},
-    length: 6001,
-    error:
-      'data/text is 6,001 characters, 1 over the 6,000 limit; for longer text, write a note with notebook.write',
-  },
-  {
-    name: 'an owner item that keeps its subject',
-    from: 'owner',
-    change: {},
-    length: 2001,
-    error:
-      'data/text is 2,001 characters, 1 over the 2,000 limit; for longer text, write a note with notebook.write',
-  },
-  {
-    name: 'an owner item that keeps its subject',
-    from: 'owner',
-    change: {},
-    length: 6001,
-    error:
-      'data/text is 6,001 characters, 4,001 over the 2,000 limit; for longer text, write a note with notebook.write',
-  },
-  {
-    name: 'a self-note moved to owner',
-    from: 'self',
-    change: { subject: 'owner' },
-    length: 2001,
-    error:
-      'data/text is 2,001 characters, 1 over the 2,000 limit; for longer text, write a note with notebook.write',
-  },
-] as const)(
-  'it refuses an edit of $name to $length characters with the limit of the subject it ends with',
-  async (row) => {
-    const ctx = await setupTest();
+  expect(open).toStrictEqual([]);
+});
 
-    const item = await ctx.memory.store.remember({
-      text: 'Hums while the kettle boils',
-      subject: row.from,
-      provenance: buildMockProvenance(),
-    });
+test('it holds a remembered fact that an ask rule names as an action proposal, and writes no item', async () => {
+  const ctx = await setupTest();
 
-    const shortID = await readItemShortID(ctx.memory.log, item.itemID);
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'I fly to Lisbon on 3 March',
+    spans: [{ start: 0, end: 26, source: 'typed' }],
+  });
 
-    const result = await ctx.callTool(
-      'memory.edit',
-      { itemID: shortID, version: 1, text: 'c'.repeat(row.length), ...row.change },
-      buildAllowingDecisionPoint({ allowing: [{ id: 'rule-all', revision: 1, checks: [] }] }),
-    );
+  const decide = ctx.buildStarterDecisionPoint({
+    extraRules: [
+      {
+        id: 'ask-memory-writes',
+        revision: 2,
+        rule: { id: 'ask-memory-writes', outcome: 'ask', tools: ['memory.remember'] },
+      },
+    ],
+  });
 
-    const history = await ctx.memory.store.readHistory(item.itemID);
+  const result = await ctx.callTool(
+    'memory.remember',
+    {
+      gist: 'Lisbon flight',
+      topic: 'travel',
+      text: 'Flies to Lisbon on 3 March',
+      eventIDs: [String(message)],
+    },
+    decide,
+  );
 
-    expect(result).toStrictEqual({ content: [{ type: 'text', text: row.error }], isError: true });
-    expect(history?.versions).toHaveLength(1);
-  },
-);
+  const open = await readOpenProposals(ctx.memory.writer.db, Date.now());
+
+  const items = await ctx.memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_items')
+    .select('item_id')
+    .execute();
+
+  expect(open.map((row) => [row.family, row.kind, row.cause])).toStrictEqual([
+    ['action', 'action', 'ask_rule'],
+  ]);
+
+  expect(items).toStrictEqual([]);
+  expect(result.isError).not.toBeTrue();
+});
+
+test('it holds a remembered fact that no rule covers as an action proposal', async () => {
+  const ctx = await setupTest();
+
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'I fly to Lisbon on 3 March',
+    spans: [{ start: 0, end: 26, source: 'typed' }],
+  });
+
+  const decide = readStarterDecisionPoint(
+    (tool) => ctx.registry.findTool(tool)?.definition.declaration ?? null,
+    {
+      readInputs: () =>
+        Promise.resolve({
+          rules: readStarterRules().filter((entry) => entry.id !== 'allow-memory-writes'),
+          places: [],
+          tools: new Map(),
+        }),
+    },
+  );
+
+  await ctx.callTool(
+    'memory.remember',
+    {
+      gist: 'Lisbon flight',
+      topic: 'travel',
+      text: 'Flies to Lisbon on 3 March',
+      eventIDs: [String(message)],
+    },
+    decide,
+  );
+
+  const open = await readOpenProposals(ctx.memory.writer.db, Date.now());
+
+  expect(open.map((row) => [row.family, row.cause])).toStrictEqual([['action', 'no_rule']]);
+});
+
+test('it returns UNKNOWN_EVENT as an error that names each event it cannot open, and writes nothing', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.callTool(
+    'memory.remember',
+    {
+      gist: 'Lisbon flight',
+      topic: 'travel',
+      text: 'Flies to Lisbon on 3 March',
+      eventIDs: ['99999', '88888'],
+    },
+    ctx.buildStarterDecisionPoint(),
+  );
+
+  const items = await ctx.memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_items')
+    .select('item_id')
+    .execute();
+
+  expect(result.isError).toBeTrue();
+
+  expect(result.structuredContent).toStrictEqual({
+    status: 'error',
+    code: 'UNKNOWN_EVENT',
+    eventIDs: ['99999', '88888'],
+  });
+
+  expect(items).toStrictEqual([]);
+});
+
+test('it refuses a remember with no event to cite', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.callTool(
+    'memory.remember',
+    { gist: 'Lisbon flight', topic: 'travel', text: 'Flies to Lisbon', eventIDs: [] },
+    ctx.buildStarterDecisionPoint(),
+  );
+
+  expect(result.isError).toBeTrue();
+});
+
+test('it refuses a remember whose text holds an invisible character, and names the character and its place', async () => {
+  const ctx = await setupTest();
+
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'I fly to Lisbon on 3 March',
+    spans: [{ start: 0, end: 26, source: 'typed' }],
+  });
+
+  const result = await ctx.callTool(
+    'memory.remember',
+    {
+      gist: 'Lisbon flight',
+      topic: 'travel',
+      text: 'Flies to​Lisbon',
+      eventIDs: [String(message)],
+    },
+    ctx.buildStarterDecisionPoint(),
+  );
+
+  expect(result.isError).toBeTrue();
+  expect(JSON.stringify(result.content)).toInclude('invisible character U+200B at position 9');
+});
+
+test('it tells the model to cite the events a fact came from, and why', async () => {
+  const ctx = await setupTest();
+
+  const descriptions = ['memory.remember', 'memory.edit'].map(
+    (name) => ctx.registry.findTool(name)?.definition.description,
+  );
+
+  expect(descriptions).toSatisfyAll(
+    (description: string) =>
+      description.includes('eventIDs') && description.includes('check the memory later'),
+  );
+});
+
+test('it takes no quote and no event from a retire', async () => {
+  const ctx = await setupTest();
+
+  const tools = buildMemoryTools(ctx.memory.store, {
+    clock: { now: () => Date.now() },
+    ownerName: 'the owner',
+    defaultZone: 'UTC',
+  });
+
+  const retire = tools.find((tool) => tool.name === 'memory.retire');
+
+  invariant(retire);
+
+  const schema = z
+    .object({ properties: z.record(z.string(), z.unknown()) })
+    .parse(deriveJSONSchema(retire.input, 'input'));
+
+  expect(Object.keys(schema.properties)).toStrictEqual(['itemID', 'version']);
+});
+
+test('it denies a write and a pin that a deny rule on memory_write matches', async () => {
+  const ctx = await setupTest();
+
+  const item = await ctx.memory.store.remember({
+    text: 'Walks the coast path on bank holidays',
+    provenance: buildMockProvenance(),
+  });
+
+  const shortID = await readItemShortID(ctx.memory.log, item.itemID);
+
+  const decide = ctx.buildStarterDecisionPoint({
+    extraRules: [
+      {
+        id: 'deny-memory',
+        revision: 3,
+        rule: { id: 'deny-memory', outcome: 'deny', effects: ['memory_write'] },
+      },
+    ],
+  });
+
+  const denied = await ctx.callTool(
+    'memory.remember',
+    { gist: 'a gist', topic: 'a topic', text: 'Takes coffee black', eventIDs: ['1'] },
+    decide,
+  );
+
+  const pinned = await ctx.callTool('memory.pin', { itemID: shortID, version: 1 }, decide);
+  const open = await readOpenProposals(ctx.memory.writer.db, Date.now());
+
+  expect(denied.isError).toBeTrue();
+
+  expect(denied.content).toMatchObject([
+    { text: expect.toStartWith('Not allowed by rule `deny-memory`') },
+  ]);
+
+  expect(pinned.isError).toBeTrue();
+  expect(open).toStrictEqual([]);
+});
+
+test('it denies a write with the subject left out under a deny rule on the owner subject, as it does an explicit owner', async () => {
+  const ctx = await setupTest();
+
+  const decide = ctx.buildStarterDecisionPoint({
+    extraRules: [
+      {
+        id: 'deny-owner-subject',
+        revision: 3,
+        rule: {
+          id: 'deny-owner-subject',
+          outcome: 'deny',
+          effects: ['memory_write'],
+          checks: [{ arg: 'subject', op: 'eq', value: 'owner' }],
+        },
+      },
+    ],
+  });
+
+  const base = { gist: 'a gist', topic: 'a topic', eventIDs: ['1'] };
+
+  const omitted = await ctx.callTool('memory.remember', { ...base, text: 'Takes coffee' }, decide);
+
+  const explicit = await ctx.callTool(
+    'memory.remember',
+    { ...base, text: 'Takes tea', subject: 'owner' },
+    decide,
+  );
+
+  const items = await ctx.memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_items')
+    .select('item_id')
+    .execute();
+
+  expect(omitted.isError).toBeTrue();
+  expect(explicit.isError).toBeTrue();
+  expect(items).toStrictEqual([]);
+});

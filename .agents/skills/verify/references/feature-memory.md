@@ -1,19 +1,19 @@
 # memory
 
-The model can propose a memory item, a fact about the user that nixie keeps. When the user's own
-words in the conversation don't state the fact, nixie holds the item as a proposal until the user
-approves it on the approvals page. An approved item shows on the memory page, where the user can
-retire, pin or forget it.
+The model saves a memory item, a fact about the user that nixie keeps, and cites the events it came
+from. The starter rule `allow-memory-writes` applies the write at once and shows the user a notice
+with an undo. An ask rule, or no rule, holds the write on the approvals page as an action proposal.
+The memory page shows each item with the events it cites.
 
 ## Sub-features
 
-- proposal: the approvals page, `/proposals`, lists the item under "Memory" as a collapsed entry
-  with its text. Expanded, it shows the labels, why nixie asked, how it came about, when it lapses,
-  and the buttons "Save to memory", "Edit", "Defer" and "Decline".
-- kept-at-once: when the user's own message states the fact, nixie keeps the item with no proposal.
 - memory-page: `/memory` shows "Pinned core", "Export memory", a search box, and the regions
-  "Active", "Self-notes", "Retired" and "Forgotten". Each active item shows its text, who proposed
-  it, its date, the buttons "Retire", "Pin" and "Forget", and a "History" group.
+  "Active", "Self-notes", "Retired" and "Forgotten". Each active item shows its text, its date, the
+  buttons "Retire", "Pin" and "Forget", and a "History" group.
+- sources: in "History", each version lists the events it cites, such as "Cites your message #4182"
+  or "Cites a mail.read result #4190". A forgotten event reads "Cites #4182, since forgotten", with
+  its ID alone.
+- notice: the turn that saved an item shows a notice with an undo button.
 - forget: "Forget" asks you to confirm with "Forget for good" or "Keep it". After "Forget for good",
   the item moves to "Forgotten" under its short ID, with no text, and the erasure runner deletes its
   keys.
@@ -21,30 +21,28 @@ retire, pin or forget it.
 
 ## How a user reaches it
 
-- The model proposes the item during a turn of the conversation, as the [chat map](feature-chat.md)
+- The model saves the item during a turn of the conversation, as the [chat map](feature-chat.md)
   says.
-- Open "Proposals" in the main navigation, expand the item and press "Save to memory".
 - Open "Memory" or "Moments" in the main navigation.
 
 ## How to drive it
 
-On `local`, queue a reply that proposes an item, then send a message that doesn't state the fact:
+On `local`, queue a reply that saves an item, then send a message. The scripted reply reads the log
+first and cites the message you send:
 
 ```wringer
-bun verify action script-reply --memory 'The user keeps bees on the allotment.' --text 'I will ask you before I remember that.'
+bun verify action script-reply --memory 'The user keeps bees on the allotment.' --text 'I will remember that.'
 bun verify browser goto /
 bun verify browser type --role textbox --name Message --value 'I took the bees some sugar water today.'
 bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'I will ask you before I remember that.'
+bun verify browser snapshot --until-text 'I will remember that.'
 ```
 
-Approve it on the approvals page: expand the entry by its ref and press "Save to memory". Then read
-the stored item and the memory page:
+Read the stored item and its sources, then the memory page:
 
 ```wringer
-bun verify browser goto /proposals
-bun verify browser click --role button --name 'Save to memory'
 bun verify db query "select short_id, state from memory_items"
+bun verify db query "select sources from memory_versions"
 bun verify browser goto /memory
 bun verify browser snapshot --until-text 'The user keeps bees on the allotment.'
 ```
@@ -58,11 +56,10 @@ bun verify db query "select kind from records where kind like 'erasure.%' order 
 
 ## Gotchas
 
-- A proposal has no row in `memory_items`: the row appears once the user approves it.
-- A message that states the fact, such as "I keep bees on the allotment", makes nixie keep the item
-  at once, so the approvals page shows no card.
+- A write that cites an event that does not exist returns the error `UNKNOWN_EVENT` and stores
+  nothing.
 - A forget finishes in the background: read `erasure.finished` before you judge the "Forgotten"
   region.
 - On a start with `NIXIE_VERIFY_MCP=1`, the approvals page also holds the MCP server's connect card.
-- On `preview`, the real model decides what to propose: list the "Memory" items before you send, and
-  approve the one that is new.
+- On `preview`, the real model decides what to save: list the items before you send, and read the
+  one that is new.

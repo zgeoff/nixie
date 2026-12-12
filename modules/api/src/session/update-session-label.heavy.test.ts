@@ -45,7 +45,7 @@ test('it puts a renamed label on the next message, and leaves the message before
       status: 'readable',
       fields: {
         text: 'Before.',
-        spans: [{ start: 0, end: 7, source: 'unknown' }],
+        spans: [{ start: 0, end: 7, source: 'typed' }],
         sessionLabel: 'Browser',
       },
     },
@@ -53,7 +53,7 @@ test('it puts a renamed label on the next message, and leaves the message before
       status: 'readable',
       fields: {
         text: 'After.',
-        spans: [{ start: 0, end: 6, source: 'unknown' }],
+        spans: [{ start: 0, end: 6, source: 'typed' }],
         sessionLabel: 'phone',
       },
     },

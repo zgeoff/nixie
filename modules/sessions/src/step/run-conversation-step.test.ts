@@ -1493,7 +1493,6 @@ test('it names the sender of a one-off task report once the task run ended and t
       kind: 'report',
       body: 'Booked the dentist for Tuesday.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     },
   );

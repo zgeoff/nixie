@@ -13,8 +13,8 @@ server and sandbox host fit together.
    profiles that use the Agent SDK. To run a role on the loop harness, follow
    [Move a role to the loop harness](loop-harness.md).
 
-3. Replace the sample persona and review the starter rules before you start nixie. With the recipe's
-   `format: 3`, nixie reads the starter rules when it seeds definitions. See
+3. Replace the sample persona and review the starter rules and budgets before you start nixie. With
+   the recipe's `format: 5`, nixie reads both when it seeds definitions. See
    [definitions](../architecture/core/definitions.md#the-definitions-source).
 
 4. Prepare a YAML secrets file with a base64-encoded 32-byte `deployment_key` and the impd token as

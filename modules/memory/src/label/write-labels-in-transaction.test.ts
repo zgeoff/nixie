@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import invariant from 'tiny-invariant';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
 import { startTestMemory } from '../test-utils/start-test-memory';
@@ -24,21 +23,10 @@ async function setupTest() {
         .select(['revision', 'version', 'change'])
         .orderBy('sequence')
         .execute(),
-    approveOnlyProposal: async () => {
-      const [proposal] = await memory.store.proposals.listPending();
-
-      invariant(proposal);
-
-      return memory.store.proposals.approve({
-        proposalID: proposal.proposalID,
-        actionHash: proposal.actionHash,
-        identityID: 'host',
-      });
-    },
   };
 }
 
-test('it proposes an edit of labels only with the labels reason, whatever the caller', async () => {
+test('it applies an edit of labels only at once, whatever the caller', async () => {
   const ctx = await setupTest();
 
   const item = await ctx.memory.store.remember({
@@ -47,25 +35,23 @@ test('it proposes an edit of labels only with the labels reason, whatever the ca
     provenance: buildMockProvenance(),
   });
 
-  const outcome = await ctx.memory.store.writes.editLabels({
+  const written = await ctx.memory.store.writes.editLabels({
     target: item,
     labels: { gist: 'piano tuning', topic: 'home', triggers: ['piano', 'out of tune'] },
     caller: buildMockWriteCaller(),
   });
 
-  const pending = await ctx.memory.store.proposals.listPending();
+  const labelRows = await ctx.readLabelRows();
 
-  expect(outcome.status).toBe('proposed');
+  expect(written).toStrictEqual({ itemID: item.itemID, version: 2 });
 
-  expect(pending).toMatchObject([
-    {
-      reason: 'labels',
-      labels: { gist: 'piano tuning', topic: 'home', isLabelOnly: true },
-    },
+  expect(labelRows).toStrictEqual([
+    { revision: 1, version: 1, change: 'written' },
+    { revision: 2, version: 1, change: 'edited' },
   ]);
 });
 
-test('it adds 1 to the revision and keeps the text version when a label-only proposal is approved', async () => {
+test('it adds 1 to the revision and keeps the text version when a label-only edit applies', async () => {
   const ctx = await setupTest();
 
   const item = await ctx.memory.store.remember({
@@ -80,11 +66,9 @@ test('it adds 1 to the revision and keeps the text version when a label-only pro
     caller: buildMockWriteCaller(),
   });
 
-  const result = await ctx.approveOnlyProposal();
   const row = await ctx.readItemRow();
   const labelRows = await ctx.readLabelRows();
 
-  expect(result).toStrictEqual({ status: 'applied', itemID: item.itemID, version: 2 });
   expect(row).toStrictEqual({ version: 1, label_edits: 1 });
 
   expect(labelRows).toStrictEqual([
@@ -108,8 +92,6 @@ test('it refuses a retire that names the revision before a label edit', async ()
     caller: buildMockWriteCaller(),
   });
 
-  await ctx.approveOnlyProposal();
-
   const retire = ctx.memory.store.retire({ target: item, provenance: buildMockProvenance() });
 
   await retire.catch(() => {});
@@ -131,8 +113,6 @@ test('it exports the labels and the label history of an item with an edited labe
     labels: { gist: 'piano tuning', topic: 'home', triggers: [] },
     caller: buildMockWriteCaller(),
   });
-
-  await ctx.approveOnlyProposal();
 
   const chunks = await Array.fromAsync(ctx.memory.store.view.readExport({ exportedAt: 0 }));
 

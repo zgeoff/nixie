@@ -7,7 +7,7 @@ import {
   readFreshTap,
   readProposalsByID,
 } from '@heynixie/proposals';
-import type { APIContext, APITables, Identity, ReadViewMemory } from '../types';
+import type { APIContext, APITables, Identity } from '../types';
 import { readApprovalBodies } from './read-approval-bodies';
 import { readApprovalChains } from './read-approval-chains';
 import { toApprovalRow } from './to-approval-row';
@@ -22,13 +22,12 @@ interface ProposalsRequest {
 export async function readApprovalProposals(
   context: APIContext,
   deps: ProposalCoreDeps,
-  readMemory: ReadViewMemory,
   request: ProposalsRequest,
 ) {
   const db = context.log.writer.db;
 
   const rows = await readProposalsByID(db, request.proposalIDs);
-  const bodies = await readApprovalBodies(deps, readMemory, rows);
+  const bodies = await readApprovalBodies(deps, rows);
 
   const labels = await readDeviceLabels(
     context,

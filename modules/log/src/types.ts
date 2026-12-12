@@ -118,7 +118,9 @@ export interface DecisionInputs {
   };
   readonly sources: readonly ('owner' | 'own_data' | 'task' | 'outside')[];
   readonly turnMessageSequence: number | null;
-  readonly onBehalfOf: readonly number[];
+
+  // only a record written before the field went holds it
+  readonly onBehalfOf?: readonly number[];
 
   // the group of the entry the call named, which a rule that lists groups matched
   readonly entryGroup?: string | null;
@@ -133,7 +135,7 @@ export interface DecisionInputs {
   // only a record written before lifts went holds it: the only budget a lift may name for the call
   readonly liftBudget?: string;
 
-  // the effects a tool's prepare step set for the call, when it added to the declared ones
+  // the effects a tool's prepare step set for the call, in place of the declared ones
   readonly effects?: readonly string[];
 }
 

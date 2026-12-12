@@ -8,10 +8,8 @@ import type {
   ToolContext,
   ToolDefinition,
   ToolOutcome,
-  ToolResolveContext,
 } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import type { ModelWriteStore } from '../gate/gate-context';
 import { labelInputSchema } from '../label/label-input-schema';
 import { buildRetopicCard } from '../retopic/build-retopic-card';
 import { countMoved } from '../retopic/count-moved';
@@ -21,7 +19,7 @@ import { TopicMoveError } from '../utils/error/topic-move-error';
 import { makeInputRecorder } from '../utils/make-input-recorder';
 import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
-import { pickWriteSources } from '../write/pick-write-sources';
+import type { ModelWriteStore } from '../write/types';
 
 const maxItems = 200;
 
@@ -82,7 +80,7 @@ export function buildRetopicTool(memory: RetopicStore): ToolDefinition {
     },
     execution: 'direct',
     recordInput: makeInputRecorder(['from', 'to']),
-    resolvePolicyFacts: (rawInput, context) => resolveRetopicFacts(memory, rawInput, context),
+    resolvePolicyFacts: (rawInput) => resolveRetopicFacts(memory, rawInput),
     prepare: (rawInput) => prepareRetopic(memory, rawInput),
     run: (call, context) => runRetopic(memory, call, context),
   });
@@ -107,7 +105,6 @@ const bothOrNeitherMessage = 'refused: pass either from or items, and not both';
 async function resolveRetopicFacts(
   memory: RetopicStore,
   rawInput: JSONObject,
-  context: ToolResolveContext,
 ): Promise<PolicyFactsResolution> {
   const input = retopicArguments.safeParse(rawInput);
   const source = input.success ? buildSource(input.data) : null;
@@ -131,7 +128,6 @@ async function resolveRetopicFacts(
 
   return {
     status: 'ok',
-    sources: pickWriteSources(false, buildWriteCaller(context, 'memory.retopic')),
     args: {
       ...rawInput,
       subject: subjects.length === 1 ? input.data.to.subject : subjects,
@@ -201,9 +197,9 @@ async function runRetopic(
       throw new TopicMoveError('EMPTY_MOVE', bothOrNeitherMessage);
     }
 
-    // a call with no verdict ran after the user approved it, and moves what the card showed
+    // a call that ran after the user approved it moves what the card showed
     const shown =
-      context.verdict === undefined
+      context.isApproved === true
         ? await memory.writes.readRetopicShown(context.callSequence)
         : undefined;
 
@@ -218,7 +214,6 @@ async function runRetopic(
       source,
       to: input.to,
       caller: buildWriteCaller(context, 'memory.retopic'),
-      ...(context.verdict === undefined ? {} : { verdict: context.verdict }),
       ...(shown === undefined ? {} : { shown }),
     });
 

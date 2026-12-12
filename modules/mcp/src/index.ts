@@ -1,7 +1,5 @@
 export { buildMcpProposalHandlers } from './api/build-mcp-proposal-handlers';
 export { buildMcpFeatureProcedures } from './api/build-mcp-feature-procedures';
-export type { McpProposalAnswers } from './api/run-mcp-proposal-answer';
-export { runMcpProposalAnswer } from './api/run-mcp-proposal-answer';
 export { mcpDefinitionSection } from './override/mcp-definition-section';
 export { readSnapshotMcpOverrides } from './override/read-snapshot-mcp-overrides';
 export type { McpOverrides, McpReconcile, McpToolOverride } from './override/types';

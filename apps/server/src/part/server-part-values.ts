@@ -9,7 +9,6 @@ import type { DeviceStreams } from '@heynixie/devices';
 import type { Mcp } from '@heynixie/mcp';
 import type { LogIndex, StartedMemoryStore } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
-import type { CheckerTask } from '@heynixie/sessions/checker';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { ServerCoding } from '../coding/create-server-coding';
@@ -76,7 +75,6 @@ export interface ServerPartValues {
   readonly restart_sweep: void;
   readonly add_images: void;
   readonly conversation_imp: ConversationImp;
-  readonly checker: CheckerTask;
   readonly erasure: StartedErasureRunner;
   readonly log_index: LogIndex;
   readonly held_credentials: DatabaseHeldBackend;

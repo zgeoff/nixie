@@ -67,7 +67,6 @@ function setupTest() {
           answerer={answerer}
           defer={{ defaultMinutes: 60, eveningAt: '18:00', morningAt: '08:00', zone: 'UTC' }}
           editedMail={options.editedMail ?? null}
-          editedText={null}
           isApprovable
           isEditable={false}
           isEditing={false}

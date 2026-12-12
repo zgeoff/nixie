@@ -1,7 +1,6 @@
 import type { SkillFrontmatter } from '@heynixie/definitions';
 import type { DestinationToken } from '@heynixie/policy/place';
 import { collectDestinationTokens } from '@heynixie/policy/place';
-import type { CheckerAnswer } from '@heynixie/sessions/checker-types';
 import { match } from 'ts-pattern';
 import type { ScriptCommand } from './collect-script-commands';
 import { collectScriptCommands } from './collect-script-commands';
@@ -12,8 +11,6 @@ export interface SkillVendorReport {
   readonly frontmatter: SkillFrontmatter;
   readonly signature: CommitSignature;
   readonly skipped: readonly string[];
-
-  readonly review: CheckerAnswer | null;
 }
 
 export function renderSkillVendorReport(report: SkillVendorReport): string {
@@ -31,7 +28,6 @@ export function renderSkillVendorReport(report: SkillVendorReport): string {
     renderFields(report.frontmatter),
     ...renderSignature(report.signature),
     ...renderSkipped(report.skipped),
-    ...renderReview(report.review),
   ];
 
   return cutReport(sections.join('\n\n'));
@@ -154,31 +150,6 @@ function renderSkipped(skipped: readonly string[]): readonly string[] {
           '',
         ),
       ];
-}
-
-function renderReview(review: CheckerAnswer | null): readonly string[] {
-  if (review === null) {
-    return [];
-  }
-
-  const heading = '### Advisory model review';
-  const caveat = 'A model read the skill. Its view is advice only and lets nothing in.';
-
-  if (review.failure !== null) {
-    return [heading, `The review did not finish: ${review.failure}.`];
-  }
-
-  const verdict = match(review.verdict)
-    .with('asserted', () => 'The model found something to look at')
-    .with('not_asserted', () => 'The model found nothing beyond what the description says')
-    .with('unsure', () => 'The model was unsure')
-    .exhaustive();
-
-  return [
-    heading,
-    caveat,
-    `${verdict} (${renderCode(review.model)}): ${renderCode(review.reason)}`,
-  ];
 }
 
 // A pull request host refuses a body past 65,536 characters, and the notes above the report take a

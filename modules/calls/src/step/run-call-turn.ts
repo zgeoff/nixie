@@ -147,7 +147,6 @@ async function writeClosing(turn: CallTurn, result: StepResult | null): Promise<
         kind: 'report',
         body,
         replyTo: null,
-        onBehalfOf: [],
 
         // the ended notice told the conversation a summary follows, so the summary wakes it
         wake: true,

@@ -1,6 +1,5 @@
 import { match } from 'ts-pattern';
 import { evaluateCondition } from '../condition/evaluate-condition';
-import { pickRuleAliasTool } from '../memory/pick-rule-alias-tool';
 import { isPlaceRuleID } from '../place/place-rule-ids';
 import type { Rule, RuleCall, RuleCheck, RuleExceptBlock } from '../types';
 import { toolShapes } from '../utils/tool-shapes';
@@ -8,6 +7,7 @@ import { findArgument } from './find-argument';
 import { isCommandMatch, isCommandMentioned } from './is-command-match';
 import { isPatternMatch } from './is-pattern-match';
 import { isRuleDestinationMatch } from './is-rule-destination-match';
+import { isToolMatch } from './is-tool-match';
 
 export type RuleMatch =
   | { readonly kind: 'match' }
@@ -96,17 +96,6 @@ function isFieldsMatch(fields: RuleExceptBlock, call: RuleCall, read: FieldsRead
     (fields.destinations === undefined || isDestinationMatch(fields.destinations, call, read)) &&
     (fields.checks === undefined ||
       fields.checks.every((check) => isCheckMet(check, call, isCovering)))
-  );
-}
-
-function isToolMatch(pattern: string, tool: string): boolean {
-  const [name = tool] = tool.split('/', 1);
-  const alias = pickRuleAliasTool(tool);
-
-  return (
-    isPatternMatch(pattern, tool) ||
-    isPatternMatch(pattern, name) ||
-    (alias !== null && isPatternMatch(pattern, alias))
   );
 }
 

@@ -87,6 +87,9 @@ export interface MemoryItem extends MemoryRef {
 
   readonly evidenceQuote: string | null;
 
+  // the events the version cites, which a version written before sources holds none of
+  readonly sources?: readonly MemorySourceRef[];
+
   readonly approval: MemoryApproval | null;
 
   // true for a version a purge wrote, which no one noted or said
@@ -95,6 +98,21 @@ export interface MemoryItem extends MemoryRef {
   // how many notes of the notebook dispute or supersede the item, set above 0 on a retrieved item
   readonly disputedBy?: number;
   readonly supersededBy?: number;
+}
+
+// An event that a memory version cites, which code read from the event's record.
+export interface MemorySourceRef {
+  readonly eventID: number;
+  readonly kind: 'owner_message' | 'assistant_message' | 'tool_result' | 'task_message';
+
+  // the tool whose result it is
+  readonly tool: string | null;
+
+  // the task whose thread holds the event
+  readonly task: string | null;
+
+  // a forget of the event began, so the event is gone and the version keeps the source
+  readonly isForgotten: boolean;
 }
 
 export interface MemoryApproval {

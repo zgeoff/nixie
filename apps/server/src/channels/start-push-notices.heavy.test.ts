@@ -46,6 +46,7 @@ async function setupTest() {
   const nixie = await startInProcessNixie({
     clock,
     speech: buildFakeSpeechLayer(),
+    extraRulesText: ['ask-remembering:', '  outcome: ask', '  tools: [memory.remember]'].join('\n'),
     beforeStart: async (files) => {
       const root = join(dirname(files.dataDir), 'definitions');
 
@@ -84,19 +85,31 @@ async function setupTest() {
     },
   });
 
-  const askToRememberOnly = async () => {
+  // sends a message, then has the model ask to remember a fact that cites it
+  const askToRememberFrom = async (said: string, text: string, reply: string) => {
+    nixie.guest.addReplies({ text: 'Ready.' });
+
+    const sent = await sendClientMessage(api.client, { text: said }, 'Ready.');
+
+    const message = sent.find((record) => record.kind === 'owner_message');
+
+    invariant(message, 'the log holds the message the fact cites');
+
     nixie.guest.addReplies(
       {
         toolUse: {
           name: 'memory.remember',
-          input: { gist: 'a gist', topic: 'a topic', text: 'Plays squash daily' },
+          input: { gist: text, topic: 'sport', text, eventIDs: [String(message.sequence)] },
         },
       },
-      { text: 'Noted.' },
+      { text: reply },
     );
 
-    await sendClientMessage(api.client, { text: 'I played squash today.' }, 'Noted.');
+    await sendClientMessage(api.client, { text: 'Note it.' }, reply);
   };
+
+  const askToRememberOnly = () =>
+    askToRememberFrom('I played squash today.', 'Plays squash daily', 'Noted.');
 
   let closedBatches = 0;
 
@@ -121,17 +134,7 @@ async function setupTest() {
   // a second notice starts only after the first round of sends has finished, so every send of the
   // first round has settled when this resolves
   const askToRememberAgain = async () => {
-    nixie.guest.addReplies(
-      {
-        toolUse: {
-          name: 'memory.remember',
-          input: { gist: 'another gist', topic: 'another topic', text: 'Runs on Sundays' },
-        },
-      },
-      { text: 'Noted again.' },
-    );
-
-    await sendClientMessage(api.client, { text: 'I ran on Sunday.' }, 'Noted again.');
+    await askToRememberFrom('I ran on Sunday.', 'Runs on Sundays', 'Noted again.');
     await waitForNotices(2);
   };
 

@@ -197,7 +197,6 @@ function setupTest() {
             sources: ['owner'],
             at: api.clock.now(),
             turnMessageSequence: null,
-            onBehalfOf: [],
             snapshot: inForce.snapshotHash,
           };
 
@@ -406,7 +405,7 @@ test('it allows a job run a mail to a destination its definition lists, with no 
   });
 });
 
-test('it asks a job run for an email address that a bare wildcard in its definition lists', async () => {
+test('it allows a job run an email address that a bare wildcard in its definition lists', async () => {
   const base = setupTest();
 
   const ctx = await base.startMailDecisions();
@@ -414,7 +413,7 @@ test('it asks a job run for an email address that a bare wildcard in its definit
   const hash = await ctx.createJobVersion(['*']);
   const policy = await ctx.decideJobMail(snapshot, 'sam@example.org', hash);
 
-  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 9]);
+  expect(policy.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-sends' } });
 });
 
 test('it asks a job run for a destination that its definition leaves out', async () => {

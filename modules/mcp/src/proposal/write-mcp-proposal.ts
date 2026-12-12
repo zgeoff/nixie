@@ -7,7 +7,7 @@ import type { McpContext, McpOperation } from '../types';
 import { makeMcpProposalHandler } from './make-mcp-proposal-handler';
 
 export interface McpProposalRequest {
-  readonly operation: McpOperation;
+  readonly operation: Extract<McpOperation, { readonly change: 'allow' }>;
 
   // The open proposal for the same server or tool, which the new one replaces.
   readonly replacesProposalID: string | null;
@@ -25,14 +25,13 @@ export async function writeMcpProposal(
 
   await withdrawProposal(tx, context, request.replacesProposalID);
 
-  const isServer = request.operation.change === 'server';
   const actionHash = buildOperationHash(request.operation);
 
   const proposed = await proposeInTransaction(deps, tx, {
     family: 'mcp',
     kind: 'internal_change',
-    cause: isServer ? 'mcp_config' : 'mcp_allow',
-    riskClass: isServer ? 'always_ask' : 'routine',
+    cause: 'mcp_allow',
+    riskClass: 'routine',
     actionHash,
     ruleHash: null,
     thread: null,

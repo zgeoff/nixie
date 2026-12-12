@@ -1,9 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readTestSessionDeliveries, startE2ENixie } from '@heynixie/server/test-utils';
 import { z } from 'zod';
+import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isCheckerScripted: true });
+  const nixie = await startE2ENixie();
 
   return { nixie };
 }
@@ -17,11 +18,6 @@ test('it counts only the recall whose result reached the model as held when its 
 
   await ctx.nixie.waitForQueueCheck();
 
-  ctx.nixie.checkerModel.addReplies(
-    { toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } } },
-    { toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } } },
-  );
-
   const heldRecall = Promise.withResolvers<void>();
 
   onTestFinished(() => {
@@ -29,28 +25,29 @@ test('it counts only the recall whose result reached the model as held when its 
   });
 
   ctx.nixie.model.addReplies(
+    { toolUse: { name: 'mcp__nixie__log_read', input: {} } },
     {
       toolUse: {
         name: 'mcp__nixie__memory_remember',
-        input: {
+        input: (body) => ({
           subject: 'owner',
           gist: 'a gist',
           topic: 'a topic',
           text: 'Your dentist is on Marsh Lane.',
-          quote: 'dentist is on Marsh Lane',
-        },
+          eventIDs: [readModelRequest(body).ownerEventID],
+        }),
       },
     },
     {
       toolUse: {
         name: 'mcp__nixie__memory_remember',
-        input: {
+        input: (body) => ({
           subject: 'owner',
           gist: 'a gist',
           topic: 'a topic',
           text: 'Your bakery is called Crumb Corner.',
-          quote: 'bakery is called Crumb Corner',
-        },
+          eventIDs: [readModelRequest(body).ownerEventID],
+        }),
       },
     },
     { text: 'Saved both.' },
@@ -79,8 +76,8 @@ test('it counts only the recall whose result reached the model as held when its 
 
   void first.request('sendMessage', { thread: 'conversation', text: 'What do you remember?' });
 
-  // The 4th request carries the first recall's result back to the model.
-  await ctx.nixie.waitForModelCalls(5);
+  // The 5th request carries the first recall's result back to the model.
+  await ctx.nixie.waitForModelCalls(6);
   await first.request('arm', { point: 'memory.recall.checked' });
 
   heldRecall.resolve();

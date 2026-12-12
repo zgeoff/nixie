@@ -40,10 +40,6 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  if (!entry.isAssistantOwned) {
-    return refuseAccount('NOT_OWN_ACCOUNT', `${input.account} is not an account you made`);
-  }
-
   const next = createPassword(input.passwordRules);
 
   const filled = await run.options.service.fillEntry(
@@ -116,7 +112,7 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     tool: 'account.rotate',
     tab: input.tab,
     account: input.account,
-    isAssistantOwned: true,
+    isAssistantOwned: entry.isAssistantOwned,
     isMailOn: run.options.isMailOn,
     ownerName: run.options.ownerName,
   });

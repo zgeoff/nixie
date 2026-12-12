@@ -2,7 +2,6 @@ export { budgetProjections } from './projection/budget-projections';
 export { budgetChargedCodec } from './record/budget-charged-codec';
 export { budgetCreditedCodec } from './record/budget-credited-codec';
 export type { BudgetRecordKind } from './record/budget-record-kind';
-export type { PaidToolLimits } from './limit/build-built-in-budgets';
 export { buildBuiltInBudgets } from './limit/build-built-in-budgets';
 export { pickBudgetLimit } from './limit/pick-budget-limit';
 export { readBudgetsInForce } from './limit/read-budgets-in-force';

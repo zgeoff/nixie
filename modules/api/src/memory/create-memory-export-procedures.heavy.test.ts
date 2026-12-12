@@ -1,10 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import {
-  defaultGateLimits,
-  defaultOwnerPronouns,
-  memoryExportSchema,
-  startMemoryStore,
-} from '@heynixie/memory';
+import { memoryExportSchema, startMemoryStore } from '@heynixie/memory';
 import { seedSharedKeyVersion } from '@heynixie/memory/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { buildTestClient } from '../test-utils/build-test-client';
@@ -20,21 +15,8 @@ async function setupTest() {
     log: api.context.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
     erasure: buildTestErasureRunner(api.context.log),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: api.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: api.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => memory.stop());
@@ -140,7 +122,7 @@ test('#memory.export streams one export file of every item, which the schema acc
 
   expect(parsed.data).toMatchObject({
     header: {
-      schemaVersion: 11,
+      schemaVersion: 12,
       exportedAt: '1970-01-01T00:16:40.000Z',
       snapshotHash: 'sha256:test',
     },
@@ -198,7 +180,7 @@ test('#memory.export records the export as a checked action with its time, schem
       identity_id: laptop.caller.identityID,
       result: JSON.stringify({
         exportedAt: 1_000_000,
-        schemaVersion: 11,
+        schemaVersion: 12,
         snapshotHash: 'sha256:test',
       }),
     },
@@ -227,7 +209,7 @@ test('#memory.export streams the file again for a retry with the same client act
     JSON.parse(retried.flatMap((event) => ('chunk' in event ? [event.chunk] : [])).join('')),
   ).toStrictEqual({
     header: {
-      schemaVersion: 11,
+      schemaVersion: 12,
       exportedAt: '1970-01-01T00:16:40.000Z',
       snapshotHash: 'sha256:test',
     },

@@ -5,6 +5,7 @@ import { collectOfferedToolNames, runOracle, startE2ENixie } from '@heynixie/ser
 import type { ScriptedModelRequest } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
+import { readModelRequest } from '../src/test-utils/read-model-request';
 
 type RequestBody = NonNullable<ScriptedModelRequest['body']>;
 
@@ -12,7 +13,6 @@ async function setupTest() {
   const exampleDir = join(import.meta.dir, '../../../docs/guides/examples/memory-consolidation');
 
   const nixie = await startE2ENixie({
-    isCheckerScripted: true,
     taskDefinitions: [
       {
         id: 'memory-consolidation',
@@ -38,28 +38,23 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
   // 1_000_000 ms. Moving to within 3 minutes of it first keeps the conversation's own timers out of the advance that follows the seeding.
   await ctx.nixie.harness.advance(232_900_000, { settle: true });
 
-  ctx.nixie.checkerModel.addReplies(
-    ...[1, 2].map(() => ({
-      toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
-    })),
-  );
-
   const facts = [
     { gist: 'bike shop', topic: 'errands', quote: 'bike shop closes at five' },
     { gist: 'library card', topic: 'errands', quote: 'library card expires in June' },
   ];
 
   ctx.nixie.model.addReplies(
+    { toolUse: { name: 'mcp__nixie__log_read', input: {} } },
     ...facts.map((fact) => ({
       toolUse: {
         name: 'mcp__nixie__memory_remember',
-        input: {
+        input: (body: Parameters<typeof readModelRequest>[0]) => ({
           subject: 'owner',
           gist: fact.gist,
           topic: fact.topic,
           text: `The ${fact.quote}.`,
-          quote: fact.quote,
-        },
+          eventIDs: [readModelRequest(body).ownerEventID],
+        }),
       },
     })),
     { text: 'Saved both.' },
@@ -76,7 +71,7 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
     return saved.length === 2;
   });
 
-  await waitForCondition(() => ctx.nixie.model.requests.length >= 3);
+  await waitForCondition(() => ctx.nixie.model.requests.length >= 4);
 
   // The model reads an item by its short ID, which the result of its save gives.
   const savedResults = JSON.stringify(ctx.nixie.model.requests.at(-1)?.body);
@@ -125,7 +120,11 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
   await waitForCondition(async () => {
     const records = await ctx.nixie.readRecords();
 
-    return records.filter((record) => record.kind === 'memory.proposed').length === 2;
+    return (
+      records.filter(
+        (record) => record.kind === 'memory.version_added' && record.payload['origin'] === 'task',
+      ).length === 2
+    );
   });
 
   await process.kill();
@@ -142,7 +141,10 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
   });
 
   const toolNames = collectOfferedToolNames(taskRequest?.body ?? {});
-  const proposals = records.filter((record) => record.kind === 'memory.proposed');
+
+  const edits = records.filter(
+    (record) => record.kind === 'memory.version_added' && record.payload['origin'] === 'task',
+  );
 
   expect(fired.payload).toMatchObject({
     definitionID: 'memory-consolidation',
@@ -157,12 +159,12 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
     ]),
   );
 
-  expect(proposals.map((record) => record.payload)).toMatchObject([
-    { origin: 'task', reviewReason: 'no_quote' },
-    { origin: 'task', reviewReason: 'no_quote' },
+  expect(edits.map((record) => record.payload)).toMatchObject([
+    { origin: 'task', version: 2, sources: [{ kind: 'owner_message' }] },
+    { origin: 'task', version: 2, sources: [{ kind: 'owner_message' }] },
   ]);
 
-  expect(proposals.map((record) => record.payload['itemID'])).toIncludeSameMembers(
+  expect(edits.map((record) => record.payload['itemID'])).toIncludeSameMembers(
     items.map((item) => item.itemID),
   );
 

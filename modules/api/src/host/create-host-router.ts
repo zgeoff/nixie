@@ -15,7 +15,6 @@ import { createHostNixieProcedures } from './create-host-nixie-procedures';
 import { createHostPasskeyProcedures } from './create-host-passkey-procedures';
 import { createHostPlaceProcedures } from './create-host-place-procedures';
 import { createHostPromptProposalProcedures } from './create-host-prompt-proposal-procedures';
-import { createHostProposalProcedures } from './create-host-proposal-procedures';
 import { createHostRecoveryProcedures } from './create-host-recovery-procedures';
 import { createHostRuleProcedures } from './create-host-rule-procedures';
 import { createHostSessionProcedures } from './create-host-session-procedures';
@@ -77,7 +76,6 @@ export function createHostRouter(options: HostRouterOptions) {
       .use(gated)
       .router(createHostPasskeyProcedures(options.context)),
     memory: bareImplementer.memory.use(gated).router({
-      proposals: createHostProposalProcedures(options.readMemory),
       items: createHostItemProcedures(options.context, options.readMemory),
       subjects: createHostSubjectsProcedure(options.readMemory),
     }),

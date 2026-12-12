@@ -1,13 +1,8 @@
 import type { MemorySeederDeps } from './memory-seeder-deps';
-import { seedConsumedProposal } from './seed-consumed-proposal';
 import { seedForgettingMemoryItem } from './seed-forgetting-memory-item';
 import { seedForgottenMemoryItem } from './seed-forgotten-memory-item';
-import { seedLapsedProposal } from './seed-lapsed-proposal';
 import { seedMemoryItem } from './seed-memory-item';
 import { seedMemoryItemWithoutShortID } from './seed-memory-item-without-short-id';
-import { seedProposal } from './seed-proposal';
-import { seedProposalWithLaterReason } from './seed-proposal-with-later-reason';
-import { seedRejectedProposal } from './seed-rejected-proposal';
 import { seedRetiredMemoryItem } from './seed-retired-memory-item';
 
 export function buildMemorySeeder(deps: MemorySeederDeps) {
@@ -21,14 +16,5 @@ export function buildMemorySeeder(deps: MemorySeederDeps) {
       seedForgottenMemoryItem(deps, input),
     itemWithoutShortID: (input?: Parameters<typeof seedMemoryItemWithoutShortID>[1]) =>
       seedMemoryItemWithoutShortID(deps, input),
-    proposal: (input?: Parameters<typeof seedProposal>[1]) => seedProposal(deps, input),
-    consumedProposal: (input?: Parameters<typeof seedConsumedProposal>[1]) =>
-      seedConsumedProposal(deps, input),
-    rejectedProposal: (input?: Parameters<typeof seedRejectedProposal>[1]) =>
-      seedRejectedProposal(deps, input),
-    lapsedProposal: (input?: Parameters<typeof seedLapsedProposal>[1]) =>
-      seedLapsedProposal(deps, input),
-    proposalWithLaterReason: (input?: Parameters<typeof seedProposalWithLaterReason>[1]) =>
-      seedProposalWithLaterReason(deps, input),
   };
 }

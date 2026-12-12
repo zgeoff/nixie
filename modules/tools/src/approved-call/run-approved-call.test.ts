@@ -155,12 +155,12 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool, toolName = 'not
   };
 }
 
-test('it runs the approved call once, with the step run and the sequence of the stored call', async () => {
+test('it runs the approved call once, with the step run, the sequence of the stored call and the approval', async () => {
   const ctx = await setupTest();
 
   await ctx.approve({});
 
-  expect(ctx.contexts).toStrictEqual([{ run: ctx.run, callSequence: 1 }]);
+  expect(ctx.contexts).toStrictEqual([{ run: ctx.run, callSequence: 1, isApproved: true }]);
 });
 
 test('it runs the approved call of a tool that a migration renamed after the call, under the hash the call was made with', async () => {

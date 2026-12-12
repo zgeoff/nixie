@@ -13,13 +13,7 @@ import type { DefinitionsContext, VaultGroupShortIDReader } from '@heynixie/defi
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { RecordKind, WriteGuard } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type {
-  HostMemoryStore,
-  ItemIDStore,
-  MemoryProposals,
-  MemoryStore,
-  MomentStore,
-} from '@heynixie/memory';
+import type { HostMemoryStore, ItemIDStore, MemoryStore, MomentStore } from '@heynixie/memory';
 import type { ModelMeter } from '@heynixie/models';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
@@ -388,7 +382,6 @@ export type ViewMemoryStore = Pick<
   | 'forgetRetired'
   | 'finishForgets'
 > & {
-  readonly proposals: Pick<MemoryProposals, 'approve' | 'reject' | 'lapseProposal'>;
   readonly moments: Pick<
     MomentStore,
     | 'keep'

@@ -3,7 +3,7 @@ import { writeRecords } from '@heynixie/log/records';
 import type { ownerImageMediaTypes } from '@heynixie/tasks/inbox';
 import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import invariant from 'tiny-invariant';
-import type { MessageSpan } from '../gate/gate-context';
+import type { MessageSpan } from '../owner/read-owner-messages';
 
 export interface OwnerMessageRecord {
   readonly thread: string;

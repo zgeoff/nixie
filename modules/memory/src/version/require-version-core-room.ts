@@ -1,6 +1,5 @@
 import type { MemoryApproval } from '@heynixie/sessions/memory';
 import type { Kysely } from 'kysely';
-import { toReviewReason } from '../gate/to-review-reason';
 import { readPinnedItems } from '../pinned/read-pinned-items';
 import { requirePinnedCoreRoom } from '../pinned/require-pinned-core-room';
 import type { MemoryTables, Provenance, StoreParts } from '../types';
@@ -38,9 +37,7 @@ async function readProposalApproval(
     .executeTakeFirst();
 
   const approved =
-    proposal === undefined
-      ? null
-      : { operation: proposal.operation, reason: toReviewReason(proposal.reason) };
+    proposal === undefined ? null : { operation: proposal.operation, reason: proposal.reason };
 
   return buildVersionApproval(approved);
 }

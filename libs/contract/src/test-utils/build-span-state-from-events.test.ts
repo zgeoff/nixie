@@ -4,9 +4,9 @@ import { buildSpanStateFromEvents } from './build-span-state-from-events';
 test('it labels each edit with the beforeinput before it', () => {
   expect(
     buildSpanStateFromEvents([
-      { event: 'beforeinput', inputType: 'insertText', data: 'a', selection: [0, 0] },
+      { event: 'beforeinput', inputType: 'insertText', selection: [0, 0] },
       { event: 'input', value: 'a' },
-      { event: 'beforeinput', inputType: 'insertFromPaste', data: null, selection: [1, 1] },
+      { event: 'beforeinput', inputType: 'insertFromPaste', selection: [1, 1] },
       { event: 'input', value: 'a pear' },
     ]),
   ).toStrictEqual({
@@ -18,18 +18,12 @@ test('it labels each edit with the beforeinput before it', () => {
   });
 });
 
-test('it labels an input with no beforeinput before it as unknown', () => {
+test('it makes the whole message typed for an input with no beforeinput before it', () => {
   expect(
     buildSpanStateFromEvents([
-      { event: 'beforeinput', inputType: 'insertText', data: 'a', selection: [0, 0] },
+      { event: 'beforeinput', inputType: 'insertFromPaste', selection: [0, 0] },
       { event: 'input', value: 'a' },
       { event: 'input', value: 'ab' },
     ]),
-  ).toStrictEqual({
-    spans: [
-      { end: 1, source: 'typed', start: 0 },
-      { end: 2, source: 'unknown', start: 1 },
-    ],
-    text: 'ab',
-  });
+  ).toStrictEqual({ spans: [{ end: 2, source: 'typed', start: 0 }], text: 'ab' });
 });

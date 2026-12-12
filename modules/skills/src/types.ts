@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { DefinitionsInForce, SkillOrigin } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
-import type { ProposalConfig, ProposalContext, ProposalOutcome } from '@heynixie/proposals';
+import type { ProposalContext, ProposalOutcome } from '@heynixie/proposals';
 import type { ToolRun } from '@heynixie/tools/definition';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { skillsWriteProposedCodec } from './write/skills-write-proposed-codec';
@@ -10,13 +10,11 @@ export interface SkillToolsContext {
   readonly log: Log;
   readonly clock: Pick<Clock, 'now'>;
 
-  // the lapse of each family; the defaults apply when the server sets none
-  readonly proposalConfig?: ProposalConfig | undefined;
   readonly readInForce: () => DefinitionsInForce | null;
 
   readonly refreshDefinitions: () => Promise<DefinitionsInForce | null>;
 
-  // seeds the definitions in force after a rule applies a write, and wakes the export
+  // seeds the definitions in force after a write applies, and wakes the export
   readonly runInForceSeed: () => Promise<void>;
 
   // what skill.write looks up in memory after it applies; without it, the result carries no

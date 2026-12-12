@@ -29,7 +29,6 @@ export function renderBriefEnvelope(
       kind: 'request',
       replyTo: null,
       sent: formatMessageTime(brief.sentAt, null, context.times),
-      onBehalfOf: [],
       body: brief.body,
     },
     mint,

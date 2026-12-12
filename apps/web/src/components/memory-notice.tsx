@@ -10,13 +10,13 @@ import { pickNoticeEntryStatus } from '../notice/pick-notice-entry-status';
 import { css } from '../styled-system/css';
 import type { MemoryNotice as MemoryNoticeData, MemoryNoticeEntry } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
+import { ViewToggle, viewButton } from './view-toggle';
 
 export interface MemoryNoticeProps {
   readonly notice: MemoryNoticeData;
 }
 
 const quiet = css({ color: 'textMuted', fontSize: 'sm' });
-const viewButton = css({ color: 'link', cursor: 'pointer', textDecoration: 'underline' });
 const entries = css({ display: 'flex', flexDirection: 'column', gap: '2', marginTop: '2' });
 
 export function MemoryNotice(props: MemoryNoticeProps): ReactNode {
@@ -47,25 +47,6 @@ export function MemoryNotice(props: MemoryNoticeProps): ReactNode {
         </ul>
       ) : null}
     </li>
-  );
-}
-
-interface ViewToggleProps {
-  readonly isOpen: boolean;
-
-  readonly onToggle: () => void;
-}
-
-function ViewToggle(props: ViewToggleProps): ReactNode {
-  return (
-    <button
-      aria-expanded={props.isOpen}
-      className={viewButton}
-      onClick={props.onToggle}
-      type="button"
-    >
-      View
-    </button>
   );
 }
 

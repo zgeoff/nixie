@@ -128,8 +128,7 @@ card with the cause `task_rules`.
 - For each tool that no allow rule covers, the card adds an allow rule `task-<short ID>` for the
   job, the tool, its effects and `@task`, so the job's calls reach the destinations that its
   definition lists.
-- The card never names `skill.write`, or another tool that grants more, in an allow rule, and never
-  excepts it from an ask rule. It lists each tool whose calls may still ask, and why.
+- The card lists each tool whose calls an ask rule that reads the call may still catch.
 - The card never changes a deny rule, or a rule whose match depends on arguments, destinations,
   sources or a condition.
 

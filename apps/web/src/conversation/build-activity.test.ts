@@ -255,6 +255,7 @@ test('it keeps a skill notice on its own line', () => {
     kind: 'skills.write_applied',
     sequence: 1,
     skillNotice: {
+      approvalID: '2b7e4c1a-9d3f-4e8a-b6c5-0f1e2d3c4b5a',
       name: 'kite-forecast',
       skillHash: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
       isNew: true,
@@ -267,6 +268,7 @@ test('it keeps a skill notice on its own line', () => {
       kind: 'skill',
       record: applied,
       notice: {
+        approvalID: '2b7e4c1a-9d3f-4e8a-b6c5-0f1e2d3c4b5a',
         name: 'kite-forecast',
         skillHash: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
         isNew: true,

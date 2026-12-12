@@ -20,15 +20,17 @@ export type HostContractInputs = InferContractRouterInputs<typeof hostContract>;
 
 export type LogRecord = ContractOutputs['conversation']['read']['records'][number];
 
-export type Span = ContractInputs['conversation']['send']['spans'][number];
+export type SpanSource = 'typed' | 'pasted' | 'dropped';
 
-export type SpanSource = Span['source'];
+export interface Span {
+  readonly start: number;
+  readonly end: number;
+  readonly source: SpanSource;
+}
 
 export interface SpanState {
   readonly spans: readonly Span[];
   readonly text: string;
-
-  readonly removed?: { readonly at: number; readonly text: string };
 }
 
 export interface PendingInput {
@@ -38,8 +40,6 @@ export interface PendingInput {
     readonly start: number;
   };
   readonly source: SpanSource;
-
-  readonly respacing?: string;
 }
 
 export type AudioMediaType = (typeof audioLimits.mediaTypes)[number];

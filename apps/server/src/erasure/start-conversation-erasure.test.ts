@@ -40,19 +40,13 @@ async function setupTest(setup: PurgeSetup) {
       return exit.records;
     },
 
-    // the kinds a purge writes, from its first record on
+    // the kinds the start writes for the purge and the upgrade, after the seeded records
     readKinds: (records: readonly { readonly kind: string }[]) =>
       records
         .map((record) => record.kind)
-        .slice(
-          records.findIndex(
-            (record) =>
-              record.kind === 'proposals.settled' || record.kind === 'memory.proposal_lapsed',
-          ),
-        )
+        .slice(records.findIndex((record) => record.kind === 'definitions_seeded'))
         .filter((kind) =>
           [
-            'memory.proposal_lapsed',
             'proposals.settled',
             'memory.version_added',
             'memory.version_keyed',
@@ -72,16 +66,16 @@ async function setupTest(setup: PurgeSetup) {
   };
 }
 
-test('it finishes a begun purge at the start: the lapse, the closing record, the labels, then the last mark, then erasure.finished', async () => {
+test('it finishes a begun purge at the start: the closing record, the labels, the last mark, erasure.finished, then the lapse of the open proposal', async () => {
   const ctx = await setupTest({ isOwned: true });
   const records = await ctx.stop();
 
   expect(ctx.readKinds(records)).toStrictEqual([
-    'proposals.settled',
     'memory.evidence_purge_closed',
     'memory.labelled',
     'memory.evidence_purged',
     'erasure.finished',
+    'proposals.settled',
   ]);
 });
 
@@ -90,13 +84,14 @@ test('it writes the bridge version of a shared-key item before the closing recor
   const records = await ctx.stop();
 
   expect(ctx.readKinds(records)).toStrictEqual([
-    'proposals.settled',
+    'memory.labelled',
     'memory.version_added',
     'memory.version_keyed',
     'memory.evidence_purge_closed',
     'memory.labelled',
     'memory.evidence_purged',
     'erasure.finished',
+    'proposals.settled',
   ]);
 });
 
@@ -193,9 +188,9 @@ test('it finishes a purge that no record forget owns, and writes no record.forgo
   invariant(records.length > 0);
 
   expect(ctx.readKinds(records)).toStrictEqual([
-    'proposals.settled',
     'memory.evidence_purge_closed',
     'memory.labelled',
     'memory.evidence_purged',
+    'proposals.settled',
   ]);
 });

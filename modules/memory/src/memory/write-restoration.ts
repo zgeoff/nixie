@@ -3,6 +3,7 @@ import type { Transaction } from 'kysely';
 import type { MemoryTables, RestoreRequest, StoreParts, VersionRef } from '../types';
 import { MemoryStateError } from '../utils/error/memory-state-error';
 import { parseEvidence } from '../utils/parse-evidence';
+import { parseSources } from '../utils/parse-sources';
 import { writeMemoryVersion } from './write-memory-version';
 
 export function writeRestoration(parts: StoreParts, request: RestoreRequest): Promise<VersionRef> {
@@ -19,10 +20,7 @@ export function writeRestoration(parts: StoreParts, request: RestoreRequest): Pr
 
       const until = before.row.until;
 
-      if (
-        before.row.state === 'active' &&
-        (until === null || until > parts.context.gate.clock.now())
-      ) {
+      if (before.row.state === 'active' && (until === null || until > parts.context.clock.now())) {
         throw new MemoryStateError(request.target.itemID, 'restore', 'active');
       }
 
@@ -34,6 +32,7 @@ export function writeRestoration(parts: StoreParts, request: RestoreRequest): Pr
         source: before.row.source,
         intentEvidence: null,
         until: null,
+        sources: parseSources(before.row.sources),
       };
     },
   });
@@ -55,7 +54,7 @@ async function writeLapsedUnpin(
     item?.state === 'active' &&
     item.is_pinned === 1 &&
     item.until !== null &&
-    item.until <= parts.context.gate.clock.now();
+    item.until <= parts.context.clock.now();
 
   if (!isLapsedPin) {
     return;

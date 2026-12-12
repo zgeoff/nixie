@@ -173,7 +173,6 @@ test('it lists a started task whose creation record names a brief message and ho
         to: 'tide-1',
         kind: 'request',
         replyTo: null,
-        onBehalfOf: [],
         hop: 0,
         hopLimit: 6,
         wake: true,

@@ -72,10 +72,7 @@ export async function startTestListen(options: TestListenOptions) {
     clock,
     zone: 'UTC',
     definitions: () => ({ snapshotHash: 'sha256:test' }),
-    builtIn: () =>
-      buildBuiltInBudgets(['audio.listen'], {
-        listen: { dayMicros: 1_000_000, monthMicros: 10_000_000 },
-      }),
+    builtIn: () => buildBuiltInBudgets(['audio.listen']),
   };
 
   const decide: DecisionPoint = buildAllowingDecisionPoint();

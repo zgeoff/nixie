@@ -10,7 +10,6 @@ async function setupTest() {
     tools: [{ name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } }],
   });
 
-  await standIn.approveServer();
   await standIn.signIn(standIn.mcp);
 
   api.setMcp(standIn.mcp);

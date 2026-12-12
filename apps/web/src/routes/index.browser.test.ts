@@ -316,6 +316,7 @@ test('it shows the notice of a skill that a rule applied, with its name, its ver
   await store.records.create({
     kind: 'skills.write_applied',
     skillNotice: {
+      approvalID: '2b7e4c1a-9d3f-4e8a-b6c5-0f1e2d3c4b5a',
       name: 'kite-forecast',
       skillHash: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
       isNew: true,

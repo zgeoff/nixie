@@ -1,8 +1,8 @@
 # Connect an MCP server
 
 Register nixie as an OAuth client, then add the server to your deployment config. Open **MCP
-servers** from **Menu** to approve the server and sign in. Check the server's card or ask the
-assistant to run `mcp.list_servers`.
+servers** from **Menu** to sign in. Check the server's card or ask the assistant to run
+`mcp.list_servers`.
 
 ## HTTPS and OAuth requirements
 
@@ -18,7 +18,7 @@ assistant to run `mcp.list_servers`.
    `https://nixie.example.org/connections/google/return`.
 3. Copy the client ID from the registration.
 
-## Add and approve the server
+## Add the server
 
 1. Add an entry under `mcp.servers` in your deployment config. Replace the example server ID, MCP
    endpoint and client ID with yours. List the scopes to request in `scope`. Separate them with
@@ -33,12 +33,10 @@ assistant to run `mcp.list_servers`.
          scope: documents.read
    ```
 
-2. Restart nixie and open **MCP servers** from **Menu**. Look for **Held** on the new server's card.
-3. While the proposal is open, select **Review the proposal to add this server** on the card.
-4. Check the URL, client ID and scopes on the proposal. If you configured a private network range,
-   check the range on the proposal too.
-5. Select **Add the server** and complete any passkey check. If the approved server has no grant,
-   check for **Added** and **Not signed in** on **MCP servers**.
+2. Restart nixie and open **MCP servers** from **Menu**. The config entry is your approval, so the
+   new server's card shows **Added** and **Not signed in**. The same holds when you widen an entry
+   with a new URL or client ID, more scopes or a wider private network range. A server that an
+   earlier release held after you declined it stays **Held** until you change its entry.
 
 ## Sign in to the MCP server
 

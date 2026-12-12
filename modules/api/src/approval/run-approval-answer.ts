@@ -159,7 +159,6 @@ function buildAnswerInput(answer: ApprovalAnswer, caller: Identity) {
     ...(answer.tickedPlaces === undefined ? {} : { tickedPlaces: answer.tickedPlaces }),
     ...(answer.deferUntil === undefined ? {} : { deferUntil: answer.deferUntil.getTime() }),
     ...(answer.note === undefined ? {} : { note: answer.note }),
-    ...(answer.memory === undefined ? {} : { memory: answer.memory }),
     ...(answer.mail === undefined ? {} : { mail: answer.mail }),
     identityID: caller.identityID,
     channel: 'browser' as const,

@@ -4,7 +4,7 @@ import { frameInputSchema } from './frame-input';
 import { jsonObjectSchema } from './json-object';
 
 // `request` is the sequence of the request's model.request_started record. `output` is a JSON
-// Schema that the answer's text must fit, which only the checker sets.
+// Schema that the answer's text must fit.
 export const loopHostFrameSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('request'),

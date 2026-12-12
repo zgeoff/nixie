@@ -57,7 +57,6 @@ test('it unpins the item at once, with a pinned record that names the thread of 
   );
 
   const core = await ctx.memory.store.readPinnedCore();
-  const pending = await ctx.memory.store.proposals.listPending();
 
   const records = await readRecords(ctx.memory.log, {
     afterSequence: 0,
@@ -71,7 +70,6 @@ test('it unpins the item at once, with a pinned record that names the thread of 
   });
 
   expect(core).toStrictEqual([]);
-  expect(pending).toStrictEqual([]);
 
   expect(records.map((entry) => [entry.record.thread, entry.record.payload])).toStrictEqual([
     [null, { itemID: item.itemID, isPinned: true }],

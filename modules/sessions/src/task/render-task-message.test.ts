@@ -14,7 +14,6 @@ test('it renders a task message in the envelope, with the attributes in order an
       to: 'conversation',
       kind: 'reply',
       replyTo: 'm7k2',
-      onBehalfOf: ['16035', '16036'],
       hop: 1,
       hopLimit: 20,
       wake: true,
@@ -34,14 +33,14 @@ test('it renders a task message in the envelope, with the attributes in order an
 
   expect(rendered).toBe(
     [
-      `<task-message id="p3x9" from="nixie, in the chat with the owner" kind="reply" reply-to="m7k2" sent="Tue 13 Oct, 03:05, UTC" on-behalf-of="16035 16036" fence="${fence}">`,
+      `<task-message id="p3x9" from="nixie, in the chat with the owner" kind="reply" reply-to="m7k2" sent="Tue 13 Oct, 03:05, UTC" fence="${fence}">`,
       'The one on Mill Lane opens at 6.',
       `</task-message fence="${fence}">`,
     ].join('\n'),
   );
 });
 
-test('it leaves out reply-to and on-behalf-of for a message that is no reply and passes nothing on', () => {
+test('it leaves out reply-to for a message that is no reply', () => {
   const record = buildMockLogRecord({
     kind: 'task_message',
     thread: 'conversation',
@@ -52,7 +51,6 @@ test('it leaves out reply-to and on-behalf-of for a message that is no reply and
       to: 'conversation',
       kind: 'chat',
       replyTo: null,
-      onBehalfOf: [],
       hop: 1,
       hopLimit: 20,
       wake: true,
@@ -93,7 +91,6 @@ test.each([
         to: 'conversation',
         kind: 'progress',
         replyTo: null,
-        onBehalfOf: [],
         hop: 1,
         hopLimit: 20,
         wake: true,
@@ -142,7 +139,6 @@ test('it labels a sender that the directory lists no more with its task ID', () 
       to: 'conversation',
       kind: 'progress',
       replyTo: null,
-      onBehalfOf: [],
       hop: 1,
       hopLimit: 20,
       wake: true,
@@ -301,7 +297,6 @@ test.each([
       to: 'conversation',
       kind: row.kind,
       replyTo: null,
-      onBehalfOf: [],
       hop: 1,
       hopLimit: 20,
       wake: true,
@@ -339,7 +334,6 @@ test("it renders a forgotten message's body as forgotten", () => {
       to: 'conversation',
       kind: 'chat',
       replyTo: null,
-      onBehalfOf: [],
       hop: 1,
       hopLimit: 20,
       wake: true,

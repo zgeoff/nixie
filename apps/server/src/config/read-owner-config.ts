@@ -1,17 +1,13 @@
 import type { OwnerConfig } from '../utils/owner-config-schema';
 
 // A value that holds a deployment: reference is a setting of the secrets file, which readSetting
-// returns, so the prompt never shows the model a reference in place of a name or a pronoun.
+// returns, so the prompt never shows the model a reference in place of a name.
 export function readOwnerConfig(
   config: OwnerConfig,
   readSetting: (reference: string) => string,
 ): OwnerConfig {
   return {
     name: readOwnerValue(config.name, readSetting),
-    pronouns: {
-      they: readOwnerValue(config.pronouns.they, readSetting),
-      their: readOwnerValue(config.pronouns.their, readSetting),
-    },
   };
 }
 

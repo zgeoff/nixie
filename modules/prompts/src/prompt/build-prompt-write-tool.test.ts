@@ -6,9 +6,10 @@ import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import invariant from 'tiny-invariant';
-import type { CheckPromptProposal } from '../types';
+import type { CheckPromptProposal, PromptsTables } from '../types';
 import { buildPromptWriteTool } from './build-prompt-write-tool';
+import { readPendingPromptProposals } from './read-pending-prompt-proposals';
+import { readPromptApproval } from './read-prompt-approval';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -70,14 +71,17 @@ test("it records no proposal when the calling step's own check refuses", async (
   expect({ outcome, records }).toStrictEqual({ outcome: expect.any(Error), records: [] });
 });
 
-test("it records a proposal on the caller's thread and returns its short ID", async () => {
+test("it records the override on the caller's thread, queues its export at once, and asks nobody", async () => {
   const ctx = await setupTest();
+
+  const wakeExports = mock(() => {});
 
   const tool = buildPromptWriteTool({
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
     checkProposal: () => [],
+    wakeExports,
   });
 
   const outcome = await tool.run(
@@ -96,40 +100,144 @@ test("it records a proposal on the caller's thread and returns its short ID", as
 
   const records = await readRecords(ctx.log, {
     afterSequence: 0,
-    kinds: ['prompts.override_proposed'],
+    kinds: ['prompts.override_proposed', 'prompts.override_approved'],
   });
+
+  const approvals = await ctx.log.writer.db
+    .$extendTables<PromptsTables>()
+    .selectFrom('prompt_approvals')
+    .select(['prompt_id', 'state', 'thread'])
+    .execute();
 
   expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
-      status: 'pending',
-      proposalID: expect.stringMatching(/^[a-z0-9]{10}$/u),
-      message: expect.stringMatching(/^pending approval as [a-z0-9]{10}$/u),
+      status: 'submitted',
+      message: expect.stringContaining('nixie opens a pull request on the definitions repo'),
     },
   });
 
-  invariant(outcome.status === 'ok');
+  expect(wakeExports).toHaveBeenCalledTimes(1);
+
+  expect(approvals).toStrictEqual([
+    { prompt_id: 'compaction', state: 'current', thread: 'conversation' },
+  ]);
+
+  expect(records.map((entry) => [entry.record.kind, entry.record.thread])).toStrictEqual([
+    ['prompts.override_proposed', 'conversation'],
+    ['prompts.override_approved', 'conversation'],
+  ]);
 
   expect(records.map((entry) => entry.record)).toMatchObject([
     {
-      kind: 'prompts.override_proposed',
-      thread: 'conversation',
-      definitions: { snapshotHash: 'snapshot-a', personaVersion: 'persona-a' },
       payload: {
-        proposalID: expect.stringMatching(/^[0-9a-f-]{36}$/u),
         promptID: 'compaction',
         proposalHash: expect.stringMatching(/^[0-9a-f]{64}$/u),
         baseHash: null,
         entry: { safety: 'prompts/compaction-safety.md' },
-        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
         reason: 'The summaries ramble past the word target.',
         provenance: { runID: 'run-1', callID: 'call-1', profile: 'standard' },
       },
     },
+    { payload: { approver: 'rule', isEdited: false } },
   ]);
 });
 
-test('it records the hash of the override in force as the base of the proposal', async () => {
+test('it leaves no pending proposal for an override that the rules allowed', async () => {
+  const ctx = await setupTest();
+
+  const context = {
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    checkProposal: () => [],
+  };
+
+  await buildPromptWriteTool(context).run(
+    buildMockToolCall({
+      callID: 'call-1',
+      tool: 'prompt.write',
+      input: {
+        id: 'compaction',
+        entry: { safety: 'prompts/compaction-safety.md' },
+        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        reason: 'The summaries ramble past the word target.',
+      },
+    }),
+    buildMockToolContext({ run: { runID: 'run-1' } }),
+  );
+
+  const pending = await readPendingPromptProposals(context);
+
+  expect(pending).toStrictEqual([]);
+});
+
+test('it keeps the reason of an override that the rules allowed for its export', async () => {
+  const ctx = await setupTest();
+
+  await buildPromptWriteTool({
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    checkProposal: () => [],
+  }).run(
+    buildMockToolCall({
+      callID: 'call-1',
+      tool: 'prompt.write',
+      input: {
+        id: 'compaction',
+        entry: { safety: 'prompts/compaction-safety.md' },
+        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        reason: 'The summaries ramble past the word target.',
+      },
+    }),
+    buildMockToolContext({ run: { runID: 'run-1' } }),
+  );
+
+  const [row] = await ctx.log.writer.db
+    .$extendTables<PromptsTables>()
+    .selectFrom('prompt_approvals')
+    .select('approval_id')
+    .execute();
+
+  const approval = await readPromptApproval(ctx.log.writer.db, row?.approval_id ?? '');
+
+  expect(approval.reason).toBe('The summaries ramble past the word target.');
+});
+
+test('it records the owner as the approver of a call that the owner approved', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildPromptWriteTool({
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    checkProposal: () => [],
+  });
+
+  await tool.run(
+    buildMockToolCall({
+      callID: 'call-1',
+      tool: 'prompt.write',
+      input: {
+        id: 'compaction',
+        entry: { safety: 'prompts/compaction-safety.md' },
+        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        reason: 'The summaries ramble past the word target.',
+      },
+    }),
+    { ...buildMockToolContext({ run: { runID: 'run-1' } }), isApproved: true },
+  );
+
+  const records = await readRecords(ctx.log, {
+    afterSequence: 0,
+    kinds: ['prompts.override_approved'],
+  });
+
+  expect(records.map((entry) => entry.record)).toMatchObject([{ payload: { approver: 'owner' } }]);
+});
+
+test('it records the hash of the override in force as the base of the override', async () => {
   const ctx = await setupTest();
 
   const tool = buildPromptWriteTool({
@@ -216,7 +324,7 @@ test('it passes the entry and the files to the definitions check, and refuses wi
   expect(records).toStrictEqual([]);
 });
 
-test('it refuses a proposal with no reason', async () => {
+test('it refuses an override with no reason', async () => {
   const ctx = await setupTest();
 
   const tool = buildPromptWriteTool({
@@ -242,11 +350,11 @@ test('it refuses a proposal with no reason', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'a proposal needs a reason, in a sentence',
+    message: 'an override needs a reason, in a sentence',
   });
 });
 
-test('it refuses a proposal before any definitions are in force', async () => {
+test('it refuses an override before any definitions are in force', async () => {
   const ctx = await setupTest();
 
   const tool = buildPromptWriteTool({

@@ -2,7 +2,8 @@ import type { RawBuilder } from 'kysely';
 import { sql } from 'kysely';
 
 export interface ProposalStateFilter {
-  readonly state: 'open' | 'closed' | 'declined';
+  // missing matches a memory proposal whose shared row is gone
+  readonly state: 'open' | 'closed' | 'declined' | 'missing';
 
   // an open proposal counts only while its lapse lies ahead of this time, when it is given
   readonly nowMs?: number;
@@ -14,6 +15,10 @@ export function buildProposalStateFilter(
   column = 'proposal_id',
 ): RawBuilder<boolean> {
   const ref = sql.ref(column);
+
+  if (filter.state === 'missing') {
+    return sql`${ref} not in (select proposal_id from proposals)`;
+  }
 
   if (filter.state === 'declined') {
     return sql`${ref} in (select proposal_id from proposals where state = 'declined')`;

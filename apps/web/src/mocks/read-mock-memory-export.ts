@@ -3,7 +3,7 @@ import type { StoredMemoryItem } from './to-mock-memory-item';
 
 export function readMockMemoryExport(exportedAt: Date): readonly string[] {
   const header = {
-    schemaVersion: 11,
+    schemaVersion: 12,
     exportedAt: exportedAt.toISOString(),
     snapshotHash: 'sha256:mock',
   };
@@ -73,10 +73,16 @@ function toExportItem(item: StoredMemoryItem) {
         proposalID: version.proposalID,
         checks: version.checks,
         writerModel: version.writerModel,
-        checkerModel: version.checkerModel,
         snapshotHash: 'sha256:mock',
         recordedAt: version.recordedAt.toISOString(),
       },
+      sources: version.sources.map((source) => ({
+        eventID: source.eventID,
+        isForgotten: source.isForgotten,
+        kind: source.kind,
+        task: source.task,
+        tool: source.tool,
+      })),
     })),
   };
 }

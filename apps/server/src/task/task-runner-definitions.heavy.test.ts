@@ -433,7 +433,6 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
     context: 'task',
     definitionHash: 'hash-1',
     definitionID: 'water-the-tomatoes',
-    onBehalfOf: [],
     sources: [],
     turnMessageSequence: null,
   });
@@ -579,7 +578,6 @@ test('it starts a task run of a wakeable definition task on a question from the 
     kind: 'question',
     body: 'Did the tomatoes get water this morning?',
     replyTo: null,
-    onBehalfOf: [],
     wake: true,
   });
 
@@ -728,7 +726,6 @@ test.each([
       kind: 'report',
       body: 'The tomatoes are watered.',
       replyTo: null,
-      onBehalfOf: [],
       wake: true,
     });
 

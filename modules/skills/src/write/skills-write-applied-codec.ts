@@ -12,7 +12,7 @@ export const skillsWriteAppliedCodec = defineRecordCodec(
     name: z.string(),
     skillHash: z.string(),
     baseHash: z.string().nullable(),
-    rule: ruleSchema,
+    rule: ruleSchema.nullable(),
     provenance: provenanceSchema,
   }),
 );

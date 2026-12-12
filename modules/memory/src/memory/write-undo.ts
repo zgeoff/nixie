@@ -1,5 +1,6 @@
 import type { StoreParts, UndoRequest, VersionRef } from '../types';
 import { parseEvidence } from '../utils/parse-evidence';
+import { parseSources } from '../utils/parse-sources';
 import { writeMemoryVersion } from './write-memory-version';
 
 export function writeUndo(parts: StoreParts, request: UndoRequest): Promise<VersionRef> {
@@ -20,6 +21,7 @@ export function writeUndo(parts: StoreParts, request: UndoRequest): Promise<Vers
         evidence: parseEvidence(earlier.row.evidence),
         source: earlier.row.source,
         intentEvidence: parseEvidence(earlier.row.intent_evidence),
+        sources: parseSources(earlier.row.sources),
         until: undone.row.origin === 'lapse' ? null : earlier.row.until,
         ...(undone.row.previous_subject === null ? {} : { subject: undone.row.previous_subject }),
       };

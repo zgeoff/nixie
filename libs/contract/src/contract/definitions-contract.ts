@@ -33,7 +33,36 @@ const undo = signedIn.errors(reusedIDErrors).errors({
   ONE_SHOT_PAST: { message: 'The time of that one-time trigger has passed' },
 });
 
+const writtenSkill = signedIn.errors({
+  NOT_FOUND: { message: 'No skill nixie wrote has this approval ID' },
+});
+
+const skillFileChangeSchema = z.object({
+  path: z.string(),
+
+  // null when the file is absent from that version
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+});
+
 export const definitionsContract = {
+  // What a skill nixie wrote changed from the version the definitions repo puts in force, which an
+  // undo restores.
+  readSkillChange: writtenSkill.input(z.object({ approvalID: z.string().min(1).max(64) })).output(
+    z.object({
+      name: z.string(),
+      isInForce: z.boolean(),
+      isInRepo: z.boolean(),
+      files: z.array(skillFileChangeSchema),
+    }),
+  ),
+
+  // Retires a skill nixie wrote, so the definitions repo's version of it is in force again.
+  undoSkill: writtenSkill
+    .errors({ NOT_IN_FORCE: { message: 'The skill nixie wrote is no longer in force' } })
+    .input(z.object({ approvalID: z.string().min(1).max(64) }))
+    .output(z.object({ approvalID: z.string() })),
+
   // A change ID or a short ID names the change. No tool reaches it.
   undo: undo
     .input(z.object({ clientActionID: z.uuid(), changeID: z.string().min(1).max(64) }))
