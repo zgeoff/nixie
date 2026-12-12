@@ -26,7 +26,7 @@ export type InboxMessage = z.infer<typeof inboxMessageSchema>;
 
 // The guest never sees the profile's credential: the sandbox's grant injects it, and the guest holds
 // a placeholder.
-export const agentSDKTurnProfileSchema = z
+const agentSDKTurnProfileSchema = z
   .object({
     harness: z.literal('agent-sdk'),
     model: z.string().min(1),
