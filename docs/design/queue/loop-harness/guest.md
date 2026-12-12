@@ -386,8 +386,8 @@ The `checker` role:
   built on the 3 routes that passed, and does not wait for this route, because no deployment holds
   an Anthropic API key to measure with. A release build serves a profile on that route today,
   unmeasured, which is an accepted risk: you chose the profile, you see a refused request or a
-  higher bill, and one config edit undoes it. When the route refuses a shape or misses the cache,
-  set `tool_search: false` on that profile, and bring the result to the owner.
+  higher bill, and you undo it with one config edit. When the route refuses a shape or misses the
+  cache, set `tool_search: false` on that profile, and bring the result to the owner.
 - **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
   skills that name a tool then stay true, and the tools module holds both directions of the mapping.
   A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to
