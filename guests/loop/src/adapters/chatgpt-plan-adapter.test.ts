@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { brokerPlaceholder } from '@heynixie/wire/guest';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
+import { z } from 'zod';
 import { buildMockRequestFrame } from '../test-utils/build-mock-request-frame';
 import { buildResponsesStream } from '../test-utils/build-responses-stream';
 import { parseRequestBody } from '../test-utils/parse-request-body';
@@ -262,4 +263,315 @@ test('it sends an image block as a data URL', async () => {
   );
 
   expect(api.requests[0]?.body).toContain('data:image/png;base64,iVBORw0KGgo=');
+});
+
+test('it takes each deferred tool out of the additional_tools item, and adds no tool list', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'Kale.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: {
+        api: 'openai-responses',
+        model: 'gpt-6.2-sol',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+      },
+      input: {
+        tools: [
+          {
+            name: 'beds_water',
+            description: 'Waters a bed.',
+            inputSchema: { type: 'object' },
+            isDeferred: true,
+          },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const items = z.array(z.unknown()).parse(body['input']);
+
+  expect({ hasTools: Object.hasOwn(body, 'tools'), first: items[0] }).toStrictEqual({
+    hasTools: false,
+    first: {
+      type: 'additional_tools',
+      role: 'developer',
+      tools: [
+        {
+          type: 'function',
+          name: 'tool_search',
+          description: 'Finds a tool.',
+          parameters: { type: 'object' },
+          strict: null,
+        },
+      ],
+    },
+  });
+});
+
+test('it sends every tool in the additional_tools item when none is deferred', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'Kale.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: {
+        api: 'openai-responses',
+        model: 'gpt-6.2-sol',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+      },
+      input: {
+        tools: [
+          { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+      },
+    }),
+  );
+
+  const body = parseRequestBody(api.requests[0]?.body);
+  const items = z.array(z.unknown()).parse(body['input']);
+
+  expect({ hasTools: Object.hasOwn(body, 'tools'), first: items[0] }).toStrictEqual({
+    hasTools: false,
+    first: {
+      type: 'additional_tools',
+      role: 'developer',
+      tools: [
+        {
+          type: 'function',
+          name: 'beds_water',
+          description: 'Waters a bed.',
+          parameters: { type: 'object' },
+          strict: null,
+        },
+        {
+          type: 'function',
+          name: 'tool_search',
+          description: 'Finds a tool.',
+          parameters: { type: 'object' },
+          strict: null,
+        },
+      ],
+    },
+  });
+});
+
+test.each([{ loads: ['beds_water'] }, { loads: ['beds_water', 'beds_dig'] }])(
+  'it puts a completed tool search pair after the result that loads $loads',
+  async (row) => {
+    const ctx = setupTest();
+
+    const api = serveScriptedModelAPI([
+      buildResponsesStream({
+        items: [{ type: 'message', id: 'msg_1', text: 'Done.' }],
+        status: 'completed',
+      }),
+    ]);
+
+    await ctx.requestAnswer(
+      buildMockRequestFrame({
+        profile: {
+          api: 'openai-responses',
+          model: 'gpt-6.2-sol',
+          credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+        },
+        input: {
+          tools: [
+            {
+              name: 'beds_water',
+              description: 'Waters a bed.',
+              inputSchema: { type: 'object' },
+              isDeferred: true,
+            },
+            {
+              name: 'beds_dig',
+              description: 'Digs a bed.',
+              inputSchema: { type: 'object' },
+              isDeferred: true,
+            },
+            { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+          ],
+          messages: [
+            { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+            {
+              role: 'assistant',
+              content: [
+                {
+                  type: 'call',
+                  id: 'call_1|fc_1',
+                  name: 'tool_search',
+                  input: { query: 'water' },
+                },
+              ],
+              source: {
+                provider: 'openai-codex',
+                api: 'openai-codex-responses',
+                model: 'gpt-6.2-sol',
+              },
+            },
+            {
+              role: 'result',
+              call: 0,
+              isError: false,
+              content: [{ type: 'text', text: row.loads.join(' ') }],
+              loads: [...row.loads],
+            },
+          ],
+        },
+      }),
+    );
+
+    const body = parseRequestBody(api.requests[0]?.body);
+    const items = z.array(z.unknown()).parse(body['input']);
+
+    expect(items.slice(4, 7)).toStrictEqual([
+      { type: 'function_call_output', call_id: 'call_1', output: row.loads.join(' ') },
+      {
+        type: 'tool_search_call',
+        call_id: 'call_1_tool_search',
+        execution: 'client',
+        status: 'completed',
+        arguments: { query: 'water' },
+      },
+      {
+        type: 'tool_search_output',
+        call_id: 'call_1_tool_search',
+        execution: 'client',
+        status: 'completed',
+        tools: row.loads.map((name) => ({
+          type: 'function',
+          name,
+          description: name === 'beds_water' ? 'Waters a bed.' : 'Digs a bed.',
+          parameters: { type: 'object' },
+          strict: null,
+          defer_loading: true,
+        })),
+      },
+    ]);
+  },
+);
+
+test('it sends the same bytes twice for an input that defers and loads a tool', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'Done.' }],
+      status: 'completed',
+    }),
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_2', text: 'Done.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  const frame = buildMockRequestFrame({
+    profile: {
+      api: 'openai-responses',
+      model: 'gpt-6.2-sol',
+      credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+    },
+    input: {
+      tools: [
+        {
+          name: 'beds_water',
+          description: 'Waters a bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+        { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+      ],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'call', id: 'call_1|fc_1', name: 'tool_search', input: { query: 'water' } },
+          ],
+          source: {
+            provider: 'openai-codex',
+            api: 'openai-codex-responses',
+            model: 'gpt-6.2-sol',
+          },
+        },
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'beds_water' }],
+          loads: ['beds_water'],
+        },
+      ],
+    },
+  });
+
+  await ctx.requestAnswer(frame);
+  await ctx.requestAnswer(frame);
+
+  expect(api.requests[0]?.body).toBe(api.requests[1]?.body ?? '');
+});
+
+test('it refuses a result that loads a tool the input lacks, and sends nothing', async () => {
+  const ctx = setupTest();
+  const api = serveScriptedModelAPI([]);
+
+  const answer = await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: {
+        api: 'openai-responses',
+        model: 'gpt-6.2-sol',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+      },
+      input: {
+        tools: [
+          { name: 'tool_search', description: 'Finds a tool.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'call_1|fc_1', name: 'tool_search', input: { query: 'water' } },
+            ],
+            source: {
+              provider: 'openai-codex',
+              api: 'openai-codex-responses',
+              model: 'gpt-6.2-sol',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'beds_water' }],
+            loads: ['beds_water'],
+          },
+        ],
+      },
+    }),
+  );
+
+  expect({ answer, requests: api.requests.length }).toStrictEqual({
+    answer: {
+      type: 'failed',
+      error: 'invalid_request',
+      detail: 'a result loads beds_water, a tool the input lacks',
+    },
+    requests: 0,
+  });
 });
