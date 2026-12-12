@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.162.0](https://github.com/zgeoff/nixie/compare/v0.161.0...v0.162.0) (2026-12-12)
+
+
+### Features
+
+* **models:** serve roles on the loop harness in a release build ([#1966](https://github.com/zgeoff/nixie/issues/1966)) ([6075e91](https://github.com/zgeoff/nixie/commit/6075e913b84825ff1a7fca7304fa9b410128edff))
+* **sessions:** add tool search to the loop harness ([#1965](https://github.com/zgeoff/nixie/issues/1965)) ([16677fd](https://github.com/zgeoff/nixie/commit/16677fd82bae6d4e919168aef671150a2bad8683))
+
 ## [0.161.0](https://github.com/zgeoff/nixie/compare/v0.160.0...v0.161.0) (2026-12-12)
 
 
