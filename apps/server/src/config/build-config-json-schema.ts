@@ -11,6 +11,9 @@ interface ReleaseRule {
 // z.url checks the protocol of an http URL and that :// follows it, which format uri leaves out
 const httpURLPattern = '^[Hh][Tt][Tt][Pp][Ss]?://';
 
+// z.url refuses a port above 65535, and reads leading zeros as part of the number
+const outOfRangePortPattern = String.raw`^[^:]*://(?:[^/\\]*@)?(?:\[[^\]/\\]*\]|[^/\\:@\[\]]*):0*(?:[1-9]\d{5,}|6553[6-9]|655[4-9]\d|65[6-9]\d{2}|6[6-9]\d{3}|[7-9]\d{4})`;
+
 const loopProfilePath = [
   'properties',
   'models',
@@ -127,12 +130,19 @@ const releaseRules: readonly ReleaseRule[] = [
   },
 
   // A loop profile's base_url takes an origin and a path only, with no * that the broker reads as a
-  // wildcard, and a ChatGPT plan login on openai-responses sends to chatgpt.com.
+  // wildcard, and a ChatGPT plan login on openai-responses sends to chatgpt.com. An empty user name
+  // and password pass at runtime, and a backslash ends the host as / does.
   {
     path: [...loopProfilePath, 'properties', 'base_url'],
     keywords: () => ({
       pattern: httpURLPattern,
-      not: { anyOf: [{ pattern: '[?#*]' }, { pattern: '^[^:]*://[^/]*@' }] },
+      not: {
+        anyOf: [
+          { pattern: '[?#*]' },
+          { pattern: String.raw`^[^:]*://[^/\\@]*[^/\\@:][^/\\@]*@` },
+          { pattern: outOfRangePortPattern },
+        ],
+      },
     }),
   },
   {

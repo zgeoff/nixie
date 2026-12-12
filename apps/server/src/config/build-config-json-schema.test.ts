@@ -206,6 +206,21 @@ test.each([
     isAccepted: false,
   },
   {
+    name: 'a base_url with an empty user name',
+    profile: { api: 'anthropic-messages', base_url: 'https://@models.example.com' },
+    isAccepted: true,
+  },
+  {
+    name: 'a base_url with port 65536',
+    profile: { api: 'anthropic-messages', base_url: 'https://models.example.com:65536' },
+    isAccepted: false,
+  },
+  {
+    name: 'a base_url with port 65535',
+    profile: { api: 'anthropic-messages', base_url: 'https://models.example.com:65535' },
+    isAccepted: true,
+  },
+  {
     name: 'a base_url with a path',
     profile: { api: 'anthropic-messages', base_url: 'https://models.example.com/v1' },
     isAccepted: true,
