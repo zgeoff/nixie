@@ -41,11 +41,25 @@ test.each([
   { form: 'an HTTPS URL', url: 'https://code.example.org/acme/garden.git' },
   { form: 'an SSH address', url: 'git@code.example.org:acme/garden.git' },
   { form: 'an SSH URL', url: 'ssh://git@code.example.org/acme/garden.git' },
+  { form: 'an SSH address with no user', url: 'code.example.org:acme/garden.git' },
 ])('it names the host of a repository given as $form as the start destination', async (row) => {
   const ctx = await setupTest();
   const resolved = await ctx.resolveDestinations({ repo: { url: row.url, ref: 'main' } });
 
   expect(resolved).toStrictEqual({ status: 'ok', destinations: [{ value: 'code.example.org' }] });
+});
+
+test('it names a repository with no host by its whole address, which no host rule covers', async () => {
+  const ctx = await setupTest();
+
+  const resolved = await ctx.resolveDestinations({
+    repo: { url: 'file:///srv/garden.git', ref: 'main' },
+  });
+
+  expect(resolved).toStrictEqual({
+    status: 'ok',
+    destinations: [{ value: 'file:///srv/garden.git' }],
+  });
 });
 
 test('it names the joined session, prefixed with the adapter ID, as the join destination', async () => {

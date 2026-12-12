@@ -64,10 +64,10 @@ async function resolveStartDestinations(
   };
 }
 
-const scpPattern = /^[^@/\s]+@(?<host>[^:/\s]+):/u;
+const scpPattern = /^(?:[^@/\s]+@)?(?<host>[^:/\s]+):/u;
 
-// The host of a Git remote, from a URL or from the SSH form `user@host:path`. A remote in neither
-// form stays as it is, so no rule that names a host covers it.
+// The host of a Git remote, from a URL or from the SSH form `[user@]host:path`. A remote with no
+// host stays as it is, so no rule that names a host covers it.
 function pickRepoHost(url: string): string {
   const trimmed = url.trim();
   const scp = scpPattern.exec(trimmed)?.groups?.['host'];
@@ -76,5 +76,7 @@ function pickRepoHost(url: string): string {
     return scp.toLowerCase();
   }
 
-  return URL.canParse(trimmed) ? new URL(trimmed).hostname.toLowerCase() : trimmed;
+  const host = URL.canParse(trimmed) ? new URL(trimmed).hostname.toLowerCase() : '';
+
+  return host === '' ? trimmed : host;
 }

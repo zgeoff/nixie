@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildActionHash } from '@heynixie/policy/action';
+import { buildPlaceRuleBody } from '@heynixie/policy/place';
 import {
   buildAllowingDecisionPoint,
   buildPolicyCall,
@@ -529,6 +530,41 @@ test('it allows a click on a plain link to a site you have not marked, under the
   );
 
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
+});
+
+test('it allows a click on a control that acts on a site at Act, under the place rule for acting', async () => {
+  const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });
+
+  await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  const prepared = await ctx.prepare('computer.browser_click', { tab: 't1', element: 'E1' });
+
+  invariant('destinations' in prepared, 'the click is prepared');
+
+  const placeAct = buildPlaceRuleBody('act', ['site.test']);
+
+  invariant(placeAct, 'the place rule for acting has a body');
+
+  const decide = readStarterDecisionPoint((tool) => ctx.tool(tool).declaration, {
+    readInputs: () =>
+      Promise.resolve({
+        rules: [buildRuleEntry('place-act', placeAct)],
+        places: [],
+        tools: new Map(),
+      }),
+  });
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'computer.browser_click',
+      toolList: ['computer.browser_click'],
+      args: { tab: 't1', element: 'E1' },
+      effects: prepared.effects ?? [],
+      destinations: prepared.destinations.map((value) => ({ value })),
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'place-act' } });
 });
 
 test('it asks before a click on a control that acts when an ask rule catches fetches', async () => {
