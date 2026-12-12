@@ -11,6 +11,16 @@ interface ReleaseRule {
 // z.url checks the protocol of an http URL and that :// follows it, which format uri leaves out
 const httpURLPattern = '^[Hh][Tt][Tt][Pp][Ss]?://';
 
+const loopProfilePath = [
+  'properties',
+  'models',
+  'properties',
+  'profiles',
+  'additionalProperties',
+  'oneOf',
+  '2',
+];
+
 // z.toJSONSchema drops every rule that zod checks in code, such as a refinement, so these rules
 // add each one back to the published schema.
 const releaseRules: readonly ReleaseRule[] = [
@@ -75,6 +85,30 @@ const releaseRules: readonly ReleaseRule[] = [
       'base_url',
     ],
     keywords: () => ({ pattern: httpURLPattern }),
+  },
+
+  // A loop profile's base_url takes an origin and a path only, with no * that the broker reads as a
+  // wildcard, and a ChatGPT plan login on openai-responses sends to chatgpt.com.
+  {
+    path: [...loopProfilePath, 'properties', 'base_url'],
+    keywords: () => ({
+      pattern: httpURLPattern,
+      not: { anyOf: [{ pattern: '[?#*]' }, { pattern: '^[^:]*://[^/]*@' }] },
+    }),
+  },
+  {
+    path: loopProfilePath,
+    keywords: () => ({
+      anyOf: [
+        {
+          not: {
+            properties: { plan_login: { const: true }, api: { const: 'openai-responses' } },
+            required: ['plan_login', 'api'],
+          },
+        },
+        { properties: { base_url: { enum: ['https://chatgpt.com', 'https://chatgpt.com/'] } } },
+      ],
+    }),
   },
   {
     path: [

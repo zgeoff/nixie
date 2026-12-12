@@ -179,6 +179,142 @@ test('it accepts a loop profile, which a release build gives the conversation ro
   expect([isPublished, isRuntime]).toStrictEqual([true, true]);
 });
 
+test.each([
+  {
+    name: 'an ftp base_url',
+    profile: { api: 'anthropic-messages', base_url: 'ftp://models.example.com' },
+    isAccepted: false,
+  },
+  {
+    name: 'a base_url with a query',
+    profile: { api: 'anthropic-messages', base_url: 'https://models.example.com/v1?key=1' },
+    isAccepted: false,
+  },
+  {
+    name: 'a base_url with a fragment',
+    profile: { api: 'anthropic-messages', base_url: 'https://models.example.com/v1#top' },
+    isAccepted: false,
+  },
+  {
+    name: 'a base_url with a *',
+    profile: { api: 'anthropic-messages', base_url: 'https://models.example.com/*' },
+    isAccepted: false,
+  },
+  {
+    name: 'a base_url with a user name',
+    profile: { api: 'anthropic-messages', base_url: 'https://reed@models.example.com' },
+    isAccepted: false,
+  },
+  {
+    name: 'a base_url with a path',
+    profile: { api: 'anthropic-messages', base_url: 'https://models.example.com/v1' },
+    isAccepted: true,
+  },
+  {
+    name: 'a plan login on openai-responses away from chatgpt.com',
+    profile: {
+      api: 'openai-responses',
+      base_url: 'https://models.example.com',
+      plan_login: true,
+    },
+    isAccepted: false,
+  },
+  {
+    name: 'a plan login on openai-responses at chatgpt.com',
+    profile: { api: 'openai-responses', base_url: 'https://chatgpt.com', plan_login: true },
+    isAccepted: true,
+  },
+  {
+    name: 'a plan login on anthropic-messages',
+    profile: {
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.com',
+      plan_login: true,
+    },
+    isAccepted: true,
+  },
+])('it agrees with the runtime check on a loop profile with $name', (row) => {
+  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
+
+  onTestFinished(() => {
+    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
+  });
+
+  const ctx = setupTest();
+
+  const config = {
+    models: {
+      profiles: {
+        main: {
+          harness: 'loop',
+          credential: 'deployment:models',
+          model: 'model-large',
+          effort: 'medium',
+          context_window: 200_000,
+          ...row.profile,
+        },
+        voice: {
+          harness: 'agent-sdk',
+          base_url: 'https://models.example.com',
+          credential: 'deployment:models',
+          auth_header: 'x-api-key',
+          model: 'claude-haiku-5-5',
+          effort: 'medium',
+        },
+      },
+      roles: { conversation: 'main', call: 'voice' },
+    },
+    imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+    definitions: { source: { kind: 'path', path: '/definitions' } },
+    spendStop: {
+      control: 'https://gateway.example.com:9000',
+      token: 'deployment:gateway_token',
+      modelURL: 'https://gateway.example.com',
+    },
+  };
+
+  const isPublished = ctx.validate(config).valid;
+  const isRuntime = deploymentConfigSchema.safeParse(config).success;
+
+  expect([isPublished, isRuntime]).toStrictEqual([row.isAccepted, row.isAccepted]);
+});
+
+test('it accepts the call role on a loop profile, which a release build refuses', () => {
+  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
+
+  onTestFinished(() => {
+    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
+  });
+
+  const ctx = setupTest();
+
+  const config = {
+    models: {
+      profiles: {
+        main: {
+          harness: 'loop',
+          api: 'anthropic-messages',
+          base_url: 'https://models.example.com',
+          credential: 'deployment:models',
+          model: 'model-large',
+          effort: 'medium',
+          context_window: 200_000,
+          prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+        },
+      },
+      roles: { conversation: 'main', call: 'main' },
+    },
+    imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+    definitions: { source: { kind: 'path', path: '/definitions' } },
+  };
+
+  const isSchemaValid = ctx.validate(config).valid;
+  const isNixieValid = deploymentConfigSchema.safeParse(config).success;
+
+  expect(isSchemaValid).toBeTrue();
+  expect(isNixieValid).toBeFalse();
+});
+
 test('it refuses an unknown key in a section', () => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 

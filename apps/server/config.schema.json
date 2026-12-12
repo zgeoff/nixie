@@ -403,7 +403,18 @@
                   },
                   "base_url": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+                    "not": {
+                      "anyOf": [
+                        {
+                          "pattern": "[?#*]"
+                        },
+                        {
+                          "pattern": "^[^:]*://[^/]*@"
+                        }
+                      ]
+                    }
                   },
                   "credential": {
                     "anyOf": [
@@ -558,7 +569,35 @@
                   "effort",
                   "context_window"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "plan_login": {
+                          "const": true
+                        },
+                        "api": {
+                          "const": "openai-responses"
+                        }
+                      },
+                      "required": [
+                        "plan_login",
+                        "api"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "base_url": {
+                        "enum": [
+                          "https://chatgpt.com",
+                          "https://chatgpt.com/"
+                        ]
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
