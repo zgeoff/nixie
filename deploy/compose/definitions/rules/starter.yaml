@@ -18,7 +18,7 @@ allow-service-writes:
 
 allow-sends-within-limits:
   outcome: allow
-  effects: [send]
+  effects: [send, fetch] # fetch too, so a browser click that sends is covered
   destinations: ['@known', '@self', '@task'] # a send to anyone else asks, a reply included
   note: A send to someone you know, to yourself or to a place of the task goes. Any other asks.
 

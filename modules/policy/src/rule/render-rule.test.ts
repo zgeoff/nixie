@@ -187,7 +187,7 @@ test('it renders every rule of the starter template as one sentence', async () =
     ['allow-scheduling', '**Allow** a call when every effect it has is `schedule`.'],
     [
       'allow-sends-within-limits',
-      '**Allow** a call when every effect it has is `send` and every destination matches a place you know, one of your own or a destination of the task.',
+      '**Allow** a call when every effect it has is `fetch` or `send` and every destination matches a place you know, one of your own or a destination of the task.',
     ],
     [
       'allow-service-writes',

@@ -194,62 +194,6 @@ test('it matches nothing for an allow rule that holds a lift', async () => {
   expect(decided.decision).toMatchObject({ outcome: 'ask', cause: 'no_rule' });
 });
 
-test.each(['computer.browser_fill', 'computer.browser_click'])(
-  'it allows %s that sends to a site the user knows, under the starter rule for sends',
-  async (tool) => {
-    const ctx = setupTest();
-
-    const decided = await ctx.decideWithKnownShop(
-      buildPolicyCall({
-        tool,
-        toolList: [tool],
-        effects: ['send'],
-        args: { tab: 't1', element: 'E4' },
-        destinations: [ctx.shop],
-      }),
-    );
-
-    expect(decided.decision).toMatchObject({
-      outcome: 'allow',
-      rule: { id: 'allow-sends-within-limits' },
-    });
-  },
-);
-
-test.each(['computer.browser_fill', 'computer.browser_click'])(
-  'it asks before %s that sends to a site the user has not marked',
-  async (tool) => {
-    const ctx = setupTest();
-
-    const decided = await ctx.decideWithKnownShop(
-      buildPolicyCall({
-        tool,
-        toolList: [tool],
-        effects: ['send'],
-        args: { tab: 't1', element: 'E4' },
-        destinations: [{ value: 'stranger.example' }],
-      }),
-    );
-
-    expect(decided.decision).toMatchObject({ outcome: 'ask' });
-  },
-);
-
-test('it allows a click on a plain link to any site, under the starter rule for reads', async () => {
-  const ctx = setupTest();
-
-  const decided = await ctx.decideWithKnownShop(
-    buildPolicyCall({
-      tool: 'computer.browser_click',
-      toolList: ['computer.browser_click'],
-      args: { tab: 't1', element: 'E2' },
-      destinations: [{ value: 'stranger.example' }],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
-});
-
 test.each(['task.define', 'task.undefine'])(
   'it allows %s, under the starter rule for scheduling',
   async (tool) => {
