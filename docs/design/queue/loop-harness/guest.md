@@ -252,8 +252,9 @@ Tool search:
   writes each name as the package sent that tool's name.
 - An `openai-responses` adapter takes each deferred tool out of the tool list, and puts the pair
   after each result with `loads`. The pair's call ID is the search call's ID with a fixed suffix.
-  The API takes a unique pair ID of at most 64 characters, so when a pair ID would be longer, the
-  adapter cuts the search call's ID and adds a short hash of the whole ID before the suffix.
+  The API needs each call ID to be unique and at most 64 characters long, so when the suffixed ID
+  would run past 64 characters, the adapter shortens the search call's ID and puts a short hash of
+  the whole search call's ID before the suffix.
 - Both APIs put a loaded definition after the cached prefix and before the next message, so a load
   costs no cache miss. The Messages API refuses a list in which every tool is deferred, and a
   deferred tool that holds a cache breakpoint.
