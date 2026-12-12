@@ -28,9 +28,18 @@ before, so you can move one role at a time and move it back with the same edit. 
          model: <model>
          effort: medium
          context_window: <context_window>
+         prices:
+           input: 4
+           cache_write: 5
+           cache_write_1h: 8
+           cached_input: 0.2
+           output: 20
    ```
 
-   A loop profile takes no `auth_header`. The profile's `api` and `plan_login` decide the header.
+   Set `prices` to the model's API prices in US dollars per million tokens, because a task counts
+   each model call against its dollar limit by them, and leave them out when `config.yaml` has a
+   `spendStop` section, which makes the model gateway price each request instead. A loop profile
+   takes no `auth_header`. The profile's `api` and `plan_login` decide the header.
 
 2. Point the role at the new profile under `models.roles`, such as `conversation: chat-loop`.
 
@@ -70,27 +79,51 @@ models:
       model: <model>
       effort: medium
       context_window: <context_window>
+      prices:
+        input: 4
+        cache_write: 5
+        cache_write_1h: 8
+        cached_input: 0.2
+        output: 20
 ```
+
+The plan bills no tokens, but set `prices` as in [Move a role](#move-a-role), because a task counts
+each model call against its dollar limit by them.
 
 ## Run a role on a ChatGPT plan login
 
-A ChatGPT plan's requests go through the model gateway's plan route. Do steps 1 to 5 and step 7 of
-the [ChatGPT plan login runbook](../runbooks/chatgpt-plan-login.md), and in step 6 add this profile
-in place of the one the runbook shows. Name the profile after the route, and add nothing to the
-secrets file for `deployment:<route>`:
+A ChatGPT plan's requests go through the model gateway's plan route, which the
+[ChatGPT plan login runbook](../runbooks/chatgpt-plan-login.md) sets up.
 
-```yaml
-models:
-  profiles:
-    <route>:
-      harness: loop
-      api: openai-responses
-      base_url: https://chatgpt.com
-      credential: deployment:<route>
-      plan_login: true
-      model: <model>
-      effort: low
-      context_window: <context_window>
-```
+1. Do steps 1 to 5 of
+   [Set up the plan route](../runbooks/chatgpt-plan-login.md#set-up-the-plan-route).
 
-nixie refuses a ChatGPT plan profile whose `base_url` is not `https://chatgpt.com`.
+2. In step 6, add this profile in place of the one the runbook shows. Name the profile after the
+   route, and add nothing to the secrets file for `deployment:<route>`:
+
+   ```yaml
+   models:
+     profiles:
+       <route>:
+         harness: loop
+         api: openai-responses
+         base_url: https://chatgpt.com
+         credential: deployment:<route>
+         plan_login: true
+         model: <model>
+         effort: low
+         context_window: <context_window>
+   ```
+
+   Set no `prices` on this profile: a plan route needs the `spendStop` section, and with it the
+   model gateway prices each request from the route's `prices`. nixie refuses a ChatGPT plan profile
+   whose `base_url` is not `https://chatgpt.com`.
+
+3. Do step 7 of the runbook, which restarts the gateway and the nixie server.
+
+   Expect: the route's status is `needs_login`.
+
+4. Sign the route in, as [Sign the route in](../runbooks/chatgpt-plan-login.md#sign-the-route-in)
+   says.
+
+   Expect: the route's status is `active`.
