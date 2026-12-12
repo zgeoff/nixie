@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { BootSeeder } from './build-seeder';
 import { buildBootSeeder } from './build-seeder';
 import { runOracle } from './run-oracle';
 import { startSpawnedNixie } from './start-spawned-nixie';
@@ -145,6 +146,49 @@ test('it reports a reply that no void names in a step that never committed', asy
   const oracle = await runOracle(ctx.nixie);
 
   expect(oracle.strayReplies).toStrictEqual([expect.any(Number)]);
+});
+
+test('it reports no kept reply stored with its message in a step that never committed', async () => {
+  const ctx = await setupTest();
+
+  const first = ctx.nixie.harness.start();
+
+  await first.ready;
+
+  await first.kill();
+  await ctx.seed.keptReply();
+
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(oracle.strayReplies).toStrictEqual([]);
+});
+
+test.each([
+  {
+    reply: 'a second kept reply for one request',
+    seed: (seed: BootSeeder) => seed.repeatedKeptReply(),
+  },
+  {
+    reply: 'a kept reply written after its run stopped',
+    seed: (seed: BootSeeder) => seed.keptReplyAfterStop(),
+  },
+  {
+    reply: 'a kept reply with no message',
+    seed: (seed: BootSeeder) => seed.keptReplyWithoutMessage(),
+  },
+])('it reports $reply in a step that never committed', async (row) => {
+  const ctx = await setupTest();
+
+  const first = ctx.nixie.harness.start();
+
+  await first.ready;
+
+  await first.kill();
+
+  const replies = await row.seed(ctx.seed);
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(oracle.strayReplies).toStrictEqual(replies);
 });
 
 test('it reports a reply of a failed attempt that no void names when a retry committed', async () => {
