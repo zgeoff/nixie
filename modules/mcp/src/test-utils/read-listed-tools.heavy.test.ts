@@ -14,7 +14,6 @@ test('it lists an allowed tool through the endpoint', async () => {
     ],
   });
 
-  await ctx.approveServer();
   await ctx.signIn(ctx.mcp);
   await ctx.mcp.tools.refresh();
 

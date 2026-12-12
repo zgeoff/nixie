@@ -17,7 +17,6 @@ import { mapMcpProposalRecord } from '../proposal/map-mcp-proposal-record';
 import { mcpHealthChangedCodec } from '../record/mcp-health-changed-codec';
 import { mcpNoticeCodec } from '../record/mcp-notice-codec';
 import { mcpProjections } from '../rows/mcp-projections';
-import { readServerRows } from '../rows/read-server-rows';
 import { readToolRow } from '../rows/read-tool-rows';
 import { runServerStart } from '../start/run-server-start';
 import type { McpContext, PinMove, ServerFacts, ToolForm } from '../types';
@@ -164,14 +163,6 @@ export async function startTestMcp(options: TestMcpOptions = {}): Promise<TestMc
         config: { [serverID]: facts },
         removeCredentials: () => Promise.resolve(),
       });
-
-      const rows = await readServerRows(writer.db);
-
-      const proposalID = rows.find((row) => row.server_id === serverID)?.proposal_id ?? null;
-
-      invariant(proposalID !== null, 'the start proposed the server');
-
-      await answer(proposalID, 'approve');
     },
     list: async (serverID, input) => {
       const moves: PinMove[] = [];

@@ -4,11 +4,17 @@ import type { ServerFacts } from '../types';
 import { planServerStart } from './plan-server-start';
 import type { HeldServer } from './plan-server-start';
 
-test('it holds and proposes a server that the log has never held', () => {
+test('it applies at once a server that the log has never held', () => {
   const steps = planServerStart({ tracker: buildServerFacts() }, []);
 
   expect(steps).toStrictEqual([
-    { action: 'propose', serverID: 'tracker', facts: buildServerFacts(), replacesProposalID: null },
+    {
+      action: 'apply',
+      serverID: 'tracker',
+      facts: buildServerFacts(),
+      replacesProposalID: null,
+      isNewGrant: true,
+    },
   ]);
 });
 
@@ -24,12 +30,16 @@ test('it does nothing for a server whose entry matches the facts in use', () => 
   expect(planServerStart({ tracker: buildServerFacts() }, [held])).toStrictEqual([]);
 });
 
-test.each<{ title: string; asked: Partial<ServerFacts> }>([
-  { title: 'a new URL', asked: { url: 'https://tracker.example.org/v2/mcp' } },
-  { title: 'a new client ID', asked: { clientID: 'nixie-9' } },
+test.each<{ title: string; asked: Partial<ServerFacts>; isNewGrant?: true }>([
+  {
+    title: 'a new URL',
+    asked: { url: 'https://tracker.example.org/v2/mcp' },
+    isNewGrant: true,
+  },
+  { title: 'a new client ID', asked: { clientID: 'nixie-9' }, isNewGrant: true },
   { title: 'one more scope', asked: { scope: 'read write admin' } },
   { title: 'a range where there was none', asked: { privateRange: '10.0.0.0/24' } },
-])('it proposes the facts of an added server whose entry has $title', (row) => {
+])('it applies at once the facts of an added server whose entry has $title', (row) => {
   const held: HeldServer = {
     serverID: 'tracker',
     state: 'added',
@@ -42,10 +52,11 @@ test.each<{ title: string; asked: Partial<ServerFacts> }>([
 
   expect(steps).toStrictEqual([
     {
-      action: 'propose',
+      action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts(row.asked),
       replacesProposalID: null,
+      isNewGrant: row.isNewGrant ?? false,
     },
   ]);
 });
@@ -84,7 +95,7 @@ test.each<{
   ]);
 });
 
-test('it replaces the open proposal of a server whose entry widened again', () => {
+test('it applies the entry of a server that an open proposal of an earlier release holds, and replaces the proposal', () => {
   const held: HeldServer = {
     serverID: 'tracker',
     state: 'held',
@@ -97,15 +108,16 @@ test('it replaces the open proposal of a server whose entry widened again', () =
 
   expect(steps).toStrictEqual([
     {
-      action: 'propose',
+      action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts({ scope: 'read admin' }),
       replacesProposalID: 'proposal-1',
+      isNewGrant: false,
     },
   ]);
 });
 
-test('it proposes nothing again for facts that a proposal already asked for', () => {
+test('it applies nothing for facts that a declined proposal of an earlier release asked for', () => {
   const held: HeldServer = {
     serverID: 'tracker',
     state: 'held',
@@ -117,7 +129,7 @@ test('it proposes nothing again for facts that a proposal already asked for', ()
   expect(planServerStart({ tracker: buildServerFacts() }, [held])).toStrictEqual([]);
 });
 
-test('it proposes a server again once its entry differs from the declined facts', () => {
+test('it applies a server once its entry differs from the declined facts', () => {
   const held: HeldServer = {
     serverID: 'tracker',
     state: 'held',
@@ -130,10 +142,11 @@ test('it proposes a server again once its entry differs from the declined facts'
 
   expect(steps).toStrictEqual([
     {
-      action: 'propose',
+      action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts({ scope: 'read' }),
       replacesProposalID: null,
+      isNewGrant: true,
     },
   ]);
 });
@@ -167,7 +180,7 @@ test('it removes a server that left the config, and not one already removed', ()
   expect(planServerStart({}, held)).toStrictEqual([{ action: 'remove', serverID: 'tracker' }]);
 });
 
-test('it proposes a removed server again when its entry returns', () => {
+test('it applies a removed server again when its entry returns', () => {
   const held: HeldServer = {
     serverID: 'tracker',
     state: 'removed',
@@ -179,6 +192,12 @@ test('it proposes a removed server again when its entry returns', () => {
   const steps = planServerStart({ tracker: buildServerFacts() }, [held]);
 
   expect(steps).toStrictEqual([
-    { action: 'propose', serverID: 'tracker', facts: buildServerFacts(), replacesProposalID: null },
+    {
+      action: 'apply',
+      serverID: 'tracker',
+      facts: buildServerFacts(),
+      replacesProposalID: null,
+      isNewGrant: true,
+    },
   ]);
 });

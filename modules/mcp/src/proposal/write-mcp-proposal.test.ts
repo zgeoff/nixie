@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { readProposal } from '@heynixie/proposals';
 import { startShortIDDraws } from '@heynixie/proposals/test-utils';
-import { buildServerFacts } from '../test-utils/build-server-facts';
 import { startTestMcp } from '../test-utils/start-test-mcp';
 import { writeMcpProposal } from './write-mcp-proposal';
 
@@ -10,10 +9,10 @@ async function setupTest() {
   const mcp = await startTestMcp();
 
   return {
-    propose: async (serverID: string) => {
+    propose: async (tool: string) => {
       const proposalID = await withWriteTransaction(mcp.log.writer, (tx) =>
         writeMcpProposal(tx, mcp.context, {
-          operation: { change: 'server', serverID, facts: buildServerFacts() },
+          operation: { change: 'allow', tool, fromHash: null, hash: 'hash-1' },
           replacesProposalID: null,
         }),
       );
@@ -30,8 +29,8 @@ test('it draws another short ID for an mcp proposal when the drawn one names an 
 
   startShortIDDraws(['dup', 'dup', 'fresh']);
 
-  const first = await ctx.propose('tracker');
-  const second = await ctx.propose('calendar');
+  const first = await ctx.propose('tracker_create');
+  const second = await ctx.propose('calendar_list');
 
   expect([first, second]).toStrictEqual(['dup', 'fresh']);
 });

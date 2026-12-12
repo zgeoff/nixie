@@ -68,7 +68,6 @@ async function setupTest(options: StandInMcpOptions = {}) {
 
   onTestFinished(() => standIn.mcp.stop());
 
-  await standIn.approveServer();
   await standIn.signIn(standIn.mcp);
 
   const registry = buildToolRegistry([buildMcpServersTool(() => standIn.mcp)], testToolTextValues, [

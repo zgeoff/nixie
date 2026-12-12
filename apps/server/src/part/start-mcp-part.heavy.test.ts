@@ -28,7 +28,6 @@ async function setupTest() {
     extraProjections: tasksProjections,
   });
 
-  await standIn.approveServer();
   await standIn.signIn(standIn.mcp);
 
   const definitionStore = buildTestDefinitionStore();
