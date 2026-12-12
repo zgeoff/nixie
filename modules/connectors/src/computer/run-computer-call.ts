@@ -1,12 +1,11 @@
 import type { JSONObject } from '@heynixie/log/records';
-import type { SecretFinder } from '@heynixie/secret-scan';
 import type { DirectResult, ToolRun } from '@heynixie/tools/definition';
 import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { makeTypedExemption } from '../page/make-typed-exemption';
 import { refuseFetchURL } from '../page/refuse-fetch-url';
 import type { SecretScan } from '../page/secret-scan';
+import { noSecretGuard } from '../utils/secret-guard';
 import type { ComputerToolOptions } from './computer-tool-options';
-import { parseRequestCookies } from './parse-request-cookies';
 import type { CallResult, ComputerScan, ScanVerdict } from './types';
 
 export type ComputerOutcome =
@@ -54,7 +53,8 @@ export async function runComputerCall(
     request: input.request,
     timeoutMs: input.timeoutMs,
     scan: (url) => scanURL(url, scan, options.readGuard),
-    scanText: (text) => scanText(text, scan, options.findOwnSecret),
+    scanText: (text) => scanText(text, scan),
+    scanCookies: (text) => scanCookies(text, options),
   });
 
   return sortCallResult(result);
@@ -64,6 +64,7 @@ export async function runComputerCall(
 export function makeActionScans(options: ComputerToolOptions): {
   readonly scan: ComputerScan;
   readonly scanText: ComputerScan;
+  readonly scanCookies: ComputerScan;
 } {
   return makeUnexemptScans(options);
 }
@@ -74,6 +75,7 @@ export function makeUnexemptScans(
 ): {
   readonly scan: ComputerScan;
   readonly scanText: ComputerScan;
+  readonly scanCookies: ComputerScan;
 } {
   const scan: SecretScan = {
     findSecret: options.findSecret,
@@ -83,7 +85,8 @@ export function makeUnexemptScans(
 
   return {
     scan: (url) => scanURL(url, scan, options.readGuard),
-    scanText: (text) => scanText(text, scan, options.findOwnSecret),
+    scanText: (text) => scanText(text, scan),
+    scanCookies: (text) => scanCookies(text, options),
   };
 }
 
@@ -124,15 +127,8 @@ async function scanURL(
 const contentRefusalEvent = 'computer.secret_refused';
 
 // The headers and body of a request never hold a URL the owner typed, so no exemption applies.
-// The Cookie header gets only the own-value scan, because a public rule matches ordinary cookies,
-// such as a shop's cart cookie, and would block every later request to the site.
-function scanText(
-  text: string,
-  scan: SecretScan,
-  findOwnSecret: SecretFinder,
-): Promise<ScanVerdict> {
-  const request = parseRequestCookies(text);
-  const found = scan.findSecret(request.rest) ?? findOwnSecret(request.cookies);
+function scanText(text: string, scan: SecretScan): Promise<ScanVerdict> {
+  const found = scan.findSecret(text);
 
   if (found === null) {
     return Promise.resolve({ kind: 'pass' });
@@ -144,6 +140,37 @@ function scanText(
     kind: 'refuse',
     reason: `the request holds a secret (rule ${found.rule}), so it was not sent`,
   });
+}
+
+const vaultCookieReason = 'the request’s cookies hold a stored secret, so it was not sent';
+
+// A browser request's Cookie header gets no public rule, because public rules match ordinary
+// cookies, such as a shop's cart cookie, and would block every later request to the site. It is
+// refused when it holds one of the user's own values or a stored secret, in any form either covers.
+async function scanCookies(
+  text: string,
+  options: Pick<ComputerToolOptions, 'findOwnSecret' | 'logger' | 'readGuard'>,
+): Promise<ScanVerdict> {
+  const found = options.findOwnSecret(text);
+
+  if (found !== null) {
+    options.logger(contentRefusalEvent, { rule: found.rule });
+
+    return {
+      kind: 'refuse',
+      reason: `the request holds a secret (rule ${found.rule}), so it was not sent`,
+    };
+  }
+
+  const scrub = await (options.readGuard?.() ?? noSecretGuard).readScrubber();
+
+  if (scrub(text) === text) {
+    return { kind: 'pass' };
+  }
+
+  options.logger(contentRefusalEvent, { rule: 'stored-secret' });
+
+  return { kind: 'refuse', reason: vaultCookieReason };
 }
 
 export function sortCallResult(result: CallResult): ComputerOutcome {

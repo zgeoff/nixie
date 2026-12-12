@@ -24,6 +24,7 @@ function setupTest() {
       scans: {
         scan: () => Promise.resolve({ kind: 'pass' as const }),
         scanText: () => Promise.resolve({ kind: 'pass' as const }),
+        scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
       },
       clock: createFakeClock({ startMs: 0 }),
       logger: (event) => {
@@ -75,6 +76,7 @@ test('it reports the end of the guest stderr when the guest closes its output wi
     request: { op: 'desktopShot' },
     scan: () => Promise.resolve({ kind: 'pass' }),
     scanText: () => Promise.resolve({ kind: 'pass' }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' }),
     timeoutMs: 1000,
   });
 
@@ -118,6 +120,7 @@ test('it reports the end of the guest stderr to a call that comes after the gues
     request: { op: 'desktopShot' },
     scan: () => Promise.resolve({ kind: 'pass' }),
     scanText: () => Promise.resolve({ kind: 'pass' }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' }),
     timeoutMs: 1000,
   });
 
@@ -148,6 +151,7 @@ test('it reports the end of the guest stderr when the request cannot be sent to 
     request: { op: 'desktopShot' },
     scan: () => Promise.resolve({ kind: 'pass' }),
     scanText: () => Promise.resolve({ kind: 'pass' }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' }),
     timeoutMs: 1000,
   });
 
@@ -186,6 +190,7 @@ test('it reports the end of the guest stderr when the guest exited before the re
     request: { op: 'desktopShot' },
     scan: () => Promise.resolve({ kind: 'pass' }),
     scanText: () => Promise.resolve({ kind: 'pass' }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' }),
     timeoutMs: 1000,
   });
 
@@ -229,6 +234,7 @@ test('it reports the end of the guest stderr to a call that comes after the gues
     request: { op: 'desktopShot' },
     scan: () => Promise.resolve({ kind: 'pass' }),
     scanText: () => Promise.resolve({ kind: 'pass' }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' }),
     timeoutMs: 1000,
   });
 
@@ -261,6 +267,7 @@ test('it fails with a fixed message when a reply carries a key that the wire doe
     request: { op: 'desktopShot' },
     scan: () => Promise.resolve({ kind: 'pass' }),
     scanText: () => Promise.resolve({ kind: 'pass' }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' }),
     timeoutMs: 1000,
   });
 

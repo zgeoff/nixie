@@ -37,6 +37,17 @@ export function decodeComputerGuestFrame(bytes: Uint8Array): ComputerGuestFrame 
     typeof value === 'object' &&
     value !== null &&
     'kind' in value &&
+    value.kind === 'hop-cookies' &&
+    'text' in value &&
+    typeof value.text === 'string'
+  ) {
+    return { kind: 'hop-cookies', text: value.text };
+  }
+
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'kind' in value &&
     value.kind === 'card_frames_picked' &&
     'fill' in value &&
     typeof value.fill === 'string' &&

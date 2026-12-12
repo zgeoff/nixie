@@ -43,12 +43,20 @@ async function setupTest() {
   });
 
   const scannedTexts: string[] = [];
+  const scannedCookies: string[] = [];
 
   const gate = {
     scan: (url: string) =>
       url.includes('url-secret') ? Promise.reject(new Error('refused')) : Promise.resolve(),
     scanText: (text: string) => {
       scannedTexts.push(text);
+
+      return text.includes('synthetic-secret')
+        ? Promise.reject(new Error('refused'))
+        : Promise.resolve();
+    },
+    scanCookies: (text: string) => {
+      scannedCookies.push(text);
 
       return text.includes('synthetic-secret')
         ? Promise.reject(new Error('refused'))
@@ -86,7 +94,7 @@ async function setupTest() {
   await cdp.send('Security.setIgnoreCertificateErrors', { ignore: true });
   await page.goto(`https://pages.test:${String(site.port)}/`);
 
-  return { page, received, scannedTexts };
+  return { page, received, scannedTexts, scannedCookies };
 }
 
 test('it stops an HTTPS request that carries a secret in a header and a body', async () => {
@@ -116,17 +124,34 @@ test('it scans the headers and body of an HTTPS request that passes', async () =
   expect(ctx.scannedTexts).toSatisfyAny((text: string) => text.endsWith('\n\nplain body'));
 });
 
-test('it sends the Cookie header to the scan as one header line before the body', async () => {
+test('it sends the Cookie header to the cookie scan and leaves it out of the request text', async () => {
   const ctx = await setupTest();
 
   await ctx.page.context().addCookies([{ name: 'cart', value: 'c1', url: ctx.page.url() }]);
   await ctx.page.evaluate(() => fetch('/up', { method: 'POST', body: 'plain body' }));
 
-  expect(ctx.scannedTexts).toSatisfyAny((text: string) => {
-    const [head = ''] = text.split('\n\n');
+  const upTexts = ctx.scannedTexts.filter((text) => text.startsWith('POST '));
 
-    return head.split('\n').includes('cookie: cart=c1') && text.endsWith('\n\nplain body');
+  expect({ upTexts, cookies: ctx.scannedCookies }).toStrictEqual({
+    upTexts: [expect.not.stringContaining('cart=c1')],
+    cookies: expect.arrayContaining(['cookie: cart=c1']),
   });
+});
+
+test('it stops a request whose Cookie header the cookie scan refuses', async () => {
+  const ctx = await setupTest();
+
+  await ctx.page
+    .context()
+    .addCookies([{ name: 'note', value: 'synthetic-secret', url: ctx.page.url() }]);
+
+  const outcome = await ctx.page.evaluate(() =>
+    fetch('/up', { method: 'POST', body: 'plain body' })
+      .then(() => 'sent')
+      .catch(() => 'blocked'),
+  );
+
+  expect({ outcome, received: ctx.received }).toStrictEqual({ outcome: 'blocked', received: [] });
 });
 
 test('it scans a request that a hidden frame of the page sends with the origin header of that frame', async () => {
@@ -193,7 +218,11 @@ test('it opens a page on a profile that another host locked', async () => {
   const state = await launchBrowser({
     home: join(folder, 'browser'),
     proxyPort: 1,
-    gate: { scan: () => Promise.resolve(), scanText: () => Promise.resolve() },
+    gate: {
+      scan: () => Promise.resolve(),
+      scanText: () => Promise.resolve(),
+      scanCookies: () => Promise.resolve(),
+    },
     timeZone: 'Pacific/Auckland',
     isHeadless: false,
     display: xvfb.display,

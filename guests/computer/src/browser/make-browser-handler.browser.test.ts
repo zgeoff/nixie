@@ -133,6 +133,7 @@ async function setupTest() {
           : Promise.reject(new Error(refusal.reason));
       },
       scanText: () => Promise.resolve(),
+      scanCookies: () => Promise.resolve(),
     },
     checkAddress: () => true,
     resolveHost: (host) => {

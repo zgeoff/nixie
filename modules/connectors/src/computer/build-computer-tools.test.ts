@@ -209,6 +209,7 @@ async function setupTest(options: SetupOptions) {
     scans: {
       scan: () => Promise.resolve({ kind: 'pass' as const }),
       scanText: () => Promise.resolve({ kind: 'pass' as const }),
+      scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
     },
     deniedRanges: [],
     timeZone: 'UTC',

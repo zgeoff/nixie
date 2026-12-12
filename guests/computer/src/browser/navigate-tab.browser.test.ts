@@ -42,7 +42,11 @@ async function setupTest() {
     deniedRanges: [],
     timeZone: 'UTC',
     isHeadless: true,
-    gate: { scan: () => Promise.resolve(), scanText: () => Promise.resolve() },
+    gate: {
+      scan: () => Promise.resolve(),
+      scanText: () => Promise.resolve(),
+      scanCookies: () => Promise.resolve(),
+    },
     checkAddress: () => true,
     resolveHost: () => Promise.resolve(['127.0.0.1']),
     screen: { makeDriver: (state) => makeStubDriver(state.tabs), settleMs: 50 },

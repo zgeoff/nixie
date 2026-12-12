@@ -1,10 +1,16 @@
-import type { AskScan, AskScanText, ComputerScanAsks } from '@heynixie/wire/computer';
+import type {
+  AskScan,
+  AskScanCookies,
+  AskScanText,
+  ComputerScanAsks,
+} from '@heynixie/wire/computer';
 
 export interface ScanChannel {
-  // scans one URL, or the text of a request's headers and body, with the server; each rejects when
-  // the server refuses it
+  // scans one URL, the text of a request's headers and body, or a browser request's Cookie header,
+  // with the server; each rejects when the server refuses it
   readonly scan: AskScan;
   readonly scanText: AskScanText;
+  readonly scanCookies: AskScanCookies;
 
   // opens the channel, with the asks that the wire gives the guest before its first frame
   readonly bind: (asks: ComputerScanAsks) => void;
@@ -27,6 +33,7 @@ export function makeScanChannel(): ScanChannel {
   return {
     scan: (url) => Promise.try(() => requireAsks().askScan(url)),
     scanText: (text) => Promise.try(() => requireAsks().askScanText(text)),
+    scanCookies: (text) => Promise.try(() => requireAsks().askScanCookies(text)),
     bind: (asks) => {
       bound.current = asks;
     },

@@ -21,6 +21,10 @@ export type AskScan = (url: string) => Promise<void>;
 // asks the server to scan the text of a request's headers or body, which holds no URL to exempt
 export type AskScanText = (text: string) => Promise<void>;
 
+// asks the server to scan a browser request's Cookie header, which the browser leaves out of the
+// text it sends to be scanned
+export type AskScanCookies = (text: string) => Promise<void>;
+
 // tells the server which frames hold the card fields a fill picked, and waits for its pass; rejects
 // when the server cancels the fill
 export type AskCardFramesPicked = (fill: string, origins: readonly string[]) => Promise<void>;
@@ -35,6 +39,7 @@ export type ComputerHandler = (
 export interface ComputerScanAsks {
   readonly askScan: AskScan;
   readonly askScanText: AskScanText;
+  readonly askScanCookies: AskScanCookies;
   readonly askCardFramesPicked: AskCardFramesPicked;
 }
 
@@ -69,6 +74,7 @@ export async function runComputerGuest(
   const asks: ComputerScanAsks = {
     askScan: (url) => askServer({ kind: 'hop', url }),
     askScanText: (text) => askServer({ kind: 'hop-content', text }),
+    askScanCookies: (text) => askServer({ kind: 'hop-cookies', text }),
     askCardFramesPicked: (fill, origins) =>
       askServer({ kind: 'card_frames_picked', fill, origins }),
   };

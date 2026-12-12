@@ -35,12 +35,14 @@ export { encodeComputerMessage } from '../../computer/encode-computer-message';
 export type {
   CardFramesPicked,
   ComputerContentHop,
+  ComputerCookieHop,
   ComputerHopFrame,
 } from '../../computer/computer-hop-frame';
 
 export type {
   AskCardFramesPicked,
   AskScan,
+  AskScanCookies,
   AskScanText,
   ComputerGuestIO,
   ComputerGuestOptions,

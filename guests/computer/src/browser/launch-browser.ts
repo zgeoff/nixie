@@ -26,8 +26,8 @@ export interface BrowserLaunch {
 }
 
 // Starts Chromium on the profile in the home folder. Every connection goes to the checking proxy,
-// QUIC and WebRTC are off, and each request has its address, headers and body scanned here through
-// the guest's scan channel, because the proxy cannot read them inside an encrypted tunnel.
+// QUIC and WebRTC are off, and each request is scanned here through the guest's scan channel,
+// because the proxy cannot read inside an encrypted tunnel. Its Cookie header has its own scan.
 export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState> {
   const profile = join(launch.home, 'profile');
   const marker = join(launch.home, '.nixie-disk-used');
@@ -87,9 +87,13 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
     try {
       await launch.gate.scan(request.url());
 
-      const text = await readRequestText(request);
+      const content = await readRequestContent(request);
 
-      await launch.gate.scanText(text);
+      await launch.gate.scanText(content.text);
+
+      if (content.cookies !== null) {
+        await launch.gate.scanCookies(content.cookies);
+      }
     } catch {
       await route.abort('blockedbyclient');
 
@@ -110,10 +114,27 @@ function readStringEnv(): Record<string, string> {
   );
 }
 
-async function readRequestText(request: Request): Promise<string> {
+interface RequestContent {
+  // the request line, every header but Cookie, and the body
+  readonly text: string;
+
+  // the Cookie header, or null for a request with none
+  readonly cookies: string | null;
+}
+
+// Playwright names each header in lower case.
+async function readRequestContent(request: Request): Promise<RequestContent> {
   const headers = await request.allHeaders();
 
-  const lines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`);
+  const lines = Object.entries(headers)
+    .filter(([name]) => name !== 'cookie')
+    .map(([name, value]) => `${name}: ${value}`);
 
-  return `${request.method()} ${request.url()}\n${lines.join('\n')}\n\n${request.postDataBuffer()?.toString('utf8') ?? ''}`;
+  const body = request.postDataBuffer()?.toString('utf8') ?? '';
+  const cookie = headers['cookie'];
+
+  return {
+    text: `${request.method()} ${request.url()}\n${lines.join('\n')}\n\n${body}`,
+    cookies: cookie === undefined ? null : `cookie: ${cookie}`,
+  };
 }

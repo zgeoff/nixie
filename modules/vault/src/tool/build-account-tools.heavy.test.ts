@@ -521,6 +521,7 @@ test('it keeps what the call expects of the page when the computer is busy, so t
     timeoutMs: 10_000,
     scan: () => Promise.resolve({ kind: 'pass' }),
     scanText: () => Promise.resolve({ kind: 'pass' }),
+    scanCookies: () => Promise.resolve({ kind: 'pass' }),
   });
 
   await waitFor(() => ctx.readFills().length === 1);

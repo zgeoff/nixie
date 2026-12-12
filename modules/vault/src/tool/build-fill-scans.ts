@@ -53,6 +53,9 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
 
   return {
     scan: scans.scan,
+
+    // the cookie scan refuses any stored secret, the fill's own included
+    scanCookies: scans.scanCookies,
     scanText: async (text) => {
       const isOwn =
         facts.sender === undefined

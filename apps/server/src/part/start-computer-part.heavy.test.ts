@@ -56,6 +56,7 @@ function setupTest() {
           scans: {
             scan: () => Promise.resolve({ kind: 'pass' as const }),
             scanText: () => Promise.resolve({ kind: 'pass' as const }),
+            scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
           },
           deniedRanges: [],
           timeZone: 'Pacific/Auckland',
@@ -166,6 +167,7 @@ function setupTest() {
         scans: {
           scan: () => Promise.resolve({ kind: 'pass' as const }),
           scanText: () => Promise.resolve({ kind: 'pass' as const }),
+          scanCookies: () => Promise.resolve({ kind: 'pass' as const }),
         },
         deniedRanges: [],
         timeZone: 'UTC',

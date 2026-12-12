@@ -65,10 +65,11 @@ failure blocks the request. When the user gets a URL scan exemption by typing a 
 keep the exemption out of queued actions and scans outside an active call. See
 [outbound requests](./outbound-requests.md) for the address checks.
 
-The server runs every secret rule on a browser request's URL, its body and each header except
-Cookie. On the Cookie header it checks only for the user's own secret values, such as the vault's,
-because the public pattern rules match ordinary cookies, such as a shop's cart cookie, and would
-block every later request to that site.
+The browser sends a request's Cookie header to the server apart from the rest of the request. The
+server runs every secret rule on the URL, the body and each other header. On the Cookie header it
+refuses only nixie's own secret values and any vault secret, in any shape, because the public
+pattern rules match ordinary cookies, such as a shop's cart cookie, and would block every later
+request to that site. A request from the terminal gets every rule, its Cookie header included.
 
 Keep account and payment fills on the guest's guarded form path. The guest checks the live page,
 control and permitted origins before filling secrets, and rechecks any bound total before clicking

@@ -439,7 +439,11 @@ async function setupTest() {
     isHeadless: true,
     extraArgs: ['--ignore-certificate-errors'],
     bankCheck: { settleMs: 300, timeoutMs: 2500 },
-    gate: { scan: () => Promise.resolve(), scanText: () => Promise.resolve() },
+    gate: {
+      scan: () => Promise.resolve(),
+      scanText: () => Promise.resolve(),
+      scanCookies: () => Promise.resolve(),
+    },
     checkAddress: () => true,
     resolveHost: () => Promise.resolve(['127.0.0.1']),
     screen: {
