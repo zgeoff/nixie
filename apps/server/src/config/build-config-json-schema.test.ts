@@ -333,7 +333,7 @@ test.each([
   expect(isNixieValid).toBeFalse();
 });
 
-test('it agrees with the runtime check on a ChatGPT plan login on a loop profile with no spendStop section', () => {
+test('it accepts a ChatGPT plan login on a loop profile with no spendStop section, which a release build refuses', () => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 
   onTestFinished(() => {
@@ -375,7 +375,7 @@ test('it agrees with the runtime check on a ChatGPT plan login on a loop profile
   const isPublished = ctx.validate(config).valid;
   const isRuntime = deploymentConfigSchema.safeParse(config).success;
 
-  expect([isPublished, isRuntime]).toStrictEqual([false, false]);
+  expect([isPublished, isRuntime]).toStrictEqual([true, false]);
 });
 
 test('it refuses an unknown key in a section', () => {

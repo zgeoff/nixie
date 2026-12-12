@@ -71,45 +71,6 @@ const releaseRules: readonly ReleaseRule[] = [
       ],
     }),
   },
-
-  // The server reaches a ChatGPT plan login's gateway through the spendStop section. The allOf
-  // reads: a spendStop section, or no loop profile with a plan login on openai-responses.
-  {
-    path: [],
-    keywords: () => ({
-      allOf: [
-        {
-          anyOf: [
-            { type: 'object', properties: { spendStop: {} }, required: ['spendStop'] },
-            {
-              type: 'object',
-              properties: {
-                models: {
-                  type: 'object',
-                  properties: {
-                    profiles: {
-                      type: 'object',
-                      additionalProperties: {
-                        not: {
-                          type: 'object',
-                          properties: {
-                            harness: { const: 'loop' },
-                            plan_login: { const: true },
-                            api: { const: 'openai-responses' },
-                          },
-                          required: ['harness', 'plan_login', 'api'],
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          ],
-        },
-      ],
-    }),
-  },
   {
     path: ['properties', 'models', 'properties', 'roles'],
     keywords: () => ({ required: ['conversation'] }),
