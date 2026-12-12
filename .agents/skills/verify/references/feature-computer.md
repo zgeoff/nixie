@@ -92,5 +92,3 @@ asks the user to take over, for that reason, once you send a message as the
 - With one reply queued, the hand-back's turn fails with "Claude API error" and retries on nixie's
   clock. Queue 2 more replies, and move the clock a minute to retry it.
 - `use-computer` waits for nothing: read the page or the records until the closing reply shows.
-- `--kind shell-processes` runs its `computer.run` calls at once, so no card waits on the approvals
-  page.
