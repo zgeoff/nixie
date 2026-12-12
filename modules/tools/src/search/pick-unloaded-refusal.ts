@@ -16,10 +16,8 @@ export function pickUnloadedRefusal(
     return null;
   }
 
-  const searchName = toSDKToolName(toolSearchName);
-
   return (
     `${modelName} is a deferred tool that no search has loaded, so it did not run. ` +
-    `Call ${searchName} to load it, then call it again.`
+    `Call ${toSDKToolName(toolSearchName)} to load it, then call it again.`
   );
 }
