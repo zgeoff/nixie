@@ -28,6 +28,7 @@ import { buildGoogleReadHandlers } from './build-google-read-handlers';
 import { buildScriptedReplies } from './build-scripted-replies';
 import { buildVaultConfigLines } from './build-vault-config-lines';
 import { collectActionProposals } from './collect-action-proposals';
+import { spendRouteModel } from './constants';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
@@ -46,7 +47,6 @@ import { startHarnessCheckout } from './start-harness-checkout';
 import { startHarnessSite } from './start-harness-site';
 import { trustSite } from './trust-site';
 import { writeRecordLines } from './write-record-lines';
-import { writeVerifyLoopBundle } from './write-verify-loop-bundle';
 
 interface RunningState {
   isRunning: boolean;
@@ -149,17 +149,13 @@ export async function runVerifyHarness(): Promise<void> {
   // one skill and fires every 5 minutes.
   const isJobSkillsOn = process.env['NIXIE_VERIFY_JOB_SKILLS'] === '1';
 
-  // A start with NIXIE_VERIFY_LOOP=1 runs the conversation on the loop harness, with the loop guest
-  // in each step's sandbox.
-  const loopBundle =
-    process.env['NIXIE_VERIFY_LOOP'] === '1' ? await writeVerifyLoopBundle(stack) : null;
-
   // the ring's link names a host of its own, because the step reads the link and opens no browser
   const push = buildPushConfig('https://nixie.test');
 
+  // with tool search on, the scripted model searches for each deferred tool before it calls it
   const nixie = await createSpawnedNixie(stack, {
     isDataEmpty: true,
-    ...(loopBundle === null ? {} : { loopBundle }),
+    isLoopToolSearch: true,
     ...(isJobSkillsOn ? jobSkillDefinitions : {}),
     ...(isComputerOff ? { isComputerOff: true } : {}),
     ...(isDevicesOff ? { isDevicesOff: true } : {}),
@@ -177,6 +173,7 @@ export async function runVerifyHarness(): Promise<void> {
           routeModel: async (upstreamURL: string) => {
             const started = await createTestModelGateway({
               upstreamURL,
+              model: spendRouteModel,
               periods: {
                 zone: 'Australia/Sydney',
                 countBySandbox: true,
@@ -342,10 +339,7 @@ export async function runVerifyHarness(): Promise<void> {
       return replies.length;
     },
     addKeptReplyKill: (reply) =>
-      runKeptReplyKill(
-        { model: nixie.model, readServer: () => server, isLoopOn: loopBundle !== null },
-        reply,
-      ),
+      runKeptReplyKill({ model: nixie.model, readServer: () => server }, reply),
     useComputer: (use) =>
       runComputerSession(api.client, nixie.model, {
         input: use,

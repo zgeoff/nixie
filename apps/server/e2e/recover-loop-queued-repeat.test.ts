@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isLoopHarness: true });
+  const nixie = await startE2ENixie({ isLoopGuestScripted: true });
 
   return { nixie };
 }

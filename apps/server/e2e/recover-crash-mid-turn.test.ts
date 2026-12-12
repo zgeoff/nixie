@@ -3,12 +3,14 @@ import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, whose rerun replays the whole turn; the loop harness's
+  // crash suites hold the same kill points
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it sends once when nixie dies after the action queued, before any attempt', async () => {
+test('it sends once when nixie dies after the action queued, before any attempt, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -103,7 +105,7 @@ test('it sends once when nixie dies after the action queued, before any attempt'
   });
 });
 
-test('it leaves the action unknown and calls no provider when nixie dies after the attempt record', async () => {
+test('it leaves the action unknown and calls no provider when nixie dies after the attempt record, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -193,7 +195,7 @@ test('it leaves the action unknown and calls no provider when nixie dies after t
   });
 });
 
-test('it leaves the action unknown and calls the provider once when nixie dies before the result commits', async () => {
+test('it leaves the action unknown and calls the provider once when nixie dies before the result commits, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -287,7 +289,7 @@ test('it leaves the action unknown and calls the provider once when nixie dies b
   });
 });
 
-test('it returns the done action to the rerun and sends once when nixie dies before the step commits', async () => {
+test('it returns the done action to the rerun and sends once when nixie dies before the step commits, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start([

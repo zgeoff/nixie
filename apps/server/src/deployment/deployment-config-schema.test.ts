@@ -105,8 +105,11 @@ test('it rejects a loop profile with a ChatGPT plan login when the config has no
     definitions: { source: { kind: 'path', path: '/etc/nixie/definitions' } },
   });
 
-  expect(result.error?.issues.map((issue) => issue.path.join('.'))).toStrictEqual([
-    'models.profiles.loop-plan.plan_login',
+  expect(result.error?.issues.map((issue) => [issue.path.join('.'), issue.message])).toStrictEqual([
+    [
+      'models.profiles.loop-plan.plan_login',
+      "the profile loop-plan sets plan_login, and the spendStop section is unset, which the server needs to reach the model gateway's logins",
+    ],
   ]);
 });
 

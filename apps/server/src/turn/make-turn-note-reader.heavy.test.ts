@@ -65,7 +65,7 @@ function setupTest() {
       ) =>
         startConversation({
           context: server.context,
-          models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1' }),
+          models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1', harness: 'agent-sdk' }),
           credentials,
           memorySettings: { ownerName: 'the owner' },
           messaging: {

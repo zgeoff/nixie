@@ -3,12 +3,14 @@ import { collectUnvoidedReplies, runOracle, startE2ENixie } from '@heynixie/serv
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, which voids a lost attempt's reply; the loop harness
+  // keeps a stored reply, as its kill suite shows
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it voids the reply of a crashed attempt and keeps its text out of the rerun', async () => {
+test('it voids the reply of a crashed attempt and keeps its text out of the rerun, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -68,7 +70,7 @@ test('it voids the reply of a crashed attempt and keeps its text out of the reru
   expect(oracle.strayReplies).toStrictEqual([]);
 });
 
-test('it voids the reply of an attempt that the model API refused, and keeps its text out of the rerun', async () => {
+test('it voids the reply of an attempt that the model API refused, and keeps its text out of the rerun, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.nixie.harness.start();

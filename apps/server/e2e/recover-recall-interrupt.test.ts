@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, whose session counts what each turn delivered
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it counts only the recall whose result reached the model as held when its turn is interrupted at a later recall', async () => {
+test('it counts only the recall whose result reached the model as held when its turn is interrupted at a later recall, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();

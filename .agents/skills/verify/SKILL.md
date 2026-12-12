@@ -96,9 +96,11 @@ These hold for every feature, so keep them here and out of each map. The help ma
   form, as the [sign-in map](references/feature-sign-in.md) says.
 - On `local`, a scripted model answers every turn from one queue. Queue each reply, such as with
   `action script-reply`, before the message or the approval that starts its turn. A turn with no
-  queued reply fails, because the scripted model refuses its request. On the loop harness, the
-  failed turn waits until you press "Retry" or send a message. On the older harness, nixie also
-  tries it again later. When a leftover reply answers the wrong turn, run `up --restart`.
+  queued reply fails, because the scripted model refuses its request, and the failed turn waits
+  until you press "Retry" or send a message. When a leftover reply answers the wrong turn, run
+  `up --restart`. Before a queued reply calls a tool that the conversation has not loaded yet, the
+  scripted model calls `tool.search` to load it on its own, as the
+  [chat map](references/feature-chat.md) shows. Queue no reply for that search.
 - A run keeps what each check since `up` left: rows, queued replies, waiting cards, open tabs, and
   the fakes' writes, mails and texts. Find the item your check made, and read it before and after.
   Run `up --restart` before a check whose map needs a fresh start.

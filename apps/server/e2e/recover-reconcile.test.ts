@@ -3,7 +3,9 @@ import { createTestClient, runOracle, startE2ENixie } from '@heynixie/server/tes
 import { z } from 'zod';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, whose rerun makes the cut call again and whose next turn
+  // reads the settled result as text
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
@@ -40,7 +42,7 @@ test.each([
     ownerAttempts: [1],
   },
 ] as const)(
-  'it records a $answer check answer, once, when nixie dies before a checked send commits its result',
+  'it records a $answer check answer, once, when nixie dies before a checked send commits its result, on the Agent SDK harness',
   async (row) => {
     const ctx = await setupTest();
 
@@ -175,7 +177,7 @@ test.each([
   },
 );
 
-test('it retries a keyed send under the same key when nixie dies before the result commits', async () => {
+test('it retries a keyed send under the same key when nixie dies before the result commits, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();

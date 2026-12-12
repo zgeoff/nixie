@@ -117,18 +117,22 @@ export interface SpawnedNixieOptions {
   // leaves the voice section out of the config, which turns calls off
   readonly isVoiceOff?: boolean;
 
-  // runs the conversation on the loop step, with a guest that `addLoopReplies` scripts
-  readonly isLoopHarness?: boolean;
+  // runs the conversation and task roles on the Agent SDK harness, for a suite that tests
+  // that harness; left out, they run on the loop harness, with the loop guest in each step's sandbox
+  readonly isAgentSDKHarness?: boolean;
+
+  // answers each loop step from a guest that `addLoopReplies` scripts, in place of the loop guest
+  readonly isLoopGuestScripted?: boolean;
 
   // turns tool search on for the loop step's profile, which a test start leaves off
   readonly isLoopToolSearch?: boolean;
 
-  // the roles past the conversation and the task that run on the loop step's profile; each one left
-  // out runs on an agent-sdk profile
-  readonly loopRoles?: BootFileExtras['loopRoles'];
+  // the roles that run on an agent-sdk profile beside the loop conversation; left out, only the
+  // call role does
+  readonly agentSDKRoles?: BootFileExtras['agentSDKRoles'];
 
-  // the entry file of a loop guest bundle that writeLoopGuestBundle wrote: runs the conversation on
-  // the loop step, with that guest in each step's sandbox
+  // the entry file of a loop guest bundle that writeLoopGuestBundle wrote, which each step's
+  // sandbox runs in place of the guest's source, as the image runs it
   readonly loopBundle?: string;
 
   // runs every sandbox on this impd, and the conversation on the loop step with the guest of the

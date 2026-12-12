@@ -33,7 +33,7 @@ test('it resumes the retry schedule across a restart and fails the action on the
   void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
 
   await first.waitForArrival('attempt.result.after');
-  await ctx.nixie.advanceUntilRecord(10_000, 2, (record) => record.stepKey === 'conversation:1');
+  await ctx.nixie.advanceUntilRecord(10_000, 2, (record) => record.stepKey === 'conversation:2');
   await first.kill();
 
   const allActionsAfterKill = await ctx.nixie.readActions();
@@ -73,7 +73,7 @@ test('it resumes the retry schedule across a restart and fails the action on the
     );
   }
 
-  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:3');
   await second.kill();
 
   const allRecords = await ctx.nixie.readRecords();
@@ -161,7 +161,7 @@ test('it marks a retry unknown when nixie dies after its attempt record, and nev
   void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
 
   await ctx.nixie.waitForRecord((record) => record.kind === 'action.retry_scheduled');
-  await ctx.nixie.advanceUntilRecord(10_000, 2, (record) => record.stepKey === 'conversation:1');
+  await ctx.nixie.advanceUntilRecord(10_000, 2, (record) => record.stepKey === 'conversation:2');
   await first.request('arm', { point: 'attempt.record.after', kind: 'action' });
   await ctx.nixie.harness.advance(30_000);
   await first.waitForArrival('attempt.record.after');
@@ -173,7 +173,7 @@ test('it marks a retry unknown when nixie dies after its attempt record, and nev
 
   await second.ready;
 
-  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:3');
   await second.kill();
 
   const allRecords = await ctx.nixie.readRecords();

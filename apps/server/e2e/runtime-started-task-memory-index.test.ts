@@ -5,12 +5,13 @@ import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  // the suite tests the Agent SDK harness, whose session opening reports the memory index
+  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
 
   return { nixie };
 }
 
-test('it opens a started task that reads memory with the count of remembered items and no recall record', async () => {
+test('it opens a started task that reads memory with the count of remembered items and no recall record, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const process = ctx.nixie.harness.start();

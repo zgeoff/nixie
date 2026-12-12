@@ -348,11 +348,12 @@ test('it refuses TOTAL_MISMATCH, with the total the page shows, when the page to
     text: 'Buy the font licence with the club card.',
   });
 
-  // the refusal comes back to the model as the result of its call, before any action is queued
+  // the refusal comes back to the model as the result of its call, before any action is queued;
+  // the messages hold it, and the tool's description names the code too
   const refusal = await waitFor(
     () => {
       const found = ctx.nixie.model.requests
-        .map((request) => JSON.stringify(request.body))
+        .map((request) => JSON.stringify(request.body?.messages))
         .find((body) => body.includes('TOTAL_MISMATCH'));
 
       expect(found).toBeDefined();

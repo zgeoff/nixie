@@ -40,7 +40,7 @@ test('it ends a turn at the model call limit with a limit turn record and names 
       }),
     ],
     acknowledged: [],
-    sessionBoundary: null,
+    sessionBoundary: '{"harness":"loop"}',
   });
 });
 
@@ -62,7 +62,7 @@ test('it marks the turn as open when the turn goes on past the step, and writes 
     isTurnOpen: true,
     records: [],
     acknowledged: [],
-    sessionBoundary: null,
+    sessionBoundary: '{"harness":"loop"}',
   });
 });
 
@@ -91,6 +91,6 @@ test('it leaves the turn unmarked when an interrupt cuts a task turn, which ends
       }),
     ],
     acknowledged: [],
-    sessionBoundary: null,
+    sessionBoundary: '{"harness":"loop"}',
   });
 });

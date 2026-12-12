@@ -2,6 +2,7 @@ import type { TestModelGateway } from '@heynixie/model-gateway/test-utils';
 import type { ScriptedModel } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { spendRouteModel } from './constants';
 
 const errorFields = z.object({
   type: z.string(),
@@ -57,7 +58,7 @@ export async function sendSpendProbe(
 
   const response = await globalThis.fetch(`${gateway.url}/verify-probe/${route}/v1/messages`, {
     method: 'POST',
-    body: JSON.stringify({ model: 'claude-test-1', messages: [] }),
+    body: JSON.stringify({ model: spendRouteModel, messages: [] }),
   });
 
   const answer: unknown = await response.json().catch(() => null);

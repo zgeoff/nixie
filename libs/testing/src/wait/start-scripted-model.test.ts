@@ -544,3 +544,46 @@ test('it answers with the text and then the tool call of one message, streamed o
   expect(streamed).toInclude('"text":"Let me look."');
   expect(streamed).toInclude('"index":1,"content_block":{"type":"tool_use"');
 });
+
+test('it searches for a deferred tool before it calls it, and calls it in the next request once a search result loads it, when it searches first', async () => {
+  const model = startScriptedModel({ isSearchFirst: true });
+
+  onTestFinished(() => model.stop());
+
+  model.addReplies({ toolUse: { name: 'mcp__nixie__seed_order', input: { bed: 'north' } } });
+
+  const tools = [{ name: 'mcp__nixie__seed_order', defer_loading: true }];
+
+  const sendRequest = async (messages: readonly unknown[]) => {
+    const response = await fetch(`${model.url}/v1/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ model: 'model-a', tools, messages }),
+    });
+
+    return response.json();
+  };
+
+  const search = await sendRequest([]);
+
+  const call = await sendRequest([
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: [{ type: 'tool_reference', tool_name: 'mcp__nixie__seed_order' }],
+        },
+      ],
+    },
+  ]);
+
+  expect([search, call]).toMatchObject([
+    {
+      content: [
+        { type: 'tool_use', name: 'mcp__nixie__tool_search', input: { query: 'seed order' } },
+      ],
+    },
+    { content: [{ type: 'tool_use', name: 'mcp__nixie__seed_order', input: { bed: 'north' } }] },
+  ]);
+});

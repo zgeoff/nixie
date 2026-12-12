@@ -20,7 +20,6 @@ test('it loads a release bundle with the conversation and task roles on a loop p
   const nixie = await startE2ENixie({
     release: join(ctx.outdir, 'main.js'),
     isDataEmpty: true,
-    isLoopHarness: true,
   });
 
   const release = nixie.harness.start();
@@ -38,8 +37,7 @@ test('it refuses to start a release bundle with the call role on a loop profile,
   const nixie = await startE2ENixie({
     release: join(ctx.outdir, 'main.js'),
     isDataEmpty: true,
-    isLoopHarness: true,
-    loopRoles: ['call'],
+    agentSDKRoles: [],
   });
 
   const release = nixie.harness.start();
@@ -62,7 +60,6 @@ test('it refuses to start a release bundle with a role on a loop profile and no 
   const nixie = await startE2ENixie({
     release: join(ctx.outdir, 'main.js'),
     isDataEmpty: true,
-    isLoopHarness: true,
   });
 
   const release = nixie.harness.startRelease(join(ctx.outdir, 'main.js'), [

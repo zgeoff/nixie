@@ -11,6 +11,19 @@ interface ReleaseRule {
 // z.url checks the protocol of an http URL and that :// follows it, which format uri leaves out
 const httpURLPattern = '^[Hh][Tt][Tt][Pp][Ss]?://';
 
+// z.url refuses a port above 65535, and reads leading zeros as part of the number
+const outOfRangePortPattern = String.raw`^[^:]*://(?:[^/\\]*@)?(?:\[[^\]/\\]*\]|[^/\\:@\[\]]*):0*(?:[1-9]\d{5,}|6553[6-9]|655[4-9]\d|65[6-9]\d{2}|6[6-9]\d{3}|[7-9]\d{4})`;
+
+const loopProfilePath = [
+  'properties',
+  'models',
+  'properties',
+  'profiles',
+  'additionalProperties',
+  'oneOf',
+  '2',
+];
+
 // z.toJSONSchema drops every rule that zod checks in code, such as a refinement, so these rules
 // add each one back to the published schema.
 const releaseRules: readonly ReleaseRule[] = [
@@ -76,6 +89,37 @@ const releaseRules: readonly ReleaseRule[] = [
     ],
     keywords: () => ({ pattern: httpURLPattern }),
   },
+
+  // A loop profile's base_url takes an origin and a path only, with no * that the broker reads as a
+  // wildcard, and a ChatGPT plan login on openai-responses sends to chatgpt.com. An empty user name
+  // and password pass at runtime, and a backslash ends the host as / does.
+  {
+    path: [...loopProfilePath, 'properties', 'base_url'],
+    keywords: () => ({
+      pattern: httpURLPattern,
+      not: {
+        anyOf: [
+          { pattern: '[?#*]' },
+          { pattern: String.raw`^[^:]*://[^/\\@]*[^/\\@:][^/\\@]*@` },
+          { pattern: outOfRangePortPattern },
+        ],
+      },
+    }),
+  },
+  {
+    path: loopProfilePath,
+    keywords: () => ({
+      anyOf: [
+        {
+          not: {
+            properties: { plan_login: { const: true }, api: { const: 'openai-responses' } },
+            required: ['plan_login', 'api'],
+          },
+        },
+        { properties: { base_url: { enum: ['https://chatgpt.com', 'https://chatgpt.com/'] } } },
+      ],
+    }),
+  },
   {
     path: [
       'properties',
@@ -107,15 +151,6 @@ const releaseRules: readonly ReleaseRule[] = [
     path: ['properties', 'time', 'properties', 'default_zone'],
     keywords: () => ({ enum: Intl.supportedValuesOf('timeZone') }),
   },
-
-  // A release build refuses each role and selectable model on the loop harness, which the schema
-  // cannot follow from a role to its profile, so the schema refuses every loop profile.
-  {
-    path: ['properties', 'models', 'properties', 'profiles', 'additionalProperties'],
-    keywords: (node) => ({
-      oneOf: toSchemaNodes(node['oneOf']).filter((profile) => isNotLoopProfile(profile)),
-    }),
-  },
 ];
 
 export function buildConfigJSONSchema(): Record<string, unknown> {
@@ -139,21 +174,6 @@ function toStrings(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
 }
 
-function toSchemaNodes(value: unknown): readonly Record<string, unknown>[] {
-  return Array.isArray(value) ? value.filter((item) => isSchemaNode(item)) : [];
-}
-
-function isSchemaNode(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isNotLoopProfile(profile: Readonly<Record<string, unknown>>): boolean {
-  const properties = profile['properties'];
-  const harness = isSchemaNode(properties) ? properties['harness'] : undefined;
-
-  return !isSchemaNode(harness) || harness['const'] !== 'loop';
-}
-
 function getSchemaNode(schema: unknown, path: readonly string[]): Record<string, unknown> {
   let node = schema;
 
@@ -169,4 +189,8 @@ function getSchemaNode(schema: unknown, path: readonly string[]): Record<string,
   invariant(isSchemaNode(node), `the config schema has no node at ${path.join('.')}`);
 
   return node;
+}
+
+function isSchemaNode(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

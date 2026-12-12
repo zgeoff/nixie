@@ -36,7 +36,14 @@ export async function runRollbackCheck(
   options: RollbackCheckOptions,
 ): Promise<RollbackCheckResult> {
   const bundle = await readTestBundle(false);
-  const nixie = await startSpawnedNixie({ release: bundle.entry, isDataEmpty: true });
+
+  // A previous release that serves no role on the loop harness refuses a loop profile, and the check
+  // reads the data, never the config, so both starts run the roles on the Agent SDK harness.
+  const nixie = await startSpawnedNixie({
+    release: bundle.entry,
+    isDataEmpty: true,
+    isAgentSDKHarness: true,
+  });
 
   const current = nixie.harness.start();
 

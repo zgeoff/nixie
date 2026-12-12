@@ -8,7 +8,10 @@ import {
 import { startE2ENixie } from '@heynixie/server/test-utils';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isLoopHarness: true, conversationContextTokens: 100_000 });
+  const nixie = await startE2ENixie({
+    isLoopGuestScripted: true,
+    conversationContextTokens: 100_000,
+  });
 
   const source = { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' };
 

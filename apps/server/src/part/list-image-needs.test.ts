@@ -34,7 +34,8 @@ test('it needs the image of a role profile once, however many roles fall back to
   const config = await ctx.loadConfig({});
 
   expect(listImageNeeds(config, [])).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
   ]);
 });
 
@@ -43,8 +44,9 @@ test('it needs the image of the profile that a role names', async () => {
   const config = await ctx.loadConfig({ roleModelURLs: { task: 'http://127.0.0.1:9' } });
 
   expect(listImageNeeds(config, [])).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
-    { key: 'conversation', neededBy: 'the profile scripted-task on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'loop', neededBy: 'the profile scripted-task on the loop harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
   ]);
 });
 
@@ -53,8 +55,9 @@ test('it needs the image of a selectable profile', async () => {
   const config = await ctx.loadConfig({ selectableModelURLs: { sonnet: 'http://127.0.0.1:9' } });
 
   expect(listImageNeeds(config, [])).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
-    { key: 'conversation', neededBy: 'the profile selectable-sonnet on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile selectable-sonnet on the loop harness' },
   ]);
 });
 
@@ -63,7 +66,8 @@ test('it needs each image that a declaration names', async () => {
   const config = await ctx.loadConfig({});
 
   expect(listImageNeeds(config, serverPartDeclarations)).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
     { key: 'fetch', neededBy: 'the web_fetch part' },
     { key: 'computer', neededBy: 'the computer part' },
     { key: 'render', neededBy: 'the render part', isOptional: true },
@@ -76,7 +80,8 @@ test('it needs neither the computer image nor the code image when their sections
   const config = await ctx.loadConfig({ isComputerOff: true, isCodeOff: true });
 
   expect(listImageNeeds(config, serverPartDeclarations)).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
     { key: 'fetch', neededBy: 'the web_fetch part' },
     { key: 'render', neededBy: 'the render part', isOptional: true },
   ]);
@@ -95,7 +100,8 @@ test('it needs no image for a declaration that names none', async () => {
   );
 
   expect(listImageNeeds(config, declarations)).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
   ]);
 });
 
@@ -115,8 +121,9 @@ test('it needs the codex image for a system task profile on the codex harness', 
   };
 
   expect(listImageNeeds(config, [])).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
     { key: 'codex', neededBy: 'the profile task-codex on the codex harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
   ]);
 });
 
@@ -135,7 +142,8 @@ test('it needs no image for a part whose feature is off', async () => {
   ];
 
   expect(listImageNeeds(config, declarations)).toStrictEqual([
-    { key: 'conversation', neededBy: 'the profile scripted on the agent-sdk harness' },
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'conversation', neededBy: 'the profile scripted-direct on the agent-sdk harness' },
   ]);
 });
 

@@ -152,7 +152,7 @@ export interface SpawnedNixie extends BootFiles {
   readonly readSandboxIDs: () => Promise<readonly string[]>;
 }
 
-// A turn runs the real SDK in a guest process, which takes a few seconds on a slow host, and each
+// A turn runs a real guest process, which takes a few seconds on a slow host, and each
 // wait ends inside the e2e lane's 15 s limit per test, so a slow turn fails on the wait it missed.
 const recordTimeoutMs = 10_000;
 const startMs = 1_000_000;
@@ -174,7 +174,7 @@ export async function createSpawnedNixie(
 
   stack.defer(() => rm(directory, { recursive: true, force: true }));
 
-  const doubles = startDoubles(stack);
+  const doubles = startDoubles(stack, options);
 
   const route =
     options.routeModel === undefined ? null : await options.routeModel(doubles.model.url);
@@ -209,7 +209,7 @@ export async function createSpawnedNixie(
       NIXIE_TEST_PROVIDER_URL: doubles.provider.url,
       NIXIE_TEST_FETCHER: join(import.meta.dir, 'run-stub-fetcher.ts'),
       ...(options.atcURL === undefined ? {} : { NIXIE_TEST_ATC_URL: options.atcURL }),
-      ...(options.isLoopHarness === true ? { NIXIE_TEST_LOOP_HARNESS: '1' } : {}),
+      ...(options.isLoopGuestScripted === true ? { NIXIE_TEST_LOOP_HARNESS: '1' } : {}),
       ...(impd === undefined ? {} : { NIXIE_TEST_IMPD_TOKEN: impd.token }),
       ...(options.loopBundle === undefined ? {} : { NIXIE_TEST_LOOP_BUNDLE: options.loopBundle }),
       ...(options.googleURL === undefined ? {} : { NIXIE_TEST_GOOGLE_URL: options.googleURL }),
@@ -268,8 +268,9 @@ export async function createSpawnedNixie(
 
 type TestDoubles = Pick<SpawnedNixie, 'model' | 'provider'>;
 
-function startDoubles(stack: AsyncDisposableStack): TestDoubles {
-  const model = startScriptedModel();
+// With tool search on, the scripted model searches for each deferred tool before it calls it.
+function startDoubles(stack: AsyncDisposableStack, options: SpawnedNixieOptions): TestDoubles {
+  const model = startScriptedModel({ isSearchFirst: options.isLoopToolSearch === true });
 
   stack.defer(() => model.stop());
 
@@ -328,11 +329,11 @@ function buildBootExtras(options: SpawnedNixieOptions) {
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
     ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
     ...toExactOptional(pick(options, ['conversationContextTokens', 'loopImages'])),
-    ...(options.isLoopHarness === true ? { loopGuest: 'scripted' as const } : {}),
+    ...(options.isAgentSDKHarness === true ? { harness: 'agent-sdk' as const } : {}),
+    ...(options.isLoopGuestScripted === true ? { isLoopGuestScripted: true } : {}),
     ...(options.isLoopToolSearch === true ? { isLoopToolSearch: true } : {}),
-    ...(options.loopRoles === undefined ? {} : { loopRoles: options.loopRoles }),
-    ...(options.loopBundle === undefined ? {} : { loopGuest: 'sandbox' as const }),
-    ...(options.impd === undefined ? {} : { impd: options.impd, loopGuest: 'sandbox' as const }),
+    ...(options.agentSDKRoles === undefined ? {} : { agentSDKRoles: options.agentSDKRoles }),
+    ...(options.impd === undefined ? {} : { impd: options.impd }),
   };
 }
 

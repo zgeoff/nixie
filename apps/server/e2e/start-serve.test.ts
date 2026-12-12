@@ -18,7 +18,7 @@ test('it answers a message through the real guest and keeps its text out of the 
     thread: 'conversation',
   });
 
-  // the real guest starts the Agent SDK's CLI cold, which outlasts the default wait on a small host
+  // the real guest starts cold, which outlasts the default wait on a small host
   await waitForCondition(
     async () => {
       const page = await api.client.conversation.read({ thread: 'conversation' });
@@ -64,12 +64,16 @@ test('it completes a turn that calls a tool from the test sandbox the configurat
     timeZone: 'Atlantic/Reykjavik',
   });
 
-  // the real guest starts the Agent SDK's CLI cold, which outlasts the default wait on a small host
+  // the real guest starts cold, which outlasts the default wait on a small host; the call and the
+  // answer take a step each
   await waitForCondition(
     async () => {
       const page = await api.client.conversation.read({ thread: 'conversation' });
 
-      return page.records.some((record) => /^task\.step_(?:committed|errored)$/u.test(record.kind));
+      return (
+        page.records.some((record) => record.kind === 'task.step_errored') ||
+        page.records.filter((record) => record.kind === 'task.step_committed').length === 2
+      );
     },
     { timeoutMs: 25_000, intervalMs: 100 },
   );

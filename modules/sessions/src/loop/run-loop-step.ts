@@ -10,6 +10,7 @@ import { buildLoopResult } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
 import { collectTurnRecords } from './collect-turn-records';
+import { loopSessionBoundary } from './constants';
 import type { StepWork } from './has-step-work';
 import { hasStepWork } from './has-step-work';
 import { isRequestDue } from './is-request-due';
@@ -58,7 +59,7 @@ export async function runLoopStep(
       next: 'wait',
       records: [],
       acknowledged: step.input.inbox.map((record) => record.sequence),
-      sessionBoundary: step.input.sessionBoundary,
+      sessionBoundary: loopSessionBoundary,
     };
   }
 

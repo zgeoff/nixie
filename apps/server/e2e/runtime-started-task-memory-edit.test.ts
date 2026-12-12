@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
@@ -115,11 +114,17 @@ test('it applies the edit of a started task that reads memory, made by the task,
 
   void process.request('sendMessage', { thread: 'conversation', text: 'What do you hold?' });
 
+  // the task's last step can ask after the edit, with its own recall in its transcript, and the
+  // conversation's request can carry a status message after the recall's result
   const findRecalled = () =>
     ctx.nixie.model.requests
       .slice(requestsBefore)
-      .map((request) => request.body?.messages?.at(-1))
-      .find((message) => JSON.stringify(message).includes('about'));
+      .filter((request) =>
+        collectOfferedToolNames(request.body ?? {}).includes('mcp__nixie__task_start'),
+      )
+      .flatMap((request) => request.body?.messages ?? [])
+      .map((message) => JSON.stringify(message))
+      .find((message) => message.includes('tool_result') && message.includes('about'));
 
   await waitForCondition(() => findRecalled() !== undefined);
 
@@ -136,12 +141,8 @@ test('it applies the edit of a started task that reads memory, made by the task,
 
   expect(items).toStrictEqual([{ itemID: expect.toBeString(), version: 2, state: 'active' }]);
 
-  const itemSchema = z.object({ text: z.string() });
-  const recallResultSchema = z.object({ items: z.array(itemSchema) });
-  const blockSchema = z.object({ content: z.string() });
-  const messageSchema = z.object({ content: z.tuple([blockSchema]) });
-  const recalledContent = messageSchema.parse(recalled).content[0].content;
-  const recalledItems = recallResultSchema.parse(JSON.parse(recalledContent)).items;
-
-  expect(recalledItems.map((item) => item.text)).toStrictEqual(['Your dentist is on Marsh Road.']);
+  expect([
+    recalled?.includes('Your dentist is on Marsh Road.'),
+    recalled?.includes('Marsh Lane'),
+  ]).toStrictEqual([true, false]);
 });

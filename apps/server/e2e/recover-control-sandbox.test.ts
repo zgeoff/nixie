@@ -192,6 +192,9 @@ test.each([
       },
       { text: 'Noted.' },
       { text: 'Noted.' },
+
+      // the conversation reads the task's report in a turn of its own
+      { text: 'Noted.' },
     );
 
     void first.request('sendMessage', { thread: 'conversation', text: 'When is high tide?' });

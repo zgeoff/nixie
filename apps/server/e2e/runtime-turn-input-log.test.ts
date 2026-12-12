@@ -11,6 +11,8 @@ import { z } from 'zod';
 
 async function setupTest() {
   const nixie = await startE2ENixie({
+    // the suite tests the Agent SDK harness, the one harness that keeps the capture tag
+    isAgentSDKHarness: true,
     routeModel: async (upstreamURL) => {
       const gateway = await startTestModelGateway({ upstreamURL });
 
@@ -32,7 +34,7 @@ async function setupTest() {
   return { nixie };
 }
 
-test('it lists a logged request, opens the bytes the model received, and removes them when the message is forgotten', async () => {
+test('it lists a logged request, opens the bytes the model received, and removes them when the message is forgotten, on the Agent SDK harness', async () => {
   const ctx = await setupTest();
 
   const server = ctx.nixie.harness.start();

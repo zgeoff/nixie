@@ -4,6 +4,7 @@ import type { StepResult } from '@heynixie/tasks/task';
 import type { ConversationRun } from '../types';
 import { collectTurnEnded } from './collect-turn-ended';
 import { collectTurnRecords } from './collect-turn-records';
+import { loopSessionBoundary } from './constants';
 import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
 import type { StepState } from './types';
@@ -57,7 +58,7 @@ export function buildLoopResult(
     acknowledged: source.inbox
       .map((record) => record.sequence)
       .filter((sequence) => named.has(sequence)),
-    sessionBoundary: null,
+    sessionBoundary: loopSessionBoundary,
   };
 }
 
