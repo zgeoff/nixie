@@ -59,10 +59,10 @@ The owner has answered every question of the design, and what stays open is a me
   harness refuses the call role until the voice call design
   ([Linear](https://linear.app/zgeoff/issue/GEO-2986)). The test build, the preview and the verify
   build run the conversation and task roles on the loop harness, and the call role on the Agent SDK
-  harness. The Compose recipe and the reference Kubernetes manifests keep the Agent SDK harness: the
-  release they pin refuses a loop profile in its config, and they move with their pins
-  ([Linear](https://linear.app/zgeoff/issue/GEO-3053)). A part counts as built when its code is
-  merged with its tests against a scripted model.
+  harness. The Compose recipe and the reference Kubernetes manifests keep the Agent SDK harness,
+  because the release they pin refuses a loop profile in its config. They switch to the loop harness
+  when their pins move ([Linear](https://linear.app/zgeoff/issue/GEO-3053)). A part counts as built
+  when its code is merged with its tests against a scripted model.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.

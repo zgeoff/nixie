@@ -60,12 +60,12 @@ first start. To run one file, run `bun x rig e2e <path>`.
 - The test process holds a scripted model, and a provider double that answers in place of the
   outside service that a connector's tool reaches.
 - Queue one reply for each model request. A request that finds no reply left fails its step at once.
-  On the loop harness, a step sends one request at most, so a turn of 2 requests takes 2 steps. Each
-  record names its step in `stepKey`, such as `conversation:2`, the second step on the
-  `conversation` thread.
-- A start leaves tool search off. With `isLoopToolSearch: true`, the scripted model answers a
-  request with a search of its own before a queued reply calls a deferred tool, and keeps that reply
-  for the next request. Queue no reply for the search.
+  On the loop harness, a step sends one request at most, so a turn of 2 requests takes 2 steps. Find
+  a record's step in its `stepKey`, such as `conversation:2`, the second step on the `conversation`
+  thread.
+- Pass `isLoopToolSearch: true` to turn tool search on. Before a queued reply calls a deferred tool,
+  the scripted model then answers the request with a search of its own, and keeps that reply for the
+  next request. Queue no reply for the search.
 - A fault point is a named place in the server. An action or a step that reaches an armed fault
   point reports its arrival and waits there until the test releases it or kills nixie.
 - Each start of nixie runs one action of its own, on the `queue-check` thread, to check its action

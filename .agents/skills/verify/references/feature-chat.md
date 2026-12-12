@@ -19,8 +19,8 @@ question and for a follow-up.
 - tool-search: before the model calls a deferred tool, it calls `tool.search`, whose result loads
   that tool. A tool is deferred unless its definition sets `loaded`. The search and the call are
   separate steps, and each step is a collapsed group of its own between the message and the reply.
-  The line of the search's group reads such as "tool search: task list definitions", and it comes
-  before the group of the deferred tool's call.
+  The search's group comes first, with a line such as "tool search: task list definitions", then the
+  group of the deferred tool's call.
 - kept-reply: on the loop harness, a reply that nixie stored before a step was interrupted shows as
   sent, with no "Not sent" label.
 - audio: an audio message shows an "Audio" list under its text, with each file's name and length.
