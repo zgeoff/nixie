@@ -81,6 +81,8 @@ older release's compatibility with the database, configuration and shared format
      `ask-stranger-with-memory`. Without that, a coding start and a task with no persona that reads
      memory keep asking. With it, a start on a repository host you marked as known runs at once, and
      a start on any other host, or a join of a session, asks.
+   - Add `fetch` to the `effects` of your copy of `allow-sends-within-limits`. Without it, each
+     browser click on a site you know asks.
    - Check the `destinations` of each task definition that holds a pattern with `*`. From this
      release, `*` in a task's destinations covers email addresses too, so a task with `*` can write
      to anyone. Narrow each task that covers more addresses than you want. At each start, nixie logs
@@ -93,11 +95,12 @@ older release's compatibility with the database, configuration and shared format
      it. Without that file, nixie keeps the same amounts.
    - Expect a skill write to apply at once, and a prompt write to open its pull request at once. The
      starter rule `allow-notes` allows both, so you need no change unless you removed that rule. To
-     see what a skill write changed, press View on its notice in the conversation. Press Undo there
-     to put back your definitions repo's version, or to remove a skill the repo lacks. A server that
-     your config adds or widens applies at start, and an open or lapsed proposal for one closes at
-     that start. A server that an earlier release held after you declined it stays held: change its
-     entry, or remove it and add it again, to apply it.
+     see what a skill write changed, press View on its notice in the conversation. While that
+     written skill is still in force, the view shows Undo. Press it to put back your definitions
+     repo's version, or to remove a skill the repo lacks. A server that your config adds or widens
+     applies at start, and an open or lapsed proposal for one closes at that start. A server that an
+     earlier release held after you declined it stays held: change its entry, or remove it and add
+     it again, to apply it.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see
