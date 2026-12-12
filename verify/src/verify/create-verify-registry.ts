@@ -255,16 +255,6 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.approveHeldMandate, input),
     })
     .action({
-      name: 'approve-held-mcp',
-      summary:
-        'Approve each pending MCP card, whose button reads Add the server, as the owner would. The browser that `bun verify` drives cannot, because the answer takes a passkey. Needs a start with NIXIE_VERIFY_MCP=1',
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.approveHeldMcp.input,
-      data: controlRoutes.approveHeldMcp.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.approveHeldMcp, input),
-    })
-    .action({
       name: 'probe-route',
       summary:
         "Send one model request to the spending gateway's route --route, and read its answer: a route at its limit, or on a provider at its limit, answers 403 with the error limit_reached, which names the route and its provider. Needs a start with NIXIE_VERIFY_SPEND=1",

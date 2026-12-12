@@ -8,7 +8,6 @@ import { buildNoticePayload, writePushSubscription } from '@heynixie/channels';
 import { writePlaceLevelInTransaction } from '@heynixie/definitions';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
-import { runMcpProposalAnswer } from '@heynixie/mcp';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { FakePhoneProvider } from '@heynixie/phone/fake';
 import { readPendingActionProposals } from '@heynixie/policy/action';
@@ -209,20 +208,6 @@ export function registerHarnessOperations(
     }
 
     return waiting.length;
-  });
-
-  link.registerOperation('approveMcp', schemas.approveMcp, async () => {
-    const answers = await runMcpProposalAnswer(parts.apiContext);
-
-    if (answers.refused.length > 0) {
-      throw new Error(`an MCP server proposal was refused: ${answers.refused.join(', ')}`);
-    }
-
-    if (answers.approved === 0) {
-      throw new Error('no MCP server proposal waits for an answer');
-    }
-
-    return answers.approved;
   });
 
   link.registerOperation('forgetNoteBeside', schemas.forgetNoteBeside, async () => {
