@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.163.0](https://github.com/zgeoff/nixie/compare/v0.162.0...v0.163.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **memory:** apply memory writes under the rules, citing events ([#1958](https://github.com/zgeoff/nixie/issues/1958))
+
+### Features
+
+* **memory:** apply memory writes under the rules, citing events ([#1958](https://github.com/zgeoff/nixie/issues/1958)) ([19c5f5c](https://github.com/zgeoff/nixie/commit/19c5f5c00f716713f06364d1cd09479706f38e13))
+
 ## [0.162.0](https://github.com/zgeoff/nixie/compare/v0.161.0...v0.162.0) (2026-12-12)
 
 
