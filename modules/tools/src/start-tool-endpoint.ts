@@ -10,6 +10,7 @@ import { createRunServer } from './create-run-server';
 import { runToolCall } from './run-tool-call';
 import { collectSearchableTools } from './search/collect-searchable-tools';
 import { collectTranscriptToolNames } from './search/collect-transcript-tool-names';
+import { toolSearchName } from './search/constants';
 import { pickUnloadedRefusal } from './search/pick-unloaded-refusal';
 import { readLiveTools } from './tool-list/read-live-tools';
 import { readStepToolDeclarations } from './tool-list/read-step-tool-declarations';
@@ -163,7 +164,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
           tools: names,
           turnStepKeys: step.turnStepKeys,
           requireUncut: step.requireUncut,
-          ...(search === undefined
+          ...(search === undefined || tool !== toolSearchName
             ? {}
             : {
                 searchableTools: collectSearchableTools(search.deferred, live.names, spec.options),

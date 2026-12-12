@@ -3,6 +3,7 @@ import { defineTool } from '../define/define-tool';
 import type { ToolDefinition } from '../types';
 import { defaultSearchLimit, toolSearchName } from './constants';
 import { pickSearchMatches } from './pick-search-matches';
+import { toolSearchResultSchema } from './tool-search-result-schema';
 
 const toolSearchInput = z.strictObject({
   query: z
@@ -20,8 +21,6 @@ const toolSearchInput = z.strictObject({
     ),
 });
 
-const toolSearchOutput = z.strictObject({ tools: z.array(z.string()) });
-
 // The loop step lists the transcript's deferred tools on the call's run, and the result's names
 // become the loads of its result message.
 export function buildToolSearchTool(): ToolDefinition {
@@ -35,7 +34,7 @@ export function buildToolSearchTool(): ToolDefinition {
       'the first message, because a call of a tool no search has loaded fails. A search that ' +
       'matches nothing loads nothing, so search again with other words.',
     input: toolSearchInput,
-    output: toolSearchOutput,
+    output: toolSearchResultSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
