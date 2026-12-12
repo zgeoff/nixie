@@ -86,6 +86,7 @@ async function setupTest() {
     computer,
     log: actions.context.log,
     findSecret: () => null,
+    findOwnSecret: () => null,
     isOwnerTyped: () => Promise.resolve(false),
     logger: () => {},
     deniedRanges: [],

@@ -189,6 +189,7 @@ function setupTest() {
         computer,
         log: api.context.log,
         findSecret: () => null,
+        findOwnSecret: () => null,
         isOwnerTyped: () => Promise.resolve(false),
         logger: () => {},
         deniedRanges: [],

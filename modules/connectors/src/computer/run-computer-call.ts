@@ -1,10 +1,12 @@
 import type { JSONObject } from '@heynixie/log/records';
+import type { SecretFinder } from '@heynixie/secret-scan';
 import type { DirectResult, ToolRun } from '@heynixie/tools/definition';
 import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { makeTypedExemption } from '../page/make-typed-exemption';
 import { refuseFetchURL } from '../page/refuse-fetch-url';
 import type { SecretScan } from '../page/secret-scan';
 import type { ComputerToolOptions } from './computer-tool-options';
+import { parseRequestCookies } from './parse-request-cookies';
 import type { CallResult, ComputerScan, ScanVerdict } from './types';
 
 export type ComputerOutcome =
@@ -52,7 +54,7 @@ export async function runComputerCall(
     request: input.request,
     timeoutMs: input.timeoutMs,
     scan: (url) => scanURL(url, scan, options.readGuard),
-    scanText: (text) => scanText(text, scan),
+    scanText: (text) => scanText(text, scan, options.findOwnSecret),
   });
 
   return sortCallResult(result);
@@ -68,7 +70,7 @@ export function makeActionScans(options: ComputerToolOptions): {
 
 // The scans of a request that no call made. They exempt nothing, and a refusal writes no record.
 export function makeUnexemptScans(
-  options: Pick<ComputerToolOptions, 'findSecret' | 'logger' | 'readGuard'>,
+  options: Pick<ComputerToolOptions, 'findSecret' | 'findOwnSecret' | 'logger' | 'readGuard'>,
 ): {
   readonly scan: ComputerScan;
   readonly scanText: ComputerScan;
@@ -81,7 +83,7 @@ export function makeUnexemptScans(
 
   return {
     scan: (url) => scanURL(url, scan, options.readGuard),
-    scanText: (text) => scanText(text, scan),
+    scanText: (text) => scanText(text, scan, options.findOwnSecret),
   };
 }
 
@@ -122,8 +124,15 @@ async function scanURL(
 const contentRefusalEvent = 'computer.secret_refused';
 
 // The headers and body of a request never hold a URL the owner typed, so no exemption applies.
-function scanText(text: string, scan: SecretScan): Promise<ScanVerdict> {
-  const found = scan.findSecret(text);
+// The Cookie header gets only the own-value scan, because a public rule matches ordinary cookies,
+// such as a shop's cart cookie, and would block every later request to the site.
+function scanText(
+  text: string,
+  scan: SecretScan,
+  findOwnSecret: SecretFinder,
+): Promise<ScanVerdict> {
+  const request = parseRequestCookies(text);
+  const found = scan.findSecret(request.rest) ?? findOwnSecret(request.cookies);
 
   if (found === null) {
     return Promise.resolve({ kind: 'pass' });

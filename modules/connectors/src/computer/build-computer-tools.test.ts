@@ -231,6 +231,7 @@ async function setupTest(options: SetupOptions) {
     ...(guard === undefined ? {} : { readGuard: () => guard }),
     findSecret: (text) =>
       options.secret !== undefined && text.includes(options.secret) ? { rule: 'test-rule' } : null,
+    findOwnSecret: () => null,
     isOwnerTyped: () => Promise.resolve(false),
     logger: () => {},
     deniedRanges: [],

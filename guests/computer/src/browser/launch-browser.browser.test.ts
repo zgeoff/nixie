@@ -116,6 +116,19 @@ test('it scans the headers and body of an HTTPS request that passes', async () =
   expect(ctx.scannedTexts).toSatisfyAny((text: string) => text.endsWith('\n\nplain body'));
 });
 
+test('it sends the Cookie header to the scan as one header line before the body', async () => {
+  const ctx = await setupTest();
+
+  await ctx.page.context().addCookies([{ name: 'cart', value: 'c1', url: ctx.page.url() }]);
+  await ctx.page.evaluate(() => fetch('/up', { method: 'POST', body: 'plain body' }));
+
+  expect(ctx.scannedTexts).toSatisfyAny((text: string) => {
+    const [head = ''] = text.split('\n\n');
+
+    return head.split('\n').includes('cookie: cart=c1') && text.endsWith('\n\nplain body');
+  });
+});
+
 test('it scans a request that a hidden frame of the page sends with the origin header of that frame', async () => {
   const ctx = await setupTest();
 

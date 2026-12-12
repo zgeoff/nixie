@@ -83,6 +83,7 @@ export async function startTestComputer(
     computer,
     log,
     findSecret: () => null,
+    findOwnSecret: () => null,
     isOwnerTyped: () => Promise.resolve(false),
     logger: () => {},
     deniedRanges: [],
