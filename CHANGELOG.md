@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.163.2](https://github.com/zgeoff/nixie/compare/v0.163.1...v0.163.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **computer:** stop public secret rules refusing a site's own cookies ([#1974](https://github.com/zgeoff/nixie/issues/1974)) ([c8968ad](https://github.com/zgeoff/nixie/commit/c8968add6144b772958d5373de04959a86b37384))
+* **tools:** match a search word only at the start of a longer word ([#1973](https://github.com/zgeoff/nixie/issues/1973)) ([1c4336c](https://github.com/zgeoff/nixie/commit/1c4336c0213b0fafa30847f1367c6f45ca893040))
+
 ## [0.163.1](https://github.com/zgeoff/nixie/compare/v0.163.0...v0.163.1) (2026-12-12)
 
 
