@@ -29,6 +29,7 @@ import { buildGoogleReadHandlers } from './build-google-read-handlers';
 import { buildScriptedReplies } from './build-scripted-replies';
 import { buildVaultConfigLines } from './build-vault-config-lines';
 import { collectActionProposals } from './collect-action-proposals';
+import { spendRouteModel } from './constants';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
@@ -171,10 +172,9 @@ export async function runVerifyHarness(): Promise<void> {
       : {
           modelCredential: 'sandbox-backend' as const,
           routeModel: async (upstreamURL: string) => {
-            // the routes price the model that the loop guest names
             const started = await createTestModelGateway({
               upstreamURL,
-              model: 'claude-sonnet-5-5',
+              model: spendRouteModel,
               periods: {
                 zone: 'Australia/Sydney',
                 countBySandbox: true,
