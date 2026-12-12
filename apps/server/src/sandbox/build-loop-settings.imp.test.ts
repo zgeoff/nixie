@@ -2,7 +2,12 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { buildHostHeldName } from '@heynixie/credentials';
 import { makeKeyedFetch } from '@heynixie/egress/test-utils';
-import { bindHarness, buildGatewayBaseURL } from '@heynixie/models';
+import {
+  bindHarness,
+  buildGatewayBaseURL,
+  toolFieldsSchema,
+  transcriptOpenedFieldsSchema,
+} from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
@@ -11,6 +16,7 @@ import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { buildGuestCommand, startLoopGuest } from '@heynixie/sessions/runner';
 import { createSpendGateway } from '@heynixie/spend-model-gateway';
 import { waitForCondition } from '@heynixie/testing';
+import { buildToolSearchTool, renderDeferredToolBlock } from '@heynixie/tools/search';
 import type { FrameInput, LoopGuestFrame, LoopTurnProfile } from '@heynixie/wire/loop';
 import { loopGuestFrameSchema } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
@@ -58,8 +64,9 @@ function setupTest() {
   const port = buildImpPort(config);
   const manifestPath = process.env['NIXIE_IMP_TEST_LOOP_MANIFEST'] ?? '';
 
-  // Boots a test build whose conversation and task roles run on a loop profile on this impd.
-  const startNixie = async () => {
+  // Boots a test build whose conversation and task roles run on a loop profile on this impd, with
+  // tool search off unless the row turns it on.
+  const startNixie = async (options: { readonly isLoopToolSearch?: boolean } = {}) => {
     const manifestText = await readFile(manifestPath, 'utf8');
 
     const manifest = z.record(z.string(), z.string()).parse(JSON.parse(manifestText));
@@ -96,6 +103,7 @@ function setupTest() {
       isDevicesOff: true,
       isMcpOff: true,
       isVoiceOff: true,
+      ...(options.isLoopToolSearch === true ? { isLoopToolSearch: true } : {}),
       routeModel: (upstreamURL) => {
         const answerRequest = (request: Request): Promise<Response> => {
           const target = new URL(request.url);
@@ -330,7 +338,88 @@ function setupTest() {
       };
     };
 
-    return { runToolTurn };
+    // A turn where the tide tool is deferred: the model searches, the result loads the tool, and
+    // the model then calls it.
+    const runSearchTurn = async () => {
+      const input: FrameInput = {
+        cacheKey: crypto.randomUUID(),
+        system: 'You answer in one short sentence.',
+        tools: [
+          {
+            name: 'mcp__nixie__read_tide',
+            description: 'Reads the time of the next high tide at a harbour.',
+            inputSchema: {
+              type: 'object',
+              properties: { harbour: { type: 'string' } },
+              required: ['harbour'],
+            },
+            isDeferred: true,
+          },
+          {
+            name: 'mcp__nixie__tool_search',
+            description: buildToolSearchTool().description,
+            inputSchema: {
+              type: 'object',
+              properties: { query: { type: 'string' } },
+              required: ['query'],
+            },
+          },
+        ],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'When is the next high tide at Port Elm? Use a tool.' },
+              { type: 'text', text: renderDeferredToolBlock(['mcp__nixie__read_tide']) ?? '' },
+            ],
+          },
+        ],
+      };
+
+      await guest.send({ type: 'request', request: 1, profile, input });
+
+      const first = await readAnswer(1);
+
+      invariant(
+        first.type === 'answer',
+        () => `the first request failed with ${first.type === 'failed' ? first.error : first.type}`,
+      );
+
+      await guest.send({
+        type: 'request',
+        request: 2,
+        profile,
+        input: {
+          ...input,
+          messages: [
+            ...input.messages,
+            first.message,
+            {
+              role: 'result',
+              call: 0,
+              isError: false,
+              content: [{ type: 'text', text: '{"tools":["mcp__nixie__read_tide"]}' }],
+              loads: ['mcp__nixie__read_tide'],
+            },
+          ],
+        },
+      });
+
+      const second = await readAnswer(2);
+
+      const answers = [first, second];
+
+      return {
+        types: answers.map((answer) => answer.type),
+        calls: answers.flatMap((answer) =>
+          answer.type === 'answer'
+            ? answer.message.content.flatMap((block) => (block.type === 'call' ? [block.name] : []))
+            : [],
+        ),
+      };
+    };
+
+    return { runToolTurn, runSearchTurn };
   };
 
   // The guest of a sandbox whose grant names a secret that impd already holds for the API's host.
@@ -527,6 +616,75 @@ test.skipIf(!hasImpHost)(
       paths: ['/v1/messages', '/v1/messages'],
       keyHolders: [],
       replyHolders: expect.arrayContaining(['model.reply']),
+    });
+  },
+);
+
+test.skipIf(!hasImpHost)(
+  'it runs a search and then a call of the tool it loaded on the loop profile in an imp, through the broker',
+  async () => {
+    const ctx = setupTest();
+
+    const booted = await ctx.startNixie({ isLoopToolSearch: true });
+
+    const server = booted.nixie.harness.start();
+
+    await server.ready;
+
+    booted.nixie.model.addReplies(
+      { toolUse: { name: 'mcp__nixie__tool_search', input: { query: 'place list', limit: 1 } } },
+      { toolUse: { name: 'mcp__nixie__place_list', input: {} } },
+      { text: 'nixie holds no places yet.' },
+    );
+
+    await server.request('sendMessage', {
+      thread: 'conversation',
+      text: 'Which places do you trust?',
+    });
+
+    await booted.waitForRecord(
+      (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
+    );
+
+    await server.sendStopSignal();
+
+    const exited = await server.waitForExit();
+
+    const conversation = exited.records.filter((record) => record.thread === 'conversation');
+    const facts = collectLoopFacts(conversation, []);
+
+    // the host's own writes: the opening's deferred flag and the search result's loads
+    const readable = conversation.flatMap((record) =>
+      record.erasable.status === 'readable' ? [{ kind: record.kind, ...record.erasable }] : [],
+    );
+
+    const openingTools = readable
+      .filter((record) => record.kind === 'model.transcript_opened')
+      .flatMap((record) => transcriptOpenedFieldsSchema.parse(record.fields).tools);
+
+    const loads = readable
+      .filter((record) => record.kind === 'model.input_added')
+      .flatMap((record) => toolFieldsSchema.safeParse(record.fields).data?.messages[0].loads ?? []);
+
+    expect({
+      calls: facts.calls.map((call) => [call.tool, call.outcomes]),
+      isPlaceListDeferred: openingTools.some(
+        (tool) => tool.name === 'mcp__nixie__place_list' && tool.isDeferred === true,
+      ),
+      loads,
+      turnEnds: facts.turnEnds,
+      keyedRequests: booted.countKeyedRequests(),
+      keyHolders: booted.collectKeyHolders(exited.records),
+    }).toStrictEqual({
+      calls: [
+        ['tool.search', ['result']],
+        ['place.list', ['result']],
+      ],
+      isPlaceListDeferred: true,
+      loads: ['mcp__nixie__place_list'],
+      turnEnds: ['finished'],
+      keyedRequests: 3,
+      keyHolders: [],
     });
   },
 );
@@ -782,6 +940,21 @@ test.skipIf(liveMode?.row !== 'plan-route')(
       calls: ['read_tide'],
       isResultStated: true,
       hasUsage: [true, true],
+    });
+  },
+);
+
+test.skipIf(liveMode?.row !== 'held-secret')(
+  'it runs a live turn on the loop guest in an imp where the model searches for a deferred tool, then calls the tool the result loaded',
+  async () => {
+    const ctx = setupTest();
+
+    const guest = await ctx.startHeldSecretGuest();
+    const turn = await guest.runSearchTurn();
+
+    expect(turn).toStrictEqual({
+      types: ['answer', 'answer'],
+      calls: ['mcp__nixie__tool_search', 'mcp__nixie__read_tide'],
     });
   },
 );

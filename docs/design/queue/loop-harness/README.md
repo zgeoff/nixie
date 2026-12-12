@@ -51,10 +51,14 @@ flowchart LR
 
 The owner has answered every question of the design, and what stays open is a measurement.
 
-- Parts 1 to 4 and 6 are built: the records, the step with its recovery and a crash test for each
-  kill point, the guest with its 4 adapters and its profile, compaction and images, and the forgets
-  in flight. Of part 7, the conversation, task and checker roles run on a test build, and the client
-  shows kept replies and hides transcript records by default. Part 5, tool search, is not built.
+- Parts 1 to 6 are built: the records, the step with its recovery and a crash test for each kill
+  point, the guest with its 4 adapters and its profile, compaction and images, tool search, and the
+  forgets in flight. Of part 7, the conversation, task and checker roles run on a test build, and
+  the client shows kept replies and hides transcript records by default. A part counts as built when
+  its code is merged with its tests against a scripted model. Tool search has 2 tests that have not
+  run: a search and a loaded call in a real sandbox, and the same turn with a live model. The spike
+  below sent tool search's shapes to live models before the search tool was built, so its results
+  count as neither test.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.

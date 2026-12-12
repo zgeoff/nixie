@@ -14,7 +14,7 @@ after a load read from the cache? Does the model call the search from the block 
 ## Answer
 
 The spike sent one completed load on each of 3 routes, with one model on each route and effort `low`
-requested. Each count comes from one request, and every table is in the [results](results.md).
+requested. Each cache count comes from one request, and every table is in the [results](results.md).
 
 - The OpenAI API and both plan logins accepted the shapes. After the load, the model called the
   loaded tool on each route.
@@ -26,9 +26,8 @@ requested. Each count comes from one request, and every table is in the [results
   opening's tool list, and the load added a reference to it.
 - On the ChatGPT plan, which counts the cache in blocks of 128 tokens, that request read 3,072 of
   3,184 input tokens, and the spike did not account for the other 112.
-- With the final wording of the block of deferred names, the model called the search first in 4 of 4
-  first requests on the plan logins, and in 1 of 3 on the OpenAI API. Every request held the block,
-  and the note tool's description changed with the wording.
+- The model called the search first in 4 of 4 first requests on the plan logins, and on the OpenAI
+  API in 1 of 3 with the spike's last wording and 1 of 6 with the product's, which a run now sends.
 - One Claude plan response called a tool that no result had loaded, and the API accepted it.
 - Each later request matched the request before it in every field and earlier message, once the
   package's cache markers and its trailing effort item were left out.
@@ -67,4 +66,4 @@ NIXIE_SPIKE_CLAUDE_PLAN_TOKEN=<claude_plan_token> bun --no-env-file run.ts claud
 
 The ChatGPT plan route expects the model gateway of `apps/model-gateway` at
 `http://127.0.0.1:18081`, or at `NIXIE_SPIKE_GATEWAY_URL`, with a `gpt-6-luna` route and an active
-login. Add `--only=control` or `--only=load` to send one sequence again.
+login. Add `--only=control` or `--only=load` to send one sequence, or `--first` for request 1 only.

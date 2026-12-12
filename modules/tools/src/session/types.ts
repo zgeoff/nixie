@@ -1,5 +1,6 @@
 import type { WriteTransaction } from '@heynixie/log/records';
 import type { RuleContext, RuleSource } from '@heynixie/policy/rules';
+import type { SearchableTool } from '../search/types';
 import type { ToolImage } from '../types';
 
 export interface ToolRun {
@@ -46,6 +47,10 @@ export interface ToolRun {
   // write the call makes outside its own call records, such as a queued action or a proposal, runs
   // it after its lease check. Absent for a step that no forget cuts.
   readonly requireUncut?: (tx: WriteTransaction) => Promise<void>;
+
+  // the deferred tools of the loop transcript that the call's step runs on, which the search tool
+  // matches; absent outside a loop step with tool search on
+  readonly searchableTools?: readonly SearchableTool[];
 }
 
 // A conversation session as a tool call sees it: its random key, which a store that lasts a session

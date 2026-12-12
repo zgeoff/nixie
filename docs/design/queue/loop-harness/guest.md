@@ -104,7 +104,8 @@ interface LoopGuest {
 ```
 
 ```ts
-// tools module. The one tool that finds a deferred tool. Its name is the builder's to propose.
+// tools module. The one tool that finds a deferred tool: tool.search, which the model reads as
+// mcp__nixie__tool_search.
 const found = await searchTools({ query: 'send an email', limit: 5 }, run);
 // → { tools: ['mcp__nixie__mail_send'] }, each a deferred tool of the transcript's tool list
 // The result message holds those names as its text and as its `loads`, as in records.
@@ -224,15 +225,18 @@ Tool search:
 - A test of the tool registry refuses 2 tools that `toSDKToolName` gives one name, and a name past
   64 characters.
 - The opening's first message ends with one labelled block that lists the name of each deferred
-  tool, and no description. The prompt's tool group lines stay as they are today.
+  tool, and no description. The system prompt that `renderSessionPrompt` gives lists the groups of
+  deferred tools, as it does on the Agent SDK harness. With tool search off no tool is deferred, so
+  the prompt lists no group and every tool is loaded.
 - The search is a tool of nixie's own that is never deferred. It matches the query against each
   deferred tool's name, description and argument names, and returns 5 tools unless the model asks
   for another count. It passes the tool call steps and the decision point as any tool does.
 - A search's result message holds the names of the tools it found in `loads`. From that message on,
   the model calls each as any tool, for the rest of the transcript. A search that finds nothing
   loads nothing and is no error.
-- A call that names a deferred tool which no earlier result of the transcript loads gets an error
-  result that tells the model to search for the tool first. The tool does not run.
+- A call that names a deferred tool which no result before the call's own message loads gets an
+  error result that tells the model to search for the tool first. The tool does not run. A search in
+  the same message as the call loads the tool too late for that call.
 - An opening record with the reason `compaction` holds no `isDeferred` on a tool that the superseded
   transcript had loaded, so the model never searches for a tool twice.
 - Each adapter turns the tool list and each `loads` into what its API takes:

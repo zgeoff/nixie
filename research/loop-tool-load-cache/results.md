@@ -130,7 +130,8 @@ Build each adapter of part 5 to expect these from the package.
 ## The block of deferred names
 
 The model called the search in each of the 4 first requests on the 2 plan logins. On the OpenAI API,
-`gpt-6-luna` called `mcp__nixie__note_read`, a loaded tool, in 4 of 5 first requests.
+`gpt-6-luna` called `mcp__nixie__note_read`, a loaded tool, in 4 of 5 first requests with the
+spike's wording, and in 5 of 6 more with the product's, so in 9 of 11 in all.
 
 | Wording                                                                                | OpenAI API: search first | Plan logins: search first |
 | -------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
@@ -141,6 +142,29 @@ The first wording also had a looser description of the note tool. With the secon
 tool's description says it opens a note you saved earlier. Each first call of the note tool came
 with no text. Every request held the block, so the spike does not show what the block alone changes.
 
+The spike then took the block and the search tool's name and description from the product, at
+`34adcb9af`, and kept its own note tool. The product's block has the second wording, word for word.
+The product's search description adds that a call of a tool no search has loaded fails:
+
+> Finds deferred tools by what they do, and loads them so you can call them. Returns the names of
+> the tools it loaded, best match first, and from then on you call each one as any other tool. Call
+> it before you call any tool in the list of deferred tools at the end of the first message, because
+> a call of a tool no search has loaded fails. A search that matches nothing loads nothing, so
+> search again with other words.
+
+On the OpenAI API, with `gpt-6-luna` and effort `low`, the spike sent 6 first requests and nothing
+after them, 2 at a time, one each for the control and the load. The 2 sequences send the same first
+request apart from a nonce, so the columns are 2 samples of one request:
+
+| Pair | Control 1: first call     | Load 1: first call      |
+| ---- | ------------------------- | ----------------------- |
+| 1    | `mcp__nixie__note_read`   | `mcp__nixie__note_read` |
+| 2    | `mcp__nixie__tool_search` | `mcp__nixie__note_read` |
+| 3    | `mcp__nixie__note_read`   | `mcp__nixie__note_read` |
+
+The model called the search first in 1 of 6, and the note tool first in 5 of 6, each time with no
+text. The spike sent no request with the product's wording on the plan logins.
+
 The model also called a deferred tool that no result had loaded. In the Claude plan's control 2,
 after a result that loaded nothing, `claude-haiku-5-5` called `mcp__nixie__tide_read`, and the API
 accepted the call. That one response is enough reason for the host to refuse such a call on that
@@ -148,14 +172,16 @@ route.
 
 ## Requests
 
-The spike sent 18 live requests of the 28 it may spend. On the OpenAI API, 3 sequences stopped after
+The spike sent 24 live requests of the 28 it may spend. On the OpenAI API, 3 sequences stopped after
 their first request, because the model called the note tool and the spike then expected the search.
 The control now answers whichever tool the model calls first, with the same text, and its third try
-sent both requests.
+sent both requests. With the product's wording, the spike ran 6 more sequences with `--first`, which
+stops each after request 1 whichever tool the model called. So of the 9 below, 3 stopped on an
+unexpected call and 6 by the flag.
 
 | Route        | Requests | Sequences                                         |
 | ------------ | -------- | ------------------------------------------------- |
-| OpenAI API   | 8        | 3 that stopped after request 1, 1 load, 1 control |
+| OpenAI API   | 14       | 9 that stopped after request 1, 1 load, 1 control |
 | Claude plan  | 5        | 1 control, 1 load                                 |
 | ChatGPT plan | 5        | 1 control, 1 load                                 |
 
@@ -172,8 +198,8 @@ On the 3 routes that ran, follow these rules as well. The Anthropic API key rout
 - On the Messages API, expect the package's own deferred placeholder after the last tool, and keep a
   loaded tool last among the input's tools, where the package puts its cache breakpoint.
 - Measure the wording of the block of deferred names, and the loaded tools' descriptions, on the
-  OpenAI API before tool search ships there. With the final wording, `gpt-6-luna` called the search
-  in 1 of 3 first requests.
+  OpenAI API before tool search ships there. With the spike's final wording, `gpt-6-luna` called the
+  search in 1 of 3 first requests, and with the product's wording in 1 of 6.
 - Refuse a call of a deferred tool that no result has loaded. One Claude plan response called such a
   tool, and the API accepted it.
 
