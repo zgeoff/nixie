@@ -834,6 +834,7 @@ test('it hands each call the run identity of the step whose token the call carri
       stepRunID: 'task-1:3@2',
     },
     callSequence: expect.toBePositive(),
+    allowedBy: { id: 'allow-reads', revision: 1 },
   });
 });
 
@@ -868,6 +869,7 @@ test('it hands each call the session its step token names', async () => {
       session: { key: 'session-a', invalidatedThrough: 12 },
     },
     callSequence: expect.toBePositive(),
+    allowedBy: { id: 'allow-reads', revision: 1 },
   });
 });
 
@@ -900,6 +902,7 @@ test('it hands a call under the run token no step run identity', async () => {
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     callSequence: expect.toBePositive(),
+    allowedBy: { id: 'allow-reads', revision: 1 },
   });
 });
 
