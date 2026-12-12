@@ -225,8 +225,9 @@ Tool search:
 - A test of the tool registry refuses 2 tools that `toSDKToolName` gives one name, and a name past
   64 characters.
 - The opening's first message ends with one labelled block that lists the name of each deferred
-  tool, and no description. On a profile with tool search on, the system prompt lists the tool
-  groups, as the Agent SDK's prompt does, and with tool search off it lists none.
+  tool, and no description. The system prompt that `renderSessionPrompt` gives lists the groups of
+  deferred tools, as it does on the Agent SDK harness. With tool search off no tool is deferred, so
+  the prompt lists no group and every tool is loaded.
 - The search is a tool of nixie's own that is never deferred. It matches the query against each
   deferred tool's name, description and argument names, and returns 5 tools unless the model asks
   for another count. It passes the tool call steps and the decision point as any tool does.

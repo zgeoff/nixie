@@ -26,9 +26,10 @@ requested. Each cache count comes from one request, and every table is in the [r
   opening's tool list, and the load added a reference to it.
 - On the ChatGPT plan, which counts the cache in blocks of 128 tokens, that request read 3,072 of
   3,184 input tokens, and the spike did not account for the other 112.
-- With the final wording of the block of deferred names, the model called the search first in 4 of 4
-  first requests on the plan logins and 1 of 3 on the OpenAI API. With the product's search tool
-  description as well, it did in 1 of 6 on the OpenAI API. Every request held the block.
+- With the spike's final wording of the block of deferred names, the model called the search first
+  in 4 of 4 first requests on the plan logins and 1 of 3 on the OpenAI API. With the product's
+  block, which has the same words, and the product's search tool description, it did in 1 of 6 on
+  the OpenAI API. Every request held the block.
 - One Claude plan response called a tool that no result had loaded, and the API accepted it.
 - Each later request matched the request before it in every field and earlier message, once the
   package's cache markers and its trailing effort item were left out.
@@ -68,3 +69,5 @@ NIXIE_SPIKE_CLAUDE_PLAN_TOKEN=<claude_plan_token> bun --no-env-file run.ts claud
 The ChatGPT plan route expects the model gateway of `apps/model-gateway` at
 `http://127.0.0.1:18081`, or at `NIXIE_SPIKE_GATEWAY_URL`, with a `gpt-6-luna` route and an active
 login. Add `--only=control` or `--only=load` to send one sequence, or `--first` for request 1 only.
+A run now sends the product's block and search tool description, where the cache counts above came
+from the spike's own.

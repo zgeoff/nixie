@@ -130,7 +130,8 @@ Build each adapter of part 5 to expect these from the package.
 ## The block of deferred names
 
 The model called the search in each of the 4 first requests on the 2 plan logins. On the OpenAI API,
-`gpt-6-luna` called `mcp__nixie__note_read`, a loaded tool, in 4 of 5 first requests.
+`gpt-6-luna` called `mcp__nixie__note_read`, a loaded tool, in 4 of 5 first requests with the
+spike's wording, and in 5 of 6 more with the product's, so in 9 of 11 in all.
 
 | Wording                                                                                | OpenAI API: search first | Plan logins: search first |
 | -------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
@@ -152,7 +153,8 @@ The product's search description adds that a call of a tool no search has loaded
 > search again with other words.
 
 On the OpenAI API, with `gpt-6-luna` and effort `low`, the spike sent 6 first requests and nothing
-after them, 2 at a time, one each for the control and the load:
+after them, 2 at a time, one each for the control and the load. The 2 sequences send the same first
+request apart from a nonce, so the columns are 2 samples of one request:
 
 | Pair | Control 1: first call     | Load 1: first call      |
 | ---- | ------------------------- | ----------------------- |
@@ -173,7 +175,9 @@ route.
 The spike sent 24 live requests of the 28 it may spend. On the OpenAI API, 3 sequences stopped after
 their first request, because the model called the note tool and the spike then expected the search.
 The control now answers whichever tool the model calls first, with the same text, and its third try
-sent both requests. With the product's wording, `--first` stopped 6 more sequences after request 1.
+sent both requests. With the product's wording, `--first` stopped 6 more sequences after request 1
+on purpose, whichever tool the model called. So of the 9 below, 3 stopped on an unexpected call and
+6 by the flag.
 
 | Route        | Requests | Sequences                                         |
 | ------------ | -------- | ------------------------------------------------- |
