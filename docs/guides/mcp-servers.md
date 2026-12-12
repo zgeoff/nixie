@@ -35,7 +35,8 @@ servers** from **Menu** to sign in. Check the server's card or ask the assistant
 
 2. Restart nixie and open **MCP servers** from **Menu**. The config entry is your approval, so the
    new server's card shows **Added** and **Not signed in**. The same holds when you widen an entry
-   with a new URL or client ID, more scopes or a wider private network range.
+   with a new URL or client ID, more scopes or a wider private network range. A server that an
+   earlier release held after you declined it stays **Held** until you change its entry.
 
 ## Sign in to the MCP server
 

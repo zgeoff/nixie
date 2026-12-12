@@ -12,7 +12,6 @@ test('it applies at once a server that the log has never held', () => {
       action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts(),
-      replacesProposalID: null,
       isNewGrant: true,
     },
   ]);
@@ -55,7 +54,6 @@ test.each<{ title: string; asked: Partial<ServerFacts>; isNewGrant?: true }>([
       action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts(row.asked),
-      replacesProposalID: null,
       isNewGrant: row.isNewGrant ?? false,
     },
   ]);
@@ -89,7 +87,6 @@ test.each<{
       action: 'narrow',
       serverID: 'tracker',
       facts: buildServerFacts(row.asked),
-      replacesProposalID: null,
       dropsGrant: row.dropsGrant ?? false,
     },
   ]);
@@ -111,7 +108,6 @@ test('it applies the entry of a server that an open proposal of an earlier relea
       action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts({ scope: 'read admin' }),
-      replacesProposalID: 'proposal-1',
       isNewGrant: false,
     },
   ]);
@@ -127,6 +123,22 @@ test('it applies nothing for facts that a declined proposal of an earlier releas
   };
 
   expect(planServerStart({ tracker: buildServerFacts() }, [held])).toStrictEqual([]);
+});
+
+test('it applies the entry of a server whose proposal of an earlier release lapsed with no answer', () => {
+  const held: HeldServer = {
+    serverID: 'tracker',
+    state: 'held',
+    inUse: null,
+    requested: buildServerFacts(),
+    proposalID: 'proposal-1',
+  };
+
+  const steps = planServerStart({ tracker: buildServerFacts() }, [held]);
+
+  expect(steps).toStrictEqual([
+    { action: 'apply', serverID: 'tracker', facts: buildServerFacts(), isNewGrant: true },
+  ]);
 });
 
 test('it applies a server once its entry differs from the declined facts', () => {
@@ -145,7 +157,6 @@ test('it applies a server once its entry differs from the declined facts', () =>
       action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts({ scope: 'read' }),
-      replacesProposalID: null,
       isNewGrant: true,
     },
   ]);
@@ -196,7 +207,6 @@ test('it applies a removed server again when its entry returns', () => {
       action: 'apply',
       serverID: 'tracker',
       facts: buildServerFacts(),
-      replacesProposalID: null,
       isNewGrant: true,
     },
   ]);

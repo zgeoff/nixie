@@ -34,7 +34,8 @@ log, and applies each difference at once, because the config entry is the user's
 or OAuth client ID needs a new grant, and the user signs in again. If the change drops a scope, the
 proxy discards the grant. When the user removes a server, the proxy drops the server's credential
 references and keeps its pins for comparison if the server returns. A server that an earlier release
-held for approval stays held until its entry differs from the facts that the user declined. The
+held after the user declined its proposal stays held until its entry differs from the declined
+facts. A server whose proposal lapsed with no answer applies at start. The
 [approval system](../policy/approvals.md) binds an answer to the operation still attached to the
 server or tool.
 

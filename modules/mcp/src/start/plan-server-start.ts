@@ -20,9 +20,6 @@ export type ServerStartStep =
       readonly serverID: string;
       readonly facts: ServerFacts;
 
-      // the open proposal of an earlier release, which the entry now answers
-      readonly replacesProposalID: string | null;
-
       // a new URL or client ID is a new grant, so the old one is forgotten and you sign in again
       readonly isNewGrant: boolean;
     }
@@ -30,7 +27,6 @@ export type ServerStartStep =
       readonly action: 'narrow';
       readonly serverID: string;
       readonly facts: ServerFacts;
-      readonly replacesProposalID: string | null;
 
       // a grant that holds a scope the entry dropped is forgotten, so you sign in with fewer
       readonly dropsGrant: boolean;
@@ -40,7 +36,7 @@ export type ServerStartStep =
 
 // An entry that adds, widens or narrows a server applies at once, because the config entry is the
 // consent, and a server gone from the config is removed. A server that an earlier release held
-// after a declined or lapsed proposal stays held until its entry differs from the declined facts.
+// after you declined its proposal stays held until its entry differs from the declined facts.
 export function planServerStart(
   config: Readonly<Record<string, ServerFacts>>,
   held: readonly HeldServer[],
@@ -71,7 +67,6 @@ function planConfigured(
             action: 'apply',
             serverID,
             facts,
-            replacesProposalID: server?.proposalID ?? null,
             isNewGrant: true,
           },
         ];
@@ -89,7 +84,6 @@ function planConfigured(
         action: 'narrow',
         serverID,
         facts,
-        replacesProposalID: server.proposalID,
         dropsGrant: isScopeReduced(server.inUse, facts),
       },
     ];
@@ -102,13 +96,13 @@ function planConfigured(
           action: 'apply',
           serverID,
           facts,
-          replacesProposalID: server.proposalID,
           isNewGrant: server.inUse.url !== facts.url || server.inUse.clientID !== facts.clientID,
         },
       ];
 }
 
-// Whether an earlier release asked about exactly these facts and the answer was no, or never came.
+// Whether an earlier release asked about exactly these facts and you declined. A decline clears the
+// row's proposal, and a lapse keeps it.
 function isDeclined(server: HeldServer | undefined, facts: ServerFacts): boolean {
   if (server?.state !== 'held' || server.requested === null || server.proposalID !== null) {
     return false;

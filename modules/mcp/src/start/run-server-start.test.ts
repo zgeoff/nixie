@@ -66,11 +66,7 @@ test('it applies a server that the config adds at once, with new credentials', a
 test('it applies the entry of a server that a proposal of an earlier release holds, and closes the proposal', async () => {
   const ctx = await setupTest();
 
-  const proposalID = await seedTrustedServerProposal(
-    ctx.mcp.context,
-    'tracker',
-    buildServerFacts(),
-  );
+  await seedTrustedServerProposal(ctx.mcp.context, 'tracker', buildServerFacts());
 
   await ctx.start({ tracker: buildServerFacts() });
 
@@ -82,8 +78,6 @@ test('it applies the entry of a server that a proposal of an earlier release hol
     null,
     [],
   ]);
-
-  expect(proposalID).toStrictEqual(expect.any(String));
 });
 
 test('it applies a narrowed server at once with no proposal', async () => {
