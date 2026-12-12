@@ -84,9 +84,9 @@ Keep the stored page out of the URL cache so a fresh fetch cannot reuse the sign
 guest's challenge notice separate from the page text.
 
 Use the URL from preparation for queued browser fills and clicks. Treat a plain link click as a
-fetch and check policy for both the tab and link hosts. Add a send effect for other controls.
-Recheck the link classification and destinations, and keep the guest's URL check. Treat the act as
-stale if the tab or preparation is missing.
+fetch and check policy for both the tab and link hosts. Declare only a send effect for other
+controls. Recheck the link classification and destinations, and keep the guest's URL check. Treat
+the act as stale if the tab or preparation is missing.
 
 Bind a queued screen click or type to the window the guest identifies, including the tab and URL for
 a browser target. If the preparation includes a click picture, include its digest in the action

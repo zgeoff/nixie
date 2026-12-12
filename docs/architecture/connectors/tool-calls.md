@@ -45,9 +45,9 @@ Keep the schemas and declaration in agreement so the endpoint can check inputs a
 according to their sources. Use object schemas and match the source map to the top-level output
 fields. The registry checks both at registration. For tools without preparation, match the execution
 mode to the effects of the tool and its variants. The registry checks that they agree. A queued tool
-can declare reading effects and add a queued effect during preparation. For Zod definitions, read
-the Zod schema to see what passes validation. The registry validates with Zod and derives the
-advertised JSON Schema from the Zod schema.
+can declare reading effects and set a queued effect in their place during preparation. For Zod
+definitions, read the Zod schema to see what passes validation. The registry validates with Zod and
+derives the advertised JSON Schema from the Zod schema.
 
 ## Deferred tools
 
