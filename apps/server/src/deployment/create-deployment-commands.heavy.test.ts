@@ -134,6 +134,10 @@ test('it prints only the needed images from sandbox-manifest --needed', async ()
           name: 'nixie-render-bbbbbbbbbbbb',
           ref: `ghcr.io/example/nixie-render@sha256:${'b'.repeat(64)}`,
         },
+        loop: {
+          name: 'nixie-loop-999999999999',
+          ref: `ghcr.io/example/nixie-loop@sha256:${'9'.repeat(64)}`,
+        },
       }),
     ],
   ]);
@@ -171,7 +175,7 @@ test('it exits 1 from sandbox-manifest --needed on a manifest that lacks the fet
     command: 'sandbox-manifest',
     error: 'Error',
     message:
-      'nixie refuses to start: the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds conversation',
+      'nixie refuses to start: the profile scripted on the loop harness needs the loop image; the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds conversation',
   });
 });
 
