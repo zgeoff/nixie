@@ -30,8 +30,12 @@ export async function runLoopTurn(loop: LoopStep): Promise<void> {
   await runCompactedRequest(loop, { sent, start, compaction: null });
 }
 
+// A loop profile turns tool search on unless it sets `tool_search: false`.
 async function readOpeningDefinitions(loop: LoopStep): Promise<OpeningDefinitions> {
-  const tools = await loop.step.run.endpoint.readTools(loop.token);
+  const profile = loop.step.run.profile.profile;
+  const toolSearch = profile.harness === 'loop' && profile.toolSearch;
+
+  const tools = await loop.step.run.endpoint.readTools(loop.token, toolSearch);
   const system = await readLoopSystemPrompt(loop.step);
 
   return { system, tools };

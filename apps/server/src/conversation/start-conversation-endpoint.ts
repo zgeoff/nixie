@@ -51,6 +51,7 @@ import {
   buildToolTextValues,
   findToolDeclaration,
 } from '@heynixie/tools/registry';
+import { buildToolSearchTool } from '@heynixie/tools/search';
 import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
@@ -369,6 +370,7 @@ export async function startConversationEndpoint(
     buildForgetRetryTool(tools.readErasure),
     buildSilentEndTool(messaging),
     buildTaskReportTool(options.context),
+    buildToolSearchTool(),
   ];
 
   const registered = [...definitions, ...tools.callTools, ...tools.testTools];

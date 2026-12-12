@@ -96,6 +96,10 @@ export interface BootFileExtras {
   // the loop profile's image limit, which keeps the profile's default when left out
   readonly loopImages?: { readonly count: number; readonly bytes: number };
 
+  // turns the loop profile's tool search on; left out, the profile sets `tool_search: false`, so
+  // a scripted call of a deferred tool runs with no search first
+  readonly isLoopToolSearch?: boolean;
+
   readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
@@ -382,6 +386,7 @@ function buildLoopProfileLines(
       : [
           `      images: { count: ${String(extras.loopImages.count)}, bytes: ${String(extras.loopImages.bytes)} }`,
         ]),
+    ...(extras.isLoopToolSearch === true ? [] : ['      tool_search: false']),
     ...priceLines,
     '    scripted-direct:',
     '      harness: agent-sdk',

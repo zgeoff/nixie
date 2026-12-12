@@ -2,9 +2,12 @@ import type { WriteTransaction } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { modelInputAddedCodec } from '@heynixie/models';
 import type { StepCallHooks } from '@heynixie/tools/definition';
-import type { WrittenResult } from '@heynixie/tools/run';
+import type { KeyedResult } from '@heynixie/tools/run';
 import { toResultMessage } from '@heynixie/tools/run';
+import { pickResultLoads } from '@heynixie/tools/search';
 import { mintBlockID } from '@heynixie/wire/text';
+import { collectToolLoads } from './collect-tool-loads';
+import { collectTranscript } from './collect-transcript';
 import { collectTurnStepKeys } from './collect-turn-step-keys';
 import { requireStepUncut } from './require-step-uncut';
 import type { AnswerFrame, LoopStep } from './types';
@@ -21,7 +24,7 @@ export async function runLoopCall(
 ): Promise<void> {
   const request = { tool: call.name, input: call.input, callKey: `${message}:${place}` };
 
-  await loop.step.run.endpoint.runCall(loop.token, request, buildCallHooks(loop));
+  await loop.step.run.endpoint.runCall(loop.token, request, buildCallHooks(loop, message));
 
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.result.stored');
@@ -31,21 +34,26 @@ export async function runLoopCall(
 // The turn's step keys reach the action queue's lookup, and each result's input record goes in the
 // result's own transaction, so a call is answered once both are stored. Each write of the call
 // checks the step's cut, as each of the step's own writes does.
-export function buildCallHooks(loop: LoopStep): StepCallHooks {
+export function buildCallHooks(loop: LoopStep, message?: number): StepCallHooks {
+  // a call of the message at `message` gets the transcript's tool search as of that message
+  const toolSearch =
+    message === undefined ? null : collectToolLoads(collectTranscript(loop.records), message);
+
   return {
     turnStepKeys: [...collectTurnStepKeys(loop.records), loop.step.input.stepKey],
     writeBesideResult: (tx, callKey, written) => writeToolInput(loop, tx, callKey, written),
     requireUncut: (tx) => requireStepUncut(tx, loop),
+    ...(toolSearch === null ? {} : { toolSearch }),
   };
 }
 
-// The input record holds the result as the model reads it, and the bytes of each of its images as
-// attachments, in the order of its image blocks.
+// The input record holds the result as the model reads it, with the tools a search's result loads,
+// and the bytes of each of its images as attachments, in the order of its image blocks.
 async function writeToolInput(
   loop: LoopStep,
   tx: WriteTransaction,
   callKey: string,
-  written: WrittenResult,
+  written: KeyedResult,
 ): Promise<void> {
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.result.before');
@@ -53,6 +61,8 @@ async function writeToolInput(
 
   const run = loop.step.run;
   const rendered = toResultMessage(written.settled, Number(callKey.split(':')[1]), mintBlockID);
+  const loads = pickResultLoads(written.tool, written.settled);
+  const message = loads === null ? rendered.message : { ...rendered.message, loads };
 
   const payload = modelInputAddedCodec.parse({
     ...run.model,
@@ -68,7 +78,7 @@ async function writeToolInput(
       definitions: run.context.definitions(),
       thread: loop.step.input.taskID,
       payload: modelInputAddedCodec.encode(payload),
-      erasable: { messages: [rendered.message] },
+      erasable: { messages: [message] },
       attachments: rendered.images,
     },
   ]);
