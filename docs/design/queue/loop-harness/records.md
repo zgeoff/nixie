@@ -240,7 +240,9 @@ Opening records:
   that `renderSessionPrompt` gives. `messages` is one user message with one text block for each
   block that `readSessionOpening` returns. `tools` is the list that the `tools/list` handler in
   `create-run-server.ts` builds today, moved into a function that the handler and the step both
-  call. A tool that `isToolDeferred` defers today holds `isDeferred`.
+  call. On a profile with tool search on, a tool that `isToolDeferred` defers today holds
+  `isDeferred`, and the first message ends with the block of deferred names that
+  [tool search](guest.md#constraints) describes.
 - `readSessionOpening` renders each opening as the start of the session its reason stands for:
 
   | Reason                                     | Session start                                                                     |

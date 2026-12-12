@@ -104,7 +104,8 @@ interface LoopGuest {
 ```
 
 ```ts
-// tools module. The one tool that finds a deferred tool. Its name is the builder's to propose.
+// tools module. The one tool that finds a deferred tool: tool.search, which the model reads as
+// mcp__nixie__tool_search.
 const found = await searchTools({ query: 'send an email', limit: 5 }, run);
 // → { tools: ['mcp__nixie__mail_send'] }, each a deferred tool of the transcript's tool list
 // The result message holds those names as its text and as its `loads`, as in records.
@@ -231,8 +232,9 @@ Tool search:
 - A search's result message holds the names of the tools it found in `loads`. From that message on,
   the model calls each as any tool, for the rest of the transcript. A search that finds nothing
   loads nothing and is no error.
-- A call that names a deferred tool which no earlier result of the transcript loads gets an error
-  result that tells the model to search for the tool first. The tool does not run.
+- A call that names a deferred tool which no result before the call's own message loads gets an
+  error result that tells the model to search for the tool first. The tool does not run. A search in
+  the same message as the call loads the tool too late for that call.
 - An opening record with the reason `compaction` holds no `isDeferred` on a tool that the superseded
   transcript had loaded, so the model never searches for a tool twice.
 - Each adapter turns the tool list and each `loads` into what its API takes:
