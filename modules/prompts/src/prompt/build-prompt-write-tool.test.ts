@@ -141,6 +141,38 @@ test("it records the override on the caller's thread, queues its export at once,
   ]);
 });
 
+test('it records the owner as the approver of a call that the owner approved', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildPromptWriteTool({
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    checkProposal: () => [],
+  });
+
+  await tool.run(
+    buildMockToolCall({
+      callID: 'call-1',
+      tool: 'prompt.write',
+      input: {
+        id: 'compaction',
+        entry: { safety: 'prompts/compaction-safety.md' },
+        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        reason: 'The summaries ramble past the word target.',
+      },
+    }),
+    { ...buildMockToolContext({ run: { runID: 'run-1' } }), isApproved: true },
+  );
+
+  const records = await readRecords(ctx.log, {
+    afterSequence: 0,
+    kinds: ['prompts.override_approved'],
+  });
+
+  expect(records.map((entry) => entry.record)).toMatchObject([{ payload: { approver: 'owner' } }]);
+});
+
 test('it records the hash of the override in force as the base of the override', async () => {
   const ctx = await setupTest();
 

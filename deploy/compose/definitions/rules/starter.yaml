@@ -43,12 +43,6 @@ allow-shell:
   effects: [computer_run]
   note: A command runs on nixie's own computer, which holds none of your vault secrets.
 
-allow-browser-acts:
-  outcome: allow
-  tools: [computer.browser_fill, computer.browser_click]
-  destinations: ['@known', '@self', '@task']
-  note: Typing and clicking on a site you know applies at once. Any other site asks.
-
 allow-scheduling:
   outcome: allow
   effects: [schedule]

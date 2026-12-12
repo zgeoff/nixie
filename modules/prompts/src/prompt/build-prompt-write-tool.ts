@@ -67,7 +67,11 @@ export function buildPromptWriteTool(context: PromptToolsContext): ToolDefinitio
       results: { status: 'owner_data', message: 'owner_data' },
     },
     execution: 'direct',
-    run: (call, tool) => runPromptWrite(context, call, tool.run),
+    run: (call, tool) => {
+      const approver = tool.isApproved === true ? 'owner' : 'rule';
+
+      return runPromptWrite(context, call, tool.run, approver);
+    },
   });
 }
 
@@ -75,6 +79,7 @@ async function runPromptWrite(
   context: PromptToolsContext,
   call: ToolCall<z.output<typeof promptWriteInput>>,
   run: ToolRun,
+  approver: 'owner' | 'rule',
 ): Promise<ToolOutcome> {
   const input = call.input;
   const inForce = context.readInForce();
@@ -156,7 +161,7 @@ async function runPromptWrite(
         },
         entry: input.entry,
         files: input.files,
-        approver: 'rule',
+        approver,
       },
     );
   });

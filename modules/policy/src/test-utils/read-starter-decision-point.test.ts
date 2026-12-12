@@ -195,7 +195,7 @@ test('it matches nothing for an allow rule that holds a lift', async () => {
 });
 
 test.each(['computer.browser_fill', 'computer.browser_click'])(
-  'it allows %s that sends to a site the user knows, under the starter rule for browser acts',
+  'it allows %s that sends to a site the user knows, under the starter rule for sends',
   async (tool) => {
     const ctx = setupTest();
 
@@ -209,7 +209,10 @@ test.each(['computer.browser_fill', 'computer.browser_click'])(
       }),
     );
 
-    expect(decided.decision).toMatchObject({ outcome: 'allow' });
+    expect(decided.decision).toMatchObject({
+      outcome: 'allow',
+      rule: { id: 'allow-sends-within-limits' },
+    });
   },
 );
 

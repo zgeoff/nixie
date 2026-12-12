@@ -149,8 +149,9 @@ destinations. Nixie evaluates the queued arguments, including edits made during 
 reuse the recorded lift amount. Nixie stops a denied action even if the user approved it. If the
 check now asks about an action that was queued without approval, nixie holds the action. An existing
 approval covers an ordinary ask. If the check returns an always-ask verdict and the user gave
-routine approval, nixie asks again. Changing a pinned tool's form or declaration can turn an allow
-into an always-ask verdict.
+routine approval, nixie asks again. When a pinned tool's declaration changes after the decision,
+nixie decides the call again under the current rules. Only a change to the tool's own pin moves a
+queued call.
 
 A task runner can queue an action without a tool call. At the attempt check, evaluate the action in
 task context and include its declared effects so the evaluator checks them even when the queueing

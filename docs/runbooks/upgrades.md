@@ -70,10 +70,9 @@ older release's compatibility with the database, configuration and shared format
    deployment seeded its starter rules at its first seed, so it keeps them and keeps asking until
    you change them:
 
-   - Copy `allow-shell`, `allow-browser-acts`, `allow-scheduling`, `allow-wake-rules` and
-     `allow-sign-in` from the starter rules into your rules. Delete each `allow-shell-*` rule that
-     `allow-shell` replaces. Without the copies, a shell command, a typed or clicked control on a
-     site you know, a task definition, a Gmail wake rule and a sign-in each ask.
+   - Copy `allow-shell`, `allow-scheduling`, `allow-wake-rules` and `allow-sign-in` from the starter
+     rules into your rules. Delete each `allow-shell-*` rule that `allow-shell` replaces. Without
+     the copies, a shell command, a task definition, a Gmail wake rule and a sign-in each ask.
    - Copy `ask-rotating-saved-accounts` from the starter rules. It asks before nixie changes the
      password of an account that nixie did not create, which the code refused before.
    - Add `coding.start` to the `tools` of `allow-coding-spawns`, and delete `ask-coding-sessions`

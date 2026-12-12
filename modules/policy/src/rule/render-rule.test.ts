@@ -162,10 +162,6 @@ test('it renders every rule of the starter template as one sentence', async () =
 
   expect(parsed.rules.map((entry) => [entry.rule.id, renderRule(entry.rule)])).toStrictEqual([
     [
-      'allow-browser-acts',
-      '**Allow** `computer.browser_click` or `computer.browser_fill` when every destination matches a place you know, one of your own or a destination of the task.',
-    ],
-    [
       'allow-coding-input',
       '**Allow** `coding.message` or `coding.steer` when every destination matches `atc:*`.',
     ],
