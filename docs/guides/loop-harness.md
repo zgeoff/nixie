@@ -53,7 +53,9 @@ To move a role back, point it at its earlier profile and restart the nixie serve
 
 ## Run a role on a Claude plan login
 
-Put the plan's token in the secrets file under `model_credentials.<name>`, as for an API key. Set
+Supply the plan's token as you supply an API key: under `model_credentials.<name>` in the secrets
+file, or as a secret that impd holds when the secrets file has no entry for it
+([model credentials](../architecture/connectors/credentials.md#model-credentials)). Set
 `plan_login: true`, so the broker sends the token as a bearer token:
 
 ```yaml

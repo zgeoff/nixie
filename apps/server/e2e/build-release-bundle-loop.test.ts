@@ -12,7 +12,7 @@ async function setupTest() {
   return { outdir: join(directory, 'out') };
 }
 
-test('it loads a release bundle with the conversation, task and checker roles on a loop profile, and retries adding its images to the imp host before its runners start', async () => {
+test('it loads a release bundle with the conversation, task and checker roles on a loop profile, and goes on to add its images to the imp host', async () => {
   const ctx = await setupTest();
 
   await writeReleaseBundle(ctx.outdir);
