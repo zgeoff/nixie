@@ -107,6 +107,7 @@ test('#readSkillChange shows each file that the written skill changed from the r
   expect(change).toStrictEqual({
     name: 'tide-tables',
     isInForce: true,
+    isInRepo: true,
     files: [{ path: 'SKILL.md', before: text, after: `${text}By port.\n` }],
   });
 });

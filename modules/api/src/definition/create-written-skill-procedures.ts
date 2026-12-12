@@ -19,7 +19,12 @@ export function createWrittenSkillProcedures(context: APIContext & SkillAnswerCo
         throw options.errors.NOT_FOUND();
       }
 
-      return { name: change.name, isInForce: change.isInForce, files: [...change.files] };
+      return {
+        name: change.name,
+        isInForce: change.isInForce,
+        isInRepo: change.isInRepo,
+        files: [...change.files],
+      };
     }),
 
     // The undo is the user acting from a signed-in device, so it takes no passkey tap, and it runs

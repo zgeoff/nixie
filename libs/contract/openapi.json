@@ -25081,6 +25081,9 @@
                     "isInForce": {
                       "type": "boolean"
                     },
+                    "isInRepo": {
+                      "type": "boolean"
+                    },
                     "files": {
                       "type": "array",
                       "items": {
@@ -25114,6 +25117,7 @@
                   "required": [
                     "name",
                     "isInForce",
+                    "isInRepo",
                     "files"
                   ],
                   "additionalProperties": false

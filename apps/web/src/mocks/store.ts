@@ -146,6 +146,7 @@ const definitionNoticeSchema = z.object({
 });
 
 const skillNoticeSchema = z.object({
+  approvalID: z.string(),
   name: z.string(),
   skillHash: z.string(),
   isNew: z.boolean().default(true),

@@ -11,6 +11,10 @@ export interface WrittenSkillChange {
   // true while the skill nixie wrote is the one in force, so an undo can still take it back
   readonly isInForce: boolean;
 
+  // true when the definitions repo holds a skill of this name, which an undo puts back; an undo of
+  // any other written skill leaves no skill of this name
+  readonly isInRepo: boolean;
+
   // the files that differ from the version that the definitions repo holds, which an undo restores;
   // every file shows as added when the repo holds no skill of this name
   readonly files: readonly SkillFileChange[];
@@ -46,6 +50,7 @@ export async function readWrittenSkillChange(
   return {
     name: row.name,
     isInForce: row.state === 'in_force',
+    isInRepo: row.definitions_hash !== null,
     files: collectSkillFileChanges(before, written.files),
   };
 }

@@ -52,6 +52,7 @@ export const definitionsContract = {
     z.object({
       name: z.string(),
       isInForce: z.boolean(),
+      isInRepo: z.boolean(),
       files: z.array(skillFileChangeSchema),
     }),
   ),

@@ -54,6 +54,7 @@ test('it shows every file of a skill the definitions repo lacks as added, while 
   expect(change).toStrictEqual({
     name: 'tide-tables',
     isInForce: true,
+    isInRepo: false,
     files: [{ path: 'SKILL.md', before: null, after: text }],
   });
 });

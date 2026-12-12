@@ -2,10 +2,52 @@
 import { mockImplementer } from './mock-implementer';
 import { requireMockSession } from './require-mock-session';
 import { store } from './store';
+import { writtenSkillRows } from './written-skill-rows';
 
 const definitions = mockImplementer.definitions;
 
 export const mockDefinitionProcedures = {
+  readSkillChange: definitions.readSkillChange.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const approvalID = options.input.approvalID;
+    const written = writtenSkillRows.findFirst((query) => query.where({ approvalID }));
+
+    if (written === undefined) {
+      throw options.errors.NOT_FOUND();
+    }
+
+    return {
+      name: written.name,
+      isInForce: written.isInForce,
+      isInRepo: written.isInRepo,
+      files: written.files,
+    };
+  }),
+
+  undoSkill: definitions.undoSkill.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const approvalID = options.input.approvalID;
+    const written = writtenSkillRows.findFirst((query) => query.where({ approvalID }));
+
+    if (written === undefined) {
+      throw options.errors.NOT_FOUND();
+    }
+
+    if (!written.isInForce) {
+      throw options.errors.NOT_IN_FORCE();
+    }
+
+    await writtenSkillRows.update(written, {
+      data: (draft) => {
+        draft.isInForce = false;
+      },
+    });
+
+    return { approvalID };
+  }),
+
   undo: definitions.undo.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
