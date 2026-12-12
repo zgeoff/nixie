@@ -158,11 +158,6 @@ answer holds no token and no email.
          effort: low
    ```
 
-   To run the conversation, task or checker role on the plan through the loop harness, add the
-   profile in
-   [Move a role to the loop harness](../guides/loop-harness.md#run-a-role-on-a-chatgpt-plan-login)
-   in place of this one.
-
    Set `effort` to the reasoning effort the tasks need
    ([conversation turns](../architecture/core/conversation-turns.md)). Set no `prices` on the
    profile: with `spendStop` set, the nixie server refuses to start when a profile sets them, and
@@ -170,6 +165,12 @@ answer holds no token and no email.
    secrets file for `deployment:<route>`. With `spendStop` set, the nixie server refuses to start
    when the secrets file has a `model_credentials` entry, and impd holds the route key
    ([credentials with a spending gateway](../architecture/policy/model-gateway.md#model-routes)).
+
+   To run the conversation, task or checker role on the plan through the loop harness, add the
+   profile in
+   [Move a role to the loop harness](../guides/loop-harness.md#run-a-role-on-a-chatgpt-plan-login)
+   in place of this one. The same rules for `prices` and the secrets file hold for it. That profile
+   runs on the loop harness, so a role that names it no longer runs through Codex.
 
 7. Restart the gateway and the nixie server, so each reads its new config.
 

@@ -55,7 +55,10 @@ The owner has answered every question of the design, and what stays open is a me
   point, the guest with its 4 adapters and its profile, compaction and images, tool search, and the
   forgets in flight. Of part 7, a release build serves the conversation, task and checker roles on a
   profile with `harness: loop`, and the client shows kept replies and hides transcript records by
-  default. A part counts as built when its code is merged with its tests against a scripted model.
+  default. Still unbuilt in part 7: the call role, which the loop harness refuses until the voice
+  call design ([Linear](https://linear.app/zgeoff/issue/GEO-2986)), and the removal of the 2 older
+  harnesses, which stay the default. A part counts as built when its code is merged with its tests
+  against a scripted model.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
@@ -71,7 +74,8 @@ The owner has answered every question of the design, and what stays open is a me
   run on an OpenAI API key or an Anthropic API key, so a profile on either key runs unmeasured.
   Those measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979).
 
-Build the parts in this order. Each ships on its own, and no role uses the harness before the last.
+Build the parts in this order. Each ships on its own, and a role runs on the harness only from
+part 7.
 
 | Part                         | Ships                                                                                                     | Tested against                        |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------- |

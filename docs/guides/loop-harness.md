@@ -2,15 +2,26 @@
 
 Run the conversation, task and checker roles on the loop harness by pointing each role at a profile
 with `harness: loop`. A profile with `harness: agent-sdk` or `harness: codex` keeps working as
-before, so you can move one role at a time and move it back with the same edit. The
-[loop harness design](../design/queue/loop-harness/README.md) covers how the harness runs a turn.
+before, so you can move a role and move it back with the same edit. A role you leave unset under
+`models.roles` runs on the conversation's profile, so to move one role alone, set each of the others
+to its own profile first. The [loop harness design](../design/queue/loop-harness/README.md) covers
+how the harness runs a turn.
 
 ## Before you start
 
-- nixie runs a release that serves roles on the loop harness, and its sandbox manifest holds the
-  `loop` image. Every release's manifest holds it. nixie refuses to start when a role names a loop
-  profile and the manifest lacks the image.
-- You know the model's context window in tokens, from the provider's model list.
+- Run a nixie release whose notes say it serves roles on the loop harness. An earlier release
+  refuses to start when a role names a loop profile.
+- When you write the sandbox manifest yourself, add the `loop` image to it. The manifest of each
+  release holds the image. nixie refuses to start when a role names a loop profile and the manifest
+  lacks the image.
+- Find the model's context window in tokens, in the provider's model list.
+- Set a spending limit on the API key or the plan itself. nixie stops a task at its dollar limit
+  ([task run allowance](../architecture/policy/spending.md#task-run-allowance)), and a task can
+  start with none. Only the provider's limit caps what a conversation or a check spends.
+- Know that the loop harness has run in a real sandbox on a Claude plan login and a ChatGPT plan
+  login, and on neither an Anthropic nor an OpenAI API key
+  ([Linear](https://linear.app/zgeoff/issue/GEO-2979)). When a model on a key calls tools wrongly,
+  set `tool_search: false` on the profile, which loads every tool and offers no search.
 
 ## Move a role
 
@@ -62,33 +73,40 @@ To move a role back, point it at its earlier profile and restart the nixie serve
 
 ## Run a role on a Claude plan login
 
-Supply the plan's token as you supply an API key: under `model_credentials.<name>` in the secrets
-file, or as a secret that impd holds when the secrets file has no entry for it
-([model credentials](../architecture/connectors/credentials.md#model-credentials)). Set
-`plan_login: true`, so the broker sends the token as a bearer token:
+1. Supply the plan's token as you supply an API key
+   ([model credentials](../architecture/connectors/credentials.md#model-credentials)). Without a
+   `spendStop` section, put it under `model_credentials.<name>` in the secrets file, or leave the
+   secrets file without an entry and let impd hold it as a secret. With a `spendStop` section, let
+   impd hold it, because nixie then refuses to start when the secrets file has a `model_credentials`
+   entry.
 
-```yaml
-models:
-  profiles:
-    claude-plan:
-      harness: loop
-      api: anthropic-messages
-      base_url: https://api.anthropic.com
-      credential: deployment:claude-plan
-      plan_login: true
-      model: <model>
-      effort: medium
-      context_window: <context_window>
-      prices:
-        input: 4
-        cache_write: 5
-        cache_write_1h: 8
-        cached_input: 0.2
-        output: 20
-```
+2. Add a profile with `plan_login: true`, so the broker sends the token as a bearer token:
 
-The plan bills no tokens, but set `prices` as in [Move a role](#move-a-role), because a task counts
-each model call against its dollar limit by them.
+   ```yaml
+   models:
+     profiles:
+       claude-plan:
+         harness: loop
+         api: anthropic-messages
+         base_url: https://api.anthropic.com
+         credential: deployment:claude-plan
+         plan_login: true
+         model: <model>
+         effort: medium
+         context_window: <context_window>
+         prices:
+           input: 4
+           cache_write: 5
+           cache_write_1h: 8
+           cached_input: 0.2
+           output: 20
+   ```
+
+   The plan bills no tokens. Without a `spendStop` section, set `prices` all the same, because a
+   task counts each model call against its dollar limit by them. With a `spendStop` section, set
+   none.
+
+3. Point a role at the profile and restart, as steps 2 to 4 of [Move a role](#move-a-role) say.
 
 ## Run a role on a ChatGPT plan login
 
@@ -127,3 +145,5 @@ A ChatGPT plan's requests go through the model gateway's plan route, which the
    says.
 
    Expect: the route's status is `active`.
+
+5. Point a role at the profile and restart, as steps 2 to 4 of [Move a role](#move-a-role) say.
