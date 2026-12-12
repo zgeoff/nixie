@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.163.1](https://github.com/zgeoff/nixie/compare/v0.163.0...v0.163.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **server:** accept a loop profile in the published config schema ([aa9bc6c](https://github.com/zgeoff/nixie/commit/aa9bc6cbddf3a7f4266858224b75d154a1a39c9f))
+* **sessions:** mark a loop task as run so a restart leaves it waiting ([aa9bc6c](https://github.com/zgeoff/nixie/commit/aa9bc6cbddf3a7f4266858224b75d154a1a39c9f))
+
 ## [0.163.0](https://github.com/zgeoff/nixie/compare/v0.162.0...v0.163.0) (2026-12-12)
 
 
