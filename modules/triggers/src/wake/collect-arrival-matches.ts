@@ -17,6 +17,7 @@ export type ArrivalFields = Pick<MessageArrival, 'from' | 'receivedAt'> &
 export function collectArrivalMatches(
   rules: readonly LiveWakeRule[],
   arrival: ArrivalFields,
+  ownerEmails?: readonly string[],
 ): LiveWakeRule[] {
   const mail = {
     from: arrival.from,
@@ -31,6 +32,6 @@ export function collectArrivalMatches(
     (entry) =>
       entry.rule.createdAt <= latestMs &&
       (entry.rule.expiresAt === null || arrival.receivedAt < entry.rule.expiresAt) &&
-      isWakeMatch(entry.rule.match, mail),
+      isWakeMatch(entry.rule.match, mail, ownerEmails),
   );
 }

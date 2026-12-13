@@ -1,7 +1,8 @@
-export const destinationKeywords = ['@known', '@self', '@task'] as const;
+export const destinationKeywords = ['@known', '@owner', '@assistant', '@task'] as const;
 
-export type DestinationKeyword = (typeof destinationKeywords)[number];
+// Existing rules and snapshots use @self for the owner's places.
+export type DestinationKeyword = (typeof destinationKeywords)[number] | '@self';
 
 export function isDestinationKeyword(pattern: string): pattern is DestinationKeyword {
-  return destinationKeywords.some((keyword) => keyword === pattern);
+  return pattern === '@self' || destinationKeywords.some((keyword) => keyword === pattern);
 }

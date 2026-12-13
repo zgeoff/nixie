@@ -49,6 +49,19 @@ test.each<[string, WakeMatch]>([
   expect(isWakeMatch(match, text)).toBe(false);
 });
 
+test('#isWakeMatch takes @owner as an exact mail address and keeps the other filters', () => {
+  const ctx = setupTest();
+  const owners = ['news@school.example', 'hello@library.example.org'];
+  const match = { from: ['@owner'], subject: 'code', thread: ctx.mail.threadID };
+
+  expect(isWakeMatch(match, ctx.mail, owners)).toBeTrue();
+  expect(isWakeMatch(match, ctx.mail, [])).toBeFalse();
+  expect(isWakeMatch(match, ctx.mail, ['@library.example.org'])).toBeFalse();
+  expect(isWakeMatch(match, { ...ctx.mail, subject: 'Later' }, owners)).toBeFalse();
+  expect(isWakeMatch(match, { ...ctx.mail, body: 'text' }, owners)).toBeFalse();
+  expect(isWakeMatch({ from: ['@owner', '@library.example.org'] }, ctx.mail, [])).toBeTrue();
+});
+
 test('#isWakeMatch takes a text sender by the whole number', () => {
   const text = { from: '+61422222222', subject: '', threadID: '', body: 'Hello' };
 

@@ -102,7 +102,8 @@ const matchFields = {
     .optional()
     .describe(
       'The destinations the rule matches, such as sam@example.org, *@example.org or ' +
-        '*.example.org, or a keyword: @known for a place you know, @self for your own places, ' +
+        '*.example.org, or a keyword: @known for a place you know, @owner for your own places, ' +
+        "@assistant for your assistant's mailbox, " +
         'and @task for the destinations of the task definition that makes the call. An allow ' +
         'rule covers a call only when every destination it declares matches. Leave it out to ' +
         'match any destination.',

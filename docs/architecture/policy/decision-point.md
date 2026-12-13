@@ -61,13 +61,18 @@ decide every destination, so the same call to the same destinations gets the sam
   sender decides a reply, and a reply to a sender that no allow rule covers asks. The ask names the
   sender.
 
-A rule's destinations hold patterns and three keywords:
+A rule's destinations hold patterns and four keywords:
 
-| Keyword  | Covers a destination when                                                       |
-| -------- | ------------------------------------------------------------------------------- |
-| `@known` | a directory entry marked `known` covers it                                      |
-| `@self`  | a directory entry marked `self` covers it                                       |
-| `@task`  | the definition of the task run that makes the call names it in its destinations |
+| Keyword      | Covers a destination when                                                       |
+| ------------ | ------------------------------------------------------------------------------- |
+| `@known`     | a directory entry marked `known` covers it                                      |
+| `@owner`     | a directory entry marked `self` covers it                                       |
+| `@assistant` | it matches the assistant's configured mailbox address                           |
+| `@task`      | the definition of the task run that makes the call names it in its destinations |
+
+Older rules can still use `@self` for `@owner`. Neither keyword includes the assistant’s mailbox
+just because the assistant uses it. When the user has no mailbox configured for the assistant,
+`@assistant` matches nothing.
 
 `@task` covers nothing for a call made outside a task run, and a task definition's destinations give
 no permission unless a rule names `@task`. A pattern that starts with `@` and is no keyword fails
@@ -85,12 +90,12 @@ read goes anywhere that no deny rule blocks.
 Nixie keeps the levels of places in rules, so the rules stay the one place that says what a place
 may do. The places the user blocked sit in the deny rule `place-blocked`. The places the user trusts
 to read sit in the allow rule `place-read`, which covers reading effects. The places the user trusts
-to act sit in `place-act`, which lists `@self` and covers every effect but a spend, adding an origin
-to an account, creating an account and installing a package. The same three rules with the suffix
-`-personal` hold addresses, numbers and handles, which stay out of the definitions repo. A place
-that sits at a lower level than a place that covers it also sits in the ask rule `place-limits`,
-with the effects that the covering place would add, so the narrower place asks where it asked
-before.
+to act sit in `place-act`, which lists `@owner` and covers every effect but a spend, adding an
+origin to an account, creating an account and installing a package. The same three rules with the
+suffix `-personal` hold addresses, numbers and handles, which stay out of the definitions repo. A
+place that sits at a lower level than a place that covers it also sits in the ask rule
+`place-limits`, with the effects that the covering place would add, so the narrower place asks where
+it asked before.
 
 Ordinary rule precedence applies to place rules: a deny rule beats an ask rule, an ask rule beats an
 allow rule, and a deny or an ask rule beats `place-act`. Blocking a place narrows `place-blocked`

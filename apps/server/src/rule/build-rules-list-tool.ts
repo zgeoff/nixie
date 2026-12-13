@@ -54,6 +54,7 @@ const outputSchema = z.strictObject({
 // Declares read, so the starter rule that allows reads lets it through in the conversation.
 export function buildRulesListTool(
   context: Pick<ProposalContext, 'log' | 'clock'>,
+  ownerName: string,
 ): ToolDefinition {
   return defineTool({
     name: rulesListToolName,
@@ -78,7 +79,7 @@ export function buildRulesListTool(
     run: async () => {
       const now = context.clock.now();
 
-      const mandates = await readMandateList(context.log, now);
+      const mandates = await readMandateList(context.log, now, ownerName);
       const inForce = await readRulesInForce(context.log.writer.db);
       const open = await readOpenProposals(context.log.writer.db, now);
 
@@ -90,7 +91,9 @@ export function buildRulesListTool(
         status: 'ok',
         result: {
           mandates: mandates.map((mandate) => toMandateJSON(mandate, firstSeen)),
-          rules: collectStandingRules(inForce, now, groupNames).map((rule) => toRuleJSON(rule)),
+          rules: collectStandingRules(inForce, now, groupNames, ownerName).map((rule) =>
+            toRuleJSON(rule),
+          ),
         },
       };
     },

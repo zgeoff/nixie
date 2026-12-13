@@ -71,6 +71,8 @@ export interface TestMail {
 export const testMailAddress = 'assistant@nixie.example.org';
 
 export interface StartTestMailOptions {
+  readonly readOwnerEmails?: NonNullable<MailToolContext['readOwnerEmails']>;
+
   // the ports of the tools, built over the test's log, in place of the ones in memory
   readonly buildPorts?: (log: Log) => MailPorts;
 
@@ -142,7 +144,11 @@ export async function startTestMail(options: StartTestMailOptions = {}): Promise
   const host = buildMemoryMailHost({ address: testMailAddress, now: () => clock.now() });
   const files = buildTestMailPorts();
 
+  const addresses =
+    options.readOwnerEmails === undefined ? {} : { readOwnerEmails: options.readOwnerEmails };
+
   const context: MailToolContext = {
+    ...addresses,
     log,
     clock,
     definitions,
@@ -167,7 +173,7 @@ export async function startTestMail(options: StartTestMailOptions = {}): Promise
     writer,
     clock,
     tasks,
-    core: buildTestTriggerCore(tasks, logEvent),
+    core: { ...buildTestTriggerCore(tasks, logEvent), ...addresses },
     context,
     host,
     html,

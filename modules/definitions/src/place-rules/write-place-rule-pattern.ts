@@ -19,7 +19,7 @@ export interface PlaceRulePattern {
 }
 
 // Puts a place into the place rule of its kind or takes it out, as a change of the user's own. A
-// rule that would list no place is removed, except place-act, which keeps its @self. The caller
+// rule that would list no place is removed, except place-act, which keeps its @owner. The caller
 // runs the in-force seed after the transaction's writes.
 export async function writePlaceRulePattern(
   tx: Transaction<unknown>,
@@ -42,7 +42,7 @@ export async function writePlaceRulePattern(
     ? [...held, pattern]
     : held.filter((listed) => listed.toLowerCase() !== pattern.toLowerCase());
 
-  const places = next.filter((listed) => listed !== '@self');
+  const places = next.filter((listed) => listed !== '@self' && listed !== '@owner');
 
   if (current === null) {
     const body = buildPlaceRuleBody(change.base, places);

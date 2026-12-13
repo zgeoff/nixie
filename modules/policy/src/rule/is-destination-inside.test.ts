@@ -94,3 +94,12 @@ test.each([
 
   expect(isDestinationInside(row.inner, row.outer, ctx.kinds[row.kind])).toBe(row.isInside);
 });
+
+test.each([
+  ['@self', '@owner', true],
+  ['@owner', '@self', true],
+  ['@assistant', '@self', false],
+  ['@owner', '@assistant', false],
+] as const)('it compares %s to %s by role', (inner, outer, expected) => {
+  expect(isDestinationInside(inner, outer, { id: 'mail', isAllow: true })).toBe(expected);
+});

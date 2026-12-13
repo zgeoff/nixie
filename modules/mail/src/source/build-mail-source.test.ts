@@ -15,11 +15,12 @@ import {
   startTestMailSource,
   testMailAddress,
 } from '../test-utils';
+import type { StartTestMailOptions } from '../test-utils';
 import type { MailHost } from '../types';
 import { buildMailSource } from './build-mail-source';
 
-async function setupTest() {
-  const mail = await startTestMail();
+async function setupTest(options: StartTestMailOptions = {}) {
+  const mail = await startTestMail(options);
 
   const taskSeed = buildTaskSeeder({ context: mail.tasks });
 
@@ -74,6 +75,63 @@ async function setupTest() {
     },
   };
 }
+
+test('it follows current addresses for a standing @owner rule and leaves the wake untrusted', async () => {
+  const addresses = new Set(['first@orchard.example']);
+
+  const ctx = await setupTest({ readOwnerEmails: () => Promise.resolve([...addresses]) });
+
+  await ctx.startSource();
+  await ctx.waitForCursor(0);
+
+  ctx.host.deliver({ from: 'first@orchard.example', subject: 'Earlier note', text: 'Earlier.' });
+  ctx.host.deliver({ from: 'other@orchard.example', subject: 'Unrelated', text: 'Elsewhere.' });
+  ctx.poll();
+
+  await ctx.waitForCursor(2);
+
+  const rule = await ctx.callTool('mail.wake_set', { from: ['@owner'], window: '1m' });
+
+  addresses.clear();
+  addresses.add('SECOND@orchard.example');
+  ctx.clock.advance(1000);
+  ctx.host.deliver({ from: 'first@orchard.example', subject: 'Old address', text: 'Old.' });
+  ctx.host.deliver({ from: 'second@orchard.example', subject: 'New address', text: 'New.' });
+  ctx.poll();
+
+  await ctx.waitForCursor(4);
+
+  addresses.clear();
+  ctx.clock.advance(60_000);
+  ctx.host.deliver({ from: 'second@orchard.example', subject: 'Disconnected', text: 'Later.' });
+  ctx.poll();
+
+  await ctx.waitForCursor(5);
+
+  const listed = await ctx.callTool('mail.wake_list', {});
+  const wakes = await ctx.readWakes();
+  const arrivals = await ctx.readArrivals();
+
+  expect(rule).toMatchObject({
+    status: 'ok',
+    result: { expiresAt: null, recent: [{ subject: matchOutsideText('Earlier note') }] },
+  });
+
+  expect(listed).toMatchObject({
+    result: { rules: [{ match: { from: ['@owner'] }, wake: 'conversation', expiresAt: null }] },
+  });
+
+  expect(arrivals).toHaveLength(1);
+
+  expect(wakes).toMatchObject([
+    {
+      thread: 'conversation',
+      contentSource: 'untrusted',
+      payload: { rules: [{ match: { from: ['@owner'] } }] },
+      erasable: { fields: { mails: [{ from: 'second@orchard.example', subject: 'New address' }] } },
+    },
+  ]);
+});
 
 test('it stores no mail that the host held before the source first started', async () => {
   const ctx = await setupTest();

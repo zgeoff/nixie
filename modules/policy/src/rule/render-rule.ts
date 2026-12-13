@@ -3,7 +3,7 @@ import type { Rule, RuleCheck, RuleContext, RuleExceptBlock, RuleSource } from '
 import { ruleContexts } from './rule-contexts';
 import type { RuleGroupNames } from './rule-group-names';
 
-export function renderRule(rule: Rule, groupNames?: RuleGroupNames): string {
+export function renderRule(rule: Rule, groupNames?: RuleGroupNames, ownerName?: string): string {
   const isAllow = rule.outcome === 'allow';
 
   const lead = match(rule.outcome)
@@ -15,7 +15,7 @@ export function renderRule(rule: Rule, groupNames?: RuleGroupNames): string {
   const subject =
     rule.tools === undefined ? 'a call' : joinOr(rule.tools.map((tool) => renderTool(tool)));
 
-  const conditions = renderConditions(rule, isAllow, groupNames);
+  const conditions = renderConditions(rule, isAllow, groupNames, ownerName);
   const when = conditions.length === 0 ? '' : ` when ${joinAnd(conditions)}`;
   const until = rule.expires === undefined ? '' : `, until ${rule.expires}`;
   const cel = rule.cel === undefined ? '' : ', when its condition holds';
@@ -25,7 +25,7 @@ export function renderRule(rule: Rule, groupNames?: RuleGroupNames): string {
   const except =
     rule.except === undefined
       ? ''
-      : `, except when ${joinOr(rule.except.map((block) => renderBlock(block, !isAllow, groupNames)))}`;
+      : `, except when ${joinOr(rule.except.map((block) => renderBlock(block, !isAllow, groupNames, ownerName)))}`;
 
   return `${lead} ${subject}${when}${until}${cel}${except}.`;
 }
@@ -58,6 +58,7 @@ function renderConditions(
   fields: RuleExceptBlock,
   isAllow: boolean,
   groupNames: RuleGroupNames | undefined,
+  ownerName?: string,
 ): string[] {
   return [
     ...(fields.effects === undefined ? [] : [renderEffects(fields.effects, isAllow)]),
@@ -70,7 +71,7 @@ function renderConditions(
     ...(fields.checks ?? []).map((check) => renderCheck(check)),
     ...(fields.destinations === undefined
       ? []
-      : [renderDestinations(fields.destinations, isAllow)]),
+      : [renderDestinations(fields.destinations, isAllow, ownerName)]),
     ...(fields.sources === undefined ? [] : [renderSources(fields.sources, isAllow)]),
     ...(fields.vaultGroups === undefined
       ? []
@@ -103,20 +104,38 @@ function renderCheck(check: RuleCheck): string {
     .exhaustive();
 }
 
-function renderDestinations(destinations: readonly string[], isAllow: boolean): string {
-  const listed = joinOr(destinations.map((destination) => renderDestination(destination)));
+function renderDestinations(
+  destinations: readonly string[],
+  isAllow: boolean,
+  ownerName?: string,
+): string {
+  const listed = joinOr(
+    destinations.map((destination) => renderDestination(destination, ownerName)),
+  );
 
   return isAllow ? `every destination matches ${listed}` : `a destination matches ${listed}`;
 }
 
 const keywordWords: Readonly<Record<string, string>> = {
   '@known': 'a place you know',
+  '@owner': 'one of your own',
+  '@assistant': "your assistant's mailbox",
   '@self': 'one of your own',
   '@task': 'a destination of the task',
 };
 
 // A keyword in words, and a pattern as code.
-function renderDestination(destination: string): string {
+function renderDestination(destination: string, ownerName?: string): string {
+  if (ownerName !== undefined) {
+    if (destination === '@owner' || destination === '@self') {
+      return `one of ${ownerName}’s own places`;
+    }
+
+    if (destination === '@assistant') {
+      return 'your own mailbox';
+    }
+  }
+
   return keywordWords[destination] ?? `\`${destination}\``;
 }
 
@@ -143,11 +162,12 @@ function renderBlock(
   block: RuleExceptBlock,
   isAllow: boolean,
   groupNames: RuleGroupNames | undefined,
+  ownerName?: string,
 ): string {
   const tools =
     block.tools === undefined
       ? []
       : [`the tool is ${joinOr(block.tools.map((tool) => renderTool(tool)))}`];
 
-  return joinAnd([...tools, ...renderConditions(block, isAllow, groupNames)]);
+  return joinAnd([...tools, ...renderConditions(block, isAllow, groupNames, ownerName)]);
 }

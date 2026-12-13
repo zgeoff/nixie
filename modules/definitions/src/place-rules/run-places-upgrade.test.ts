@@ -138,7 +138,7 @@ test('it writes a place rule for each level of a deployment from before the mark
     status: 'seeded',
     blocked: ['bad.example'],
     read: ['*.example.org', 'docs.example.net', 'private.example.org'],
-    act: ['*.example.org', '@self'],
+    act: ['*.example.org', '@owner'],
     limits: ['lobby.example.org', 'private.example.org'],
     limitsOutcome: 'ask',
   });
@@ -160,7 +160,7 @@ test('it does not write the place rules again for a snapshot that already holds 
   const second = await ctx.readRules();
 
   expect(second.get('place-blocked')).toStrictEqual(first.get('place-blocked'));
-  expect(second.get('place-act')?.destinations).toStrictEqual(['@self']);
+  expect(second.get('place-act')?.destinations).toStrictEqual(['@owner']);
 });
 
 test('it leaves a place rule that the repo holds as the repo wrote it, and says so', async () => {
@@ -233,7 +233,7 @@ test('it reads the trust of places.yaml into the place rules, and warns that it 
   }).toStrictEqual({
     blocked: ['bad.example'],
     read: ['docs.example.net', 'tickets.example.com'],
-    act: ['@self', 'tickets.example.com'],
+    act: ['@owner', 'tickets.example.com'],
     warned: ['docs.example.net read', 'tickets.example.com act', 'bad.example blocked'],
   });
 });

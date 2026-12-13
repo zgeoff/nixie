@@ -12,7 +12,7 @@ import { buildRulesListTool } from './build-rules-list-tool';
 async function setupTest() {
   const rules = await startTestRules();
 
-  const tool = buildRulesListTool({ log: rules.log, clock: rules.clock });
+  const tool = buildRulesListTool({ log: rules.log, clock: rules.clock }, 'Ellis');
 
   const propose = async (input: MandateInput) => {
     const proposed = await rules.proposeMandate(input, 'nixie');
@@ -270,6 +270,24 @@ test('it lists the note, the words and the expression of a standing rule with a 
         },
       },
     ],
+  });
+});
+
+test('it describes the owner by name and the assistant mailbox from the caller’s perspective', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addRule('allow-mail', {
+    outcome: 'allow',
+    tools: ['mail.send'],
+    destinations: ['@owner', '@assistant'],
+  });
+
+  const result = await ctx.list();
+
+  expect(result['rules']).toContainEqual({
+    rule: 'allow-mail',
+    sentence:
+      '**Allow** `mail.send` when every destination matches your own mailbox or one of Ellis’s own places.',
   });
 });
 

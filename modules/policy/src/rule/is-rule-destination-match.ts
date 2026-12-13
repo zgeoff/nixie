@@ -13,6 +13,7 @@ export interface DestinationFacts {
 
   // a directory entry marked self covers it
   readonly isSelf: boolean;
+  readonly isAssistant?: boolean;
 
   // the definition of the task run that makes the call names it
   readonly isTask: boolean;
@@ -66,7 +67,11 @@ function isKeywordCovering(pattern: string, facts: DestinationFacts): boolean {
     return facts.isKnown;
   }
 
-  return pattern === '@self' ? facts.isSelf : facts.isTask;
+  if (pattern === '@assistant') {
+    return facts.isAssistant === true;
+  }
+
+  return pattern === '@task' ? facts.isTask : facts.isSelf;
 }
 
 function isPlaceMatch(pattern: string, destination: string): boolean {

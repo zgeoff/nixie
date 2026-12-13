@@ -14,6 +14,7 @@ export function collectStandingRules(
   inForce: readonly RuleInForceEntry[],
   now: number,
   groupNames?: RuleGroupNames,
+  ownerName?: string,
 ): readonly StandingRule[] {
   return inForce
     .filter(
@@ -25,15 +26,19 @@ export function collectStandingRules(
           entry.rule.rule.contexts.includes('conversation')) &&
         (entry.rule.rule.expires === undefined || Date.parse(entry.rule.rule.expires) > now),
     )
-    .map((entry) => toStandingRule(entry, groupNames));
+    .map((entry) => toStandingRule(entry, groupNames, ownerName));
 }
 
-function toStandingRule(entry: RuleInForceEntry, groupNames?: RuleGroupNames): StandingRule {
+function toStandingRule(
+  entry: RuleInForceEntry,
+  groupNames?: RuleGroupNames,
+  ownerName?: string,
+): StandingRule {
   const condition = describeCondition(entry.rule.rule, 'you');
 
   return {
     ruleID: entry.rule.rule.id,
-    sentence: renderRule(entry.rule.rule, groupNames),
+    sentence: renderRule(entry.rule.rule, groupNames, ownerName),
     ...(condition === undefined ? {} : { condition }),
   };
 }

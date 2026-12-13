@@ -12,7 +12,11 @@ export interface MatchedMail {
 // Every field of the match that is present must match. The From header proves nothing about the
 // sender, so a `from` match is a filter and never a check of trust. A mail's sender may match a
 // whole domain, a text's sender only matches whole, and only a text has a body to match.
-export function isWakeMatch(match: WakeMatch, mail: MatchedMail): boolean {
+export function isWakeMatch(
+  match: WakeMatch,
+  mail: MatchedMail,
+  ownerEmails: readonly string[] = [],
+): boolean {
   const isText = mail.body !== undefined;
 
   if (match.body !== undefined && !isText) {
@@ -21,7 +25,10 @@ export function isWakeMatch(match: WakeMatch, mail: MatchedMail): boolean {
 
   const isSender = isText ? isTextSender : isFromEntry;
 
-  if (match.from !== undefined && !match.from.some((entry) => isSender(entry, mail.from))) {
+  if (
+    match.from !== undefined &&
+    !match.from.some((entry) => isSender(entry, mail.from, ownerEmails))
+  ) {
     return false;
   }
 
@@ -44,9 +51,13 @@ function normalize(text: string): string {
   return text.normalize('NFC').toLowerCase();
 }
 
-function isFromEntry(entry: string, from: string): boolean {
+function isFromEntry(entry: string, from: string, ownerEmails: readonly string[]): boolean {
   const wanted = normalize(entry);
   const address = normalize(from);
+
+  if (entry === '@owner') {
+    return ownerEmails.some((email) => normalize(email) === address);
+  }
 
   if (wanted.startsWith('@')) {
     return address.slice(address.lastIndexOf('@')) === wanted;

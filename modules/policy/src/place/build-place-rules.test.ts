@@ -33,14 +33,14 @@ test('#buildPlaceRules lists a place at read in place-read, for reading effects 
   });
 });
 
-test('#buildPlaceRules lists a place at act in place-read and in place-act, which keeps @self', () => {
+test('#buildPlaceRules lists a place at act in place-read and in place-act, which keeps @owner', () => {
   const ctx = setupTest();
   const places: readonly LeveledPlace[] = [{ key: ctx.library, level: 'act' }];
 
   expect([
     ctx.readRule(places, 'place-read')?.destinations,
     ctx.readRule(places, 'place-act')?.destinations,
-  ]).toStrictEqual([['library.example.org'], ['@self', 'library.example.org']]);
+  ]).toStrictEqual([['library.example.org'], ['@owner', 'library.example.org']]);
 });
 
 test('#buildPlaceRules lets place-act cover every effect but a purchase, an origin, an account and an install', () => {
@@ -54,10 +54,10 @@ test('#buildPlaceRules lets place-act cover every effect but a purchase, an orig
   expect(effects.filter((effect) => never.has(effect))).toStrictEqual([]);
 });
 
-test('#buildPlaceRules writes place-act with @self even when no place is at act', () => {
+test('#buildPlaceRules writes place-act with @owner even when no place is at act', () => {
   const ctx = setupTest();
 
-  expect(ctx.readRule([], 'place-act')?.destinations).toStrictEqual(['@self']);
+  expect(ctx.readRule([], 'place-act')?.destinations).toStrictEqual(['@owner']);
 });
 
 test('#buildPlaceRules gives a place at known or self no rule of its own', () => {
@@ -82,9 +82,9 @@ test('#buildPlaceRules keeps an address, a number and a handle in the personal r
 
   expect(rules.map((built) => [built.id, built.rule.destinations])).toStrictEqual([
     ['place-read', ['library.example.org']],
-    ['place-act', ['@self', 'library.example.org']],
+    ['place-act', ['@owner', 'library.example.org']],
     ['place-read-personal', ['sam@example.com', '+61455501234']],
-    ['place-act-personal', ['@self', 'sam@example.com']],
+    ['place-act-personal', ['@owner', 'sam@example.com']],
   ]);
 });
 

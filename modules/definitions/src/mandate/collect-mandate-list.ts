@@ -47,6 +47,7 @@ export function collectMandateList(
   events: readonly MandateEvent[],
   now: number,
   groupNames?: RuleGroupNames,
+  ownerName?: string,
 ): readonly ListedMandate[] {
   const mandates = new Map<string, ListedMandate>();
   const mandateIDs = new Map<string, string>();
@@ -54,7 +55,7 @@ export function collectMandateList(
   for (const event of events) {
     if (event.type === 'proposed') {
       mandateIDs.set(event.proposed.proposalID, event.proposed.mandateID);
-      mandates.set(event.proposed.mandateID, buildProposedMandate(event, groupNames));
+      mandates.set(event.proposed.mandateID, buildProposedMandate(event, groupNames, ownerName));
       continue;
     }
 
@@ -81,6 +82,7 @@ const proposedFieldsSchema = z.object({ title: z.string(), rules: z.array(z.unkn
 function buildProposedMandate(
   event: Extract<MandateEvent, { type: 'proposed' }>,
   groupNames?: RuleGroupNames,
+  ownerName?: string,
 ): ListedMandate {
   const fields = event.fields === null ? null : proposedFieldsSchema.parse(event.fields);
   const rules = fields === null ? null : findSealedMandateRules(fields.rules);
@@ -93,7 +95,7 @@ function buildProposedMandate(
     title: parsed?.title ?? null,
     state: 'pending',
     expires: event.proposed.expires,
-    sentences: parsed?.rules.map((rule) => renderRule(rule, groupNames)) ?? [],
+    sentences: parsed?.rules.map((rule) => renderRule(rule, groupNames, ownerName)) ?? [],
     conditions: collectConditions(parsed?.rules ?? [], noteBy),
   };
 }

@@ -16,6 +16,7 @@ export interface MailQuery {
 
   // a wake rule's match, which the mail must take
   readonly match?: WakeMatch;
+  readonly ownerEmails?: readonly string[];
   readonly limit: number;
 
   // the `next` of an earlier page
@@ -125,7 +126,7 @@ function isWanted(
       fields.subject.toLowerCase().includes(text) ||
       fields.text.toLowerCase().includes(text) ||
       fields.html.toLowerCase().includes(text)) &&
-    (query.match === undefined || isWakeMatch(query.match, mail))
+    (query.match === undefined || isWakeMatch(query.match, mail, query.ownerEmails))
   );
 }
 

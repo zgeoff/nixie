@@ -236,7 +236,7 @@ test('#places.add adds a site at act on an assertion bound to that add, and list
   }).toStrictEqual({
     held: [[added.placeID, 'act']],
     read: ['example.org'],
-    act: ['@self', 'example.org'],
+    act: ['@owner', 'example.org'],
   });
 });
 

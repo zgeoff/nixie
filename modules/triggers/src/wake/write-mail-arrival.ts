@@ -46,7 +46,13 @@ export async function writeMailArrival(
 
   const live = await readLiveWakeRules(tx, event.mailbox);
 
-  const matches = collectArrivalMatches(live, event.payload);
+  const needsOwner =
+    event.mailbox.kind === 'own' && live.some((entry) => entry.rule.match.from?.includes('@owner'));
+
+  const ownerEmails =
+    needsOwner && core.readOwnerEmails !== undefined ? await core.readOwnerEmails(tx) : [];
+
+  const matches = collectArrivalMatches(live, event.payload, ownerEmails);
 
   const ended = await endRulesOfEndedTasks(tx, core, [
     ...new Set(matches.map((entry) => buildTargetTaskID(entry.rule.target))),

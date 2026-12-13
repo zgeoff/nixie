@@ -12,6 +12,7 @@ export type DecisionPointFactory = (
 ) => DecisionPoint;
 
 export interface ServerDecisionsOptions {
+  readonly assistantEmail?: string | undefined;
   readonly log: Log;
 
   // The address of an account that is you, by the reference of one address a Google connection
@@ -26,6 +27,7 @@ export function makeServerDecisions(options: ServerDecisionsOptions): DecisionPo
   return (findDeclaration) =>
     makeDecisionPoint({
       findDeclaration,
+      assistantEmail: options.assistantEmail,
       readInputs: async (snapshot) => {
         const read = await readPolicy(snapshot);
         const stored = await readPolicyPlaces(options.log, read.places);

@@ -349,7 +349,7 @@ test.each([
   },
 );
 
-test.each(['@known', '@self', '@task'])(
+test.each(['@known', '@owner', '@assistant', '@self', '@task'])(
   'it takes the keyword %s as a destination of a rule',
   (keyword) => {
     const parsed = parseRuleFiles(
@@ -386,7 +386,9 @@ test.each([
       problems: [
         {
           path: 'rules/sends.yaml',
-          reason: expect.stringContaining(`${pattern} is no keyword: use @known, @self, @task`),
+          reason: expect.stringContaining(
+            `${pattern} is no keyword: use @known, @owner, @assistant, @task`,
+          ),
         },
       ],
     });

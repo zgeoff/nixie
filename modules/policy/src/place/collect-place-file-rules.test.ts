@@ -21,7 +21,7 @@ test('#collectPlaceFileRules turns each trust of places.yaml into the place rule
   expect([...rules].map(([id, rule]) => [id, rule.outcome, rule.destinations])).toStrictEqual([
     ['place-blocked', 'deny', ['evil.example']],
     ['place-read', 'allow', ['*.library.example.org', 'tickets.example.com']],
-    ['place-act', 'allow', ['@self', 'tickets.example.com']],
+    ['place-act', 'allow', ['@owner', 'tickets.example.com']],
   ]);
 });
 

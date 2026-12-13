@@ -18,7 +18,7 @@ import type { MailToolContext } from '../types';
 import { renderOutsideText } from './render-outside-text';
 
 const recentMs = 10 * 60_000;
-const addressPattern = String.raw`^(@[^@\s]+\.[^@\s]+|[^@\s]+@[^@\s]+\.[^@\s]+)$`;
+const addressPattern = String.raw`^(@owner|@[^@\s]+\.[^@\s]+|[^@\s]+@[^@\s]+\.[^@\s]+)$`;
 const addressSchema = z.string().regex(new RegExp(addressPattern, 'u'));
 
 const outputSchema = z.strictObject({
@@ -38,8 +38,9 @@ export function buildMailWakeSetTool(context: MailToolContext): ToolDefinition {
       .min(1)
       .exactOptional()
       .describe(
-        'Senders to match, as addresses or as @domain for every address of one domain, ' +
-          'such as ["sam@example.org", "@shop.example"]. Leave it out for any sender.',
+        'Match an address, a domain such as @shop.example, or @owner for the current email ' +
+          'addresses of accounts {{ owner.name }} has connected. The From address does not prove ' +
+          'who sent the mail. Leave it out for any sender.',
       ),
     subject: z
       .string()
@@ -104,8 +105,8 @@ export function buildMailWakeSetTool(context: MailToolContext): ToolDefinition {
         ...(input.thread === undefined ? {} : { thread: input.thread }),
       };
 
-      const rule = await withWriteTransaction(context.log.writer, (tx) =>
-        setWakeRuleInTransaction(tx, context, {
+      const saved = await withWriteTransaction(context.log.writer, async (tx) => {
+        const rule = await setWakeRuleInTransaction(tx, context, {
           mailbox: mailMailbox,
           match,
           target: resolved.target,
@@ -113,13 +114,23 @@ export function buildMailWakeSetTool(context: MailToolContext): ToolDefinition {
           expiresAt,
           windowMs: timing.windowMs,
           origin: 'tool',
-        }),
-      );
+        });
+
+        const ownerEmails =
+          match.from?.includes('@owner') === true && context.readOwnerEmails !== undefined
+            ? await context.readOwnerEmails(tx)
+            : [];
+
+        return { rule, ownerEmails };
+      });
+
+      const rule = saved.rule;
 
       const recent = await readMailPage(context, {
         limit: 20,
         sinceMs: now - recentMs,
         match,
+        ownerEmails: saved.ownerEmails,
       });
 
       const recentMails = recent.mails.map((mail) => ({

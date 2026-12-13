@@ -26,7 +26,7 @@ import { makeServerDecisions } from './make-server-decisions';
 
 function setupTest() {
   return {
-    startMailDecisions: async () => {
+    startMailDecisions: async (role = '@self') => {
       const dataDir = await mkdtemp(join(tmpdir(), 'nixie-decisions-'));
 
       onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
@@ -44,7 +44,7 @@ function setupTest() {
 
       await writeFile(
         join(root, 'rules', 'allow-sends.yaml'),
-        "allow-sends:\n  outcome: allow\n  effects: [send]\n  destinations: ['@known', '@self', '@task']\n",
+        `allow-sends:\n  outcome: allow\n  effects: [send]\n  destinations: ['@known', '${role}', '@task']\n`,
       );
 
       const declaration = {
@@ -58,6 +58,7 @@ function setupTest() {
       const accounts = new Map<string, string>();
 
       const decide = makeServerDecisions({
+        assistantEmail: 'inbox@example.org',
         log,
         readOwnerAddress: (reference) => Promise.resolve(accounts.get(reference) ?? null),
       })(() => declaration);
@@ -456,4 +457,25 @@ test('it asks the conversation for a number that a skill in force names', async 
   const policy = await ctx.decideMail(snapshot, '+61455555555');
 
   expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 9]);
+});
+
+test.each([
+  { role: '@owner', owner: 'allow', assistant: 'ask' },
+  { role: '@self', owner: 'allow', assistant: 'ask' },
+  { role: '@assistant', owner: 'ask', assistant: 'allow' },
+])('it limits $role to the matching mailbox', async (row) => {
+  const ctx = await setupTest().startMailDecisions(row.role);
+
+  ctx.accounts.set('work', 'desk@example.org');
+
+  const snapshot = await ctx.runSnapshot();
+  const owner = await ctx.decideMail(snapshot, 'desk@example.org');
+  const assistant = await ctx.decideMail(snapshot, 'INBOX@example.org');
+  const other = await ctx.decideMail(snapshot, 'other@example.org');
+
+  expect([
+    owner.decision.outcome,
+    assistant.decision.outcome,
+    other.decision.outcome,
+  ]).toStrictEqual([row.owner, row.assistant, 'ask']);
 });
