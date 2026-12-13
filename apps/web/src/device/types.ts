@@ -1,4 +1,6 @@
 import type { DeviceEvent } from '@heynixie/contract';
+import type { z } from 'zod';
+import type { deviceLayoutSchema } from './device-layout-schema';
 
 export type ScreenEvent = Exclude<DeviceEvent, { kind: 'layout' | 'message' | 'data' }>;
 
@@ -8,7 +10,7 @@ export type PageDelivery = Extract<DeviceEvent, { kind: 'message' }> & { readonl
 // a refresh of a declared fetch of a page, numbered in the order the stream sent it
 export type PageDataNotice = Extract<DeviceEvent, { kind: 'data' }> & { readonly id: number };
 
-export type DeviceLayout = Extract<DeviceEvent, { kind: 'layout' }>['layout'];
+export type DeviceLayout = z.output<typeof deviceLayoutSchema>;
 
 export interface DeviceEvents {
   // what the screen shows now, or null before the stream's first event

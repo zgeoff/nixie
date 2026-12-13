@@ -1,10 +1,55 @@
 import { expect, test } from 'bun:test';
+import type { RegionEventContent } from '@heynixie/contract';
 import { waitFor } from '@testing-library/react';
 import { deviceStore } from '../mocks/device-store';
 import { missingImage } from '../mocks/mock-device-procedures';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { render } from '../test-utils/render';
 import { LayoutView } from './layout-view';
+
+test.each(['kind', 'live'])(
+  'it blanks an unknown %s and reports each shown ID once',
+  async (field) => {
+    await createDeviceSession();
+
+    // A newer server can send a kind that this build's types do not yet describe.
+    const content: RegionEventContent = { kind: 'live', live: 'clock', format: 'HH:mm' };
+
+    Reflect.set(content, field, 'tide');
+
+    const cell = {
+      name: 'bay',
+      column: 1,
+      columnSpan: 1,
+      row: 1,
+      rowSpan: 1,
+      background: null,
+      until: null,
+      content,
+    };
+
+    const show = (shown: string) => (
+      <LayoutView layout={{ columns: ['1fr'], rows: ['1fr'], regions: [{ ...cell, shown }] }} />
+    );
+
+    const rendered = render(show('by7k8w2m3p'));
+    const region = rendered.getByTestId('layout').querySelector('[data-region="bay"]');
+
+    expect(region).toBeEmptyDOMElement();
+
+    rendered.rerender(show('by7k8w2m3p'));
+    rendered.rerender(show('by7k8w2m3q'));
+
+    const message = 'This screen can’t display this content. Refresh the screen.';
+
+    await waitFor(() => {
+      expect(deviceStore.pageErrors.findMany()).toMatchObject([
+        { region: 'bay', shown: 'by7k8w2m3p', message },
+        { region: 'bay', shown: 'by7k8w2m3q', message },
+      ]);
+    });
+  },
+);
 
 test('it places each region in its columns and rows', () => {
   const rendered = render(

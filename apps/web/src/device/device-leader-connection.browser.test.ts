@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
+import { deviceStore } from '../mocks/device-store';
 import { mockLive } from '../mocks/mock-live';
 import { store } from '../mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
@@ -50,6 +51,74 @@ async function setupTest() {
     readShowsSaturday: (tab: Bun.WebView) => tab.evaluate(showsSaturday),
   };
 }
+
+test('it keeps the other regions when a newer tab sends an unknown kind', async () => {
+  const ctx = await setupTest();
+
+  const [leader, follower] = ctx.tabs;
+
+  await waitFor(() => {
+    expect(mockLive.deviceOpenCount).toBe(1);
+  });
+
+  await follower.navigate(`${ctx.appURL}/device-view`);
+  await ctx.waitForSaturday(follower);
+
+  const cell = { columnSpan: 1, row: 1, rowSpan: 1, background: null, until: null };
+
+  const events = {
+    event: null,
+    connection: 'open',
+    messages: [],
+    notices: [],
+    lastMessageID: 0,
+    lastNoticeID: 0,
+    layout: {
+      columns: ['1fr', '1fr'],
+      rows: ['1fr'],
+      regions: [
+        { ...cell, name: 'bay', column: 1, shown: 'by7k8w2m3p', content: { kind: 'tides' } },
+        {
+          ...cell,
+          name: 'note',
+          column: 2,
+          shown: 'nt3b9w2k7r',
+          content: { kind: 'markdown', markdown: '# Low tide' },
+        },
+      ],
+    },
+  };
+
+  const message = { kind: 'leader', tab: 'newer', events };
+
+  await leader.evaluate(`(() => {
+    const channel = new BroadcastChannel('nixie-device-stream');
+    channel.postMessage(${JSON.stringify(message)});
+    channel.close();
+    return true;
+  })()`);
+
+  await waitForPage(
+    follower,
+    `document.querySelector('[data-region="note"] h1')?.textContent === 'Low tide'`,
+  );
+
+  const blank = await follower.evaluate(
+    `document.querySelector('[data-region="bay"]')?.childElementCount`,
+  );
+
+  expect(blank).toBe(0);
+
+  await waitFor(() => {
+    expect(deviceStore.pageErrors.findMany()).toMatchObject([
+      {
+        region: 'bay',
+        shown: 'by7k8w2m3p',
+        message: 'This screen can’t display this content. Refresh the screen.',
+      },
+    ]);
+  });
+});
 
 test('it holds one device stream for three tabs that each show the device view, and draws it in each', async () => {
   const ctx = await setupTest();

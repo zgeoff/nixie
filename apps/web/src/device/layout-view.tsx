@@ -1,5 +1,6 @@
 import type { RegionEventContent } from '@heynixie/contract';
 import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { ReplyText } from '../components/reply-text';
 import { css } from '../styled-system/css';
 import { DeviceImage } from './device-image';
@@ -91,7 +92,7 @@ function toTrack(track: string): string {
 }
 
 interface RegionBodyProps {
-  readonly content: RegionEventContent;
+  readonly content: RegionEventContent | { readonly kind: 'unsupported' };
   readonly region: string;
   readonly shown: string | null;
   readonly messages: readonly PageDelivery[];
@@ -138,5 +139,25 @@ function RegionBody(props: RegionBodyProps): ReactNode {
     );
   }
 
-  return <LiveValue content={content} />;
+  if (content.kind === 'live' && (content.live === 'clock' || content.live === 'countdown')) {
+    return <LiveValue content={content} />;
+  }
+
+  return <UnsupportedRegion shown={props.shown} onFail={props.onFail} />;
+}
+
+function UnsupportedRegion(props: Pick<RegionBodyProps, 'shown' | 'onFail'>): ReactNode {
+  const reported = useRef<string | null>(null);
+  const shown = props.shown;
+  const onFail = props.onFail;
+
+  useEffect(() => {
+    if (shown !== null && reported.current !== shown) {
+      reported.current = shown;
+
+      onFail('This screen can’t display this content. Refresh the screen.');
+    }
+  }, [shown, onFail]);
+
+  return null;
 }
