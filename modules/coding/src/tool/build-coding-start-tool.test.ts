@@ -8,6 +8,7 @@ import {
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { codingDeclarations } from '../connector/coding-declarations';
+import { buildCodingStartInput } from '../start/build-coding-start-input';
 import { startTestCoding } from '../test-utils';
 
 async function setupTest() {
@@ -114,13 +115,16 @@ test('it names the joined session, prefixed with the adapter ID, as the join des
 test('it describes the configured wake events separately for starts and joins', async () => {
   const ctx = await setupTest();
 
-  const schema = ctx.tool.input.toJSONSchema();
+  const schema = buildCodingStartInput({
+    ...ctx.coding.settings,
+    wake: { started: ['progress'], joined: [] },
+  }).toJSONSchema();
 
   expect(schema).toMatchObject({
     properties: {
       wake: {
         description: expect.stringContaining(
-          'Defaults for a new session: ["waiting","idle","blocked","decision","ended","gone"]. Defaults when joining: ["waiting","ended","gone"].',
+          'Defaults for a new session: ["progress"]. Defaults when joining: [].',
         ),
       },
     },

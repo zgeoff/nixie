@@ -76,3 +76,43 @@ test('it names the coding session in the approval chain of a coding task when th
     { kind: 'coding', label: 'Coding session' },
   ]);
 });
+
+test('it returns a proposal before creating a coding task on an unknown host', async () => {
+  const ctx = await setupTest();
+  const running = await ctx.start();
+
+  ctx.nixie.model.addReplies(
+    {
+      toolUse: {
+        name: 'mcp__nixie__coding_start',
+        input: {
+          name: 'Graph tests',
+          brief: 'Check the graph tests.',
+          repo: { url: 'https://example.org/graph.git', ref: 'main' },
+        },
+      },
+    },
+    { text: 'I asked to start the graph check.' },
+  );
+
+  await sendClientMessage(
+    running.api.client,
+    { text: 'Check the graph.' },
+    'I asked to start the graph check.',
+    {
+      timeoutMs: 30_000,
+    },
+  );
+
+  const listed = await running.api.client.approvals.listItems();
+  const tasks = await running.api.client.tasks.list({});
+
+  const [item] = listed.items;
+
+  expect(listed.items).toHaveLength(1);
+  expect(tasks.tasks.filter((task) => task.runner === 'atc')).toStrictEqual([]);
+
+  expect(JSON.stringify(ctx.nixie.model.requests)).toInclude(
+    item?.proposal.shortID ?? 'missing proposal',
+  );
+});
