@@ -1,14 +1,10 @@
-# Let the companion know when others are present
+# I have company
 
 - **Status:** Draft for owner review
 - **Work item:**
   [Share a change of surroundings](https://linear.app/zgeoff/issue/GEO-3059/tell-the-companion-when-others-are-present)
 
-When friends come over, you can tell the companion that others are present with one tap. Switch back
-to **Private** when you have the room to yourself. The companion can take that context into account
-in conversation or when choosing what to show. When you choose **Private**, you describe your
-surroundings without restricting what a device can display or play. Only the main conversation gets
-the notice.
+Let your companion know when other people are around.
 
 ## Shape
 
@@ -23,28 +19,28 @@ flowchart LR
 
 ## Contracts
 
-Offer **Private** and **Others present** in the signed-in client's main controls. Show the current
-choice in text so you can check it at a glance.
+Show one toggle labelled **I have company** in the signed-in client's main controls. Use the
+companion's configured name in the hint, as in “Let Robin know when other people are around.”
 
 ```ts
-await surroundings.read(); // → { value: "private", version: 3 }
-await surroundings.set({ value: 'others_present', version: 3 });
-// → { value: "others_present", version: 4 }
+await surroundings.read(); // → { hasCompany: false, version: 3 }
+await surroundings.set({ hasCompany: true, version: 3 });
+// → { hasCompany: true, version: 4 }
 ```
 
-- Store one value across your clients. Start at Private. Only you can set it. Never infer who else
-  can access a device from this setting.
+- Start with the toggle off. Only you can change it. Share the setting across your clients.
 - Commit the value and the event together. Repeating the current value succeeds silently. On a
   conflicting stale edit, show the latest choice before you try again. A lock or connection cover
   hides the setting and any pending change. When the client reopens, show the last confirmed value
   and ask for a new tap if the change never reached nixie. Never apply a pending offline edit
   automatically.
-- On a change, give the conversation one factual notice, such as “Others are present.” or “The
-  setting is now Private.” After a restart or compaction, render the current choice once with the
-  conversation status. When opening a session, acknowledge pending changes through the version in
-  that status without inserting a second notice. Multiple pending changes at session opening
-  collapse into that single current value. During an active turn, deliver changes at the next
-  ordinary inbox read. Never replay an older value as the current one.
+- When you turn it on, tell the companion “Avery has company.” When you turn it off, say “Avery
+  turned off ‘I have company’.” Use your configured name in both notices. After a restart or
+  compaction, render the current choice once with the conversation status. When opening a session,
+  acknowledge pending changes through the version in that status without inserting a second notice.
+  Multiple pending changes at session opening collapse into that single current value. During an
+  active turn, deliver changes at the next ordinary inbox read. Never replay an older value as the
+  current one.
 - Keep the wording brief. Leave tone and judgement to the companion. A change requires no spoken or
   written acknowledgement.
 
@@ -69,8 +65,7 @@ await surroundings.set({ value: 'others_present', version: 3 });
   or spoken. Let the companion finish silently. Review the wake in the
   [work item](https://linear.app/zgeoff/issue/GEO-3059/tell-the-companion-when-others-are-present).
 - **Keep the first version in the main conversation.** A separate call thread or background task
-  receives no new automatic context. This control gives the companion information and cannot
-  guarantee that a screen or speaker will stay quiet.
+  receives no new automatic context.
 
 ## Builder decides
 

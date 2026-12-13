@@ -9,7 +9,7 @@ to see how nixie works.
 | --------------- | --------------------------------------------------------- |
 | Calendar        | [Calendar polls](calendar-polls.md)                       |
 | Client          | [Lock a client when you step away](client-lock.md)        |
-| Conversation    | [Others present](others-present.md)                       |
+| Conversation    | [I have company](others-present.md)                       |
 | Computer        | [Paging, copying to the shell and web reset](computer.md) |
 | Credentials     | [Disconnect file-backed credentials](credentials.md)      |
 | Devices         | [Camera, speaker and microphone](devices.md)              |
