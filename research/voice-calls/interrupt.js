@@ -1,19 +1,102 @@
-// Pause after three strong 20 ms frames. Resume the queued audio if the speech
-// service doesn't confirm the interruption. Give playback a chance to recover.
-export function createInterruptDetector() {
+// Each observation spans 20 ms. Look for a changing envelope above the room
+// level. A fan starting up can be loud but stay steady across adjacent frames.
+function repeatingPeak(levels) {
+  // Match two cycles of a pulsing noise. A long, even vowel has no peaks.
+  for (let period = 2; period <= levels.length / 2; period++) {
+    const span = Math.max(8, period);
+    if (span + period > levels.length) continue;
+    let high = 0,
+      low = Infinity,
+      error = 0;
+    for (let i = levels.length - span; i < levels.length; i++) {
+      high = Math.max(high, levels[i]);
+      low = Math.min(low, levels[i]);
+      error = Math.max(error, Math.abs(levels[i] - levels[i - period]));
+    }
+    if (low > 35 && high > low * 2 && error < high * 0.12) return high;
+  }
+  return 0;
+}
+
+export function createInterruptDetector(room = []) {
+  const sorted = room.filter((level) => level > 0).sort((a, b) => a - b);
+  let floor = Math.max(35, sorted[Math.floor(sorted.length / 2)] ?? 0);
+  let low = Infinity;
+  let high = 0;
   let strong = 0;
-  let pausedUntil = 0;
-  let rearmAt = 0;
+  let changing = false;
+  let gaps = 0;
+  let hold = 0;
+  let pause = 0;
+  let cooldown = 0;
+  let overlap = 0;
+  let lastPeak = 0;
+  let lastQuiet = 0;
+  const levels = [];
+
+  function resetBurst() {
+    strong = 0;
+    low = Infinity;
+    high = 0;
+    changing = false;
+  }
+
   return {
-    observe(level, now, playing) {
-      strong = level > 450 && playing ? strong + 1 : 0;
-      if (strong < 3 || now < rearmAt) return false;
-      pausedUntil = now + 1.25;
-      rearmAt = now + 2;
-      return true;
-    },
-    isPaused(now) {
-      return now < pausedUntil;
+    observe(level, playing) {
+      if (level === null) {
+        resetBurst();
+        gaps = hold = pause = cooldown = overlap = 0;
+        lastPeak = lastQuiet = levels.length = 0;
+        return { open: false, gain: 1 };
+      }
+      levels.push(level);
+      if (levels.length > 60) levels.shift();
+      if (repeatingPeak(levels)) {
+        hold = pause = overlap = lastPeak = 0;
+        resetBurst();
+        return { open: false, gain: 1 };
+      }
+      const loud = level > Math.max(105, floor * 1.35);
+      if (loud) {
+        if (lastPeak && lastQuiet > 0 && lastQuiet <= 2) {
+          low = Math.min(lastPeak, level);
+          high = Math.max(lastPeak, level);
+          strong = 1;
+        }
+        lastQuiet = 0;
+        lastPeak = level;
+        low = Math.min(low, level);
+        high = Math.max(high, level);
+        strong++;
+        changing ||= high > low * 1.55;
+        if (strong >= 8) {
+          if (!changing && !hold) floor = (low + high) / 2;
+          resetBurst();
+        }
+      } else {
+        lastQuiet++;
+        floor += (Math.max(35, level) - floor) * (level < floor ? 0.25 : 0.035);
+        resetBurst();
+      }
+      const speech =
+        strong >= 2 && (changing || hold > 0 || (high >= floor * 1.55 && low < floor * 1.5));
+      if (speech) hold = 13;
+      else if (hold > 0) hold--;
+      if (playing && speech) {
+        overlap++;
+        gaps = 0;
+      } else if (!playing || ++gaps >= 4) {
+        overlap = 0;
+      }
+      if (!playing) pause = 0;
+      if (cooldown > 0) cooldown--;
+      if (pause > 0) pause--;
+      if (overlap >= 10 && cooldown === 0) {
+        pause = 50;
+        cooldown = 90;
+      }
+      const gain = pause > 0 ? 0 : overlap >= 2 && cooldown === 0 ? 0.38 : 1;
+      return { open: hold > 0, gain };
     },
   };
 }

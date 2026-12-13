@@ -46,7 +46,7 @@ async function start() {
         channelCount: 1,
         echoCancellation: true,
         noiseSuppression: true,
-        autoGainControl: true,
+        autoGainControl: false,
       },
     });
     if (s !== current) {
@@ -61,6 +61,34 @@ async function start() {
     const url = new URL('/call', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = (s.socket = new WebSocket(url));
+    const filter = s.context.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 130;
+    filter.Q.value = -3;
+    s.context
+      .createMediaStreamSource(stream)
+      .connect(filter)
+      .connect(node)
+      .connect(s.context.destination);
+    let calibrated = false,
+      ready = false;
+    function startAudio() {
+      if (!ready || !calibrated || s.started) return;
+      node.port.postMessage('ready');
+      s.started = performance.now();
+      state.textContent = 'Listening';
+      call.textContent = 'Hang up';
+      mute.hidden = false;
+      mute.textContent = 'Mute';
+      mute.setAttribute('aria-pressed', 'false');
+      document.body.dataset.mode = 'live';
+      s.timer = setInterval(() => {
+        const seconds = Math.floor((performance.now() - s.started) / 1000);
+        clock.textContent = [Math.floor(seconds / 60), seconds % 60]
+          .map((n) => String(n).padStart(2, '0'))
+          .join(':');
+      }, 250);
+    }
     ws.binaryType = 'arraybuffer';
     ws.onclose = () => finish(s, 'Disconnected · check the server or call limit');
     ws.onerror = () => finish(s, 'Could not connect · check the server or call limit');
@@ -71,21 +99,9 @@ async function start() {
         return;
       }
       const event = JSON.parse(data);
-      if (event.type === 'ready' && !s.started) {
-        s.started = performance.now();
-        state.textContent = 'Listening';
-        call.textContent = 'Hang up';
-        mute.hidden = false;
-        mute.textContent = 'Mute';
-        mute.setAttribute('aria-pressed', 'false');
-        document.body.dataset.mode = 'live';
-        s.timer = setInterval(() => {
-          const seconds = Math.floor((performance.now() - s.started) / 1000);
-          clock.textContent = [Math.floor(seconds / 60), seconds % 60]
-            .map((n) => String(n).padStart(2, '0'))
-            .join(':');
-        }, 250);
-        s.context.createMediaStreamSource(stream).connect(node).connect(s.context.destination);
+      if (event.type === 'ready') {
+        ready = true;
+        startAudio();
       }
       if (event.type === 'heard' || event.type === 'response') node.port.postMessage(event.type);
       if (event.type === 'tool') tool.textContent = labels[event.name] ?? 'Lookup';
@@ -96,6 +112,11 @@ async function start() {
     };
     node.port.onmessage = ({ data }) => {
       if (s !== current) return;
+      if (data === 'calibrated') {
+        calibrated = true;
+        startAudio();
+        return;
+      }
       if (data instanceof ArrayBuffer) {
         if (ws.bufferedAmount > 960 * 50) {
           finish(s, 'Connection too slow · retry');

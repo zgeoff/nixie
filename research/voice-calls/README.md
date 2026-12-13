@@ -13,8 +13,8 @@ provider to detect speech?
 ## Answer
 
 - In the first trial the browser paused in 43 to 48 ms. The provider took 907 to 933 ms.
-- Echo also triggered that pause. The prototype now waits for three loud frames and resumes playback
-  when the provider never confirms speech.
+- Steady noise could interrupt the first trial. The browser now measures the room during connection,
+  lowers playback when it detects changing speech levels and pauses for sustained speech.
 
 Test that rule on a phone before replacing the call runner.
 
@@ -45,7 +45,8 @@ Try these examples with the [trial setup](results.md#setup).
 - Start a fresh call and ask about Friday. Expect a pottery class at 2 pm.
 - Ask for the platform of the second train in the text conversation. Expect Maple Bay and platform
   seven. The relay refuses a platform lookup made before it returns the two train codes.
-- Ask for a story, then interrupt with another question. Check that the old story stops.
+- Let the browser sample the room until it shows **Listening**. Ask for a story. Try a short
+  acknowledgement and then interrupt with a question. Check how smoothly the volume changes.
 - Mute, speak and unmute. Check that the microphone stops sending speech while muted.
 
 The relay simulates a calendar, recent text, platform lookup and starting a task. It keeps no

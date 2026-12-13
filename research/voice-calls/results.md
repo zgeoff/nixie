@@ -33,9 +33,20 @@ The interactive prototype refuses even a correct guess in the same round.
 
 In four trials a single loud frame triggered a local pause in 43 to 48 ms. The provider signalled
 speech in 907 to 933 ms. At the same threshold, the browser detected a copy of the reply even after
-we reduced its volume by 20 dB. The interactive prototype waits for three consecutive loud frames
-and resumes after 1.25 seconds if the provider never confirms speech. Measure that delay separately
-on a device.
+we reduced its volume by 20 dB.
+
+The interactive prototype samples 300 ms of room sound locally while connecting. It filters low
+rumble and asks the browser to suppress noise and echo without automatic gain. It sends silence
+between bursts of speech and holds 60 ms of input to preserve the first syllable.
+
+When the level rises and varies, the browser lowers the reply to 38% amplitude over 80 ms. Sustained
+speech fades to a pause. If the provider never confirms speech, the browser resumes the queued
+reply. A short acknowledgement can still interrupt if the provider detects it as speech.
+
+In two browser trials with synthetic fan noise, the gate sent silence for about six seconds each.
+The model responded to a quiet recording and used the calendar tool for speech mixed with fan noise.
+Two steady tones can still lower playback briefly before the detector recognizes the repetition.
+This detector measures sound levels. It cannot identify words.
 
 ## Untested
 

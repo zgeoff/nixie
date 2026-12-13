@@ -1,23 +1,77 @@
 import { expect, test } from 'bun:test';
 import { createInterruptDetector } from './interrupt.js';
-test('two loud frames and a pause leave speech playing', () => {
+
+function observe(levels, playing = true) {
   const detector = createInterruptDetector();
-  for (const rms of [800, 700, 0, 600, 800]) expect(detector.observe(rms, 1, true)).toBeFalse();
-  expect(detector.isPaused(1)).toBeFalse();
+  return levels.map((level) => detector.observe(level, playing));
+}
+const fan = Array.from({ length: 150 }, (_, i) => 720 + Math.sin(i / 3) * 65);
+test('calibration ignores an empty startup buffer and an isolated spike', () => {
+  const detector = createInterruptDetector([0, 0, 0, 800, 840, 750, 12000]);
+  for (const value of [680, 1100, 750, 900]) {
+    expect(detector.observe(value, true)).toEqual({ gain: 1, open: false });
+  }
 });
-test('a sustained interruption pauses playback until the provider confirms it or the pause expires', () => {
-  const detector = createInterruptDetector();
-  expect([0, 0.02, 0.04].map((time) => detector.observe(700, time, true))).toEqual([
-    false,
-    false,
-    true,
-  ]);
-  expect(detector.isPaused(0.9)).toBeTrue();
-  expect(detector.isPaused(1.3)).toBeFalse();
-  expect(detector.observe(700, 1.3, true)).toBeFalse();
+test('steady room noise above the old cutoff leaves playback alone and closes the microphone gate', () => {
+  const frames = observe([0, 0, 0, 0, 0, ...fan]);
+  expect(frames.every((f) => f.gain === 1)).toBeTrue();
+  expect(frames.slice(-80).every((f) => !f.open)).toBeTrue();
 });
-test('speech before the reply does not count as an interruption', () => {
+test('a loud click never ducks a reply', () => {
+  expect(observe([...fan, 5000, 3500, ...fan]).every((f) => f.gain === 1)).toBeTrue();
+});
+test('a brief interjection lowers playback, then recovers without a pause', () => {
+  const speech = [1800, 3500, 3600, 4100, 3500, 2000];
+  const frames = observe([...fan, ...speech, ...fan]);
+  expect(frames[152].gain).toBeLessThan(1);
+  expect(frames.every((f) => f.gain > 0)).toBeTrue();
+  expect(frames.at(-1).gain).toBe(1);
+});
+test('sustained speech fades to a pause, then releases an unconfirmed cut', () => {
+  const frames = observe([...fan, ...Array(6).fill([1900, 3400, 3800, 2700]).flat(), ...fan]);
+  expect(frames[152].gain).toBeGreaterThan(0);
+  expect(frames[165].gain).toBe(0);
+  expect(frames.at(-1).gain).toBe(1);
+});
+test('muting clears the hold and keeps the learned room level', () => {
   const detector = createInterruptDetector();
-  for (const time of [0, 0.02, 0.04]) expect(detector.observe(900, time, false)).toBeFalse();
-  expect(detector.observe(900, 0.06, true)).toBeFalse();
+  for (const level of [...fan, 1850, 3500, 2400]) detector.observe(level, true);
+  for (let i = 0; i < 100; i++)
+    expect(detector.observe(null, true)).toEqual({ gain: 1, open: false });
+  expect(detector.observe(800, true)).toEqual({ gain: 1, open: false });
+});
+test('quiet speech opens the microphone after a quiet room', () => {
+  const frames = observe([...Array(60).fill(12), 230, 360, 310, 370], false);
+  expect(frames.at(-1).open).toBeTrue();
+  expect(frames.at(-1).gain).toBe(1);
+});
+test('speaking immediately does not set the room level to the first syllable', () => {
+  expect(observe([2000, 4300, 3000], false).at(-1).open).toBeTrue();
+});
+test('a fan beating after connection does not repeatedly pause the reply', () => {
+  const frames = observe(Array(75).fill([730, 1540]).flat());
+  expect(frames.every((frame) => frame.gain > 0)).toBeTrue();
+  expect(frames.slice(-100).some((frame) => frame.open)).toBeFalse();
+});
+test('a voice just above the fan and words with separated peaks get through', () => {
+  const detector = createInterruptDetector([800, 800, 800]);
+  expect(
+    [900, 1150, 1300, 1150, 1400, 950].some((level) => detector.observe(level, false).open),
+  ).toBeTrue();
+  expect(observe([180, 90, 380, 95, 320, 75, 220], false).at(-1).open).toBeTrue();
+  expect(observe([650, 1100, ...Array(40).fill(900)], false).at(-1).open).toBeTrue();
+});
+test('a long vowel stays audible and a slow fan beat settles', () => {
+  const vowel = observe([650, 1100, ...Array(68).fill(900)], false);
+  expect(vowel.at(-1).open).toBeTrue();
+  const tones = Array.from({ length: 150 }, (_, frame) => {
+    let power = 0;
+    for (let sample = 0; sample < 480; sample++) {
+      const phase = (2 * Math.PI * (480 * frame + sample)) / 24000;
+      power += (1800 * (Math.sin(150 * phase) + Math.sin(154 * phase))) ** 2;
+    }
+    return Math.sqrt(power / 480);
+  });
+  const tail = observe(tones).slice(-75);
+  expect(tail.every((f) => !f.open && f.gain === 1)).toBeTrue();
 });

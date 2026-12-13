@@ -1,30 +1,99 @@
 import { createInterruptDetector } from './interrupt.js';
+
 class CallAudio extends AudioWorkletProcessor {
   constructor() {
     super();
+    this.room = [];
+    this.detector = null;
+    this.connected = false;
     this.buffer = new Int16Array(480);
     this.index = 0;
     this.muted = false;
+    this.recent = [];
     this.queue = [];
     this.offset = 0;
-    this.detector = createInterruptDetector();
-    this.drop = false;
+    this.gain = 1;
+    this.target = 1;
+    this.step = 0;
     this.playing = false;
+    this.drop = false;
+    this.replacement = null;
+    this.tail = 0;
+    this.last = 0;
     this.port.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) {
-        if (!this.drop) this.queue.push(new Int16Array(data));
+        if (this.replacement) this.replacement.push(new Int16Array(data));
+        else if (!this.drop) this.queue.push(new Int16Array(data));
+      } else if (data === 'ready') {
+        this.connected = true;
+        this.index = 0;
       } else if (data === 'heard') {
-        this.queue = [];
-        this.offset = 0;
-        this.detector = createInterruptDetector();
+        this.replacement = null;
         this.drop = true;
+        this.fade(0);
       } else if (data === 'response') {
-        this.drop = false;
+        if (this.drop) {
+          this.replacement ??= [];
+          if (this.gain === 0 || (!this.queue.length && this.last === 0)) this.clearReply();
+        }
       } else {
         this.muted = data === 'mute';
-        if (this.muted) this.buffer.fill(0);
+        if (this.muted) {
+          this.buffer.fill(0);
+          this.recent = [];
+        }
       }
     };
+  }
+  clearReply() {
+    this.queue = this.replacement ?? [];
+    this.drop = this.replacement === null;
+    this.replacement = null;
+    this.tail = 0;
+    this.last = 0;
+    this.offset = 0;
+    this.gain = 1;
+    this.target = 1;
+    this.step = 0;
+  }
+  fade(target) {
+    if (this.target === target) return;
+    this.target = target;
+    const seconds = target === 0 ? 0.1 : target < 1 ? 0.08 : 0.18;
+    this.step = (target - this.gain) / Math.round(seconds * sampleRate);
+  }
+  capture() {
+    let sum = 0;
+    for (const sample of this.buffer) sum += sample * sample;
+    const level = Math.sqrt(sum / 480);
+    if (!this.detector) {
+      this.room.push(level);
+      if (this.room.length === 15) {
+        this.detector = createInterruptDetector(this.room);
+        this.port.postMessage('calibrated');
+      }
+    }
+    if (!this.connected || !this.detector) {
+      this.index = 0;
+      return;
+    }
+    // A brief gap between network packets is part of the same reply.
+    this.tail = this.queue.length ? 4 : Math.max(0, this.tail - 1);
+    const { gain, open } = this.detector.observe(
+      this.muted ? null : level,
+      this.tail > 0 && !this.drop,
+    );
+    if (!this.drop) {
+      if (gain === 0 && this.target !== 0 && this.queue.length) this.port.postMessage('paused');
+      this.fade(gain);
+    }
+    // Keep the first consonant while the detector waits for the second strong frame.
+    this.recent.push(this.buffer);
+    const frame = this.recent.length > 3 ? this.recent.shift() : new Int16Array(480);
+    if (!open || this.muted) frame.fill(0);
+    this.port.postMessage(frame.buffer, [frame.buffer]);
+    this.buffer = new Int16Array(480);
+    this.index = 0;
   }
   process(inputs, outputs) {
     const out = outputs[0][0],
@@ -32,26 +101,34 @@ class CallAudio extends AudioWorkletProcessor {
     for (let i = 0; i < out.length; i++) {
       const value = this.muted ? 0 : (input?.[i] ?? 0);
       this.buffer[this.index++] = Math.min(32767, Math.max(-32768, value * 32768));
-      if (this.index === 480) {
-        let sum = 0;
-        for (const sample of this.buffer) sum += sample * sample;
-        const level = Math.sqrt(sum / 480);
-        if (this.detector.observe(level, currentTime, this.queue.length > 0)) {
-          this.port.postMessage('paused');
+      if (this.index === 480) this.capture();
+      if (this.step !== 0) {
+        this.gain += this.step;
+        if ((this.target - this.gain) * this.step <= 0) {
+          this.gain = this.target;
+          this.step = 0;
         }
-        this.port.postMessage(this.buffer.buffer, [this.buffer.buffer]);
-        this.buffer = new Int16Array(480);
-        this.index = 0;
       }
-      if (this.detector.isPaused(currentTime) || !this.queue.length) continue;
+      if (this.gain === 0) {
+        if (this.drop && (this.queue.length || this.replacement)) this.clearReply();
+        continue;
+      }
+      if (!this.queue.length) {
+        // Ease the last sample to silence if the packet ends mid-fade.
+        this.last *= 0.98;
+        if (Math.abs(this.last) < 0.00001) this.last = 0;
+        out[i] = this.gain * this.last;
+        continue;
+      }
       const samples = this.queue[0];
-      out[i] = samples[this.offset++] / 32768;
+      this.last = samples[this.offset++] / 32768;
+      out[i] = this.gain * this.last;
       if (this.offset === samples.length) {
         this.queue.shift();
         this.offset = 0;
       }
     }
-    const playing = this.queue.length > 0 && !this.detector.isPaused(currentTime);
+    const playing = this.queue.length > 0 && this.gain > 0;
     if (playing !== this.playing) {
       this.playing = playing;
       this.port.postMessage(playing ? 'playing' : 'listening');
