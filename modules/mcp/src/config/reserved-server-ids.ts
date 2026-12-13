@@ -18,6 +18,7 @@ export const reservedServerIDs: readonly string[] = [
   'mandate',
   'mcp',
   'memory',
+  'model',
   'moment',
   'notebook',
   'notes',

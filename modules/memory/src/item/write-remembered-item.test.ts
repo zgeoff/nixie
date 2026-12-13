@@ -208,7 +208,14 @@ test('it applies an edit of a pinned item whose kept citations fit the pinned co
 
   invariant(pin !== undefined);
 
-  const edited = { ...pin, text: 'Packs light, in one bag.', version: 2, revision: 2 };
+  const edited = {
+    ...pin,
+    text: 'Packs light, in one bag.',
+    version: 2,
+    revision: 2,
+    change: 'edited' as const,
+  };
+
   const readable = ctx.countPinnedCore([edited]);
 
   const sources = (edited.sources ?? []).map((source) => ({
@@ -260,7 +267,14 @@ test('it rejects an edit of a pinned item whose kept citations, once forgotten, 
 
   invariant(pin !== undefined);
 
-  const edited = { ...pin, text: 'Packs light, in one bag.', version: 2, revision: 2 };
+  const edited = {
+    ...pin,
+    text: 'Packs light, in one bag.',
+    version: 2,
+    revision: 2,
+    change: 'edited' as const,
+  };
+
   const readable = ctx.countPinnedCore([edited]);
 
   const sources = (edited.sources ?? []).map((source) => ({

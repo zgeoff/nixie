@@ -80,8 +80,8 @@ const placed: readonly ToolGroup[] = [
   },
   {
     id: 'skills',
-    names: ['skill.write', 'skill.reload', 'skill.reload_all', 'skill.vendor'],
-    buildText: () => 'write a procedure into a skill for a job.',
+    names: ['skill.write', 'skill.edit', 'skill.retire', 'skill.vendor'],
+    buildText: () => 'write, edit and retire skills.',
   },
   {
     id: 'moments',
@@ -93,6 +93,11 @@ const placed: readonly ToolGroup[] = [
     id: 'notebook',
     names: ['notebook.'],
     buildText: () => 'write notes for research, a long thought, or a page you work from.',
+  },
+  {
+    id: 'models',
+    names: ['model.list'],
+    buildText: () => 'choose a task model or an image profile.',
   },
   {
     id: 'tasks',

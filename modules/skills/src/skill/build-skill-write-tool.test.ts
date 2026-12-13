@@ -8,7 +8,7 @@ import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
-import { testToolTextValues } from '@heynixie/tools/test-utils';
+import { buildMockToolContext, testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSkillWriteTool } from './build-skill-write-tool';
@@ -62,7 +62,6 @@ test("it writes no skill when the calling step's own check refuses", async () =>
         clock: createFakeClock({ startMs: 0 }),
         readInForce: () => seeded.inForce,
         runInForceSeed: () => Promise.resolve(),
-        refreshDefinitions: () => Promise.resolve(seeded.inForce),
         readSkillList: () => [],
       }),
     ],
@@ -131,7 +130,6 @@ test('it applies a new skill with no check of a number the owner never typed, an
         clock: createFakeClock({ startMs: 0 }),
         readInForce: () => seeded.inForce,
         runInForceSeed: () => Promise.resolve(),
-        refreshDefinitions: () => Promise.resolve(seeded.inForce),
         readSkillList: () => [],
       }),
     ],
@@ -177,9 +175,7 @@ test('it applies a new skill with no check of a number the owner never typed, an
 
   expect(outcome.result).toStrictEqual({
     status: 'applied',
-    message:
-      'applied tide-tables; it is in force for new tasks. Call skill.reload with tide-tables to ' +
-      'use it in this conversation.',
+    message: 'Applied tide-tables.',
   });
 
   expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
@@ -223,7 +219,6 @@ test('it adds the matching memory to the result of an applied write as related, 
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => [],
     relatedMemory: { read, timeoutMs: 1000, log: mock<RelatedMemoryLookup['log']>() },
   });
@@ -284,7 +279,6 @@ test('it records the version in force that a change to a skill would replace', a
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -342,7 +336,6 @@ test('it refuses 2 files at one path, and writes nothing', async () => {
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => [],
   });
 
@@ -390,6 +383,35 @@ test('it refuses 2 files at one path, and writes nothing', async () => {
   expect(proposals).toStrictEqual([]);
 });
 
+test('it refuses a file without its header before requesting approval', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+
+  const seeded = await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => ({ rules: [], tools: [] }),
+  });
+
+  const tool = buildSkillWriteTool({
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => seeded.inForce,
+    runInForceSeed: () => Promise.resolve(),
+    readSkillList: () => [],
+  });
+
+  const refusal = await tool.clear?.(
+    { name: 'train-guide', files: [{ path: 'SKILL.md', text: 'Read the timetable.' }] },
+    buildMockToolContext(),
+  );
+
+  expect(refusal).toInclude('frontmatter');
+});
+
 test('it refuses a skill that fails a seed check, and writes nothing', async () => {
   const ctx = await setupTest();
 
@@ -408,7 +430,6 @@ test('it refuses a skill that fails a seed check, and writes nothing', async () 
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => [],
   });
 
@@ -470,7 +491,6 @@ test('it refuses a skill with every problem the seed checks find, and writes not
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => [],
   });
 
@@ -539,7 +559,6 @@ test('it refuses files that match the version in force', async () => {
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -583,7 +602,6 @@ test('it refuses a write before the first seed', async () => {
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => null,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(null),
     readSkillList: () => [],
   });
 
@@ -642,7 +660,6 @@ test('it applies a skill at once, and records the rule that allowed it', async (
 
           return Promise.resolve();
         },
-        refreshDefinitions: () => Promise.resolve(seeded.inForce),
         readSkillList: () => [],
       }),
     ],
@@ -694,9 +711,7 @@ test('it applies a skill at once, and records the rule that allowed it', async (
 
   expect(outcome.result).toStrictEqual({
     status: 'applied',
-    message:
-      'applied kite-forecast; it is in force for new tasks. Call skill.reload with ' +
-      'kite-forecast to use it in this conversation.',
+    message: 'Applied kite-forecast.',
   });
 
   expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
@@ -752,7 +767,6 @@ test('it applies a skill that names a place the owner never typed', async () => 
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => [],
   });
 
@@ -809,7 +823,6 @@ test('it refuses a skill whose version in force moved since the call read it', a
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => [],
   });
 
@@ -867,7 +880,7 @@ test('it refuses a skill whose version in force moved since the call read it', a
   });
 });
 
-test('it describes a write as in force for new tasks once it returns, and no approval of each one', async () => {
+test('it distinguishes replacing the whole skill from editing a single file', async () => {
   const ctx = await setupTest();
 
   const tool = buildSkillWriteTool({
@@ -875,10 +888,9 @@ test('it describes a write as in force for new tasks once it returns, and no app
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => null,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(null),
     readSkillList: () => [],
   });
 
-  expect(tool.description).toInclude('It is in force for new tasks once it returns');
-  expect(tool.description).not.toInclude('approves each proposal');
+  expect(tool.description).toInclude('skill.edit');
+  expect(tool.description).not.toInclude('skill.reload');
 });

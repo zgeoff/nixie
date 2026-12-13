@@ -60,9 +60,8 @@ export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts)
     ...(skills === undefined || parts.run.skills.length === 0
       ? {}
       : {
-          loadOrPinSkillCatalog: (taskID: string) =>
+          readSkillCatalog: () =>
             skills.readCatalog({
-              thread: taskID,
               list: parts.run.skills,
               contextWindow: parts.run.harness.contextWindow,
             }),

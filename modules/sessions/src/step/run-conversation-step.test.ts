@@ -123,8 +123,7 @@ async function setupTest() {
     port,
     startRunner: (
       summaryTokens = 2000,
-      loadOrPinSkillCatalog: (taskID: string) => Promise<string | null> = () =>
-        Promise.resolve(null),
+      readSkillCatalog: () => Promise<string | null> = () => Promise.resolve(null),
       turnInputs?: StepCapturePort,
       overrides: Partial<ConversationRunnerOptions> = {},
     ) =>
@@ -160,7 +159,7 @@ async function setupTest() {
           ownerName: 'the owner',
           agentName: null,
         },
-        loadOrPinSkillCatalog,
+        readSkillCatalog,
         log: () => {},
         clearFetchPauses: () => {},
         ...(turnInputs === undefined ? {} : { turnInputs }),

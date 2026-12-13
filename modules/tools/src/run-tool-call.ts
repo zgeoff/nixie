@@ -116,11 +116,10 @@ export async function runToolCall(
   const seen = options.skillsSeen;
 
   if (isListed && seen !== undefined && options.readCoveringSkills !== undefined) {
-    const covering = await options.readCoveringSkills(run, requested.tool);
-
-    const unseen = covering.filter(
-      (skill) =>
-        !seen.some((item) => item.name === skill.name && item.skillHash === skill.skillHash),
+    const unseen = await options.readCoveringSkills(
+      run,
+      requested.tool,
+      new Set(seen.map((item) => item.name)),
     );
 
     if (unseen.length > 0) {

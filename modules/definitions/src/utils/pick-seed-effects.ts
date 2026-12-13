@@ -14,7 +14,9 @@ export type SeedEffects =
 export function pickSeedEffects(input: SeedEffectsInput): SeedEffects {
   const known = new Set(input.tools.map((tool) => tool.name));
 
-  const unknown = [...input.overrides.keys()].find((tool) => !known.has(tool));
+  const unknown = [...input.overrides.keys()].find(
+    (tool) => !known.has(tool) && tool !== 'skill.reload' && tool !== 'skill.reload_all',
+  );
 
   if (unknown !== undefined) {
     return { status: 'refused', reason: `an effects override names the unknown tool ${unknown}` };

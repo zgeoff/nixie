@@ -9,7 +9,6 @@ import type {
   LoopSettings,
   SessionDefinitions,
   SkillCatalogInput,
-  SkillJoinInput,
   TurnStop,
 } from '../types';
 import type { SystemTaskOptions } from './make-system-task-runner';
@@ -67,11 +66,6 @@ export interface SandboxRunnerOptions extends SystemTaskOptions {
 }
 
 export interface RunSkills {
-  // puts each listed skill on the pin of the run's task, so a task that outlives a change to its
-  // definition's list holds every skill the list names
-  readonly join: (input: SkillJoinInput) => Promise<void>;
-
-  // the catalog of the listed skills in the pin, or null when the list holds none
   readonly readCatalog: (input: SkillCatalogInput) => Promise<string | null>;
 }
 

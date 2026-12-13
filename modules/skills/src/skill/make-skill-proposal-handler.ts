@@ -112,7 +112,7 @@ async function writeAnswer(
       status: 'done',
       result: { proposalID: decided.proposalID, state: 'approved' },
       usedBy: decided.approvalID,
-      detail: `call skill.reload with ${state.proposal.name}`,
+      detail: null,
       otherStakes: [],
       afterCommit: () => context.runInForceSeed(),
     };

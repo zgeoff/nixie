@@ -24,16 +24,9 @@ import type { SessionMarks } from './utils/read-session-marks';
 
 // What a run reads to build the catalog of its own skill list.
 export interface SkillCatalogInput {
-  readonly thread: string;
   readonly list: readonly string[];
 
   readonly contextWindow: number;
-}
-
-// What a run's definition asks to put on the pin of its task.
-export interface SkillJoinInput {
-  readonly thread: string;
-  readonly list: readonly string[];
 }
 
 // What a step asks of the stop on model spending before it runs a turn. The server fills it when
@@ -83,6 +76,8 @@ export interface MemoryItem extends MemoryRef {
   readonly model: string | null;
 
   readonly recordedAt: number;
+
+  readonly firstRecordedAtMs?: number;
 
   readonly evidenceQuote: string | null;
 
@@ -336,7 +331,7 @@ export interface ConversationRun {
 
   readonly getDefinitions: () => SessionDefinitions;
 
-  readonly loadOrPinSkillCatalog?: (taskID: string) => Promise<string | null>;
+  readonly readSkillCatalog?: () => Promise<string | null>;
 
   readonly readTurnNote?: (request?: TurnNoteRequest) => Promise<TurnNote>;
 

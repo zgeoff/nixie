@@ -10,6 +10,11 @@ older release's compatibility with the database, configuration and shared format
 1. Read the release notes for the target release and any releases you skip. Check for required
    deployment changes and whether you can return to the release you run now.
 
+   If you use `model` as an MCP server ID, rename the server under `mcp.servers` before you upgrade.
+   Starting with the release that adds `model.list`, nixie reserves `model` and refuses to start
+   with that server ID. Use the new ID in tool names in your rules and tasks. After you deploy,
+   [sign in to the renamed server](../guides/mcp-servers.md#sign-in-to-the-mcp-server).
+
    If you copied the coding starter rules, check `ask-coding-sessions` and `allow-coding-spawns` in
    your deployment's rules. Change `task.start/atc` to `coding.start` in the ask rule and
    `coding.start` to `coding.spawn` in the allow rule. The old allow rule lets nixie join a coding

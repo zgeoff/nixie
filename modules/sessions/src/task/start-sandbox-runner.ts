@@ -253,10 +253,6 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
 
       runner.endpointHashes.set(taskID, run.definitionHash);
 
-      if (run.skills.length > 0) {
-        await options.skills?.join({ thread: taskID, list: run.skills });
-      }
-
       return options.tools.startRun({
         runID: taskID,
         thread: taskID,

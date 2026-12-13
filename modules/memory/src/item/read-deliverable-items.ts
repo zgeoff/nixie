@@ -100,6 +100,7 @@ async function readItem(
   db: Kysely<unknown>,
   item: ItemToRead,
 ): Promise<RecalledItem | null> {
+  // The first date belongs on an edit only if the original still opens under the delivery lock.
   const versions = await db
     .$extendTables<MemoryTables>()
     .selectFrom('memory_versions')
@@ -108,7 +109,7 @@ async function readItem(
     .select(['memory_proposals.operation as proposal_operation', 'memory_proposals.review_reason'])
     .where('memory_versions.item_id', '=', item.row.item_id)
     .$if(!item.includeHistory, (query) =>
-      query.where('memory_versions.version', '=', item.row.version),
+      query.where('memory_versions.version', 'in', [1, item.row.version]),
     )
     .orderBy('memory_versions.version')
     .execute();
@@ -116,24 +117,30 @@ async function readItem(
   const values = await readVersionValues(parts.context.log, db, versions);
   const marks = await readBridgeMarks(db, [item.row.item_id]);
 
+  const opened = versions.flatMap((version, index) => {
+    const value = values[index];
+
+    return value?.status === 'readable' ? [{ row: version, value }] : [];
+  });
+
+  const first = opened.at(0)?.row;
+
+  const selected = item.includeHistory
+    ? opened
+    : opened.filter((entry) => entry.row.version === item.row.version);
+
   const shown = await showSources(
     db,
-    versions.map((version) => version.sources),
+    selected.map((entry) => entry.row.sources),
   );
 
   try {
-    const readable = versions.flatMap((version, index) => {
-      const value = values[index];
-
-      return value?.status === 'readable'
-        ? [
-            readVersion(version, value, {
-              isBridge: isBridgeVersion(marks, version.item_id, version.version),
-              sources: shown[index] ?? [],
-            }),
-          ]
-        : [];
-    });
+    const readable = selected.map((entry, index) =>
+      readVersion(entry.row, entry.value, {
+        isBridge: isBridgeVersion(marks, entry.row.item_id, entry.row.version),
+        sources: shown[index] ?? [],
+      }),
+    );
 
     const current = readable.find((version) => version.version === item.row.version);
 
@@ -146,6 +153,9 @@ async function readItem(
 
     return {
       itemID: item.row.item_id,
+      ...(current.change === 'edited' && first?.version === 1
+        ? { firstRecordedAtMs: first.recorded_at }
+        : {}),
       shortID: getItemShortID(item.row),
       isPinned: item.row.is_pinned === 1,
       subject,

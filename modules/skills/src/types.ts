@@ -6,13 +6,16 @@ import type { ToolRun } from '@heynixie/tools/definition';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { skillsWriteProposedCodec } from './write/skills-write-proposed-codec';
 
+export interface TaskSkillsQuery {
+  readonly inForce: Pick<DefinitionsInForce, 'skills'> | null;
+  readonly list: readonly string[];
+}
+
 export interface SkillToolsContext {
   readonly log: Log;
   readonly clock: Pick<Clock, 'now'>;
 
   readonly readInForce: () => DefinitionsInForce | null;
-
-  readonly refreshDefinitions: () => Promise<DefinitionsInForce | null>;
 
   // seeds the definitions in force after a write applies, and wakes the export
   readonly runInForceSeed: () => Promise<void>;

@@ -130,6 +130,7 @@ test('it purges a version-keyed item that quotes the record: the older version r
   ]);
 
   expect(recalled.items.map((item) => item.gist)).toStrictEqual(['keeps bees']);
+  expect(recalled.items[0]).not.toHaveProperty('firstRecordedAtMs');
   expect(closed?.payload).toMatchObject({ bridgeVersion: null });
 });
 
