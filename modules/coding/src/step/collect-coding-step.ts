@@ -57,7 +57,7 @@ export type CodingStepEnd =
   | { readonly kind: 'report'; readonly summary: string }
 
   // the session ended: the report's summary is the session's last reply
-  | { readonly kind: 'session_ended' };
+  | { readonly kind: 'session_ended'; readonly wake: boolean };
 
 export interface CodingStepPlan {
   readonly records: readonly RecordInput[];
@@ -360,12 +360,8 @@ function collectInput(facts: CodingStepFacts, state: StepState, item: InboxItem)
     collectMessage(facts, state, item);
   }
 
-  if (item.kind === 'event' && item.event !== null) {
-    collectEvent(facts, state, item.sequence, item.event);
-  }
-
-  if (item.kind === 'event' && item.event === null && item.state === 'ended') {
-    state.end = { kind: 'session_ended' };
+  if (item.kind === 'event') {
+    collectEvent(facts, state, item);
   }
 }
 
@@ -403,11 +399,25 @@ function collectMessage(facts: CodingStepFacts, state: StepState, message: Messa
 function collectEvent(
   facts: CodingStepFacts,
   state: StepState,
-  sequence: number,
-  event: SessionEvent,
+  item: Extract<InboxItem, { readonly kind: 'event' }>,
 ): void {
+  const event = item.event;
+
+  if (item.state === 'ended' || (event?.kind === 'state' && event.state === 'ended')) {
+    // Older records only have the session state, so keep their previous behaviour.
+    const wake = item.wakeOnEnd ?? (state.binding?.wake ?? facts.wake).includes('ended');
+
+    state.end = { kind: 'session_ended', wake };
+
+    return;
+  }
+
+  if (event === null) {
+    return;
+  }
+
   if (event.kind === 'answered' || event.kind === 'unanswered') {
-    collectAnswer(facts, state, sequence, event);
+    collectAnswer(facts, state, item.sequence, event);
 
     return;
   }
@@ -418,12 +428,6 @@ function collectEvent(
       body: `The coding session sent a ${event.label} note: ${event.text}`,
       isOutside: true,
     });
-
-    return;
-  }
-
-  if (event.state === 'ended') {
-    state.end = { kind: 'session_ended' };
 
     return;
   }

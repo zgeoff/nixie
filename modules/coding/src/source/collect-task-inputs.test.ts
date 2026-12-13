@@ -15,7 +15,7 @@ test.each<[string, SessionEvent, WakeEvent[], Pick<TaskInputEvent, 'wake' | 'fac
       question: null,
     },
     [],
-    { wake: true, facts: { kind: 'state', state: 'ended' } },
+    { wake: true, facts: { kind: 'state', state: 'ended', wakeOnEnd: false } },
   ],
   [
     'answered',

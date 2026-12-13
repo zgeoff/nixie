@@ -70,13 +70,11 @@ export function makeCodingStep(context: CodingContext, adapter: CodingAdapter): 
 
     const report = await readReport(adapter, plan.end, sessionID);
 
-    const wakeOnEnd = (binding?.wake ?? task.options.wake).includes('ended');
-
     return {
       ...result,
       next: 'done',
       isFinal: true,
-      run: { activity: 'worked', report: wakeOnEnd ? { ...report, wake: true } : report },
+      run: { activity: 'worked', report },
     };
   };
 }
@@ -163,7 +161,12 @@ async function readReport(
     return { summary: end.summary, wake: true };
   }
 
-  const fallback = { summary: 'The session ended, and nixie could not read its final reply.' };
+  const wake = end.wake ? { wake: true as const } : {};
+
+  const fallback = {
+    summary: 'The session ended, and nixie could not read its final reply.',
+    ...wake,
+  };
 
   if (sessionID === null) {
     return fallback;
@@ -177,5 +180,5 @@ async function readReport(
     return fallback;
   }
 
-  return { summary: renderCutText(reply.value.lastReply, reportLimit), outside: true };
+  return { summary: renderCutText(reply.value.lastReply, reportLimit), outside: true, ...wake };
 }
