@@ -23,6 +23,7 @@ const conditionsSchema = z.array(z.strictObject({ rule: wholeNumber(), ...condit
 
 const nestedItemSchema = z.strictObject({
   mandate: z.string(),
+  proposalID: z.string(),
   title: z.string().nullable().describe('null once forgotten'),
   state: z.enum(['pending', 'active', 'rejected', 'lapsed', 'ended', 'expired']),
   expires: z.string().describe('ISO in UTC'),
@@ -61,7 +62,7 @@ export function buildRulesListTool(
     description:
       'Lists your 50 newest mandates and the standing allow and ask rules of this ' +
       'conversation, each with its ID and its rules in words. A mandate also shows its ' +
-      'title, expiry and state, which is pending while it waits for {{ owner.name }} on a ' +
+      'proposal ID, title, expiry and state, which is pending while it waits for {{ owner.name }} on a ' +
       'card, then active, rejected, lapsed, ended or expired. Use it before ' +
       'rule.propose_mandate, to see what you may already do without asking. A rule with a ' +
       'condition also shows its note, the condition in words and the raw CEL. Deny rules ' +
@@ -107,7 +108,8 @@ function toMandateJSON(
   const seenAt = firstSeen.get(mandate.shortID) ?? null;
 
   return {
-    mandate: mandate.shortID,
+    mandate: mandate.mandateID,
+    proposalID: mandate.shortID,
     title: mandate.title,
     state: mandate.state,
     expires: new Date(mandate.expires).toISOString(),

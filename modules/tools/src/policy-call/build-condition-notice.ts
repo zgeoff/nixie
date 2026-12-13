@@ -1,9 +1,12 @@
 import type { ConditionError } from '@heynixie/policy/rules';
 
+// On recovery the stored decision gives only the rule, its revision and the error code.
+type NoticeError = Omit<ConditionError, 'outcome'> & Partial<Pick<ConditionError, 'outcome'>>;
+
 // It never holds the library's message, which can quote argument text. An allow rule that a
 // missing argument stopped names the argument, so the model can call again with it. A content
 // argument is never named, because the condition can't read it.
-export function buildConditionNotice(errors: readonly ConditionError[]): string | null {
+export function buildConditionNotice(errors: readonly NoticeError[]): string | null {
   if (errors.length === 0) {
     return null;
   }

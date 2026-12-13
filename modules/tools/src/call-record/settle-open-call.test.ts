@@ -2,12 +2,14 @@ import { expect, test } from 'bun:test';
 import type { LogRecord } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { mapActionProposalRecord } from '@heynixie/policy/action';
+import type { RuleEntry } from '@heynixie/policy/rules';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import invariant from 'tiny-invariant';
 import { buildToolRegistry } from '../build-tool-registry';
 import { findToolDeclaration } from '../policy-call/find-tool-declaration';
 import { runToolCall } from '../run-tool-call';
+import { toResultMessage } from '../settle/to-result-message';
 import { buildMockJsonToolDefinition } from '../test-utils/build-mock-json-tool-definition';
 import { buildStubActionQueue } from '../test-utils/build-stub-action-queue';
 import { setupTestLog } from '../test-utils/setup-test-log';
@@ -17,7 +19,10 @@ import { settleOpenCall } from './settle-open-call';
 import type { ToolCallOptions } from './tool-call-options';
 import type { WrittenResult } from './types';
 
-async function setupTest(tools: readonly ReturnType<typeof buildMockJsonToolDefinition>[]) {
+async function setupTest(
+  tools: readonly ReturnType<typeof buildMockJsonToolDefinition>[],
+  extraRules: readonly RuleEntry[] = [],
+) {
   const testLog = await setupTestLog();
 
   const log = {
@@ -31,7 +36,7 @@ async function setupTest(tools: readonly ReturnType<typeof buildMockJsonToolDefi
 
   const options: ToolCallOptions = {
     registry,
-    decide: readStarterDecisionPoint((tool) => findToolDeclaration(registry, tool)),
+    decide: readStarterDecisionPoint((tool) => findToolDeclaration(registry, tool), { extraRules }),
     log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
     queue: queue.queue,
@@ -132,6 +137,49 @@ test('it stores the ask that names the open proposal of the call', async () => {
         message: expect.stringMatching(/^Waiting for approval as `[^`]+`\./u),
       },
     },
+  ]);
+});
+
+test('it restores the condition notice from the decision when recovering a pending proposal', async () => {
+  const ctx = await setupTest(
+    [
+      buildMockJsonToolDefinition({
+        name: 'test.send',
+        execution: 'queued',
+        declaration: { effects: ['send'] },
+      }),
+    ],
+    [
+      {
+        id: 'check-batch',
+        revision: 1,
+        rule: {
+          id: 'check-batch',
+          outcome: 'ask',
+          effects: ['send'],
+          cel: 'args.count > 5',
+          note: 'Ask about large batches.',
+        },
+      },
+    ],
+  );
+
+  const called = await ctx.callUntilResult('test.send');
+
+  await ctx.settle(called);
+
+  const inputs = ctx.written.map(
+    (result) => toResultMessage(result.settled, 0, () => 'abcd').message.content,
+  );
+
+  expect(inputs).toStrictEqual([
+    [
+      { type: 'text', text: expect.stringMatching(/^Waiting for approval as /u) },
+      {
+        type: 'text',
+        text: 'The condition of the rule `check-batch` failed with the error no_such_key.',
+      },
+    ],
   ]);
 });
 

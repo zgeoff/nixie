@@ -47,6 +47,10 @@ export function toResultMessage(
     ...images.map((image) => toImageBlock(image)),
   ];
 
+  if (settled.conditionNotice !== undefined) {
+    content.push({ type: 'text', text: settled.conditionNotice });
+  }
+
   return {
     message: {
       role: 'result',
