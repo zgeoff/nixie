@@ -18,29 +18,6 @@ function repeatingPeak(levels) {
   return 0;
 }
 
-// A short vowel can finish before the grace period. Look for repeating cycles in
-// the loud frames only. Equal levels alone cannot distinguish it from a bump.
-function hasPitch(samples) {
-  if (!samples) return false;
-  let crossings = 0;
-  for (let i = 1; i < samples.length; i++) if (samples[i - 1] <= 0 && samples[i] > 0) crossings++;
-  if (crossings < 2) return false;
-  for (let lag = 60; lag <= 360; lag += 3) {
-    let left = 0,
-      right = 0,
-      product = 0;
-    for (let i = lag; i < samples.length; i += 3) {
-      const a = samples[i],
-        b = samples[i - lag];
-      left += a * a;
-      right += b * b;
-      product += a * b;
-    }
-    if (product > 0 && product * product > 0.64 * left * right) return true;
-  }
-  return false;
-}
-
 export function createInterruptDetector(room = []) {
   const sorted = room.filter((level) => level > 0).sort((a, b) => a - b);
   let floor = Math.max(35, sorted[Math.floor(sorted.length / 2)] ?? 0);
@@ -53,8 +30,6 @@ export function createInterruptDetector(room = []) {
   let pause = 0;
   let cooldown = 0;
   let overlap = 0;
-  let voiced = 0;
-  let speechFrames = 0;
   let lastPeak = 0;
   let lastQuiet = 0;
   const levels = [];
@@ -67,19 +42,19 @@ export function createInterruptDetector(room = []) {
   }
 
   return {
-    observe(level, playing, samples) {
+    observe(level, playing) {
       if (level === null) {
         resetBurst();
-        gaps = hold = pause = cooldown = overlap = voiced = 0;
+        gaps = hold = pause = cooldown = overlap = 0;
         lastPeak = lastQuiet = levels.length = 0;
-        return { detected: false, gain: 1, pending: false, claim: false };
+        return { detected: false, gain: 1 };
       }
       levels.push(level);
-      if (levels.length > 120) levels.shift();
+      if (levels.length > 60) levels.shift();
       if (repeatingPeak(levels)) {
-        hold = pause = overlap = voiced = lastPeak = 0;
+        hold = pause = overlap = lastPeak = 0;
         resetBurst();
-        return { detected: false, gain: 1, pending: false, claim: false };
+        return { detected: false, gain: 1 };
       }
       const loud = level > Math.max(105, floor * 1.35);
       if (loud) {
@@ -107,36 +82,21 @@ export function createInterruptDetector(room = []) {
         strong >= 2 && (changing || hold > 0 || (high >= floor * 1.55 && low < floor * 1.5));
       if (speech) hold = 13;
       else if (hold > 0) hold--;
-      if (!playing) pause = cooldown = 0;
+      if (playing && speech) {
+        overlap++;
+        gaps = 0;
+      } else if (!playing || ++gaps >= 4) {
+        overlap = 0;
+      }
+      if (!playing) pause = 0;
       if (cooldown > 0) cooldown--;
       if (pause > 0) pause--;
-      // Count 20 ms frames separately from the hold that bridges syllables.
-      if (!playing || cooldown > 0) {
-        overlap = voiced = gaps = 0;
-      } else if (speech || overlap) {
-        if (!overlap) speechFrames = 0;
-        overlap++;
-        if (speech) speechFrames++;
-        if (voiced < 4 && loud && hasPitch(samples)) voiced++;
-        gaps = speech ? 0 : gaps + 1;
-        // A brief swell in a continuous tone can match pitch but only trip the level check once.
-        if (gaps >= 4 && (voiced < 4 || speechFrames < 2)) overlap = voiced = gaps = 0;
-      } else {
-        // Level changes can lag the start of a vowel. Keep consecutive pitched frames.
-        voiced = loud && hasPitch(samples) ? Math.min(4, voiced + 1) : 0;
-      }
-      if (overlap >= 23 && !loud && voiced < 4) overlap = voiced = gaps = 0;
-      if (overlap >= 23) {
+      if (overlap >= 10 && cooldown === 0) {
         pause = 50;
         cooldown = 90;
       }
-      const gain = pause > 0 || overlap >= 15 ? 0 : overlap >= 5 ? 0.55 : 1;
-      return {
-        detected: hold > 0,
-        gain,
-        pending: overlap > 0 && pause === 0,
-        claim: overlap === 23,
-      };
+      const gain = pause > 0 ? 0 : overlap >= 2 && cooldown === 0 ? 0.38 : 1;
+      return { detected: hold > 0, gain };
     },
   };
 }

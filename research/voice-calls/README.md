@@ -14,7 +14,7 @@ provider to detect speech?
 
 - In the first trial the browser paused in 43 to 48 ms. The provider took 907 to 933 ms.
 - Steady noise could interrupt the first trial. The browser now measures the room during connection,
-  lowers playback briefly and waits about 450 ms before giving the caller the turn.
+  lowers playback when it detects changing speech levels and pauses for sustained speech.
 - During playback, the browser signals when speech overlaps a reply and when the caller falls quiet.
   The relay submits the interruption once. Between replies Grok detects turns automatically.
 

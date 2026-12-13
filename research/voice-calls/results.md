@@ -36,22 +36,13 @@ speech in 907 to 933 ms. At the same threshold, the browser detected a copy of t
 we reduced its volume by 20 dB.
 
 The interactive prototype samples 300 ms of room sound locally while connecting. It filters low
-rumble and asks the browser to suppress noise and echo without automatic gain. During a call the
-browser forwards every processed microphone frame with the same 60 ms delay unless the caller mutes.
+rumble and asks the browser to suppress noise and echo without automatic gain. The interruption
+detector controls playback only. During a call the browser forwards every processed microphone frame
+with the same 60 ms delay unless the caller mutes.
 
-After about 100 ms of overlap the browser starts lowering playback to 55% amplitude. At 300 ms it
-begins a 150 ms fade to silence. It signals an interruption at 460 ms. Short noises can dip the
-volume without ending a reply. Four frames with a repeating pitch can keep a short word eligible
-through the delay. The relay then submits the buffered speech after the caller falls quiet.
-
-In a browser replay with a simulated relay, all five short speech clips triggered an interruption. A
-190 ms burst of filtered noise and a steady fan did not. We did not test a real throat clear. The
-detector can mistake a pitched sound for a word or miss an unvoiced command.
-
-We also tried two synthetic fan sounds that repeatedly interrupted playback. We now require two
-frames that sound like speech before treating a brief pitch as a word. A continuous tone with short
-swells no longer interrupted. With a 1 Hz beat we counted one interruption in ten seconds instead of
-four. The detector now remembers enough levels to recognize two cycles of that beat.
+When the level rises and varies, the browser lowers the reply to 38% amplitude over 80 ms. Sustained
+speech fades to a pause. The browser can resume after a brief dip. When it signals an interruption,
+the relay stops the old reply and submits the buffered speech after the caller falls quiet.
 
 We mixed a quiet recording with synthetic fan noise. At half volume, the earlier microphone gate
 discarded 25 of 87 frames containing speech. At quarter volume, it discarded 76. With the gate
@@ -70,12 +61,21 @@ commit the interruption before asking for one response. All five clips prompted 
 also tested two quieter interruptions, a request over fan noise and a follow-up after playback.
 These were individual trials. A new response can continue the story if the caller simply agrees.
 
+## Delaying interruptions
+
+We tried fading to silence over about 450 ms and listening for pitch to catch short words. Five
+short phrases still interrupted playback in a browser replay. A steady fan and a short noise burst
+did not. After we adjusted the detector, a synthetic 1 Hz beat interrupted once in ten seconds.
+
+In a desktop call the caller still heard repeated interruptions. We restored the earlier fade. We
+could not tell whether room noise or speaker echo caused the interruptions.
+
 ## Untested
 
-We can't tell how much delay a relay adds in general. We muted the browser and used no physical
-microphone, phone speaker, WebRTC connection or live task runner. Before choosing when to pause
-playback, [try the prototype](README.md) and check whether the browser misses quiet speech or pauses
-because of room noise or echo.
+We can't tell how much delay a relay adds in general. In automated trials we muted the browser and
+used no physical microphone, phone speaker, WebRTC connection or live task runner. Before choosing
+when to pause playback, [try the prototype](README.md) and check whether the browser misses quiet
+speech or pauses because of room noise or echo.
 
 The prototype stops playback locally when interrupted. The provider may still refer to words the
 caller never heard. Ask it to repeat the answer if this happens.
