@@ -68,7 +68,7 @@ test('it allows the companion to forget a drawing and confirms the same result a
   expect(erased.kind).toBe('forgotten');
 });
 
-test('it refuses both a supplied photo and an imported file at execution', async () => {
+test.each(['photo', 'file'])('it refuses an imported %s at execution', async (source) => {
   const ctx = await setupTest();
   const photo = await seedOwnerPhoto(ctx.log, { thread: 'conversation', width: 64, height: 48 });
 
@@ -79,15 +79,16 @@ test('it refuses both a supplied photo and an imported file at execution', async
     format: 'png',
   });
 
-  for (const input of [{ photo: { eventID: String(photo), number: 1 } }, { file: file.file }]) {
-    const imported = await ctx.images.read('image.import', input);
+  const input =
+    source === 'photo' ? { photo: { eventID: String(photo), number: 1 } } : { file: file.file };
 
-    const image = readImageID(imported);
+  const imported = await ctx.images.read('image.import', input);
 
-    const result = await ctx.forget.connector.run(ctx.attempt(image));
-    const kept = await readImageEntry(ctx.log, image);
+  const image = readImageID(imported);
 
-    expect(result.kind).toBe('refused');
-    expect(kept.kind).toBe('ok');
-  }
+  const result = await ctx.forget.connector.run(ctx.attempt(image));
+  const kept = await readImageEntry(ctx.log, image);
+
+  expect(result.kind).toBe('refused');
+  expect(kept.kind).toBe('ok');
 });

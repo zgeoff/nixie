@@ -8,6 +8,16 @@ import { writeReceivedText } from '../store/write-received-text';
 import { startTestPhone } from '../test-utils';
 import { buildPhoneTools } from './build-phone-tools';
 
+test('it treats a permanent text forget as a delete in the calling step', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildPhoneTools(ctx.context, ctx.forgetter).find(
+    (entry) => entry.name === 'phone.forget',
+  );
+
+  expect([tool?.declaration.effects, tool?.execution]).toStrictEqual([['delete'], 'direct']);
+});
+
 async function setupTest() {
   const phone = await startTestPhone();
 

@@ -1,12 +1,12 @@
 import type { APIContext } from '@heynixie/api';
-import { readImageRow } from '@heynixie/connectors/image';
+import { imageIDInput, readImageRow } from '@heynixie/connectors/image';
 import { readErasureFinishedSequence } from '@heynixie/log/erasure';
 import { defineTool } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { LogForget } from './build-log-forget-tool';
 
 const input = z.strictObject({
-  image: z.string().min(1).describe('The ID from image.draw or image.list.'),
+  image: imageIDInput,
 });
 
 const unknownDrawing =
@@ -18,7 +18,7 @@ export function buildImageForgetTool(context: APIContext): LogForget {
       name: 'image.forget',
       description:
         'Permanently erases a picture you drew, including its drawing request, result and records ' +
-        'that quote its name or prompt. Use it to remove a drawing you no longer want. ' +
+        'that quote its name or prompt, and returns its ID. Use it to remove a drawing you no longer want. ' +
         'It cannot erase imported files or photos. You cannot undo it.',
       input,
       output: z.strictObject({ forgotten: z.string() }),

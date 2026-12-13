@@ -136,19 +136,25 @@ async function setupTest() {
 
       return { outcome, input, tool, actionHash };
     },
-    approveVariantCall: async () => {
-      const input = { name: 'Login fix', brief: 'Fix it.', runner: 'atc' };
-
+    approveCall: async (
+      tool: string,
+      input: Record<string, string>,
+      effect: 'coding_start' | 'delete',
+    ) => {
       // the call hashes by the tool's own name, and the proposal names the variant it picked
-      const actionHash = buildActionHash({ tool: 'task.start', input, destinations: [] });
+      const actionHash = buildActionHash({
+        tool: tool.split('/')[0] ?? tool,
+        input,
+        destinations: [],
+      });
 
       const proposed = buildActionProposalInput({
         definitions: { snapshotHash: 'snapshot-1' },
         thread: 'conversation',
         callSequence: 1,
-        tool: 'task.start/atc',
+        tool,
         actionHash,
-        effects: ['coding_start'],
+        effects: [effect],
         cause: 'ask_rule',
         input,
         destinations: [],
@@ -400,9 +406,27 @@ test('it queues the approval of a click that its window and picture bind', async
   expect(outcome.status).toBe('done');
 });
 
+test.each([
+  { tool: 'notebook.forget', field: 'id', inStep: true },
+  { tool: 'phone.forget', field: 'text', inStep: true },
+  { tool: 'image.forget', field: 'image', inStep: false },
+  { tool: 'forget.message', field: 'record', inStep: false },
+])('it preserves the execution order for $tool after approval', async (row) => {
+  const ctx = await setupTest();
+  const outcome = await ctx.approveCall(row.tool, { [row.field]: '981' }, 'delete');
+
+  expect(outcome.status).toBe('done');
+  expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
+});
+
 test('it queues the approval of a variant call under the tool that the call named', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.approveVariantCall();
+
+  const outcome = await ctx.approveCall(
+    'task.start/atc',
+    { name: 'Login fix', brief: 'Fix it.', runner: 'atc' },
+    'coding_start',
+  );
 
   expect({ status: outcome.status, queued: ctx.queuedTools }).toStrictEqual({
     status: 'done',
