@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.168.0](https://github.com/zgeoff/nixie/compare/v0.167.0...v0.168.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **devices:** draw previews with the live screen components ([#2009](https://github.com/zgeoff/nixie/issues/2009))
+
+### Features
+
+* **research:** try voice calls with local interruption detection ([#1992](https://github.com/zgeoff/nixie/issues/1992)) ([6d2add2](https://github.com/zgeoff/nixie/commit/6d2add27d5286501e2d203464632e7834738fbcf))
+
+
+### Bug Fixes
+
+* **reminders:** explain when to set a reminder for yourself ([#2011](https://github.com/zgeoff/nixie/issues/2011)) ([d0465a8](https://github.com/zgeoff/nixie/commit/d0465a84b99d609b79cccef2d1f1958a1dde9031))
+* **skills:** explain covered tools when writing a skill ([#2010](https://github.com/zgeoff/nixie/issues/2010)) ([8b2bc8f](https://github.com/zgeoff/nixie/commit/8b2bc8f1771ee54450da8db82e2fb0414ca22546))
+
+
+### Code Refactoring
+
+* **devices:** draw previews with the live screen components ([#2009](https://github.com/zgeoff/nixie/issues/2009)) ([623a12b](https://github.com/zgeoff/nixie/commit/623a12be77db1a5b422e1b2e6f01faf250b02748))
+
 ## [0.167.0](https://github.com/zgeoff/nixie/compare/v0.166.0...v0.167.0) (2026-12-13)
 
 
