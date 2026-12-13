@@ -36,7 +36,7 @@ export async function startSandboxTaskRunner(
         (tool) =>
           tool.execution === 'direct' &&
           tool.name !== 'call.ring' &&
-          (tool.loaded ||
+          (tool.loaded === true ||
             tool.name === 'log.read' ||
             tool.name === 'task.start' ||
             tool.name.startsWith('calendar.') ||
