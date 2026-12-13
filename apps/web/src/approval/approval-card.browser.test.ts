@@ -130,12 +130,18 @@ async function setupTest() {
   const worldSchema = z.object({ executionContextId: z.number() });
 
   const readMailWorld = async (frame: 'card' | 'wrapper') => {
-    const treeRaw = await sendToCardFrame('Page.getFrameTree', {});
+    const frameID = await waitFor(async () => {
+      expect(frameSessions.size).toBeGreaterThan(0);
 
-    const tree = frameTreeSchema.parse(treeRaw);
+      const treeRaw = await sendToCardFrame('Page.getFrameTree', {});
 
-    const frameID =
-      frame === 'card' ? tree.frameTree.childFrames[0]?.frame.id : tree.frameTree.frame.id;
+      const tree = frameTreeSchema.parse(treeRaw);
+
+      const id =
+        frame === 'card' ? tree.frameTree.childFrames[0]?.frame.id : tree.frameTree.frame.id;
+
+      return z.string().parse(id);
+    });
 
     const worldRaw = await sendToCardFrame('Page.createIsolatedWorld', {
       frameId: frameID,
@@ -222,6 +228,15 @@ async function setupTest() {
         expect(reports).toContain(`frame-src ${origin}`);
       }),
     clickInFrame: async (frame: 'card' | 'plain', selector: string) => {
+      await waitFor(async () => {
+        const ready = await evaluateInFrame(
+          frame,
+          `document.querySelector(${JSON.stringify(selector)}) !== null`,
+        );
+
+        expect(ready).toBeTrue();
+      });
+
       const insideRaw = await evaluateInFrame(
         frame,
         `(() => { const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`,

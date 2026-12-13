@@ -95,16 +95,33 @@ test.each(['direct', 'menu'])(
 
     const open = {
       direct: () => ctx.view.navigate(`${ctx.proxy.url}/device-view`),
-      menu: () =>
-        ctx.view.evaluate(`document.querySelector('header > nav a[href="/device-view"]').click()`),
+      menu: async () => {
+        await ctx.view.click('button[aria-haspopup="dialog"]');
+
+        await waitForPage(
+          ctx.view,
+          `document.querySelector('dialog[open] nav a[href="/device-view"]') !== null`,
+        );
+
+        await ctx.view.evaluate(
+          `document.querySelector('dialog nav a[href="/device-view"]').scrollIntoView({block: "center"})`,
+        );
+
+        await ctx.view.click('dialog nav a[href="/device-view"]');
+      },
     };
 
+    await ctx.view.evaluate('window.startedInChat = true');
     await open[entry]();
 
     await waitForPage(
       ctx.view,
       `document.querySelector('[aria-label="Device view"] iframe[title="Page marsh"]') !== null`,
     );
+
+    const keptDocument = await ctx.view.evaluate('window.startedInChat === true');
+
+    expect(keptDocument).toBe(entry === 'menu');
 
     await waitFor(
       () => {
