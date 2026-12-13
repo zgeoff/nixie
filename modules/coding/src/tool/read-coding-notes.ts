@@ -67,7 +67,7 @@ export async function readCodingNotes(
       continue;
     }
 
-    const chars = [...event.data.text];
+    const chars = event.data.text.match(/./gsu) ?? [];
     const part = cursor?.[0] === record.sequence ? cursor[1] : 1;
     const start = (part - 1) * textLimit;
 

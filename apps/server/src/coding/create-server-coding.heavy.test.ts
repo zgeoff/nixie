@@ -97,7 +97,7 @@ function setupTest() {
 
         const [session] = gateway.sessions.keys();
 
-        invariant(session);
+        invariant(session !== undefined);
 
         gateway.emit(
           ...notes.map((note, index) => ({
@@ -121,7 +121,9 @@ function setupTest() {
           cursor: 'g0',
           signal: controller.signal,
           deliver: (batch) => deliverTriggerBatch(ctx.core, source.id, batch),
-          reportHealth: () => controller.abort(),
+          reportHealth: () => {
+            controller.abort();
+          },
         });
 
         await waitFor(() => {
