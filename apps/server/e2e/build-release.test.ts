@@ -8,21 +8,37 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  return { outdir: join(directory, 'out') };
+  // Each environment starts cold. A shared template would hide a development JSX transform
+  // selected by a test worker before the release build ran.
+  const writeBundle = (mode: string) => {
+    const outdir = join(directory, mode, 'out');
+
+    const build = Bun.spawnSync(
+      [process.execPath, join(import.meta.dir, '../src/run-release-build.ts'), outdir],
+      { env: { ...process.env, NODE_ENV: mode, XDG_CACHE_HOME: join(directory, mode, 'cache') } },
+    );
+
+    return { build, outdir };
+  };
+
+  return { writeBundle };
 }
 
-test('it exits 0 and writes the server, device preview and SQLite worker', async () => {
+test('it builds the same production preview when a test worker packages the server', async () => {
   const ctx = await setupTest();
 
-  const build = Bun.spawnSync([
-    process.execPath,
-    join(import.meta.dir, '../src/run-release-build.ts'),
-    ctx.outdir,
-  ]);
+  const release = ctx.writeBundle('production');
+  const worker = ctx.writeBundle('test');
 
-  expect(build.exitCode).toBe(0);
+  expect(release.build.exitCode).toBe(0);
+  expect(worker.build.exitCode).toBe(0);
 
-  expect(build.stdout.toString()).toBe(
+  expect(release.build.stdout.toString()).toBe(
     'the release bundle holds main.js, screen.css, screen.js, sqlite-worker.js, with no test-build ID\n',
   );
+
+  const production = await Bun.file(join(release.outdir, 'screen.js')).bytes();
+  const tested = await Bun.file(join(worker.outdir, 'screen.js')).bytes();
+
+  expect(Buffer.from(tested).equals(production)).toBeTrue();
 });

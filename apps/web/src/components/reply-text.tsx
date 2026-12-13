@@ -104,8 +104,7 @@ const storedImagePrefix = 'image:';
 // stored image, which the caller draws, is no link.
 
 function ReplyImage(props: ComponentProps<'img'>): ReactNode {
-  const alt = !use(ReplyLinksEnabled) && props.alt === '' ? undefined : props.alt;
-  const label = `image: ${alt ?? 'untitled'}`;
+  const label = `image: ${props.alt ?? 'untitled'}`;
   const renderStoredImage = use(StoredImageRenderer);
   const source = typeof props.src === 'string' ? props.src : '';
 

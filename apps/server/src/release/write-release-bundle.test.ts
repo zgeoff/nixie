@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { nixieSchema } from '@heynixie/db/migration';
 import { readTestBundle } from '../test-utils/read-test-bundle';
 import { testBuildIDs } from '../test-utils/test-build-ids';
+import { readDevicePreviewBuild } from './read-device-preview-build';
 
 test('it builds a release bundle with no fault point, no test rule and no test sandbox', async () => {
   const bundle = await readTestBundle(false);
@@ -24,14 +25,14 @@ test.each([
 
   const directory = dirname(bundle.entry);
 
-  const script = await Bun.file(join(directory, 'screen.js')).text();
-  const styles = await Bun.file(join(directory, 'screen.css')).text();
+  const preview = await readDevicePreviewBuild();
+  const script = await Bun.file(join(directory, 'screen.js')).bytes();
+  const styles = await Bun.file(join(directory, 'screen.css')).bytes();
+  const originalScript = await Bun.file(join(preview, 'screen.js')).bytes();
+  const originalStyles = await Bun.file(join(preview, 'screen.css')).bytes();
 
-  expect(script).toInclude('#preview-data');
-  expect(script).not.toInclude('import(');
-  expect(styles).toInclude('--colors-canvas');
-  expect(styles).toInclude('data-theme');
-  expect(bundle.mainText).not.toInclude('run-device-preview-build.ts');
+  expect(Buffer.from(script).equals(originalScript)).toBeTrue();
+  expect(Buffer.from(styles).equals(originalStyles)).toBeTrue();
 });
 
 test.each([

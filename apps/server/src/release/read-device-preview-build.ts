@@ -11,10 +11,12 @@ export function readDevicePreviewBuild(): Promise<string> {
     name: 'nixie-device-preview',
     root: repoRoot,
     inputs: [
+      'apps/server/src/release/read-device-preview-build.ts',
       'apps/web/src/**/*',
       'apps/web/*.{json,ts,js}',
       'libs/*/src/**/*',
       '*/*/package.json',
+      'tsconfig.base.json',
       'bun.lock',
     ],
     write: async (folder) => {

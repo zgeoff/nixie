@@ -68,6 +68,7 @@ function writeBundleTemplate(isTestBuild: boolean): Promise<string> {
       '{apps,modules,libs,adapters,guests}/*/src/**/*',
       'apps/web/*.{ts,js,json}',
       '*/*/package.json',
+      'tsconfig.base.json',
       'bun.lock',
     ],
     write: async (building) => {

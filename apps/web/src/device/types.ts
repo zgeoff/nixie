@@ -1,4 +1,5 @@
-import type { DeviceEvent } from '@heynixie/contract';
+import type { DeviceEvent, ScreenContent } from '@heynixie/contract';
+import type { DeviceSurface } from '@heynixie/wire/render';
 import type { z } from 'zod';
 import type { deviceLayoutSchema } from './device-layout-schema';
 
@@ -11,6 +12,8 @@ export type PageDelivery = Extract<DeviceEvent, { kind: 'message' }> & { readonl
 export type PageDataNotice = Extract<DeviceEvent, { kind: 'data' }> & { readonly id: number };
 
 export type DeviceLayout = z.output<typeof deviceLayoutSchema>;
+
+export type Surface = DeviceSurface<ScreenContent, NonNullable<DeviceLayout>>;
 
 export interface DeviceEvents {
   // what the screen shows now, or null before the stream's first event

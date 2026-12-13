@@ -4,9 +4,9 @@ import { ReplyLinksEnabled } from '../components/reply-text';
 import { DevicePicture } from './device-picture';
 import { LayoutGrid } from './layout-grid';
 import { PageFrame } from './page-frame';
-import type { Surface } from './pick-surface';
 import { ScreenBlocks } from './screen-blocks';
 import { TimeValue } from './time-value';
+import type { Surface } from './types';
 
 interface PreviewData {
   readonly surface: Surface;

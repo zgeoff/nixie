@@ -12,6 +12,10 @@ if (!(await Bun.file('src/styled-system/css/index.js').exists())) {
   await $`bun run codegen`;
 }
 
+// Vite chooses the JSX transform from the build process, while React reads the compiled define.
+// Both must use production even when a test worker starts this build.
+process.env['NODE_ENV'] = 'production';
+
 // Use the web app's PostCSS config and stylesheet, without its routes, public assets or server.
 await build({
   configFile: false,

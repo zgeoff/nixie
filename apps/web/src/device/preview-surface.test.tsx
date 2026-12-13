@@ -74,7 +74,7 @@ test.each([
   {
     title: 'an image with no label',
     markdown: '![](https://charts.test/moon.png)',
-    label: 'image: untitled',
+    label: 'image:',
   },
   {
     title: 'a linked image',
