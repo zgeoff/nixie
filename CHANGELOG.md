@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.164.0](https://github.com/zgeoff/nixie/compare/v0.163.2...v0.164.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **models:** Replace harness: codex with harness: loop, set api: openai-responses and context_window, and replace chatgpt_login with plan_login. Remove codex from custom sandbox manifests and include loop.
+
+### Bug Fixes
+
+* **coding:** keep the reply when the latest turn exceeds the tail limit ([#1982](https://github.com/zgeoff/nixie/issues/1982)) ([fc16f67](https://github.com/zgeoff/nixie/commit/fc16f67ed1f4b4b16ea3f4377537370582eab4e0))
+* **sessions:** let fresh tasks fetch pages after a session reset ([#1981](https://github.com/zgeoff/nixie/issues/1981)) ([08e0798](https://github.com/zgeoff/nixie/commit/08e0798c55004f8d04731a7a9d78f18626f8056e))
+* **sessions:** let the loop end a wake silently without skipping a reply ([#1980](https://github.com/zgeoff/nixie/issues/1980)) ([fcc43cd](https://github.com/zgeoff/nixie/commit/fcc43cd5fd4128f4156c2fcb40f6140516b466bc))
+* **sessions:** omit memory index counts from the model input ([#1979](https://github.com/zgeoff/nixie/issues/1979)) ([a6c5f4e](https://github.com/zgeoff/nixie/commit/a6c5f4e8dd30e2a44140d7c6b41afc7fab369c53))
+* **sessions:** stop claiming the owner approved retrieved self-notes ([#1977](https://github.com/zgeoff/nixie/issues/1977)) ([4477141](https://github.com/zgeoff/nixie/commit/4477141383eec9d4e33ae79418c507c62e89353e))
+
+
+### Code Refactoring
+
+* **models:** remove the codex harness and its sandbox image ([#1978](https://github.com/zgeoff/nixie/issues/1978)) ([528a194](https://github.com/zgeoff/nixie/commit/528a194c7220240d6ae5fcbcd913b0d9e77fbb99))
+
 ## [0.163.2](https://github.com/zgeoff/nixie/compare/v0.163.1...v0.163.2) (2026-12-12)
 
 
