@@ -9,13 +9,13 @@ page shows a page that says the feature is off.
 
 ## Sub-features
 
-- navigation: with a feature off, its entry leaves the main navigation, such as "Call", "Spending",
-  "Computer", "Device view", "Devices", "MCP servers", "Images", "Connections" and "Vault".
-- off-page: a direct visit, such as to `/call`, `/spend`, `/computer`, `/device-view`,
-  `/add-device`, `/settings/mcp`, `/images` or `/settings/connections`, shows the heading "This
-  feature is off in this nixie", names the feature, and says to add its section to the deployment
-  config.
-- no-page: search, mail and coding have no page of their own, so only their tools and background
+- navigation: when a feature is off, check that the app hides its link in the main navigation.
+  Examples include "Call", "Spending", "Computer", "Device view", "Devices", "MCP servers",
+  "Images", "Connections" and "Vault".
+- off-page: visit a page such as `/call`, `/spend`, `/computer`, `/device-view`, `/add-device`,
+  `/settings/mcp`, `/images` or `/settings/connections`. Check for the heading "This feature is off
+  in this nixie", the feature name and instructions to add its section to the deployment config.
+- no-page: search, mail and coding have no page of their own. Check that their tools and background
   work go away.
 
 ## How a user reaches it

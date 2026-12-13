@@ -82,6 +82,31 @@ test('it distinguishes screens with the same name by their short IDs', async () 
   expect(rendered.getByRole('button', { name: 'Remove Shelf (z2mw10tk46)' })).toBeVisible();
 });
 
+test.each([
+  { name: '  Upper   shelf\t', label: 'Upper shelf (c2xksw59q1)' },
+  { name: '  \t ', label: 'c2xksw59q1' },
+  { name: '', label: 'c2xksw59q1' },
+])('it identifies "$name" in both the list and the confirmation as $label', async (row) => {
+  const user = userEvent.setup();
+
+  await createDeviceSession();
+
+  await store.sessions.create({ deviceName: 'Upper shelf', deviceID: 's3bd17g08q' });
+  await store.sessions.create({ deviceName: row.name, deviceID: 'c2xksw59q1' });
+
+  const rendered = render(<AddDevicePage />);
+
+  const button = await rendered.findByRole('button', { name: `Remove ${row.label}` });
+
+  expect(rendered.getByText(row.label)).toBeVisible();
+
+  await user.click(button);
+
+  expect(rendered.getByRole('group', { name: `Remove ${row.label}` })).toHaveTextContent(
+    `Removing ${row.label} signs it out and deletes its saved layouts.`,
+  );
+});
+
 test('it shows the code that the API issues for a device', async () => {
   const user = userEvent.setup();
 

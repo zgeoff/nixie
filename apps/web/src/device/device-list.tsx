@@ -41,7 +41,10 @@ export function DeviceList(): ReactNode {
     return <p>Loading devices…</p>;
   }
 
-  const devices = list.data.devices;
+  const devices = list.data.devices.map((device) => ({
+    device,
+    name: device.name.trim().replaceAll(/\s+/gu, ' ') || device.deviceID,
+  }));
 
   if (devices.length === 0) {
     return <p>No devices yet.</p>;
@@ -49,12 +52,10 @@ export function DeviceList(): ReactNode {
 
   return (
     <ul aria-label="Devices">
-      {devices.map((device) => {
-        const duplicate = devices.some(
-          (other) => other.name === device.name && other.deviceID !== device.deviceID,
-        );
-
-        const label = duplicate ? `${device.name} (${device.deviceID})` : device.name;
+      {devices.map((entry) => {
+        const device = entry.device;
+        const duplicate = devices.some((other) => other !== entry && other.name === entry.name);
+        const label = duplicate ? `${entry.name} (${device.deviceID})` : entry.name;
         const kind = device.deviceKind === 'screen' ? 'Screen' : 'Browser';
         const isConfirming = confirming === device.deviceID;
 

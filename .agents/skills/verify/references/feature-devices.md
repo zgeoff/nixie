@@ -12,8 +12,8 @@ the user sees it only the next time they open the device.
   name and no code. In a browser with no session, it shows the enrol form of the
   [sign-in map](feature-sign-in.md).
 - device-mode: after a device enrolment, the page shows "Device mode", with "Switch on screen" or
-  "Switch off screen", "Full screen" and "Sign out". With the screen off, it says the assistant can
-  show nothing on it.
+  "Switch off screen", "Full screen" and "Sign out". When the screen is off, the user sees a message
+  that the assistant can't show anything on the screen.
 - show: `device.show` puts a picture on a device whose screen is on, and nixie records what the
   device shows.
 - device-view: "Device view" in the main navigation draws the browser's own device at the size of
@@ -30,8 +30,8 @@ the user sees it only the next time they open the device.
 
 ## How to drive it
 
-From a signed-in browser, whose device is `hallway tablet`, read the devices, have the model show a
-photo, and open the Device view:
+Use a signed-in browser whose device is `hallway tablet`. Check the list of devices. Ask the model
+to show a photo, then open "Device view".
 
 ```wringer
 bun verify db query "select name, device_kind, json_extract(capabilities, '$.screen') as screen_on from devices"
@@ -41,7 +41,7 @@ bun verify browser goto /
 bun verify browser click --role link --name 'Device view'
 ```
 
-For an enrolled device, run `up --restart`, and enrol from the device page before any sign-in:
+Run `up --restart` and enrol from the device page before you sign in.
 
 ```wringer
 bun verify browser goto /device
