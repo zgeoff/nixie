@@ -51,7 +51,7 @@ interface RunnerConfig {
   readonly models: ReturnType<typeof buildMockModelsConfig>;
   readonly credential: FileCredentialRef | StoredCredentialRef | null;
   readonly toolNames: readonly string[];
-  readonly memory?: Pick<ConversationRunnerOptions, 'readTurnNote' | 'loadOrPinSkillCatalog'>;
+  readonly memory?: Pick<ConversationRunnerOptions, 'readTurnNote' | 'readSkillCatalog'>;
 
   readonly index?: SessionIndex;
   readonly image?: string;
@@ -1942,7 +1942,7 @@ test('it puts the skill catalog of the conversation in the system prompt after t
 
   await createConversationTask(ctx.context);
 
-  const loadOrPinSkillCatalog = mock(() =>
+  const readSkillCatalog = mock(() =>
     Promise.resolve('<skills>\n- tide-tables: Reads a tide table.\n</skills>'),
   );
 
@@ -1950,12 +1950,12 @@ test('it puts the skill catalog of the conversation in the system prompt after t
     models: buildMockModelsConfig(),
     credential: buildMockCredentialRef(),
     toolNames: ['notes_read'],
-    memory: { loadOrPinSkillCatalog },
+    memory: { readSkillCatalog },
   });
 
   await ctx.sendMessage(runner, 'When is high water?');
 
-  expect(loadOrPinSkillCatalog).toHaveBeenCalledExactlyOnceWith('conversation');
+  expect(readSkillCatalog).toHaveBeenCalledTimes(1);
 
   expect(ctx.sandboxes.turns).toMatchObject([
     {

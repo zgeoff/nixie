@@ -279,6 +279,8 @@ export interface RecalledVersion {
 export interface RecalledItem extends RecalledVersion {
   readonly itemID: string;
 
+  readonly firstRecordedAtMs?: number;
+
   readonly shortID: string;
   readonly isPinned: boolean;
 

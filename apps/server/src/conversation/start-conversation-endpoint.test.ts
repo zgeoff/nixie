@@ -283,6 +283,44 @@ test('it refuses a task start from the conversation that gives the task task.lis
   );
 });
 
+test('it rejects impossible dates in one-off and repeating reminder calls', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
+  const api = await createTestClient(ctx);
+
+  const reminder = { name: 'Walk', note: 'Visit the park' };
+  const repeat = { frequency: 'daily', at: ['08:00'], starts: '2027-02-29' };
+
+  ctx.guest.addReplies(
+    {
+      toolUse: {
+        name: 'reminder.set',
+        input: { ...reminder, trigger: { at: '2027-02-29T08:00:00' } },
+      },
+    },
+    {
+      toolUse: { name: 'reminder.set', input: { ...reminder, trigger: { schedule: { repeat } } } },
+    },
+    { text: 'Invalid dates.' },
+  );
+
+  await sendClientMessage(api.client, { text: 'Check the park reminder dates.' }, 'Invalid dates.');
+
+  const results = ctx.toolResults.filter((call) => call.name === 'reminder.set');
+
+  expect(results).toHaveLength(2);
+
+  for (const call of results) {
+    const reply: unknown = JSON.parse(call.result);
+
+    expect(reply).toMatchObject({
+      isError: true,
+      content: [{ type: 'text', text: expect.stringContaining('trigger') }],
+    });
+  }
+});
+
 test("it lists the conversation's reminders to a started task that holds reminder.list", async () => {
   const base = setupTest();
 

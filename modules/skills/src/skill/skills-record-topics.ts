@@ -10,5 +10,6 @@ export const skillsRecordTopics = {
   'skills.write_applied': ['approvals'],
   'skills.write_rejected': ['approvals', 'tasks'],
   'skills.write_lapsed': ['approvals'],
+  'skills.retired': ['approvals'],
   'skills.written_resolved': [],
 } as const satisfies Record<SkillsRecordKind, readonly LiveTopic[]>;

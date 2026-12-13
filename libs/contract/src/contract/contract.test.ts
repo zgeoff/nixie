@@ -278,6 +278,39 @@ test('it accepts a message with its spans', () => {
   ).toStrictEqual(payload);
 });
 
+test.each([
+  { label: 'no files', text: '' },
+  { label: 'empty file lists', text: '', images: [], audio: [] },
+  { label: 'only whitespace', text: ' \n ' },
+])('it refuses a blank message with $label', (row) => {
+  const { label: _label, ...message } = row;
+
+  const result = readInputSchema(contract.conversation.send, 'conversation.send').safeParse({
+    clientMessageId: '5b0586ed-4bac-4aed-9c9b-01847fda54c0',
+    thread: 'conversation',
+    spans: [],
+    ...message,
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['text'] });
+});
+
+test('it accepts an audio file as the entire message', () => {
+  const payload = {
+    clientMessageId: 'fa61edbe-4bdd-47a9-9d15-3e316c3b9cd5',
+    thread: 'conversation',
+    text: '',
+    spans: [],
+    audio: [new File(['waves'], 'beach.mp3', { type: 'audio/mpeg' })],
+  };
+
+  const result = readInputSchema(contract.conversation.send, 'conversation.send').safeParse(
+    payload,
+  );
+
+  expect(result.data).toStrictEqual(payload);
+});
+
 test('it refuses a span source outside the known sources', () => {
   expect(
     readInputSchema(contract.conversation.send, 'conversation.send').safeParse({

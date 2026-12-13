@@ -13,19 +13,14 @@ const zoneSchema = z
   .default('owner');
 
 const hoursSchema = z.strictObject({
-  from: clockTimeSchema.describe(
-    'The first time of day it may fire, HH:MM 24-hour, such as 09:00.',
-  ),
-  until: clockTimeSchema.describe(
-    'The last time of day it may fire, HH:MM 24-hour, such as 17:00. A time before from runs ' +
-      'past midnight.',
-  ),
+  from: clockTimeSchema.describe('First allowed time, HH:MM (24-hour).'),
+  until: clockTimeSchema.describe('Last allowed time, HH:MM. Earlier than from spans midnight.'),
 });
 
 const byDaySchema = z.union([
   weekdaySchema,
   z.strictObject({
-    day: weekdaySchema.describe('The weekday, such as fri.'),
+    day: weekdaySchema.describe('The weekday.'),
     nth: z
       .int()
       .min(-5)
@@ -33,8 +28,7 @@ const byDaySchema = z.union([
       .refine((nth) => nth !== 0, 'nth counts from 1, or from -1 for the last')
       .optional()
       .describe(
-        'Which one of the month or year, from 1, or -1 for the last, such as -1. Leave it out ' +
-          'for every one.',
+        'Occurrence in the month or year, counting from 1 or backwards from -1. Omit for all.',
       ),
   }),
 ]);
@@ -46,25 +40,19 @@ const repeatSchema = z
   .strictObject({
     frequency: z
       .enum(['minutely', 'hourly', 'daily', 'weekly', 'monthly', 'yearly'])
-      .describe(
-        'How often it fires. minutely and hourly count elapsed time, and the others count days.',
-      ),
+      .describe('Minutes and hours count elapsed time. Longer periods count calendar days.'),
     interval: z
       .int()
       .min(1)
       .max(1000)
       .optional()
-      .describe(
-        'Every nth frequency, such as 2 with weekly for every 2 weeks. Leave it out for 1.',
-      ),
+      .describe('Repeat every N periods. Defaults to 1.'),
     byDay: z
       .array(byDaySchema)
       .min(1)
       .optional()
       .describe(
-        'The weekdays it fires on, such as ["mon","fri"], or, for monthly or yearly only, ' +
-          '[{"day":"fri","nth":-1}] for the last Friday. Leave it out for the weekday of ' +
-          'starts on a weekly schedule, and the rule under byMonthDay otherwise.',
+        'Weekdays. Only monthly or yearly can specify nth. Weekly defaults to the weekday of starts. Otherwise see byMonthDay.',
       ),
     byMonthDay: z
       .array(
@@ -77,60 +65,39 @@ const repeatSchema = z
       .min(1)
       .optional()
       .describe(
-        'The days of the month it fires on, 1 to 31, or -1 for the last day, such as [1, 15]. ' +
-          'A weekly schedule takes none. When byDay is left out too, a monthly or yearly ' +
-          'schedule fires on the day of the month of starts, and a shorter one on any day.',
+        'Month days counting from 1 or backwards from -1. Omit for weekly. With neither day field, monthly and yearly use the day of starts, shorter periods allow any day.',
       ),
     byMonth: z
       .array(z.int().min(1).max(12))
       .min(1)
       .optional()
       .describe(
-        'The months it fires in, 1 to 12, such as [3, 9]. Leave it out for every month, ' +
-          'except a yearly schedule with no day, which fires in the month of starts.',
+        'Months (1–12). Defaults to all, except yearly without a day uses the month of starts.',
       ),
     at: z
       .array(clockTimeSchema)
       .min(1)
       .optional()
-      .describe(
-        'The times of day it fires, HH:MM 24-hour, such as ["09:00"]. Daily and longer ' +
-          'frequencies need it, and minutely and hourly take none.',
-      ),
+      .describe('Times in HH:MM (24-hour). Required for daily or longer, otherwise omit.'),
     starts: z.iso
       .date()
       .optional()
       .describe(
-        'The date it counts from, YYYY-MM-DD, such as 2026-11-23. Give it for an interval above ' +
-          '1, and for a weekly, monthly or yearly schedule that names no day. Leave it out ' +
-          'otherwise, for the day it is set.',
+        'Count from YYYY-MM-DD. Required for intervals above 1 or weekly, monthly or yearly without a day. Defaults to today.',
       ),
   })
-  .describe(
-    'When it repeats, such as {"frequency":"weekly","byDay":["mon"],"at":["09:00"]} for ' +
-      'Mondays at 9.',
-  );
+  .describe('When to repeat.');
 
 export const repeatScheduleSchema = z
   .strictObject({
     repeat: repeatSchema,
-    hours: hoursSchema
-      .optional()
-      .describe(
-        'The hours of the day it may fire in, both ends included, such as ' +
-          '{"from":"09:00","until":"17:00"} with an hourly repeat. Leave it out for any hour.',
-      ),
-    zone: zoneSchema.describe(
-      "The time zone it fires in: owner for the home zone in nixie's settings, or an IANA " +
-        'zone, such as Europe/London. Leave it out for owner.',
-    ),
+    hours: hoursSchema.optional().describe('Allowed hours, inclusive. Omit for any hour.'),
+    zone: zoneSchema.describe('IANA time zone or owner for the home zone (default).'),
     catchUp: z
       .enum(['once', 'skip'])
       .default('once')
       .describe(
-        'What happens to a fire that nixie missed by more than a minute, such as while it ' +
-          'was down: once to fire late, if no more than half a repeat late, or skip to drop ' +
-          'it. A fire inside its hours window still fires. Leave it out for once.',
+        'Over a minute late, once (default) fires up to half a period late and skip drops it. Within the hours window it still fires.',
       ),
   })
   .describe('A repeating schedule.');

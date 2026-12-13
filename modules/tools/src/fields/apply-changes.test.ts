@@ -1,6 +1,26 @@
 import { expect, test } from 'bun:test';
 import { applyChanges } from './apply-changes';
 
+test('it refuses an intermediate replacement past the limit even if a later edit would shrink it', () => {
+  expect(
+    applyChanges(
+      'aa',
+      [
+        { find: 'a', replace: 'abc', all: true },
+        { find: 'abc', replace: 'a', all: true },
+      ],
+      5,
+    ),
+  ).toStrictEqual({ kind: 'too_long' });
+});
+
+test('it applies an edit that fills the limit exactly', () => {
+  expect(applyChanges('aa', [{ find: 'a', replace: 'abc', all: true }], 6)).toStrictEqual({
+    kind: 'applied',
+    body: 'abcabc',
+  });
+});
+
 test('it replaces a single match', () => {
   expect(
     applyChanges('The trip happens after a cold night.', [

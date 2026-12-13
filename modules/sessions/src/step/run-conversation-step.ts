@@ -155,7 +155,7 @@ function runSessionTurn(conversation: ConversationRun, started: StepInput): Prom
       };
 
       const marks = await readSessionMarks(run.context, input.taskID, run.sinceSequence);
-      const catalog = await run.loadOrPinSkillCatalog?.(input.taskID);
+      const catalog = await run.readSkillCatalog?.();
 
       const skillCatalog = catalog ?? null;
 

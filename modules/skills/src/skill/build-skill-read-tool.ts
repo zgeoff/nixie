@@ -1,10 +1,10 @@
 import { normalize } from 'node:path/posix';
+import type { SkillVersion } from '@heynixie/definitions';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
-import type { TaskSkill } from './load-or-pin-task-skills';
-import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
+import { readTaskSkills } from './read-task-skills';
 import { skillNameInput } from './skill-name-input';
 import { toSkillBody } from './to-skill-body';
 
@@ -20,12 +20,11 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
     name: 'skill.read',
     loaded: true,
     description:
-      "Reads one of your skills, at the version you run with, and returns the skill's " +
-      'instructions and the list of its other files, or one of those files. Use it when the ' +
+      'Reads a skill on your list and returns its current version and either its ' +
+      'instructions and list of other files or one of those files. Use it when the ' +
       'work in front of you matches the description of a skill on your list, before you ' +
       'start, and follow what it says. A skill grants nothing, so each action it describes ' +
-      'is an ordinary tool call. A skill that changed since you read it shows only after ' +
-      'skill.reload.',
+      'is an ordinary tool call.',
     input: z.strictObject({
       name: skillNameInput,
       path: z
@@ -58,14 +57,10 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
       const name = input.name;
       const inForce = context.readInForce();
 
-      const skills = await loadOrPinTaskSkills(context.log, {
-        thread: tool.run.thread,
+      const [skill] = await readTaskSkills(context.log, {
         inForce,
-        list: context.readSkillList(tool.run, inForce),
-        isRestricted: tool.run.skills !== undefined,
+        list: context.readSkillList(tool.run, inForce).filter((entry) => entry === name),
       });
-
-      const skill = skills.find((candidate) => candidate.name === name);
 
       if (skill === undefined) {
         return { status: 'error', message: `the skill ${name} is not on your skill list` };
@@ -78,7 +73,7 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
   });
 }
 
-function buildBodyOutcome(skill: TaskSkill): ToolOutcome {
+function buildBodyOutcome(skill: SkillVersion): ToolOutcome {
   const body = toSkillBody(skill.files);
 
   return {
@@ -93,7 +88,7 @@ function buildBodyOutcome(skill: TaskSkill): ToolOutcome {
   };
 }
 
-function buildFileOutcome(skill: TaskSkill, path: string): ToolOutcome {
+function buildFileOutcome(skill: SkillVersion, path: string): ToolOutcome {
   const normalized = normalize(path);
 
   if (path.startsWith('/') || normalized === '..' || normalized.startsWith('../')) {

@@ -3349,10 +3349,8 @@ test('it starts the tool list of a definition task from the version its task run
   ]);
 });
 
-test('it gives a definition task that lists skills the skill tools that read, its list, a pin of the list and the catalog', async () => {
+test('it gives a definition task that lists skills skill.read, its list and the catalog', async () => {
   const ctx = await setupTest();
-
-  const joined: { thread: string; list: readonly string[] }[] = [];
 
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
@@ -3364,11 +3362,6 @@ test('it gives a definition task that lists skills the skill tools that read, it
 
   const runner = await ctx.startRunner({
     skills: {
-      join: (input) => {
-        joined.push(input);
-
-        return Promise.resolve();
-      },
       readCatalog: (input) => Promise.resolve(`<skills>${input.list.join(', ')}</skills>`),
     },
   });
@@ -3377,20 +3370,11 @@ test('it gives a definition task that lists skills the skill tools that read, it
 
   expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
     {
-      tools: [
-        'task.list',
-        'skill.read',
-        'skill.reload',
-        'skill.reload_all',
-        'code.run',
-        'turn.end_silently',
-        'task.report',
-      ],
+      tools: ['task.list', 'skill.read', 'code.run', 'turn.end_silently', 'task.report'],
       skills: ['tide-tables'],
     },
   ]);
 
-  expect(joined).toStrictEqual([{ thread: taskID, list: ['tide-tables'] }]);
   expect(ctx.guest.turns[0]?.systemPrompt).toInclude('<skills>tide-tables</skills>');
 });
 
@@ -3412,22 +3396,13 @@ test.each(['code.run', 'mcp__nixie__code_run'])(
     await ctx.runNextStep(runner);
 
     expect(ctx.runs.map((run) => run.tools)).toStrictEqual([
-      [
-        'task.list',
-        'skill.read',
-        'skill.reload',
-        'skill.reload_all',
-        'turn.end_silently',
-        'task.report',
-      ],
+      ['task.list', 'skill.read', 'turn.end_silently', 'task.report'],
     ]);
   },
 );
 
 test('it gives a definition task that lists no skill no skill tool, no catalog and an empty skill list', async () => {
   const ctx = await setupTest();
-
-  const joined: unknown[] = [];
 
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
@@ -3439,11 +3414,6 @@ test('it gives a definition task that lists no skill no skill tool, no catalog a
 
   const runner = await ctx.startRunner({
     skills: {
-      join: (input) => {
-        joined.push(input);
-
-        return Promise.resolve();
-      },
       readCatalog: () => Promise.resolve('<skills>unexpected</skills>'),
     },
   });
@@ -3454,17 +3424,14 @@ test('it gives a definition task that lists no skill no skill tool, no catalog a
     { tools: ['task.list', 'turn.end_silently', 'task.report'], skills: [] },
   ]);
 
-  expect(joined).toStrictEqual([]);
   expect(ctx.guest.turns[0]?.systemPrompt).not.toInclude('<skills>');
 });
 
-test('it gives a started task whose start named a skill the skill tools that read, its list, a pin of the list and the catalog', async () => {
+test('it gives a started task whose start named a skill skill.read, its list and the catalog', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
-  const joined: { thread: string; list: readonly string[] }[] = [];
-
-  const taskID = await ctx.seed.task({
+  await ctx.seed.task({
     starter: starter.claim,
     name: 'Fresh reader',
     brief: 'Read the tide-tables skill and report what it tells you to do.',
@@ -3473,11 +3440,6 @@ test('it gives a started task whose start named a skill the skill tools that rea
 
   const runner = await ctx.startRunner({
     skills: {
-      join: (input) => {
-        joined.push(input);
-
-        return Promise.resolve();
-      },
       readCatalog: (input) => Promise.resolve(`<skills>${input.list.join(', ')}</skills>`),
     },
   });
@@ -3486,28 +3448,17 @@ test('it gives a started task whose start named a skill the skill tools that rea
 
   expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
     {
-      tools: [
-        'task.list',
-        'skill.read',
-        'skill.reload',
-        'skill.reload_all',
-        'code.run',
-        'turn.end_silently',
-        'task.report',
-      ],
+      tools: ['task.list', 'skill.read', 'code.run', 'turn.end_silently', 'task.report'],
       skills: ['tide-tables'],
     },
   ]);
 
-  expect(joined).toStrictEqual([{ thread: taskID, list: ['tide-tables'] }]);
   expect(ctx.guest.turns[0]?.systemPrompt).toInclude('<skills>tide-tables</skills>');
 });
 
-test('it gives a started task whose start named no skill no skill tool, no pin and no catalog', async () => {
+test('it gives a started task whose start named no skill no skill tool and no catalog', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
-
-  const joined: unknown[] = [];
 
   await ctx.seed.task({
     starter: starter.claim,
@@ -3518,11 +3469,6 @@ test('it gives a started task whose start named no skill no skill tool, no pin a
 
   const runner = await ctx.startRunner({
     skills: {
-      join: (input) => {
-        joined.push(input);
-
-        return Promise.resolve();
-      },
       readCatalog: () => Promise.resolve('<skills>unexpected</skills>'),
     },
   });
@@ -3533,7 +3479,6 @@ test('it gives a started task whose start named no skill no skill tool, no pin a
     { tools: ['task.list', 'turn.end_silently', 'task.report'], skills: [] },
   ]);
 
-  expect(joined).toStrictEqual([]);
   expect(ctx.guest.turns[0]?.systemPrompt).not.toInclude('<skills>');
 });
 

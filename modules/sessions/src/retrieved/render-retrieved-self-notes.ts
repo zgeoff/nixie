@@ -1,9 +1,12 @@
 import { mintBlockID } from '@heynixie/wire/text';
+import { formatMemoryDates } from '../memory/format-memory-dates';
 import { renderMemoryText } from '../memory/render-memory-text';
 import type { MemoryItem, MemoryLineOptions } from '../types';
-import { formatMemoryDay } from '../utils/format-memory-day';
 
-type SelfNote = Pick<MemoryItem, 'shortID' | 'revision' | 'recordedAt' | 'model' | 'text'> &
+type SelfNote = Pick<
+  MemoryItem,
+  'shortID' | 'revision' | 'recordedAt' | 'firstRecordedAtMs' | 'model' | 'text'
+> &
   Pick<MemoryItem, 'disputedBy' | 'supersededBy'>;
 
 export function renderRetrievedSelfNotes(
@@ -27,7 +30,7 @@ export function renderRetrievedSelfNotes(
 function renderSelfNoteLine(note: SelfNote, options: MemoryLineOptions): string {
   const parts = [
     `${note.shortID} v${note.revision}`,
-    formatMemoryDay(note.recordedAt, options),
+    formatMemoryDates(note, options),
     'you wrote this',
     note.model,
   ];

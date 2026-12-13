@@ -10,6 +10,7 @@ export function renderMemoryItem(
     | 'shortID'
     | 'revision'
     | 'recordedAt'
+    | 'firstRecordedAtMs'
     | 'origin'
     | 'source'
     | 'sources'

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readBudgetLedger } from '@heynixie/budgets';
 import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { runToolCall } from '@heynixie/tools/run';
 import { runClockUntil } from '@zgeoff/testing/clock';
@@ -72,12 +73,18 @@ test('it draws an image from a prompt, shows it, and tells how many more fit', a
   expect(reply.content.map((block) => block.type)).toStrictEqual(['text', 'image']);
 });
 
-test('it lists every configured profile with its model in the tool description', async () => {
+test('it points to model.list instead of repeating configured image models', async () => {
   const ctx = await setupTest();
 
   const tool = ctx.tools.find((candidate) => candidate.name === 'image.draw');
 
-  expect(tool?.description).toContain('main: model-a\nsecond: model-b');
+  invariant(tool);
+
+  expect(tool.description).not.toContain('model-a');
+
+  expect(deriveJSONSchema(tool.input, 'input')['properties']).toMatchObject({
+    profile: { enum: ['main', 'second'], description: expect.stringContaining('model.list') },
+  });
 });
 
 test('it charges the price of the size the profile lists', async () => {

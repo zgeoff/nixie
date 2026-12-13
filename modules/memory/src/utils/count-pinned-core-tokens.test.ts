@@ -20,6 +20,7 @@ test('it counts a pinned item without the fence markup around its text', () => {
       shortID: 'b7kq2m9xza',
       subject: 'owner',
       version: 1,
+      change: 'created',
       revision: 1,
       text: 'Goes by Sam',
       origin: 'owner',
@@ -36,6 +37,32 @@ test('it counts a pinned item without the fence markup around its text', () => {
   );
 });
 
+test('it budgets for both dates on an edited item', () => {
+  const ctx = setupTest();
+
+  const tokens = ctx.count([
+    {
+      itemID: 'bd72e844-5ca1-47a4-bac2-56877ffe2df6',
+      shortID: 'zgx82vfaye',
+      subject: 'owner',
+      version: 2,
+      revision: 2,
+      text: 'Takes the tram',
+      origin: 'owner',
+      source: 'owner',
+      approval: null,
+      evidenceQuote: null,
+      change: 'edited',
+    },
+  ]);
+
+  expect(tokens).toBe(
+    countTextTokens(
+      'About the owner:\n- Takes the tram\n  zgx82vfaye v2 · 30 Sep 1999 · edited 30 Sep 2000 · the owner said this',
+    ),
+  );
+});
+
 test('it counts the first 3 sources of a pinned item and the count of the rest', () => {
   const ctx = setupTest();
 
@@ -45,6 +72,7 @@ test('it counts the first 3 sources of a pinned item and the count of the rest',
       shortID: 'b7kq2m9xza',
       subject: 'owner',
       version: 1,
+      change: 'created',
       revision: 1,
       text: 'Goes by Sam',
       origin: 'conversation',
@@ -86,6 +114,7 @@ test.each([
       shortID: 'b7kq2m9xza',
       subject: 'owner',
       version: 1,
+      change: 'created',
       revision: 1,
       text,
       origin: 'owner',

@@ -2,6 +2,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import { parseJSONObject } from '@heynixie/log/records';
 import { defineResolvedTool } from '@heynixie/tools/definition';
 import type { InputResolution, ToolDefinition } from '@heynixie/tools/definition';
+import { collectHeldToolNames } from '@heynixie/tools/names';
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { buildOffsetAt, checkSchedule } from '@heynixie/triggers/schedule';
 import type { ScheduleFacts } from '@heynixie/triggers/schedule';
@@ -9,6 +10,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { taskMinGapMinutes } from '../../task/constants';
+import { formatUnknownTool } from '../build-define-version';
 import { readDefinitionNotices } from '../read-definition-notices';
 import { requestDefinitionChange } from '../request-definition-change';
 import { buildConnectionPins } from './build-connection-pins';
@@ -68,7 +70,13 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
     execution: 'direct',
     definesJob: true,
     resolveInput: (input) => resolveDefineConnections(options, input),
-    prepare: (input) => Promise.resolve(prepareDefine(input)),
+    prepare: (input) => {
+      const context = options.readDefinitions();
+
+      return context === null
+        ? Promise.resolve({ status: 'error' as const, message: notReadyMessage })
+        : Promise.resolve(prepareDefine(input, context.toolNames));
+    },
     run: async (call, toolContext) => {
       const input = call.input;
       const given = input;
@@ -213,10 +221,22 @@ function renderUnusableSentence(unusable: readonly string[]): string {
 // A define that sets `memory` to `self_notes` hands the task the self-note write tools, so the call
 // adds `policy_widen` to the tool's effects, beside `schedule`: stage 4 then asks before it applies, and a deny rule on
 // any effect of the tool still denies at stage 3.
-function prepareDefine(input: JSONObject) {
+function prepareDefine(input: JSONObject, toolNames: readonly string[]) {
   const parsed = resolvedTaskDefineInputSchema.safeParse(input);
 
-  return parsed.success && parsed.data.memory === 'self_notes'
+  if (!parsed.success) {
+    return { destinations: [] };
+  }
+
+  const names = collectHeldToolNames(parsed.data.tools ?? [], toolNames);
+
+  if (names.unknown.length > 0) {
+    const refused = { code: 'INVALID', reasons: names.unknown.map(formatUnknownTool) };
+
+    return { result: { refused }, refusalCode: refused.code };
+  }
+
+  return parsed.data.memory === 'self_notes'
     ? { destinations: [], effects: ['schedule', 'policy_widen'] as const }
     : { destinations: [] };
 }

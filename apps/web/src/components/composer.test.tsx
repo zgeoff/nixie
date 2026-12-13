@@ -105,6 +105,38 @@ test('it sends nothing when the box holds only whitespace', async () => {
   expect(onSend).not.toHaveBeenCalled();
 });
 
+test('it sends a photo without a caption and clears the attachment', async () => {
+  const user = userEvent.setup();
+  const onSend = mock<(message: ComposedMessage) => void>();
+
+  const photo = new File(['courtyard'], 'courtyard.jpg', { type: 'image/jpeg' });
+
+  const rendered = render(
+    <Composer normalizeImage={() => Promise.resolve(photo)} onSend={onSend} />,
+  );
+
+  await user.upload(rendered.getByLabelText('Photos'), photo);
+  await user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  expect(onSend).toHaveBeenCalledExactlyOnceWith({ images: [photo], spans: [], text: '' });
+  expect(rendered.queryByRole('img', { name: 'Attached image 1' })).toBeNull();
+});
+
+test('it sends an audio file on Enter and drops a whitespace-only caption', async () => {
+  const user = userEvent.setup();
+  const onSend = mock<(message: ComposedMessage) => void>();
+
+  const clip = new File(['rain'], 'rain.mp3', { type: 'audio/mpeg' });
+
+  const rendered = render(<Composer hasAudio onSend={onSend} />);
+
+  await user.upload(rendered.getByLabelText('Audio'), clip);
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), '  {Enter}');
+
+  expect(onSend).toHaveBeenCalledExactlyOnceWith({ images: [clip], spans: [], text: '' });
+  expect(rendered.queryByRole('list', { name: 'Attached audio' })).toBeNull();
+});
+
 test('it attaches an image from the photo picker, shows it, and sends the scaled copy with the message', async () => {
   const user = userEvent.setup();
   const onSend = mock<(message: ComposedMessage) => void>();

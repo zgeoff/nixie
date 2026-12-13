@@ -3,8 +3,7 @@
 The model can start a task, which works on a brief apart from the conversation, on a thread of its
 own. A job is a task that a definition starts on a schedule. The user sees each task on the tasks
 page and on a page of its own, and can pause, resume, stop or close it there. A job's definition, or
-the `skills` option of `task.start`, can list skills: the task gets the tools and the catalog of
-those skills only.
+the `skills` option of `task.start`, lists the skills the task can read.
 
 ## Sub-features
 
@@ -20,12 +19,10 @@ those skills only.
   run, and withdraws a proposal the task made that waits for an answer.
 - task-message: the conversation shows that a message came from the task, and links to it on the
   task's page.
-- job-skills: a job's task pins the skills its definition lists, on its own thread. A `skill.read`
-  call for a listed skill returns the skill, and one for any other skill fails. The model's system
-  prompt lists the pinned skills' catalog.
-- start-skills: the conversation can start a task with skills it can read now, in the `skills`
-  option of `task.start`. The task pins them with a `skills.pinned` record on its own thread. A task
-  with no persona and no memory can hold skills, so a fresh reader can read a skill and report what
+- job-skills: the task can read the current version of each skill its definition lists. Check that
+  the model sees those names in its catalog and cannot read a skill outside the list.
+- start-skills: the assistant can pass skills it can read through the `skills` option of
+  `task.start`. A task with no persona and no memory can still read a listed skill and report what
   it says.
 - ended-runs: `/tasks/ended` shows the "Trigger report" and the "Ended runs" list.
 - definitions-and-reminders: `/definitions` lists each definition with its schedule and its next
@@ -60,16 +57,14 @@ bun verify task --name 'Tide tables'
 bun verify db query "select task_id, state, resume_state from tasks"
 ```
 
-For job skills, start a new run with `up --restart` and `NIXIE_VERIFY_JOB_SKILLS=1`, and drive the
-job before anything else. The flag adds the skills `tide-tables` and `bird-log` and the job "Water
-the tomatoes", which lists `tide-tables` and fires every 5 minutes of nixie's clock. Queue the job's
-reply, move the clock 5 minutes, which fires the job once, and read the job's pin, its two skill
-reads, and the system prompt of its turn, whose catalog lists `tide-tables` and not `bird-log`:
+To check job skills, run `NIXIE_VERIFY_JOB_SKILLS=1 bun verify up --restart` and drive the job
+first. Queue a reply for "Water the tomatoes" and advance the clock 5 minutes. Wait for the job to
+finish, then check that the task could read `tide-tables` and could not read `bird-log`. Look for
+`tide-tables` alone in the catalog.
 
 ```wringer
 bun verify action script-reply --text 'The tomatoes are watered.' --skill-read '{"names":["tide-tables","bird-log"]}'
 bun verify action advance-clock --minutes 5
-bun verify db query "select payload from records where kind = 'skills.pinned' and thread in (select thread from records where kind = 'task.definition_set')"
 bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread in (select thread from records where kind = 'task.definition_set')"
 bun verify model input --in-system
 ```
@@ -78,10 +73,9 @@ Read the system prompt straight after the fire: `model input` reads the newest m
 later turn replaces it. Each further 5 minutes fires the job again, and a fire with no reply queued
 ends in `task.step_errored`.
 
-For skills at a start, run with `NIXIE_VERIFY_JOB_SKILLS=1` too. Queue a start of a fresh reader
-with no persona and the skill `tide-tables`, which reads `tide-tables`, then `bird-log`, which is
-off its list, and reports what the first read returned. Send a message, then read the task, its
-start options, its pins and its calls:
+To check skills on a task the assistant starts, use `NIXIE_VERIFY_JOB_SKILLS=1` again. Queue a task
+with access to `tide-tables` alone. Send a message asking the assistant to start the task, then
+check the task's options and calls.
 
 ```wringer
 bun verify action script-reply --text 'I started a fresh reader.' --task '{"name":"Fresh reader","brief":"Read the tide-tables skill and report what it tells you to do.","reply":"I reported what the skill says.","persona":"none","skills":["tide-tables"],"skillReads":["bird-log"],"skillReport":{"answer":"The fresh reader says the tide-tables skill tells you to read the table."}}'
@@ -90,11 +84,11 @@ bun verify model input
 ```
 
 Then read the task's records with `bun verify db query`, using the task's ID as `<taskID>`:
-`select kind, json_extract(payload, '$.options') as options, json_extract(payload, '$.outcome') as outcome, payload from records where thread = '<taskID>' and kind in ('task.created', 'skills.pinned', 'tool_result') order by sequence`.
+`select kind, json_extract(payload, '$.options') as options, json_extract(payload, '$.outcome') as outcome, payload from records where thread = '<taskID>' and kind in ('task.created', 'tool_result') order by sequence`.
 
-The task closes once its report's turn ends. Its start holds no persona, no memory and only
-`tide-tables`, its pin names only `tide-tables`, the read of `bird-log` ends in an error, and the
-conversation's last input holds the report with the text of the `tide-tables` skill.
+Check that the task closes after reporting. Expect no persona, no memory and only `tide-tables` in
+the start options. Check that the task could not read `bird-log` and that the assistant received the
+report with the text of `tide-tables`.
 
 ## Gotchas
 

@@ -73,6 +73,88 @@ test('it keeps the images of an unsent message across a reload, and sends them w
   expect(reloaded.result.current.entries[0]?.message.images).toHaveLength(2);
 });
 
+test('it skips a blank entry without files and sends the next message after a reload', async () => {
+  await createDeviceSession();
+
+  const sends = { count: 0 };
+
+  server.use(
+    http.post('*/rpc/conversation/send', () => {
+      sends.count += 1;
+    }),
+  );
+
+  globalThis.localStorage.setItem(
+    'nixie.outbox',
+    JSON.stringify([
+      {
+        clientMessageId: '3b41fb5d-346e-4478-94f6-32d85fd66d12',
+        spans: [],
+        text: '  ',
+        thread: 'conversation',
+        writtenAt: '2026-10-17T09:00:00.000Z',
+      },
+      {
+        clientMessageId: 'b15e268a-730a-47a4-8339-4a2be226c144',
+        spans: [{ start: 0, end: 6, source: 'typed' }],
+        text: 'Hello!',
+        thread: 'conversation',
+        writtenAt: '2026-10-17T09:00:01.000Z',
+      },
+    ]),
+  );
+
+  const ctx = setupTest();
+
+  await waitFor(() => {
+    expect(ctx.rendered.result.current.entries[0]?.status).toBe('sent');
+  });
+
+  expect(ctx.rendered.result.current.entries.map((entry) => entry.message.text)).toStrictEqual([
+    'Hello!',
+  ]);
+
+  expect(sends.count).toBe(1);
+});
+
+test('it sends a stored photo without a caption after a reload', async () => {
+  await createDeviceSession();
+
+  const clientMessageId = '5e6d02ad-ef9a-4345-b42a-d0292b0a43e8';
+
+  await writeOutboxImages(clientMessageId, [
+    new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'pier.jpg', { type: 'image/jpeg' }),
+  ]);
+
+  globalThis.localStorage.setItem(
+    'nixie.outbox',
+    JSON.stringify([
+      {
+        clientMessageId,
+        imageCount: 1,
+        spans: [],
+        text: '',
+        thread: 'conversation',
+        writtenAt: '2026-10-17T09:00:00.000Z',
+      },
+    ]),
+  );
+
+  const ctx = setupTest();
+
+  await waitFor(() => {
+    expect(ctx.rendered.result.current.entries[0]?.status).toBe('sent');
+  });
+
+  expect(
+    store.records.findFirst((query) => query.where({ kind: 'owner_message' }))?.message,
+  ).toMatchObject({
+    clientMessageId,
+    images: [{ data: '/9j/4A==', mediaType: 'image/jpeg' }],
+    text: '',
+  });
+});
+
 test('it keeps a stored message unsent when its images do not read back after a reload', async () => {
   globalThis.localStorage.setItem(
     'nixie.outbox',

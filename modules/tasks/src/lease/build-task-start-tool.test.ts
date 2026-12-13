@@ -406,7 +406,7 @@ test('it refuses a task with a blank brief', async () => {
   expect(outcome).toStrictEqual({ status: 'error', message: 'a task needs a brief' });
 });
 
-test('it shows the model each selectable model as an enum value, with its description', async () => {
+test('it lists selectable names and points to model.list for descriptions', async () => {
   const ctx = await setupTest();
 
   const tool = buildTaskStartTool(
@@ -428,7 +428,7 @@ test('it shows the model each selectable model as an enum value, with its descri
       type: 'string',
       enum: ['second-look', 'quick'],
       description:
-        'The model the task runs on. Leave it out for the usual one. second-look: Another family; quick: Fast and cheap',
+        'The model the task runs on. See model.list for descriptions. Leave it out for the usual one.',
     },
     persona: expect.toBeObject(),
     memory: expect.toBeObject(),

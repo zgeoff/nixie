@@ -17,16 +17,8 @@ export function buildReminderSetTool(context: RemindersContext): ToolDefinition 
     name: 'reminder.set',
     loaded: true,
     description:
-      'Sets a reminder for {{ owner.name }}, at one time or on a repeating schedule, and ' +
-      'returns its ID, its trigger in words and its next 3 fires. When it fires, its note ' +
-      'comes to this conversation as "Reminder: <note>", for you to pass on. Use it when ' +
-      '{{ owner.name }} asks to be reminded, or for anything owed by a time. For work a task ' +
-      'should do on a schedule, use task.define. A repeating reminder fires at most every ' +
-      `${context.minGapMinutes} minutes, such as hourly from 09:00 to 17:00 on weekdays: ` +
-      '{"schedule":{"repeat":{"frequency":"hourly","byDay":["mon","tue","wed","thu","fri"]},' +
-      '"hours":{"from":"09:00","until":"17:00"}}}. A refusal comes back as refused, with a ' +
-      'code, the field and what to change. related lists memory close to the reminder, which ' +
-      'is set either way, so check them against it.',
+      'Sets a one-off or repeating reminder and returns its ID and next occurrences. When it ' +
+      'fires, the reminder comes to this conversation for you to pass on. Use task.define for scheduled work.',
     input: reminderSetInputSchema,
     output: z.strictObject({
       reminder: z.string().exactOptional().describe('the ID to pass to the other reminder tools'),
