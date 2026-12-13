@@ -1,5 +1,6 @@
 import type { ToolImage, ToolRun } from '@heynixie/tools/definition';
 import { fitFetchedImage } from '../fetch/fit-fetched-image';
+import { pickImagePreview } from './pick-image-preview';
 
 export interface ShownImage {
   // the picture for the model, or null when the session's caps leave no room for it
@@ -25,21 +26,10 @@ export async function showImage(
 
   if (heldKey !== undefined) {
     run.session?.releaseImageRoom?.(heldKey);
-
-    // A draw still returns the stored picture's ID when its preview alone exceeds the
-    // request's byte limit. The model receives the preview in padded base64.
-    const room = run.session?.readImageRoom?.();
-
-    if (
-      room !== undefined &&
-      fitted.kind === 'image' &&
-      Math.ceil(fitted.image.bytes.length / 3) * 4 > room.bytes
-    ) {
-      return { image: null };
-    }
   }
 
-  return fitted.kind === 'image' && reserve([fitted.image])
-    ? { image: fitted.image }
-    : { image: null };
+  const limit = heldKey === undefined ? undefined : run.session?.drawPreviewBytes;
+  const preview = pickImagePreview(fitted, limit);
+
+  return { image: preview !== null && reserve([preview]) ? preview : null };
 }
