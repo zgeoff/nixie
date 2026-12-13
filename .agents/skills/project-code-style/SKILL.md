@@ -52,8 +52,8 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   + Tells a coding task's session what to work on next.
   ```
 
-- Speak to the assistant as "you". Never write its name or a pronoun for it, such as "she" or "it",
-  because each deployment sets them.
+- Speak to the assistant as "you". Leave out the assistant's configured name and third-person
+  pronouns such as "she" or "it", because each deployment sets them.
 - Name the person nixie works for as `{{ owner.name }}`, or `{{ owner.nameAtSentenceStart }}` at the
   start of a sentence. The registry fills both from the config's `owner.name` when it registers the
   tool, so a builder takes no owner name for its text. Write no fallback, because the config schema
@@ -104,5 +104,5 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   + Recalls what you know about the topic, your self-notes included. Let it inform your answer and how you act.
   ```
 
-- Explain how the assistant can open or find a note with `notebook.read` or `notebook.find`. Leave
+- Tell the assistant how to open a note with `notebook.read` or find one with `notebook.find`. Leave
   advice on what belongs in a note or memory to the session prompt.
