@@ -83,9 +83,9 @@ export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinitio
       'with device.region, such as a clock beside a to-do list. A new layout keeps the ' +
       'content of each region whose name it keeps, and blanks the rest. The screen shows ' +
       'its idle scene until a region has content or a background, and a show from ' +
-      'device.show covers the ' +
-      'layout while it lasts. The layout stays until you change or clear it. It refuses a ' +
-      'device that is offline or has its screen off.',
+      'device.show covers the layout while it lasts. The layout stays until you change or ' +
+      'clear it. It refuses a device that is offline or has its screen off. ' +
+      "This doesn't notify {{ owner.name }}, and they may not be looking at the screen.",
     input: layoutInput,
     output: layoutOutput,
     declaration: {

@@ -7,6 +7,7 @@ import type { WatchConnection, WatchSocket } from './types';
 
 export interface WatchHost {
   readonly watches: { count: number };
+  readonly onWatchChange?: (isWatched: boolean, handBack?: Promise<void>) => void;
   readonly logger: Logger;
 
   // keeps the sandbox awake until the returned function runs
@@ -41,15 +42,12 @@ interface WatchState {
 // than this is a viewer that floods the server while the sandbox starts.
 const maxPendingBytes = 64 * 1024;
 
-// A watch counts as open from the moment its socket opens, so the assistant sees that someone is
-// there while the sandbox still wakes.
+// Count connected streams. A socket that closes before the guest wakes never saw the desktop.
 export function openComputerWatch(
   host: WatchHost,
   socket: WatchSocket,
   input: WatchInput,
 ): WatchConnection {
-  host.watches.count += 1;
-
   const releaseHold = host.hold();
   const serverFilter = makeServerMessageFilter({ canInput: input.canInput });
 
@@ -66,19 +64,28 @@ export function openComputerWatch(
     release: Promise.resolve(),
   };
 
-  const end = (): void => {
+  const end = (handBack?: Promise<void>): void => {
     if (state.isEnded) {
       return;
     }
 
     state.isEnded = true;
-    host.watches.count -= 1;
-    state.stream?.close();
+
+    if (state.stream !== null) {
+      host.watches.count -= 1;
+
+      if (host.watches.count === 0) {
+        host.onWatchChange?.(false, handBack);
+      }
+
+      state.stream.close();
+    }
+
     releaseHold();
   };
 
-  const endAndClose = (): void => {
-    end();
+  const endAndClose = (handBack?: Promise<void>): void => {
+    end(handBack);
 
     socket.close();
   };
@@ -90,8 +97,10 @@ export function openComputerWatch(
     releaseInput: () => {
       releaseInput(host, state, filter, endAndClose);
     },
-    closeAfterRelease: () => {
-      void closeAfter(state.release, endAndClose);
+    closeAfterRelease: (handBack) => {
+      void closeAfter(state.release, () => {
+        endAndClose(handBack);
+      });
     },
     receive: (bytes) => {
       if (state.isEnded) {
@@ -164,7 +173,19 @@ async function startStream(host: WatchHost, start: StreamStart): Promise<void> {
       onClose: start.end,
     });
 
+    if (start.state.isEnded) {
+      stream.close();
+
+      return;
+    }
+
     start.state.stream = stream;
+    host.watches.count += 1;
+
+    if (host.watches.count === 1) {
+      host.onWatchChange?.(true);
+    }
+
     start.state.pendingBytes = 0;
 
     for (const message of start.state.pending.splice(0)) {

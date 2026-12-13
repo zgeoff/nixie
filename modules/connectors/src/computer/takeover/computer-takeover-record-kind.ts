@@ -1,4 +1,5 @@
 export type ComputerTakeoverRecordKind =
+  | 'computer.watch_changed'
   | 'computer.takeover_started'
   | 'computer.takeover_ended'
   | 'computer.handover_asked'

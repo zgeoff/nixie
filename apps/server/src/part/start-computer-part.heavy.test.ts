@@ -7,12 +7,14 @@ import {
   buildComputerTools,
   makeHandoverRecords,
   makeTakeoverRecords,
+  makeWatchNotifier,
   readOpenHandover,
   startComputer,
 } from '@heynixie/connectors/computer';
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connectors/connector';
 import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
 import { readRecords } from '@heynixie/log/records';
+import { inboxKinds, isWakingRecord } from '@heynixie/tasks/inbox';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import { stopWithoutGrace, waitForCondition } from '@heynixie/testing';
@@ -33,6 +35,12 @@ function setupTest() {
       const records = makeTakeoverRecords({
         log: api.context.log,
         definitions: () => api.context.definitions(),
+      });
+
+      const watches = makeWatchNotifier({
+        log: api.context.log,
+        definitions: () => api.context.definitions(),
+        logger: () => {},
       });
 
       const startDesktop = (desktopRecords: TakeoverRecords = records) => {
@@ -63,6 +71,7 @@ function setupTest() {
           logger: () => {},
           clock,
           turnWaitMs: 100,
+          onWatchChange: watches.onWatchChange,
           takeover: { idleMs: 30 * 60 * 1000, records: desktopRecords },
         });
 
@@ -94,6 +103,7 @@ function setupTest() {
         api,
         laptop,
         records,
+        watches,
         startDesktop,
         calls,
         claims,
@@ -269,6 +279,53 @@ function setupTest() {
     },
   };
 }
+
+test('it wakes the conversation when the live computer view opens and when it closes', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startTakeover();
+
+  await createConversationTask(ctx.api.context);
+
+  const computer = ctx.startDesktop();
+  const viewer = computer.watch({ send: () => {}, close: () => {} }, 'desk');
+
+  await waitForCondition(computer.isWatched);
+
+  await computer.takeover.start('desk');
+  await computer.takeover.end('user', 'desk');
+
+  await waitForCondition(() => !computer.isWatched());
+
+  viewer.end();
+
+  const reconnected = computer.watch({ send: () => {}, close: () => {} }, 'desk');
+
+  await waitForCondition(computer.isWatched);
+
+  reconnected.end();
+
+  await ctx.watches.stop();
+
+  const entries = await readRecords(ctx.api.context.log, {
+    afterSequence: 0,
+    thread: 'conversation',
+    kinds: ['computer.watch_changed'],
+  });
+
+  const kind = inboxKinds.byKind('computer.watch_changed');
+
+  invariant(kind);
+
+  const context = { ownerName: 'River', at: 'Mon 4 May, 12:03, London', mint: () => 'abc' };
+
+  expect(entries.map((entry) => isWakingRecord(entry.record))).toStrictEqual([true, true]);
+
+  expect(entries.map((entry) => kind.render(entry.record, context))).toStrictEqual([
+    expect.stringContaining('River opened the live view of your computer.'),
+    expect.stringContaining('River closed the live view of your computer.'),
+  ]);
+});
 
 test('it keeps a queued act pending through a hold with no attempt, and runs it after the hand-back', async () => {
   const base = setupTest();

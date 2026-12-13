@@ -85,7 +85,7 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
       'and for what the page tools cannot reach, such as a dialog outside the page. The ',
       'desktop is 1280 by 800 pixels, and the result gives the picture size you see. When the ',
       'picture is narrower than 1280, multiply a point on it by 1280 divided by its width ',
-      'before you click.',
+      'before you click. isWatched tells you whether {{ owner.name }} has the live view open.',
       screenNote,
       filledTabNotes.screen,
     ].join(''),

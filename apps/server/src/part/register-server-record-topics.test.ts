@@ -93,6 +93,7 @@ test('it marks the tasks topic for every inbox kind', async () => {
     'skills.write_rejected',
     'proposals.deferred',
     'proposals.returned',
+    'computer.watch_changed',
     'computer.takeover_started',
     'computer.takeover_ended',
     'computer.handover_asked',

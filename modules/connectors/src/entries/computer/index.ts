@@ -12,6 +12,7 @@ export type { Computer, ComputerOptions } from '../../computer/start-computer';
 export { startComputer } from '../../computer/start-computer';
 export type { WatchConnection, WatchSocket } from '../../computer/watch/types';
 export { computerInboxKinds } from '../../computer/computer-inbox-kinds';
+export { makeWatchNotifier } from '../../computer/watch/make-watch-notifier';
 export { computerConfigSchema } from '../../computer/computer-config-schema';
 export type { ComputerTakeover } from '../../computer/takeover/types';
 

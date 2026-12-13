@@ -6,6 +6,8 @@ import { makeTakeover } from './make-takeover';
 import type { HandBackRead, TakeoverEndedRecord } from './types';
 
 interface SetupOptions {
+  readonly handBackRead?: Promise<HandBackRead>;
+
   // the calls already running finish only when the test says so
   readonly isWaitingOnCalls?: boolean;
   readonly isDrained?: boolean;
@@ -57,7 +59,7 @@ function setupTest(options: SetupOptions = {}) {
       };
     },
     begin: () => Promise.resolve(),
-    finish: () => Promise.resolve(read),
+    finish: () => options.handBackRead ?? Promise.resolve(read),
   });
 
   const watch: WatchConnection = {
@@ -242,6 +244,44 @@ test('it closes the streams of every tab of the holder device when one tab hands
   await ctx.takeover.end('user', 'laptop');
 
   expect(closed).toStrictEqual(['first tab', 'second tab']);
+});
+
+test('it releases input and closes the stream before a slow hand-back completes', async () => {
+  const read = Promise.withResolvers<HandBackRead>();
+  const ctx = setupTest({ handBackRead: read.promise });
+  const events: string[] = [];
+
+  const recordCompletion = async (finished?: Promise<void>): Promise<void> => {
+    await finished;
+
+    events.push('ready');
+  };
+
+  await ctx.takeover.start('laptop');
+
+  ctx.takeover.addWatch('laptop', {
+    ...ctx.watch,
+    closeAfterRelease: (finished) => {
+      events.push('close');
+      void recordCompletion(finished);
+    },
+  });
+
+  const handBack = ctx.takeover.end('user', 'laptop');
+
+  ctx.clock.advance(10_000);
+
+  await Promise.resolve();
+
+  expect(ctx.releases.count).toBe(1);
+  expect(ctx.takeover.isHolder('laptop')).toBeFalse();
+  expect(events).toStrictEqual(['close']);
+
+  read.resolve(ctx.read);
+
+  await handBack;
+
+  expect(events).toStrictEqual(['close', 'ready']);
 });
 
 test('it keeps the hold when another device hands back', async () => {
