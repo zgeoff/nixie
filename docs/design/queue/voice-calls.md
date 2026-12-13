@@ -8,8 +8,8 @@ You can switch from text to speech and refer to the last two options without rep
 voice model hears you and answers directly. When it needs help, it asks nixie for a tool result or
 starts a background task. You can keep talking while that task runs.
 
-Use invented histories for trials. Keep production on its current path until the owner approves the
-sharing rules and chooses a provider from the measurements.
+Try Grok Voice first with invented histories. Keep production on its current path until the owner
+approves the sharing rules and accepts a call on the device.
 
 ## Shape
 
@@ -265,11 +265,16 @@ it. Keep the speech provider separate from the profiles used by the loop.
 - Let the conversation brief the call and use `log.read` on demand. A new call can concern a
   different topic from the last text exchange.
 - Make the speech provider replaceable behind the existing adapter boundary.
+- Try Grok Voice first. Both voices sounded acceptable in the listening trial. Grok started speaking
+  sooner in the paired calls, but took longer to detect interruptions.
 
 ## Designer's calls and assumptions
 
-- **Keep WebRTC on the device.** Direct audio avoids a server relay. Test each adapter with the same
-  device contract before committing to a provider. Flag a required relay as a design change.
+- **Check the audio path first.** The
+  [Grok WebRTC example](https://github.com/xai-org/xai-cookbook/tree/main/examples/voice-agent-webrtc)
+  relays audio through a server. Verify whether the device can send audio directly to Grok while
+  nixie controls tools from the server. If a relay is necessary, measure its added delay and
+  interruption time on the device before asking the owner to change the design.
 - **Keep long work on the loop.** A background task can finish after a call drops. A second model on
   every question would put its full response time back in the spoken exchange.
 
@@ -288,6 +293,6 @@ it. Keep the speech provider separate from the profiles used by the loop.
 - The owner decides which briefs and tool results the provider may receive. Until then, keep the
   [current speech prompt](../../architecture/channels/calls.md) and use invented histories in
   trials.
-- The owner picks the first provider after listening. Check which adapters meet the contract and how
-  fast they feel. Keep the [current voice decision](../../decisions/0014-voice-pipeline.md) in force
+- The owner decides whether the measured call experience and provider settings are ready for
+  production. Keep the [current voice decision](../../decisions/0014-voice-pipeline.md) in force
   until then.
