@@ -13,6 +13,7 @@ test('it keys the session by the newest opening, and follows an opening the step
     records,
     fallbackKey: 'run-1',
     invalidatedThrough: 2,
+    drawPreviewBytes: 8,
     endSilently: () => 'ended',
   });
 
@@ -32,6 +33,7 @@ test('it keys the session by the fallback key before any opening', () => {
     records: [],
     fallbackKey: 'run-1',
     invalidatedThrough: 0,
+    drawPreviewBytes: 8,
     endSilently: () => 'ended',
   });
 
@@ -43,6 +45,7 @@ test('it grants each image and each hold for an image that a tool asks for', () 
     records: [],
     fallbackKey: 'run-1',
     invalidatedThrough: 0,
+    drawPreviewBytes: 8,
     endSilently: () => 'ended',
   });
 
@@ -51,5 +54,7 @@ test('it grants each image and each hold for an image that a tool asks for', () 
       { mediaType: 'image/png', bytes: new Uint8Array(6).fill(1) },
     ]),
     isHeld: session.holdImageRoom?.('call-1'),
-  }).toStrictEqual({ isReserved: true, isHeld: true });
+    room: session.readImageRoom?.(),
+    drawPreviewBytes: session.drawPreviewBytes,
+  }).toStrictEqual({ isReserved: true, isHeld: true, room: undefined, drawPreviewBytes: 8 });
 });

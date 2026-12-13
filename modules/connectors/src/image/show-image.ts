@@ -1,5 +1,6 @@
 import type { ToolImage, ToolRun } from '@heynixie/tools/definition';
 import { fitFetchedImage } from '../fetch/fit-fetched-image';
+import { pickImagePreview } from './pick-image-preview';
 
 export interface ShownImage {
   // the picture for the model, or null when the session's caps leave no room for it
@@ -27,7 +28,8 @@ export async function showImage(
     run.session?.releaseImageRoom?.(heldKey);
   }
 
-  return fitted.kind === 'image' && reserve([fitted.image])
-    ? { image: fitted.image }
-    : { image: null };
+  const limit = heldKey === undefined ? undefined : run.session?.drawPreviewBytes;
+  const preview = pickImagePreview(fitted, limit);
+
+  return { image: preview !== null && reserve([preview]) ? preview : null };
 }

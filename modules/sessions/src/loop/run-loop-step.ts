@@ -74,6 +74,7 @@ export async function runLoopStep(
     buildLinkSession({
       records,
       fallbackKey: stepRunID,
+      drawPreviewBytes: loop.images.bytes,
       invalidatedThrough: step.marks.invalidatedThrough,
       endSilently: silence.end,
     }),

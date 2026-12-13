@@ -9,6 +9,7 @@ export interface LinkSessionSource {
   // the key of a call before any opening, such as the step's run ID
   readonly fallbackKey: string;
   readonly invalidatedThrough: number;
+  readonly drawPreviewBytes: number;
   readonly endSilently: () => SilentEnd;
 }
 
@@ -23,6 +24,9 @@ export function buildLinkSession(source: LinkSessionSource): ToolSession {
     invalidatedThrough: source.invalidatedThrough,
     endSilently: source.endSilently,
     reserveImages: () => true,
+
+    // A new preview can displace older images up to the full limit of one request.
+    drawPreviewBytes: source.drawPreviewBytes,
     holdImageRoom: () => true,
     releaseImageRoom: () => {},
   };
