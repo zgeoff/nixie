@@ -221,9 +221,10 @@ type LogReadInput = {
 
 ## How to compare providers
 
-Run the same calls on the deployed network from the same device. Compare the current call path, each
-candidate and a direct voice session. Alternate their order. Keep the prompts, voice settings where
-comparable, tool delays and audio conditions fixed. Include quiet speech and interruptions.
+Start with a few paired calls directly to the candidates. Reuse the same invented caller audio and
+scripted tool results. Compare viable adapters on the deployed network from the same device against
+their direct sessions. Leave the old hand-off path out of the trial. Alternate the order and keep
+the prompts, tool delays and audio conditions fixed. Include quiet speech and interruptions.
 
 Run the same scripted contract tests against a fake and each real adapter. Change only the adapter
 and its settings between providers. If the call runner needs a provider-specific branch, revise the
@@ -242,8 +243,9 @@ contract before comparing speeds.
 
 Measure at the device. Report connection time, time from the end of speech to the first useful
 words, time to the requested result, longest silent gap and time to stop playback on interruption.
-An acknowledgement alone never counts as the answer. Report median and 90th percentile by scenario,
-with sample counts, failures, premature cutoffs and missed speech. Separate network, model and tool
+An acknowledgement alone never counts as the answer. For a small sample, show individual times.
+Report the median and 90th percentile only for repeated trials with enough observations. Include
+sample counts, failures, premature cutoffs and missed speech. Separate network, model and tool
 timings where observable. Count model guest starts for each exchange. Record cost per completed call
 and ask listeners to rate how natural each call sounds. Keep the provider's name from listeners.
 Compare each candidate with the fastest correct direct session and report the added delay. Do not
