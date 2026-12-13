@@ -35,11 +35,12 @@ credential. Without coding configuration, the server omits the tools, event sour
 sweep, and leaves existing coding tasks unclaimed. See [credentials](credentials.md) and
 [feature switches](../platform/feature-switches.md).
 
-`coding.start` returns a task ID. To start a session, supply the Git repository's HTTPS or SSH
-address and use a configured target on an atc daemon. Put the context the coding agent needs in the
-brief, because atc receives the brief as its prompt. The caller authorizes atc to trust the
-requested Git checkout when they start a session. To join, use the session's short ID. Nixie keeps
-the brief and refuses overrides for the session's target, agent or model.
+The assistant receives a task ID when `coding.start` creates a task. To start a session, supply the
+Git repository's HTTPS or SSH address and use a configured target on an atc daemon. Put the context
+the coding agent needs in the brief, because atc receives the brief as its prompt. The caller
+authorizes atc to trust the requested Git checkout when they start a session. To join, use the
+session's short ID. Nixie keeps the brief and refuses overrides for the session's target, agent or
+model.
 
 `coding.list_sessions` gives the assistant stable short IDs and shows open bindings for sessions on
 configured targets that have yet to end. A listing can be partial when a daemon is down. The tool
@@ -51,9 +52,13 @@ moved outside the configured targets.
 For a new session, nixie creates the task and queues the spawn in the same transaction, so the user
 can have a task before atc has a session. The assistant sees `starting` in `task.list` and
 `coding.read` until the session starts. If a rule holds the start or the spawn, the assistant sees
-`awaiting_approval` and the short proposal ID. Only a held spawn already has a task ID. The
-assistant hears when the session starts or when nixie needs the user to confirm an uncertain
-outcome. If the spawn fails, the assistant receives the failure report immediately.
+`awaiting_approval` and the short proposal ID. If the user must approve `coding.start`, nixie waits
+for approval before creating the task. If the user must approve the spawn, the assistant has the
+task ID.
+
+Nixie tells the assistant when the session starts or when the user needs to confirm whether it
+started. If the spawn fails, nixie ends the task and reports the failure to the assistant as soon as
+the queue settles it.
 
 Check for an open binding inside both transactions that can bind a session, when nixie creates a
 joined task and when it commits the binding after a spawn. A check before either write can miss a
@@ -111,8 +116,9 @@ session no longer exists. A suspended session stays open.
 Use `coding.read` for the current state from atc, because the task list shows the last state
 recorded in the binding. The tool limits the length of the last reply and can fetch the prompt or
 the end of the transcript on request. Treat session text as outside content in reads, forwarded
-events and reports. The tools that take a task ID refuse tasks from another runner, finished tasks
-and tasks without an unreleased binding.
+events and reports. The tools that take a task ID refuse tasks from another runner and finished
+tasks. Before nixie binds the session to the task, the assistant can use `coding.read` to check
+whether the session has started. The other coding tools that take a task ID require a binding.
 
 ## Releasing a session
 
