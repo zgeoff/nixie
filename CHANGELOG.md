@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.166.0](https://github.com/zgeoff/nixie/compare/v0.165.0...v0.166.0) (2026-12-13)
+
+
+### Features
+
+* **chat:** send photos and audio without a caption ([#1988](https://github.com/zgeoff/nixie/issues/1988)) ([adfaead](https://github.com/zgeoff/nixie/commit/adfaeada771fd7fcf26e4525f23d09253935f64b))
+* **skills:** edit and retire skills without manual reloads ([#1991](https://github.com/zgeoff/nixie/issues/1991)) ([66e3386](https://github.com/zgeoff/nixie/commit/66e338655b1c123c8dcf3a2115ca38957be906e0))
+
+
+### Bug Fixes
+
+* **memory:** show the original and edit dates on changed memories ([#1990](https://github.com/zgeoff/nixie/issues/1990)) ([ef23b03](https://github.com/zgeoff/nixie/commit/ef23b030540f2c923eed536ee72204b0436ee393))
+* **notebook:** report only broken links to the assistant ([#1993](https://github.com/zgeoff/nixie/issues/1993)) ([4b1f5f2](https://github.com/zgeoff/nixie/commit/4b1f5f228f184e5c3ef74f3de340e27c222789f1))
+* **tasks:** reject unknown scheduled tools before approval ([#1989](https://github.com/zgeoff/nixie/issues/1989)) ([8a973c4](https://github.com/zgeoff/nixie/commit/8a973c4106365fb2285aa71bec13fb292f872fed))
+
 ## [0.165.0](https://github.com/zgeoff/nixie/compare/v0.164.0...v0.165.0) (2026-12-13)
 
 
