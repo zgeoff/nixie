@@ -71,7 +71,9 @@ export function DeviceList(): ReactNode {
                 <button
                   type="button"
                   disabled={remove.isPending}
-                  onClick={() => setConfirming(null)}
+                  onClick={() => {
+                    setConfirming(null);
+                  }}
                 >
                   Cancel
                 </button>
