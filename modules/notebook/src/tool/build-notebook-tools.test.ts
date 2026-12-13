@@ -68,22 +68,26 @@ test.each([
   expect(tool?.declaration.results[field]).toBe(mark);
 });
 
-test('it tells the assistant that a note named only in another note counts as an orphan', async () => {
+test('it describes broken links without suggesting housekeeping', async () => {
   const ctx = await startTestNotebook();
 
   const check = buildNotebookTools(() => ctx.notebook).find(
     (entry) => entry.name === 'notebook.check',
   );
 
-  expect(check?.description).toMatch(/orphan/iu);
+  expect(check?.description).toInclude('forgotten');
+  expect(check?.description).not.toMatch(/orphan|reminder|repeated reason/iu);
 });
 
-test('it tells the assistant that an orphan is a note that is not retired', async () => {
-  const ctx = await startTestNotebook();
+test.each(['notebook.read', 'notebook.write'])(
+  'it leaves placement advice out of %s',
+  async (name) => {
+    const ctx = await startTestNotebook();
 
-  const check = buildNotebookTools(() => ctx.notebook).find(
-    (entry) => entry.name === 'notebook.check',
-  );
+    const tool = buildNotebookTools(() => ctx.notebook).find((entry) => entry.name === name);
 
-  expect(check?.description).toInclude('orphans, notes that are not retired');
-});
+    expect(tool?.description).not.toMatch(
+      /too unsettled|long thoughts?|short fact|memory\.remember/iu,
+    );
+  },
+);

@@ -13,13 +13,10 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
     name: 'notebook.write',
     loaded: true,
     description:
-      'Writes a new note in your notebook, your own workspace, and returns its ID. Use it for ' +
-      'thinking too long or too unsettled for memory, such as research, a diary, or an ' +
-      'argument with one of your memory items. For a short fact, use memory.remember. nixie ' +
-      'never puts a note in a turn, and you see one only when you open it with notebook.read ' +
-      'or find it with notebook.find, so give each note a title and tags that say what it ' +
-      'holds. To tie a note to what it rests on or argues with, use notebook.link. When the ' +
-      'notebook is full, the call is refused, and you forget a note to make room.',
+      'Writes a new note in your notebook and returns its ID. You see a note only when you ' +
+      'open it with notebook.read or find it with notebook.find, so give it a descriptive ' +
+      'title and tags. Use notebook.link to connect related notes and memories. When the ' +
+      'notebook is full, the call is refused.',
     input: z.strictObject({
       title: titleInput,
       body: z

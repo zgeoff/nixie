@@ -35,8 +35,7 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
     name: 'notebook.read',
     loaded: true,
     description:
-      'Opens a note from your notebook, where you keep thinking that is too long or too ' +
-      'unsettled for memory. It returns the title, tags, body and version, with the links to ' +
+      'Opens a note from your notebook. It returns the title, tags, body and version, with the links to ' +
       'and from the note. Use it before you edit a note, because notebook.edit needs the ' +
       'version you read for any change but an append. A long body comes in parts, cut at a paragraph break, and only part ' +
       '1 holds the links, at most 25 each way, with their totals. To follow more links, use ' +
