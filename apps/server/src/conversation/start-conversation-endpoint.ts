@@ -353,6 +353,7 @@ export async function startConversationEndpoint(
     ...search,
     ...listen,
     ...images,
+    ...(tools.images === null ? [] : [tools.imageForget]),
     buildModelListTool(bounds.models, tools.images?.config ?? null),
     ...devices,
     ...tools.ringTools,

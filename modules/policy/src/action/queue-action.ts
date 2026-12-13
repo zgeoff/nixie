@@ -65,7 +65,7 @@ export async function queueAction(
     callSequence: payload.callSequence,
     riskClass: row.riskClass,
     deadlineAt: payload.deadlineAt ?? null,
-    runsInStep: !hasQueuedEffect(payload.effects),
+    runsInStep: !hasQueuedEffect(payload.effects, payload.tool),
   });
 
   return { actionID };

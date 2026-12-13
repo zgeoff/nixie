@@ -26,7 +26,7 @@ export const phoneDeclarations = {
     results: {},
   },
   forget: {
-    effects: ['note'],
+    effects: ['delete'],
     destinations: [],
     amount: null,
     content: [],

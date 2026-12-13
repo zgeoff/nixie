@@ -135,7 +135,7 @@ function assertExecution(
   declaration: EffectDeclaration,
   name: string,
 ): void {
-  const execution = hasQueuedEffect(declaration.effects) ? 'queued' : 'direct';
+  const execution = hasQueuedEffect(declaration.effects, name) ? 'queued' : 'direct';
 
   // a queued tool whose prepare step adds the queued effect, such as a click that sends only unless
   // it follows a plain link, declares the reading effects alone
