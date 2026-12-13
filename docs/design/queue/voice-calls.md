@@ -46,9 +46,10 @@ configuration. The adapter translates the provider's connection setup, speech ev
 identifiers and interruption signals. The call thread sees the same events with a test double.
 
 ```ts
-// Current direct route. The device connection depends on the audio route under test.
-const opened = await speech.open({ sdpOffer, voice, instructions, context, tools });
-// → { sessionID: 's7', sdpAnswer: '…' }
+// Prefer direct audio. A relay takes a device stream instead of an offer and answer.
+const audio = { route: 'direct', sdpOffer } as const;
+const opened = await speech.open({ audio, voice, instructions, context, tools });
+// → { sessionID: 's7', route: 'direct', sdpAnswer: '…' }
 // During the call, the host receives a tool request and returns its recorded outcome.
 await speech.send('s7', {
   kind: 'results',
@@ -57,7 +58,7 @@ await speech.send('s7', {
 });
 // → 'accepted' once the session includes the results, or 'unknown' on connection loss
 
-// Calls module. Retain the existing connection and refusal types.
+// Calls module. Keep the existing refusal types.
 interface SpeechLayer {
   readonly model: string;
   open(input: OpenSpeech): Promise<OpenedSpeech | SpeechRefused>;
@@ -68,11 +69,17 @@ interface SpeechLayer {
 }
 
 interface OpenSpeech {
-  // …existing fields
+  audio: { route: 'direct'; sdpOffer: string } | { route: 'relay'; stream: DeviceAudio };
+  voice: string;
+  instructions: string;
   context: CallLine[];
   tools: { name: string; description: string; inputSchema: object }[];
 }
 
+// DeviceAudio carries live audio both ways on the authenticated device connection.
+type OpenedSpeech =
+  | { sessionID: string; route: 'direct'; sdpAnswer: string }
+  | { sessionID: string; route: 'relay' };
 type CallLine = {
   source: 'user' | 'assistant' | 'brief' | 'report' | 'outcome';
   text: string;
@@ -139,7 +146,7 @@ type ToolRequest = { requestID: string; name: string; input: unknown };
   look up the minute price in voice definitions by provider, model and voice together. Pin the tuple
   and price in the call record. Refuse a missing or mismatched rate. If the pinned settings become
   unavailable, end the call at its recorded rate. Keep connection refusals for failures that require
-  the device offer. Never switch providers mid-call.
+  the device connection. Never switch providers mid-call.
 - Keep provider names, voices, codecs and wire formats out of the call runner. Validate the selected
   voice and model in the adapter. Reject unsupported settings with the field to change.
 
@@ -294,9 +301,12 @@ type LogReadInput = {
 
 ## Constraints
 
-- Keep the existing ring limits, quiet hours, single carrying device, reconnect window and call
-  minute charges. Reconnecting never restarts the billing clock. Charge delegated work once under
-  its task budget.
+- When you call, play a soft repeating tone locally while connecting. Stop it immediately on
+  readiness, cancellation or failure. Keep it out of the microphone stream and room calibration.
+- For incoming calls, play a ringtone only while ringing. Respect device sound settings, quiet
+  hours, do not disturb and ring limits. Stop on every device on answer, decline or expiry.
+- Keep one carrying device, the reconnect window and minute charges. Reconnecting never restarts the
+  billing clock. Charge delegated work once under its task budget.
 - On interruption, stop playback, cancel undispatched requests and cancel any pending goodbye.
   Suppress late speech from the cut turn. Supply completed outcomes silently by action ID.
 - Emit `played` only when the device confirms playback finished. Require a working completion signal
@@ -308,11 +318,14 @@ type LogReadInput = {
 - On reconnect, rebuild from the call log and the allowed opening context. Discard old session
   events and pending speech. Keep accepted tasks running. Supply pending action IDs and known
   outcomes as context. Resume reconciliation by action ID. Never replay a request to resume it.
-- On user hang-up, revocation or exhausted budget, stop accepting requests immediately. On an
-  assistant hang-up, keep metering until the requesting turn plays, ends silently or reaches the
-  existing playback timeout, starting when the host accepts the hang-up request. Refuse further
-  tools during the goodbye. A new utterance cancels hang-up. A provider cut or drop ends it. The
-  adapter closes immediately when the host calls `close`.
+- When the assistant requests hang-up, refuse new tools but keep listening and metering. Wait for
+  the goodbye's final `played` or `silent` event, then allow two more seconds before closing. Start
+  that timer once and retire the playback timeout. If playback never finishes, close at the existing
+  playback timeout measured from the hang-up request.
+- If you speak during the goodbye or those two seconds, cancel the pending hang-up and resume the
+  call. Act on speech onset without waiting for a transcript. Ignore stale timers and playback
+  events. A provider cut or drop during a pending goodbye ends the call.
+- If you press hang-up, close immediately. Revocation and budget exhaustion also bypass both waits.
 - Close and settle once even if the provider disconnects during hang-up. If the closing report
   fails, send the text conversation the existing no-summary report under the same call ID.
 
@@ -327,7 +340,9 @@ path.
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Make a cold outgoing call and speak as soon as it connects     | Hear the first answer without a second prompt, a reload or another call.       |
 | Answer a cold incoming call with a readable reason             | Hear why the assistant called without needing to speak first.                  |
-| Interrupt a goodbye while it plays                             | The call stays open. An explicit end from the device still closes it once.     |
+| Answer a ringing call on another device or let it expire       | All ringing stops. A muted device stays silent.                                |
+| Speak during goodbye or one second after playback              | Keep talking past the old deadline. No stale timer closes the call.            |
+| Stay quiet after goodbye or press hang-up                      | Close once after two seconds of silence or immediately on your command.        |
 | Finish a call with a tool lookup and a cut reply               | Read both speakers in order. Distinguish missing text from unheard audio.      |
 | Play a brief noise followed by silence over a reply            | The volume may dip. The reply continues and no user turn starts.               |
 | Interrupt with a short word as playback ends                   | Capture the word once, including its start. Suppress the rest of the reply.    |
@@ -365,16 +380,10 @@ it. Keep the speech provider separate from the profiles used by the loop.
 - Make the speech provider replaceable behind the existing adapter boundary.
 - Try Grok Voice first. Both voices sounded acceptable in the listening trial. Grok started speaking
   sooner in the paired calls, but took longer to detect interruptions.
-
-## Designer's calls and assumptions
-
-- **Measure the network path.** The desktop trial puts the relay beside the browser. Compare that
-  route with a relay on the deployed host using the same device and audio. A device-to-host echo
-  test measures only that leg. It cannot establish the full delay through the provider. Compare time
-  to useful speech on both routes before cutover. Require server control of tools, transcripts and
-  interruptions on either route.
-- **Keep long work on the loop.** A background task can finish after a call drops. A second model on
-  every question would put its full response time back in the spoken exchange.
+- Prefer direct device audio when the host can control tools and interruptions and receive both
+  transcripts. Otherwise use a WebSocket relay through the host. Select the route before the call.
+  Measure time to useful speech on the deployed route. A local relay or an echo test alone cannot
+  establish the full delay.
 
 ## Builder decides
 
@@ -382,10 +391,6 @@ it. Keep the speech provider separate from the profiles used by the loop.
 
 ## Open questions
 
-- The audio route still needs a decision. The offer and answer above describe the current direct
-  route. A WebSocket relay needs a device stream in their place. Keep production unchanged.
-- Confirm when the device should play a connecting or ringing sound and whether to extend the window
-  for interrupting a goodbye beyond playback. Until then, keep the existing lifecycle.
 - The owner decides which briefs and tool results the provider may receive. Until then, keep the
   [current speech prompt](../../architecture/channels/calls.md) and use invented histories in
   trials.
