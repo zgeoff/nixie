@@ -94,8 +94,12 @@ test('it returns the first 50 broken links in edit order and counts all of them'
     ctx.clock.advance(60_000);
   }
 
+  const [oldest] = notes;
+
+  invariant(oldest !== undefined);
+
   const edited = await ctx.call('notebook.edit', {
-    note: notes[0],
+    note: oldest,
     version: 1,
     changes: [{ find: 'Body.', replace: 'Revised.' }],
   });
