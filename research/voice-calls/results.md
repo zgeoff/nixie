@@ -36,17 +36,19 @@ speech in 907 to 933 ms. At the same threshold, the browser detected a copy of t
 we reduced its volume by 20 dB.
 
 The interactive prototype samples 300 ms of room sound locally while connecting. It filters low
-rumble and asks the browser to suppress noise and echo without automatic gain. It sends silence
-between bursts of speech and holds 60 ms of input to preserve the first syllable.
+rumble and asks the browser to suppress noise and echo without automatic gain. The interruption
+detector controls playback only. During a call the browser forwards every processed microphone frame
+with the same 60 ms delay unless the caller mutes.
 
 When the level rises and varies, the browser lowers the reply to 38% amplitude over 80 ms. Sustained
 speech fades to a pause. If the provider never confirms speech, the browser resumes the queued
 reply. A short acknowledgement can still interrupt if the provider detects it as speech.
 
-In two browser trials with synthetic fan noise, the gate sent silence for about six seconds each.
-The model responded to a quiet recording and used the calendar tool for speech mixed with fan noise.
-Two steady tones can still lower playback briefly before the detector recognizes the repetition.
-This detector measures sound levels. It cannot identify words.
+We mixed a quiet recording with synthetic fan noise. At half volume, the earlier microphone gate
+discarded 25 of 87 frames containing speech. At quarter volume, it discarded 76. With the gate
+removed, the browser forwarded all 87 at both levels. In a live call, the provider detected no
+speech during eight seconds of fan noise alone. In separate calls it answered a quiet question, used
+the calendar tool over fan noise and detected a spoken interruption.
 
 ## Untested
 

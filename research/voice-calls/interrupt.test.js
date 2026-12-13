@@ -9,13 +9,13 @@ const fan = Array.from({ length: 150 }, (_, i) => 720 + Math.sin(i / 3) * 65);
 test('calibration ignores an empty startup buffer and an isolated spike', () => {
   const detector = createInterruptDetector([0, 0, 0, 800, 840, 750, 12000]);
   for (const value of [680, 1100, 750, 900]) {
-    expect(detector.observe(value, true)).toEqual({ gain: 1, open: false });
+    expect(detector.observe(value, true)).toEqual({ gain: 1, detected: false });
   }
 });
-test('steady room noise above the old cutoff leaves playback alone and closes the microphone gate', () => {
+test('steady room noise above the old cutoff leaves playback alone and triggers no interruption', () => {
   const frames = observe([0, 0, 0, 0, 0, ...fan]);
   expect(frames.every((f) => f.gain === 1)).toBeTrue();
-  expect(frames.slice(-80).every((f) => !f.open)).toBeTrue();
+  expect(frames.slice(-80).every((f) => !f.detected)).toBeTrue();
 });
 test('a loud click never ducks a reply', () => {
   expect(observe([...fan, 5000, 3500, ...fan]).every((f) => f.gain === 1)).toBeTrue();
@@ -37,33 +37,33 @@ test('muting clears the hold and keeps the learned room level', () => {
   const detector = createInterruptDetector();
   for (const level of [...fan, 1850, 3500, 2400]) detector.observe(level, true);
   for (let i = 0; i < 100; i++)
-    expect(detector.observe(null, true)).toEqual({ gain: 1, open: false });
-  expect(detector.observe(800, true)).toEqual({ gain: 1, open: false });
+    expect(detector.observe(null, true)).toEqual({ gain: 1, detected: false });
+  expect(detector.observe(800, true)).toEqual({ gain: 1, detected: false });
 });
-test('quiet speech opens the microphone after a quiet room', () => {
+test('the detector recognizes quiet speech after a quiet room', () => {
   const frames = observe([...Array(60).fill(12), 230, 360, 310, 370], false);
-  expect(frames.at(-1).open).toBeTrue();
+  expect(frames.at(-1).detected).toBeTrue();
   expect(frames.at(-1).gain).toBe(1);
 });
 test('speaking immediately does not set the room level to the first syllable', () => {
-  expect(observe([2000, 4300, 3000], false).at(-1).open).toBeTrue();
+  expect(observe([2000, 4300, 3000], false).at(-1).detected).toBeTrue();
 });
 test('a fan beating after connection does not repeatedly pause the reply', () => {
   const frames = observe(Array(75).fill([730, 1540]).flat());
   expect(frames.every((frame) => frame.gain > 0)).toBeTrue();
-  expect(frames.slice(-100).some((frame) => frame.open)).toBeFalse();
+  expect(frames.slice(-100).some((frame) => frame.detected)).toBeFalse();
 });
-test('a voice just above the fan and words with separated peaks get through', () => {
+test('the detector recognizes speech over a fan and separated peaks', () => {
   const detector = createInterruptDetector([800, 800, 800]);
   expect(
-    [900, 1150, 1300, 1150, 1400, 950].some((level) => detector.observe(level, false).open),
+    [900, 1150, 1300, 1150, 1400, 950].some((level) => detector.observe(level, false).detected),
   ).toBeTrue();
-  expect(observe([180, 90, 380, 95, 320, 75, 220], false).at(-1).open).toBeTrue();
-  expect(observe([650, 1100, ...Array(40).fill(900)], false).at(-1).open).toBeTrue();
+  expect(observe([180, 90, 380, 95, 320, 75, 220], false).at(-1).detected).toBeTrue();
+  expect(observe([650, 1100, ...Array(40).fill(900)], false).at(-1).detected).toBeTrue();
 });
-test('a long vowel stays audible and a slow fan beat settles', () => {
+test('the detector tracks a long vowel and a slow fan beat settles', () => {
   const vowel = observe([650, 1100, ...Array(68).fill(900)], false);
-  expect(vowel.at(-1).open).toBeTrue();
+  expect(vowel.at(-1).detected).toBeTrue();
   const tones = Array.from({ length: 150 }, (_, frame) => {
     let power = 0;
     for (let sample = 0; sample < 480; sample++) {
@@ -73,5 +73,5 @@ test('a long vowel stays audible and a slow fan beat settles', () => {
     return Math.sqrt(power / 480);
   });
   const tail = observe(tones).slice(-75);
-  expect(tail.every((f) => !f.open && f.gain === 1)).toBeTrue();
+  expect(tail.every((f) => !f.detected && f.gain === 1)).toBeTrue();
 });

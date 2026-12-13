@@ -1,6 +1,6 @@
 import { createInterruptDetector } from './interrupt.js';
 
-class CallAudio extends AudioWorkletProcessor {
+export class CallAudio extends AudioWorkletProcessor {
   constructor() {
     super();
     this.room = [];
@@ -79,7 +79,7 @@ class CallAudio extends AudioWorkletProcessor {
     }
     // A brief gap between network packets is part of the same reply.
     this.tail = this.queue.length ? 4 : Math.max(0, this.tail - 1);
-    const { gain, open } = this.detector.observe(
+    const { gain } = this.detector.observe(
       this.muted ? null : level,
       this.tail > 0 && !this.drop,
     );
@@ -87,10 +87,10 @@ class CallAudio extends AudioWorkletProcessor {
       if (gain === 0 && this.target !== 0 && this.queue.length) this.port.postMessage('paused');
       this.fade(gain);
     }
-    // Keep the first consonant while the detector waits for the second strong frame.
+    // A false negative may delay the fade, but must never discard the caller's words.
+    // Preserve the 60 ms between local detection and the provider hearing the same sound.
     this.recent.push(this.buffer);
     const frame = this.recent.length > 3 ? this.recent.shift() : new Int16Array(480);
-    if (!open || this.muted) frame.fill(0);
     this.port.postMessage(frame.buffer, [frame.buffer]);
     this.buffer = new Int16Array(480);
     this.index = 0;

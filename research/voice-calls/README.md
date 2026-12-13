@@ -22,11 +22,12 @@ Test that rule on a phone before replacing the call runner.
 
 From the repository root, install the pinned dependencies with `bun install --frozen-lockfile`. Use
 a shell with access to the speech provider's API key. A call sends microphone audio to the provider
-and costs money. Use invented details. The trial never connects to a nixie deployment.
+and costs money. The microphone stays open between words until you mute or hang up. Use invented
+details. The trial never connects to a nixie deployment.
 
 ```sh
 cd research/voice-calls
-bun test ./tools.test.ts ./interrupt.test.js
+bun test ./tools.test.ts ./interrupt.test.js ./audio.test.js
 bun run typecheck
 op read 'op://<vault>/<item>/<field>' | bun server.ts
 ```

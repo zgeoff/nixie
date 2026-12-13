@@ -47,14 +47,14 @@ export function createInterruptDetector(room = []) {
         resetBurst();
         gaps = hold = pause = cooldown = overlap = 0;
         lastPeak = lastQuiet = levels.length = 0;
-        return { open: false, gain: 1 };
+        return { detected: false, gain: 1 };
       }
       levels.push(level);
       if (levels.length > 60) levels.shift();
       if (repeatingPeak(levels)) {
         hold = pause = overlap = lastPeak = 0;
         resetBurst();
-        return { open: false, gain: 1 };
+        return { detected: false, gain: 1 };
       }
       const loud = level > Math.max(105, floor * 1.35);
       if (loud) {
@@ -96,7 +96,7 @@ export function createInterruptDetector(room = []) {
         cooldown = 90;
       }
       const gain = pause > 0 ? 0 : overlap >= 2 && cooldown === 0 ? 0.38 : 1;
-      return { open: hold > 0, gain };
+      return { detected: hold > 0, gain };
     },
   };
 }
