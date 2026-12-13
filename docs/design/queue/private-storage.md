@@ -56,9 +56,25 @@ type Change =
   | { remove: string };
 type FileRef = { file: string } | { path: string };
 type Entry = { file: string; path: string; mediaType: string; size: number };
-type Failure = 'missing' | 'stale' | 'invalid_path' | 'conflict' | 'too_large' | 'unavailable';
+type Failure =
+  | { error: 'stale'; current: Snapshot }
+  | { error: 'missing' | 'invalid_path' | 'conflict' | 'too_large' | 'unavailable' };
+
+await projects.head(saved.project); // → the latest Snapshot
+await projects.commit(saved, [], requestForRetry); // → { error: 'stale', current }
+
+// Storage stages bytes outside the writer. The feature joins the final transaction.
+const staged = await projects.stage({ name: 'harbour', changes }, createRequest);
+await withWriteTransaction(writer, async (tx) => {
+  const snapshot = await projects.apply(tx, staged); // throws on conflict, rolling back the batch
+  await projects.pin(tx, snapshot, widgetID);
+  await widgets.register(tx, widgetID, snapshot);
+});
 ```
 
+- List descendants recursively. Use the same staging and apply path for create and commit.
+  Registering a widget pins its working snapshot. Publishing replaces its live pin in the
+  transaction that updates the widget. Releasing a pin leaves history intact.
 - Scope each operation to a project the calling feature authorises. Apply the existing policy checks
   before a tool can read or change it. Expose short IDs to the model.
 - Resolve paths relative to the project root. Use case-sensitive names and slash separators. Reject
@@ -102,6 +118,10 @@ interface BlobStore {
 
 ## Constraints
 
+- Only you can request permanent project erasure. Refuse while any feature still references the
+  project and list what to detach first. Retirement alone does not release a reference. Once erasure
+  begins, reject new references and reads, including historical reads.
+
 - Keep file contents, paths, names and other personal metadata erasable. Record references and
   operation outcomes in the log without copying private text into permanent fields.
 - Removing a file leaves earlier revisions readable. Retiring a widget keeps its project. A
@@ -113,7 +133,9 @@ interface BlobStore {
   limit. Never discard old revisions to make space.
 - Use the [existing backup pair](../../architecture/platform/backups.md) for SQLite. Verify a
   restore by reading the current and pinned revisions and checking their contents. Exclude pending
-  writes from visible trees after recovery.
+  writes from visible trees after recovery. If you enable offsite backups, the pair includes every
+  project. Show that destination when you enable backups. Sending a copy to a coding workspace or
+  repository is a separate, explicit action.
 - A future external adapter must preserve a consistent set of blobs for each retained backup and
   verify them before restore. Block activation until backup, restore and erasure work with that
   adapter. Copy and verify live blobs before switching readers. Preserve IDs across the switch.

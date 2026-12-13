@@ -6,7 +6,8 @@
 
 When friends come over, you can tell the companion that others are present with one tap. Switch back
 to **Private** when you have the room to yourself. The companion can take that context into account
-in conversation or when choosing what to show.
+in conversation or when choosing what to show. Private describes your surroundings. It makes no
+promise about what a device will display or play. Only the main conversation gets the notice.
 
 ## Shape
 
@@ -14,7 +15,7 @@ in conversation or when choosing what to show.
 flowchart LR
   client[Signed-in client] --> change[Set current context]
   change --> state[Latest value]
-  change --> event[One conversation event]
+  change --> event[Wake the main conversation once]
   state --> clients[Other signed-in clients]
   state --> opening[Conversation opening]
 ```
@@ -34,10 +35,14 @@ await surroundings.set({ value: 'others_present', version: 3 });
   choice and says nothing about who else can access a device.
 - Commit the value and the event together. Repeating the current value succeeds silently. On a
   conflicting stale edit, show the latest choice before you try again. When offline, show that a
-  change has yet to reach nixie and leave the last confirmed choice visible.
+  change has yet to reach nixie and leave the last confirmed choice visible. Ask for a new tap on
+  reconnect so yesterday's choice cannot replace today's.
 - On a change, give the conversation one factual notice, such as “Others are present.” or “The
   setting is now Private.” After a restart or compaction, render the current choice once with the
-  conversation status. Never replay an older value as the current one.
+  conversation status. When opening a session, acknowledge pending changes through the version in
+  that status without inserting a second notice. Multiple pending changes at session opening
+  collapse into that single current value. During an active turn, deliver changes at the next
+  ordinary inbox read. Never replay an older value as the current one.
 - Keep the wording brief. Leave tone and judgement to the companion. A change requires no spoken or
   written acknowledgement.
 

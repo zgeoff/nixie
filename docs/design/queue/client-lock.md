@@ -6,7 +6,8 @@
 
 You can leave a laptop on the kitchen table and lock nixie without signing out. After a period
 without input, nixie locks that client for you. Use a passkey to pick up where you left off. Other
-devices and background tasks carry on.
+devices and background tasks carry on. With locking enabled, an idle lock leaves a connected call
+running. Locking manually ends it after a warning.
 
 ## Shape
 
@@ -14,7 +15,9 @@ devices and background tasks carry on.
 stateDiagram-v2
   [*] --> Checking
   Checking --> Open: Current session is unlocked
-  Checking --> Locked: Locked, offline or past deadline
+  Checking --> Checking: Offline, keep covered
+  Checking --> Locked: Locked or past deadline
+  Open --> Checking: Connection lost, cover immediately
   Open --> Locked: Lock now or idle deadline
   Locked --> Open: Server accepts passkey for this lock
   Open --> SignedOut: End session
@@ -35,13 +38,16 @@ await client.unlock({ generation: 7, assertion }); // → { locked: false, gener
 
 - Offer **Lock now** and a per-client idle interval after the first passkey is registered. Before
   enabling lock on a client, confirm that you can use a registered passkey there. Offer a sign-out
-  and re-enrolment path when you lose access.
+  and re-enrolment path when you lose access. After you enable locking and confirm the passkey,
+  start the idle clock immediately.
 - While open, send bounded activity updates for actual keyboard, pointer or touch input. Ignore
   streamed replies, refreshes, notifications, mouse movement and visible-page heartbeats. Reject an
   update for an old generation or one arriving after expiry.
 - Lock locally immediately on request or expiry, even offline. Persist a pending manual lock until
   the server acknowledges it. Cover restored pages before rendering. Check the deadline on resume
-  and before each private server operation. A lost connection never unlocks a page.
+  and before each private server operation. Cover the page on connection loss. On reconnect lift the
+  cover only if the server confirms the session is open, time remains and no local lock is pending.
+  Covered and locked pages send no presence heartbeats.
 - Require a fresh [passkey check](../../architecture/channels/auth.md) bound to this session and
   generation for unlock. A cancelled check leaves the cover in place. A newer lock wins over an
   earlier unlock. Revoking the session always wins.
@@ -49,6 +55,8 @@ await client.unlock({ generation: 7, assertion }); // → { locked: false, gener
   active-call controls below as an exception. Refuse other private reads and commands and stop
   private streams. Clear cached views, thumbnails and page titles that could show content. Unlock by
   fetching current data again.
+- Enable automatic locking separately on each client. Locking once does not enrol the client in
+  automatic locking. If a connected call drops while locked, unlock before reconnecting.
 - Keep notification content generic for a lock-enabled client, including while open. A preview
   delivered earlier can remain visible after you step away. Open a notification through the same
   lock check. Never put the message or caller name on the lock screen.

@@ -8,6 +8,9 @@ The companion can build a small project once, try changes in preview and publish
 screen that uses it. You can put the same weather display on two screens, or use two copies with
 different locations. A temporary photo or message still takes one `device.show` call.
 
+Upgrading clears previous region contents and saved layouts. Devices stay enrolled. Rebuild layouts
+with widgets in place of the old region types.
+
 ## Shape
 
 ```mermaid
@@ -59,13 +62,21 @@ widget.publish({ widget: 'wp5rqaz3gc', revision: '7utcqr2vkc' });
 
 - A widget project has an entry page, relative files and a manifest for metadata, optional input and
   event schemas, packages, images and declared data sources. Derive the portable manifest from the
-  same metadata that the tools edit. Reject two sources for a setting.
+  same metadata that the tools edit. Reject two sources for a setting. Use `index.html` by default.
+  Accept `entry`, `packages`, `images` and `sources` alongside the metadata in `widget.write`. Use
+  the existing page declaration shapes for those three lists. A `widget.edit` change with `metadata`
+  replaces the named fields in a new revision, even if no file changed. Validate declared references
+  and static imports at publish time. Report a missing dynamically chosen path at render time.
 - Create with `widget.write`. To replace a project, supply its ID and current working revision.
   Apply each `widget.edit` batch atomically against that revision. Support changing metadata,
-  replacing files, targeted text edits and removing files.
+  replacing files, targeted text edits and removing files. For a text edit use
+  `{ path, find, replace }` with exactly one literal match. For a binary asset use `{ put, file }`
+  with a stored file ID the caller can read. Copy the bytes into the project. To restore a draft,
+  pass `{ widget, revision, copyFrom }` to `widget.write` with the current working revision and a
+  past revision of the same project.
 - Keep drafts out of live regions. Publishing the expected working revision checks the entry page,
-  file references, declarations and all saved instances, including ones off screen. A refusal names
-  the affected instances and invalid fields. Keep the draft and the prior live revision.
+  file references, declarations and all unretired instances, including ones off screen. A refusal
+  names the affected instances and invalid fields. Keep the draft and the prior live revision.
 - Check the instance inputs and published pointer together at commit. A concurrent input edit must
   be valid for the revision it commits against. Retry a stale publish only after reading the draft.
 - Deliver a successful publication as one snapshot. Each connected placement switches revisions
@@ -86,23 +97,30 @@ widget.send({ instance: 'vp27cy4q7h', data: { flash: true } }); // → { sent: 2
 widget.list(); // → definitions with their IDs, names and draft and published revisions
 widget.list({ widget: 'wp5rqaz3gc' }); // → instances with IDs, names and placements
 widget.read({ widget: 'wp5rqaz3gc' }); // → manifest, file list and revision IDs
+widget.read({ widget: 'wp5rqaz3gc', history: true }); // → past revision IDs, newest first
+widget.read({ widget: 'wp5rqaz3gc', revision: 'qczhkx0p3w' }); // → past manifest and files
 widget.read({ instance: 'vp27cy4q7h' }); // → definition ID, inputs and placements
 widget.preview({ instance: 'vp27cy4q7h' }); // → published view with saved inputs
 widget.retire({ instance: 'vp27cy4q7h' }); // → retired or in use with the blocking references
 widget.retire({ widget: 'wp5rqaz3gc' }); // → retired or in use with active instance IDs
+widget.retire({ widget: 'wp5rqaz3gc', retired: false }); // → restored
+widget.retire({ instance: 'vp27cy4q7h', retired: false }); // → restored or incompatible inputs
 ```
 
 - Defer all ten tools. For a project read, allow a path and revision to fetch one file. Page large
-  reads and lists. Resolve names to short IDs before writing references. Keep IDs across renames.
+  reads and lists. Resolve names to short IDs before writing references. An optional name on
+  `widget.set_inputs` renames the instance and preserves its ID.
 - Instantiate only a published definition. Inputs are a JSON object. Merge top-level keys by
   default. Supply `replace: true` to discard omitted keys. Keep JSON null as a value. Validate the
   final object against the optional schema. A failed update leaves every screen unchanged.
 - Update inputs even without a placement. Deliver the current full object on mount or reconnect.
-  Report which placements received a transient send at the device connection. Count each active
+  Return only the count of placements sent a message over the device connection. Count each active
   rendering once. Zero is a valid count. Never queue, replay or infer handling from a send.
 - Refuse retirement while a live or saved layout refers to an instance. Keep the source and inputs
   for restoration. To restore a retired instance, revalidate it against the current publication.
-  Refuse restoration until its definition is active.
+  Refuse restoration until its definition is active. Accept replacement inputs with the restore
+  request so a retired instance can adopt a changed schema. Restoring a project revision as a draft
+  preserves that revision's file IDs and paths.
 
 ### Place a widget
 
@@ -150,6 +168,16 @@ nixie.send('refresh', {}, { wake: true });
 
 ## Constraints
 
+- Check new data destinations under the existing rules when publishing and applying placements. Bind
+  the decision to the exact revision and declared destinations. Leave the previous publication in
+  place during approval. Check each live request against current policy. Preview uses retained data
+  only.
+- After retiring the definition and detaching every placement, you can choose **Forget project** in
+  the client. Show which retired instances will disappear. After confirmation, one transaction
+  removes their inputs and all widget pins and starts project erasure. Include managed copies,
+  caches and saved previews derived from the project in the erasure plan. Retain independent source
+  assets. Warn that exported copies outside nixie remain.
+
 - At upgrade, clear existing region content and saved layouts, including retained page messages.
   Preserve device enrolment, device settings, independent files, stored images and unrelated data.
   Explain the reset before upgrade and require a restorable pre-upgrade backup for rollback.
@@ -159,6 +187,9 @@ nixie.send('refresh', {}, { wake: true });
   input while offline, reject a broken publish, restore a layout and confirm no message replays.
 
 ## Decisions
+
+- Start fresh with empty regions and no saved layouts. A local pre-upgrade backup pair works even
+  without scheduled backups. Never run this reset during an ordinary widget update.
 
 - A widget occupies one region. The companion authors widgets, including clocks. Ship no catalogue.
 - Reference instances independently of a layout so one edit can update several displays.
