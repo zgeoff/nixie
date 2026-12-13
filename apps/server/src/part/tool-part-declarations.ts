@@ -8,7 +8,6 @@ import { buildServerCodingTools } from '../coding/build-server-coding-tools';
 import { addComputerConnector } from '../computer/add-computer-connector';
 import { startConversationEndpoint } from '../conversation/start-conversation-endpoint';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
-import { refreshDefinitions } from '../definition/refresh-definitions';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
 import { addLogForget } from '../forget/add-log-forget';
 import { buildLogForgetTool } from '../forget/build-log-forget-tool';
@@ -350,7 +349,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             return found ?? {};
           },
           readInForce: () => inForce.read(),
-          refreshDefinitions: () => refreshDefinitions(parts.find('server_parts'), inForce),
           readPlaces: () =>
             readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           runInForceSeed: () =>

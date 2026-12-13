@@ -29,7 +29,7 @@ async function setupTest() {
   return { log: { writer, deploymentKey, projections: [] } };
 }
 
-test('it builds skill.read, skill.reload, skill.reload_all, and skill.write, which the registry accepts', async () => {
+test('it registers the skill reader and the three tools that change skills', async () => {
   const ctx = await setupTest();
 
   const tools = buildSkillTools({
@@ -37,7 +37,6 @@ test('it builds skill.read, skill.reload, skill.reload_all, and skill.write, whi
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => null,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(null),
     readSkillList: () => [],
   });
 
@@ -45,9 +44,9 @@ test('it builds skill.read, skill.reload, skill.reload_all, and skill.write, whi
 
   expect(tools.map((tool) => [tool.name, tool.declaration.effects])).toStrictEqual([
     ['skill.read', ['read']],
-    ['skill.reload', ['note']],
-    ['skill.reload_all', ['note']],
     ['skill.write', ['note']],
+    ['skill.edit', ['note']],
+    ['skill.retire', ['note']],
   ]);
 
   expect(registry.findTool('skill.write')).not.toBeNull();

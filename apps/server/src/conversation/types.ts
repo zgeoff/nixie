@@ -113,7 +113,6 @@ export interface ConversationEndpointTools {
   readonly readToolConnections: () => Promise<Readonly<Record<string, readonly string[]>>>;
 
   readonly readInForce: () => DefinitionsInForce | null;
-  readonly refreshDefinitions: () => Promise<DefinitionsInForce | null>;
   readonly runInForceSeed: () => Promise<void>;
 
   // wakes the export of definitions to the definitions repo

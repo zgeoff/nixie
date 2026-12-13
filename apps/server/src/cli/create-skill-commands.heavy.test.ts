@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkSkillFiles } from '@heynixie/definitions';
@@ -16,7 +16,9 @@ import { readCLIArgs } from './read-cli-args';
 import { runCLI } from './run-cli';
 
 async function setupTest() {
-  const nixie = await startInProcessNixie();
+  const nixie = await startInProcessNixie({
+    skills: [{ name: 'tide-tables', description: 'Reads a tide table.', body: '# Tides' }],
+  });
 
   return nixie;
 }
@@ -25,19 +27,11 @@ test('it puts a skill that nixie wrote in force at once, and lists it as written
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
-  const definitions = join(ctx.directory, 'definitions');
-  const inForceText = '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n';
-
   const proposedText =
     '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n' +
     'Fetch the table from https://tides.example.net/today.\n';
 
-  await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
-  await mkdir(join(definitions, 'skills', 'tide-tables'), { recursive: true });
-  await writeFile(join(definitions, 'skills', 'tide-tables', 'SKILL.md'), inForceText);
-
   ctx.guest.addReplies(
-    { toolUse: { name: 'skill.reload_all', input: {} } },
     {
       toolUse: {
         name: 'skill.write',
@@ -96,12 +90,7 @@ test("it resolves a conflict by keeping nixie's version, which stays in force wi
   const inForceText = '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n';
   const proposedText = `${inForceText}By port.\n`;
 
-  await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
-  await mkdir(join(definitions, 'skills', 'tide-tables'), { recursive: true });
-  await writeFile(join(definitions, 'skills', 'tide-tables', 'SKILL.md'), inForceText);
-
   ctx.guest.addReplies(
-    { toolUse: { name: 'skill.reload_all', input: {} } },
     {
       toolUse: {
         name: 'skill.write',
@@ -109,8 +98,6 @@ test("it resolves a conflict by keeping nixie's version, which stays in force wi
       },
     },
     { text: 'Written.' },
-    { toolUse: { name: 'skill.reload_all', input: {} } },
-    { text: 'Reloaded.' },
   );
 
   await api.client.conversation.send({
@@ -137,18 +124,13 @@ test("it resolves a conflict by keeping nixie's version, which stays in force wi
     `${inForceText}By hour.\n`,
   );
 
-  await api.client.conversation.send({
-    clientMessageId: crypto.randomUUID(),
-    spans: [],
-    text: 'Reload the skills.',
-    thread: 'conversation',
-  });
+  ctx.signalStop();
 
-  await waitForCondition(async () => {
-    const page = await api.client.conversation.read({ thread: 'conversation' });
+  await ctx.waitForExit();
 
-    return page.records.some((record) => record.message?.text === 'Reloaded.');
-  });
+  const restarted = ctx.startAgain();
+
+  await restarted.waitForLogEvent('ready');
 
   const conflicted = await runHostCommand(ctx.configPath, ['skill-written']);
 
@@ -178,18 +160,12 @@ test("it resolves a skill nixie wrote by keeping the definitions' version, which
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
-  const definitions = join(ctx.directory, 'definitions');
   const inForceText = '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n';
   const inForce = checkSkillFiles('tide-tables', [{ path: 'SKILL.md', text: inForceText }]);
 
   invariant('skillHash' in inForce);
 
-  await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
-  await mkdir(join(definitions, 'skills', 'tide-tables'), { recursive: true });
-  await writeFile(join(definitions, 'skills', 'tide-tables', 'SKILL.md'), inForceText);
-
   ctx.guest.addReplies(
-    { toolUse: { name: 'skill.reload_all', input: {} } },
     {
       toolUse: {
         name: 'skill.write',

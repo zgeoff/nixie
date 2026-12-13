@@ -1,9 +1,9 @@
 import type { SkillRef } from '@heynixie/definitions';
 import { readSkillCoveredTools } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
+import type { TaskSkillsQuery } from '../types';
+import { collectTaskSkillRefs } from './collect-task-skill-refs';
 import { isToolCovered } from './is-tool-covered';
-import type { TaskSkillsQuery } from './load-or-pin-task-skill-refs';
-import { loadOrPinTaskSkillRefs } from './load-or-pin-task-skill-refs';
 
 export interface CoveringSkillsContext {
   readonly log: Log;
@@ -13,15 +13,15 @@ export interface CoveringSkillsContext {
   readonly coveredTools: Map<string, readonly string[]>;
 }
 
-// The skills of the run's pin whose covered tools name the tool, in name order.
 export async function readCoveringSkillRefs(
   context: CoveringSkillsContext,
   query: TaskSkillsQuery,
   tool: string,
+  seen: ReadonlySet<string>,
 ): Promise<readonly SkillRef[]> {
-  const pin = await loadOrPinTaskSkillRefs(context.log, query);
+  const unseen = collectTaskSkillRefs(query).filter((skill) => !seen.has(skill.name));
 
-  const missing = pin
+  const missing = unseen
     .map((skill) => skill.skillHash)
     .filter((skillHash) => !context.coveredTools.has(skillHash));
 
@@ -33,7 +33,7 @@ export async function readCoveringSkillRefs(
     }
   }
 
-  return pin
+  return unseen
     .filter((skill) => {
       const covered = context.coveredTools.get(skill.skillHash) ?? [];
 

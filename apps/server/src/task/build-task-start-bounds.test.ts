@@ -60,12 +60,12 @@ test('it names each conversation tool by its name', () => {
     [],
     [
       buildMockToolDefinition({ name: 'skill.read' }),
-      buildMockToolDefinition({ name: 'skill.reload' }),
+      buildMockToolDefinition({ name: 'skill.edit' }),
     ],
     { start: 'wake', definition: 'next_turn' },
   );
 
-  expect(bounds.conversationTools).toStrictEqual(['skill.read', 'skill.reload']);
+  expect(bounds.conversationTools).toStrictEqual(['skill.read', 'skill.edit']);
 });
 
 test('it never offers a task the tool that proposes a mandate', () => {

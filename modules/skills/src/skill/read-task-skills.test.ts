@@ -6,7 +6,7 @@ import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
+import { readTaskSkills } from './read-task-skills';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -37,7 +37,7 @@ async function setupTest() {
   };
 }
 
-test('it keeps a task on the skill version it first loaded after a seed changes the skill', async () => {
+test('it returns the latest version after a task has already loaded a skill', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.root, 'skills', 'tide-tables'));
@@ -58,8 +58,7 @@ test('it keeps a task on the skill version it first loaded after a seed changes 
     buildPolicy: () => policy,
   });
 
-  await loadOrPinTaskSkills(ctx.log, {
-    thread: 'conversation',
+  await readTaskSkills(ctx.log, {
     inForce: first.inForce,
     list: first.inForce?.conversationSkills ?? [],
   });
@@ -76,18 +75,17 @@ test('it keeps a task on the skill version it first loaded after a seed changes 
     buildPolicy: () => policy,
   });
 
-  const skills = await loadOrPinTaskSkills(ctx.log, {
-    thread: 'conversation',
+  const skills = await readTaskSkills(ctx.log, {
     inForce: second.inForce,
     list: second.inForce?.conversationSkills ?? [],
   });
 
   expect(skills.map((skill) => skill.files.get('SKILL.md'))).toStrictEqual([
-    '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+    '---\nname: tide-tables\ndescription: Reads a tide table by port.\n---\n# Tides by port\n',
   ]);
 });
 
-test('it pins a task on its first load to the skills on its list, and records the pin', async () => {
+test('it reads only the listed skills without pinning them', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.root, 'skills', 'tide-tables'));
@@ -112,10 +110,7 @@ test('it pins a task on its first load to the skills on its list, and records th
     buildPolicy: () => ({ rules: [], tools: [] }),
   });
 
-  const tideTables = seeded.inForce?.skills.find((skill) => skill.name === 'tide-tables');
-
-  const skills = await loadOrPinTaskSkills(ctx.log, {
-    thread: 'task-a',
+  const skills = await readTaskSkills(ctx.log, {
     inForce: seeded.inForce,
     list: ['tide-tables'],
   });
@@ -123,83 +118,13 @@ test('it pins a task on its first load to the skills on its list, and records th
   const pins = await readRecords(ctx.log, { afterSequence: 0, kinds: ['skills.pinned'] });
 
   expect(skills.map((skill) => skill.name)).toStrictEqual(['tide-tables']);
-
-  expect(pins.map((entry) => entry.record)).toMatchObject([
-    {
-      thread: 'task-a',
-      definitions: { snapshotHash: seeded.inForce?.snapshotHash },
-      payload: {
-        skills: [{ name: 'tide-tables', skillHash: tideTables?.skillHash, origin: 'definitions' }],
-      },
-    },
-  ]);
-});
-
-test("it pins a task that first loads after a seed to the new version, apart from another task's pin", async () => {
-  const ctx = await setupTest();
-
-  await mkdir(join(ctx.root, 'skills', 'tide-tables'));
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  await writeFile(
-    join(ctx.root, 'skills', 'tide-tables', 'SKILL.md'),
-    '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
-  );
-
-  const policy = { rules: [], tools: [] };
-
-  const first = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => policy,
-  });
-
-  await loadOrPinTaskSkills(ctx.log, {
-    thread: 'task-a',
-    inForce: first.inForce,
-    list: ['tide-tables'],
-  });
-
-  await writeFile(
-    join(ctx.root, 'skills', 'tide-tables', 'SKILL.md'),
-    '---\nname: tide-tables\ndescription: Reads a tide table by port.\n---\n# Tides by port\n',
-  );
-
-  const second = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => policy,
-  });
-
-  const taskA = await loadOrPinTaskSkills(ctx.log, {
-    thread: 'task-a',
-    inForce: second.inForce,
-    list: ['tide-tables'],
-  });
-
-  const taskB = await loadOrPinTaskSkills(ctx.log, {
-    thread: 'task-b',
-    inForce: second.inForce,
-    list: ['tide-tables'],
-  });
-
-  expect(taskA.map((skill) => skill.files.get('SKILL.md'))).toStrictEqual([
-    '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
-  ]);
-
-  expect(taskB.map((skill) => skill.files.get('SKILL.md'))).toStrictEqual([
-    '---\nname: tide-tables\ndescription: Reads a tide table by port.\n---\n# Tides by port\n',
-  ]);
+  expect(pins).toStrictEqual([]);
 });
 
 test('it gives a task no skills and records no pin before the first seed', async () => {
   const ctx = await setupTest();
 
-  const skills = await loadOrPinTaskSkills(ctx.log, {
-    thread: 'conversation',
+  const skills = await readTaskSkills(ctx.log, {
     inForce: null,
     list: [],
   });

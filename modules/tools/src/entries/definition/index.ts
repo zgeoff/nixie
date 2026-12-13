@@ -1,3 +1,6 @@
+export type { BodyChange } from '../../fields/apply-changes';
+export { applyChanges } from '../../fields/apply-changes';
+export { bodyChangesSchema } from '../../fields/body-changes-schema';
 export { propertyCount } from '../../fields/property-count';
 export { choiceText } from '../../fields/choice-text';
 export { dateTimeText } from '../../fields/date-time-text';

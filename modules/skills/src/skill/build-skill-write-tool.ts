@@ -1,17 +1,10 @@
-import { createShortID } from '@heynixie/db/database';
-import type { ParseProblem, ParsedSkill } from '@heynixie/definitions';
-import { checkSkillFiles } from '@heynixie/definitions';
 import { defineTool } from '@heynixie/tools/definition';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolOutcome,
-} from '@heynixie/tools/definition';
-import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import { relatedMemoryOutput } from '@heynixie/tools/related';
 import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
-import { writeAppliedSkill } from './write-applied-skill';
+import { buildSkillWrite } from './build-skill-write';
+import { runSkillWrite } from './run-skill-write';
 
 const filesSchema = z
   .array(
@@ -48,8 +41,8 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
     description:
       'Writes a new skill, or a new version of one, with its complete set of files, and ' +
       'returns applied with a message. Use it to keep a procedure for a job that ' +
-      'recurs, once you know the steps that work. Read the version in force with skill.read ' +
-      'first. It is in force for new tasks once it returns, so call skill.reload to use it here. A ' +
+      'recurs, once you know the steps that work. Before replacing a skill, read it with ' +
+      'skill.read. To change just one file, use skill.edit. A ' +
       'file holds text of up to 1 MiB, and the skill up to 10 MiB. related lists memory close ' +
       'to the skill.',
     input: skillWriteInput,
@@ -70,95 +63,24 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
       },
     },
     execution: 'direct',
-    run: async (call, tool) => {
-      const outcome = await runSkillWrite(context, call, tool);
+    clear: (input) => {
+      const parsed = skillWriteInput.safeParse(input);
 
-      if (outcome.status !== 'ok') {
-        return outcome;
+      if (!parsed.success) {
+        return Promise.resolve(null);
       }
 
-      const input = call.input;
+      const plan = buildSkillWrite(context.readInForce(), parsed.data.name, parsed.data.files);
+      const refusal = plan.status === 'error' ? plan.message : null;
 
-      return addRelatedMemory(outcome, context.relatedMemory, {
-        callID: call.callID,
-        text: [input.name, ...input.files.map((file) => file.text)].join('\n'),
-      });
+      return Promise.resolve(refusal);
     },
+    run: (call, tool) =>
+      runSkillWrite(
+        context,
+        call,
+        tool,
+        buildSkillWrite(context.readInForce(), call.input.name, call.input.files),
+      ),
   });
-}
-
-async function runSkillWrite(
-  context: SkillToolsContext,
-  call: ToolCall<z.output<typeof skillWriteInput>>,
-  tool: ToolContext,
-): Promise<ToolOutcome> {
-  const run = tool.run;
-  const input = call.input;
-  const name = input.name;
-  const files = input.files;
-  const inForce = context.readInForce();
-
-  if (inForce === null) {
-    return { status: 'error', message: 'no definitions are in force yet' };
-  }
-
-  const checked = checkSkillFiles(name, files);
-
-  if (isProblemList(checked)) {
-    const problems = checked.map((problem) => `${problem.path}: ${problem.reason}`);
-
-    return { status: 'error', message: `the skill fails the seed checks: ${problems.join('; ')}` };
-  }
-
-  const skill = checked;
-  const base = inForce.skills.find((candidate) => candidate.name === name) ?? null;
-
-  if (base?.skillHash === skill.skillHash) {
-    return { status: 'error', message: `the files match the version of ${name} in force` };
-  }
-
-  const definitions = {
-    snapshotHash: inForce.snapshotHash,
-    personaVersion: inForce.personaVersion,
-  };
-
-  const provenance = { runID: run.runID, callID: call.callID, profile: run.model.profile };
-  const baseHash = base?.skillHash ?? null;
-
-  const isApplied = await writeAppliedSkill(context.log, {
-    writeID: createShortID(),
-    skill,
-    baseHash,
-    rule: tool.allowedBy ?? null,
-    thread: run.thread,
-    definitions,
-    provenance,
-    at: context.clock.now(),
-    ...(run.requireUncut === undefined ? {} : { requireUncut: run.requireUncut }),
-  });
-
-  if (!isApplied) {
-    return {
-      status: 'error',
-      message: `${name} changed since you read it, so nothing was written. Read it again with skill.read`,
-    };
-  }
-
-  await context.runInForceSeed();
-
-  return {
-    status: 'ok',
-    result: {
-      status: 'applied',
-      message:
-        `applied ${name}; it is in force for new tasks. Call skill.reload with ${name} to use it ` +
-        'in this conversation.',
-    },
-  };
-}
-
-function isProblemList(
-  checked: ParsedSkill | readonly ParseProblem[],
-): checked is readonly ParseProblem[] {
-  return Array.isArray(checked);
 }

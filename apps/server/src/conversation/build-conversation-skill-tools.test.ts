@@ -30,7 +30,6 @@ import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { refreshDefinitions } from '../definition/refresh-definitions';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';
@@ -79,7 +78,6 @@ function setupTest() {
         clock: createFakeClock({ startMs: 0 }),
         readInForce: () => context.inForce.read(),
         runInForceSeed: () => Promise.resolve(),
-        refreshDefinitions: () => refreshDefinitions(parts, context.inForce),
       };
 
       const registry = buildToolRegistry(
@@ -125,7 +123,6 @@ function setupTest() {
             runInForceSeed: async () => {
               await rules.runInForceSeed();
             },
-            refreshDefinitions: () => readDefinitionsInForce(rules.log.writer.db),
             readSkillList: () => [],
           }),
           testToolTextValues,
@@ -357,7 +354,7 @@ test('it refuses a skill to a run on another thread of the endpoint', async () =
   });
 });
 
-test('it reads the new text of a skill after a reload that seeds the changed file', async () => {
+test('it reads the new text of a skill on the next read after the changed file is seeded', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillRegistry();
@@ -374,10 +371,8 @@ test('it reads the new text of a skill after a reload that seeds the changed fil
   await runDefinitionsSeed(ctx.parts);
 
   const read = ctx.registry.findTool('skill.read');
-  const reload = ctx.registry.findTool('skill.reload');
 
   invariant(read);
-  invariant(reload);
 
   const run = {
     runID: 'run-1',
@@ -396,10 +391,7 @@ test('it reads the new text of a skill after a reload that seeds the changed fil
     '---\nname: tide-tables\ndescription: Reads a tide table by port.\n---\n# Tides by port\n',
   );
 
-  await reload.definition.run(
-    { callID: 'call-2', tool: 'skill.reload', input: { name: 'tide-tables' }, toolUseID: null },
-    { callSequence: 1, run },
-  );
+  await runDefinitionsSeed(ctx.parts);
 
   const outcome = await read.definition.run(
     { callID: 'call-3', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },

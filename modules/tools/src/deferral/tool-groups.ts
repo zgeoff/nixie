@@ -80,8 +80,8 @@ const placed: readonly ToolGroup[] = [
   },
   {
     id: 'skills',
-    names: ['skill.write', 'skill.reload', 'skill.reload_all', 'skill.vendor'],
-    buildText: () => 'write a procedure into a skill for a job.',
+    names: ['skill.write', 'skill.edit', 'skill.retire', 'skill.vendor'],
+    buildText: () => 'write, edit and retire skills.',
   },
   {
     id: 'moments',

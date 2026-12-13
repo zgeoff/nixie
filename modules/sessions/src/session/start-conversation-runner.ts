@@ -56,7 +56,7 @@ export interface ConversationRunnerOptions {
 
   readonly getDefinitions: ConversationRun['getDefinitions'];
   readonly readTurnNote?: NonNullable<ConversationRun['readTurnNote']>;
-  readonly loadOrPinSkillCatalog?: NonNullable<ConversationRun['loadOrPinSkillCatalog']>;
+  readonly readSkillCatalog?: NonNullable<ConversationRun['readSkillCatalog']>;
 
   readonly status?: ConversationRun['status'];
 
