@@ -4,7 +4,7 @@ import type { ConditionError } from '@heynixie/policy/rules';
 type NoticeError = Omit<ConditionError, 'outcome'> & Partial<Pick<ConditionError, 'outcome'>>;
 
 // It never holds the library's message, which can quote argument text. An allow rule that a
-// missing argument stopped names the argument, so the model can call again with it. A content
+// missing argument stopped names the argument, so the model can identify it. A content
 // argument is never named, because the condition can't read it.
 export function buildConditionNotice(errors: readonly NoticeError[]): string | null {
   if (errors.length === 0) {
@@ -13,7 +13,7 @@ export function buildConditionNotice(errors: readonly NoticeError[]): string | n
 
   const lines = errors.map((error) =>
     error.outcome === 'allow' && error.code === 'no_such_key' && error.missing !== undefined
-      ? `The rule \`${error.ruleID}\` would allow this call, but its condition failed with the error no_such_key: the call left out the argument ${renderCodeSpan(error.missing)}. Call again with it.`
+      ? `The rule \`${error.ruleID}\` could not check its condition (no_such_key). The call omitted ${renderCodeSpan(error.missing)}.`
       : `The condition of the rule \`${error.ruleID}\` failed with the error ${error.code}.`,
   );
 

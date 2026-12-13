@@ -5638,7 +5638,7 @@ test('it gives the loop and the caller the same condition notice beside a typed 
 
   const notice = {
     type: 'text' as const,
-    text: 'The rule `allow-small-reads` would allow this call, but its condition failed with the error no_such_key: the call left out the argument `count`. Call again with it.',
+    text: 'The rule `allow-small-reads` could not check its condition (no_such_key). The call omitted `count`.',
   };
 
   expect(result).toStrictEqual({ content: [notice], structuredContent: { text: 'a note' } });
