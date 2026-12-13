@@ -198,20 +198,20 @@ before a call runs.
 ## Prompts
 
 The built-in parts, layout and accepted template values are in the prompt registry. In the manifest,
-name files to replace individual parts and use an inline `_template` to replace the layout. For the
-layout and any displayed part, nixie uses the built-in text where the override supplies none. The
-parser refuses missing files and references to values outside the registry's contract, including a
-part that reads itself or a later part. nixie can accept an override that replaces the built-in
-safety part or omits it from the layout. If nixie accepts such an override, it can log the change.
+name files to replace individual parts and use an inline `_template` to replace the layout. If you
+leave the layout or a displayed part unset, nixie uses the built-in text for it. The parser refuses
+missing files and references to values outside the registry's contract, including a part that reads
+itself or a later part. nixie can accept an override that replaces the built-in safety part or omits
+it from the layout. If nixie accepts such an override, it can log the change.
 
 The assistant can read the shared persona with `prompt.read` and propose a replacement through
-`prompt.write`. Both take `persona` as the ID. The write takes an empty entry and one nonblank file,
-`persona.md`. If the version in the definitions repository has changed since the last seed, the
-exporter refuses to overwrite it. For guidance that only the text conversation needs, use the
-optional `conversation` part of the session prompt instead.
+`prompt.write`. Both take `persona` as the ID. Pass an empty entry and one nonblank file,
+`persona.md`, to `prompt.write`. If the version in the definitions repository has changed since the
+last seed, the exporter refuses to overwrite it. For guidance that only the text conversation needs,
+use the optional `conversation` part of the session prompt instead.
 
-The assistant uses `prompt.write` to propose a change. nixie refuses a change that fails validation.
-The export checks the resulting manifest and part files with the definitions parser in a mode that
-skips task declaration validation. When the rules allow the write, nixie passes the change to the
-exporter for a pull request at once, and the user merges that pull request. nixie uses the change
-when rendering prompts after a seed accepts it from the local source.
+nixie refuses a proposal that fails validation. The exporter uses the definitions parser to check
+the resulting manifest and part files but skips validation of task declarations. When the rules
+allow the write, nixie passes the change to the exporter for a pull request at once, and the user
+merges that pull request. nixie uses the change when rendering prompts after a seed accepts it from
+the local source.
