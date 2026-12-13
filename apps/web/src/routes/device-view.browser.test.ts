@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
+import { waitFor } from '@zgeoff/testing';
 import { deviceStore } from '../mocks/device-store';
 import { store } from '../mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
@@ -28,16 +29,19 @@ async function setupTest() {
 
   await setupSignedInBrowser(view, { appURL: proxy.url, token: session.token });
 
-  await view.navigate(`${proxy.url}/device-view`);
-
-  await waitForPage(
-    view,
-    `document.querySelector('[aria-label="Device view"]') !== null && document.querySelector('[aria-label="Device view"] h1')?.innerText === 'Saturday'`,
-    8000,
-  );
-
   return {
     view,
+    proxy,
+    api,
+    openIdle: async () => {
+      await view.navigate(`${proxy.url}/device-view`);
+
+      await waitForPage(
+        view,
+        `document.querySelector('[aria-label="Device view"] h1')?.innerText === 'Saturday'`,
+        8000,
+      );
+    },
     readBottom: () =>
       view.evaluate(
         `document.querySelector('[aria-label="Device view"]').getBoundingClientRect().bottom`,
@@ -59,9 +63,71 @@ async function setupTest() {
   };
 }
 
+test.each(['direct', 'menu'])(
+  'it runs an HTML region on a %s visit to Device view',
+  async (entry) => {
+    deviceStore.layoutHolder.layout = {
+      columns: ['1fr'],
+      rows: ['1fr'],
+      regions: [
+        {
+          name: 'marsh',
+          column: 1,
+          row: 1,
+          columnSpan: 1,
+          rowSpan: 1,
+          background: null,
+          content: { kind: 'html', frame: 'f1', images: [] },
+          shown: 'sh1',
+          until: null,
+        },
+      ],
+    };
+
+    const ctx = await setupTest();
+
+    ctx.api.serveFrame('f1', "<script>nixie.send('loaded', { count: 1 });</script>");
+
+    await waitForPage(
+      ctx.view,
+      'document.querySelector(\'button[aria-label="Menu"]:enabled\') !== null',
+    );
+
+    const open = {
+      direct: () => ctx.view.navigate(`${ctx.proxy.url}/device-view`),
+      menu: () =>
+        ctx.view.evaluate(`document.querySelector('header > nav a[href="/device-view"]').click()`),
+    };
+
+    await open[entry]();
+
+    await waitForPage(
+      ctx.view,
+      `document.querySelector('[aria-label="Device view"] iframe[title="Page marsh"]') !== null`,
+    );
+
+    await waitFor(
+      () => {
+        const requests = ctx.api.requests.filter(
+          (request) => request.path === '/rpc/device/frames/f1',
+        );
+
+        const events = deviceStore.pageEvents.findMany().map((event) => event.name);
+
+        expect({ requests: requests.length, events }).toStrictEqual({
+          requests: 1,
+          events: ['loaded'],
+        });
+      },
+      { timeoutMs: 3000 },
+    );
+  },
+);
+
 test('it ends at the bottom of the window when a row sits above it, and reports that height', async () => {
   const ctx = await setupTest();
 
+  await ctx.openIdle();
   await ctx.addRowAbove(90);
 
   await waitForPage(
@@ -85,6 +151,8 @@ test('it ends at the bottom of the window when a row sits above it, and reports 
 
 test('it scrolls long material to its last line on a window shorter than the material', async () => {
   const ctx = await setupTest();
+
+  await ctx.openIdle();
 
   await ctx.view.evaluate(
     `(() => {

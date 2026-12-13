@@ -132,9 +132,9 @@ function toDeviceResponse(response: Response): Response {
   return page;
 }
 
-// No page may be framed. A page's own frames hold an inline document only, such as the HTML body of
-// a mail on an approval card, so a link in one cannot take the frame to another site.
-const privateContentSecurityPolicy = "frame-ancestors 'none'; frame-src about:";
+// The app can open Device view without loading another document, including during a call.
+// Its frames load device pages from this origin and inline mail on approval cards.
+const privateContentSecurityPolicy = "frame-ancestors 'none'; frame-src about: 'self'";
 
 // A rendered page holds the conversation of the session that asked for it, so no cache between the
 // browser and the web server may keep it or serve it to another browser.

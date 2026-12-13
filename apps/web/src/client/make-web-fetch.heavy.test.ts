@@ -297,7 +297,7 @@ test('it keeps the device page private like every other page', async () => {
   expect(response.headers.get('cache-control')).toBe('private, no-store');
 });
 
-test.each(['/', '/computer', '/device'])(
+test.each(['/', '/computer', '/device', '/device-view'])(
   'it forbids any site to frame the page at %s',
   async (path) => {
     const ctx = await setupTest();
@@ -317,21 +317,24 @@ test.each(['/', '/computer', '/device'])(
   },
 );
 
-test('it allows the conversation page no frame but an inline document', async () => {
-  const ctx = await setupTest();
+test.each(['/', '/device-view'])(
+  'it lets %s frame inline mail and pages on the same origin',
+  async (path) => {
+    const ctx = await setupTest();
 
-  const webFetch = makeWebFetch({
-    apiURL: 'http://127.0.0.1:9',
-    clientDir: ctx.clientDir,
-    startFetch: () => new Response('page'),
-  });
+    const webFetch = makeWebFetch({
+      apiURL: 'http://127.0.0.1:9',
+      clientDir: ctx.clientDir,
+      startFetch: () => new Response('page'),
+    });
 
-  const response = await webFetch(new Request('http://web.test/'));
+    const response = await webFetch(new Request(`http://web.test${path}`));
 
-  expect(response.headers.get('content-security-policy')).toBe(
-    "frame-ancestors 'none'; frame-src about:",
-  );
-});
+    expect(response.headers.get('content-security-policy')).toBe(
+      "frame-ancestors 'none'; frame-src about: 'self'",
+    );
+  },
+);
 
 test('it answers the return route of a Google consent from the API, and never renders a page for it', async () => {
   const ctx = await setupTest();

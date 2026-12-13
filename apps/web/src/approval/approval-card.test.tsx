@@ -399,19 +399,30 @@ test('it offers no Edit on a card that takes no mail edit', () => {
 
 test('it shows the HTML body of a mail in a frame that runs no script and loads nothing remote', () => {
   const ctx = setupTest();
+  const html = '<p title="Route &amp; maps">Here is the route.</p>';
 
-  ctx.showMail({ html: '<p>Hi Sam</p>' });
+  ctx.showMail({ html });
 
   const frame = screen.getByTitle('The HTML version of this mail');
+
+  const wrapper = new DOMParser().parseFromString(frame.getAttribute('srcdoc') ?? '', 'text/html');
+
+  const body = wrapper.querySelector('iframe');
 
   expect([
     frame.getAttribute('sandbox'),
     frame.getAttribute('referrerpolicy'),
-    frame.getAttribute('srcdoc'),
+    wrapper.querySelector('meta')?.getAttribute('content'),
+    body?.getAttribute('sandbox'),
+    body?.getAttribute('referrerpolicy'),
+    body?.getAttribute('srcdoc'),
   ]).toStrictEqual([
     '',
     'no-referrer',
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><p>Hi Sam</p>`,
+    'frame-src about:',
+    '',
+    'no-referrer',
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">${html}`,
   ]);
 });
 
