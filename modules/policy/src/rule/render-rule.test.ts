@@ -182,6 +182,10 @@ test('it renders every rule of the starter template as one sentence', async () =
       'allow-package-installs',
       '**Allow** `device.add_package` when every destination matches `*`.',
     ],
+    [
+      'allow-personal-erasure',
+      '**Allow** `image.forget`, `notebook.forget` or `phone.forget` when every effect it has is `delete`.',
+    ],
     ['allow-reads', '**Allow** a call when every effect it has is `fetch` or `read`.'],
     ['allow-sandboxed-code', '**Allow** a call when every effect it has is `code_run`.'],
     ['allow-scheduling', '**Allow** a call when every effect it has is `schedule`.'],
@@ -207,7 +211,10 @@ test('it renders every rule of the starter template as one sentence', async () =
     ['allow-take-back', '**Allow** a call when every effect it has is `computer_take_back`.'],
     ['allow-wake-rules', '**Allow** `gmail.wake_set`.'],
     ['ask-exports', '**Ask** before a call when it has the effect `export`.'],
-    ['ask-permanent-deletes', '**Ask** before a call when it has the effect `delete`.'],
+    [
+      'ask-permanent-deletes',
+      '**Ask** before a call when it has the effect `delete`, except when the tool is `image.forget`, `notebook.forget` or `phone.forget`.',
+    ],
     ['ask-rotating-saved-accounts', '**Ask** before `account.rotate` when `createdBy` is `user`.'],
   ]);
 });

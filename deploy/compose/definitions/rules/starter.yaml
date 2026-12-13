@@ -97,7 +97,8 @@ allow-personal-erasure:
 ask-permanent-deletes:
   outcome: ask
   effects: [delete]
-  cel: '!(tool in ["notebook.forget", "phone.forget", "image.forget"])'
+  except:
+    - tools: [notebook.forget, phone.forget, image.forget]
   note: Ask before any other deletion.
 
 ask-exports:
