@@ -17,6 +17,7 @@ import type {
 import type { DeviceStreams } from './create-device-streams';
 import type { IssuedTickets } from './create-page-tickets';
 import { pickWakeDelayMs } from './pick-wake-delay-ms';
+import { readRetainedMessages } from './read-retained-messages';
 
 export interface FollowDeviceOptions {
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
@@ -96,11 +97,14 @@ export async function* followDevice(
 
       // the first pass sends each region's retained state, then the messages that queued before it
       // and that no state keeps
+      const retained = sent.isFirst
+        ? options.streams.messages.readRetained(device.deviceID, collectShownIDs(layout))
+        : [];
+
+      const current = await readRetainedMessages(options.log, retained);
+
       const messages = sent.isFirst
-        ? [
-            ...options.streams.messages.readRetained(device.deviceID, collectShownIDs(layout)),
-            ...queued.filter((message) => !message.retain),
-          ]
+        ? [...current, ...queued.filter((message) => !message.retain)]
         : queued;
 
       sent.isFirst = false;

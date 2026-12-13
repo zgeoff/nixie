@@ -65,7 +65,7 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
       return {
         status: 'ok',
         result: { device: device.deviceID, region: region.name, content },
-        writeBeside: (tx, result) => writeDeviceCopy(tx, options.log, result, sources),
+        writeBeside: (tx, result) => writeDeviceCopy(tx, options.log, result, { sources }),
       };
     },
   });

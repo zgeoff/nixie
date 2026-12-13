@@ -11,6 +11,7 @@ export async function readPreviewImages(
   const files = new Map<string, RenderFile>();
 
   const sources: number[] = [];
+  const uuids: string[] = [];
   let hasPhoto = false;
 
   for (const image of new Set(images)) {
@@ -18,6 +19,7 @@ export async function readPreviewImages(
 
     if (entry.kind === 'ok') {
       sources.push(entry.row.sequence);
+      uuids.push(entry.row.uuid);
 
       if (entry.row.source_seq !== null) {
         sources.push(entry.row.source_seq);
@@ -33,5 +35,5 @@ export async function readPreviewImages(
     }
   }
 
-  return { files, sources, hasPhoto };
+  return { files, sources, hasPhoto, uuids };
 }

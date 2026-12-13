@@ -4,6 +4,7 @@ import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';
 import { readScreenState } from '../screen/read-screen-state';
 import type { PageError } from '../stream/create-page-errors';
+import { readRetainedMessages } from '../stream/read-retained-messages';
 import type { DevicePreviewOptions, DeviceToolOptions } from '../tool/device-tool-options';
 import type { Device, LayoutView, ScreenPixels } from '../types';
 import { buildFetchReplies } from './build-fetch-replies';
@@ -16,6 +17,7 @@ import { readPreviewPackages } from './read-preview-packages';
 
 interface PreviewPicture extends ToolImage {
   readonly sources: readonly number[];
+  readonly imageUUIDs: readonly string[];
   readonly hasPhoto: boolean;
 }
 
@@ -71,10 +73,12 @@ async function drawPicture(
 
   const images = await readPreviewImages(options.log, collectSurfaceImages(surface));
 
-  const retainedMessages = options.streams.messages.readRetained(
+  const messages = options.streams.messages.readRetained(
     device.deviceID,
     collectShownIDs(inputs.layout),
   );
+
+  const retainedMessages = await readRetainedMessages(options.log, messages);
 
   const retained = new Map(retainedMessages.map((message) => [message.region, message.data]));
 
@@ -135,5 +139,11 @@ async function drawPicture(
     }
   }
 
-  return { mediaType: 'image/png', bytes: outcome.png, sources, hasPhoto: images.hasPhoto };
+  return {
+    mediaType: 'image/png',
+    bytes: outcome.png,
+    sources,
+    hasPhoto: images.hasPhoto,
+    imageUUIDs: images.uuids,
+  };
 }

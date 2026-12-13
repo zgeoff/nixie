@@ -125,12 +125,12 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
           ...(stored === null ? {} : { image: stored.image }),
         },
         images: picture === null ? [] : [picture],
-        ...(stored === null
+        ...(stored === null || rendered === null
           ? {}
           : {
               ...stored.storage,
               writeBeside: async (tx, result) => {
-                await writeDeviceCopy(tx, options.log, result, rendered?.sources ?? []);
+                await writeDeviceCopy(tx, options.log, result, rendered);
 
                 await stored.storage.writeBeside(tx, result);
               },

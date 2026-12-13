@@ -2,6 +2,7 @@ import type { ScreenContent } from '@heynixie/contract';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { deviceShownCodec } from '../record/device-shown-codec';
+import { writeDeviceCopy } from '../record/write-device-copy';
 import type { DeviceTables } from '../types';
 import type { DeviceToolOptions } from './device-tool-options';
 
@@ -52,6 +53,10 @@ export function writeShow(
     ]);
 
     invariant(record, 'the log wrote no device.shown record');
+
+    if (show.ifShownSequence !== undefined) {
+      await writeDeviceCopy(tx, options.log, record.sequence, { sources: [show.ifShownSequence] });
+    }
 
     await tx
       .$extendTables<DeviceTables>()
