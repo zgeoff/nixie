@@ -34,7 +34,8 @@ const server = Bun.serve<{ call: Call | null }>({
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'no-referrer',
           'Content-Security-Policy':
-            "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'",
+            "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; connect-src 'self' " +
+            origin.replace(/^http/, 'ws'),
         },
       });
     if (path !== '/call' || req.headers.get('origin') !== origin)

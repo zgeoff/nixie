@@ -8,7 +8,7 @@ test('it refuses a guessed train code until the earlier result reaches a new rou
   const first = run([read, code]);
   expect(first[0]?.text).toContain('Maple Bay');
   expect(first[1]?.text).not.toContain('seven');
-  expect(run([code])).toEqual(first.slice(1));
+  expect(run([{ ...code, arguments: '{"code":"unknown"}', id: 'wrong' }])[0]?.allowed).toBeFalse();
   expect(run([{ ...code, id: 'retry' }])[0]?.text).toContain('seven');
   expect(createToolRunner()([{ ...code, id: 'new' }])[0]?.text).not.toContain('seven');
 });

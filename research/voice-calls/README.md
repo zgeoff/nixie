@@ -1,10 +1,24 @@
-# Try a voice call through a relay
+# Spike: voice calls through a relay
 
-Can a caller interrupt Grok Voice while the server handles tool requests? The browser can pause
-playback locally before the provider detects speech. The [measurements](results.md) use synthetic
-speech. Try headphones and a loudspeaker to check whether echo pauses a reply on the device.
+Try interrupting Grok Voice while the server handles tool requests. The browser can pause playback
+locally before the provider detects speech. We used synthetic speech for the
+[measurements](results.md). Try headphones and a loudspeaker to check whether echo pauses a reply on
+the device.
 
-## Run the prototype
+## Question
+
+Can the server run tools while the caller interrupts a spoken answer without waiting for the
+provider to detect speech?
+
+## Answer
+
+- In the first trial the browser paused in 43 to 48 ms. The provider took 907 to 933 ms.
+- Echo also triggered that pause. The prototype now waits for three loud frames and resumes playback
+  when the provider never confirms speech.
+
+Test that rule on a phone before replacing the call runner.
+
+## Run it
 
 From the repository root, install the pinned dependencies with `bun install --frozen-lockfile`. Use
 a shell with access to the speech provider's API key. A call sends microphone audio to the provider
@@ -26,7 +40,7 @@ Set `TRIAL_ORIGIN` to its HTTPS origin without a trailing slash and `TRIAL_USER`
 login. Use a proxy that preserves the host and sets `Tailscale-User-Login` from the signed-in user,
 overwriting any client value. Keep the listener on loopback.
 
-## What to try
+Try these examples with the [trial setup](results.md#setup).
 
 - Start a fresh call and ask about Friday. Expect a pottery class at 2 pm.
 - Ask for the platform of the second train in the text conversation. Expect Maple Bay and platform
@@ -36,3 +50,11 @@ overwriting any client value. Keep the listener on loopback.
 
 The relay simulates a calendar, recent text, platform lookup and starting a task. It keeps no
 transcript or recording on disk. It never reads real messages, starts a task or changes a calendar.
+
+## Results
+
+See [answer times and interruptions](results.md).
+
+## Untested
+
+Check [room noise and echo](results.md#untested) on a phone.

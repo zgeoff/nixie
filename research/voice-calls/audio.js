@@ -20,7 +20,10 @@ class CallAudio extends AudioWorkletProcessor {
         this.drop = true;
       } else if (data === 'response') {
         this.drop = false;
-      } else this.muted = data === 'mute';
+      } else {
+        this.muted = data === 'mute';
+        if (this.muted) this.buffer.fill(0);
+      }
     };
   }
   process(inputs, outputs) {

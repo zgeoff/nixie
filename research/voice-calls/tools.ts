@@ -65,16 +65,9 @@ function runTool(request: RequestItem, hasTrains: boolean): Outcome {
 }
 
 export function createToolRunner() {
-  const cache = new Map<string, Outcome>();
   let hasTrains = false;
   return (requests: RequestItem[]) => {
-    const results = requests.map((request) => {
-      const cached = cache.get(request.id);
-      if (cached) return cached;
-      const result = runTool(request, hasTrains);
-      cache.set(request.id, result);
-      return result;
-    });
+    const results = requests.map((request) => runTool(request, hasTrains));
     if (
       requests.some((request, index) => request.name === 'recent_text' && results[index]?.allowed)
     )

@@ -1,5 +1,10 @@
 # What the caller hears through a voice relay
 
+## Setup
+
+Use the repository's pinned Bun version. The prototype uses Grok Voice 3.0 with the Eve voice and
+sends 20 ms frames at 24 kHz. The browser trials used Chromium with an invented caller.
+
 We compared two placements of the same WebSocket relay with Grok Voice 3.0 and the Eve voice. We ran
 one relay beside headless Chromium and one in a temporary cloud sandbox through a private port
 forward. The browser streamed the same synthetic speech at 24 kHz to both. The relay returned
@@ -7,9 +12,10 @@ invented tool results immediately. No other model wrote the answer.
 
 ## Time to the answer
 
-We timed the first audible samples of the answer at the browser audio renderer from the end of the
-caller's speech. We excluded spoken acknowledgements. Of 23 attempts, 22 completed. One connection
-failed after we reused a temporary credential. We opened fresh sessions for the rest.
+We measured the delay from the end of the caller's speech until the browser's audio renderer
+produced the first audible samples of the answer. We excluded spoken acknowledgements. Of 23
+attempts, 22 completed. One connection failed after we reused a temporary credential. We opened
+fresh sessions for the rest.
 
 | Question                                                | Local relay    | Cloud relay    |
 | ------------------------------------------------------- | -------------- | -------------- |
@@ -26,12 +32,17 @@ The interactive prototype refuses even a correct guess in the same round.
 ## Interruptions
 
 In four trials a single loud frame triggered a local pause in 43 to 48 ms. The provider signalled
-speech in 907 to 933 ms. The same local threshold also detected a copy of the reply attenuated by 20
-dB. The interactive prototype waits for three consecutive loud frames and resumes after 1.25 seconds
-if the provider never confirms speech. Measure that delay separately on a device.
+speech in 907 to 933 ms. At the same threshold, the browser detected a copy of the reply even after
+we reduced its volume by 20 dB. The interactive prototype waits for three consecutive loud frames
+and resumes after 1.25 seconds if the provider never confirms speech. Measure that delay separately
+on a device.
 
-## What remains untested
+## Untested
 
-These samples cannot establish the cost of a relay in general. The browser output was muted, and no
-physical microphone, phone speaker, WebRTC path or live task runner took part. Check missed quiet
-speech and false pauses from room noise and echo before choosing a playback rule.
+We can't tell how much delay a relay adds in general. We muted the browser and used no physical
+microphone, phone speaker, WebRTC connection or live task runner. Before choosing when to pause
+playback, [try the prototype](README.md) and check whether the browser misses quiet speech or pauses
+because of room noise or echo.
+
+The prototype stops playback locally when interrupted. The provider may still refer to words the
+caller never heard. Ask it to repeat the answer if this happens.

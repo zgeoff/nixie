@@ -82,8 +82,10 @@ export function openGrok(
           pending.push({ id: event.call_id, name: event.name, arguments: event.arguments });
           break;
         case 'response.done': {
-          if (event.response?.status === 'cancelled') {
+          if (event.response?.status !== 'completed') {
             pending.length = 0;
+            rounds = 0;
+            if (event.response?.status !== 'cancelled') client.send('{"type":"retry"}');
             break;
           }
           if (!pending.length) {
@@ -108,6 +110,12 @@ export function openGrok(
           break;
         }
         case 'error':
+          if (ready && event.error?.code === 'response_cancel_not_active') break;
+          if (ready && socket.readyState === WebSocket.OPEN) {
+            pending.length = 0;
+            client.send('{"type":"retry"}');
+            break;
+          }
           close('Speech service refused the request');
       }
     } catch {

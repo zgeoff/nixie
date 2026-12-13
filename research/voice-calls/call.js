@@ -16,6 +16,8 @@ function finish(s, message) {
   if (current !== s) return;
   current = null;
   clearInterval(s.timer);
+  clearTimeout(s.pauseTimer);
+  tool.textContent = '';
   s.socket?.close();
   s.stream?.getTracks().forEach((t) => t.stop());
   s.node?.disconnect();
@@ -87,6 +89,9 @@ async function start() {
       }
       if (event.type === 'heard' || event.type === 'response') node.port.postMessage(event.type);
       if (event.type === 'tool') tool.textContent = labels[event.name] ?? 'Lookup';
+      if (event.type === 'retry') tool.textContent = 'No answer · try asking again';
+      if (event.type === 'heard' && tool.textContent === 'Paused for your voice')
+        tool.textContent = '';
       if (event.type === 'end') finish(s, event.reason);
     };
     node.port.onmessage = ({ data }) => {
@@ -96,12 +101,19 @@ async function start() {
           finish(s, 'Connection too slow · retry');
           return;
         }
-        if (ws.readyState === WebSocket.OPEN) ws.send(data);
+        if (ws.readyState === WebSocket.OPEN) ws.send(s.muted ? new ArrayBuffer(960) : data);
         return;
       }
-      if (data === 'paused') tool.textContent = 'Paused for your voice';
+      if (data === 'paused') {
+        tool.textContent = 'Paused for your voice';
+        clearTimeout(s.pauseTimer);
+        s.pauseTimer = setTimeout(() => {
+          if (current === s && tool.textContent === 'Paused for your voice') tool.textContent = '';
+        }, 1250);
+      }
       if (data === 'playing' || data === 'listening') {
         s.playing = data === 'playing';
+        if (s.playing && tool.textContent === 'Paused for your voice') tool.textContent = '';
         document.body.dataset.mode = s.playing ? 'speaking' : 'live';
         state.textContent = s.playing ? 'Speaking' : s.muted ? 'Muted' : 'Listening';
       }
