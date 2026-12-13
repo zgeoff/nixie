@@ -34,6 +34,7 @@ export const notebookNotesProjection: Projection = {
           read_at: null,
           owner_opened_at: null,
           retired_at: null,
+          retire_at: written.retireAt ?? null,
         })
         .execute();
 
@@ -47,6 +48,7 @@ export const notebookNotesProjection: Projection = {
         .updateTable('notebook_notes')
         .set({
           version: edited.version,
+          retire_at: edited.retireAt ?? null,
           text_seq: record.sequence,
           is_private: edited.isPrivate ? 1 : 0,
           edited_at: at,
@@ -86,7 +88,7 @@ export const notebookNotesProjection: Projection = {
 
       await db
         .updateTable('notebook_notes')
-        .set({ retired_at: at })
+        .set({ retired_at: at, retire_at: null })
         .where('note_id', '=', retired.note)
         .execute();
 
@@ -110,7 +112,7 @@ export const notebookNotesProjection: Projection = {
 
       await db
         .updateTable('notebook_notes')
-        .set({ state: 'forgetting' })
+        .set({ state: 'forgetting', retire_at: null })
         .where('note_id', '=', forgetting.note)
         .execute();
 
@@ -138,7 +140,7 @@ export const notebookNotesProjection: Projection = {
 
       await db
         .updateTable('notebook_notes')
-        .set({ state: 'forgetting' })
+        .set({ state: 'forgetting', retire_at: null })
         .where('note_id', '=', started.targetID)
         .execute();
 

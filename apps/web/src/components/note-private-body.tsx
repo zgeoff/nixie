@@ -8,6 +8,7 @@ import { WordDiff } from './word-diff';
 
 export interface OpenedNote {
   readonly body: string;
+  readonly openItems?: string;
   readonly previousBody: string | null;
   readonly ownerOpenedAt: Date | null;
 }
@@ -73,7 +74,7 @@ export function NotePrivateBody(props: NotePrivateBodyProps): ReactNode {
       {props.opened.ownerOpenedAt === null ? null : (
         <p className={muted}>Opened {props.opened.ownerOpenedAt.toLocaleString()}</p>
       )}
-      <NoteBody text={props.opened.body} />
+      <NoteBody openItems={props.opened.openItems} text={props.opened.body} />
       {props.opened.previousBody === null ||
       props.opened.previousBody === props.opened.body ? null : (
         <section aria-label="Changes from the version before">

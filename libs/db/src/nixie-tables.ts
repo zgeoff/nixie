@@ -529,6 +529,7 @@ export interface NixieTables {
   readonly notebook_links: {
     readonly link_key: string;
     readonly from_note_id: string;
+    readonly from_item: number;
     readonly target_kind: string;
     readonly target_id: string;
     readonly type: string;
@@ -547,6 +548,7 @@ export interface NixieTables {
     readonly read_at: number | null;
     readonly owner_opened_at: number | null;
     readonly retired_at: number | null;
+    readonly retire_at: number | null;
   };
   readonly notebook_versions: {
     readonly note_id: string;

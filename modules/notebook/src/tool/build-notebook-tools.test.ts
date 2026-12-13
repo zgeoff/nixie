@@ -3,20 +3,21 @@ import { startTestNotebook } from '../test-utils';
 import { buildNotebookTools } from './build-notebook-tools';
 import { notebookToolNames } from './notebook-tool-names';
 
-test('it builds the 12 tools under their names', async () => {
+test('it builds the 13 tools under their names', async () => {
   const ctx = await startTestNotebook();
 
   const tools = buildNotebookTools(() => ctx.notebook);
 
   expect([tools.map((tool) => tool.name), tools]).toStrictEqual([
     [...notebookToolNames],
-    expect.toBeArrayOfSize(12),
+    expect.toBeArrayOfSize(13),
   ]);
 });
 
 test.each([
   'notebook.write',
   'notebook.edit',
+  'notebook.edit_checklist',
   'notebook.link',
   'notebook.unlink',
   'notebook.forget',

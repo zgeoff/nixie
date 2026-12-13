@@ -54,6 +54,7 @@ export async function readCheck(
     return [
       {
         fromNoteID: row.from_note_id,
+        ...(row.from_item === 0 ? {} : { item: row.from_item }),
         fromShortID: from.shortID,
         type: row.type,
         kind: row.target_kind,

@@ -17,6 +17,7 @@ export type NoteEdit =
       readonly noteID: string;
       readonly shortID: string;
       readonly version: number;
+      readonly added?: readonly number[];
     }
   | { readonly status: 'refused'; readonly refusal: NoteRefusal };
 
@@ -61,6 +62,7 @@ export async function writeNoteEdit(
         version: row.version,
         title: text.title,
         body: text.body,
+        ...(text.checklist === undefined ? {} : { checklist: text.checklist }),
         tags: text.tags,
         isPrivate: row.is_private === 1,
       },
@@ -72,6 +74,14 @@ export async function writeNoteEdit(
       return { status: 'refused', refusal: plan.refusal };
     }
 
+    if (row.retired_at !== null && typeof input.retireAt === 'number') {
+      return {
+        status: 'refused',
+        refusal: buildRefusal('RETIRED', 'restore the note before scheduling its retirement'),
+      };
+    }
+
+    const retireAt = input.retireAt === undefined ? row.retire_at : input.retireAt;
     const version = row.version + 1;
 
     const [record] = await writeRecordsInTransaction(tx, context.log, [
@@ -85,8 +95,13 @@ export async function writeNoteEdit(
           writer: caller.writer,
           model: caller.model,
           isPrivate: plan.isPrivate,
+          ...(retireAt === null ? {} : { retireAt }),
         }),
-        erasable: { title: plan.title, body: plan.body, tags: [...plan.tags] },
+        erasable: {
+          title: plan.title,
+          body: plan.checklist === undefined ? plan.body : [...plan.checklist],
+          tags: [...plan.tags],
+        },
       },
     ]);
 
@@ -103,11 +118,18 @@ export async function writeNoteEdit(
           editedAt: record.recordedAt.getTime(),
           isPrivate: plan.isPrivate,
           textSeq: record.sequence,
+          ...(plan.checklist === undefined ? {} : { isChecklist: true }),
         },
         plan.body,
       );
 
-    return { status: 'written', noteID: row.note_id, shortID: row.short_id, version };
+    return {
+      status: 'written',
+      noteID: row.note_id,
+      shortID: row.short_id,
+      version,
+      ...(plan.added === undefined ? {} : { added: plan.added }),
+    };
   });
 
   await pending.put?.();

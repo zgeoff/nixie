@@ -104,6 +104,29 @@ assistant can still fetch those items through explicit recall. Recheck which ite
 receive under the same lock that starts a forget, and record their IDs and text versions without
 copying their text into the recall record.
 
+## Notebook pages and checklists
+
+The assistant creates a page with `notebook.write` and a Markdown `body`, or a checklist with
+`checklist` and its initial items. Keep each checklist in the note version's erasable body. Each
+item's position in the original insertion order gives it a permanent number, starting at 1. Group
+items under optional section headings for display only. Hide checked items by default and pass
+`includeChecked` to `notebook.read` to see them.
+
+To add, check, uncheck, edit or move items, pass the version you read and a batch of changes to
+`notebook.edit_checklist`. Apply all the changes in order as one new version. If any change fails or
+the version has moved, write nothing. Use `notebook.edit` for the title, tags, privacy and
+retirement date of either kind of note.
+
+A link starts at a note or a numbered checklist item. Use `notebook.link` and `notebook.unlink` from
+the same source to add and remove it. When the target is a memory item, callers with `notebook.read`
+can see up to 25 linked notes and item numbers in `memory.recall`. Keep their titles out of the tool
+record so forgetting the note leaves no copy there.
+
+Set `retireAt` when writing or editing a note. A date means the start of that day in the
+deployment's time zone. A timestamp takes its own offset. Pass `null` on edit to cancel. Nixie
+checks for due notes at startup and every minute. Retirement clears the date and keeps every version
+and link, so `notebook.unretire` can restore the note without retiring it again.
+
 ## Moments and expiry
 
 A kept moment is a saved range of records on one thread. A task started with `memory: read` can use

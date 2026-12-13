@@ -9,11 +9,13 @@ import type { TargetScope } from '../link/resolve-link-target';
 import type { NoteRefusal } from '../note/note-refusal';
 import { buildRefusal } from '../note/note-refusal';
 import { readActiveNoteRow } from '../note/read-note-row';
+import { readNoteText } from '../note/read-note-text';
 import { noteLinkedCodec } from '../record/note-linked-codec';
 import type { LinkTarget, LinkType, NotebookContext, NotebookTables } from '../types';
 
 export interface LinkRequest {
   readonly from: string;
+  readonly item?: number;
   readonly to: LinkTarget;
   readonly type: LinkType;
   readonly reason?: string;
@@ -89,6 +91,17 @@ export async function writeNoteLink(
       return 'unknown' as const;
     }
 
+    if (request.item !== undefined) {
+      const text = await readNoteText(
+        { deploymentKey: context.log.deploymentKey, writer: { ...context.log.writer, db: tx } },
+        current.text_seq,
+      );
+
+      if (text?.checklist?.[request.item - 1] === undefined) {
+        return 'unknown_item' as const;
+      }
+    }
+
     if (request.type === 'part-of') {
       const edges = await tx
         .$extendTables<NotebookTables>()
@@ -112,7 +125,12 @@ export async function writeNoteLink(
       {
         kind: 'notebook.linked',
         definitions: context.definitions(),
-        payload: noteLinkedCodec.encode({ from: from.note_id, to: target, type: request.type }),
+        payload: noteLinkedCodec.encode({
+          from: from.note_id,
+          ...(request.item === undefined ? {} : { item: request.item }),
+          to: target,
+          type: request.type,
+        }),
         ...(request.reason === undefined ? {} : { erasable: { reason: request.reason } }),
       },
     ]);
@@ -122,6 +140,16 @@ export async function writeNoteLink(
 
   if (cycle === 'unknown') {
     return buildUnknownNote(request.from);
+  }
+
+  if (cycle === 'unknown_item') {
+    return {
+      status: 'refused',
+      refusal: buildRefusal(
+        'UNKNOWN_ITEM',
+        `no item ${String(request.item)} on checklist ${from.short_id}`,
+      ),
+    };
   }
 
   if (cycle === 'cycle') {

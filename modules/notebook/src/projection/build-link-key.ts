@@ -25,6 +25,13 @@ export function toTargetID(target: LinkTarget): string {
 }
 
 // One link per source, target and type: the table's key.
-export function buildLinkKey(from: string, target: LinkTarget, type: LinkType): string {
-  return `${from}:${toTargetKind(target)}:${toTargetID(target)}:${type}`;
+export function buildLinkKey(
+  from: string,
+  target: LinkTarget,
+  type: LinkType,
+  item?: number,
+): string {
+  const source = item === undefined ? from : `${from}.${String(item)}`;
+
+  return `${source}:${toTargetKind(target)}:${toTargetID(target)}:${type}`;
 }

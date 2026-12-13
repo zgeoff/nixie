@@ -126,6 +126,7 @@ import { workerRecordsPurgeMigration } from './0124-worker-records-purge-migrati
 import { suggestedRuleChecksMigration } from './0125-suggested-rule-checks-migration';
 import { memorySourcesMigration } from './0126-memory-sources-migration';
 import { deviceContentCopiesMigration } from './0127-device-content-copies-migration';
+import { notebookChecklistsMigration } from './0128-notebook-checklists-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -325,4 +326,5 @@ export const migrationFiles: readonly MigrationFile[] = [
     fileName: '0127-device-content-copies-migration.ts',
     module: { deviceContentCopiesMigration },
   },
+  { fileName: '0128-notebook-checklists-migration.ts', module: { notebookChecklistsMigration } },
 ];

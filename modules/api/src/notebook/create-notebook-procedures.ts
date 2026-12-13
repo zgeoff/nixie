@@ -125,6 +125,7 @@ export function createNotebookProcedures(context: APIContext) {
 
       return {
         body: bodies.body,
+        ...(bodies.openItems === undefined ? {} : { openItems: bodies.openItems }),
         previousBody: bodies.previousBody,
         ownerOpenedAt: bodies.ownerOpenedAt === null ? null : new Date(bodies.ownerOpenedAt),
       };
@@ -143,7 +144,7 @@ export function createNotebookProcedures(context: APIContext) {
         repeatedReasons: check.repeatedReasons.map((repeated) => ({
           reason: repeated.reason,
           count: repeated.count,
-          links: repeated.links.map((link) => ({ from: link.from, to: { ...link.to } })),
+          links: repeated.links.map((link) => ({ ...link, to: { ...link.to } })),
         })),
         orphanCount: check.orphanCount,
         danglingCount: check.danglingCount,

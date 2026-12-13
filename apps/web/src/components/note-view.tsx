@@ -177,7 +177,11 @@ export function NoteView(props: NoteViewProps): ReactNode {
           version={first.version}
         />
       ) : (
-        <NoteBody text={first.body ?? ''} />
+        <NoteBody
+          key={`${first.note}-${first.version}`}
+          openItems={first.openItems}
+          text={first.body ?? ''}
+        />
       )}
       <NoteLinks backlinks={first.backlinks} links={first.links} showPrivate={props.showPrivate} />
       {isHidden ? null : (

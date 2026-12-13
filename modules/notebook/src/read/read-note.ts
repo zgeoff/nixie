@@ -1,6 +1,7 @@
 import type { JSONObject } from '@heynixie/log/records';
 import { writeRecords } from '@heynixie/log/records';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
+import { renderChecklist } from '../checklist/render-checklist';
 import type { NoteIndex } from '../index/start-note-index';
 import { readNoteLinks } from '../link/read-note-links';
 import type { BodyMatch } from '../note/collect-body-matches';
@@ -20,6 +21,7 @@ export interface NoteReadRequest {
   readonly version?: number;
   readonly part?: number;
   readonly find?: string;
+  readonly includeChecked?: boolean;
 }
 
 export type NoteReadOutcome =
@@ -73,12 +75,14 @@ export async function readNote(
     {
       links: links.links.map((entry) => ({
         type: entry.type,
+        ...(entry.item === undefined ? {} : { item: entry.item }),
         to: { [entry.target.kind]: entry.target.shownID },
         ...(entry.reason === null ? {} : { reason: entry.reason }),
         ...(entry.target.isGone ? { isGone: true } : {}),
       })),
       backlinks: links.backlinks.map((entry) => ({
         type: entry.type,
+        ...(entry.item === undefined ? {} : { item: entry.item }),
         from: entry.from,
         title: index.findMeta(entry.fromNoteID)?.title ?? '',
       })),
@@ -90,7 +94,13 @@ export async function readNote(
   const rest = buildMetadata({ row, version, text, versionAt: versionRow.created_at }, null);
   const firstBudget = recallPageLimitBytes - measureMetadataBytes(first) - marginBytes;
   const restBudget = recallPageLimitBytes - measureMetadataBytes(rest) - marginBytes;
-  const cut = cutWithMatches(text.body, request.find, firstBudget, restBudget);
+
+  const body =
+    text.checklist === undefined || request.includeChecked === true
+      ? text.body
+      : renderChecklist(text.checklist, false);
+
+  const cut = cutWithMatches(body, request.find, firstBudget, restBudget);
   const parts = cut.parts;
   const found = cut.found;
 
@@ -147,9 +157,14 @@ interface NoteFacts {
     readonly read_at: number | null;
     readonly owner_opened_at: number | null;
     readonly retired_at: number | null;
+    readonly retire_at: number | null;
   };
   readonly version: number;
-  readonly text: { readonly title: string; readonly tags: readonly string[] };
+  readonly text: {
+    readonly checklist?: readonly { readonly checked: boolean }[];
+    readonly title: string;
+    readonly tags: readonly string[];
+  };
   readonly versionAt: number;
 }
 
@@ -159,6 +174,13 @@ function buildMetadata(facts: NoteFacts, links: JSONObject | null): JSONObject {
 
   return {
     note: row.short_id,
+    ...(row.retire_at === null ? {} : { retireAt: new Date(row.retire_at).toISOString() }),
+    ...(facts.text.checklist === undefined
+      ? {}
+      : {
+          isChecklist: true,
+          checkedCount: facts.text.checklist.filter((item) => item.checked).length,
+        }),
     version: facts.version,
     versionCount: row.version,
     title: facts.text.title,

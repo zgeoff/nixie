@@ -14,13 +14,14 @@ export const notebookLinksProjection: Projection = {
 
     if (record.kind === noteLinkedCodec.kind) {
       const linked = noteLinkedCodec.decode(record.payload);
-      const linkKey = buildLinkKey(linked.from, linked.to, linked.type);
+      const linkKey = buildLinkKey(linked.from, linked.to, linked.type, linked.item);
 
       await db
         .insertInto('notebook_links')
         .values({
           link_key: linkKey,
           from_note_id: linked.from,
+          from_item: linked.item ?? 0,
           target_kind: toTargetKind(linked.to),
           target_id: toTargetID(linked.to),
           type: linked.type,
@@ -37,7 +38,7 @@ export const notebookLinksProjection: Projection = {
 
     if (record.kind === noteUnlinkedCodec.kind) {
       const unlinked = noteUnlinkedCodec.decode(record.payload);
-      const linkKey = buildLinkKey(unlinked.from, unlinked.to, unlinked.type);
+      const linkKey = buildLinkKey(unlinked.from, unlinked.to, unlinked.type, unlinked.item);
 
       await db.deleteFrom('notebook_links').where('link_key', '=', linkKey).execute();
 

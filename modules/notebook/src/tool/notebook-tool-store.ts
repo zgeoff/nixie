@@ -1,3 +1,4 @@
+import type { LinkedNote } from '@heynixie/memory';
 import type { NotebookCheck } from '../check/build-check';
 import type { BegunNoteForget, NoteForgetTarget } from '../erasure/begin-note-forget';
 import type { EditInput } from '../note/plan-edit';
@@ -12,8 +13,9 @@ import type { LinkRequest, NoteLink } from '../write/write-note-link';
 import type { NoteRetire, RetireRequest } from '../write/write-note-retire';
 import type { NoteUnlink } from '../write/write-note-unlink';
 
-// What the 12 tools reach: the notebook store, minus the client's calls.
+// What the notebook tools reach: the notebook store, minus the client's calls.
 export interface NotebookToolStore {
+  readonly readLinkedNotes: (itemID: string, limit: number) => Promise<readonly LinkedNote[]>;
   readonly write: (caller: NoteWriter, input: WriteNoteInput) => Promise<NoteWrite>;
   readonly edit: (caller: NoteWriter, note: string, input: EditInput) => Promise<NoteEdit>;
   readonly read: (request: NoteReadRequest) => Promise<NoteReadOutcome>;

@@ -1,9 +1,13 @@
 import type { Log } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
+import { renderChecklist } from '../checklist/render-checklist';
+import { checklistBody } from '../checklist/types';
+import type { ChecklistItem } from '../checklist/types';
 
 export interface NoteText {
   readonly title: string;
   readonly body: string;
+  readonly checklist?: readonly ChecklistItem[];
   readonly tags: readonly string[];
 }
 
@@ -29,9 +33,24 @@ export async function readNoteText(
   const body = fields['body'];
   const tags = fields['tags'];
 
-  if (typeof title !== 'string' || typeof body !== 'string' || !Array.isArray(tags)) {
+  if (typeof title !== 'string' || !Array.isArray(tags)) {
     return null;
   }
 
-  return { title, body, tags: tags.filter((tag) => typeof tag === 'string') };
+  const labels = tags.filter((tag) => typeof tag === 'string');
+
+  if (typeof body === 'string') {
+    return { title, body, tags: labels };
+  }
+
+  const checklist = checklistBody.safeParse(body);
+
+  return checklist.success
+    ? {
+        title,
+        tags: labels,
+        body: renderChecklist(checklist.data, true),
+        checklist: checklist.data,
+      }
+    : null;
 }

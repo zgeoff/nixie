@@ -13810,11 +13810,19 @@
                             "null"
                           ]
                         },
+                        "openItems": {
+                          "type": "string"
+                        },
                         "links": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
+                              "item": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
                               "type": {
                                 "type": "string",
                                 "enum": [
@@ -13895,6 +13903,11 @@
                           "items": {
                             "type": "object",
                             "properties": {
+                              "item": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
                               "type": {
                                 "type": "string",
                                 "enum": [
@@ -14134,6 +14147,9 @@
                         "null"
                       ]
                     },
+                    "openItems": {
+                      "type": "string"
+                    },
                     "ownerOpenedAt": {
                       "anyOf": [
                         {
@@ -14281,6 +14297,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "item": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
                           "from": {
                             "type": "string"
                           },
@@ -14330,6 +14351,11 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "item": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
                                 "from": {
                                   "type": "string"
                                 },

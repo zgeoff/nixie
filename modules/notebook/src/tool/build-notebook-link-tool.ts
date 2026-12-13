@@ -2,12 +2,12 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildNoteHidden } from './build-note-hidden';
+import { linkSourceInput, pickLinkSource } from './link-source-input';
 import { makeInputRecorder } from './make-input-recorder';
 import type { NotebookToolStore } from './notebook-tool-store';
 import {
   linkTargetInput,
   linkTypeInput,
-  noteIDInput,
   oneLinePattern,
   ownerData,
   refusalOutput,
@@ -21,14 +21,12 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
   return defineTool({
     name: 'notebook.link',
     description:
-      'Links a note to another note, a memory item, a moment or an event of this ' +
-      'conversation. Use it to record what a note rests on, replaces or argues with. When a ' +
-      'note argues with a memory item, link it with disputes or supersedes, because ' +
-      'memory.recall shows how many notes dispute or supersede each item. A note ID written in a body is only ' +
-      'text, and only this tool makes a link. A note holds one link of each type to each ' +
-      'target, and a second link of the same type replaces the reason.',
+      'Links a note or checklist item to a note, memory, moment or event and returns linked. ' +
+      'Use it to record what an item rests on, replaces or disputes. With notebook.read, ' +
+      'memory.recall shows notes that link to a memory. An ID in the text makes no link. ' +
+      'Repeating a link of the same type between the same endpoints replaces its reason.',
     input: z.strictObject({
-      from: noteIDInput.describe('The ID of the note the link starts from, such as k3v9q2m7xa.'),
+      from: linkSourceInput,
       to: linkTargetInput,
       type: linkTypeInput,
       reason: z
@@ -55,9 +53,10 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
     recordInput: makeInputRecorder(['reason']),
     run: async (call) => {
       const input = call.input;
+      const source = pickLinkSource(input.from);
 
       const linked = await readStore().link({
-        from: input.from,
+        ...source,
         to: pickLinkTarget(input.to),
         type: input.type,
         ...(input.reason === undefined ? {} : { reason: input.reason }),
@@ -71,6 +70,7 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
         status: 'ok',
         result: { linked: true },
         record: {
+          ...source,
           from: linked.from,
           to: { [linked.target.kind]: linked.target.shownID },
           type: input.type,

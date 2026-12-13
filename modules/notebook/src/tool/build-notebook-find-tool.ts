@@ -103,6 +103,7 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
 
       const notes = found.notes.map((entry): JSONObject => ({
         note: entry.meta.shortID,
+        ...(entry.meta.isChecklist === true ? { isChecklist: true } : {}),
         title: entry.meta.title,
         tags: [...entry.meta.tags],
         version: entry.meta.version,

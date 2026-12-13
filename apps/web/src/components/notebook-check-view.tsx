@@ -109,8 +109,12 @@ function CheckReport(props: CheckReportProps): ReactNode {
         {check.dangling.length === 0 ? <p className={muted}>No dangling link.</p> : null}
         <ul className={list}>
           {check.dangling.map((entry) => (
-            <li key={`${entry.from}:${entry.type}:${formatTarget(entry.to)}`}>
-              <NoteLinkText note={entry.from} search={props.search} title={entry.from} />{' '}
+            <li key={`${entry.from}:${entry.item ?? 0}:${entry.type}:${formatTarget(entry.to)}`}>
+              <NoteLinkText
+                note={entry.from}
+                search={props.search}
+                title={entry.item === undefined ? entry.from : `${entry.from} · Item ${entry.item}`}
+              />{' '}
               {entry.type} {formatTarget(entry.to)}, which is gone
             </li>
           ))}
@@ -124,9 +128,13 @@ function CheckReport(props: CheckReportProps): ReactNode {
             <li key={entry.reason}>
               &quot;{entry.reason}&quot; on {entry.count} links, from{' '}
               {entry.links.map((from, index) => (
-                <span key={`${from.from}:${formatTarget(from.to)}`}>
+                <span key={`${from.from}:${from.item ?? 0}:${formatTarget(from.to)}`}>
                   {index === 0 ? '' : ', '}
-                  <NoteLinkText note={from.from} search={props.search} title={from.from} />
+                  <NoteLinkText
+                    note={from.from}
+                    search={props.search}
+                    title={from.item === undefined ? from.from : `${from.from} · Item ${from.item}`}
+                  />
                 </span>
               ))}
             </li>

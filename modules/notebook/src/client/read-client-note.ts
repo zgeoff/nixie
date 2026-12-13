@@ -8,8 +8,10 @@ import { readNoteText } from '../note/read-note-text';
 import { readNoteHistory } from '../read/read-note-history';
 import type { HistoryEntry } from '../read/read-note-history';
 import type { LinkType, NotebookContext, NotebookTables, TargetKind } from '../types';
+import { buildOpenItems } from './build-open-items';
 
 export interface ClientLink {
+  readonly item?: number;
   readonly type: LinkType;
   readonly kind: TargetKind;
   readonly target: string;
@@ -22,6 +24,7 @@ export interface ClientLink {
 }
 
 export interface ClientBacklink {
+  readonly item?: number;
   readonly type: LinkType;
   readonly from: string;
   readonly title: string;
@@ -39,6 +42,7 @@ export interface ClientNote {
 
   // a private note leaves out its body, which only the checked open returns
   readonly body: string | null;
+  readonly openItems?: string;
   readonly links: readonly ClientLink[];
   readonly backlinks: readonly ClientBacklink[];
   readonly history: readonly HistoryEntry[];
@@ -126,14 +130,21 @@ export async function readClientNote(
       isRetired: row.retired_at !== null,
       retiredAt: row.retired_at,
       body: isPrivate ? null : text.body,
+      ...(isPrivate ? {} : buildOpenItems(text)),
       links: labelled,
       backlinks: links.backlinks
         .filter((link) => !isHidden(link.fromNoteID))
-        .map((link) => ({
-          type: link.type,
-          from: link.from,
-          title: index.findMeta(link.fromNoteID)?.title ?? '',
-        })),
+        .map((link) => {
+          const reference = {
+            type: link.type,
+            from: link.from,
+            title: index.findMeta(link.fromNoteID)?.title ?? '',
+          };
+
+          return link.item === undefined
+            ? reference
+            : Object.assign(reference, { item: link.item });
+        }),
       history: history.status === 'read' ? history.versions : [],
       historyNext: history.status === 'read' ? history.next : null,
       readAt: row.read_at,
@@ -152,6 +163,7 @@ const roles: Readonly<Record<string, string>> = {
 };
 
 interface ClientLinkSource {
+  readonly item?: number;
   readonly type: LinkType;
   readonly target: TargetInfo;
   readonly reason: string | null;
@@ -163,7 +175,14 @@ async function readClientLink(
   link: ClientLinkSource,
 ): Promise<ClientLink> {
   const target = link.target;
-  const base = { type: link.type, kind: target.kind, target: target.shownID, reason: link.reason };
+
+  const base = {
+    ...(link.item === undefined ? {} : { item: link.item }),
+    type: link.type,
+    kind: target.kind,
+    target: target.shownID,
+    reason: link.reason,
+  };
 
   if (target.isGone) {
     return { ...base, isGone: true, label: null, event: null };

@@ -593,3 +593,45 @@ test('#notebook.forget reports pending for a set published before the erasure fi
     { state: 'complete' },
   ]);
 });
+
+test('it returns item links and keeps both checklist views out of a private read until opened', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.notebook.write(
+    { writer: 'conversation', model: 'model-a' },
+    { title: 'Shipments', isPrivate: true, checklist: [{ text: 'Pick' }, { text: 'Pack' }] },
+  );
+
+  invariant(written.status === 'written');
+
+  const note = written.shortID;
+
+  const other = await ctx.writeNote({ title: 'Details', body: 'Fragile' });
+
+  await ctx.call('notebook.edit_checklist', { note, version: 1, changes: [{ check: 1 }] });
+
+  await ctx.call('notebook.link', {
+    from: { checklist: note, item: 2 },
+    to: { note: other.shortID },
+    type: 'cites',
+  });
+
+  const folded = await ctx.client.notebook.readNote({ note, showPrivate: true });
+  const target = await ctx.client.notebook.readNote({ note: other.shortID });
+  const links = await ctx.client.notebook.readNote({ note: other.shortID, showPrivate: true });
+
+  const opened = await ctx.client.notebook.openPrivate({
+    note,
+    clientActionID: crypto.randomUUID(),
+  });
+
+  expect(folded).toMatchObject({ body: null, links: [{ item: 2, target: other.shortID }] });
+  expect(folded).not.toHaveProperty('openItems');
+  expect(target).toMatchObject({ backlinks: [] });
+  expect(links).toMatchObject({ backlinks: [{ from: note, item: 2 }] });
+
+  expect(opened).toMatchObject({
+    body: '- [x] 1. Pick\n- [ ] 2. Pack',
+    openItems: '- [ ] 2. Pack',
+  });
+});

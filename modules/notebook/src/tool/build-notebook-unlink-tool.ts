@@ -1,14 +1,9 @@
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import { linkSourceInput, pickLinkSource } from './link-source-input';
 import type { NotebookToolStore } from './notebook-tool-store';
-import {
-  linkTargetInput,
-  linkTypeInput,
-  noteIDInput,
-  ownerData,
-  refusalOutput,
-} from './one-line-pattern';
+import { linkTargetInput, linkTypeInput, ownerData, refusalOutput } from './one-line-pattern';
 import { pickLinkTarget } from './pick-link-target';
 import { refuseNote } from './refuse-note';
 
@@ -19,7 +14,7 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
       'Removes the link of one type from a note to a target, and returns unlinked false when ' +
       'there was no such link. Use it when a link no longer holds, or to clear a dangling ' +
       'link that notebook.check lists. It changes no version of any note.',
-    input: z.strictObject({ from: noteIDInput, to: linkTargetInput, type: linkTypeInput }),
+    input: z.strictObject({ from: linkSourceInput, to: linkTargetInput, type: linkTypeInput }),
     output: z.strictObject({ unlinked: z.boolean().exactOptional(), ...refusalOutput }),
     declaration: {
       effects: ['note'],
@@ -31,9 +26,10 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
     execution: 'direct',
     run: async (call) => {
       const input = call.input;
+      const source = pickLinkSource(input.from);
 
       const unlinked = await readStore().unlink({
-        from: input.from,
+        ...source,
         to: pickLinkTarget(input.to),
         type: input.type,
       });
@@ -45,7 +41,7 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
       return {
         status: 'ok',
         result: { unlinked: unlinked.isUnlinked },
-        record: { from: input.from, unlinked: unlinked.isUnlinked },
+        record: { ...source, unlinked: unlinked.isUnlinked },
       };
     },
   });

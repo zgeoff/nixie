@@ -2,6 +2,8 @@ import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { countCodePoints } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
+import { renderChecklist } from '../checklist/render-checklist';
+import type { ChecklistEntry } from '../checklist/types';
 import type { NoteIndex } from '../index/start-note-index';
 import { mergeTags } from '../note/merge-tags';
 import type { NoteRefusal } from '../note/note-refusal';
@@ -9,12 +11,15 @@ import { buildRefusal } from '../note/note-refusal';
 import { noteWrittenCodec } from '../record/note-written-codec';
 import type { NoteWriter, NotebookContext, NotebookTables } from '../types';
 
-export interface WriteNoteInput {
+export type WriteNoteInput = (
+  | { readonly body: string; readonly checklist?: never }
+  | { readonly checklist: readonly ChecklistEntry[]; readonly body?: never }
+) & {
   readonly title: string;
-  readonly body: string;
+  readonly retireAt?: number;
   readonly tags?: readonly string[];
   readonly isPrivate?: boolean;
-}
+};
 
 export type NoteWrite =
   | {
@@ -33,7 +38,9 @@ export async function writeNote(
   caller: NoteWriter,
   input: WriteNoteInput,
 ): Promise<NoteWrite> {
-  const chars = countCodePoints(input.body);
+  const checklist = input.checklist?.map((entry) => ({ ...entry, checked: false }));
+  const body = input.body ?? renderChecklist(checklist ?? [], true);
+  const chars = countCodePoints(body);
 
   if (chars > context.settings.noteChars) {
     return {
@@ -75,8 +82,9 @@ export async function writeNote(
           model: caller.model,
           chars,
           isPrivate,
+          ...(input.retireAt === undefined ? {} : { retireAt: input.retireAt }),
         }),
-        erasable: { title: input.title, body: input.body, tags: [...tags] },
+        erasable: { title: input.title, body: checklist ?? body, tags: [...tags] },
       },
     ]);
 
@@ -105,8 +113,9 @@ export async function writeNote(
       editedAt: written.at,
       isPrivate,
       textSeq: written.sequence,
+      ...(checklist === undefined ? {} : { isChecklist: true }),
     },
-    input.body,
+    body,
   );
 
   return { status: 'written', noteID: written.noteID, shortID: written.shortID, version: 1 };
