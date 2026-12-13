@@ -27,10 +27,7 @@ export const reminderUpdateInputSchema = z.strictObject({
   note: noteSchema.optional().describe('A new note. Leave it out to keep the note.'),
   trigger: toolTriggerSchema
     .optional()
-    .describe(
-      'A new trigger, which counts from now: a repeating schedule, or one time. Leave it out to ' +
-        'keep the trigger.',
-    ),
+    .describe('A new trigger counts from now. Leave it out to keep the trigger.'),
 });
 
 export const reminderSnoozeInputSchema = z.strictObject({

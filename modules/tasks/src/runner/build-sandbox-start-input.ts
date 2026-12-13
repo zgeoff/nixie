@@ -45,11 +45,7 @@ const reportShapeSchema = z
 
 export function buildSandboxStartInput(bounds: TaskStartBounds): z.ZodType<SandboxStartInput> {
   const limits = bounds.limits;
-
-  const model = buildModelChoiceSchema(
-    bounds.models,
-    'The model the task runs on. Leave it out for the usual one.',
-  );
+  const model = buildModelChoiceSchema(bounds.models);
 
   const base = z.strictObject({
     runner: z

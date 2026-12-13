@@ -12,14 +12,12 @@ import { getPageSession } from '../utils/get-page-session';
 import { probeSessionEnded } from '../web/probe-session-ended';
 import { buildImageOutput } from './build-image-output';
 import { buildListedRefusal } from './build-listed-refusal';
-import { collectImageProfiles } from './collect-image-profiles';
 import { convertToPng } from './convert-to-png';
 import { drawArguments } from './draw-arguments';
 import { imageIDInput } from './image-id-input';
 import { imageLimits } from './image-limits';
 import { formatImageSize, imageSizes } from './image-size';
 import type { ImageSize } from './image-size';
-import type { ImagesConfig } from './images-config-schema';
 import { noteDeclaration } from './note-declaration';
 import { padPng } from './pad-png';
 import { pickImageProfile } from './pick-image-profile';
@@ -59,10 +57,7 @@ const nestedItemSchema = z.strictObject({
     .string()
     .min(1)
     .exactOptional()
-    .describe(
-      "The profile to draw with, from the profiles at the end of the tool's description. Leave " +
-        'it out for the default profile.',
-    ),
+    .describe('See model.list for the model behind each profile. Omit for the default profile.'),
   references: z
     .array(z.string().min(1))
     .max(imageLimits.maxReferences)
@@ -72,8 +67,6 @@ const nestedItemSchema = z.strictObject({
         'same across pictures. Leave it out for none.',
     ),
 });
-
-const drawInput = forbidKeys(nestedItemSchema, ['from', 'size']);
 
 const drawOutput = buildImageOutput([
   'image',
@@ -88,10 +81,28 @@ const drawOutput = buildImageOutput([
   'profiles',
 ]);
 
+const drawDescription =
+  'Draws a new picture from a prompt, or edits a stored image one change at a time, and ' +
+  'returns the new image with its ID. The picture comes back to you alone. Use it when ' +
+  '{{ owner.name }} asks for a picture, or a change to one. To edit, name the image in from, because each edit starts from the stored ' +
+  "picture and never from your memory of it. To bring in a photo or a code run's picture " +
+  'first, use image.import, and to show a picture in the chat, use file.send. ' +
+  '{{ owner.nameAtSentenceStart }} sees a picture in the chat only when you send it. When a provider refuses a prompt or a draw fails, the result lists the profiles, ' +
+  'and you decide whether to try another. A draw from a photo of {{ owner.name }} sends it to ' +
+  'the provider.';
+
 export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
+  // Keep profile names visible to tasks without model.list. An unknown profile still reaches
+  // the existing refusal, which returns the choices with their models.
+  const item = nestedItemSchema.extend({
+    profile: nestedItemSchema.shape.profile.meta({ enum: Object.keys(options.images.profiles) }),
+  });
+
+  const drawInput = forbidKeys(item, ['from', 'size']);
+
   return defineTool({
     name: 'image.draw',
-    description: formatDrawDescription(options.images),
+    description: drawDescription,
     input: drawInput,
     output: drawOutput.output,
     declaration: { ...noteDeclaration, effects: ['fetch'], results: drawOutput.results },
@@ -136,22 +147,6 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
       }
     },
   });
-}
-
-const drawDescription =
-  'Draws a new picture from a prompt, or edits a stored image one change at a time, and ' +
-  'returns the new image with its ID. The picture comes back to you alone. Use it when ' +
-  '{{ owner.name }} asks for a picture, or a change to one. To edit, name the image in from, because each edit starts from the stored ' +
-  "picture and never from your memory of it. To bring in a photo or a code run's picture " +
-  'first, use image.import, and to show a picture in the chat, use file.send. ' +
-  '{{ owner.nameAtSentenceStart }} sees a picture in the chat only when you send it. When a provider refuses a prompt or a draw fails, the result lists the profiles, ' +
-  'and you decide whether to try another. A draw from a photo of {{ owner.name }} sends it to ' +
-  'the provider.';
-
-function formatDrawDescription(images: ImagesConfig): string {
-  const lines = collectImageProfiles(images).map((entry) => `${entry.profile}: ${entry.model}`);
-
-  return `${drawDescription}\n\nProfiles, each with its model (${images.default} is the default):\n${lines.join('\n')}`;
 }
 
 // Takes the room for the picture now, so a draw beside this one cannot pass on the same room. The

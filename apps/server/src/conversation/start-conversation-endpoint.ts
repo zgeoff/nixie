@@ -76,6 +76,7 @@ import { buildConversationMemoryTools } from './build-conversation-memory-tools'
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
 import { buildLogReaders } from './build-log-readers';
+import { buildModelListTool } from './build-model-list-tool';
 import { collectConversationToolNames } from './collect-conversation-tool-names';
 import { makeDeviceFetching } from './make-device-fetching';
 import { readToolGroups } from './read-tool-groups';
@@ -351,6 +352,7 @@ export async function startConversationEndpoint(
     ...search,
     ...listen,
     ...images,
+    buildModelListTool(bounds.models, tools.images?.config ?? null),
     ...devices,
     ...tools.ringTools,
     ...definitionTools,
