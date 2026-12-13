@@ -44,7 +44,7 @@ async function setupTest() {
 
     const version = seeded.inForce?.skills[0]?.skillHash;
 
-    invariant(version);
+    invariant(version !== undefined);
 
     return version;
   };
@@ -146,7 +146,7 @@ test('it refuses invalid frontmatter before approval and on execution without wr
   const refusal = await ctx.tool.clear?.(input, context);
   const outcome = await ctx.tool.run(buildMockToolCall({ tool: 'skill.edit', input }), context);
 
-  invariant(refusal);
+  invariant(typeof refusal === 'string');
 
   expect(refusal).toInclude('frontmatter');
   expect(outcome).toStrictEqual({ status: 'error', message: refusal });
