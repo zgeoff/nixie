@@ -14,3 +14,4 @@ to see how nixie works.
 | Forgetting      | [Forget a vault entry from a record](erasure.md)          |
 | Model harness   | [The loop harness](loop-harness/README.md)                |
 | Offsite backups | [The offsite replica](offsite-replica.md)                 |
+| Voice           | [Voice calls](voice-calls.md)                             |
