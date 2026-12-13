@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.168.1](https://github.com/zgeoff/nixie/compare/v0.168.0...v0.168.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** skip presence on device view and refresh new images ([#2013](https://github.com/zgeoff/nixie/issues/2013)) ([8d3d8ca](https://github.com/zgeoff/nixie/commit/8d3d8caa0a4c93f01b086f2ebb1b51933fd11fc7))
+
 ## [0.168.0](https://github.com/zgeoff/nixie/compare/v0.167.0...v0.168.0) (2026-12-13)
 
 
