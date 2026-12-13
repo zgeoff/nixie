@@ -1,7 +1,7 @@
 import { toErrorFields } from '@heynixie/logger';
 import type { TriggerContext, TriggerSource } from '@heynixie/triggers/source';
 import { codingSourcePrefix } from '../projection/coding-source-prefix';
-import { toBinding } from '../session/read-binding';
+import { readBinding, toBinding } from '../session/read-binding';
 import type { Binding, BoundSession, CodingAdapter, CodingContext, CodingTables } from '../types';
 import { collectTaskInputs } from './collect-task-inputs';
 
@@ -152,16 +152,21 @@ async function readLiveBindings(run: StreamRun): Promise<ReadonlyMap<string, Bin
 }
 
 async function runCatchUp(run: StreamRun, binding: Binding): Promise<void> {
-  const only = new Map([[binding.sessionID, binding]]);
-
   for await (const page of run.adapter.events(binding.fromCursor, run.signal, readNoBound)) {
     if (page.events.length === 0) {
       return;
     }
 
+    // The caller can change the watch or release the session while a page is in flight.
+    const current = await readBinding(run.context.tasks.log.writer.db, binding.taskID);
+
+    if (current === null || current.unboundAt !== null) {
+      return;
+    }
+
     await run.trigger.deliver({
       cursor: run.cursor,
-      events: collectTaskInputs(page.events, only),
+      events: collectTaskInputs(page.events, new Map([[current.sessionID, current]])),
     });
   }
 }

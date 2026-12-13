@@ -46,6 +46,15 @@ async function setupTest() {
     ...ctx,
     claim,
     seed: { session: startSession },
+    readReportWakes: async () => {
+      const entries = await readRecords(ctx.log, {
+        afterSequence: afterStart,
+        thread: 'conversation',
+        kinds: ['task_message'],
+      });
+
+      return entries.map((entry) => entry.record.payload['wake']);
+    },
     deliver: async (taskID: string, events: readonly SessionEvent[]) => {
       const binding = await readBinding(ctx.log.writer.db, taskID);
 
@@ -324,7 +333,7 @@ test('it forwards a note whose label the wake set holds, and drops one it does n
   ]);
 });
 
-test('it ends the task as done with the last reply as its report when the session ends', async () => {
+test('it wakes the caller once with the last reply when the session ends', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.seed.session({ wake: ['ended'] });
 
@@ -356,18 +365,12 @@ test('it ends the task as done with the last reply as its report when the sessio
   expect({
     state: await ctx.readTaskState(taskID),
     messages: await ctx.readMessagesTo('conversation'),
+    wakes: await ctx.readReportWakes(),
     reports: reports.map((entry) => entry.record.erasable),
   }).toStrictEqual({
     state: 'done',
+    wakes: [true],
     messages: [
-      {
-        from: taskID,
-        kind: 'progress',
-        hop: 1,
-        replyTo: null,
-        outside: false,
-        body: 'The coding session is now ended.',
-      },
       {
         from: taskID,
         kind: 'report',
@@ -418,10 +421,12 @@ test('it ends the task with the fallback summary, and sends no progress, when th
   expect({
     state: await ctx.readTaskState(taskID),
     kinds: messages.map((message) => message.kind),
+    wakes: await ctx.readReportWakes(),
     reports: reports.map((entry) => entry.record.erasable),
   }).toStrictEqual({
     state: 'done',
     kinds: ['report'],
+    wakes: [false],
     reports: [
       {
         status: 'readable',
@@ -618,9 +623,43 @@ test('it tells the sender that the session did not get a message sent before the
   ]);
 });
 
-test('it ends the task as done when the session ends and a forget erased the event', async () => {
+test.each([
+  { wake: ['ended'], later: [], shouldWake: true },
+  { wake: [], later: ['ended'], shouldWake: false },
+])(
+  'it keeps the end report wake at $shouldWake when the watch changes after delivery',
+  async (row) => {
+    const ctx = await setupTest();
+    const taskID = await ctx.seed.session({ wake: row.wake });
+
+    await ctx.deliver(taskID, [
+      {
+        session: 'cloud.3f9a1c2e.00000001',
+        eventKey: 'cloud|1',
+        at: '2027-03-09T10:00:00.000Z',
+        kind: 'state',
+        state: 'ended',
+        question: null,
+      },
+    ]);
+
+    const watch = await ctx.callTool(ctx.claim, 'coding.watch', { task: taskID, wake: row.later });
+
+    await ctx.runSteps();
+
+    const wakes = await ctx.readReportWakes();
+
+    expect(watch.outcome).toStrictEqual({ status: 'ok', result: { wake: row.later } });
+    expect(wakes).toStrictEqual([row.shouldWake]);
+  },
+);
+
+test.each([
+  { wake: ['ended'], later: [], shouldWake: true },
+  { wake: [], later: ['ended'], shouldWake: false },
+])('it keeps the end report wake at $shouldWake when a forget erased the event', async (row) => {
   const ctx = await setupTest();
-  const taskID = await ctx.seed.session({ wake: [] });
+  const taskID = await ctx.seed.session({ wake: row.wake });
 
   await ctx.deliver(taskID, [
     {
@@ -634,11 +673,53 @@ test('it ends the task as done when the session ends and a forget erased the eve
   ]);
 
   await ctx.forgetEvents(taskID);
+
+  const watch = await ctx.callTool(ctx.claim, 'coding.watch', { task: taskID, wake: row.later });
+
   await ctx.runSteps();
 
   const state = await ctx.readTaskState(taskID);
+  const wakes = await ctx.readReportWakes();
 
+  expect(watch.outcome).toStrictEqual({ status: 'ok', result: { wake: row.later } });
   expect(state).toBe('done');
+  expect(wakes).toStrictEqual([row.shouldWake]);
+});
+
+test('it uses the current watch for an end recorded before the wake flag existed', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.seed.session({ wake: [] });
+
+  await ctx.callTool(ctx.claim, 'coding.watch', { task: taskID, wake: ['ended'] });
+
+  await deliverTriggerBatch(ctx.core, 'coding:atc', {
+    cursor: 'c1',
+    events: [
+      {
+        kind: 'task_input',
+        taskID,
+        dedupeKey: 'cloud|1',
+        occurredAt: '2027-03-09T10:00:00.000Z',
+        hop: 0,
+        wake: true,
+        facts: { kind: 'state', state: 'ended' },
+        payload: {
+          session: 'cloud.3f9a1c2e.00000001',
+          eventKey: 'cloud|1',
+          at: '2027-03-09T10:00:00.000Z',
+          kind: 'state',
+          state: 'ended',
+          question: null,
+        },
+      },
+    ],
+  });
+
+  await ctx.runSteps();
+
+  const wakes = await ctx.readReportWakes();
+
+  expect(wakes).toStrictEqual([true]);
 });
 
 test('it replies once to an answer whose note settles after the step read its inbox', async () => {

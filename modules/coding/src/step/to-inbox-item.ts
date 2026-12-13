@@ -43,6 +43,7 @@ export type InboxItem =
 
       // the state of a state event, from the record's facts, which a forget keeps
       readonly state: SessionState | null;
+      readonly wakeOnEnd?: boolean;
     }
   | { readonly kind: 'other'; readonly sequence: number };
 
@@ -58,7 +59,11 @@ const outcomeFieldsSchema = z.object({
   message: z.string().optional(),
 });
 
-const stateFactsSchema = z.object({ kind: z.literal('state'), state: sessionStateSchema });
+const stateFactsSchema = z.object({
+  kind: z.literal('state'),
+  state: sessionStateSchema,
+  wakeOnEnd: z.boolean().exactOptional(),
+});
 
 // What the coding step reads of one record of its inbox. A record whose text a forget erased reads
 // as empty text.
@@ -114,6 +119,9 @@ export function toInboxItem(record: LogRecord): InboxItem {
         sequence: record.sequence,
         event: event.success ? event.data : null,
         state: state.success ? state.data.state : null,
+        ...(state.success && state.data.wakeOnEnd !== undefined
+          ? { wakeOnEnd: state.data.wakeOnEnd }
+          : {}),
       };
     })
     .otherwise(() => ({ kind: 'other', sequence: record.sequence }));

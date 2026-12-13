@@ -32,8 +32,7 @@ export function buildCodingWatchTool(
     description:
       'Sets which events of a coding task wake you, from its next event on, in place of the ' +
       'set before. Use it to hear less from a session that runs well, or more from one you ' +
-      'need to follow. An event outside the set still reaches the task, and wakes nothing. ' +
-      'The session ending always wakes you.',
+      'need to follow. Read saved notes with coding.read even when you did not watch them.',
     input: inputSchema,
     output: outputSchema,
     declaration: codingDeclarations.watch,

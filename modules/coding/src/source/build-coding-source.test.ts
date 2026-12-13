@@ -16,6 +16,7 @@ async function setupTest() {
 
   return {
     ...ctx,
+    claim,
     health,
     seed: {
       // a join binds in the start's own transaction, with no spawn or step to run
@@ -34,12 +35,24 @@ async function setupTest() {
         });
       },
     },
-    startSource: async (cursor: string | null) => {
+    startSource: async (cursor: string | null, afterFirstPage?: () => Promise<void>) => {
       const controller = new AbortController();
+
+      let first = true;
 
       const trigger: TriggerContext = {
         cursor,
-        deliver: (batch) => deliverTriggerBatch(ctx.core, source.id, batch),
+        deliver: async (batch) => {
+          const result = await deliverTriggerBatch(ctx.core, source.id, batch);
+
+          if (first) {
+            first = false;
+
+            await afterFirstPage?.();
+          }
+
+          return result;
+        },
         reportHealth: (state) => {
           health.push(state);
         },
@@ -104,6 +117,32 @@ test('it catches up an event that reached the trail before the source started, a
     const landed = await ctx.readEvents(taskID);
 
     expect(landed.length).toBe(2);
+
+    return landed;
+  });
+
+  expect(events).toStrictEqual([
+    { dedupeKey: 'cloud|1', wake: true },
+    { dedupeKey: 'cloud|2', wake: false },
+  ]);
+});
+
+test('it applies a watch change between catch-up pages to the next event only', async () => {
+  const ctx = await setupTest();
+  const task = await ctx.seed.session();
+
+  ctx.adapter.emit([ctx.buildState('cloud|1', 'idle')]);
+
+  await ctx.startSource('0', async () => {
+    await ctx.callTool(ctx.claim, 'coding.watch', { task, wake: [] });
+
+    ctx.adapter.emit([ctx.buildState('cloud|2', 'idle')]);
+  });
+
+  const events = await waitFor(async () => {
+    const landed = await ctx.readEvents(task);
+
+    expect(landed).toHaveLength(2);
 
     return landed;
   });

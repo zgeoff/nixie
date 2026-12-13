@@ -66,7 +66,7 @@ export async function planCodingStart(
     status: 'planned',
     envelope,
     options: { origin: 'joined', wake: [...choice.wake] },
-    note: 'You joined the session. Its report waits for your next turn.',
+    note: 'You joined the session.',
     actions: [],
     transaction: buildJoinTransaction(context, adapter, {
       shortID: choice.shortID,

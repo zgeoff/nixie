@@ -23,7 +23,7 @@ export function collectTaskInputs(
         occurredAt: event.at,
         hop: binding.hop,
         wake: isWaking(event, binding.wake),
-        facts: buildFacts(event),
+        facts: buildFacts(event, binding.wake),
         payload: { ...event },
       },
     ];
@@ -43,8 +43,14 @@ function isWaking(event: SessionEvent, wake: readonly WakeEvent[]): boolean {
 }
 
 // The facts are no text of a person's, so the record keeps them outside its erasable fields.
-function buildFacts(event: SessionEvent): TaskInputEvent['facts'] {
+function buildFacts(event: SessionEvent, wake: readonly WakeEvent[]): TaskInputEvent['facts'] {
   if (event.kind === 'state') {
+    // An end always wakes the coding task. Its report follows the watch at delivery,
+    // even if the caller changes the watch before the task runs.
+    if (event.state === 'ended') {
+      return { kind: 'state', state: event.state, wakeOnEnd: wake.includes('ended') };
+    }
+
     return { kind: 'state', state: event.state };
   }
 
