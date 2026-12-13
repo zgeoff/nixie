@@ -136,7 +136,7 @@ function buildBindingCheck(
         acknowledged,
         actions: refused.actions,
         messages: refused.messages,
-        run: { activity: 'worked', report: { summary: refused.end.summary } },
+        run: { activity: 'worked', report: { summary: refused.end.summary, wake: true } },
       };
     },
   };
@@ -145,6 +145,7 @@ function buildBindingCheck(
 const reportLimit = 8000;
 
 interface StepReport {
+  readonly wake?: true;
   readonly summary: string;
 
   // set for the session's last reply, which is outside content
@@ -157,7 +158,7 @@ async function readReport(
   sessionID: string | null,
 ): Promise<StepReport> {
   if (end.kind === 'report') {
-    return { summary: end.summary };
+    return { summary: end.summary, wake: true };
   }
 
   const fallback = { summary: 'The session ended, and nixie could not read its final reply.' };

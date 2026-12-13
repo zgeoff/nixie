@@ -110,3 +110,19 @@ test('it names the joined session, prefixed with the adapter ID, as the join des
     destinations: [{ value: 'atc:cloud.3f9a1c2e.7c1d0e55' }],
   });
 });
+
+test('it describes the configured wake events separately for starts and joins', async () => {
+  const ctx = await setupTest();
+
+  const schema = ctx.tool.input.toJSONSchema();
+
+  expect(schema).toMatchObject({
+    properties: {
+      wake: {
+        description: expect.stringContaining(
+          `Defaults for a new session: ${JSON.stringify(ctx.coding.settings.wake.started)}. Defaults when joining: ${JSON.stringify(ctx.coding.settings.wake.joined)}.`,
+        ),
+      },
+    },
+  });
+});

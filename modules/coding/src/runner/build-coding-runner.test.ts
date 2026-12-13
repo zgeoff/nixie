@@ -51,6 +51,12 @@ test('it starts a coding task that queues one spawn, sends the brief as the prom
   await ctx.runActions();
   await ctx.runSteps();
 
+  const messages = await ctx.readMessagesTo('conversation');
+
+  expect(messages.map((entry) => entry.erasable)).toStrictEqual([
+    { status: 'readable', fields: { body: 'The coding session started.' } },
+  ]);
+
   const [action] = await ctx.readActions();
 
   expect({ calls: ctx.adapter.calls, binding: await ctx.readBinding(taskID) }).toStrictEqual({
@@ -76,6 +82,55 @@ test('it starts a coding task that queues one spawn, sends the brief as the prom
       heldAnswers: [],
     },
   });
+});
+
+test('it shows the same short approval ID in coding.read and task.list when a spawn is held', async () => {
+  const ctx = await setupTest();
+  const claim = await ctx.claimConversation();
+
+  const taskID = await ctx.startTask(claim, {
+    name: 'Check the build',
+    brief: 'Find the first failing build.',
+    repo: { url: 'https://example.org/shop.git', ref: 'main' },
+  });
+
+  const [action] = await ctx.readActions();
+
+  invariant(action);
+
+  await ctx.runActions({
+    checkAttempt: () =>
+      Promise.resolve({
+        kind: 'ask',
+        cause: 'ask_rule',
+        destinations: ['example.org'],
+        proposalID: action.actionID,
+        proposal: {
+          definitions: ctx.context.definitions(),
+          thread: taskID,
+          callSequence: 1,
+          tool: 'coding.spawn',
+          effects: ['coding_start'],
+          cause: 'ask_rule',
+          input: {},
+          destinations: [{ value: 'example.org' }],
+          reopen: { proposalID: action.actionID, actionID: action.actionID },
+        },
+      }),
+  });
+
+  const fields = await ctx.definition.listFields?.(ctx.context, [taskID]);
+  const read = await ctx.callTool(claim, 'coding.read', { task: taskID });
+
+  invariant(read.outcome.status === 'ok');
+
+  expect(read.outcome.result).toStrictEqual({
+    state: 'awaiting_approval',
+    proposalID: expect.stringMatching(/^[a-z0-9]{10}$/u),
+  });
+
+  expect(fields?.get(taskID)).toStrictEqual({ session: read.outcome.result });
+  expect(ctx.adapter.calls).toStrictEqual([]);
 });
 
 test('it joins a running session by its short ID, binds it, and sends it nothing', async () => {
@@ -214,6 +269,12 @@ test('it ends the task as done with a report when the system refuses the spawn',
   await ctx.runActions();
   await ctx.runSteps();
 
+  const messages = await ctx.readMessagesTo('conversation');
+
+  expect(messages.map((entry) => [entry.payload['kind'], entry.payload['woke']])).toStrictEqual([
+    ['report', true],
+  ]);
+
   const ended = await readRecords(ctx.log, {
     afterSequence: 0,
     thread: taskID,
@@ -281,7 +342,12 @@ test('it shows a task that coding.start started in task.list under the runner at
     status: 'ok',
     result: {
       tasks: [
-        expect.objectContaining({ id: taskID, name: 'Fix the flaky login test', runner: 'atc' }),
+        expect.objectContaining({
+          id: taskID,
+          name: 'Fix the flaky login test',
+          runner: 'atc',
+          session: { state: 'starting' },
+        }),
       ],
     },
   });

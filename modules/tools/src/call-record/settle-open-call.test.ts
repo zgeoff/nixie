@@ -166,3 +166,25 @@ test('it writes the input record beside the result it stores', async () => {
     results.map((entry) => entry.record.sequence),
   );
 });
+
+test('it recovers the pending coding start with the short proposal ID', async () => {
+  const ctx = await setupTest([
+    buildMockJsonToolDefinition({
+      name: 'coding.start',
+      declaration: { effects: ['coding_start'], destinations: ['query'] },
+    }),
+  ]);
+
+  const called = await ctx.callUntilResult('coding.start');
+
+  await ctx.settle(called);
+
+  const results = await ctx.readResultTexts();
+
+  expect(results).toStrictEqual([
+    {
+      status: 'readable',
+      fields: { state: 'awaiting_approval', proposalID: expect.stringMatching(/^[a-z0-9]{10}$/u) },
+    },
+  ]);
+});

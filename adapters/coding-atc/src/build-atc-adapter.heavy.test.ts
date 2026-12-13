@@ -700,7 +700,7 @@ test('it drops a trail event of a kind it does not know, and a note with a label
   expect(page?.events.map((event) => event.kind)).toStrictEqual(['state']);
 });
 
-test('it yields a state event only when a session state changed, and reads a session that went missing as gone', async () => {
+test('it yields a state event only when a session state changed, and ends a session the gateway confirms is missing', async () => {
   const ctx = setupTest();
 
   ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a' });
@@ -719,16 +719,16 @@ test('it yields a state event only when a session state changed, and reads a ses
 
   ctx.gateway.sessions.delete('cloud.3f9a1c2e.a');
 
-  const gone = await ctx.readPages('g0', 2, bound);
+  const missing = await ctx.readPages('g0', 2, bound);
 
   expect([
     changed
       .flatMap((page) => page.events)
       .map((event) => [event.kind, 'state' in event ? event.state : null]),
-    gone
+    missing
       .flatMap((page) => page.events)
       .map((event) => [event.kind, 'state' in event ? event.state : null]),
-  ]).toStrictEqual([[['state', 'idle']], [['state', 'gone']]]);
+  ]).toStrictEqual([[['state', 'idle']], [['state', 'ended']]]);
 });
 
 test('it reads the next page at once while the gateway says more events wait, and yields only a page with events or the page that caught up', async () => {

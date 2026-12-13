@@ -18,6 +18,8 @@ async function setupTest() {
   const ctx = await startTestCoding();
   const claim = await ctx.claimConversation();
 
+  let afterStart = 0;
+
   const startSession = async (input: object = {}): Promise<string> => {
     const taskID = await ctx.startTask(claim, {
       name: 'Fix the flaky login test',
@@ -28,6 +30,16 @@ async function setupTest() {
 
     await ctx.runActions();
     await ctx.runSteps();
+
+    const messages = await readRecords(ctx.log, {
+      afterSequence: 0,
+      thread: 'conversation',
+      kinds: ['task_message'],
+    });
+
+    expect(messages.map((entry) => entry.record.payload['woke'])).toStrictEqual([true]);
+
+    afterStart = messages[0]?.record.sequence ?? 0;
 
     return taskID;
   };
@@ -82,7 +94,7 @@ async function setupTest() {
       ]),
     readMessagesTo: async (thread: string) => {
       const entries = await readRecords(ctx.log, {
-        afterSequence: 0,
+        afterSequence: afterStart,
         thread,
         kinds: ['task_message'],
       });

@@ -177,6 +177,8 @@ function collectSpawnOutcome(facts: CodingStepFacts, state: StepState, outcome: 
 
     state.binding = binding;
 
+    addTargetMessage(facts, state, { kind: 'progress', body: 'The coding session started.' });
+
     state.records.push({
       kind: codingSessionBoundCodec.kind,
       definitions: facts.definitions,
@@ -206,7 +208,13 @@ function collectSpawnOutcome(facts: CodingStepFacts, state: StepState, outcome: 
     return;
   }
 
-  state.end = { kind: 'report', summary: `The coding session did not start: ${outcome.reason}.` };
+  state.end = {
+    kind: 'report',
+    summary:
+      outcome.reason === 'declined'
+        ? `${capitalizeFirst(facts.ownerName)} declined the coding session start.`
+        : `The coding session did not start: ${outcome.reason}.`,
+  };
 }
 
 interface TargetMessage {

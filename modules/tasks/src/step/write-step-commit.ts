@@ -187,6 +187,7 @@ async function commitStep(
 
     const ending = await writeRunEndInTransaction(tx, context, {
       taskID,
+      ...(isReportEnd && result.run?.report?.wake === true ? { wake: true as const } : {}),
       trigger: {
         kind: 'step',
         hasReport: isReportEnd,

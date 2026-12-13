@@ -69,6 +69,7 @@ export const codingDeclarations = {
     content: [],
     results: {
       state: 'untrusted',
+      proposalID: 'owner_data',
       question: 'untrusted',
       lastReply: 'untrusted',
       prompt: 'untrusted',

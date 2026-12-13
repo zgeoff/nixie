@@ -114,7 +114,9 @@ export function buildRunnerStartTool(
         result: {
           taskID: outcome.taskID,
           name,
-          note: `The task starts on its brief now, and ${renderReportNote(plan.envelope.report, disposable)}`,
+          note:
+            plan.note ??
+            `The task starts on its brief now, and ${renderReportNote(plan.envelope.report, disposable)}`,
         },
       };
 

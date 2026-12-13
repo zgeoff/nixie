@@ -49,11 +49,16 @@ listing can go stale. Nixie refuses an unknown ID or a session that has ended, g
 moved outside the configured targets.
 
 For a new session, nixie creates the task and queues the spawn in the same transaction, so the user
-can have a task before atc has a session. If the spawn fails, nixie ends the task with a report once
-the queue settles the failure. Check for an open binding inside both transactions that can bind a
-session, when nixie creates a joined task and when it commits the binding after a spawn. A check
-before either write can miss a concurrent join. If a joining task still holds the open binding,
-nixie reports the conflict when it processes the spawn result and leaves the session with that task.
+can have a task before atc has a session. The assistant sees `starting` in `task.list` and
+`coding.read` until the session starts. If a rule holds the start or the spawn, the assistant sees
+`awaiting_approval` and the short proposal ID. Only a held spawn already has a task ID. The
+assistant hears when the session starts or when nixie needs the user to confirm an uncertain
+outcome. If the spawn fails, the assistant receives the failure report immediately.
+
+Check for an open binding inside both transactions that can bind a session, when nixie creates a
+joined task and when it commits the binding after a spawn. A check before either write can miss a
+concurrent join. If a joining task still holds the open binding, nixie reports the conflict when it
+processes the spawn result and leaves the session with that task.
 
 A start names its repository's host as the destination of the call, and a join names its session as
 `<adapter ID>:<session ID>`. Under the starter rules, a start on a host that the places directory
@@ -100,7 +105,8 @@ source requests a step for an answer or session end even with an empty wake set.
 ends, the runner reports the last reply or a summary if the reply is unavailable. The runner skips
 the separate progress message if the end is outside the wake set. The runner can finish the task
 even after forgetting erases the end event's text, because the event retains the state. Losing
-reachability can wake a task without finishing it.
+reachability can wake a task without finishing it. Nixie ends the task when the gateway confirms the
+session no longer exists. A suspended session stays open.
 
 Use `coding.read` for the current state from atc, because the task list shows the last state
 recorded in the binding. The tool limits the length of the last reply and can fetch the prompt or

@@ -8,6 +8,7 @@ import { buildCodingStartInput } from '../start/build-coding-start-input';
 import { buildCodingStartSchema } from '../start/build-coding-start-schema';
 import { codingOptionsSchema } from '../start/coding-options-schema';
 import { planCodingStart } from '../start/plan-coding-start';
+import { readStartStates } from '../start/read-start-states';
 import { makeCodingStep } from '../step/make-coding-step';
 import type { CodingAdapter, CodingContext, CodingTables } from '../types';
 
@@ -57,7 +58,7 @@ async function readSessionFields(
     .where('task_id', 'in', [...taskIDs])
     .execute();
 
-  return new Map(
+  const fields = new Map<string, JSONObject>(
     rows.map((row) => [
       row.task_id,
       {
@@ -70,4 +71,15 @@ async function readSessionFields(
       },
     ]),
   );
+
+  const starts = await readStartStates(
+    context,
+    taskIDs.filter((id) => !fields.has(id)),
+  );
+
+  for (const [taskID, session] of starts) {
+    fields.set(taskID, { session });
+  }
+
+  return fields;
 }

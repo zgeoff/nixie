@@ -32,6 +32,7 @@ import { writeRunEndReadsInTransaction } from './write-run-end-reads-in-transact
 export interface RunEndRequest {
   readonly taskID: string;
   readonly trigger: RunEndingTrigger;
+  readonly wake?: true;
 
   // step:<stepKey>, control:stop, control:close or claim:<stepKey>
   readonly endedBy: string;
@@ -83,7 +84,10 @@ export async function writeRunEndInTransaction(
 
   const delivery = pickRunDelivery({
     cause: ending.cause,
-    mode: run.opened.report.mode,
+    mode:
+      request.wake === true && run.opened.report.mode === 'next_turn'
+        ? 'wake'
+        : run.opened.report.mode,
     targetState,
     hop: task.step_hop,
     hopLimit: context.runSettings.hopLimit,

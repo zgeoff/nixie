@@ -86,5 +86,7 @@ async function readSettled(
     (row) => row.family === 'action' && row.thread === run.thread && row.actionHash === actionHash,
   );
 
-  return proposal === undefined ? buildUnknownOutcome() : buildAskMessage(proposal.shortID);
+  return proposal === undefined
+    ? buildUnknownOutcome()
+    : buildAskMessage(proposal.shortID, options.registry.findTool(tool));
 }

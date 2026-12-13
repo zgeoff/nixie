@@ -112,7 +112,7 @@ async function readState(
   });
 
   if (read.status === 'refused' && read.reason === 'no_such_session') {
-    return { state: 'gone', question: null };
+    return { state: 'ended', question: null };
   }
 
   if (read.status !== 'ok') {
