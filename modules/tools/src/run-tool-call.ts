@@ -26,7 +26,6 @@ import { runChargedCall, withCreditBeside } from './paid/run-charged-call';
 import type { PaidState } from './paid/try-prepare-paid-call';
 import { tryPreparePaidCall } from './paid/try-prepare-paid-call';
 import type { PaidGate } from './paid/types';
-import { buildConditionNotice } from './policy-call/build-condition-notice';
 import { buildConnectionScope } from './policy-call/build-connection-scope';
 import { buildToolPolicyCall } from './policy-call/build-tool-policy-call';
 import { pickCallDeclaration } from './policy-call/pick-call-declaration';
@@ -330,21 +329,7 @@ export async function runToolCall(
     options,
   });
 
-  const result = toCallToolResult(recorded.settled);
-
-  const notices = [buildConditionNotice(policy.decision.conditionErrors ?? [])].filter(
-    (notice) => notice !== null,
-  );
-
-  return notices.length === 0
-    ? result
-    : {
-        ...result,
-        content: [
-          ...result.content,
-          ...notices.map((notice) => ({ type: 'text' as const, text: notice })),
-        ],
-      };
+  return toCallToolResult(recorded.settled);
 }
 
 // A tool missing from the run's list skips the schema, so its errors never show the tool to the

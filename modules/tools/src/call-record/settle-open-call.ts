@@ -31,7 +31,12 @@ export async function settleOpenCall(
     { tool: payload.tool, input: {}, toolUseID: payload.toolUseID, callID: payload.callID },
     run,
     options,
-    { definitions: options.definitions(), parent: undefined, callKey: payload.callKey },
+    {
+      definitions: options.definitions(),
+      parent: undefined,
+      callKey: payload.callKey,
+      priorDecision: called.decision,
+    },
   );
 
   return recorder.writeSettled(called.sequence, settled);

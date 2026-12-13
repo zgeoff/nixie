@@ -19,6 +19,7 @@ import type { ToolCallOptions } from '../call-record/tool-call-options';
 import { countCapCalls } from '../cap/count-cap-calls';
 import { chargePaidPlanInTransaction } from '../paid/charge-paid-plan-in-transaction';
 import type { PaidGate, PaidPlan } from '../paid/types';
+import { buildConditionNotice } from '../policy-call/build-condition-notice';
 import { toStepKey } from '../policy-call/to-step-key';
 import { buildMessage } from '../settle/build-message';
 import { removeGuardedValues } from '../settle/remove-guarded-values';
@@ -114,6 +115,7 @@ export interface CallRecorder {
 export interface CallRecordFields {
   readonly definitions: Definitions;
   readonly parent: number | undefined;
+  readonly priorDecision?: Decision | null;
 
   // the version of the tool that the call loaded, which its record keeps
   readonly pinHash?: string | undefined;
@@ -146,6 +148,10 @@ export function makeCallRecorder(
   const found = options.registry.findTool(call.tool);
   const recordInput = found?.definition.recordInput;
   const callKey = fields.callKey;
+  let conditionNotice = buildConditionNotice(fields.priorDecision?.conditionErrors ?? []);
+
+  const withNotice = (settled: Settled): Settled =>
+    conditionNotice === null ? settled : { ...settled, conditionNotice };
 
   // A keyed call's name is the model's own text, so its payload names only a tool the host knows.
   const recordedTool = callKey !== undefined && found === null ? unknownTool : call.tool;
@@ -202,6 +208,8 @@ export function makeCallRecorder(
   return {
     requireKeyedStepHeld,
     writeCall: async (decided, settle) => {
+      conditionNotice = buildConditionNotice(decided?.policy.decision.conditionErrors ?? []);
+
       const guarded = settle === undefined ? [] : await readGuardedValues(options);
       const proposed: { shortID: string | null } = { shortID: null };
 
@@ -413,7 +421,7 @@ export function makeCallRecorder(
 
         const sequence = await writeResultInTransaction(tx, called.sequence, clean);
 
-        const written = { sequence, settled: clean };
+        const written = { sequence, settled: withNotice(clean) };
 
         await writeKeyedBeside(tx, written);
 
@@ -429,7 +437,7 @@ export function makeCallRecorder(
     writeSettled: async (callSequence, raw) => {
       const guarded = await readGuardedValues(options);
 
-      const settled = removeGuardedValues(raw, guarded);
+      const settled = withNotice(removeGuardedValues(raw, guarded));
 
       // only the tool's own writeBeside refuses its result; a refusal the hook throws fails the call
       const toolRefusal: { error: ToolResultRefusedError | null } = { error: null };
@@ -466,12 +474,14 @@ export function makeCallRecorder(
           throw error;
         }
 
-        const refused: Settled = removeGuardedValues(
-          {
-            ...buildMessage('error', refusal.message, { source: 'untrusted' }),
-            ...(settled.writeCharge === undefined ? {} : { writeCharge: settled.writeCharge }),
-          },
-          guarded,
+        const refused: Settled = withNotice(
+          removeGuardedValues(
+            {
+              ...buildMessage('error', refusal.message, { source: 'untrusted' }),
+              ...(settled.writeCharge === undefined ? {} : { writeCharge: settled.writeCharge }),
+            },
+            guarded,
+          ),
         );
 
         return { sequence: await writeSettled(refused), settled: refused };

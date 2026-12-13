@@ -114,7 +114,8 @@ test('it gives each mandate its short ID, title, state, expiry and rules in word
   expect(listed).toStrictEqual({
     mandates: [
       {
-        mandate: proposed.shortID,
+        mandate: proposed.mandateID,
+        proposalID: proposed.shortID,
         title: 'Full authority over my test sends',
         state: 'pending',
         expires: '2026-11-02T13:00:00.000Z',
@@ -191,7 +192,8 @@ test('it lists a mandate whose proposal a forget removed with no title and no ru
   expect(listed).toStrictEqual({
     mandates: [
       {
-        mandate: started.shortID,
+        mandate: started.mandateID,
+        proposalID: started.shortID,
         title: null,
         state: 'active',
         expires: '2026-11-02T13:00:00.000Z',

@@ -27,6 +27,7 @@ import { buildToolRegistry } from './build-tool-registry';
 import type { ToolCallOptions, ToolRetryOptions } from './call-record/tool-call-options';
 import { findToolDeclaration } from './policy-call/find-tool-declaration';
 import { runToolCall } from './run-tool-call';
+import { toResultMessage } from './settle/to-result-message';
 import { buildCountingCallCap } from './test-utils/build-counting-call-cap';
 import { buildMockJsonToolDefinition } from './test-utils/build-mock-json-tool-definition';
 import { buildMockVariantToolDefinition } from './test-utils/build-mock-variant-tool-definition';
@@ -5596,6 +5597,52 @@ test('it rejects a keyed call and stores no error in place of a refused result w
 
   expect(settled).toMatchObject([{ status: 'rejected', reason: { message: 'lease lost' } }]);
   expect(entries.map((entry) => entry.record.kind)).toStrictEqual(['tool_called']);
+});
+
+test('it gives the loop and the caller the same condition notice beside a typed result', async () => {
+  const sent: unknown[] = [];
+
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    rules: [
+      {
+        id: 'allow-small-reads',
+        revision: 1,
+        rule: {
+          id: 'allow-small-reads',
+          outcome: 'allow',
+          effects: ['read'],
+          cel: 'args.count < 10',
+          note: 'Allow reading fewer than ten entries.',
+        },
+      },
+    ],
+    requireStepHeld: () => Promise.resolve(),
+    writeBesideResult: (_tx, _callKey, written) => {
+      sent.push(...toResultMessage(written.settled, 0, () => 'abcd').message.content);
+
+      return Promise.resolve();
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'copper' }, toolUseID: null, callKey: '14:0' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const notice = {
+    type: 'text' as const,
+    text: 'The rule `allow-small-reads` could not check its condition (no_such_key). The call omitted `count`.',
+  };
+
+  expect(result).toStrictEqual({ content: [notice], structuredContent: { text: 'a note' } });
+  expect(sent).toStrictEqual([{ type: 'text', text: '{"text":"a note"}' }, notice]);
 });
 
 test('it checks no lease for an allowed call with no call key', async () => {

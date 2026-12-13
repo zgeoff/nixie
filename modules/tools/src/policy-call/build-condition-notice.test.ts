@@ -25,7 +25,7 @@ test('it names the missing argument of an allow rule that a missing key stopped'
       },
     ]),
   ).toBe(
-    'The rule `allow-term-mail` would allow this call, but its condition failed with the error no_such_key: the call left out the argument `subject`. Call again with it.',
+    'The rule `allow-term-mail` could not check its condition (no_such_key). The call omitted `subject`.',
   );
 });
 
@@ -41,7 +41,7 @@ test('it names a missing key that needs quotes in a condition', () => {
       },
     ]),
   ).toBe(
-    'The rule `allow-term-mail` would allow this call, but its condition failed with the error no_such_key: the call left out the argument `cc address`. Call again with it.',
+    'The rule `allow-term-mail` could not check its condition (no_such_key). The call omitted `cc address`.',
   );
 });
 
@@ -57,7 +57,7 @@ test('it fences a missing key that holds a backtick with a longer run of backtic
       },
     ]),
   ).toBe(
-    'The rule `allow-term-mail` would allow this call, but its condition failed with the error no_such_key: the call left out the argument `` cc`address ``. Call again with it.',
+    'The rule `allow-term-mail` could not check its condition (no_such_key). The call omitted `` cc`address ``.',
   );
 });
 

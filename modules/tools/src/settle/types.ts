@@ -12,6 +12,8 @@ export type SettledOutcome =
   | 'unknown';
 
 export interface Settled {
+  // A separate text block for the model. The tool's typed output keeps its own schema.
+  readonly conditionNotice?: string;
   readonly skillsShown?: readonly SkillSighting[];
   readonly outcome: SettledOutcome;
   readonly actionID: string | null;

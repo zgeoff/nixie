@@ -9,10 +9,15 @@ export function toCallToolResult(settled: Settled): CallToolResult {
   const reply = settled.reply;
   const text = renderResultText(settled, mintBlockID);
 
+  const notices =
+    settled.conditionNotice === undefined
+      ? []
+      : [{ type: 'text' as const, text: settled.conditionNotice }];
+
   if (reply.kind === 'text') {
     invariant(text !== null, 'a text reply renders as text');
 
-    return { content: [{ type: 'text', text }], isError: reply.isError };
+    return { content: [{ type: 'text', text }, ...notices], isError: reply.isError };
   }
 
   // The Claude Code CLI ends its turn after a result with this key and makes no further model call.
@@ -20,11 +25,11 @@ export function toCallToolResult(settled: Settled): CallToolResult {
   const isError = reply.isError === true ? { isError: true } : {};
 
   if (text === null) {
-    return { content: [], structuredContent: reply.result, ...isError, ...endTurn };
+    return { content: notices, structuredContent: reply.result, ...isError, ...endTurn };
   }
 
   return {
-    content: [{ type: 'text', text }, ...reply.images.map(toImageBlock)],
+    content: [{ type: 'text', text }, ...reply.images.map(toImageBlock), ...notices],
     ...isError,
     ...endTurn,
   };
