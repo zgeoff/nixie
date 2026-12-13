@@ -140,7 +140,7 @@ descriptions from the catalog. The `skill.read` tool refuses names outside the c
 skills and paths outside the skill folder. Reading a skill grants no tools or permissions. nixie
 treats the returned text and file paths as untrusted.
 
-When starting a task with `task.start`, the assistant can pass any skill it can read now in
+The assistant can give a task any skill it can read by listing its name in `task.start` under
 `skills`. Omit `skills` to give the task none. A task can read only the skills on its list. If a
 skill disappears, the task sees the missing name in its catalog and reports it. A task with skills
 gets `skill.read` and the code tool when enabled. Leave `skill.read` out of `tools`.
@@ -152,8 +152,9 @@ while keeping the header. Name `SKILL.md` to edit the whole file. Replace the te
 apply `changes` in order and optionally `append` text. If one change fails, none apply.
 
 The assistant can retire a skill it wrote with `skill.retire` and restore it with `retired: false`
-while the name is free. Retirement keeps the files and history. The assistant cannot retire skills
-the user supplied or installed.
+while the name is free. The user keeps the files and history. The assistant cannot retire skills the
+user supplied or installed. Rules that ask about or deny `skill.write` also cover `skill.edit` and
+`skill.retire`. To allow those tools by name, list them explicitly.
 
 A skill written inside nixie takes effect when the rules allow the write, and an ask rule holds the
 write as an action proposal. The starter rule `allow-notes` allows skill and prompt writes, so an

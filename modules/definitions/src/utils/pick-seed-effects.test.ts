@@ -45,3 +45,15 @@ test('it refuses a remove the code lacks', () => {
 
   expect(picked).toMatchObject({ status: 'refused' });
 });
+
+test.each(['skill.reload', 'skill.reload_all'])(
+  'it ignores an override for the retired %s tool',
+  (tool) => {
+    const result = pickSeedEffects({
+      tools: [],
+      overrides: new Map([[tool, { add: ['write'], remove: [] }]]),
+    });
+
+    expect(result).toStrictEqual({ status: 'applied', tools: [] });
+  },
+);

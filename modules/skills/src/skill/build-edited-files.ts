@@ -1,3 +1,4 @@
+import { normalize } from 'node:path/posix';
 import { defaultSizeLimits } from '@heynixie/definitions';
 import { applyChanges } from '@heynixie/tools/definition';
 import type { BodyChange } from '@heynixie/tools/definition';
@@ -17,7 +18,7 @@ type EditedFiles =
   | { readonly status: 'edited'; readonly files: readonly SkillFile[] };
 
 export function buildEditedFiles(files: ReadonlyMap<string, string>, edit: FileEdit): EditedFiles {
-  const path = edit.path ?? 'SKILL.md';
+  const path = normalize(edit.path ?? 'SKILL.md');
   const text = files.get(path);
 
   if (text === undefined) {

@@ -280,6 +280,12 @@ test('it refuses retirement when the user supplied the approved text', async () 
   const result = await ctx.resolve({ name: 'paper-cut' });
 
   expect(result).toMatchObject({ status: 'error' });
+
+  await ctx.write('paper-cut', text.concat('Fold before cutting.\n'));
+
+  const afterWrite = await ctx.resolve({ name: 'paper-cut' });
+
+  expect(afterWrite).toMatchObject({ status: 'error' });
 });
 
 test('it aborts a retirement when a forget interrupts the calling step', async () => {
@@ -303,4 +309,27 @@ test('it aborts a retirement when a forget interrupts the calling step', async (
   const written = await readWrittenSkills(ctx.writer.db);
 
   expect(written.map((skill) => skill.name)).toStrictEqual(['bag-count']);
+});
+
+test('it reports a pending retirement when the catalog has not caught up', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('pond-log', '---\nname: pond-log\ndescription: Count water birds.\n---\n');
+
+  const prepared = await ctx.resolve({ name: 'pond-log' });
+
+  invariant(prepared.status === 'ok');
+
+  const tool = buildSkillRetireTool({ ...ctx.context, runInForceSeed: () => Promise.resolve() });
+
+  const result = await tool.run(
+    { callID: 'retire', tool: tool.name, input: prepared.input, toolUseID: null },
+    { callSequence: 3, run: ctx.run },
+  );
+
+  expect(result).toMatchObject({ status: 'error', message: expect.stringContaining('saved') });
+
+  await ctx.context.runInForceSeed();
+
+  expect(ctx.context.readInForce()?.conversationSkills).toStrictEqual([]);
 });

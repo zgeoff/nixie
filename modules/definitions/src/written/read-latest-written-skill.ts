@@ -11,13 +11,35 @@ export async function readLatestWrittenSkill(db: Kysely<unknown>, name: string) 
     .orderBy(sql`rowid`, 'desc')
     .executeTakeFirst();
 
-  return row === undefined
-    ? null
-    : {
-        approvalID: row.approval_id,
-        writeID: row.proposal_id,
-        skillHash: row.skill_hash,
-        state: row.state,
-        hasSource: row.base_hash !== null || row.definitions_hash !== null,
-      };
+  if (row === undefined) {
+    return null;
+  }
+
+  const tables = db.$extendTables<DefinitionsTables>();
+
+  // Follow replacements back to the last retirement or adoption. A later edit must not
+  // erase the fact that the user supplied the instructions in an earlier approval.
+  const approvals = await tables
+    .selectFrom('written_skills')
+    .select('approval_id')
+    .where('name', '=', name)
+    .where(
+      sql`rowid`,
+      '>',
+      tables
+        .selectFrom('written_skills')
+        .select(sql`coalesce(max(rowid), 0)`.as('last'))
+        .where('name', '=', name)
+        .where('state', 'in', ['retired', 'adopted']),
+    )
+    .execute();
+
+  return {
+    approvalIDs: approvals.map((entry) => entry.approval_id),
+    approvalID: row.approval_id,
+    writeID: row.proposal_id,
+    skillHash: row.skill_hash,
+    state: row.state,
+    hasSource: row.base_hash !== null || row.definitions_hash !== null,
+  };
 }

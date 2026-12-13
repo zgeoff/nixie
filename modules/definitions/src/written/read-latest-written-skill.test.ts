@@ -48,6 +48,7 @@ test('it reads the newest write even when two versions share a timestamp and the
   const latest = await readLatestWrittenSkill(ctx.writer.db, 'measure-rain');
 
   expect(latest).toStrictEqual({
+    approvalIDs: [],
     approvalID: 'ac44d6c1-0edd-431e-8888-9e21435af418',
     writeID: '2mlbjn590d',
     skillHash: next.skillHash,

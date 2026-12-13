@@ -29,6 +29,15 @@ test('it starts the first instructions on a new line after the frontmatter', () 
   });
 });
 
+test('it accepts the same relative file path as a skill read', () => {
+  const files = new Map([['maps/west.md', 'Go west.']]);
+
+  expect(buildEditedFiles(files, { path: './maps/west.md', body: 'Turn west.' })).toStrictEqual({
+    status: 'edited',
+    files: [{ path: 'maps/west.md', text: 'Turn west.' }],
+  });
+});
+
 test('it edits the header when given the full path of the instructions', () => {
   const files = new Map([['SKILL.md', '---\ndescription: Old\n---\nOld']]);
 

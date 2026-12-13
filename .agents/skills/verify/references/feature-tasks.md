@@ -57,12 +57,10 @@ bun verify task --name 'Tide tables'
 bun verify db query "select task_id, state, resume_state from tasks"
 ```
 
-For job skills, start a new run with `up --restart` and `NIXIE_VERIFY_JOB_SKILLS=1`, and drive the
-job before anything else. The flag adds the skills `tide-tables` and `bird-log` and the job "Water
-the tomatoes", which lists `tide-tables` and fires every 5 minutes of nixie's clock. Queue the job's
-reply and advance the clock 5 minutes to fire the job once. Wait for the job to finish before
-checking both skill reads and the system prompt. Expect the model to see only `tide-tables` in its
-catalog.
+To check job skills, run `NIXIE_VERIFY_JOB_SKILLS=1 bun verify up --restart` and drive the job
+first. Queue a reply for "Water the tomatoes" and advance the clock 5 minutes. Wait for the job to
+finish, then check that the task could read `tide-tables` and could not read `bird-log`. Look for
+`tide-tables` alone in the catalog.
 
 ```wringer
 bun verify action script-reply --text 'The tomatoes are watered.' --skill-read '{"names":["tide-tables","bird-log"]}'

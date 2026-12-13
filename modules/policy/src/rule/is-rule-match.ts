@@ -84,7 +84,13 @@ function isFieldsMatch(fields: RuleExceptBlock, call: RuleCall, read: FieldsRead
 
   return (
     (fields.tools === undefined ||
-      fields.tools.some((pattern) => isToolMatch(pattern, call.tool))) &&
+      fields.tools.some(
+        (pattern) =>
+          isToolMatch(pattern, call.tool) ||
+          (!isCovering &&
+            (call.tool === 'skill.edit' || call.tool === 'skill.retire') &&
+            isToolMatch(pattern, 'skill.write')),
+      )) &&
     (fields.contexts === undefined || fields.contexts.includes(call.context)) &&
     (fields.tasks === undefined || (call.task !== null && fields.tasks.includes(call.task))) &&
     (fields.effects === undefined || isListMatch(fields.effects, call.effects, isCovering)) &&
