@@ -1,10 +1,11 @@
 import type { Log } from '@heynixie/log/records';
-import type { PromptsTables } from '@heynixie/prompts';
-import { promptIDs, readPromptApproval, writePromptExportRecord } from '@heynixie/prompts';
+import type { PromptApproval, PromptsTables } from '@heynixie/prompts';
+import { promptTargets, readPromptApproval, writePromptExportRecord } from '@heynixie/prompts';
 import type { Kysely, Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { isDefinitionsPath } from '../definition/is-definitions-path';
+import { normalizeInstructions } from '../definition/normalize-instructions';
 import { parseDefinitions } from '../definition/parse-definitions';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import type {
@@ -16,7 +17,9 @@ import type {
   DefinitionsTables,
   DueDefinitionsExport,
 } from '../types';
+import { buildSHA256 } from '../utils/build-sha256';
 import { manifestPath } from '../utils/manifest-path';
+import { buildPersonaExportChange } from './build-persona-export-change';
 import type { PromptExportText } from './build-prompt-export-change';
 import { buildPromptExportChange } from './build-prompt-export-change';
 import { toPromptExportBranch } from './to-prompt-export-branch';
@@ -32,7 +35,7 @@ export function buildPromptChangeKind(log: Log, text: PromptExportText): Definit
   };
 }
 
-const promptIDSchema = z.enum(promptIDs);
+const promptIDSchema = z.enum(promptTargets);
 
 async function readDuePrompts(
   db: Kysely<unknown>,
@@ -65,7 +68,7 @@ async function readDuePrompts(
   }));
 }
 
-type PromptChangeInput = Omit<Parameters<typeof buildPromptExportChange>[0], 'manifest' | 'sizes'>;
+type PromptChangeInput = PromptApproval & { readonly text: PromptExportText };
 
 async function readPromptChange(
   repo: DefinitionsRepo,
@@ -80,7 +83,10 @@ async function readPromptChange(
 
   const sizes = await repo.readFileSizes(revision);
 
-  const change = buildPromptExportChange({ ...input, manifest, sizes });
+  const change =
+    input.promptID === 'persona'
+      ? await readPersonaChange(repo, revision, input, sizes)
+      : buildPromptExportChange({ ...input, promptID: input.promptID, manifest, sizes });
 
   // The seed refuses the whole snapshot when one file fails to parse, so a change that leaves the
   // definitions unparsable never reaches a pull request.
@@ -96,6 +102,23 @@ async function readPromptChange(
   );
 
   return change;
+}
+
+async function readPersonaChange(
+  repo: DefinitionsRepo,
+  revision: string,
+  input: PromptChangeInput,
+  sizes: ReadonlyMap<string, number>,
+): Promise<DefinitionsChange> {
+  const persona = await repo.readFile('persona.md', revision);
+
+  if (persona === null || buildSHA256(normalizeInstructions(persona)) !== input.baseHash) {
+    throw new Error(
+      'The persona changed in the definitions repo. Read it again before proposing a change.',
+    );
+  }
+
+  return buildPersonaExportChange(input, sizes);
 }
 
 async function readChangedSnapshot(

@@ -19,7 +19,7 @@ import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import { startTestControlSocket } from '../test-utils/start-test-control-socket';
 import { createPromptCommands } from './create-prompt-commands';
 
-test('it opens a pull request at once for a prompt write that the rules allow, with nothing to approve, and the next turn names it', async () => {
+async function setupTest() {
   await createMockGitHubRepo({ repository: 'harbour/definitions', base: 'main', token: 'token-a' });
 
   await writeMockBranchFile({
@@ -33,7 +33,7 @@ test('it opens a pull request at once for a prompt write that the rules allow, w
     repository: 'harbour/definitions',
     branch: 'main',
     path: 'persona.md',
-    text: '# Persona\n',
+    text: 'You are nixie.\n',
   });
 
   const nixie = await startInProcessNixie({
@@ -46,6 +46,53 @@ test('it opens a pull request at once for a prompt write that the rules allow, w
   });
 
   const api = await createTestClient(nixie);
+
+  return { api, nixie };
+}
+
+test('it submits a persona through the configured definitions export without changing the base branch', async () => {
+  const ctx = await setupTest();
+
+  ctx.nixie.guest.addReplies(
+    {
+      toolUse: {
+        name: 'prompt.write',
+        input: {
+          id: 'persona',
+          entry: {},
+          files: [{ path: 'persona.md', text: 'You love long walks.\n' }],
+          reason: 'Mention a favourite pastime.',
+        },
+      },
+    },
+    { text: 'I proposed an edit.' },
+  );
+
+  await ctx.api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Propose a new line about walks.',
+    thread: 'conversation',
+  });
+
+  await waitForCondition(() => githubStore.pulls.all().length > 0);
+
+  expect(readMockFiles('harbour/definitions', 'nixie/prompt/persona')).toStrictEqual({
+    'nixie.yaml': 'format: 3\n',
+    'persona.md': 'You love long walks.\n',
+  });
+
+  expect(readMockFiles('harbour/definitions', 'main')).toStrictEqual({
+    'nixie.yaml': 'format: 3\n',
+    'persona.md': 'You are nixie.\n',
+  });
+});
+
+test('it opens a pull request at once for a prompt write that the rules allow, with nothing to approve, and the next turn names it', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.nixie;
+  const api = ctx.api;
 
   nixie.guest.addReplies(
     {
@@ -100,7 +147,7 @@ test('it opens a pull request at once for a prompt write that the rules allow, w
   expect(readMockFiles('harbour/definitions', 'nixie/prompt/compaction')).toStrictEqual({
     'nixie.yaml':
       'format: 3\nprompts:\n  compaction:\n    safety: "prompts/compaction-safety.md"\n',
-    'persona.md': '# Persona\n',
+    'persona.md': 'You are nixie.\n',
     'prompts/compaction-safety.md': 'Answer with the summary alone.\n',
   });
 

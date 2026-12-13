@@ -22,6 +22,25 @@ test('it passes a proposal whose parts and template the definitions parse accept
   ).toStrictEqual([]);
 });
 
+test.each([
+  { entry: { conversation: 'prompts/extra.md' }, files: [{ path: 'persona.md', text: 'A' }] },
+  { entry: {}, files: [] },
+  { entry: {}, files: [{ path: 'persona.md', text: ' ' }] },
+  { entry: {}, files: [{ path: 'prompts/other.md', text: 'A' }] },
+  {
+    entry: {},
+    files: [
+      { path: 'persona.md', text: 'A' },
+      { path: 'extra.md', text: 'B' },
+    ],
+  },
+  { entry: {}, files: [{ path: 'persona.md', text: 'é'.repeat(524_289) }] },
+])('it refuses a persona proposal outside the single nonempty file limit (case %#)', (input) => {
+  const problems = checkPromptProposal({ id: 'persona', ...input });
+
+  expect(problems).toMatchObject([{ path: 'persona.md' }]);
+});
+
 test('it passes a proposal that replaces the safety part', () => {
   expect(
     checkPromptProposal({

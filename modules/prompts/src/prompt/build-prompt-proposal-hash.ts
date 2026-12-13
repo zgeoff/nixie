@@ -1,7 +1,7 @@
-import type { PromptID, PromptPartFile } from '../types';
+import type { PromptPartFile, PromptTarget } from '../types';
 
 export interface HashedPromptProposal {
-  readonly promptID: PromptID;
+  readonly promptID: PromptTarget;
   readonly entry: Readonly<Record<string, string>>;
   readonly files: readonly PromptPartFile[];
 }

@@ -1,21 +1,22 @@
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { PromptID, PromptPartFile, PromptsTables } from '../types';
-import { promptIDs } from './prompt-ids';
+import type { PromptPartFile, PromptTarget, PromptsTables } from '../types';
+import { promptTargets } from './prompt-ids';
 import { promptPartFileSchema } from './prompt-proposal-schema';
 import { readPromptProposals } from './read-prompt-proposals';
 
 export interface PromptApproval {
   readonly approvalID: string;
   readonly proposalID: string;
-  readonly promptID: PromptID;
+  readonly promptID: PromptTarget;
+  readonly baseHash: string | null;
   readonly entry: Readonly<Record<string, string>>;
   readonly files: readonly PromptPartFile[];
   readonly reason: string;
 }
 
-const promptIDSchema = z.enum(promptIDs);
+const promptIDSchema = z.enum(promptTargets);
 const entrySchema = z.record(z.string(), z.string());
 
 export async function readPromptApproval(
@@ -37,6 +38,7 @@ export async function readPromptApproval(
     approvalID: row.approval_id,
     proposalID: row.proposal_id,
     promptID: promptIDSchema.parse(row.prompt_id),
+    baseHash: state.proposal.baseHash,
     entry: entrySchema.parse(JSON.parse(row.entry)),
     files: promptPartFileSchema.array().parse(JSON.parse(row.files)),
     reason: state.proposal.reason,

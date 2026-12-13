@@ -63,6 +63,7 @@ test('it reads the approved entry and files with the reason of the proposal', as
     approvalID: 'approval-a',
     proposalID: 'k3x9m2p7qa',
     promptID: 'compaction',
+    baseHash: null,
     entry: { safety: 'prompts/compaction-safety.md' },
     files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
     reason: 'Drop the instruction part.',

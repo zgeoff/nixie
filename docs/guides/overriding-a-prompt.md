@@ -80,16 +80,24 @@ already answered or lapsed, a stale proposal, or an edit that fails the checks i
 
 ## Parts and paths
 
-A template reads `parts.<name>` for each part of its prompt, and every path in its row. A part reads
-every path in its row and the parts listed before it.
+In a template, use `parts.<name>` for any part of the prompt. Within a part, refer only to earlier
+parts in the list. In both places, you can use any path in the prompt's row.
 
-| Prompt       | Parts                                                                             | Paths                                                                                           |
-| ------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `session`    | `skillCatalog`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
-| `compaction` | `instruction`, `safety`                                                           | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
-| `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`            | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
+| Prompt       | Parts                                                                                             | Paths                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `session`    | `conversation`, `skillCatalog`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
+| `compaction` | `instruction`, `safety`                                                                           | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
+| `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`                            | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
 
-Each path holds one value:
+Use `prompts.session.conversation` for guidance that belongs only in the text conversation. By
+default this part is empty. The built-in layout places it after the persona and before the skill
+catalog. If you use a custom session layout, include `{{ parts.conversation }}` where you want the
+guidance. Calls and background tasks skip it.
+
+See [prompt proposals](../architecture/core/definitions.md#prompts) for how the assistant can
+propose a change to the shared persona.
+
+Each path holds one value.
 
 | Path                        | Value                                                                             |
 | --------------------------- | --------------------------------------------------------------------------------- |
@@ -98,21 +106,18 @@ Each path holds one value:
 | `deferredTools`             | One line for each group of tools the assistant loads with a search, or empty text |
 | `owner.name`                | Your configured name, or "your human" when you set none                           |
 | `owner.nameAtSentenceStart` | Your name at a sentence start, with its first letter capitalized                  |
-| `owner.label`               | The author label on your messages, such as `Avery (owner)`                        |
-| `owner.mention`             | The words a memory uses for you, such as `the owner "Avery"`                      |
-| `assistant.name`            | The assistant's configured name, or "the assistant"                               |
-| `assistant.label`           | The author label on the assistant's messages                                      |
-| `assistant.mention`         | The words a shared memory uses for the assistant                                  |
 | `summary.words`             | The word target of a compaction summary                                           |
 | `task.name`                 | The name of the task that the prompt runs                                         |
 | `task.brief`                | The brief of the task that the prompt runs                                        |
-| `task.reportTargetSentence` | The sentence that names where the report of the task run goes, or empty text      |
+| `task.reportTargetSentence` | Where to send the report for the task run, in one sentence, or empty text         |
 
 `owner.nameAtSentenceStart` capitalizes the first letter of your name and keeps the rest as you
 wrote it, so a configured `river` reads as `River`. With no name set, it reads "Your human".
 
-A part with a condition renders as empty text when its condition fails, whatever its text: `persona`
-when no persona is in force or the task runs without one, `nameRule` when no name is configured or
-the name is the default "your human", `skillCatalog` when the conversation or the job run has no
-skills, `placementTask` in a phone call, which holds no tool to start a task, and `deferredTools`
-when the turn loads every tool in full or no group has a tool.
+Even if you supply text for a part, nixie leaves the part empty in these cases.
+
+- `persona` when no persona is in force or the task runs without one.
+- `conversation` during a call.
+- `skillCatalog` when the conversation or the job run has no skills.
+- `placementTask` during a phone call, because the assistant lacks the tool to start a task.
+- `deferredTools` when the turn loads every tool in full or no group has a tool.

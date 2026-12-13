@@ -5,10 +5,10 @@ import type { ToolCall, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/t
 import { z } from 'zod';
 import { promptsOverrideProposedCodec } from '../override/prompts-override-proposed-codec';
 import type { PromptToolsContext } from '../types';
-import { buildPromptOverrideHash } from './build-prompt-override-hash';
 import { buildPromptProposalHash } from './build-prompt-proposal-hash';
 import { writePromptApproval } from './make-prompt-proposal-handler';
 import { promptIDInput } from './prompt-id-input';
+import { readPromptBaseHash } from './read-prompt-base-hash';
 
 const filesSchema = z
   .array(
@@ -16,15 +16,15 @@ const filesSchema = z
       path: z
         .string()
         .describe(
-          'The path the entry names, under prompts/ and ending in .md, .json, .yaml or ' +
-            '.yml, such as prompts/session-tone.md.',
+          'persona.md for the persona. For a prompt part, the path the entry names under ' +
+            'prompts/ ending in .md, .json, .yaml or .yml, such as prompts/session-conversation.md.',
         ),
       text: z.string().describe("The file's whole text."),
     }),
   )
   .describe(
-    'Each part file the entry names, at most 1 MiB each. Pass [] when the entry ' +
-      'overrides only the template.',
+    'Pass only persona.md for the persona. For a prompt, pass each part file the entry ' +
+      'names or [] to override only the template. Each file can hold up to 1 MiB.',
   );
 
 const promptWriteInput = z.strictObject({
@@ -32,9 +32,9 @@ const promptWriteInput = z.strictObject({
   entry: z
     .record(z.string(), z.string())
     .describe(
-      "The prompt's entry in the prompts: map of nixie.yaml: each part to override, by " +
-        'name, mapped to the path of its file under prompts/, and _template mapped to the ' +
-        'text of a template, such as {"tone": "prompts/session-tone.md"}.',
+      'Pass {} for persona. For a prompt, give its full entry in the prompts map of nixie.yaml. ' +
+        'Map each part name to its file under prompts/ and _template to the ' +
+        'text of a template, such as {"conversation": "prompts/session-conversation.md"}.',
     ),
   files: filesSchema,
   reason: z
@@ -49,10 +49,11 @@ export function buildPromptWriteTool(context: PromptToolsContext): ToolDefinitio
   return defineTool({
     name: 'prompt.write',
     description:
-      "Writes an override of one of nixie's built-in prompts, and returns submitted with a " +
-      'message. Use it when {{ owner.name }} wants nixie told to behave differently in a way a ' +
-      'skill or memory cannot carry. Read the prompt with prompt.read first. nixie opens a ' +
-      'pull request on the definitions repo with the override, and the override applies only ' +
+      'Proposes a change to your persona or a prompt and returns submitted with a message. ' +
+      'Use it for guidance a skill or memory cannot carry. Choose persona for the shared ' +
+      'persona.md file or the conversation part of session for guidance only the conversation ' +
+      'needs. Read the current text with prompt.read first. ' +
+      'nixie opens a pull request on the definitions repo. The change applies only ' +
       'after {{ owner.name }} merges that pull request and the new definitions go live.',
     input: promptWriteInput,
     output: z.strictObject({
@@ -122,7 +123,7 @@ async function runPromptWrite(
     proposalID: createShortID(),
     promptID: input.id,
     proposalHash,
-    baseHash: buildPromptOverrideHash(inForce.prompts[input.id]),
+    baseHash: readPromptBaseHash(inForce, input.id),
     entry: input.entry,
     files: input.files,
     reason: input.reason,

@@ -7,7 +7,9 @@ import { promptIDInput } from './prompt-id-input';
 import { promptRegistry } from './prompt-registry';
 
 export interface PromptReadContext {
-  readonly readInForce: () => Pick<PromptsInForce, 'prompts'> | null;
+  readonly readInForce: () =>
+    | (Pick<PromptsInForce, 'prompts'> & { readonly persona: string })
+    | null;
 }
 
 const nestedItemSchema = z.strictObject({
@@ -32,15 +34,16 @@ const templateSchema = z.strictObject({
 
 const outputSchema = z.strictObject({
   id: z.string(),
-  parts: partsSchema,
-  template: templateSchema,
+  text: z.string().exactOptional(),
+  parts: partsSchema.exactOptional(),
+  template: templateSchema.exactOptional(),
 });
 
 export function buildPromptReadTool(context: PromptReadContext): ToolDefinition {
   return defineTool({
     name: 'prompt.read',
     description: [
-      "Reads one of nixie's built-in prompts, and returns each part's built-in text, the ",
+      "Reads the text of your persona, or a prompt with each part's built-in text, the ",
       String.raw`default template that arranges the parts, the \{{ path }} values each part and the `,
       "template may read, and the override of each in {{ owner.name }}'s definitions, or ",
       'null. Use it before prompt.write, so the override starts from the real text, or when ',
@@ -54,15 +57,28 @@ export function buildPromptReadTool(context: PromptReadContext): ToolDefinition 
       destinations: [],
       amount: null,
       content: [],
-      results: { id: 'owner_data', parts: 'owner_data', template: 'owner_data' },
+      results: {
+        id: 'owner_data',
+        text: 'owner_data',
+        parts: 'owner_data',
+        template: 'owner_data',
+      },
     },
     execution: 'direct',
     run: (call) => {
-      const input = call.input;
+      const id = call.input.id;
+      const inForce = context.readInForce();
 
-      return Promise.resolve(
-        buildPromptOutcome(input.id, context.readInForce()?.prompts[input.id] ?? null),
-      );
+      if (id === 'persona') {
+        const outcome: ToolOutcome =
+          inForce === null
+            ? { status: 'error', message: 'no definitions are in force yet' }
+            : { status: 'ok', result: { id, text: inForce.persona } };
+
+        return Promise.resolve(outcome);
+      }
+
+      return Promise.resolve(buildPromptOutcome(id, inForce?.prompts[id] ?? null));
     },
   });
 }

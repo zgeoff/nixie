@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { promptIDs } from './prompt-ids';
+import { promptTargets } from './prompt-ids';
 
 export const promptPartFileSchema = z.object({ path: z.string(), text: z.string() });
 
 export const promptProposalSchema = z.object({
   proposalID: z.string(),
-  promptID: z.enum(promptIDs),
+  promptID: z.enum(promptTargets),
   proposalHash: z.string(),
 
   baseHash: z.string().nullable(),

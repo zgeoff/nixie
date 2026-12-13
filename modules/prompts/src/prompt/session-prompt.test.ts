@@ -174,7 +174,7 @@ test('it leaves out the line that starts a task for a session that cannot start 
       persona: 'You are nixie.',
       skillCatalog: null,
       owner: { name: 'Robin' },
-      canStartTask: false,
+      isCall: true,
     },
     {},
   );

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { promptIDs } from './prompt-ids';
+import { promptTargets } from './prompt-ids';
 
 export const promptIDInput = z
-  .enum([...promptIDs])
+  .enum([...promptTargets])
   .describe(
     "The prompt: session for the conversation's own prompt, compaction for the instruction " +
-      'that shortens a long session, or task for the prompt a task starts from.',
+      'that shortens a long session, task for a task prompt, or persona for the shared persona.md file.',
   );
