@@ -9,7 +9,7 @@ const fan = Array.from({ length: 150 }, (_, i) => 720 + Math.sin(i / 3) * 65);
 test('calibration ignores an empty startup buffer and an isolated spike', () => {
   const detector = createInterruptDetector([0, 0, 0, 800, 840, 750, 12000]);
   for (const value of [680, 1100, 750, 900]) {
-    expect(detector.observe(value, true)).toEqual({ gain: 1, detected: false });
+    expect(detector.observe(value, true)).toEqual({ gain: 1, detected: false, claim: false });
   }
 });
 test('steady room noise above the old cutoff leaves playback alone and triggers no interruption', () => {
@@ -37,8 +37,8 @@ test('muting clears the hold and keeps the learned room level', () => {
   const detector = createInterruptDetector();
   for (const level of [...fan, 1850, 3500, 2400]) detector.observe(level, true);
   for (let i = 0; i < 100; i++)
-    expect(detector.observe(null, true)).toEqual({ gain: 1, detected: false });
-  expect(detector.observe(800, true)).toEqual({ gain: 1, detected: false });
+    expect(detector.observe(null, true)).toEqual({ gain: 1, detected: false, claim: false });
+  expect(detector.observe(800, true)).toEqual({ gain: 1, detected: false, claim: false });
 });
 test('the detector recognizes quiet speech after a quiet room', () => {
   const frames = observe([...Array(60).fill(12), 230, 360, 310, 370], false);

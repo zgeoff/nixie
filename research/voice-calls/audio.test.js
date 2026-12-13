@@ -78,6 +78,19 @@ test('a quiet frame reaches the relay intact before and during playback, and mut
   });
 });
 
+test('silence after a brief burst cannot turn a dip in volume into an interruption', async () => {
+  await withProcessor(({ send, render, signals, room }) => {
+    send('response');
+    send(new Int16Array(24000).fill(3000).buffer);
+    for (const level of [1500, 3300, 1900]) render(new Int16Array(480).fill(level));
+    for (let i = 0; i < 30; i++) render(room);
+    expect(signals.some((event) => event.target === 38)).toBeTrue();
+    expect(signals.at(-1).gain).toBe(100);
+    expect(signals).not.toContain('overlap');
+    expect(signals).not.toContain('quiet');
+  });
+});
+
 test('a short interruption claims one turn even after the server finishes generating the story', async () => {
   await withProcessor(({ send, render, signals, room }) => {
     send('response');

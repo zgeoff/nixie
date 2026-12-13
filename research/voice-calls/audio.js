@@ -23,7 +23,6 @@ export class CallAudio extends AudioWorkletProcessor {
     this.finished = false;
     this.interrupting = false;
     this.silence = 0;
-    this.overlap = 0;
     this.last = 0;
     this.port.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) {
@@ -89,7 +88,7 @@ export class CallAudio extends AudioWorkletProcessor {
     // Allow enough frames to recognize speech starting over the last packet.
     this.tail = this.queue.length ? 10 : Math.max(0, this.tail - 1);
     const threshold = this.detector.threshold;
-    const { gain, detected } = this.detector.observe(
+    const { gain, detected, claim } = this.detector.observe(
       this.muted ? null : level,
       this.tail > 0 && !this.drop,
     );
@@ -108,11 +107,9 @@ export class CallAudio extends AudioWorkletProcessor {
       if (this.silence >= 10) {
         this.port.postMessage('quiet');
         this.interrupting = false;
-        this.overlap = 0;
       }
     } else if (!this.drop) {
-      this.overlap = detected && gain < 1 && this.tail > 0 ? this.overlap + 1 : 0;
-      if (this.overlap === 4) {
+      if (claim) {
         this.interrupting = true;
         this.silence = 0;
         this.port.postMessage('overlap');
