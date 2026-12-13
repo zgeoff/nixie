@@ -6,6 +6,7 @@ import { DeviceLeaderConnection } from '../device/device-leader-connection';
 import { isFeatureOn } from '../features/is-feature-on';
 import { useFeatures } from '../features/use-features';
 import { LiveConnection } from '../live/live-connection';
+import { useShownBeat } from '../live/use-shown-beat';
 import { BackupNotice } from './backup-notice';
 import { EnrolForm } from './enrol-form';
 import { ForgetStuckNotice } from './forget-stuck-notice';
@@ -15,6 +16,7 @@ import { SpendStopNotice } from './spend-stop-notice';
 
 export interface SignedInPageProps {
   readonly session: SessionState;
+  readonly isDeviceView?: boolean;
 
   readonly onRefresh: () => void;
   readonly children: ReactNode;
@@ -41,6 +43,7 @@ export function SignedInPage(props: SignedInPageProps): ReactNode {
   return (
     <>
       <LiveConnection />
+      {props.isDeviceView !== true && <ShownBeat />}
       {isFeatureOn(features, 'devices') && <DeviceLeaderConnection />}
       <BackupNotice />
       <ForgetStuckNotice />
@@ -58,4 +61,11 @@ export function SignedInPage(props: SignedInPageProps): ReactNode {
       {props.children}
     </>
   );
+}
+
+// A client left on Device view keeps its live stream even when nobody is watching.
+function ShownBeat(): ReactNode {
+  useShownBeat();
+
+  return null;
 }
