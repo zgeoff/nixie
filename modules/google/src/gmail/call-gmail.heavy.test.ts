@@ -40,6 +40,26 @@ test('it reports an answer of 401 as a refusal while the refresh of the credenti
   });
 });
 
+test('it reports a temporary refresh outage without asking to reconnect', async () => {
+  const ctx = await setupTest();
+
+  ctx.provider.answerToken((request) =>
+    request.path === '/token'
+      ? Response.json({}, { status: 503 })
+      : Response.json({}, { status: 401 }),
+  );
+
+  const reply = await callGmail(ctx.hosts, ctx.context, { path: '/messages/m1' });
+
+  expect(reply).toStrictEqual({
+    kind: 'error',
+    status: 401,
+    reason: 'Google could not refresh this connection. Try again later.',
+    isRateLimit: false,
+    retryAfterMs: null,
+  });
+});
+
 test('it reports the reconnect page when a refresh after a 401 finds the grant revoked', async () => {
   const ctx = await setupTest();
 

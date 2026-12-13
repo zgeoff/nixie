@@ -7,12 +7,16 @@ import type { ConnectionUnavailable } from '@heynixie/tools/definition';
 export async function readUnavailableReply(
   context: ConnectorContext,
   status: number,
-): Promise<{ readonly unavailable?: ConnectionUnavailable }> {
+): Promise<{ readonly unavailable?: ConnectionUnavailable; readonly reason?: string }> {
   if (status !== 401) {
     return {};
   }
 
-  const unavailable = await context.readUnavailable();
+  const unavailable = await context.readUnavailable(true);
+
+  if (unavailable?.status === 'failing') {
+    return { reason: 'Google could not refresh this connection. Try again later.' };
+  }
 
   return unavailable === null ? {} : { unavailable };
 }

@@ -1,3 +1,4 @@
+import { CredentialRemovedError } from '@heynixie/credentials';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { readClientByID } from '../client/read-client-by-id';
 import { buildProviderSpec } from '../provider/build-provider-spec';
@@ -98,6 +99,24 @@ export async function readRowContext(
     const response = await send(input, init).catch(async (error: unknown) => {
       await noteOnce();
 
+      if (error instanceof CredentialRemovedError) {
+        const latest = await readConnectionRowByID(context.log, row.connection_id);
+
+        const changed =
+          latest?.binding === 'enabled' && latest.removal_counter !== binding.removalCounter;
+
+        if (latest?.binding === 'enabled' && latest.turned_off_at !== null) {
+          throw new CredentialRefusalError('This connection is switched off.');
+        }
+
+        // A new consent can replace a connection while the old request is in flight.
+        const guidance = changed
+          ? 'The connection changed during the request. Check the outcome before trying again.'
+          : 'This connection is unavailable. Ask for the account to be reconnected if access is still needed.';
+
+        throw new CredentialRefusalError(guidance);
+      }
+
       throw error;
     });
 
@@ -113,7 +132,7 @@ export async function readRowContext(
     connection: row.short_id,
     account: values?.account?.email ?? '',
     fetch: readResponse,
-    readUnavailable: async () => {
+    readUnavailable: async (afterUnauthorised = false) => {
       const fresh = await readConnectionRowByID(context.log, row.connection_id);
 
       if (fresh === null) {
@@ -128,6 +147,16 @@ export async function readRowContext(
           sinceMs: pickStatusSince(fresh, 'disconnected'),
           reconnectPath: '/admin',
         };
+      }
+
+      if (
+        afterUnauthorised &&
+        fresh.binding === 'enabled' &&
+        attention !== 'needs_consent' &&
+        fresh.retry_at !== null &&
+        fresh.retry_at > context.now()
+      ) {
+        return { status: 'failing', reconnectPath: buildReconnectPath(fresh.short_id) };
       }
 
       if (attention !== 'needs_consent') {

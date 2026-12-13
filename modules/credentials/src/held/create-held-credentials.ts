@@ -400,11 +400,13 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
     }
 
     if (token.state.status === 'needs_consent') {
-      throw new CredentialRefusalError(`the credential ${handle.label} needs the owner's consent`);
+      throw new CredentialRefusalError(
+        `${handle.label} needs consent. Ask for the account to be reconnected.`,
+      );
     }
 
     if (token.accessToken === '') {
-      throw new CredentialRefusalError(`the credential ${handle.label} has no access token yet`);
+      throw new CredentialRefusalError(`${handle.label} is not ready. Try again later.`);
     }
 
     return token.accessToken;

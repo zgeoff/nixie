@@ -303,8 +303,7 @@ export interface ConnectionContext {
   readonly account: string;
   readonly fetch: (input: string, init?: RequestInit) => Promise<Response>;
 
-  // Reads the connection's status now, and gives what the model learns while the status stops the
-  // connection's calls, which only `needs_consent` does; null while they run. A tool's context notes
-  // a call that this stops as one that failed during the break.
-  readonly readUnavailable: () => Promise<ConnectionUnavailable | null>;
+  // Before a call, only a disconnect or missing consent stops it. After a 401, also report
+  // a temporary refresh failure while the connector waits to try again.
+  readonly readUnavailable: (afterUnauthorised?: boolean) => Promise<ConnectionUnavailable | null>;
 }
