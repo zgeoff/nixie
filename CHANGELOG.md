@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.169.0](https://github.com/zgeoff/nixie/compare/v0.168.1...v0.169.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **notebook:** add checklists, memory links and scheduled retirement ([#2020](https://github.com/zgeoff/nixie/issues/2020))
+
+### Features
+
+* **coding:** read saved notes without waking the conversation ([#2016](https://github.com/zgeoff/nixie/issues/2016)) ([d5248f3](https://github.com/zgeoff/nixie/commit/d5248f325a21817ac30136f82484d853d2aa8558))
+* **devices:** identify message sources and announce computer viewing ([#2022](https://github.com/zgeoff/nixie/issues/2022)) ([61a6aa5](https://github.com/zgeoff/nixie/commit/61a6aa56460a5a261a5d889a099e029a91f30ca0))
+* **images:** forget drawings under the permanent deletion rules ([#2025](https://github.com/zgeoff/nixie/issues/2025)) ([00f2c00](https://github.com/zgeoff/nixie/commit/00f2c003646bc8ce1b67f3a6144cd130354e0825))
+* **notebook:** add checklists, memory links and scheduled retirement ([#2020](https://github.com/zgeoff/nixie/issues/2020)) ([3557fdf](https://github.com/zgeoff/nixie/commit/3557fdfd47fdfdeb4e43451d54f69e58d064c742))
+* **prompts:** propose persona edits and add conversation guidance ([#2019](https://github.com/zgeoff/nixie/issues/2019)) ([b0df68f](https://github.com/zgeoff/nixie/commit/b0df68feef0e84097feedcdd83f1419abe271ca3))
+* **tasks:** let scheduled runs continue their conversation ([#2017](https://github.com/zgeoff/nixie/issues/2017)) ([af60bca](https://github.com/zgeoff/nixie/commit/af60bca7794798a7c1c3d9d6012b5c49f13de05c))
+
+
+### Bug Fixes
+
+* **connections:** distinguish a refresh outage from a reconnect ([#2018](https://github.com/zgeoff/nixie/issues/2018)) ([80f976e](https://github.com/zgeoff/nixie/commit/80f976e073023b7b1436c4e19d12252023b6e090))
+* **sessions:** show when waiting work was held and for how long ([#2023](https://github.com/zgeoff/nixie/issues/2023)) ([eb75d55](https://github.com/zgeoff/nixie/commit/eb75d55bebe60a5bac91593db68c55c9f91274ee))
+* **tools:** preserve rule notices and distinguish mandate ids ([#2015](https://github.com/zgeoff/nixie/issues/2015)) ([6a854bb](https://github.com/zgeoff/nixie/commit/6a854bb02d4961813c98aa795161c621f9190163))
+
 ## [0.168.1](https://github.com/zgeoff/nixie/compare/v0.168.0...v0.168.1) (2026-12-13)
 
 
