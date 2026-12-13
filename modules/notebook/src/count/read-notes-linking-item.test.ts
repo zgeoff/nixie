@@ -40,8 +40,74 @@ async function setupTest() {
     return outcome;
   };
 
-  return { ...ctx, recall, target: { memory: memory.shortID } };
+  return { ...ctx, recall, description: read.description, target: { memory: memory.shortID } };
 }
+
+test('it advertises how to follow linked notes and marks a memory with more than 25 links', async () => {
+  const ctx = await setupTest();
+
+  const checklist = Array.from({ length: 26 }, (_, index) => ({
+    text: `Plate ${String(index + 1)}`,
+  }));
+
+  const created = await ctx.call('notebook.write', { title: 'Glazing trials', checklist });
+
+  invariant(created.status === 'ok');
+
+  const note = pickText(created.result['note']);
+
+  for (const [index] of checklist.entries()) {
+    await ctx.call('notebook.link', {
+      from: { checklist: note, item: index + 1 },
+      to: ctx.target,
+      type: 'cites',
+    });
+  }
+
+  const linked = await ctx.recall(['notebook.read']);
+  const restricted = await ctx.recall(['memory.recall']);
+
+  expect(ctx.description).toContain('notebook.read');
+  expect(ctx.description).toContain('notesCut');
+  expect(ctx.description).toContain('25');
+
+  expect(linked.result).toMatchObject({
+    items: [{ notes: expect.toBeArrayOfSize(25), notesCut: true }],
+  });
+
+  expect(JSON.stringify(restricted.result)).not.toContain('notesCut');
+});
+
+test('it marks notesCut when the byte limit cuts fewer than 25 linked notes', async () => {
+  const ctx = await setupTest();
+
+  const checklist = Array.from({ length: 20 }, (_, index) => ({
+    text: `Print ${String(index + 1)}`,
+  }));
+
+  // Each vertical tab occupies six bytes in JSON.
+  const created = await ctx.call('notebook.write', {
+    title: `Labels${'\v'.repeat(190)}`,
+    checklist,
+  });
+
+  invariant(created.status === 'ok');
+
+  const note = pickText(created.result['note']);
+
+  for (let item = 1; item <= checklist.length; item++) {
+    await ctx.call('notebook.link', {
+      from: { checklist: note, item },
+      to: ctx.target,
+      type: 'cites',
+    });
+  }
+
+  const read = await ctx.recall(['notebook.read']);
+
+  expect(read.result).toMatchObject({ items: [{ notesCut: true, notes: expect.any(Array) }] });
+  expect(Buffer.byteLength(JSON.stringify(read.result))).toBeLessThanOrEqual(20_000);
+});
 
 test('it reveals linked titles and item numbers only to callers with notebook.read and never copies them to the result record', async () => {
   const ctx = await setupTest();

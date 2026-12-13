@@ -85,7 +85,7 @@ const nestedItemSchema2 = z.looseObject({
     .array(linkedNote)
     .exactOptional()
     .describe(
-      'Notes linked to this item, with checklist item numbers where present, when you have notebook.read.',
+      'Up to 25 links to notes, with checklist item numbers where present, when you have notebook.read.',
     ),
   notesCut: z
     .boolean()
