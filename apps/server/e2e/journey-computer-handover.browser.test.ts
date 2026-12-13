@@ -155,6 +155,8 @@ test('it shows the banner for an ask after a CAPTCHA, then takes over from it an
 
   const openResult = ctx.readOpenResult();
 
+  ctx.nixie.model.addReplies({ text: 'The desktop viewer opened.' });
+
   await ctx.view.evaluate(
     "[...document.querySelectorAll('section button')].find((button) => button.innerText === 'Take over').click()",
   );
@@ -165,6 +167,8 @@ test('it shows the banner for an ask after a CAPTCHA, then takes over from it an
   );
 
   await waitForCondition(() => ctx.probeRecord('computer.takeover_started'));
+
+  await ctx.waitForEndedTurns(2);
 
   await waitForPage(
     ctx.view,
@@ -178,7 +182,7 @@ test('it shows the banner for an ask after a CAPTCHA, then takes over from it an
 
   await waitForCondition(() => ctx.probeRecord('computer.takeover_ended'));
 
-  await ctx.waitForEndedTurns(2);
+  await ctx.waitForEndedTurns(3);
 
   const kinds = await ctx.readKinds();
 

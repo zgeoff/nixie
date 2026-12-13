@@ -1,8 +1,26 @@
 import { expect, test } from 'bun:test';
+import { writeRecords } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
+import { conversationTaskID } from '@heynixie/tasks/task';
+import invariant from 'tiny-invariant';
 import { startTestDevices } from '../test-utils';
 
-function setupTest() {
-  return startTestDevices();
+async function setupTest() {
+  const ctx = await startTestDevices();
+
+  return {
+    ...ctx,
+    send: (identityID: string, thread = conversationTaskID) =>
+      writeRecords(ctx.log, [
+        {
+          kind: ownerMessageCodec.kind,
+          thread,
+          definitions: ctx.definitions(),
+          payload: ownerMessageCodec.encode({ identityID, spans: 'as_sent' }),
+          erasable: { text: 'Show the trail map.' },
+        },
+      ]),
+  };
 }
 
 test('it lists an enrolled device with its screen off and nothing it shows', async () => {
@@ -183,6 +201,60 @@ test('it lists a client device and a screen device by their kind', async () => {
       ]),
     },
   });
+});
+
+test('it marks the last client to send a conversation message independently of a live call', async () => {
+  const ctx = await setupTest();
+  const phone = await ctx.seed.device({ name: 'trail phone', deviceKind: 'client' });
+  const tablet = await ctx.seed.device({ name: 'desk tablet', deviceKind: 'client' });
+
+  ctx.setCallSession(tablet.identityID);
+
+  await ctx.send(tablet.identityID);
+  await ctx.send(phone.identityID);
+  await ctx.send(tablet.identityID, 'another-task');
+
+  const listed = await ctx.call('device.list', {});
+
+  expect(listed).toStrictEqual({
+    status: 'ok',
+    result: {
+      devices: expect.toIncludeSameMembers([
+        expect.objectContaining({ shortID: phone.deviceID, sentLastMessage: true, onCall: false }),
+        expect.objectContaining({ shortID: tablet.deviceID, sentLastMessage: false, onCall: true }),
+      ]),
+    },
+  });
+});
+
+test('it does not fall back to an earlier sender after the latest message is forgotten', async () => {
+  const ctx = await setupTest();
+  const client = await ctx.seed.device({ deviceKind: 'client' });
+
+  await ctx.send(client.identityID);
+
+  const [message] = await ctx.send(client.identityID);
+
+  invariant(message);
+
+  await ctx.removeKey(message.sequence);
+
+  const listed = await ctx.call('device.list', {});
+
+  expect(listed).toMatchObject({ result: { devices: [{ shortID: client.deviceID }] } });
+  expect(listed).not.toHaveProperty('result.devices.0.sentLastMessage');
+});
+
+test('it omits the conversation sender in the device list of a background task', async () => {
+  const ctx = await setupTest();
+  const client = await ctx.seed.device({ deviceKind: 'client' });
+
+  await ctx.send(client.identityID);
+
+  const listed = await ctx.call('device.list', {}, 'trail-task');
+
+  expect(listed).toMatchObject({ result: { devices: [{ shortID: client.deviceID }] } });
+  expect(listed).not.toHaveProperty('result.devices.0.sentLastMessage');
 });
 
 test('it marks only the device of the call-carrying session onCall', async () => {

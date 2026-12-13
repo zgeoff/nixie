@@ -50,7 +50,8 @@ export function buildDeviceShowTool(options: DeviceToolOptions): ToolDefinition 
       'something now, such as a recipe or a photo. To show something whenever the screen ' +
       'is free, use device.set_idle, and to fill one part of the screen, use device.region. ' +
       'It refuses a device whose screen is off, which only the device itself switches on. ' +
-      'An offline device shows it when it comes back, and its minutes count from then.',
+      'An offline device shows it when it comes back, and its minutes count from then. ' +
+      "This doesn't notify {{ owner.name }}, and they may not be looking at the screen.",
     input: showInput,
     output: showOutput,
     declaration: {

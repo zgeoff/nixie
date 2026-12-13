@@ -20,10 +20,22 @@ async function setupTest() {
 
   return {
     ...ctx,
+    describe: (tool: string) => registry.findTool(tool)?.definition.description,
     isValid: (tool: string, input: unknown) =>
       registry.findTool(tool)?.parseInput(input).isValid ?? null,
   };
 }
+
+test.each(['device.show', 'device.layout', 'device.region'])(
+  'it explains that %s does not notify the owner or confirm they saw the screen',
+  async (tool) => {
+    const ctx = await setupTest();
+
+    expect(ctx.describe(tool)).toInclude(
+      "This doesn't notify your human, and they may not be looking at the screen.",
+    );
+  },
+);
 
 test('it registers the device tools', async () => {
   const ctx = await setupTest();

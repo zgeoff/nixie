@@ -5,6 +5,7 @@ import {
   makeHandoverRecords,
   makeTakeoverRecords,
   makeUnexemptScans,
+  makeWatchNotifier,
   startComputer,
 } from '@heynixie/connectors/computer';
 import type { Secrets } from '@heynixie/credentials';
@@ -69,6 +70,12 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
   const isTest = isTestSandbox(inputs.adapter);
   const records = makeTakeoverRecords({ log: inputs.log, definitions: inputs.definitions });
 
+  const watches = makeWatchNotifier({
+    log: inputs.log,
+    definitions: inputs.definitions,
+    logger: options.log,
+  });
+
   const computer = startComputer({
     adapter: inputs.adapter,
     image: getSandboxImage(options.images, 'computer').name,
@@ -84,6 +91,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     }),
     logger: options.log,
     ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
+    onWatchChange: watches.onWatchChange,
     takeover: { idleMs: computerConfig.idle_hand_back_minutes * 60_000, records },
     handover: {
       expiryMs: computerConfig.handover_expiry_minutes * 60_000,
@@ -91,7 +99,10 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     },
   });
 
-  await options.cleanup.defer(() => computer.stop());
+  await options.cleanup.defer(async () => {
+    await computer.stop();
+    await watches.stop();
+  });
 
   return buildComputerTools({
     computer,

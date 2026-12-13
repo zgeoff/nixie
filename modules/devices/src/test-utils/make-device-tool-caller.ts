@@ -15,7 +15,7 @@ export function makeDeviceToolCaller(options: DeviceToolOptions) {
     model: { model: 'model-a', profile: 'chat-direct' },
   };
 
-  return async (tool: string, input: JSONObject) => {
+  return async (tool: string, input: JSONObject, thread = run.thread) => {
     // the call's own record comes after every record the log holds
     const [newest] = await readRecords(options.log, {
       afterSequence: 0,
@@ -23,7 +23,10 @@ export function makeDeviceToolCaller(options: DeviceToolOptions) {
       limit: 1,
     });
 
-    const context: ToolContext = { callSequence: (newest?.record.sequence ?? 0) + 1, run };
+    const context: ToolContext = {
+      callSequence: (newest?.record.sequence ?? 0) + 1,
+      run: { ...run, thread },
+    };
 
     return findTool(tools, tool).run(
       { callID: 'call-1', tool, input: structuredClone(input), toolUseID: null },

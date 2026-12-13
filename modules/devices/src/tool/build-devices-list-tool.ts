@@ -1,4 +1,7 @@
-import type { JSONObject } from '@heynixie/log/records';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { pickDeviceSurface } from '@heynixie/wire/render';
@@ -22,7 +25,9 @@ export function buildDevicesListTool(options: DeviceToolOptions): ToolDefinition
       'other device tool takes, and its name. Use it before any other device tool, to pick ' +
       'a screen and see its state. deviceKind is client for a browser or app ' +
       '{{ owner.name }} signs in on, and screen for a display enrolled with a code. onCall ' +
-      'is true for the device that carries a live call. Each also shows whether its screen ' +
+      'is true for the device that carries a live call. In the conversation, sentLastMessage ' +
+      'marks the client that sent the last message from {{ owner.name }}, when known. ' +
+      'Each also shows whether its screen ' +
       'and camera are on, whether it is online, since when it has been offline, which ' +
       'changes wake you, its size in pixels and what it shows now. The size and what it ' +
       'shows are null while it is offline. layout is the grid it holds, online or not, with ' +
@@ -31,12 +36,21 @@ export function buildDevicesListTool(options: DeviceToolOptions): ToolDefinition
     output: listOutput,
     declaration: { ...noteDeclaration, results: { devices: 'owner_data' } },
     execution: 'direct',
-    run: async () => {
+    run: async (_call, context) => {
       const devices = await readDevices(options.log.writer.db);
       const callSession = await options.readCallSession();
 
+      const sender =
+        context.run.thread === conversationTaskID
+          ? await readLastSender(options.log, context.callSequence)
+          : null;
+
+      const client = devices.find(
+        (device) => device.deviceKind === 'client' && device.identityID === sender,
+      );
+
       const listed = await Promise.all(
-        devices.map((device) => readListedDevice(options, device, callSession)),
+        devices.map((device) => readListedDevice(options, device, callSession, client)),
       );
 
       return { status: 'ok', result: { devices: listed } };
@@ -44,10 +58,28 @@ export function buildDevicesListTool(options: DeviceToolOptions): ToolDefinition
   });
 }
 
+async function readLastSender(log: Log, beforeSequence: number): Promise<string | null> {
+  const [latest] = await readRecords(log, {
+    thread: conversationTaskID,
+    kinds: [ownerMessageCodec.kind],
+    afterSequence: 0,
+    beforeSequence,
+    order: 'newest',
+    limit: 1,
+  });
+
+  if (latest?.record.erasable.status !== 'readable') {
+    return null;
+  }
+
+  return ownerMessageCodec.tryDecodePartial(latest.record.payload)?.identityID ?? null;
+}
+
 async function readListedDevice(
   options: DeviceToolOptions,
   device: Device,
   callSession: string | null,
+  sender: Device | undefined,
 ): Promise<JSONObject> {
   const isOnline = options.streams.isOnline(device.deviceID);
   const pixels = options.streams.readPixels(device.deviceID);
@@ -64,6 +96,7 @@ async function readListedDevice(
     name: device.name,
     deviceKind: device.deviceKind,
     onCall: callSession !== null && callSession === device.identityID,
+    ...(sender === undefined ? {} : { sentLastMessage: sender.deviceID === device.deviceID }),
     screen: device.capabilities.screen ? 'on' : 'off',
     camera: device.capabilities.camera ? 'on' : 'off',
     online: isOnline,

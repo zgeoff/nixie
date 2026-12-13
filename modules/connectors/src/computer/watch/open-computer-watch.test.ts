@@ -10,6 +10,7 @@ function setupTest(options: { isGuestSlow?: boolean; isGuestOpen?: boolean } = {
   const streamed: string[] = [];
   const waking = Promise.withResolvers<GuestSession>();
   const watches = { count: 0 };
+  const changes: boolean[] = [];
   const logged: string[] = [];
   const shown: number[][] = [];
   const desktop: { send: ((bytes: Uint8Array) => void) | null } = { send: null };
@@ -54,6 +55,9 @@ function setupTest(options: { isGuestSlow?: boolean; isGuestOpen?: boolean } = {
 
   const host = {
     watches,
+    onWatchChange: (isWatched: boolean) => {
+      changes.push(isWatched);
+    },
     logger: (event: string) => {
       logged.push(event);
     },
@@ -70,6 +74,7 @@ function setupTest(options: { isGuestSlow?: boolean; isGuestOpen?: boolean } = {
   return {
     state,
     watches,
+    changes,
     logged,
     version,
     streamed,
@@ -137,6 +142,35 @@ function setupTest(options: { isGuestSlow?: boolean; isGuestOpen?: boolean } = {
       ),
   };
 }
+
+test('it announces only the first viewer and the last departure even when sockets close twice', async () => {
+  const ctx = setupTest({ isGuestOpen: true });
+  const first = ctx.open();
+  const second = ctx.open();
+
+  await waitForCondition(() => ctx.watches.count === 2 && ctx.isStreamOpen());
+
+  first.end();
+  first.end();
+
+  expect(ctx.changes).toStrictEqual([true]);
+
+  second.end();
+
+  expect(ctx.changes).toStrictEqual([true, false]);
+});
+
+test('it does not announce a viewer who leaves before the desktop opens', async () => {
+  const ctx = setupTest({ isGuestSlow: true });
+  const watch = ctx.open();
+
+  watch.end();
+  ctx.wakeGuest();
+
+  await waitForCondition(() => ctx.watches.count === 0);
+
+  expect(ctx.changes).toStrictEqual([]);
+});
 
 test('it ends the watch and releases the hold when a write to the guest fails', async () => {
   const ctx = setupTest();
