@@ -33,9 +33,10 @@ export function readDevicePreviewBuild(): Promise<string> {
       'bun.lock',
     ],
     write: async (folder) => {
-      await $`bun src/run-device-preview-build.ts ${folder}`
-        .cwd(join(repoRoot, 'apps', 'web'))
-        .quiet();
+      const web = join(repoRoot, 'apps', 'web');
+      const script = join(web, 'src/run-device-preview-build.ts');
+
+      await $`bun ${script} ${folder}`.cwd(web).quiet();
     },
   });
 }

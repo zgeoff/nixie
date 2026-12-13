@@ -72,7 +72,13 @@
     // name, so no import reaches them
     // the browser loads the service worker by its own URL, so no import reaches it
     "apps/web": {
-      "entry": ["src/routes/**/*.tsx", "postcss.config.js", "public/service-worker.js"]
+      "entry": [
+        "src/routes/**/*.tsx",
+        "src/run-device-preview-build.ts",
+        "src/device/preview.tsx",
+        "postcss.config.js",
+        "public/service-worker.js"
+      ]
     },
     // `bun verify` runs the verify CLI by its path, and the CLI launches the harness and the mailbox
     // round trip by their paths, so no import reaches any of them
