@@ -365,7 +365,7 @@ function collectInput(facts: CodingStepFacts, state: StepState, item: InboxItem)
   }
 
   if (item.kind === 'event' && item.event === null && item.state === 'ended') {
-    collectErasedEnd(facts, state);
+    state.end = { kind: 'session_ended' };
   }
 }
 
@@ -422,23 +422,20 @@ function collectEvent(
     return;
   }
 
-  const isEnded = event.state === 'ended';
-  const wake = state.binding?.wake ?? facts.wake;
-
-  if (!isEnded || wake.includes('ended')) {
-    addTargetMessage(facts, state, {
-      kind: 'progress',
-      body:
-        event.question === null
-          ? `The coding session is now ${event.state}.`
-          : `The coding session is now ${event.state}. It asks: ${event.question}`,
-      isOutside: event.question !== null,
-    });
-  }
-
-  if (isEnded) {
+  if (event.state === 'ended') {
     state.end = { kind: 'session_ended' };
+
+    return;
   }
+
+  addTargetMessage(facts, state, {
+    kind: 'progress',
+    body:
+      event.question === null
+        ? `The coding session is now ${event.state}.`
+        : `The coding session is now ${event.state}. It asks: ${event.question}`,
+    isOutside: event.question !== null,
+  });
 }
 
 type Answer = Extract<SessionEvent, { readonly kind: 'answered' | 'unanswered' }>;
@@ -471,15 +468,4 @@ function collectAnswer(
       }),
     });
   }
-}
-
-// The session's end from the facts that a forget of its event keeps.
-function collectErasedEnd(facts: CodingStepFacts, state: StepState): void {
-  const wake = state.binding?.wake ?? facts.wake;
-
-  if (wake.includes('ended')) {
-    addTargetMessage(facts, state, { kind: 'progress', body: 'The coding session is now ended.' });
-  }
-
-  state.end = { kind: 'session_ended' };
 }

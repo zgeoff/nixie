@@ -70,11 +70,13 @@ export function makeCodingStep(context: CodingContext, adapter: CodingAdapter): 
 
     const report = await readReport(adapter, plan.end, sessionID);
 
+    const wakeOnEnd = (binding?.wake ?? task.options.wake).includes('ended');
+
     return {
       ...result,
       next: 'done',
       isFinal: true,
-      run: { activity: 'worked', report },
+      run: { activity: 'worked', report: wakeOnEnd ? { ...report, wake: true } : report },
     };
   };
 }

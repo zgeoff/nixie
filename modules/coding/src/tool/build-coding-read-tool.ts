@@ -8,22 +8,48 @@ import { readStartStates } from '../start/read-start-states';
 import type { CodingAdapter, CodingContext, SessionRead } from '../types';
 import { codingTaskInput } from './coding-task-input';
 import { collectTail } from './collect-tail';
+import { readCodingNotes } from './read-coding-notes';
 import { readToolBinding } from './read-tool-binding';
 import { toCutText } from './to-cut-text';
 
 const cutTextSchema = z.strictObject({ text: z.string(), cut: z.boolean() });
 
+const noteSchema = z.strictObject({
+  at: z.string(),
+  label: z.enum(['progress', 'blocked', 'decision']),
+  text: z.string(),
+  part: z.int().positive().exactOptional(),
+});
+
+const notesInput = z
+  .strictObject({
+    before: z
+      .string()
+      .max(100)
+      .exactOptional()
+      .describe(
+        'Pass next from the previous page, even if empty. Leave it out for the newest notes.',
+      ),
+  })
+  .exactOptional()
+  .describe(
+    'Pass {} to read only the notes saved for this task, even offline or after it ends. ' +
+      'You get up to 20 notes and 8,000 characters, newest first. Long notes span numbered parts. ' +
+      'Leave out prompt and tail.',
+  );
+
 const outputSchema = z.strictObject({
-  state: z.string(),
+  state: z.string().exactOptional(),
   proposalID: z.string().exactOptional(),
   question: z.string().nullable().exactOptional(),
   lastReply: z.union([z.null(), cutTextSchema]).exactOptional(),
   prompt: z.union([z.null(), cutTextSchema]).exactOptional(),
   tail: z.unknown().exactOptional(),
+  notes: z.array(noteSchema).exactOptional(),
+  next: z.string().exactOptional(),
 });
 
-// coding.read: the session's state, its pending question and its last reply, which fit one screen;
-// its initial prompt and its last turns only when asked. Every text is outside content.
+// Read the live session or a local page of notes. Every text is outside content.
 export function buildCodingReadTool(
   context: CodingContext,
   adapter: CodingAdapter,
@@ -34,9 +60,10 @@ export function buildCodingReadTool(
       "Reads a coding task's session: its state, any question it waits on, and the last " +
       '2,000 characters of its last reply. Use it when the session wakes you, or before you ' +
       'steer it. Before it starts, you can see starting, awaiting_approval with the proposal ' +
-      'ID, or unknown if nixie cannot confirm the start.',
+      'ID, or unknown if nixie cannot confirm the start. Pass notes to catch up on unwatched notes.',
     input: z.strictObject({
       task: codingTaskInput,
+      notes: notesInput,
       prompt: z
         .boolean()
         .exactOptional()
@@ -58,6 +85,14 @@ export function buildCodingReadTool(
     execution: 'direct',
     run: async (call) => {
       const input = call.input;
+
+      if (input.notes !== undefined) {
+        if (input.prompt !== undefined || input.tail !== undefined) {
+          return { status: 'error', message: 'To read notes, leave out prompt and tail.' };
+        }
+
+        return readCodingNotes(context.tasks.log, adapter.id, input.task, input.notes.before);
+      }
 
       const found = await readToolBinding(context, adapter, input.task);
 

@@ -1,11 +1,15 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { codingConfigSchema } from '@heynixie/coding';
+import { buildCodingSource, codingConfigSchema } from '@heynixie/coding';
 import { buildATCAdapter } from '@heynixie/coding-atc';
 import { buildMemoryCursorStore, startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
 import { startTestCodingOn } from '@heynixie/coding/test-utils';
 import { createResolver } from '@heynixie/credentials';
+import { readRecords } from '@heynixie/log/records';
 import { writeTaskControl } from '@heynixie/tasks/task';
+import { toResultMessage } from '@heynixie/tools/run';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createServerCoding } from './create-server-coding';
 
@@ -74,7 +78,60 @@ function setupTest() {
         return taskID;
       };
 
-      return { ...ctx, gateway, claim, joinSession };
+      const readMessages = () =>
+        readRecords(ctx.log, { thread: 'conversation', afterSequence: 0, kinds: ['task_message'] });
+
+      const deliverNotes = async (
+        notes: readonly { label: string; text: string }[],
+        wake?: string[],
+      ) => {
+        const task = await ctx.startTask(claim, {
+          name: 'Sort orders',
+          brief: 'Check the sort order.',
+          repo: { url: 'https://github.com/example/orders.git', ref: 'main' },
+          wake,
+        });
+
+        await ctx.runActions();
+        await ctx.runSteps();
+
+        const [session] = gateway.sessions.keys();
+
+        invariant(session);
+
+        gateway.emit(
+          ...notes.map((note, index) => ({
+            ...note,
+            session,
+            kind: 'note',
+            at: Date.UTC(2027, 2, 9, 10, index),
+            detail: 'Preview',
+            complete: true,
+          })),
+        );
+
+        const source = buildCodingSource(ctx.coding, adapter);
+
+        const controller = new AbortController();
+
+        ctx.defer(() => source.stop());
+
+        // Replay the same notes through the binding's catch-up and the shared trail.
+        await source.start({
+          cursor: 'g0',
+          signal: controller.signal,
+          deliver: (batch) => deliverTriggerBatch(ctx.core, source.id, batch),
+          reportHealth: () => controller.abort(),
+        });
+
+        await waitFor(() => {
+          expect(controller.signal.aborted).toBeTrue();
+        });
+
+        return task;
+      };
+
+      return { ...ctx, gateway, claim, joinSession, readMessages, deliverNotes };
     },
   };
 }
@@ -202,6 +259,134 @@ test('#coding.start spawns a session on the gateway under the action key, and bi
   const spawn = ctx.gateway.calls.find((call) => call.procedure === 'session.spawn');
 
   expect(spawn?.args['idempotencyKey']).toBe(action?.actionID);
+});
+
+test('#coding.start keeps progress on the task and forwards only the blocked note once by default', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startATCGateway();
+
+  const task = await ctx.deliverNotes([
+    { label: 'progress', text: 'Checked the order list.' },
+    { label: 'progress', text: 'Sorted by date.' },
+    { label: 'progress', text: 'Sorted by price.' },
+    { label: 'progress', text: 'Checked ties.' },
+    { label: 'blocked', text: 'Which order should equal prices use?' },
+  ]);
+
+  const before = await ctx.readMessages();
+
+  await ctx.runSteps();
+
+  const inputs = await readRecords(ctx.log, {
+    thread: task,
+    afterSequence: 0,
+    kinds: ['trigger.task_input'],
+  });
+
+  const messages = await ctx.readMessages();
+
+  expect(inputs.map((entry) => entry.record.payload['wake'])).toStrictEqual([
+    false,
+    false,
+    false,
+    false,
+    true,
+  ]);
+
+  expect(
+    messages
+      .slice(before.length)
+      .map((entry) =>
+        entry.record.erasable.status === 'readable' ? entry.record.erasable.fields['body'] : null,
+      ),
+  ).toStrictEqual(['The coding session sent a blocked note: Which order should equal prices use?']);
+});
+
+test('#coding.start forwards a progress note once when the caller watches progress', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startATCGateway();
+
+  await ctx.deliverNotes(
+    [{ label: 'progress', text: 'Finished the invoice tests.' }],
+    ['progress'],
+  );
+
+  const before = await ctx.readMessages();
+
+  await ctx.runSteps();
+
+  const messages = await ctx.readMessages();
+
+  expect(
+    messages
+      .slice(before.length)
+      .map((entry) =>
+        entry.record.erasable.status === 'readable' ? entry.record.erasable.fields['body'] : null,
+      ),
+  ).toStrictEqual(['The coding session sent a progress note: Finished the invoice tests.']);
+});
+
+test('#coding.read retrieves quiet progress once per note without waking the conversation', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startATCGateway();
+
+  const task = await ctx.deliverNotes([
+    { label: 'progress', text: 'Checked the list.' },
+    { label: 'progress', text: 'The sort is stable.' },
+  ]);
+
+  const steps = await ctx.runSteps();
+  const messages = await ctx.readMessages();
+  const read = await ctx.callTool(ctx.claim, 'coding.read', { task, notes: {} });
+
+  expect(steps).toBe(0);
+  expect(messages).toHaveLength(1);
+
+  expect(read.outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      notes: [
+        { at: '2027-03-09T10:01:00.000Z', label: 'progress', text: 'The sort is stable.' },
+        { at: '2027-03-09T10:00:00.000Z', label: 'progress', text: 'Checked the list.' },
+      ],
+    },
+  });
+});
+
+test('#coding.read fences the entire notes page as outside text for the loop', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startATCGateway();
+  const task = await ctx.deliverNotes([{ label: 'progress', text: 'Measured the queue.' }]);
+  const read = await ctx.callTool(ctx.claim, 'coding.read', { task, notes: {} });
+
+  const tool = ctx.tools.get('coding.read');
+
+  invariant(tool && read.outcome.status === 'ok');
+
+  const result = read.outcome.result;
+
+  const rendered = toResultMessage(
+    {
+      outcome: 'result',
+      actionID: null,
+      sources: tool.declaration.results,
+      content: { result },
+      reply: { kind: 'typed', result, images: [] },
+    },
+    0,
+    () => 'ab12',
+  );
+
+  expect(rendered.message.content).toStrictEqual([
+    {
+      type: 'text',
+      text: `<tool-result source="untrusted" fence="ab12">\n${JSON.stringify(result)}\n</tool-result fence="ab12">`,
+    },
+  ]);
 });
 
 test('#coding.read gives a result that matches its output schema, for a session with a pending question, a long reply, a prompt and a tail', async () => {

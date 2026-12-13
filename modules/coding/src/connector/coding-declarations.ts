@@ -69,11 +69,16 @@ export const codingDeclarations = {
     content: [],
     results: {
       state: 'untrusted',
-      proposalID: 'owner_data',
+
+      // The renderer fences the entire result only when every declared field is outside
+      // content, even when the result omits the proposal ID.
+      proposalID: 'untrusted',
       question: 'untrusted',
       lastReply: 'untrusted',
       prompt: 'untrusted',
       tail: 'untrusted',
+      notes: 'untrusted',
+      next: 'untrusted',
     },
   },
   watch: {
