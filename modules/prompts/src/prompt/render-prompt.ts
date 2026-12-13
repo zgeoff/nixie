@@ -17,8 +17,9 @@ export function renderPrompt<ID extends PromptID>(
   for (const [name, part] of Object.entries(entry.parts)) {
     const isShown = part.isShown?.(context) ?? true;
     const text = isShown ? fillTemplate(override?.parts[name] ?? part.text, values) : '';
+    const rendered = text === '' ? '' : text + (part.suffix ?? '');
 
-    values.set(`parts.${name}`, text);
+    values.set(`parts.${name}`, rendered);
   }
 
   return fillTemplate(override?.template ?? entry.template, values);

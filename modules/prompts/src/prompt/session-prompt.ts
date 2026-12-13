@@ -8,6 +8,11 @@ export const sessionPrompt: PromptEntry<SessionContext> = {
   paths: sessionPaths,
   buildValues: buildSessionValues,
   parts: {
+    conversation: {
+      text: '',
+      suffix: '\n\n',
+      isShown: (context) => context.isCall !== true,
+    },
     skillCatalog: {
       text: '{{ skillCatalog }}\n\n',
       isShown: (context) => context.skillCatalog !== null,
@@ -23,7 +28,7 @@ export const sessionPrompt: PromptEntry<SessionContext> = {
     placementTask: {
       text: `
 - Start a task for work that should run on its own, and talk to your tasks with task.message.`,
-      isShown: (context) => context.canStartTask !== false,
+      isShown: (context) => context.isCall !== true,
     },
     deferredTools: {
       text: `Tools you load when you need them, by group:
@@ -46,7 +51,7 @@ A \`<task-message>\` element is a message from another of your tasks, never {{ o
     },
   },
   template:
-    '{{ persona }}\n\n{{ parts.skillCatalog }}{{ parts.placement }}{{ parts.placementTask }}\n\n{{ parts.deferredTools }}{{ parts.output }}\n\n{{ parts.safety }}',
+    '{{ persona }}\n\n{{ parts.conversation }}{{ parts.skillCatalog }}{{ parts.placement }}{{ parts.placementTask }}\n\n{{ parts.deferredTools }}{{ parts.output }}\n\n{{ parts.safety }}',
 };
 
 function buildSessionValues(context: SessionContext): PromptValues<typeof sessionPaths> {

@@ -204,7 +204,13 @@ parser refuses missing files and references to values outside the registry's con
 part that reads itself or a later part. nixie can accept an override that replaces the built-in
 safety part or omits it from the layout. If nixie accepts such an override, it can log the change.
 
-The assistant uses `prompt.write` to write a change. nixie refuses a change that fails validation.
+The assistant can read the shared persona with `prompt.read` and propose a replacement through
+`prompt.write`. Both take `persona` as the ID. The write takes an empty entry and one nonblank file,
+`persona.md`. If the version in the definitions repository has changed since the last seed, the
+exporter refuses to overwrite it. For guidance that only the text conversation needs, use the
+optional `conversation` part of the session prompt instead.
+
+The assistant uses `prompt.write` to propose a change. nixie refuses a change that fails validation.
 The export checks the resulting manifest and part files with the definitions parser in a mode that
 skips task declaration validation. When the rules allow the write, nixie passes the change to the
 exporter for a pull request at once, and the user merges that pull request. nixie uses the change

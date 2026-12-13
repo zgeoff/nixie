@@ -58,6 +58,7 @@ test('it returns the part and the template that the definitions in force overrid
 
   const tool = buildPromptReadTool({
     readInForce: () => ({
+      persona: 'You care for a garden.',
       prompts: {
         compaction: {
           parts: { safety: 'Answer with the summary alone.' },
@@ -113,6 +114,7 @@ test('it returns no override for a prompt that the definitions in force leave al
 
   const tool = buildPromptReadTool({
     readInForce: () => ({
+      persona: 'You care for a garden.',
       prompts: { task: { parts: { safety: 'Quote every fact.' }, template: null } },
     }),
   });

@@ -1,6 +1,6 @@
 import { readProposalLapses } from '@heynixie/proposals';
 import type { PendingPromptProposal, PromptAnswerContext } from '../types';
-import { buildPromptOverrideHash } from './build-prompt-override-hash';
+import { readPromptBaseHash } from './read-prompt-base-hash';
 import { readPromptProposals } from './read-prompt-proposals';
 
 export async function readPendingPromptProposals(
@@ -20,18 +20,18 @@ export async function readPendingPromptProposals(
     lapses.get(entry.proposal.proposalID) ?? entry.proposedAt;
 
   const pending = proposals.filter((entry) => entry.outcome === null && lapseOf(entry) > now);
-  const overrides = context.readInForce()?.prompts ?? {};
+  const inForce = context.readInForce();
 
   return pending.map((entry) => {
-    const override = overrides[entry.proposal.promptID];
+    const id = entry.proposal.promptID;
 
     return {
       proposal: entry.proposal,
       thread: entry.thread,
       proposedAt: entry.proposedAt,
       lapseAt: lapseOf(entry),
-      isStale: buildPromptOverrideHash(override) !== entry.proposal.baseHash,
-      inForce: override ?? null,
+      isStale: readPromptBaseHash(inForce, id) !== entry.proposal.baseHash,
+      inForce: id === 'persona' ? null : (inForce?.prompts[id] ?? null),
     };
   });
 }

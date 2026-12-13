@@ -5,7 +5,7 @@ export { checkPromptOverride } from './prompt/check-prompt-override';
 export type { PromptWithoutSafety } from './prompt/collect-prompts-without-safety';
 export { collectPromptsWithoutSafety } from './prompt/collect-prompts-without-safety';
 export { getPromptParts } from './prompt/get-prompt-parts';
-export { promptIDs } from './prompt/prompt-ids';
+export { promptIDs, promptTargets } from './prompt/prompt-ids';
 export type { PromptsRecordKind } from './prompt/prompts-record-kind';
 export { promptsOverrideProposedCodec } from './override/prompts-override-proposed-codec';
 export type { NotedPromptAnswer, PromptAnswerRange } from './prompt/read-prompt-proposal-answers';
@@ -32,6 +32,7 @@ export type {
   DeferredToolGroup,
   PromptContexts,
   PromptID,
+  PromptTarget,
   PromptOverride,
   PromptOverrides,
   PromptPartFile,

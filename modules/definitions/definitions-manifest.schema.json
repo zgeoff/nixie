@@ -52,6 +52,9 @@
                 "_template": {
                   "type": "string"
                 },
+                "conversation": {
+                  "type": "string"
+                },
                 "skillCatalog": {
                   "type": "string"
                 },

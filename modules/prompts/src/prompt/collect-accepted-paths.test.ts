@@ -15,6 +15,7 @@ test('it accepts each earlier part in a later part', () => {
     'skillCatalog',
     'owner.name',
     'deferredTools',
+    'parts.conversation',
     'parts.skillCatalog',
     'parts.placement',
     'parts.placementTask',

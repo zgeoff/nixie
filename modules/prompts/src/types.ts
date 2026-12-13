@@ -25,8 +25,8 @@ export interface PromptContexts {
     // full.
     readonly deferredTools?: readonly DeferredToolGroup[];
 
-    // false for a session that holds no tool to start a task, such as a call
-    readonly canStartTask?: boolean;
+    // A phone call shares the session template but has its own instructions and no task starter.
+    readonly isCall?: boolean;
   };
   readonly compaction: {
     readonly owner: PromptOwner;
@@ -48,8 +48,11 @@ export interface PromptContexts {
 
 export type PromptID = keyof PromptContexts;
 
+export type PromptTarget = PromptID | 'persona';
+
 interface PromptPart<Context> {
   readonly text: string;
+  readonly suffix?: string;
 
   readonly isShown?: (context: Context) => boolean;
 }
@@ -167,7 +170,7 @@ export type PromptProposalStep = 'exported';
 
 export interface PromptProposalAnswerEvent {
   readonly proposalID: string;
-  readonly promptID: PromptID;
+  readonly promptID: PromptTarget;
   readonly step: PromptProposalStep;
 
   readonly isEdited: boolean;

@@ -61,6 +61,42 @@ test('it renders the session prompt with the persona and the skill catalog for t
   );
 });
 
+test('it puts conversation guidance after the persona only in the conversation', () => {
+  const ctx = setupTest();
+  const guidance = 'Offer {{ owner.name }} two choices.';
+
+  const values = {
+    taskID: 'conversation',
+    persona: 'You are a guide.',
+    skillCatalog: 'Skills: trekking.',
+    ownerName: 'Finch',
+    messaging: ctx.emptyMessaging,
+    prompts: { session: { parts: { conversation: guidance }, template: null } },
+    report: null,
+  };
+
+  const conversation = renderSessionPrompt({ kind: 'conversation' }, values);
+
+  const task = renderSessionPrompt(
+    { kind: 'task', startedBy: 'conversation', report: 'wake' },
+    values,
+  );
+
+  const call = renderSessionPrompt(
+    { kind: 'call', callID: 'c2', seedThrough: 2, prompt: 'On a call.' },
+    values,
+  );
+
+  expect(conversation).toStartWith(
+    'You are a guide.\n\nOffer Finch two choices.\n\nSkills: trekking.',
+  );
+
+  expect(task).not.toContain('Offer Finch two choices.');
+  expect(call).not.toContain('Offer Finch two choices.');
+  expect(task).toInclude('You are a guide.');
+  expect(call).toInclude('You are a guide.');
+});
+
 test('it describes the clock at the end of the conversation prompt when enabled', () => {
   const ctx = setupTest();
 

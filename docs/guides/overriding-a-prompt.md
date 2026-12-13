@@ -83,11 +83,16 @@ already answered or lapsed, a stale proposal, or an edit that fails the checks i
 A template reads `parts.<name>` for each part of its prompt, and every path in its row. A part reads
 every path in its row and the parts listed before it.
 
-| Prompt       | Parts                                                                             | Paths                                                                                           |
-| ------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `session`    | `skillCatalog`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
-| `compaction` | `instruction`, `safety`                                                           | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
-| `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`            | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
+| Prompt       | Parts                                                                                             | Paths                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `session`    | `conversation`, `skillCatalog`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
+| `compaction` | `instruction`, `safety`                                                                           | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
+| `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`                            | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
+
+Use `prompts.session.conversation` for guidance that belongs only in the text conversation. By
+default this part is empty. The built-in layout places it after the persona and before the skill
+catalog. If you use a custom session layout, include `{{ parts.conversation }}` where you want the
+guidance. Calls and background tasks skip it.
 
 Each path holds one value:
 

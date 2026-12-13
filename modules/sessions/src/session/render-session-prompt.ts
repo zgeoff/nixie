@@ -44,10 +44,9 @@ export function renderSessionPrompt(frame: SessionFrame, values: SessionPromptVa
         : prompt;
     })
     .with({ kind: 'call' }, (call) =>
-      [
-        renderPrompt('session', { ...session, canStartTask: false }, values.prompts),
-        call.prompt,
-      ].join('\n\n'),
+      [renderPrompt('session', { ...session, isCall: true }, values.prompts), call.prompt].join(
+        '\n\n',
+      ),
     )
     .with({ kind: 'task' }, () => {
       const profile = values.messaging.directory.find((entry) => entry.taskID === values.taskID);

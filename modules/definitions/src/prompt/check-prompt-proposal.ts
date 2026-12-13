@@ -25,6 +25,10 @@ export interface PromptProposalInput {
 const proposalManifestSchema = z.strictObject({ prompts: manifestPromptsSchema });
 
 export function checkPromptProposal(proposal: PromptProposalInput): readonly ParseProblem[] {
+  if (proposal.id === 'persona') {
+    return checkPersona(proposal);
+  }
+
   const manifest = proposalManifestSchema.safeParse({
     prompts: { [proposal.id]: proposal.entry },
   });
@@ -74,6 +78,27 @@ export function checkPromptProposal(proposal: PromptProposalInput): readonly Par
 
     throw error;
   }
+}
+
+function checkPersona(proposal: PromptProposalInput): readonly ParseProblem[] {
+  const path = 'persona.md';
+  const [file] = proposal.files;
+
+  if (
+    Object.keys(proposal.entry).length > 0 ||
+    proposal.files.length !== 1 ||
+    file?.path !== path
+  ) {
+    return [{ path, reason: 'pass an empty entry and only the persona.md file' }];
+  }
+
+  if (file.text.trim().length === 0) {
+    return [{ path, reason: 'the persona is empty' }];
+  }
+
+  return new TextEncoder().encode(file.text).byteLength > defaultSizeLimits.maxFileBytes
+    ? [{ path, reason: `the file is past the ${defaultSizeLimits.maxFileBytes}-byte limit` }]
+    : [];
 }
 
 const partFolder = 'prompts/';

@@ -16,8 +16,8 @@ import type {
   PromptProposalState,
   PromptsTables,
 } from '../types';
-import { buildPromptOverrideHash } from './build-prompt-override-hash';
 import { buildPromptProposalHash } from './build-prompt-proposal-hash';
+import { readPromptBaseHash } from './read-prompt-base-hash';
 import { readPromptProposals } from './read-prompt-proposals';
 import { writePromptApprovalState } from './write-prompt-approval-state';
 
@@ -79,8 +79,7 @@ async function writeApproval(
   const proposal = state.proposal;
 
   const isStale =
-    buildPromptOverrideHash(context.readInForce()?.prompts[proposal.promptID]) !==
-    proposal.baseHash;
+    readPromptBaseHash(context.readInForce(), proposal.promptID) !== proposal.baseHash;
 
   if (isStale) {
     return {
