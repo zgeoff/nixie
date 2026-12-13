@@ -4,6 +4,7 @@ import { readRecords } from '@heynixie/log/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMemoryTools } from '../memory/build-memory-tools';
@@ -22,7 +23,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
 
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, {
-      clock: { now: () => Date.now() },
+      clock: config.clock ?? { now: () => Date.now() },
       ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
@@ -96,6 +97,62 @@ async function setupTest(config: TestMemoryOptions = {}) {
     readUUIDs: (shortIDs: readonly string[]) => memory.store.readItemIDMap(shortIDs),
   };
 }
+
+test.each([{ includeHistory: false }, { includeHistory: true }])(
+  'it dates an edited memory from its first save with includeHistory $includeHistory',
+  async (row) => {
+    const clock = createFakeClock({ startMs: Date.parse('2026-09-01T10:00:00Z') });
+
+    const ctx = await setupTest({ clock, logClock: clock });
+
+    const first = await ctx.memory.store.remember({
+      text: 'The ferry leaves at noon.',
+      provenance: buildMockProvenance(),
+    });
+
+    const shortID = await readItemShortID(ctx.memory.log, first.itemID);
+
+    clock.advance(86_400_000);
+
+    const second = await ctx.memory.store.remember({
+      text: 'The ferry leaves at one.',
+      target: first,
+      provenance: buildMockProvenance(),
+    });
+
+    clock.advance(86_400_000);
+
+    await ctx.memory.store.remember({
+      text: 'The ferry leaves at two.',
+      target: second,
+      provenance: buildMockProvenance(),
+    });
+
+    const outcome = await ctx.recallOutcome({
+      itemIDs: [shortID],
+      includeHistory: row.includeHistory,
+    });
+
+    invariant(outcome.status === 'ok');
+
+    const version = z.object({ about: z.string() });
+    const itemSchema = version.extend({ history: z.array(version).optional() });
+    const about = z.object({ items: z.array(itemSchema) }).parse(outcome.result);
+
+    const history = [
+      { about: `${shortID} v1 · 1 Sep · the owner said this · replaced by ${shortID} v2` },
+      { about: `${shortID} v2 · 2 Sep · the owner said this · replaced by ${shortID} v3` },
+      { about: `${shortID} v3 · 3 Sep · the owner said this` },
+    ];
+
+    expect(about.items).toStrictEqual([
+      {
+        about: `${shortID} v3 · 1 Sep · edited 3 Sep · the owner said this`,
+        ...(row.includeHistory ? { history } : {}),
+      },
+    ]);
+  },
+);
 
 test('it returns only the self-notes of a plain list that asks for the self subject', async () => {
   const ctx = await setupTest();

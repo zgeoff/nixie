@@ -3,7 +3,7 @@ import type { ContentSource } from '@heynixie/log/records';
 import type { MemoryApproval } from '@heynixie/sessions/memory';
 import { renderSubjectGroups } from '@heynixie/sessions/memory';
 import { mintBlockID } from '@heynixie/wire/text';
-import type { MemoryOrigin, MemorySubject, ShownMemorySource } from '../types';
+import type { MemoryChange, MemoryOrigin, MemorySubject, ShownMemorySource } from '../types';
 
 export interface CorePin {
   readonly itemID: string;
@@ -11,6 +11,7 @@ export interface CorePin {
   readonly subject: MemorySubject;
 
   readonly version: number;
+  readonly change: MemoryChange;
   readonly revision: number;
   readonly text: string;
   readonly origin: MemoryOrigin;
@@ -25,6 +26,9 @@ export interface CoreCountContext {
 }
 
 const widestDay = Date.UTC(2000, 8, 30);
+
+// An edit can span two local days, so reserve both full dates even before the write has a time.
+const widestFirstDay = Date.UTC(1999, 8, 30);
 
 export function countPinnedCoreTokens(context: CoreCountContext, core: readonly CorePin[]): number {
   if (core.length === 0) {
@@ -47,7 +51,11 @@ export function countPinnedCoreTokens(context: CoreCountContext, core: readonly 
   };
 
   let rendered = renderSubjectGroups(
-    core.map((item) => ({ ...item, recordedAt: widestDay })),
+    core.map((item) => ({
+      ...item,
+      recordedAt: widestDay,
+      ...(item.change === 'edited' ? { firstRecordedAtMs: widestFirstDay } : {}),
+    })),
     lines,
     mint,
   ).join('\n');

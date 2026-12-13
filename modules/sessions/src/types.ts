@@ -84,6 +84,8 @@ export interface MemoryItem extends MemoryRef {
 
   readonly recordedAt: number;
 
+  readonly firstRecordedAtMs?: number;
+
   readonly evidenceQuote: string | null;
 
   // the events the version cites, which a version written before sources holds none of
