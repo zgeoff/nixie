@@ -3,8 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pauseNixieInTransaction, resumeNixieInTransaction } from '@heynixie/log/pause';
-import { withWriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { buildEventRegistry, readEventsBlock, readEventsNote } from '@heynixie/sessions/events';
+import { waitNoticeCodec } from '@heynixie/tasks/inbox';
 import { writeTestTriggerFire } from '@heynixie/tasks/test-utils';
 import { startTestLog } from '../test-utils/start-test-log';
 import { writeStartRecord } from '../utils/write-start-record';
@@ -53,6 +54,20 @@ async function setupTest() {
         firedAt: new Date().toISOString(),
         isCatchUp: true,
       }),
+    tell: (since: string, until: string) =>
+      writeRecords(log, [
+        {
+          kind: 'spend.wait_notice',
+          thread: 'conversation',
+          definitions: context.definitions(),
+          payload: waitNoticeCodec.encode({
+            taskID: 'conversation',
+            shortID: 'n3mk9psdz2',
+            sinceMs: Date.parse(since),
+            untilMs: Date.parse(until),
+          }),
+        },
+      ]),
   };
 }
 
@@ -84,6 +99,52 @@ test('it gives the first turn one local hold interval when a reminder fell due i
     '- Tue 2 Feb, 17:54, Sydney · You were held from 14:03 to 17:54 (3 h 51 min).',
   ]);
 });
+
+test.each([
+  { since: '10:55', until: '11:05', expected: ['10:00 to 10:55 (55 min).'] },
+  { since: '09:55', until: '10:10', expected: ['10:10 to 11:00 (50 min).'] },
+  {
+    since: '10:15',
+    until: '10:45',
+    expected: ['10:00 to 10:15 (15 min).', '10:45 to 11:00 (15 min).'],
+  },
+  { since: '09:55', until: '11:05', expected: [] },
+])(
+  'it leaves out only the part of the pause covered by the $since to $until inbox notice',
+  async (row) => {
+    const ctx = await setupTest();
+
+    setSystemTime(new Date('2027-02-02T10:00:00Z'));
+
+    await ctx.pause();
+
+    setSystemTime(new Date('2027-02-02T11:00:00Z'));
+
+    await ctx.resume();
+
+    setSystemTime(new Date('2027-02-02T11:06:00Z'));
+
+    await ctx.tell(`2027-02-02T${row.since}:00Z`, `2027-02-02T${row.until}:00Z`);
+
+    const through = await ctx.fire('2027-02-02T10:01:00Z');
+
+    const block = await readEventsBlock(
+      ctx.registry,
+      { after: 0, through },
+      {
+        ownerName: 'Rory',
+        timeZone: 'UTC',
+      },
+    );
+
+    expect(
+      block.text
+        ?.split('\n')
+        .slice(1)
+        .map((line) => line.split('You were held from ')[1]) ?? [],
+    ).toStrictEqual([...row.expected]);
+  },
+);
 
 test('it omits an idle pause when the reminder was due after the pause ended', async () => {
   const ctx = await setupTest();

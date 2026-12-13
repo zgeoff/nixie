@@ -39,13 +39,8 @@ export function buildOutageKind(
       const work = await readPendingWork(log, range);
 
       return holds
-        .filter(
-          (hold) =>
-            work.dueAtMs < hold.upAtMs &&
-            !work.told.some(
-              (notice) => notice.sinceMs < hold.upAtMs && notice.untilMs > hold.downAtMs,
-            ),
-        )
+        .flatMap((hold) => collectUntoldIntervals(hold, work.told))
+        .filter((hold) => work.dueAtMs < hold.upAtMs)
         .map((detail) => ({ sequence: detail.downSequence, at: detail.upAtMs, detail }));
     },
     render: (detail, settings) => formatHold(detail.downAtMs, detail.upAtMs, settings.timeZone),
@@ -157,5 +152,32 @@ async function readPendingWork(log: Pick<Log, 'writer'>, range: TurnNoteRange) {
     }
   }
 
-  return { dueAtMs, told };
+  return { dueAtMs, told: told.toSorted((left, right) => left.sinceMs - right.sinceMs) };
+}
+
+// An inbox notice can cover just the middle of a longer hold. Keep both uncovered ends.
+function collectUntoldIntervals(
+  hold: StartOutage,
+  told: readonly { sinceMs: number; untilMs: number }[],
+): StartOutage[] {
+  const intervals: StartOutage[] = [];
+  let start = hold.downAtMs;
+
+  for (const notice of told) {
+    if (notice.sinceMs >= hold.upAtMs) {
+      break;
+    }
+
+    if (notice.sinceMs > start) {
+      intervals.push({ ...hold, downAtMs: start, upAtMs: notice.sinceMs });
+    }
+
+    start = Math.max(start, notice.untilMs);
+  }
+
+  if (start < hold.upAtMs) {
+    intervals.push({ ...hold, downAtMs: start });
+  }
+
+  return intervals;
 }

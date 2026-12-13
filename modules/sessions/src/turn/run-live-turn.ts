@@ -10,7 +10,7 @@ import { renderHeldMessages } from '../held/render-held-messages';
 import { decodeInboxUUID } from '../inbox/decode-inbox-uuid';
 import { makeGapReader } from '../inbox/make-gap-reader';
 import { readLiveInbox } from '../inbox/read-live-inbox';
-import { renderToldWaitNotices } from '../inbox/render-told-wait-notices';
+import { readWaitPreamble } from '../inbox/read-wait-preamble';
 import { buildStepPolicyFrame } from '../step/build-step-policy-frame';
 import type { CompletedTurn, WaitTelling } from '../step/build-step-result';
 import { collectRecordSources } from '../step/collect-record-sources';
@@ -199,7 +199,7 @@ async function runTokenTurn(
   const turnInput = buildTurnInput(opening.batch.messages, [
     ...plan.preamble,
     note?.text ?? null,
-    renderToldWaitNotices(waits, plan.times),
+    await readWaitPreamble(run.context.log, waits, plan.times),
     held,
   ]);
 

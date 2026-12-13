@@ -1,12 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import {
   buildMockGatewayStatus,
   buildProviderTrippedGatewayStatus,
   buildTrippedGatewayStatus,
 } from '@heynixie/models/test-utils';
 import { buildMockTaskMessageView } from '@heynixie/sessions/test-utils';
-import { readTurnBatch, renderToldWaitNotices } from '@heynixie/sessions/turn';
+import { readTurnBatch, readWaitPreamble } from '@heynixie/sessions/turn';
 import { inboxKinds, waitNoticeCodec } from '@heynixie/tasks/inbox';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -526,16 +526,27 @@ test("it tells a notice in a turn's opening with the notice's short ID and the s
   const notices = await ctx.readWaitNotices();
 
   const inbox = notices.map((notice) => notice.record);
-  const times = { defaultZone: 'Australia/Sydney', now: new Date(ctx.clock.now()) };
+  const times = { defaultZone: 'UTC', now: new Date(ctx.clock.now()) };
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'owner_message',
+      thread: 'conversation',
+      definitions: ctx.context.definitions(),
+      payload: { timeZone: 'Australia/Sydney' },
+      erasable: { text: 'Did the delivery arrive?' },
+    },
+  ]);
 
   const batch = await ctx.readInbox(inbox, new Set(), times.defaultZone);
 
   const shown = batch.messages.map((entry) => entry.text).join('\n\n');
 
   expect(shown).toInclude('You were held from 20:00 to 20:05 (5 min).');
+  expect(shown).toInclude('20:05, Sydney');
 
-  expect([renderToldWaitNotices(inbox, times), renderToldWaitNotices(inbox, times)]).toStrictEqual([
-    shown,
-    shown,
-  ]);
+  expect([
+    await readWaitPreamble(ctx.log, inbox, times),
+    await readWaitPreamble(ctx.log, inbox, times),
+  ]).toStrictEqual([shown, shown]);
 });

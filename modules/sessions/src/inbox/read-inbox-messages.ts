@@ -1,3 +1,4 @@
+import { readMessageTimeZone } from '@heynixie/connectors/time';
 import type { LogRecord } from '@heynixie/log/records';
 import { readRecordAttachmentSizes, readRecordAttachments } from '@heynixie/log/records';
 import { inboxKinds, isInboxRecord, ownerMessageCodec } from '@heynixie/tasks/inbox';
@@ -180,7 +181,12 @@ async function readInboxMessage(
   const kindExtra = await inboxKinds.byKind(record.kind)?.read?.(context, record);
 
   if (ownerMessageCodec.tryDecodePartial(record.payload)?.images === undefined) {
-    return toInboxMessage(record, read.times, read.view, {
+    const zone =
+      record.kind === 'spend.wait_notice' ? await readMessageTimeZone(context.log) : null;
+
+    const times = zone === null ? read.times : { ...read.times, defaultZone: zone };
+
+    return toInboxMessage(record, times, read.view, {
       attachments: [],
       reminder,
       result,

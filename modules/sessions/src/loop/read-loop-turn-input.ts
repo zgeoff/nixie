@@ -6,7 +6,7 @@ import { renderSystemMessage } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
 import { isClockOnly } from '../inbox/is-clock-only';
-import { renderToldWaitNotices } from '../inbox/render-told-wait-notices';
+import { readWaitPreamble } from '../inbox/read-wait-preamble';
 import { formatMessageTime } from '../message/format-message-time';
 import type { OpeningRecord } from '../session/read-session-opening';
 import { readSessionTurn } from '../session/read-session-turn';
@@ -122,7 +122,7 @@ export async function readLoopTurnInput(
     ...renderStateBlock(turn, times),
     ...turn.context.preamble,
     note?.text ?? null,
-    renderToldWaitNotices(waits, times),
+    await readWaitPreamble(run.context.log, waits, times),
     renderHeldMessages(batch.records, times, view),
   ].filter((block) => block !== null);
 
