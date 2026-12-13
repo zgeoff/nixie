@@ -1,0 +1,38 @@
+# Try a voice call through a relay
+
+Can a caller interrupt Grok Voice while the server handles tool requests? The browser can pause
+playback locally before the provider detects speech. The [measurements](results.md) use synthetic
+speech. Try headphones and a loudspeaker to check whether echo pauses a reply on the device.
+
+## Run the prototype
+
+From the repository root, install the pinned dependencies with `bun install --frozen-lockfile`. Use
+a shell with access to the speech provider's API key. A call sends microphone audio to the provider
+and costs money. Use invented details. The trial never connects to a nixie deployment.
+
+```sh
+cd research/voice-calls
+bun test ./tools.test.ts ./interrupt.test.js
+bun run typecheck
+op read 'op://<vault>/<item>/<field>' | bun server.ts
+```
+
+Open [the call screen](http://127.0.0.1:27465) and choose **Start call**. Allow microphone access.
+The server accepts one call at a time, up to five calls of three minutes each, and exits after one
+hour. Press Ctrl+C to stop it earlier.
+
+For a phone trial, put the loopback server behind a private HTTPS reverse proxy on the same host.
+Set `TRIAL_ORIGIN` to its HTTPS origin without a trailing slash and `TRIAL_USER` to the allowed
+login. Use a proxy that preserves the host and sets `Tailscale-User-Login` from the signed-in user,
+overwriting any client value. Keep the listener on loopback.
+
+## What to try
+
+- Start a fresh call and ask about Friday. Expect a pottery class at 2 pm.
+- Ask for the platform of the second train in the text conversation. Expect Maple Bay and platform
+  seven. The relay refuses a platform lookup made before it returns the two train codes.
+- Ask for a story, then interrupt with another question. Check that the old story stops.
+- Mute, speak and unmute. Check that the microphone stops sending speech while muted.
+
+The relay simulates a calendar, recent text, platform lookup and starting a task. It keeps no
+transcript or recording on disk. It never reads real messages, starts a task or changes a calendar.

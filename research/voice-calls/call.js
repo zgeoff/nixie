@@ -1,0 +1,131 @@
+const el = (id) => document.getElementById(id);
+const call = el('call'),
+  mute = el('mute'),
+  state = el('state'),
+  tool = el('tool'),
+  clock = el('time');
+const labels = {
+  calendar: 'Read Friday’s calendar',
+  recent_text: 'Read the two train options',
+  platform: 'Checked the platform',
+  start_task: 'Simulated a background task',
+  refused: 'Refused an incomplete lookup',
+};
+let current;
+function finish(s, message) {
+  if (current !== s) return;
+  current = null;
+  clearInterval(s.timer);
+  s.socket?.close();
+  s.stream?.getTracks().forEach((t) => t.stop());
+  s.node?.disconnect();
+  if (s.context) void s.context.close();
+  document.body.dataset.mode = 'idle';
+  state.textContent = message;
+  call.textContent = 'Start call';
+  mute.hidden = true;
+}
+async function start() {
+  const s = { muted: false };
+  current = s;
+  state.textContent = 'Connecting…';
+  tool.textContent = '';
+  clock.textContent = '00:00';
+  document.body.dataset.mode = 'connecting';
+  call.textContent = 'Cancel';
+  try {
+    s.context = new AudioContext({ sampleRate: 24000, latencyHint: 'interactive' });
+    await s.context.resume();
+    if (s.context.sampleRate !== 24000) throw Error();
+    await s.context.audioWorklet.addModule('/audio.js');
+    if (s !== current) return;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+    if (s !== current) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    s.stream = stream;
+    stream.getAudioTracks()[0].onended = () => finish(s, 'Microphone disconnected');
+    const node = (s.node = new AudioWorkletNode(s.context, 'call-audio', {
+      outputChannelCount: [1],
+    }));
+    const url = new URL('/call', location.href);
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = (s.socket = new WebSocket(url));
+    ws.binaryType = 'arraybuffer';
+    ws.onclose = () => finish(s, 'Disconnected · check the server or call limit');
+    ws.onerror = () => finish(s, 'Could not connect · check the server or call limit');
+    ws.onmessage = ({ data }) => {
+      if (current !== s) return;
+      if (data instanceof ArrayBuffer) {
+        node.port.postMessage(data, [data]);
+        return;
+      }
+      const event = JSON.parse(data);
+      if (event.type === 'ready' && !s.started) {
+        s.started = performance.now();
+        state.textContent = 'Listening';
+        call.textContent = 'Hang up';
+        mute.hidden = false;
+        mute.textContent = 'Mute';
+        mute.setAttribute('aria-pressed', 'false');
+        document.body.dataset.mode = 'live';
+        s.timer = setInterval(() => {
+          const seconds = Math.floor((performance.now() - s.started) / 1000);
+          clock.textContent = [Math.floor(seconds / 60), seconds % 60]
+            .map((n) => String(n).padStart(2, '0'))
+            .join(':');
+        }, 250);
+        s.context.createMediaStreamSource(stream).connect(node).connect(s.context.destination);
+      }
+      if (event.type === 'heard' || event.type === 'response') node.port.postMessage(event.type);
+      if (event.type === 'tool') tool.textContent = labels[event.name] ?? 'Lookup';
+      if (event.type === 'end') finish(s, event.reason);
+    };
+    node.port.onmessage = ({ data }) => {
+      if (s !== current) return;
+      if (data instanceof ArrayBuffer) {
+        if (ws.bufferedAmount > 960 * 50) {
+          finish(s, 'Connection too slow · retry');
+          return;
+        }
+        if (ws.readyState === WebSocket.OPEN) ws.send(data);
+        return;
+      }
+      if (data === 'paused') tool.textContent = 'Paused for your voice';
+      if (data === 'playing' || data === 'listening') {
+        s.playing = data === 'playing';
+        document.body.dataset.mode = s.playing ? 'speaking' : 'live';
+        state.textContent = s.playing ? 'Speaking' : s.muted ? 'Muted' : 'Listening';
+      }
+    };
+  } catch (error) {
+    finish(
+      s,
+      error.name === 'NotAllowedError'
+        ? 'Allow microphone access to call'
+        : 'Check the microphone and browser audio',
+    );
+  }
+}
+call.onclick = () => (current ? finish(current, 'Call ended') : start());
+mute.onclick = () => {
+  const s = current;
+  if (!s?.node) return;
+  s.muted = !s.muted;
+  s.stream.getAudioTracks()[0].enabled = !s.muted;
+  s.node.port.postMessage(s.muted ? 'mute' : 'unmute');
+  mute.textContent = s.muted ? 'Unmute' : 'Mute';
+  mute.setAttribute('aria-pressed', String(s.muted));
+  if (!s.playing) state.textContent = s.muted ? 'Muted' : 'Listening';
+};
+window.addEventListener('pagehide', () => {
+  if (current) finish(current, 'Call ended');
+});

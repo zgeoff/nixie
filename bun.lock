@@ -1574,6 +1574,13 @@
         "@types/bun": "1.4.4",
       },
     },
+    "research/voice-calls": {
+      "name": "@heynixie/spike-voice-calls",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+      },
+    },
     "verify": {
       "name": "@heynixie/verify",
       "version": "0.0.0",
@@ -2058,6 +2065,8 @@
     "@heynixie/spike-replica-encryption": ["@heynixie/spike-replica-encryption@workspace:research/replica-encryption"],
 
     "@heynixie/spike-turn-tokens": ["@heynixie/spike-turn-tokens@workspace:research/turn-tokens"],
+
+    "@heynixie/spike-voice-calls": ["@heynixie/spike-voice-calls@workspace:research/voice-calls"],
 
     "@heynixie/task-control": ["@heynixie/task-control@workspace:libs/task-control"],
 
