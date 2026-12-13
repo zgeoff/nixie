@@ -36,13 +36,17 @@ speech in 907 to 933 ms. At the same threshold, the browser detected a copy of t
 we reduced its volume by 20 dB.
 
 The interactive prototype samples 300 ms of room sound locally while connecting. It filters low
-rumble and asks the browser to suppress noise and echo without automatic gain. The interruption
-detector controls playback only. During a call the browser forwards every processed microphone frame
-with the same 60 ms delay unless the caller mutes.
+rumble and asks the browser to suppress noise and echo without automatic gain. During a call the
+browser forwards every processed microphone frame with the same 60 ms delay unless the caller mutes.
 
-When the level rises and varies, the browser lowers the reply to 38% amplitude over 80 ms. Sustained
-speech fades to a pause. The browser can resume after a brief dip. When it signals an interruption,
-the relay stops the old reply and submits the buffered speech after the caller falls quiet.
+After about 100 ms of overlap the browser starts lowering playback to 55% amplitude. At 300 ms it
+begins a 150 ms fade to silence. It signals an interruption at 460 ms. Short noises can dip the
+volume without ending a reply. Four frames with a repeating pitch can keep a short word eligible
+through the delay. The relay then submits the buffered speech after the caller falls quiet.
+
+In a browser replay with a simulated relay, all five short speech clips triggered an interruption. A
+190 ms burst of filtered noise and a steady fan did not. We did not test a real throat clear. The
+detector can mistake a pitched sound for a word or miss an unvoiced command.
 
 We mixed a quiet recording with synthetic fan noise. At half volume, the earlier microphone gate
 discarded 25 of 87 frames containing speech. At quarter volume, it discarded 76. With the gate

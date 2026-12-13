@@ -22,7 +22,7 @@ export class CallAudio extends AudioWorkletProcessor {
     this.finished = false;
     this.interrupting = false;
     this.silence = 0;
-    this.overlap = 0;
+    this.pending = false;
     this.last = 0;
     this.port.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) {
@@ -67,7 +67,7 @@ export class CallAudio extends AudioWorkletProcessor {
   fade(target) {
     if (this.target === target) return;
     this.target = target;
-    const seconds = target === 0 ? 0.1 : target < 1 ? 0.08 : 0.18;
+    const seconds = target === 0 ? 0.15 : target < 1 ? 0.2 : 0.18;
     this.step = (target - this.gain) / Math.round(seconds * sampleRate);
   }
   capture() {
@@ -87,30 +87,30 @@ export class CallAudio extends AudioWorkletProcessor {
     }
     // Allow enough frames to recognize speech starting over the last packet.
     this.tail = this.queue.length ? 10 : Math.max(0, this.tail - 1);
-    const { gain, detected } = this.detector.observe(
+    const { gain, detected, pending, claim } = this.detector.observe(
       this.muted ? null : level,
-      this.tail > 0 && !this.drop,
+      (this.tail > 0 || this.pending) && !this.drop,
+      this.buffer,
     );
+    this.pending = pending;
     if (this.interrupting) {
       this.silence = detected ? 0 : this.silence + 1;
       if (this.silence >= 10) {
         this.port.postMessage('quiet');
         this.interrupting = false;
-        this.overlap = 0;
       }
     } else if (!this.drop) {
-      this.overlap = detected && gain < 1 && this.tail > 0 ? this.overlap + 1 : 0;
-      if (this.overlap === 4) {
+      if (claim) {
         this.interrupting = true;
         this.silence = 0;
         this.port.postMessage('overlap');
-      } else if (this.finished && !this.tail) {
+      } else if (this.finished && !this.tail && !this.pending) {
         this.finished = false;
         this.port.postMessage('drained');
       }
     }
     if (!this.drop) {
-      if (gain === 0 && this.target !== 0 && this.queue.length) this.port.postMessage('paused');
+      if (claim && this.queue.length) this.port.postMessage('paused');
       this.fade(gain);
     }
     // A false negative may delay the fade, but must never discard the caller's words.
