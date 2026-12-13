@@ -10,10 +10,11 @@ page shows a page that says the feature is off.
 ## Sub-features
 
 - navigation: with a feature off, its entry leaves the main navigation, such as "Call", "Spending",
-  "Computer", "Device view", "Add a device", "MCP servers", "Images", "Connections" and "Vault".
+  "Computer", "Device view", "Devices", "MCP servers", "Images", "Connections" and "Vault".
 - off-page: a direct visit, such as to `/call`, `/spend`, `/computer`, `/device-view`,
-  `/settings/mcp`, `/images` or `/settings/connections`, shows the heading "This feature is off in
-  this nixie", names the feature, and says to add its section to the deployment config.
+  `/add-device`, `/settings/mcp`, `/images` or `/settings/connections`, shows the heading "This
+  feature is off in this nixie", names the feature, and says to add its section to the deployment
+  config.
 - no-page: search, mail and coding have no page of their own, so only their tools and background
   work go away.
 

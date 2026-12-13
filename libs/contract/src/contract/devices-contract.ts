@@ -100,7 +100,17 @@ export const notADeviceError = {
 // A call on the session's own device row. A full session that holds no row registers one first.
 const ownDevice = signedIn.errors(featureOffErrors).errors({ NOT_A_DEVICE: notADeviceError });
 
+const listedDevice = z.object({
+  deviceID: z.string(),
+  name: z.string(),
+  deviceKind: z.enum(['client', 'screen']),
+  sessionID: z.uuid(),
+  current: z.boolean(),
+});
+
 export const devicesContract = {
+  list: signedIn.errors(featureOffErrors).output(z.object({ devices: z.array(listedDevice) })),
+
   register: signedIn
     .errors(featureOffErrors)
     .errors(reusedIDErrors)

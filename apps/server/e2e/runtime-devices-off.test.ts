@@ -51,7 +51,7 @@ test('it leaves devices out of the features that nixie.read reports', async () =
   expect(read.features).not.toContain('devices');
 });
 
-test('it answers a procedure of the devices with FEATURE_OFF', async () => {
+test('it answers device registration and listing with FEATURE_OFF', async () => {
   const ctx = await setupTest();
 
   const registered = ctx.api.client.devices.register({
@@ -60,6 +60,10 @@ test('it answers a procedure of the devices with FEATURE_OFF', async () => {
   });
 
   expect(registered).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'devices' } });
+
+  const listed = ctx.api.client.devices.list();
+
+  expect(listed).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'devices' } });
 });
 
 test('it refuses a code for a device session', async () => {

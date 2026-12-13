@@ -3,6 +3,7 @@ import { deviceStore } from './device-store';
 import { mockImplementer } from './mock-implementer';
 import { readMockFeatures } from './read-mock-features';
 import { requireMockSession } from './require-mock-session';
+import { store } from './store';
 
 const os = mockImplementer;
 
@@ -18,6 +19,29 @@ export const missingImage = 'missing-image';
 export const brokenImage = 'broken-image';
 
 export const mockDeviceProcedures = {
+  list: os.devices.list.handler((options) => {
+    const current = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+    const sessions = store.sessions.findMany((query) => query.where({ revokedAt: null }));
+
+    return {
+      devices: sessions
+        .filter((session) => deviceStore.hasDevice(session.sessionID))
+        .map((session) => {
+          const screen = deviceStore.screenSessions.findFirst((query) =>
+            query.where({ sessionID: session.sessionID }),
+          );
+
+          return {
+            deviceID: session.deviceID,
+            name: session.deviceName,
+            deviceKind: screen === undefined ? ('client' as const) : ('screen' as const),
+            sessionID: session.sessionID,
+            current: current.sessionID === session.sessionID,
+          };
+        }),
+    };
+  }),
+
   register: os.devices.register.handler((options) => {
     const session = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
@@ -25,7 +49,7 @@ export const mockDeviceProcedures = {
       query.where({ sessionID: session.sessionID }),
     );
 
-    return { deviceID: 'dk4m7q2w9x' };
+    return { deviceID: session.deviceID };
   }),
 
   resize: os.devices.resize.handler(async (options) => {

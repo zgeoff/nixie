@@ -72,7 +72,7 @@ export function DevicePage(): ReactNode {
     return (
       <>
         <p className={page}>
-          Device mode needs a code from Add a device on a signed-in client of nixie.
+          To get a code for device mode, open Devices in a browser signed in to nixie.
         </p>
         <EnrolForm
           onEnrolled={() => {
