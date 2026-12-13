@@ -4,6 +4,8 @@ import type { SystemMessageType } from '@heynixie/wire/text';
 import { mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import { formatMessageWhen } from '../message/format-message-when';
+import { pickMessageZone } from '../message/pick-message-zone';
+import { splitDateParts } from '../message/split-date-parts';
 import type { TaskMessageView } from '../task/render-task-message';
 import { renderTaskMessage } from '../task/render-task-message';
 import type { MessageTimeOptions } from '../types';
@@ -41,6 +43,13 @@ export function renderInboxMessage(
   extras: RenderedExtras = {},
 ): string {
   const reminder = extras.reminder ?? null;
+
+  if (record.kind === 'conversation.clock') {
+    const zone = pickMessageZone(record.payload['zone'], times.defaultZone);
+    const local = splitDateParts(times.now, zone);
+
+    return `It's ${local.hour}:${local.minute}.`;
+  }
 
   if (record.kind === 'owner_message') {
     return renderOwnerMessage(record, times, view.messaging.ownerName);

@@ -1,19 +1,18 @@
 import { z } from 'zod';
 import { parseDuration } from './parse-duration';
 
-export function buildDurationSchema(fallback: string) {
-  return z
-    .string()
-    .default(fallback)
-    .transform((text, issues) => {
-      const durationMs = parseDuration(text);
+export function buildDurationSchema(fallback?: string) {
+  const input = fallback === undefined ? z.string() : z.string().default(fallback);
 
-      if (durationMs === null) {
-        issues.addIssue({ code: 'custom', message: 'a duration such as 500ms, 5s, 10m or 24h' });
+  return input.transform((text, issues) => {
+    const durationMs = parseDuration(text);
 
-        return z.NEVER;
-      }
+    if (durationMs === null) {
+      issues.addIssue({ code: 'custom', message: 'a duration such as 500ms, 5s, 10m or 24h' });
 
-      return durationMs;
-    });
+      return z.NEVER;
+    }
+
+    return durationMs;
+  });
 }

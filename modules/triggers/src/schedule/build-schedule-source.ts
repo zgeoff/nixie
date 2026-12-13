@@ -12,6 +12,7 @@ export interface ScheduleSourceInput {
   readonly db: Kysely<unknown>;
   readonly clock: Clock;
   readonly readZone: ReadZone;
+  readonly conversationClockMs?: number;
 
   // the time of the newest owner message, or null when there is none
   readonly readLastMessageAt: () => Promise<number | null>;
@@ -78,7 +79,15 @@ async function runScheduleTick(input: ScheduleSourceInput, context: TriggerConte
     }
   }
 
-  if (events.length > 0) {
-    await context.deliver({ cursor: null, events });
+  const intervalMs = input.conversationClockMs;
+
+  if (events.length > 0 || intervalMs !== undefined) {
+    await context.deliver({
+      cursor: null,
+      events,
+      ...(intervalMs === undefined
+        ? {}
+        : { conversationClock: { intervalMs, zone: await input.readZone('owner') } }),
+    });
   }
 }

@@ -68,6 +68,9 @@ export interface ToolSession {
   // that draws can refuse before it pays for a picture the model could not see
   readonly readImageRoom?: () => ImageRoom;
 
+  // The most padded base64 bytes one drawn preview can take in a loop request.
+  readonly drawPreviewBytes?: number;
+
   // Takes room for one image at the largest size under the key of a call, so calls that run side
   // by side cannot all pass on the same room. False means the caps have none. A key that holds
   // already stays held.

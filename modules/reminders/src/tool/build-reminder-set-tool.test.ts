@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readReminderList } from '../reminder/read-reminder-list';
@@ -24,6 +25,20 @@ async function setupTest() {
       readReminderList(ctx.writer.db, { now: ctx.clock.now(), readZone: ctx.reminders.readZone }),
   };
 }
+
+test('it omits generated ISO patterns from the reminder input the model sees', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildReminderSetTool(ctx.reminders);
+  const schema = deriveJSONSchema(tool.input, 'input');
+  const branches = 'properties.trigger.anyOf';
+
+  expect(schema).not.toHaveProperty(
+    `${branches}.0.properties.schedule.properties.repeat.properties.starts.pattern`,
+  );
+
+  expect(schema).not.toHaveProperty(`${branches}.1.properties.at.pattern`);
+});
 
 test('#reminder.set is allowed under the starter rules with no approval', async () => {
   const ctx = await setupTest();

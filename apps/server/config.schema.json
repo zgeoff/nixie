@@ -1543,6 +1543,16 @@
       },
       "additionalProperties": false
     },
+    "conversation": {
+      "type": "object",
+      "properties": {
+        "wake_after": {
+          "description": "How long the loop conversation waits after a turn before the clock wakes it, such as 15m. Omit to leave the clock off.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "tasks": {
       "type": "object",
       "properties": {

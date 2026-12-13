@@ -28,7 +28,7 @@ const leading: readonly ToolGroup[] = [
   },
   {
     id: 'google',
-    names: ['gmail.', 'calendar.', 'drive.'],
+    names: ['gmail.', 'calendar.', 'drive.', 'connection.list'],
     buildText: (ownerName) => `${ownerName}'s Gmail, Calendar and Drive.`,
   },
   {
@@ -93,6 +93,11 @@ const placed: readonly ToolGroup[] = [
     id: 'notebook',
     names: ['notebook.'],
     buildText: () => 'write notes for research, a long thought, or a page you work from.',
+  },
+  {
+    id: 'models',
+    names: ['model.list'],
+    buildText: () => 'choose a task model or an image profile.',
   },
   {
     id: 'tasks',

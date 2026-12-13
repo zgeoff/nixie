@@ -22,6 +22,7 @@ import { buildScheduleSource } from '@heynixie/triggers/schedule';
 import { startTriggerSources } from '@heynixie/triggers/source';
 import { startWakeFlush } from '@heynixie/triggers/wake';
 import invariant from 'tiny-invariant';
+import { findConversationClockMs } from '../conversation/find-conversation-clock-ms';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { startDefinitionsExports } from '../definition/start-definitions-exports';
 import { buildServerMailContext } from '../mail/build-server-mail-context';
@@ -179,8 +180,10 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const writer = parts.context.log.writer;
+      const conversationClockMs = findConversationClockMs(parts.config);
 
       const scheduleSource = buildScheduleSource({
+        ...(conversationClockMs === undefined ? {} : { conversationClockMs }),
         db: writer.db,
         clock: parts.context.clock,
         readZone: makeReadZone(writer, writer.db, parts.config.time.default_zone),

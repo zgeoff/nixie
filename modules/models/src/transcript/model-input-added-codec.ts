@@ -11,6 +11,7 @@ const callKeySchema = z.string().regex(/^\d+:\d+$/u);
 
 // every inbox record that this one record renders, and the marks that rendering it set
 const read = sequence.array();
+const isClock = z.literal(true).exactOptional();
 const marks = z.strictObject(turnMarksShape);
 
 // the tool_result record, and whether the settled result ends the turn
@@ -23,7 +24,7 @@ const from = sequence;
 // Each member is strict, so no string a guest wrote can ride in the payload, and no member holds a
 // field of another.
 export const inputAddedPayloadSchema = z.discriminatedUnion('source', [
-  z.strictObject({ ...modelFieldsShape, source: z.literal('inbox'), read, marks }),
+  z.strictObject({ ...modelFieldsShape, source: z.literal('inbox'), read, marks, isClock }),
   z.strictObject({
     ...modelFieldsShape,
     source: z.literal('tool'),
@@ -46,6 +47,7 @@ export const modelInputAddedCodec = defineRecordCodec(
       ...modelFieldsShape,
       source: z.enum(['inbox', 'tool', 'notice', 'images']),
       read: read.exactOptional(),
+      isClock,
       marks: marks.exactOptional(),
       callKey: callKeySchema.exactOptional(),
       result: result.exactOptional(),

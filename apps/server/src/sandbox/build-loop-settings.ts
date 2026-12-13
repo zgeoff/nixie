@@ -1,5 +1,6 @@
 import type { LoopSettings } from '@heynixie/sessions/runner';
 import { startLoopGuest } from '@heynixie/sessions/runner';
+import { findConversationClockMs } from '../conversation/find-conversation-clock-ms';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 import type { CrashHarness } from '../server/join-crash-harness';
 
@@ -7,11 +8,12 @@ type LoopHarnessSource = Pick<CrashHarness, 'loopGuest' | 'loopGuestArgv'> | und
 
 // What a runner needs to run the loop step, on any profile whose harness record has roles.
 export function buildLoopSettings(
-  config: Pick<DeploymentConfig, 'models' | 'erasure'>,
+  config: Pick<DeploymentConfig, 'models' | 'erasure' | 'conversation'>,
   harness: LoopHarnessSource,
 ): LoopSettings {
   return {
     startGuest: pickStartGuest(harness),
+    conversationClockEnabled: findConversationClockMs(config) !== undefined,
     unansweredLimit: config.models.limits.unansweredRequests,
     expireAfterMs: config.erasure.expireAfterMs,
   };

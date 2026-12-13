@@ -118,3 +118,24 @@ To move a role back to the Agent SDK, point it at an Agent SDK profile and resta
 Follow the [ChatGPT plan login runbook](../runbooks/chatgpt-plan-login.md) to configure the gateway
 route, add the loop profile and sign in. Once the gateway reports the route as `active`, follow
 steps 2 to 4 of [Move a role](#move-a-role).
+
+## Wake the conversation after a quiet spell
+
+With the conversation on the loop harness, you can give the assistant a turn even when nothing else
+wakes it. Each wake uses a model request, even if the assistant stays silent. The clock is off by
+default.
+
+To wake the assistant after 15 minutes of inactivity, add this top-level section to `config.yaml`
+and restart nixie.
+
+```yaml
+conversation:
+  wake_after: 15m
+```
+
+Each time the assistant finishes a conversation turn, the wait starts again. When only the clock
+wakes the assistant, nixie sends your local time, such as `It's 14:45.`, without any suggested
+memories. If the assistant only ends the turn silently, nixie keeps the turn in the log and leaves
+it out of the transcript.
+
+To turn the clock off, remove `wake_after` and restart nixie.

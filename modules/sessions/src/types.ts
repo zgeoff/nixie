@@ -261,6 +261,8 @@ export interface InStepRunRequest {
 
 // What a role's runner needs to run the loop step, on a profile whose harness record has roles.
 export interface LoopSettings {
+  readonly conversationClockEnabled?: boolean;
+
   // starts the guest of one request: startLoopGuest, or a scripted guest in a test build
   readonly startGuest: StartLoopGuest;
 

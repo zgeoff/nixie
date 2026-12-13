@@ -1,10 +1,16 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { triggerSchema } from '@heynixie/contract';
 import { pauseNixieInTransaction, resumeNixieInTransaction } from '@heynixie/log/pause';
-import { readRecords, withWriteTransaction } from '@heynixie/log/records';
-import { buildLogSeeder } from '@heynixie/log/test-utils';
-import { writeTaskControl } from '@heynixie/tasks/task';
-import { seedDefinitionTask, useStubHold } from '@heynixie/tasks/test-utils';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import { buildModelEventRecord, modelTurnEndedCodec } from '@heynixie/models';
+import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import {
+  createConversationTask,
+  installRestorePause,
+  writeTaskControl,
+} from '@heynixie/tasks/task';
+import { seedConversationStep, seedDefinitionTask, useStubHold } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';
 import {
@@ -36,8 +42,12 @@ async function setupTest() {
   const batches: TriggerBatch[] = [];
   const health: SourceHealth[] = [];
 
-  const buildSource = (readLast: () => Promise<number | null> = readLastMessageAt) =>
+  const buildSource = (
+    readLast: () => Promise<number | null> = readLastMessageAt,
+    conversationClockMs?: number,
+  ) =>
     buildScheduleSource({
+      ...(conversationClockMs === undefined ? {} : { conversationClockMs }),
       db: triggers.writer.db,
       clock: triggers.clock,
       readZone: (zone) => {
@@ -114,7 +124,6 @@ async function setupTest() {
     ...triggers,
     pauseNixie,
     resumeNixie,
-    seed: buildLogSeeder(triggers.context),
     armTaskDefinition,
     owner,
     lastMessage,
@@ -123,6 +132,7 @@ async function setupTest() {
     health,
     buildSource,
     startSource,
+    startClock: () => startSource(buildSource(readLastMessageAt, 60_000)),
     settle,
     advance,
     readOutcomes: async () => {
@@ -135,6 +145,137 @@ async function setupTest() {
     },
   };
 }
+
+test('it wakes a new conversation once after the first interval, even across a restart', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  ctx.owner.zone = 'Europe/Paris';
+
+  const source = await ctx.startClock();
+
+  await ctx.settle();
+  await ctx.advance(40_000);
+
+  const early = await readInbox(ctx.context, 'conversation');
+
+  await source.stop();
+
+  ctx.clock.advance(24 * 60 * 60_000);
+
+  await ctx.startClock();
+  await ctx.settle();
+  await ctx.advance(60_000);
+
+  expect({ early, inbox: await readInbox(ctx.context, 'conversation') }).toMatchObject({
+    early: [],
+    inbox: [{ kind: 'conversation.clock', payload: { zone: 'Europe/Paris' } }],
+  });
+});
+
+test('it leaves a restore notice for the owner after the pause lifts', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await installRestorePause(ctx.context, {
+    pending: { version: 1, recoveryID: 'recovery-orchard', restoredAt: 2000, backupTakenAt: 1000 },
+    readTasksWithPendingActions: () => Promise.resolve([]),
+  });
+
+  await ctx.resumeNixie();
+  await ctx.startClock();
+  await ctx.settle();
+  await ctx.advance(60_000);
+
+  const inbox = await readInbox(ctx.context, 'conversation');
+
+  expect(inbox.map((record) => record.kind)).toStrictEqual(['recovery.notice']);
+});
+
+test('it counts from a silent conversation turn and ignores a background turn', async () => {
+  const ctx = await setupTest();
+  const step = await seedConversationStep(ctx.context);
+
+  const ended = buildModelEventRecord(
+    { definitions: ctx.context.definitions, model: { model: 'garden', profile: 'orchard' } },
+    modelTurnEndedCodec,
+    {
+      outcome: 'finished',
+      isSilent: true,
+      stopReason: 'calls',
+      turns: 1,
+      inputTokens: 40,
+      outputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      pinnedCore: [],
+      retrieved: [],
+      invalidatedThrough: 0,
+      sessionImageBytes: 0,
+      sessionImageCount: 0,
+    },
+  );
+
+  await ctx.startClock();
+  await ctx.settle();
+  await ctx.advance(40_000);
+
+  await writeStepCommit(ctx.context, step.claim, {
+    next: 'wait',
+    records: [ended],
+    acknowledged: [step.messageSequence],
+  });
+
+  await ctx.advance(40_000);
+
+  const early = await readInbox(ctx.context, 'conversation');
+
+  await writeRecords(ctx.context.log, [{ ...ended, thread: 'garden' }]);
+
+  await ctx.advance(20_000);
+
+  expect({ early, inbox: await readInbox(ctx.context, 'conversation') }).toMatchObject({
+    early: [],
+    inbox: [{ kind: 'conversation.clock' }],
+  });
+});
+
+test('it holds the clock through a pause and a spending stop and yields to queued input', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await ctx.pauseNixie();
+  await ctx.startClock();
+  await ctx.settle();
+  await ctx.advance(60_000);
+
+  const stop = useStubHold('spend');
+
+  stop.hold();
+
+  await ctx.resumeNixie();
+  await ctx.advance(60_000);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      definitions: ctx.context.definitions(),
+      kind: 'owner_message',
+      thread: 'conversation',
+      erasable: { text: 'Check the orchard.' },
+    },
+  ]);
+
+  stop.release();
+
+  await ctx.advance(60_000);
+
+  const inbox = await readInbox(ctx.context, 'conversation');
+
+  expect(inbox.map((record) => record.kind)).toStrictEqual(['owner_message']);
+});
 
 test('it fires a slot within 60 seconds as a fire that is not a catch-up', async () => {
   const ctx = await setupTest();

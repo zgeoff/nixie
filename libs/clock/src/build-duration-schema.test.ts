@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 import { buildDurationSchema } from './build-duration-schema';
 
+test('it requires a duration without a fallback', () => {
+  const result = buildDurationSchema().safeParse(undefined);
+
+  expect(result.error?.issues).toPartiallyContain({ path: [] });
+});
+
 test('it reads a valid duration as milliseconds', () => {
   expect(buildDurationSchema('5s').parse('10m')).toBe(600_000);
 });

@@ -31,6 +31,7 @@ import { catchUpThresholdMs, maxSkippedSlots } from './constants';
 import { isEventDeliverable } from './is-event-deliverable';
 import type { EventOutcome } from './pick-event-outcome';
 import { pickEventOutcome } from './pick-event-outcome';
+import { writeConversationClock } from './write-conversation-clock';
 
 // One write transaction for one deliver call: each event writes its record and takes its key, and
 // the cursor is stored when it changed. Returns the number of events that wrote a record.
@@ -60,6 +61,15 @@ export async function deliverTriggerBatch(
       if (isWritten) {
         delivered += 1;
       }
+    }
+
+    const woke =
+      batch.conversationClock === undefined
+        ? false
+        : await writeConversationClock(tx, core, batch.conversationClock);
+
+    if (woke) {
+      delivered += 1;
     }
 
     await writeCursor(tx, core, sourceID, batch.cursor);

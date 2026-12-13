@@ -1,4 +1,5 @@
 import { buildHangUpTool, buildRingTool, defaultRingsPerHour } from '@heynixie/calls';
+import { buildConnectionListTool } from '@heynixie/connections/runtime';
 import { buildFileSendTool } from '@heynixie/connectors/code';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
@@ -277,6 +278,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
 
       const definitionsExport = options.definitionsExport;
       const calls = parts.find('calls');
+      const google = parts.find('google_tools');
 
       return startConversationEndpoint(
         {
@@ -299,7 +301,13 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           coding: buildServerCodingTools(parts.get('context')),
           mail: buildServerMailTools(mailContext, parts.get('web_fetch')),
           phone: parts.find('phone')?.tools ?? [],
-          google: parts.find('google_tools')?.actions.map((action) => action.tool) ?? [],
+          google:
+            google === null
+              ? []
+              : [
+                  ...google.actions.map((action) => action.tool),
+                  buildConnectionListTool(() => parts.find('connections')),
+                ],
 
           buildCodingStart: buildServerCodingStart(parts.get('context')),
           codeRun: parts.find('code_run')?.tool ?? null,

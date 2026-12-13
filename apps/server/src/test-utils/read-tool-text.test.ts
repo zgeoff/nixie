@@ -50,10 +50,35 @@ test('it loads exactly the tools that most turns need or that the assistant must
   ]);
 });
 
+test('it offers model.list on demand', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.tools.find((tool) => tool.name === 'model.list')?.loaded).toBeFalse();
+
+  expect(ctx.tools.find((tool) => tool.name === 'task.define')?.input).toMatchObject({
+    properties: { model: { description: expect.stringContaining('model.list') } },
+  });
+});
+
+test('it keeps the handoff between reminders and scheduled work brief', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.tools.find((tool) => tool.name === 'reminder.set')?.description).toBe(
+    'Sets a one-off or repeating reminder and returns its ID and next occurrences. When it ' +
+      'fires, the reminder comes to this conversation for you to pass on. Use task.define for scheduled work.',
+  );
+});
+
 test('it reads the tools that only a definitions export adds', async () => {
   const ctx = await setupTest();
 
   expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.write', 'skill.vendor']);
+});
+
+test('it lets the assistant find connection.list on demand', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.tools.find((tool) => tool.name === 'connection.list')?.loaded).toBeFalse();
 });
 
 test('it reads no worker.run, because nixie has no workers', async () => {

@@ -8,6 +8,7 @@ import { pickEnvelopeLabel } from './pick-envelope-label';
 
 export interface SessionPromptValues {
   readonly taskID: string;
+  readonly conversationClockEnabled?: boolean;
 
   readonly persona: string;
   readonly skillCatalog: string | null;
@@ -35,7 +36,13 @@ export function renderSessionPrompt(frame: SessionFrame, values: SessionPromptVa
   };
 
   return match(frame)
-    .with({ kind: 'conversation' }, () => renderPrompt('session', session, values.prompts))
+    .with({ kind: 'conversation' }, () => {
+      const prompt = renderPrompt('session', session, values.prompts);
+
+      return values.conversationClockEnabled === true
+        ? `${prompt}\n\nThe clock occasionally wakes you when nothing else has.`
+        : prompt;
+    })
     .with({ kind: 'call' }, (call) =>
       [
         renderPrompt('session', { ...session, canStartTask: false }, values.prompts),

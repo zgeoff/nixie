@@ -200,6 +200,7 @@ export type TriggerEvent =
   | TextArrivalEvent;
 
 export interface TriggerBatch {
+  readonly conversationClock?: { readonly intervalMs: number; readonly zone: string };
   readonly cursor: JSONValue;
   readonly events: readonly TriggerEvent[];
 }

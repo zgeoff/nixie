@@ -27,6 +27,8 @@ export function pickWakeSource<Record extends WakeRecord>(
     .map((record) => ({ record, wake: toWake(record) }))
     .toSorted(
       (left, right) =>
+        Number(left.record.kind === 'conversation.clock') -
+          Number(right.record.kind === 'conversation.clock') ||
         left.wake.hop - right.wake.hop ||
         causeRanks[left.wake.cause.kind] - causeRanks[right.wake.cause.kind],
     );
