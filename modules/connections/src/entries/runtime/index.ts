@@ -17,6 +17,7 @@ export type {
 
 export type { Connections, ConnectionsOptions, ConnectionsPort } from '../../start-connections';
 export { startConnections } from '../../start-connections';
+export { buildConnectionListTool } from '../../connection/build-connection-list-tool';
 export { probeConnectionEnabled } from '../../connection/probe-connection-enabled';
 export { readLiveAddressRefs } from '../../connection/read-live-address-refs';
 export { readOwnerAddress } from '../../connection/read-owner-address';

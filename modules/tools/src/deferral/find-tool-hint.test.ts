@@ -3,6 +3,7 @@ import { findToolHint } from './find-tool-hint';
 
 test.each([
   ['a phone tool', 'phone.send', 'your own number, to read and send texts.'],
+  ['the connection list', 'connection.list', "Robin's Gmail, Calendar and Drive."],
   [
     'a tool that erases a text',
     'phone.forget',

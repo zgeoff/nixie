@@ -81,6 +81,11 @@ and still connect. If Google lists scopes in its token response, keep omitted sc
 grant during consent because a probe can pass with a narrower grant. Later checks can clear an
 API-disabled result. Keep saved scope coverage if a later check fails.
 
+With `connection.list`, the assistant can look up accounts on demand. Show a service on an account
+only when the task has a tool for that service, the task allows that account for the tool and the
+account has the scopes the tool needs. Omit accounts with no such service so a task cannot learn
+about other accounts by asking for a list.
+
 Derive expiry from the grant's deadline even before the status watch records the transition. Allow
 calls to a `failing` connection because it can recover. If the grant expires while the connection is
 still in use, report `needs_consent` even if the connection was `failing`. Use previously recorded
