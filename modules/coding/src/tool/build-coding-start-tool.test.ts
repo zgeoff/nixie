@@ -8,6 +8,7 @@ import {
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { codingDeclarations } from '../connector/coding-declarations';
+import { buildCodingStartInput } from '../start/build-coding-start-input';
 import { startTestCoding } from '../test-utils';
 
 async function setupTest() {
@@ -108,5 +109,24 @@ test('it names the joined session, prefixed with the adapter ID, as the join des
   expect(resolved).toStrictEqual({
     status: 'ok',
     destinations: [{ value: 'atc:cloud.3f9a1c2e.7c1d0e55' }],
+  });
+});
+
+test('it describes the configured wake events separately for starts and joins', async () => {
+  const ctx = await setupTest();
+
+  const schema = buildCodingStartInput({
+    ...ctx.coding.settings,
+    wake: { started: ['progress'], joined: [] },
+  }).toJSONSchema();
+
+  expect(schema).toMatchObject({
+    properties: {
+      wake: {
+        description: expect.stringContaining(
+          'Defaults for a new session: ["progress"]. Defaults when joining: [].',
+        ),
+      },
+    },
   });
 });

@@ -54,6 +54,7 @@ export type RunnerStartPlan<Options> =
       readonly status: 'planned';
       readonly envelope: { readonly report: TaskReport; readonly limits: TaskLimits };
       readonly options: Options;
+      readonly note?: string;
 
       // what the start queues on the new task's thread: [] for the sandbox runner and for a join
       readonly actions: readonly RunnerAction[];

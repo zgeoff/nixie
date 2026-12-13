@@ -700,8 +700,9 @@ test('it drops a trail event of a kind it does not know, and a note with a label
   expect(page?.events.map((event) => event.kind)).toStrictEqual(['state']);
 });
 
-test('it yields a state event only when a session state changed, and reads a session that went missing as gone', async () => {
-  const ctx = setupTest();
+test('it yields a state event only when a session state changed, and ends a session the gateway confirms is missing', async () => {
+  const clock = { now: 1000 };
+  const ctx = setupTest({ now: () => clock.now });
 
   ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a' });
 
@@ -715,20 +716,24 @@ test('it yields a state event only when a session state changed, and reads a ses
 
   const bound: BoundSession[] = [{ id: 'cloud.3f9a1c2e.a', state: 'running' }];
 
+  clock.now += 20;
+
   const changed = await ctx.readPages('g0', 2, bound);
 
   ctx.gateway.sessions.delete('cloud.3f9a1c2e.a');
 
-  const gone = await ctx.readPages('g0', 2, bound);
+  clock.now += 20;
+
+  const missing = await ctx.readPages('g0', 1, bound);
 
   expect([
     changed
       .flatMap((page) => page.events)
       .map((event) => [event.kind, 'state' in event ? event.state : null]),
-    gone
+    missing
       .flatMap((page) => page.events)
       .map((event) => [event.kind, 'state' in event ? event.state : null]),
-  ]).toStrictEqual([[['state', 'idle']], [['state', 'gone']]]);
+  ]).toStrictEqual([[['state', 'idle']], [['state', 'ended']]]);
 });
 
 test('it reads the next page at once while the gateway says more events wait, and yields only a page with events or the page that caught up', async () => {
@@ -990,5 +995,18 @@ test('it pages the transcript from its start when it holds more rows than one pa
       }),
     },
     3,
+  ]);
+});
+
+test('it retries a missing session end when the source still has the binding', async () => {
+  const ctx = setupTest();
+  const bound: BoundSession[] = [{ id: 'cloud.3f9a1c2e.a', state: 'idle' }];
+
+  const [discarded] = await ctx.readPages('g0', 1, bound);
+  const [retried] = await ctx.readPages('g0', 1, bound);
+
+  expect([discarded?.events, retried?.events]).toMatchObject([
+    [{ kind: 'state', state: 'ended' }],
+    [{ kind: 'state', state: 'ended' }],
   ]);
 });

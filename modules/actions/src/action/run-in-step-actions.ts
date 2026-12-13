@@ -213,7 +213,7 @@ async function runInStepAction(
     await waitAtFaultPoint('attempt.result.before', { kind: 'action', id: action.action_id });
   }
 
-  return writeRunOutcome(context, attempt, run);
+  return writeRunOutcome(context, attempt, run, request);
 }
 
 type StepCutCheck = (tx: WriteTransaction) => Promise<void>;
@@ -282,12 +282,21 @@ function writeRunOutcome(
   context: TasksContext,
   attempt: Attempt,
   run: ApprovedRun,
+  request: ApprovedCallRequest,
 ): Promise<InStepSettled | null> {
   if (run.status === 'done') {
     return writeSettlement(
       context,
       attempt,
-      { outcome: { status: 'done' }, resultSequence: run.resultSequence },
+      {
+        outcome: { status: 'done' },
+        resultSequence: run.resultSequence,
+
+        // The spawn sends its own outcome. A join has no spawn, so report it here.
+        ...(request.tool === 'coding.start' && request.input['repo'] !== undefined
+          ? { isIntermediate: true as const }
+          : {}),
+      },
       { result: run.result, images: run.images },
     );
   }

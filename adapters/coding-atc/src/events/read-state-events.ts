@@ -7,7 +7,11 @@ import type { EventsDependencies } from './types';
 // while nixie was down.
 export function registerBound(deps: EventsDependencies, bound: readonly BoundSession[]): void {
   for (const session of bound) {
-    if (!deps.known.has(session.id)) {
+    // A committed end removes the session from the bound list. Seeing it here again
+    // means the source still needs the end event, for example after a failed write.
+    const known = deps.known.get(session.id);
+
+    if (known === undefined || known.state === 'ended') {
       deps.known.set(session.id, { state: session.state, readAtMs: 0 });
     }
   }
@@ -112,7 +116,7 @@ async function readState(
   });
 
   if (read.status === 'refused' && read.reason === 'no_such_session') {
-    return { state: 'gone', question: null };
+    return { state: 'ended', question: null };
   }
 
   if (read.status !== 'ok') {

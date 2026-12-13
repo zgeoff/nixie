@@ -4,6 +4,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { codingDeclarations } from '../connector/coding-declarations';
 import { codingToolNames } from '../connector/coding-tool-names';
+import { readStartStates } from '../start/read-start-states';
 import type { CodingAdapter, CodingContext, SessionRead } from '../types';
 import { codingTaskInput } from './coding-task-input';
 import { collectTail } from './collect-tail';
@@ -14,6 +15,7 @@ const cutTextSchema = z.strictObject({ text: z.string(), cut: z.boolean() });
 
 const outputSchema = z.strictObject({
   state: z.string(),
+  proposalID: z.string().exactOptional(),
   question: z.string().nullable().exactOptional(),
   lastReply: z.union([z.null(), cutTextSchema]).exactOptional(),
   prompt: z.union([z.null(), cutTextSchema]).exactOptional(),
@@ -31,7 +33,8 @@ export function buildCodingReadTool(
     description:
       "Reads a coding task's session: its state, any question it waits on, and the last " +
       '2,000 characters of its last reply. Use it when the session wakes you, or before you ' +
-      'steer it.',
+      'steer it. Before it starts, you can see starting, awaiting_approval with the proposal ' +
+      'ID, or unknown if nixie cannot confirm the start.',
     input: z.strictObject({
       task: codingTaskInput,
       prompt: z
@@ -59,6 +62,16 @@ export function buildCodingReadTool(
       const found = await readToolBinding(context, adapter, input.task);
 
       if (found.status === 'refused') {
+        if (found.isStarting === true) {
+          const states = await readStartStates(context.tasks, [input.task]);
+
+          const result = states.get(input.task);
+
+          if (result !== undefined) {
+            return { status: 'ok', result };
+          }
+        }
+
         return { status: 'error', message: found.sentence };
       }
 

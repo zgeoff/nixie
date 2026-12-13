@@ -19,6 +19,7 @@ export type InboxItem =
 
       // the provider's message, else the queue's reason
       readonly reason: string;
+      readonly isDeclined: boolean;
     }
   | {
       readonly kind: 'message';
@@ -77,6 +78,7 @@ export function toInboxItem(record: LogRecord): InboxItem {
         tool: outcome.tool,
         status: outcome.status,
         result: details.result ?? null,
+        isDeclined: outcome.reason === 'declined',
         reason: details.message ?? outcome.reason ?? outcome.status,
       };
     })

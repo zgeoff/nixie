@@ -40,7 +40,7 @@ export function pickDecidedMessage(facts: DecidedFacts): Settled | null {
       return buildDeclinedMessage(facts.declinedBy);
     }
 
-    return buildAskMessage(facts.shortID, buildHoldCause(policy));
+    return buildAskMessage(facts.shortID, facts.registered, buildHoldCause(policy));
   }
 
   if (policy.decision.outcome === 'deny' || facts.registered === null) {

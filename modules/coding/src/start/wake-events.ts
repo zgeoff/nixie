@@ -11,6 +11,6 @@ export const wakeEvents: readonly WakeEvent[] = [
 ];
 
 export const wakeEventsNote =
-  'waiting when the session waits for input, idle when it stops working, gone when it can no ' +
-  'longer be reached, progress, blocked and decision for the notes it sends, and ended. ' +
-  'ended, and the answer to coding.message, always wake you.';
+  'waiting when the session needs input, idle when it becomes idle regardless of who sent the last input, ' +
+  'gone when it can no longer be reached, progress, blocked and decision for the notes it sends, and ended. ' +
+  'The session ending and answers to coding.message always wake you.';

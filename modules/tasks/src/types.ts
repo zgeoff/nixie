@@ -341,6 +341,9 @@ export interface StepResult {
     };
     readonly report?: {
       readonly summary: string;
+
+      // Deliver this report now when the runner normally waits for the next turn.
+      readonly wake?: true;
       readonly fields?: JSONObject;
 
       // true: the summary is outside content, and the report message is marked so

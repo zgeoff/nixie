@@ -123,7 +123,7 @@ test('it refuses a task that is no coding task', async () => {
   });
 });
 
-test('it refuses a coding task whose spawn has not run yet', async () => {
+test('it shows starting before the queued spawn runs', async () => {
   const ctx = await setupTest();
   const claim = await ctx.claimConversation();
 
@@ -136,8 +136,8 @@ test('it refuses a coding task whose spawn has not run yet', async () => {
   const read = await ctx.callTool(claim, 'coding.read', { task: taskID });
 
   expect(read.outcome).toStrictEqual({
-    status: 'error',
-    message: `The task ${taskID} has no session yet. Try again once it starts.`,
+    status: 'ok',
+    result: { state: 'starting' },
   });
 });
 

@@ -1,3 +1,4 @@
+import type { ProposalTables } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionStatus, ActionsTables } from '../types';
 import { buildCancelledCheck } from './build-cancelled-check';
@@ -65,4 +66,43 @@ function pickActionStatus(row: ActionStatusRow): TaskActionState['status'] {
   }
 
   return row.status === 'pending' && row.unknown_streak > 0 ? 'unknown' : row.status;
+}
+
+export interface ActionWait {
+  readonly taskID: string;
+  readonly status: TaskActionState['status'];
+  readonly proposalID: string | null;
+}
+
+// Resolve a held action's internal proposal ID to the short ID its caller can use.
+export async function readActionWaits(
+  context: Pick<TasksContext, 'log'>,
+  taskIDs: readonly string[],
+  tools: readonly string[],
+): Promise<readonly ActionWait[]> {
+  if (taskIDs.length === 0) {
+    return [];
+  }
+
+  const rows = await context.log.writer.db
+    .$extendTables<ActionsTables & ProposalTables>()
+    .selectFrom('actions')
+    .leftJoin('proposals', 'proposals.proposal_id', 'actions.held_by_proposal_id')
+    .select((eb) => [
+      'actions.task_id',
+      'actions.status',
+      'actions.unknown_streak',
+      'proposals.short_id',
+      buildCancelledCheck(eb).as('is_cancelled'),
+    ])
+    .where('actions.task_id', 'in', taskIDs)
+    .where('actions.tool', 'in', tools)
+    .orderBy('actions.queued_sequence')
+    .execute();
+
+  return rows.map((row) => ({
+    taskID: row.task_id,
+    status: pickActionStatus(row),
+    proposalID: row.short_id,
+  }));
 }

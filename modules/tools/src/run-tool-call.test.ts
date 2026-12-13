@@ -6146,3 +6146,37 @@ test.each([
   expect(result.isError).toBeTrue();
   expect(lookup).not.toHaveBeenCalled();
 });
+
+test('it gives a held coding start its proposal ID before the task exists', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'coding.start',
+        declaration: { effects: ['coding_start'], destinations: ['query'] },
+      }),
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'coding.start', input: { query: 'repo.example.org' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['coding.start'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const [proposal] = await readRecords(ctx.log, {
+    afterSequence: 0,
+    kinds: ['policy.action_proposed'],
+  });
+
+  invariant(proposal);
+
+  expect(result.structuredContent).toMatchObject({
+    state: 'awaiting_approval',
+    proposalID: proposal.record.payload['shortID'],
+  });
+});

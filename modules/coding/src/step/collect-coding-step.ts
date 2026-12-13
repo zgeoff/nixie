@@ -143,7 +143,7 @@ function collectSpawnOutcome(facts: CodingStepFacts, state: StepState, outcome: 
       state.end = {
         kind: 'report',
         summary:
-          `${capitalizeFirst(facts.ownerName)} answered that the session started, but nixie cannot find it. ` +
+          'The session start was reported as successful, but nixie cannot find the session. ' +
           'Join it by its ID from coding.list_sessions.',
       };
 
@@ -177,6 +177,8 @@ function collectSpawnOutcome(facts: CodingStepFacts, state: StepState, outcome: 
 
     state.binding = binding;
 
+    addTargetMessage(facts, state, { kind: 'progress', body: 'The coding session started.' });
+
     state.records.push({
       kind: codingSessionBoundCodec.kind,
       definitions: facts.definitions,
@@ -206,7 +208,12 @@ function collectSpawnOutcome(facts: CodingStepFacts, state: StepState, outcome: 
     return;
   }
 
-  state.end = { kind: 'report', summary: `The coding session did not start: ${outcome.reason}.` };
+  state.end = {
+    kind: 'report',
+    summary: outcome.isDeclined
+      ? `${capitalizeFirst(facts.ownerName)} declined the coding session start.`
+      : `The coding session did not start: ${outcome.reason}.`,
+  };
 }
 
 interface TargetMessage {

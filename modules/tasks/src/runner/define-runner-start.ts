@@ -18,6 +18,7 @@ export function defineRunnerStart<Input extends TaskStartEnvelope, Options>(
             envelope: plan.envelope,
             options: start.encodeOptions(plan.options),
             actions: plan.actions,
+            ...(plan.note === undefined ? {} : { note: plan.note }),
             ...(plan.transaction === undefined ? {} : { transaction: plan.transaction }),
           };
     },

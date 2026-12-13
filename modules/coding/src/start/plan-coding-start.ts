@@ -40,6 +40,7 @@ export async function planCodingStart(
       status: 'planned',
       envelope,
       options: { origin: 'started', wake: [...choice.wake] },
+      note: 'The session is starting. You will hear the outcome in your inbox.',
       actions: [buildSpawnAction(choice.brief)],
     };
   }
@@ -65,6 +66,7 @@ export async function planCodingStart(
     status: 'planned',
     envelope,
     options: { origin: 'joined', wake: [...choice.wake] },
+    note: 'You joined the session. Its report waits for your next turn.',
     actions: [],
     transaction: buildJoinTransaction(context, adapter, {
       shortID: choice.shortID,
