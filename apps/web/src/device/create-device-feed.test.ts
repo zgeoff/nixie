@@ -206,6 +206,23 @@ test('it drops what the device showed once the session is refused', async () => 
   });
 });
 
+test('it keeps reports across a stream reset until the layout replaces the content', () => {
+  const ctx = setupTest();
+  const shown = 'by7k8w2m3p';
+  const initial = ctx.feed.getSnapshot();
+  const first = ctx.feed.markUnsupported(shown);
+
+  ctx.feed.mirror({ ...initial, layout: null });
+
+  const replay = ctx.feed.markUnsupported(shown);
+
+  ctx.feed.mirror({ ...initial, layout: { columns: ['1fr'], rows: ['1fr'], regions: [] } });
+
+  const restored = ctx.feed.markUnsupported(shown);
+
+  expect([first, replay, restored]).toStrictEqual([true, false, true]);
+});
+
 test('it shows what another tab mirrors while it holds no stream of its own', () => {
   const ctx = setupTest();
 
