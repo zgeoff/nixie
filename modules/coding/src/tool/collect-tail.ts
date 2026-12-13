@@ -1,9 +1,6 @@
 import type { JSONObject } from '@heynixie/log/records';
 import type { TranscriptTurn } from '../types';
 
-// The newest turns, up to `count`, that fit together in `limit` characters, oldest first. The tail
-// holds whole turns while they fit; when the newest turn alone is longer, it keeps the end of that
-// turn's reply and its newest tool names.
 export function collectTail(
   turns: readonly TranscriptTurn[],
   count: number,
@@ -28,12 +25,10 @@ export function collectTail(
   const [latest] = newest;
 
   if (kept.length === 0 && latest !== undefined) {
-    const user = latest.user.slice(-limit);
-    const tools = collectNewestTools(latest.tools, limit - user.length);
-    const room = limit - user.length - tools.join('').length;
-
-    // slice(-0) would keep the whole reply
-    const assistant = room === 0 ? '' : latest.assistant.slice(-room);
+    const assistant = latest.assistant.slice(-limit);
+    const tools = collectNewestTools(latest.tools, limit - assistant.length);
+    const room = limit - assistant.length - tools.join('').length;
+    const user = latest.user.slice(Math.max(0, latest.user.length - room));
 
     return { turns: [toTurn({ ...latest, user, assistant, tools })], cut: true };
   }
