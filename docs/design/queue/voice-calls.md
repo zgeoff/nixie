@@ -139,8 +139,34 @@ type ToolRequest = { requestID: string; name: string; input: unknown };
   accepting more requests. Reconnect from readable records after erasure.
 - After any connected call ends, let one ordinary loop task write an attributed report from the
   readable call log. Include decisions, pending actions and task references. Deliver it once to text
-  under the call ID. Attribute decisions only to explicit user statements or recorded actions. Never
-  insert spoken replies as the text model's own turns.
+  with the call thread's short ID, even when the summary fails. Attribute decisions only to explicit
+  user statements or recorded actions. Never insert spoken replies as the text model's own turns.
+
+### Reading a past call from text
+
+When you ask in chat what someone said on a call, the assistant can use the short ID in the closing
+report to read the transcript. If the assistant no longer has that report in context, it can find
+the call by date. Neither read wakes the voice model.
+
+```ts
+// Skip this lookup if you have the short ID.
+log.read({ thread: 'conversation', include: ['calls'], from: '2026-04-09', to: '2026-04-10' });
+// Pass the returned thread ID unchanged.
+log.read({ thread: 'k7p4x2bm93' });
+```
+
+- Explain both reads in the `log.read` tool description. For a local date, convert both midnights to
+  UTC. With `include: ['calls']`, list each connected call that overlapped the interval once, even
+  if the report arrived later. Exclude calls that started at `to` or ended at `from`. Return the
+  short thread ID, start and end times and any readable summary. If several calls still fit your
+  question, the assistant asks which one you meant.
+- Accept a call thread's short ID alongside task IDs. Return the speakers' words in turn order with
+  their roles and timestamps. Mark interrupted replies and include the estimated number of
+  characters played, or null when unknown. Never infer that you heard a whole reply from its
+  transcript. Keep playback status separate from `isCut`, which means the page clipped the text.
+- Keep the default conversation read unchanged. Page through the full readable transcript with
+  `next` and `after`. Apply the same access and forgetting rules to listings, pages and individual
+  records. Treat past speech as history. Never act on a request just because it appears in a call.
 
 ### Reading recent messages
 
@@ -240,6 +266,9 @@ contract before comparing speeds.
 | Interrupt a reply and change the request                       | Playback stops and the old answer never resumes.                               |
 | Start a long task, keep talking, then hang up                  | The result appears once in text.                                               |
 | Reconnect while a request waits                                | The action runs once and the new session never plays stale speech.             |
+| Ask in text for a detail missing from the closing report       | Read the speaker and words by thread ID without waking the voice model.        |
+| Ask by date after the report leaves context                    | Find a call across midnight. Later pages omit forgotten text.                  |
+| Ask whether you heard an interrupted reply                     | Distinguish the recorded words from what played, including unknown progress.   |
 
 Measure at the device. Report connection time, time from the end of speech to the first useful
 words, time to the requested result, longest silent gap and time to stop playback on interruption.
