@@ -23,8 +23,6 @@ export interface SessionTurn {
   readonly definitions: SessionDefinitions;
   readonly context: TurnContext;
 
-  // the task's proposals and actions as the stores hold them, for a session that was rebuilt or a
-  // rerun of an interrupted step, or null
   readonly taskState: string | null;
 
   // the task's own brief, or null for a task with none

@@ -1136,7 +1136,7 @@ test('it voids the replies of a session the guest lost, and keeps the replies of
   ).toStrictEqual([[stale.sequence, 'turn_dropped']]);
 });
 
-test('it carries the proposals and action outcomes of the task in the first turn of a session it rebuilt', async () => {
+test('it shows the interrupted step on a rebuild and omits it on the next ordinary rebuild', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
@@ -1178,6 +1178,7 @@ test('it carries the proposals and action outcomes of the task in the first turn
   ctx.clock.advance(60_001);
 
   await ctx.runNextStep(runner);
+  await ctx.sendMessage(runner, 'What is the next stop?');
 
   const stateLines = ctx.sandboxes.turns.map((turn) =>
     (turn.input.at(0)?.text ?? '')
@@ -1196,7 +1197,15 @@ test('it carries the proposals and action outcomes of the task in the first turn
     ),
   ];
 
-  expect(stateLines).toStrictEqual([[], expectedState, expectedState]);
+  expect(stateLines).toStrictEqual([[], expectedState, expectedState, [], []]);
+
+  const rebuilt = ctx.sandboxes.turns
+    .at(-1)
+    ?.input.map((message) => message.text)
+    .join('\n');
+
+  expect(rebuilt).toInclude('Start: a rebuild');
+  expect(rebuilt).not.toInclude('type="task-state"');
 });
 
 test('it carries the proposals and action outcomes of the interrupted step in the resumed turn of its rerun', async () => {

@@ -16,10 +16,16 @@ async function setupTest() {
   const actions = await startTestActions();
   const step = await createTestStep(actions.context);
 
-  return { ...actions, step, taskID: step.lease.workID, seed: buildActionSeeder(actions) };
+  const query = {
+    taskID: step.lease.workID,
+    stepKey: step.stepKey,
+    startSequence: step.startSequence,
+  };
+
+  return { ...actions, step, query, seed: buildActionSeeder(actions) };
 }
 
-test('#readTaskState reads the pending and approved proposals and each action of a task', async () => {
+test('it reads the pending and approved proposals and each action of a step', async () => {
   const ctx = await setupTest();
 
   await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
@@ -32,7 +38,7 @@ test('#readTaskState reads the pending and approved proposals and each action of
   await ctx.seed.doneAction({ step: ctx.step, tool: 'test.done' });
   await ctx.seed.unknownAction({ step: ctx.step, tool: 'test.unknown' });
 
-  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+  const state = await readTaskState(ctx.context, ctx.query);
 
   expect([
     state.proposals.map((proposal) => [proposal.shortID, proposal.state]),
@@ -51,7 +57,7 @@ test('#readTaskState reads the pending and approved proposals and each action of
   ]);
 });
 
-test('#readTaskState reads a proposal that the owner declined', async () => {
+test('it reads a proposal that the owner declined', async () => {
   const ctx = await setupTest();
 
   await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
@@ -60,14 +66,14 @@ test('#readTaskState reads a proposal that the owner declined', async () => {
 
   await seedDeclinedProposal(ctx.context, asked.shortID);
 
-  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+  const state = await readTaskState(ctx.context, ctx.query);
 
   expect(state.proposals.map((proposal) => [proposal.shortID, proposal.state])).toStrictEqual([
     [asked.shortID, 'declined'],
   ]);
 });
 
-test('#readTaskState keeps every proposal and action of a task with dozens of them', async () => {
+test('it keeps every proposal and action of a step with dozens of them', async () => {
   const ctx = await setupTest();
 
   await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
@@ -80,7 +86,7 @@ test('#readTaskState keeps every proposal and action of a task with dozens of th
     await ctx.seed.doneAction({ step: ctx.step, tool: 'test.done' });
   }
 
-  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+  const state = await readTaskState(ctx.context, ctx.query);
 
   expect([
     state.proposals.map((proposal) => proposal.shortID),
@@ -89,19 +95,19 @@ test('#readTaskState keeps every proposal and action of a task with dozens of th
   ]).toStrictEqual([[asked.shortID], 1, 27]);
 });
 
-test('#readTaskState reads an action with an automatic retry after an ambiguous attempt as unknown', async () => {
+test('it reads an action with an automatic retry after an ambiguous attempt as unknown', async () => {
   const ctx = await setupTest();
 
   await ctx.seed.ambiguousRetryAction({ step: ctx.step, tool: 'test.retry' });
 
-  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+  const state = await readTaskState(ctx.context, ctx.query);
 
   expect(state.actions).toStrictEqual([
     { id: expect.any(String), tool: 'test.retry', status: 'unknown' },
   ]);
 });
 
-test('#readTaskState reads only the actions of the step and the proposals after its start', async () => {
+test('it reads only the actions of the step and the proposals after its start', async () => {
   const ctx = await setupTest();
 
   await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
@@ -109,13 +115,13 @@ test('#readTaskState reads only the actions of the step and the proposals after 
   const asked = await seedAskedAction(ctx.context, buildMockPurchaseCall(ctx.step, 7_000_000));
 
   const state = await readTaskState(ctx.context, {
-    taskID: ctx.taskID,
-    scope: { kind: 'step', stepKey: 'another-step', startSequence: ctx.step.startSequence },
+    ...ctx.query,
+    stepKey: 'another-step',
   });
 
   const later = await readTaskState(ctx.context, {
-    taskID: ctx.taskID,
-    scope: { kind: 'step', stepKey: ctx.step.stepKey, startSequence: Number.MAX_SAFE_INTEGER },
+    ...ctx.query,
+    startSequence: Number.MAX_SAFE_INTEGER,
   });
 
   expect([
@@ -125,13 +131,13 @@ test('#readTaskState reads only the actions of the step and the proposals after 
   ]).toStrictEqual([[asked.shortID], [], []]);
 });
 
-test('#readTaskState names an action by a short ID, never by its UUID', async () => {
+test('it names an action by a short ID, never by its UUID', async () => {
   const ctx = await setupTest();
   const queued = await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
 
   invariant('actionID' in queued);
 
-  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+  const state = await readTaskState(ctx.context, ctx.query);
 
   expect(state.actions).toStrictEqual([
     { id: expect.stringMatching(/^[a-z0-9]{10}$/u), tool: 'test.buy', status: 'pending' },

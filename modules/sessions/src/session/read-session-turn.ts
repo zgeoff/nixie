@@ -65,7 +65,6 @@ export async function readSessionTurn(
     taskID: step.input.taskID,
     stepKey: step.input.stepKey,
     ownerName: step.run.memorySettings.ownerName,
-    start,
   });
 
   return {

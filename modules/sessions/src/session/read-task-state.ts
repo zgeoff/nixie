@@ -3,31 +3,22 @@ import { readTaskProposals } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { TaskState } from './render-task-state';
 
-type TaskStateScope =
-  | { readonly kind: 'task' }
-  | { readonly kind: 'step'; readonly stepKey: string; readonly startSequence: number };
-
 export interface TaskStateQuery {
   readonly taskID: string;
-  readonly scope: TaskStateScope;
+  readonly stepKey: string;
+  readonly startSequence: number;
 }
 
 export async function readTaskState(
   context: Pick<TasksContext, 'log'>,
   query: TaskStateQuery,
 ): Promise<TaskState> {
-  const taskID = query.taskID;
-  const scope = query.scope;
-
   const [proposals, actions] = await Promise.all([
     readTaskProposals(context.log.writer.db, {
-      taskID,
-      ...(scope.kind === 'step' ? { afterSequence: scope.startSequence } : {}),
+      taskID: query.taskID,
+      afterSequence: query.startSequence,
     }),
-    readTaskActionStates(context, {
-      taskID,
-      ...(scope.kind === 'step' ? { stepKey: scope.stepKey } : {}),
-    }),
+    readTaskActionStates(context, { taskID: query.taskID, stepKey: query.stepKey }),
   ]);
 
   return { proposals, actions };
