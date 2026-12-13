@@ -80,8 +80,8 @@ sandbox. A page gets its retained message and the last replies to its declared f
 waits for images, frames and fonts and fits the text before the sandbox takes the picture.
 
 A preview needs the connected device's dimensions and pixel ratio. It can differ from the live
-screen when fonts differ or when a page has changed since the last retained update. A successful
-preview does not confirm that the device displayed the content.
+screen when fonts differ or when a page has changed since the last retained update. You can’t tell
+from a successful preview whether the device displayed the content.
 
 ## Conversation and activity
 
