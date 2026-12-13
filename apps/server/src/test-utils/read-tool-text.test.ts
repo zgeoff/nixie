@@ -166,10 +166,15 @@ test.each(['image.read', 'image.draw', 'image.import', 'computer.browser_screens
     expect(tool?.description).not.toMatch(
       /isShown|roomLeft|session has room|new session with room/iu,
     );
-
-    if (name === 'image.draw') {
-      expect(tool?.description).toInclude('Only you see the preview, if it fits.');
-      expect(tool?.description).toInclude('file.send');
-    }
   },
 );
+
+test('it distinguishes the private drawing preview from sending a picture in the chat', async () => {
+  const ctx = await setupTest();
+
+  const tool = ctx.tools.find((candidate) => candidate.name === 'image.draw');
+
+  expect(tool?.description).toInclude('Only you see the preview, if it fits.');
+  expect(tool?.description).toInclude('to show a picture in the chat, use file.send.');
+  expect(tool?.description).toInclude('sees a picture in the chat only when you send it.');
+});
