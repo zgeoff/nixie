@@ -153,7 +153,12 @@ function UnsupportedRegion(props: Pick<RegionBodyProps, 'shown' | 'onFail'>): Re
   const onFail = props.onFail;
 
   useEffect(() => {
-    if (shown && shown.trim().length > 0 && shown.length <= 100 && feed.markUnsupported(shown)) {
+    if (
+      typeof shown === 'string' &&
+      shown.trim().length > 0 &&
+      shown.length <= 100 &&
+      feed.markUnsupported(shown)
+    ) {
       onFail('This screen can’t display this content. Refresh the screen.');
     }
   }, [feed, shown, onFail]);
