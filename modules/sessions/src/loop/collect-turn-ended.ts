@@ -1,6 +1,7 @@
 import type { LogRecord } from '@heynixie/log/records';
 import type { ModelPrices, modelTurnEndedCodec } from '@heynixie/models';
 import {
+  messageFieldsSchema,
   modelInputAddedCodec,
   modelMessageCodec,
   modelRequestStartedCodec,
@@ -46,8 +47,12 @@ export function collectTurnEnded(
   const reported = messages.findLast((message) => message.usage !== undefined)?.usage;
   const contextSize = reported === undefined ? null : toContextTokens(reported);
 
+  const emptyClockFrom =
+    end.outcome === 'finished' && end.isSilent ? findEmptyClock(records, compactions) : null;
+
   return {
     ...end,
+    ...(emptyClockFrom === null ? {} : { emptyClockFrom }),
     stopReason: answered?.stop ?? null,
     turns,
     ...collectTurnSpend(records, facts.prices),
@@ -56,6 +61,42 @@ export function collectTurnEnded(
     sessionImageBytes: 0,
     sessionImageCount: 0,
   };
+}
+
+function findEmptyClock(
+  records: readonly LogRecord[],
+  compactions: ReadonlySet<number>,
+): number | null {
+  const inputs = records.filter((record) => record.kind === modelInputAddedCodec.kind);
+  const clock = inputs.at(-2);
+  const result = inputs.at(-1);
+
+  if (
+    clock === undefined ||
+    result === undefined ||
+    !inputs.slice(0, -1).every((input) => modelInputAddedCodec.decode(input.payload).isClock) ||
+    !modelInputAddedCodec.decode(result.payload).endsTurn
+  ) {
+    return null;
+  }
+
+  const answers = records.filter(
+    (record) =>
+      record.kind === modelMessageCodec.kind &&
+      !compactions.has(modelMessageCodec.decode(record.payload).request),
+  );
+
+  const [answer] = answers;
+
+  if (answers.length !== 1 || answer?.erasable.status !== 'readable') {
+    return null;
+  }
+
+  const message = messageFieldsSchema.parse(answer.erasable.fields).message;
+  const calls = message.content.filter((block) => block.type === 'call');
+  const hasReply = message.content.some((block) => block.type === 'text' && block.text !== '');
+
+  return calls.length === 1 && !hasReply ? clock.sequence : null;
 }
 
 type TurnMarks = Pick<

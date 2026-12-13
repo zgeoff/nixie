@@ -2,6 +2,7 @@ import { renderCompactionInstruction } from '@heynixie/compaction';
 import {
   buildModelRecord,
   modelCompactionFailedCodec,
+  modelInputAddedCodec,
   removeTranscriptKeys,
   serializeInput,
 } from '@heynixie/models';
@@ -14,6 +15,7 @@ import { buildLoopStepError } from './build-loop-step-error';
 import type { MessageAnswer } from './build-message-record';
 import { buildTranscriptInput } from './build-transcript-input';
 import type { OpeningDefinitions } from './build-transcript-opened';
+import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
 import { pickSummaryText } from './pick-summary-text';
 import { runModelRequest } from './run-model-request';
@@ -46,7 +48,20 @@ export type CompactionEnd =
 // the records before it go. A request that fails, or whose answer is no summary, writes
 // model.compaction_failed, unless it overflowed or an interrupt stopped it.
 export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promise<CompactionEnd> {
-  const transcript = buildTranscriptInput(loop).input;
+  const turn = collectTurnRecords(loop.records);
+
+  const last = turn.findLast(
+    (record) => record.kind === 'model.input_added' || record.kind === 'model.message',
+  );
+
+  const transcript =
+    last?.kind === 'model.input_added' && modelInputAddedCodec.decode(last.payload).isClock
+      ? buildTranscriptInput({
+          ...loop,
+          records: loop.records.filter((record) => record.sequence !== last.sequence),
+        }).input
+      : buildTranscriptInput(loop).input;
+
   const run = loop.step.run;
 
   const now = new Date(run.context.clock.now());

@@ -22,6 +22,7 @@ test('it starts the loop guest in the sandbox, with the limits of the config, wh
 
   expect(settings).toStrictEqual({
     startGuest: startLoopGuest,
+    conversationClockEnabled: false,
     unansweredLimit: ctx.config.models.limits.unansweredRequests,
     expireAfterMs: 86_400_000,
   });

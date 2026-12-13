@@ -67,6 +67,39 @@ function setupTest() {
   };
 }
 
+test('it reads the conversation clock interval in milliseconds', () => {
+  const ctx = setupTest();
+
+  const result = deploymentConfigSchema.safeParse({
+    ...ctx.buildGatewayConfig(),
+    conversation: { wake_after: '15m' },
+  });
+
+  expect(result.data?.conversation).toStrictEqual({ wake_after: 900_000 });
+});
+
+test('it leaves the conversation clock off without an interval', () => {
+  const ctx = setupTest();
+
+  const result = deploymentConfigSchema.safeParse({
+    ...ctx.buildGatewayConfig(),
+    conversation: {},
+  });
+
+  expect(result.data?.conversation).toStrictEqual({});
+});
+
+test.each(['0s', 'soon', 15])('it rejects the conversation clock interval %p', (interval) => {
+  const ctx = setupTest();
+
+  const result = deploymentConfigSchema.safeParse({
+    ...ctx.buildGatewayConfig(),
+    conversation: { wake_after: interval },
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['conversation', 'wake_after'] });
+});
+
 test('it rejects a ChatGPT plan profile without a spendStop section and names the profile', () => {
   const ctx = setupTest();
   const result = deploymentConfigSchema.safeParse(ctx.buildPricedConfig({}));

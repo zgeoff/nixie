@@ -14,6 +14,7 @@ export type TasksRecordKind =
   | 'task.closed'
   | 'task.mark_set'
   | 'task.definition_set'
+  | 'conversation.clock'
   | 'trigger.fired'
   | 'trigger.skipped'
   | 'trigger.task_input'

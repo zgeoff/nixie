@@ -19,6 +19,7 @@ export const tasksRecordTopics = {
   'task.closed': ['tasks'],
   'task.mark_set': ['tasks'],
   'task.definition_set': ['tasks', 'definitions'],
+  'conversation.clock': ['tasks'],
   'trigger.fired': ['tasks', 'triggers', 'definitions'],
   'trigger.skipped': ['tasks', 'triggers', 'definitions'],
   'trigger.task_input': ['tasks'],

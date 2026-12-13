@@ -211,6 +211,15 @@ async function readKeptInbox(conversation: ConversationRun, input: StepInput) {
 
   const answered = await readAnsweredSequences(conversation.context, input.taskID);
 
+  if (conversation.loop?.conversationClockEnabled !== true) {
+    const disabled = input.inbox.filter((record) => record.kind === 'conversation.clock');
+
+    return pickAnsweredInbox(
+      input.inbox,
+      new Set([...answered, ...disabled.map((record) => record.sequence)]),
+    );
+  }
+
   return pickAnsweredInbox(input.inbox, answered);
 }
 

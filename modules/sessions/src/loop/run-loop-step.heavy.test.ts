@@ -29,6 +29,7 @@ import type { StartLoopGuest } from './types';
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
 interface RunnerOverrides {
+  readonly conversationClockEnabled?: boolean;
   readonly sandboxes?: SandboxAdapter;
 
   // the guest start the runner uses, around the scripted guest's
@@ -77,6 +78,7 @@ async function setupTest() {
   });
 
   const noteReads = { count: 0 };
+  const queries: string[] = [];
 
   // a tool server that serves none of its tools until a test exposes them
   const server = buildServerToolSource(['boxxy.item_get', 'boxxy.item_list']);
@@ -133,6 +135,7 @@ async function setupTest() {
     ...host,
     clock,
     noteReads,
+    queries,
     server,
     startRunner: async (replies: readonly ScriptedReply[], overrides: RunnerOverrides = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
@@ -173,7 +176,11 @@ async function setupTest() {
           readPinnedCore: () => Promise.resolve([]),
           readPinnedCoreUse: () => Promise.resolve({ items: 0, tokens: 0, budget: 2000 }),
           readIndex: () => Promise.resolve({ text: '', items: 0, tokens: 0, budget: 0 }),
-          readTurnMemory: () => Promise.resolve({ kind: 'none' }),
+          readTurnMemory: (query) => {
+            queries.push(query.text);
+
+            return Promise.resolve({ kind: 'none' });
+          },
           readShortIDs: () => Promise.resolve(new Map()),
         }),
         compaction: { summaryTokens: 2000 },
@@ -188,6 +195,7 @@ async function setupTest() {
         log: () => {},
         clearFetchPauses: () => {},
         loop: {
+          conversationClockEnabled: overrides.conversationClockEnabled ?? true,
           startGuest: overrides.startGuest?.(scripted) ?? scripted.startGuest,
           unansweredLimit: 3,
           expireAfterMs: 365 * 86_400_000,
@@ -196,6 +204,15 @@ async function setupTest() {
 
       return { scripted, runner };
     },
+    writeClock: () =>
+      writeInboxRecords(host.context, [
+        {
+          kind: 'conversation.clock',
+          definitions: { snapshotHash: 'sha256:test' },
+          thread: 'conversation',
+          payload: { zone: 'Asia/Tokyo' },
+        },
+      ]),
     writeMessage: (text: string) =>
       writeInboxRecords(host.context, [
         {
@@ -222,6 +239,233 @@ async function setupTest() {
     },
   };
 }
+
+test('it acknowledges a queued clock without sending a request after the clock is disabled', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeClock();
+
+  const started = await ctx.startRunner([], { conversationClockEnabled: false });
+
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds(['model.request_started', 'task.step_committed']);
+
+  expect(records.map((record) => record.kind)).toStrictEqual(['task.step_committed']);
+});
+
+test('it accounts for successive silent clock turns and replays neither of them', async () => {
+  const ctx = await setupTest();
+
+  const silent = buildMockLoopCallAnswer([{ name: 'mcp__nixie__turn_end_silently', input: {} }]);
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('The shed is open.') },
+      { kind: 'answer', answer: silent },
+      { kind: 'answer', answer: silent },
+      { kind: 'answer', answer: buildMockLoopAnswer('It is still open.') },
+    ],
+    { toolNames: ['turn.end_silently'] },
+  );
+
+  await ctx.writeMessage('Is the shed open?');
+  await ctx.runNextStep(started.runner);
+  await ctx.writeClock();
+  await ctx.runNextStep(started.runner);
+
+  ctx.clock.advance(60_000);
+
+  await ctx.writeClock();
+  await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('And now?');
+  await ctx.runNextStep(started.runner);
+
+  const [, first, second, next] = started.scripted.sent.flatMap((frame) =>
+    frame.type === 'request' ? [frame.input.messages] : [],
+  );
+
+  const ends = await ctx.readKinds(['model.turn_ended']);
+
+  expect({
+    first: first?.at(-1),
+    second: second?.at(-1),
+    replay: next?.slice(0, -1),
+    repeated: second?.slice(0, -1),
+    turns: ends.map((record) => [record.payload['isSilent'], record.payload['outputTokens']]),
+    queries: ctx.queries,
+  }).toStrictEqual({
+    first: { role: 'user', content: [{ type: 'text', text: "It's 09:16." }] },
+    second: { role: 'user', content: [{ type: 'text', text: "It's 09:17." }] },
+    replay: first?.slice(0, -1),
+    repeated: first?.slice(0, -1),
+    turns: [
+      [undefined, 20],
+      [true, 20],
+      [true, 20],
+      [undefined, 20],
+    ],
+    queries: ['Is the shed open?', 'Is the shed open?', 'And now?'],
+  });
+});
+
+test('it replays a tool result when a clock turn does work before ending silently', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([{ name: 'notes_read', input: { query: 'bed 3' } }]),
+      },
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([{ name: 'turn.end_silently', input: {} }]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Kale.') },
+    ],
+    { toolNames: ['turn.end_silently'] },
+  );
+
+  await ctx.writeClock();
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('What grows there?');
+  await ctx.runNextStep(started.runner);
+
+  const last = started.scripted.sent.at(-1);
+
+  invariant(last?.type === 'request');
+
+  expect(JSON.stringify(last.input.messages)).toContain('Bed 3 holds kale.');
+});
+
+test('it refuses silence when a message joins the clock before the turn starts', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([{ name: 'turn.end_silently', input: {} }]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('The fence is painted.') },
+    ],
+    { toolNames: ['turn.end_silently'] },
+  );
+
+  await ctx.writeClock();
+  await ctx.writeMessage('Is the fence painted?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const replies = await ctx.readKinds(['model.reply']);
+
+  expect({ queries: ctx.queries, replies: replies.map((record) => record.erasable) }).toMatchObject(
+    {
+      queries: ['Is the fence painted?', 'Is the fence painted?'],
+      replies: [{ fields: { text: 'The fence is painted.' } }],
+    },
+  );
+});
+
+test.each([false, true])(
+  'it keeps the summary and omits a silent clock after compaction with overflow (%p)',
+  async (overflows) => {
+    const ctx = await setupTest();
+
+    const full = buildMockLoopAnswer('The fig tree is dormant.');
+
+    const started = await ctx.startRunner(
+      [
+        {
+          kind: 'answer',
+          answer: {
+            ...full,
+            usage: { ...full.usage, uncachedInputTokens: overflows ? 300 : 170_000 },
+          },
+        },
+        ...(overflows
+          ? [
+              {
+                kind: 'answer',
+                answer: {
+                  type: 'failed',
+                  error: 'overflow',
+                  detail: 'The input passed the window.',
+                },
+              } as const,
+            ]
+          : []),
+        { kind: 'answer', answer: buildMockLoopAnswer('Check the fig tree again in spring.') },
+        {
+          kind: 'answer',
+          answer: buildMockLoopCallAnswer([{ name: 'turn.end_silently', input: {} }]),
+        },
+        { kind: 'answer', answer: buildMockLoopAnswer('In spring.') },
+      ],
+      { toolNames: ['turn.end_silently'] },
+    );
+
+    await ctx.writeMessage('How is the fig tree?');
+    await ctx.runNextStep(started.runner);
+    await ctx.writeClock();
+    await ctx.runNextStep(started.runner);
+    await ctx.writeMessage('When should I check it?');
+    await ctx.runNextStep(started.runner);
+
+    const last = started.scripted.sent.at(-1);
+
+    invariant(last?.type === 'request');
+
+    const messages = JSON.stringify(last.input.messages);
+
+    expect({
+      hasSummary: messages.includes('Check the fig tree again in spring.'),
+      summarizedClock: JSON.stringify(started.scripted.sent.at(-3)).includes("It's 09:16."),
+      hasClock: messages.includes("It's 09:16."),
+    }).toStrictEqual({ hasSummary: true, summarizedClock: false, hasClock: false });
+  },
+);
+
+test('it answers a message that arrives while the clock request is in flight', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        when: 'on_release',
+        answer: buildMockLoopCallAnswer([{ name: 'turn.end_silently', input: {} }]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('The gate is locked.') },
+    ],
+    { toolNames: ['turn.end_silently'] },
+  );
+
+  await ctx.writeClock();
+
+  const wake = ctx.runNextStep(started.runner);
+
+  await waitForCondition(() => started.scripted.sent.length > 0);
+
+  await ctx.writeMessage('Is the gate locked?');
+
+  started.scripted.releaseAnswer();
+
+  await wake;
+
+  await ctx.runNextStep(started.runner);
+
+  const replies = await ctx.readKinds(['model.reply']);
+
+  expect({ queries: ctx.queries, replies: replies.map((record) => record.erasable) }).toMatchObject(
+    {
+      queries: ['Is the gate locked?'],
+      replies: [{ fields: { text: 'The gate is locked.' } }],
+    },
+  );
+});
 
 test('it ends a timer wake silently after replying to a previous turn', async () => {
   const ctx = await setupTest();

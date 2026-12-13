@@ -18,6 +18,7 @@
     "@heynixie/db": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",
+    "@heynixie/models": "workspace:*",
     "@heynixie/tasks": "workspace:*",
     "kysely": "catalog:",
     "rrule-temporal": "catalog:",

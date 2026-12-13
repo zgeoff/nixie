@@ -1,11 +1,31 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { modelTranscriptOpenedCodec } from '@heynixie/models';
+import { modelTranscriptOpenedCodec, modelTurnEndedCodec } from '@heynixie/models';
 
-// the newest opening and every record after it, or none when the thread has no opening
+// A clock turn keeps its records for accounting and recovery. Only the transcript skips it.
 export function collectTranscript(records: readonly LogRecord[]): LogRecord[] {
   const opening = records.findLast((record) => record.kind === modelTranscriptOpenedCodec.kind);
 
-  return opening === undefined
-    ? []
-    : records.filter((record) => record.sequence >= opening.sequence);
+  if (opening === undefined) {
+    return [];
+  }
+
+  const transcript: LogRecord[] = [];
+
+  for (const record of records) {
+    if (record.sequence < opening.sequence) {
+      continue;
+    }
+
+    const from = record.kind === modelTurnEndedCodec.kind ? record.payload['emptyClockFrom'] : null;
+
+    if (typeof from === 'number') {
+      while ((transcript.at(-1)?.sequence ?? -1) >= from) {
+        transcript.pop();
+      }
+    } else {
+      transcript.push(record);
+    }
+  }
+
+  return transcript;
 }
