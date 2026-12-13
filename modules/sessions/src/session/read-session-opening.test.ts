@@ -876,7 +876,7 @@ test('it rebuilds a session from a thread that holds the tool calls of another r
   expect(opening.record.recentRecords).toBe(2);
 });
 
-test('it places the memory index right after the pinned memory and adds its 2 status lines', async () => {
+test('it records the index counts without showing them alongside the memory index', async () => {
   const ctx = await setupTest();
 
   const opening = await readSessionOpening(ctx.tasks.context, {
@@ -901,9 +901,8 @@ test('it places the memory index right after the pinned memory and adds its 2 st
     ),
   ).toStrictEqual(['status', 'pinned-memory', 'memory-index']);
 
-  expect(opening.blocks.at(0)).toInclude(
-    '- Memory index: 103 items\n- Memory index tokens: 2870 of 3000\n',
-  );
+  expect(opening.blocks.join('\n')).not.toInclude('Memory index');
+  expect(opening.blocks.at(2)).toInclude('Your memory index.');
 
   expect(opening.record.status).toStrictEqual({
     start: 'first',
@@ -936,7 +935,7 @@ test('it leaves out the memory index block and its status lines at a budget of 0
   expect(opening.record.status).toStrictEqual({ start: 'first' });
 });
 
-test('it keeps the 2 status lines but leaves out the block when no item is listed under a budget', async () => {
+test('it records zero counts without showing an empty index or its counts', async () => {
   const ctx = await setupTest();
 
   const opening = await readSessionOpening(ctx.tasks.context, {
@@ -952,14 +951,13 @@ test('it keeps the 2 status lines but leaves out the block when no item is liste
     pinnedMemory: null,
     index: { text: '', items: 0, tokens: 0, budget: 3000 },
     model: 'test-model-1',
-    status: [],
+    status: [buildStartStatus()],
   });
 
   expect(opening.blocks.join('\n')).not.toInclude('type="memory-index"');
-
-  expect(opening.blocks.at(0)).toInclude(
-    '- Memory index: 0 items\n- Memory index tokens: 0 of 3000',
-  );
+  expect(opening.blocks.at(0)).toInclude('type="status"');
+  expect(opening.blocks.join('\n')).not.toInclude('Memory index');
+  expect(opening.record.status).toStrictEqual({ start: 'first', index_items: 0, index_tokens: 0 });
 });
 
 test("it opens the rebuilt session of a fire-opened definition's task run with its run blocks, then its brief, before the summary and the recent turns", async () => {
