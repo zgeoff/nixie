@@ -48,6 +48,7 @@ export interface DeviceFetching {
 
 export interface DevicePreviewOptions {
   readonly draw: RenderSandbox['draw'];
+  readonly canSaveImages?: boolean;
 
   // the zone that a clock region shows its time in when the device sent none
   readonly timeZone: string;

@@ -29,6 +29,13 @@ test('it registers the device tools', async () => {
   const ctx = await setupTest();
 
   expect(ctx.isValid('device.layout', { device: 'dk4m7q2w9x', clear: true })).toBeTrue();
+  expect(ctx.isValid('device.read', { device: 'dk4m7q2w9x', region: 'pond' })).toBeTrue();
+
+  expect(
+    ctx.isValid('device.read', { device: 'dk4m7q2w9x', region: 'pond', shown: 'old' }),
+  ).toBeFalse();
+
+  expect(ctx.isValid('device.preview', { device: 'dk4m7q2w9x', save: true })).toBeTrue();
 });
 
 test('it lets a layout with an overlap and a bad name reach the tool, which refuses it', async () => {

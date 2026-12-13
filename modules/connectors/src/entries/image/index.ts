@@ -1,11 +1,14 @@
 export type { ImageToolOptions } from '../../image/types';
 export { buildImageTools } from '../../image/build-image-tools';
 export { collectImageProfiles } from '../../image/collect-image-profiles';
+export { buildStoredImage } from '../../image/build-stored-image';
+export { convertToPng } from '../../image/convert-to-png';
 export type { ImageProfile, ImagesConfig } from '../../image/images-config-schema';
 export { imagesConfigSchema } from '../../image/images-config-schema';
 export type { ImageSize } from '../../image/image-size';
 export { imageSizes } from '../../image/image-size';
 export { readImageEntry } from '../../image/read-image-entry';
+export { readErasingImageUUIDs } from '../../image/read-erasing-image-uuids';
 export type { GalleryImage } from '../../image/types';
 export { readGalleryImage } from '../../image/read-gallery-image';
 export { readGalleryImages } from '../../image/read-gallery-images';

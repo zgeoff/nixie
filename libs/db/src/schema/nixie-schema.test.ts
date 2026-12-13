@@ -100,8 +100,8 @@ test('it loads the released migrations from their files in released order, each 
   ).toStrictEqual(released.map(([fileName, name]) => [fileName, name, true]));
 });
 
-test('it holds the memory sources as the oldest reader', () => {
-  expect(nixieSchema.oldestReader).toStrictEqual(126);
+test('it requires a reader that forgets device copies with their sources', () => {
+  expect(nixieSchema.oldestReader).toStrictEqual(127);
 });
 
 test('it lists each numbered migration file of the folder', async () => {

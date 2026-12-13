@@ -169,6 +169,30 @@ test("it returns the device's size in pixels and the picture as the render drew 
   });
 });
 
+test('it keeps no picture for save when the render fails', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID, save: true });
+
+  expect(outcome).toMatchObject({ result: { picture: 'unavailable' }, images: [] });
+  expect(outcome).not.toHaveProperty('attachments');
+  expect(outcome).not.toHaveProperty('result.image');
+});
+
+test('it refuses to save when the images feature is off', async () => {
+  const ctx = await startTestDevices({
+    preview: {
+      canSaveImages: false,
+      timeZone: 'UTC',
+      draw: () => Promise.reject(new Error('unexpected render')),
+    },
+  });
+
+  const device = await ctx.seed.screenOnDevice();
+  const outcome = await ctx.call('device.preview', { device: device.deviceID, save: true });
+
+  expect(outcome).toMatchObject({ status: 'ok', refusalCode: 'IMAGES_OFF' });
+});
+
 test('it draws the regions that hold content into the page it sends', async () => {
   const ctx = await setupTest();
 

@@ -56,7 +56,7 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
       },
     },
     execution: 'direct',
-    run: async (call) => {
+    run: async (call, context) => {
       const input = call.input;
       const args = input;
 
@@ -89,6 +89,7 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
         shown: region.shown.shownID,
         data: z.json().parse(args.data),
         retain,
+        ...(retain ? { callSequence: context.callSequence } : {}),
       };
 
       if (retain) {
