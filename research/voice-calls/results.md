@@ -41,14 +41,25 @@ detector controls playback only. During a call the browser forwards every proces
 with the same 60 ms delay unless the caller mutes.
 
 When the level rises and varies, the browser lowers the reply to 38% amplitude over 80 ms. Sustained
-speech fades to a pause. If the provider never confirms speech, the browser resumes the queued
-reply. A short acknowledgement can still interrupt if the provider detects it as speech.
+speech fades to a pause. The browser can resume after a brief dip. When it signals an interruption,
+the relay stops the old reply and submits the buffered speech after the caller falls quiet.
 
 We mixed a quiet recording with synthetic fan noise. At half volume, the earlier microphone gate
 discarded 25 of 87 frames containing speech. At quarter volume, it discarded 76. With the gate
 removed, the browser forwarded all 87 at both levels. In a live call, the provider detected no
 speech during eight seconds of fan noise alone. In separate calls it answered a quiet question, used
 the calendar tool over fan noise and detected a spoken interruption.
+
+## Short phrases
+
+We played five synthetic clips at the start of separate calls. Grok detected all five. During a
+story it detected only two of the same five clips with automatic turn detection. The browser could
+pause the story and resume it without a new user turn.
+
+We switched to manual turn detection when Grok began sending audio. We waited for the provider to
+commit the interruption before asking for one response. All five clips prompted a new response. We
+also tested two quieter interruptions, a request over fan noise and a follow-up after playback.
+These were individual trials. A new response can continue the story if the caller simply agrees.
 
 ## Untested
 

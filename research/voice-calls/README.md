@@ -15,6 +15,8 @@ provider to detect speech?
 - In the first trial the browser paused in 43 to 48 ms. The provider took 907 to 933 ms.
 - Steady noise could interrupt the first trial. The browser now measures the room during connection,
   lowers playback when it detects changing speech levels and pauses for sustained speech.
+- During playback, the browser signals when speech overlaps a reply and when the caller falls quiet.
+  The relay submits the interruption once. Between replies Grok detects turns automatically.
 
 Test that rule on a phone before replacing the call runner.
 
@@ -27,7 +29,7 @@ details. The trial never connects to a nixie deployment.
 
 ```sh
 cd research/voice-calls
-bun test ./tools.test.ts ./interrupt.test.js ./audio.test.js
+bun test ./tools.test.ts ./interrupt.test.js ./audio.test.js ./turns.test.ts
 bun run typecheck
 op read 'op://<vault>/<item>/<field>' | bun server.ts
 ```

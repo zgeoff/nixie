@@ -55,6 +55,10 @@ const server = Bun.serve<{ call: Call | null }>({
       ws.data.call = openGrok(key, ws);
     },
     message(ws, data) {
+      if (data === 'overlap' || data === 'quiet' || data === 'drained') {
+        ws.data.call?.signal(data);
+        return;
+      }
       if (typeof data === 'string' || data.length !== 960) {
         ws.close();
         return;

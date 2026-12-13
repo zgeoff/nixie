@@ -19,18 +19,26 @@ export class CallAudio extends AudioWorkletProcessor {
     this.drop = false;
     this.replacement = null;
     this.tail = 0;
+    this.finished = false;
+    this.interrupting = false;
+    this.silence = 0;
+    this.overlap = 0;
     this.last = 0;
     this.port.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) {
+        this.finished = false;
         if (this.replacement) this.replacement.push(new Int16Array(data));
         else if (!this.drop) this.queue.push(new Int16Array(data));
       } else if (data === 'ready') {
         this.connected = true;
         this.index = 0;
       } else if (data === 'heard') {
+        this.finished = false;
         this.replacement = null;
         this.drop = true;
         this.fade(0);
+      } else if (data === 'finished') {
+        this.finished = true;
       } else if (data === 'response') {
         if (this.drop) {
           this.replacement ??= [];
@@ -77,12 +85,30 @@ export class CallAudio extends AudioWorkletProcessor {
       this.index = 0;
       return;
     }
-    // A brief gap between network packets is part of the same reply.
-    this.tail = this.queue.length ? 4 : Math.max(0, this.tail - 1);
-    const { gain } = this.detector.observe(
+    // Allow enough frames to recognize speech starting over the last packet.
+    this.tail = this.queue.length ? 10 : Math.max(0, this.tail - 1);
+    const { gain, detected } = this.detector.observe(
       this.muted ? null : level,
       this.tail > 0 && !this.drop,
     );
+    if (this.interrupting) {
+      this.silence = detected ? 0 : this.silence + 1;
+      if (this.silence >= 10) {
+        this.port.postMessage('quiet');
+        this.interrupting = false;
+        this.overlap = 0;
+      }
+    } else if (!this.drop) {
+      this.overlap = detected && gain < 1 && this.tail > 0 ? this.overlap + 1 : 0;
+      if (this.overlap === 4) {
+        this.interrupting = true;
+        this.silence = 0;
+        this.port.postMessage('overlap');
+      } else if (this.finished && !this.tail) {
+        this.finished = false;
+        this.port.postMessage('drained');
+      }
+    }
     if (!this.drop) {
       if (gain === 0 && this.target !== 0 && this.queue.length) this.port.postMessage('paused');
       this.fade(gain);

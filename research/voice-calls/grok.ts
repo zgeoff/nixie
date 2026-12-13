@@ -1,4 +1,5 @@
 import { createToolRunner, tools, type RequestItem } from './tools';
+import { createTurns, type PlaybackSignal } from './turns';
 
 const format = { type: 'audio/pcm', rate: 24000 };
 const session = {
@@ -16,6 +17,7 @@ const session = {
 };
 
 export interface Call {
+  signal(event: PlaybackSignal): void;
   send(samples: Uint8Array): void;
   close(): void;
 }
@@ -33,12 +35,14 @@ export function openGrok(
     rounds = 0;
   const pending: RequestItem[] = [];
   const seen = new Set<string>();
+  let settlement: ReturnType<typeof setTimeout> | undefined;
   const timer = setTimeout(() => close('Time limit reached'), 180000);
   const opening = setTimeout(() => close('Connection timed out'), 12000);
   function close(reason: string) {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
+    clearTimeout(settlement);
     clearTimeout(opening);
     socket.close();
     client.send(JSON.stringify({ type: 'end', reason }));
@@ -47,6 +51,8 @@ export function openGrok(
   function send(message: object) {
     socket.send(JSON.stringify(message));
   }
+  const heard = () => client.send('{"type":"heard"}');
+  const turns = createTurns(send, heard);
   socket.onopen = () => send({ type: 'session.update', session });
   socket.onclose = () => close('Speech service disconnected');
   socket.onerror = () => close('Speech service unavailable');
@@ -56,18 +62,22 @@ export function openGrok(
       const event = JSON.parse(String(data));
       switch (event.type) {
         case 'session.updated':
+          if (ready) break;
           clearTimeout(opening);
           ready = true;
           client.send('{"type":"ready"}');
           break;
         case 'input_audio_buffer.speech_started':
-          client.send('{"type":"heard"}');
+          if (turns.isAutomatic()) heard();
+          break;
+        case 'input_audio_buffer.committed':
+          if (turns.committed()) clearTimeout(settlement);
           break;
         case 'response.created':
-          client.send('{"type":"response"}');
+          if (turns.startReply()) client.send('{"type":"response"}');
           break;
         case 'response.output_audio.delta':
-          client.send(Buffer.from(event.delta, 'base64'));
+          if (turns.playAudio()) client.send(Buffer.from(event.delta, 'base64'));
           break;
         case 'response.function_call_arguments.done':
           if (
@@ -82,6 +92,12 @@ export function openGrok(
           pending.push({ id: event.call_id, name: event.name, arguments: event.arguments });
           break;
         case 'response.done': {
+          if (!turns.finishReply()) {
+            pending.length = 0;
+            rounds = 0;
+            break;
+          }
+          client.send('{"type":"finished"}');
           if (event.response?.status !== 'completed') {
             pending.length = 0;
             rounds = 0;
@@ -106,13 +122,17 @@ export function openGrok(
               item: { type: 'function_call_output', call_id: request.id, output: result.text },
             });
           }
-          send({ type: 'response.create' });
+          turns.requestFollowup();
           break;
         }
         case 'error':
           if (ready && event.error?.code === 'response_cancel_not_active') break;
           if (ready && socket.readyState === WebSocket.OPEN) {
+            // Only a commit acknowledgement or the settlement timeout can resolve the cut.
+            if (turns.isInterrupted()) break;
             pending.length = 0;
+            turns.finishReply();
+            client.send('{"type":"finished"}');
             client.send('{"type":"retry"}');
             break;
           }
@@ -123,6 +143,12 @@ export function openGrok(
     }
   };
   return {
+    signal(event) {
+      if (ready && !closed && socket.readyState === WebSocket.OPEN && turns.signal(event)) {
+        clearTimeout(settlement);
+        settlement = setTimeout(() => close('No confirmation · please reconnect'), 5000);
+      }
+    },
     send(samples) {
       if (ready && !closed && socket.readyState === WebSocket.OPEN)
         send({ type: 'input_audio_buffer.append', audio: Buffer.from(samples).toString('base64') });

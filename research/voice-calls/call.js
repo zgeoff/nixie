@@ -103,7 +103,8 @@ async function start() {
         ready = true;
         startAudio();
       }
-      if (event.type === 'heard' || event.type === 'response') node.port.postMessage(event.type);
+      if (event.type === 'heard' || event.type === 'response' || event.type === 'finished')
+        node.port.postMessage(event.type);
       if (event.type === 'tool') tool.textContent = labels[event.name] ?? 'Lookup';
       if (event.type === 'retry') tool.textContent = 'No answer · try asking again';
       if (event.type === 'heard' && tool.textContent === 'Paused for your voice')
@@ -112,6 +113,10 @@ async function start() {
     };
     node.port.onmessage = ({ data }) => {
       if (s !== current) return;
+      if (data === 'overlap' || data === 'quiet' || data === 'drained') {
+        if (ws.readyState === WebSocket.OPEN) ws.send(data);
+        return;
+      }
       if (data === 'calibrated') {
         calibrated = true;
         startAudio();
