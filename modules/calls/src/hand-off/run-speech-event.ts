@@ -1,7 +1,10 @@
-import { writeRecords } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
+import { startGoodbye } from '../hang-up/start-goodbye';
 import type { Call, CallsContext, SpeechEvent, SpeechOrigin } from '../types';
+import { endCall } from '../utils/end-call';
 import { startReconnectWait } from '../utils/start-reconnect-wait';
+import { writeCallCopies } from '../utils/write-call-copies';
 import { buildSpokeRecord } from './build-spoke-record';
 import { startHoldingLine } from './start-holding-line';
 import { writeHandOff } from './write-hand-off';
@@ -18,11 +21,52 @@ export function runSpeechEvent(
   origin: SpeechOrigin,
 ): Promise<void> {
   return match(event)
+    .with({ kind: 'started' }, () => {
+      context.runtime.goodbyes.get(call.callID)?.abort();
+      context.runtime.goodbyes.delete(call.callID);
+      context.runtime.hangUps.delete(call.callID);
+      context.runtime.rounds.delete(call.callID);
+
+      return Promise.resolve();
+    })
+    .with({ kind: 'played' }, { kind: 'silent' }, () => {
+      if (context.runtime.hangUps.has(call.callID)) {
+        startGoodbye(context, call.callID, 2000);
+      }
+
+      return Promise.resolve();
+    })
+    .with({ kind: 'requests' }, async (batch) => {
+      if (context.runtime.hangUps.has(call.callID)) {
+        return;
+      }
+
+      context.runtime.rounds.set(call.callID, {
+        sessionID: origin.sessionID,
+        responseID: batch.responseID,
+        requests: batch.requests,
+      });
+
+      await writeHandOff(context, call, {
+        handOffID: batch.responseID,
+        request: 'Run the requested voice tools.',
+      });
+    })
     .with({ kind: 'heard' }, (heard) => writeHeardLine(context, call, heard.text))
     .with({ kind: 'spoke' }, async (spoke) => {
-      await writeRecords(context.log, [
-        buildSpokeRecord(context, call, { text: spoke.text, heardChars: spoke.heardChars }),
-      ]);
+      await withWriteTransaction(context.log.writer, async (tx) => {
+        if (context.speech?.attach && origin.signal.aborted && context.sessions.has(call.callID)) {
+          return;
+        }
+
+        const [line] = await writeRecordsInTransaction(tx, context.log, [
+          buildSpokeRecord(context, call, spoke),
+        ]);
+
+        if (line && context.speech?.attach) {
+          await writeCallCopies(tx, context.log, { thread: call.taskID, result: line.sequence });
+        }
+      });
     })
     .with({ kind: 'hand_off' }, (handOff) => runHandOff(context, call, handOff, origin))
     .with({ kind: 'cut' }, (cut) => runCut(context, call, cut, origin))
@@ -32,13 +76,20 @@ export function runSpeechEvent(
 
       return Promise.resolve();
     })
-    .with({ kind: 'dropped' }, () => {
+    .with({ kind: 'dropped' }, async () => {
+      if (context.runtime.hangUps.has(call.callID)) {
+        await endCall(context, call.callID, 'nixie');
+
+        return;
+      }
+
+      context.runtime.rounds.delete(call.callID);
+      context.runtime.skillsSeen.delete(origin.sessionID);
+
       // the carrying device gets 30 s to send a new offer before the sweep ends the call
       context.sessions.delete(call.callID);
 
       startReconnectWait(context, call.callID, 'dropped');
-
-      return Promise.resolve();
     })
     .exhaustive();
 }

@@ -24,6 +24,7 @@ export type CallRefusal =
 export type CallEndedBy = 'you' | 'nixie' | 'budget' | 'missed' | 'declined' | 'dropped';
 
 export interface CallSnapshot {
+  readonly retrySpeech?: boolean;
   readonly phase: CallPhase;
   readonly callID: string | null;
 

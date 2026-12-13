@@ -2299,7 +2299,10 @@
       "properties": {
         "provider": {
           "type": "string",
-          "const": "gpt-live"
+          "enum": [
+            "gpt-live",
+            "grok-voice"
+          ]
         },
         "credential": {
           "type": "string",

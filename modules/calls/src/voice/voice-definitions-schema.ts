@@ -5,6 +5,8 @@ const defaultNeedsApprovalLine = "That needs your approval. I've put it on your 
 
 // A stored section may lack the approval line, so it takes the default one.
 export const voiceDefinitionsSchema = z.object({
+  provider: z.enum(['grok-voice', 'gpt-live']).exactOptional(),
+  model: z.string().min(1).exactOptional(),
   voice: z.string().min(1),
   holdAfterMs: z.int().positive(),
   pricePerMinuteMicros: z.int().positive().nullable(),

@@ -1,5 +1,5 @@
 import { createWatchTickets, defaultAPISettings } from '@heynixie/api';
-import { createCallsProcedures } from '@heynixie/calls';
+import { createCallsProcedures, redeemAudioTicket } from '@heynixie/calls';
 import { writeCodingChainSessions } from '@heynixie/coding';
 import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
@@ -227,6 +227,11 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         tools: parts.get('tools'),
         apiContext: {
           ...parts.get('context').apiContext,
+          redeemAudioTicket: (ticket, identityID) => {
+            const calls = parts.find('calls');
+
+            return calls === null ? null : redeemAudioTicket(calls.context, ticket, identityID);
+          },
           readFeatureProcedures: () => {
             const calls = parts.find('calls');
             const streams = parts.find('device_streams');

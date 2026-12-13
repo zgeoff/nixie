@@ -14,6 +14,8 @@ export async function closeSpeechSession(
   context: CallsContext,
   close: SpeechSessionClose,
 ): Promise<void> {
+  context.runtime.skillsSeen.delete(close.sessionID);
+
   const speech = context.speech;
 
   if (speech === null) {

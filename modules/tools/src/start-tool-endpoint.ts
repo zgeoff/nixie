@@ -14,6 +14,7 @@ import { toolSearchName } from './search/constants';
 import { pickUnloadedRefusal } from './search/pick-unloaded-refusal';
 import { readLiveTools } from './tool-list/read-live-tools';
 import { readStepToolDeclarations } from './tool-list/read-step-tool-declarations';
+import { readToolDeclarations } from './tool-list/read-tool-declarations';
 import { collectHeldToolNames } from './tool-name/collect-held-tool-names';
 import { findHeldToolName } from './tool-name/find-held-tool-name';
 import { toSDKToolName } from './tool-name/to-sdk-tool-name';
@@ -41,6 +42,11 @@ export async function startToolEndpoint(options: ToolEndpointOptions): Promise<T
     join(options.socketDir, buildSocketName(`${String(options.log.writer.epoch)}:${runID}`));
 
   return {
+    readDeclarations: async (tools) => {
+      await options.registry.prepareTaskRun(tools);
+
+      return readToolDeclarations({ tools }, callOptions);
+    },
     startRun: async (run) => {
       // a source lists its servers first, so the run reads the newest pins; it never rejects
       await options.registry.prepareTaskRun(run.tools);

@@ -40,3 +40,5 @@ export type {
   SessionIndex,
   TurnStop,
 } from '../../types';
+
+export { collectRecordSources } from '../../step/collect-record-sources';

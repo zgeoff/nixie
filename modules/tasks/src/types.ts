@@ -390,7 +390,10 @@ interface StepWait {
   readonly proposalID: string;
 }
 
-export type StepMessage = Omit<TaskMessageRequest, 'from'> & { readonly senderHop?: number };
+export type StepMessage = Omit<TaskMessageRequest, 'from'> & {
+  readonly senderHop?: number;
+  readonly writeBeside?: (tx: Transaction<unknown>, messageID: string) => Promise<void>;
+};
 
 // Runs in the transaction of each ending that a runner writes for a step, after its lease check.
 // When it gives true, the step ends as a held step does: no commit and no step error.

@@ -5,6 +5,7 @@ export const logIncludeNames = [
   'assistant',
   'tools',
   'tasks',
+  'calls',
 ] as const satisfies readonly LogInclude[];
 
 export const defaultLimit = 20;

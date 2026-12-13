@@ -7,7 +7,7 @@ export const defaultRingsPerHour = 3;
 // The voice section. A config without it turns calls off. The price per minute, the voice and the
 // fixed lines live in the `voice/` files of the definitions.
 export const voiceConfigSchema = z.strictObject({
-  provider: z.literal('gpt-live'),
+  provider: z.enum(['gpt-live', 'grok-voice']),
 
   // the secrets entry that holds the speech provider's key
   credential: deploymentReference,

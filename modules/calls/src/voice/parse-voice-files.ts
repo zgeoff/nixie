@@ -23,6 +23,8 @@ export interface ParsedVoiceFiles {
 const maxPricePerMinute = 1000;
 
 const voiceFileSchema = z.strictObject({
+  provider: z.enum(['grok-voice', 'gpt-live']).exactOptional(),
+  model: z.string().min(1).exactOptional(),
   voice: z.string().min(1).optional(),
   hold_after_ms: z.int().positive().optional(),
 
@@ -73,10 +75,13 @@ export function parseVoiceFiles(texts: ReadonlyMap<string, string>): ParsedVoice
 
   return {
     voice: {
+      ...(voiceData?.provider ? { provider: voiceData.provider } : {}),
+      ...(voiceData?.model ? { model: voiceData.model } : {}),
       voice: voiceData?.voice ?? defaults.voice,
       holdAfterMs: voiceData?.hold_after_ms ?? defaults.holdAfterMs,
       pricePerMinuteMicros:
-        voiceData?.price_per_minute === undefined
+        voiceData?.price_per_minute === undefined ||
+        (voiceData.provider === 'grok-voice' && (!voiceData.voice || !voiceData.model))
           ? defaults.pricePerMinuteMicros
           : Math.max(1, Math.round(voiceData.price_per_minute * 1_000_000)),
       lines: {

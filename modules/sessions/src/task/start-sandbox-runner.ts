@@ -244,7 +244,11 @@ function resolveTaskImp(runner: TaskRunner, taskID: string): TaskImpActor {
 
 // The sweep makes an imp only to remove its sandboxes, so the imp reads its task's run when a step
 // needs it. Each call reads it again, so a read that failed never sticks to the imp.
-function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
+function buildTaskImpParts(
+  runner: TaskRunner,
+  taskID: string,
+  voiceTools?: readonly string[],
+): TaskImpParts {
   const options = runner.options;
 
   return {
@@ -256,7 +260,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
       return options.tools.startRun({
         runID: taskID,
         thread: taskID,
-        tools: collectEndpointTools(run),
+        tools: voiceTools ?? collectEndpointTools(run),
         model: run.model,
         skills: run.skills,
         ...run.pinned,
@@ -545,22 +549,22 @@ async function renewStaleImp(
 }
 
 function runCallTask(runner: TaskRunner, input: StepInput): Promise<StepResult> {
-  return resolveTaskGuard(runner, input.taskID).withTurn(
-    (invalidated) => runCallStep(runner, input, () => runGuardedStep(runner, input, invalidated)),
-    { stepKey: input.stepKey, generation: input.lease.generation },
-  );
-}
-
-function runCallStep(
-  runner: TaskRunner,
-  input: StepInput,
-  runTurn: () => Promise<StepResult>,
-): Promise<StepResult> {
   const calls = runner.options.calls;
 
   invariant(calls !== undefined, `the task ${input.taskID} is a call's, and calls are off`);
 
-  return calls.runStep({ context: runner.options.context, input, runTurn });
+  return resolveTaskGuard(runner, input.taskID).withTurn(
+    (invalidated) =>
+      calls.runStep({
+        context: runner.options.context,
+        input,
+        invalidated,
+        runTurn: () => runGuardedStep(runner, input, invalidated),
+        ...(runner.options.inStepActions ? { actions: runner.options.inStepActions } : {}),
+        startTools: (names) => buildTaskImpParts(runner, input.taskID, names).startEndpoint(),
+      }),
+    { stepKey: input.stepKey, generation: input.lease.generation },
+  );
 }
 
 async function runTaskSessionCleanup(
@@ -568,6 +572,8 @@ async function runTaskSessionCleanup(
   cause: SessionCleanupCause,
 ): Promise<void> {
   try {
+    await runner.options.calls?.clearSpeech?.();
+
     await removeForgottenThreadSummaries(runner.options.context, cause);
 
     const cleaned = await readCleanedTaskIDs(runner.options.context, cause);

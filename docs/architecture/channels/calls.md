@@ -1,10 +1,9 @@
 # Calls
 
-The user can start a call from the browser, and the assistant can ring the user's devices. The
-speech layer handles audio and small talk and passes requests to the assistant in a task with its
-own thread. The assistant can use conversation context under its tool policy, and the speech layer
-can speak the answer after the turn ends. The carrying device can reconnect if the call loses its
-speech connection.
+The user can start a call from the browser, and the assistant can ring the user's devices. Each call
+has its own task and thread. GPT-Live passes requests to a model turn on that thread. With Grok
+Voice the speech model answers directly and the host handles its tool calls. The carrying device can
+reconnect if the call loses its speech connection.
 
 Before you change how nixie handles calls, trace the affected path through the diagram and the code.
 Read [Rings](#rings) before changing how calls start and [Hang-up](#hang-up) before changing how
@@ -14,6 +13,8 @@ nixie charges for a call.
 flowchart LR
     Browser <-->|WebRTC audio| Speech[GPT-Live]
     Browser <-->|Call state and connection offers| Server[Calls module]
+    Browser <-->|Grok audio and playback signals| Server
+    Server <-->|Audio, transcripts and tool calls| Grok[Grok Voice]
     Server -->|Web push ring| Browser
     Speech <-->|Transcripts, hand-offs and lines to speak| Server
     Server <-->|Requests and completed replies| Task[Call task]
@@ -56,6 +57,25 @@ the call as missed if it is still ringing. An answer, a decline or a timeout can
 that rang. When a push failure ends the ring, skip waking the thread from the end record. An
 unanswered ring closes without a turn, a charge or a summary.
 
+## Grok Voice
+
+The server opens the speech socket with its credential. The carrying browser redeems a single-use
+ticket with its signed-in session to connect to the relay. Unused tickets expire. The browser
+forwards microphone frames while unmuted. The server records the caller's words and the assistant's
+replies on the call thread. The text assistant can find completed calls by date with `log.read` and
+pass the returned thread ID to read the transcript.
+
+During playback the browser lowers the volume on possible speech. Only speech frames count toward an
+interruption. After a confirmed cut the relay cancels generation, waits for quiet and submits the
+buffered audio once. If cancellation or confirmation takes longer than five seconds, the relay
+discards the pending input and asks the user to repeat. A cut reply can have unknown playback
+progress even when the transcript is complete.
+
+The host runs each tool round under a call task lease. The voice model sees a subset of direct tools
+and can start longer work through `task.start`. The closing turn writes the report for text. When
+the assistant requests hang-up, the browser can interrupt during the goodbye and for two seconds
+after playback. The server meters the call until it ends. A device hang-up takes effect immediately.
+
 ## Speech connection
 
 The speech adapter opens GPT-Live with the server's credential and attaches a WebSocket for
@@ -68,11 +88,12 @@ claim the call. With voice on, the call API requires a full-scope session. Any f
 can read or end the call. Only the carrying session can connect to speech. Allow one open attempt
 per call at a time. Check that the session is still signed in before opening speech and again at
 commit. If the call ends or the browser session is revoked while speech is opening, discard the
-speech session. Signing out the carrying session ends its call. Charge the first minute when the
-call goes live. If the budget cannot cover that minute, end the call even if the speech session
-opened. If the provider rejects the credential on the first connection, mark the call as dropped if
-it is still open. If a replacement session fails to open, the browser can try again within its
-reconnect window.
+speech session. Signing out the carrying session ends its call.
+
+Charge the first minute when the call goes live. If the budget cannot cover that minute, end the
+call even if the speech session opened. If the provider rejects the credential on the first
+connection, mark the call as dropped if it is still open. If a replacement session fails to open,
+the browser can try again within its reconnect window.
 
 The call state and minute count come from the [event log](../core/event-log.md). The speech session,
 its pending hand-off state and the time allowed for reconnection stay in the server process. The
@@ -82,7 +103,7 @@ billing clock when reconnecting. Keep pending answers tied to the speech session
 the request, so a turn that finishes after reconnection cannot speak into the new session. The sweep
 drops a call that stays connecting past its limit or waits too long with no speech session.
 
-## Call turns
+## GPT-Live call turns
 
 The call task can open with the conversation's summary and recent turns. Use the task's creation
 sequence to limit which recent turns the task reads. The assistant can send the task a briefing from
@@ -120,8 +141,8 @@ meters live calls with a speech session while a price is set. A hang-up can char
 the end transaction while a price is set. When a budget cannot cover the next minute, nixie ends the
 call and tries to say the budget line if it still holds a speech session.
 
-When the assistant hangs up, try to send the turn's answer first and bound the wait for playback.
-Preserve the committed end reason on repeated hang-ups. When the closing turn returns reply text,
-send the text to the conversation as a written report. If the task has stopped, the server can
-report the end without a summary. If the task stops soon after the call ends, the sweep can report
-the end without a summary.
+With GPT-Live, when the assistant hangs up, try to send the turn's answer first and bound the wait
+for playback. Preserve the committed end reason on repeated hang-ups. When the closing turn returns
+reply text, send the text to the conversation as a written report. If the task has stopped, the
+server can report the end without a summary. If the task stops soon after the call ends, the sweep
+can report the end without a summary.

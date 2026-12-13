@@ -12,6 +12,7 @@ export const callSpokeCodec = defineRecordCodec(
     model: z.string(),
 
     // how many characters of the line the user heard
+    playbackUnknown: z.literal(true).exactOptional(),
     heardChars: z.int().nonnegative(),
   }),
 );

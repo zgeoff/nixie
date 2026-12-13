@@ -4,6 +4,7 @@ import type { CredentialAccess } from '@heynixie/credentials';
 import { MissingCredentialError } from '@heynixie/credentials';
 import type { Logger } from '@heynixie/logger';
 import { buildGPTLiveSpeech, defaultGPTLiveModel } from '@heynixie/speech-gpt-live';
+import { buildGrokSpeech } from '@heynixie/speech-xai';
 
 export interface ServerSpeechOptions {
   readonly voice: VoiceConfig;
@@ -23,6 +24,20 @@ export function buildServerSpeech(options: ServerSpeechOptions): SpeechLayer | n
 
   if (reference === null) {
     return null;
+  }
+
+  if (options.voice.provider === 'grok-voice') {
+    const origins = ['https://api.x.ai'];
+
+    const key = options.credentials.store.register(reference, {
+      kind: 'static',
+      label: 'Grok Voice',
+      origins,
+    });
+
+    const fetcher = options.credentials.store.fetcher(key, origins);
+
+    return buildGrokSpeech({ openSocket: (url) => fetcher.openSocket(url) });
   }
 
   const binding = options.credentials.store.register(reference, {

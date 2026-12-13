@@ -1,7 +1,7 @@
 import type { CompactionSettings } from '@heynixie/compaction';
 import type { Logger } from '@heynixie/logger';
 import type { StepInput, StepResult, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
-import type { ToolEndpoint } from '@heynixie/tools/definition';
+import type { RunEndpoint, ToolEndpoint } from '@heynixie/tools/definition';
 import type {
   ConversationMemory,
   ConversationMemorySettings,
@@ -70,6 +70,8 @@ export interface RunSkills {
 }
 
 export interface CallStepHooks {
+  readonly clearSpeech?: () => Promise<void>;
+
   // the call's prompt, which follows the conversation's prompt in a call's session
   readonly prompt: string;
 
@@ -88,6 +90,9 @@ export interface CallStepHooks {
 }
 
 export interface CallStep {
+  readonly actions?: InStepActions;
+  readonly invalidated?: AbortSignal;
+  readonly startTools?: (names: readonly string[]) => Promise<RunEndpoint>;
   readonly context: Pick<TasksContext, 'log'>;
   readonly input: StepInput;
 

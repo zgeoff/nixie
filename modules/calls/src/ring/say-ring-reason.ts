@@ -38,5 +38,7 @@ export async function sayRingReason(
     return;
   }
 
-  await writeFixedLine(context, call, reason);
+  if (!speech.attach) {
+    await writeFixedLine(context, call, reason);
+  }
 }

@@ -881,3 +881,46 @@ test('it sends no answer to the new speech session for a hand-off that the old s
 
   expect(ctx.speech.calls.filter((call) => call.method === 'answer')).toStrictEqual([]);
 });
+
+test('it lets the caller interrupt during the two seconds after a goodbye', async () => {
+  const ctx = await setupTest();
+
+  ctx.context.runtime.hangUps.add(ctx.callID);
+  ctx.speech.emit(ctx.sessionID, { kind: 'played' });
+
+  await waitFor(() => expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeTrue());
+
+  ctx.clock.advance(1200);
+  ctx.speech.emit(ctx.sessionID, { kind: 'started' });
+
+  await waitFor(() => expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeFalse());
+
+  ctx.clock.advance(2000);
+
+  const call = await readCall(ctx.writer.db, ctx.callID);
+
+  expect(call?.state).toBe('live');
+});
+
+test('it closes once after the goodbye has played and two seconds have passed', async () => {
+  const ctx = await setupTest();
+
+  ctx.context.runtime.hangUps.add(ctx.callID);
+  ctx.speech.emit(ctx.sessionID, { kind: 'played' });
+
+  await waitFor(() => expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeTrue());
+
+  ctx.clock.advance(1999);
+
+  const call = await readCall(ctx.writer.db, ctx.callID);
+
+  expect(call?.state).toBe('live');
+
+  ctx.clock.advance(1);
+
+  await waitFor(async () => {
+    const ended = await readCall(ctx.writer.db, ctx.callID);
+
+    expect(ended?.endedBy).toBe('nixie');
+  });
+});

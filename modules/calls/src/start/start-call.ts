@@ -39,9 +39,13 @@ export function startCall(context: CallsContext, input: StartCall): Promise<Star
     }
 
     const callID = createShortID();
+    const seedThrough = context.speech?.attach ? 0 : await readHeadSequence(tx);
 
-    const seedThrough = await readHeadSequence(tx);
-    const taskID = await context.createTask(tx, { callID, seedThrough });
+    const taskID = await context.createTask(tx, {
+      callID,
+      seedThrough,
+      ...(context.speech?.attach ? { native: true as const } : {}),
+    });
 
     await writeRecordsInTransaction(tx, context.log, [
       {
@@ -49,6 +53,16 @@ export function startCall(context: CallsContext, input: StartCall): Promise<Star
         definitions: context.definitions(),
         thread: conversationTaskID,
         payload: callStartedCodec.encode({
+          ...(context.voice && context.speech?.attach && voice.pricePerMinuteMicros !== null
+            ? {
+                terms: {
+                  provider: context.voice.provider,
+                  model: context.speech.model,
+                  voice: voice.voice,
+                  pricePerMinuteMicros: voice.pricePerMinuteMicros,
+                },
+              }
+            : {}),
           callID,
           taskID,
           startedBy: 'you',

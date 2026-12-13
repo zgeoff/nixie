@@ -1854,3 +1854,74 @@ test('it decrypts only the records that a full page shows', async () => {
   expect(shown).toBeLessThan(20);
   expect(unwrappedKeyIDs.size).toBe(shown);
 });
+
+test('it uses a newest-first cursor that excludes later arrivals and reads the previous message once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeOwner('Take a bicycle.');
+  await ctx.writeOwner('Pack the tent.');
+
+  const read = (after?: string) =>
+    ctx.tool.run(
+      {
+        tool: 'log.read',
+        callID: 'lookup',
+        toolUseID: null,
+        input: { thread: 'conversation', limit: 1, order: 'newest', ...(after ? { after } : {}) },
+      },
+      buildMockToolContext(),
+    );
+
+  const first = await read();
+
+  expect(first).toMatchObject({ status: 'ok', result: { entries: [{ text: 'Pack the tent.' }] } });
+
+  if (first.status !== 'ok' || typeof first.result['next'] !== 'string') {
+    throw new Error('Missing cursor');
+  }
+
+  await ctx.writeOwner('Bring a torch.');
+
+  const second = await read(first.result['next']);
+
+  expect(second).toMatchObject({
+    status: 'ok',
+    result: { entries: [{ text: 'Take a bicycle.' }], next: null },
+  });
+});
+
+test('it distinguishes interrupted speech from a page that clips text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createTask('trail');
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'call.spoke',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'trail',
+      payload: { heardChars: 3 },
+      erasable: { text: 'The ferry leaves at noon.' },
+    },
+  ]);
+
+  const outcome = await ctx.tool.run(
+    { tool: 'log.read', callID: 'lookup', toolUseID: null, input: { thread: 'trail' } },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: {
+      entries: [
+        {
+          role: 'assistant',
+          heardChars: 3,
+          interrupted: true,
+          isCut: false,
+          text: 'The ferry leaves at noon.',
+        },
+      ],
+    },
+  });
+});

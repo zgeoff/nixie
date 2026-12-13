@@ -6,6 +6,7 @@ import type { Call, CallsContext } from '../types';
 
 export interface SpokeLine {
   readonly text: string;
+  readonly playbackUnknown?: true;
   readonly heardChars: number;
 }
 
@@ -26,6 +27,7 @@ export function buildSpokeRecord(
       lineID: createShortID(),
       speaker: 'speech_layer',
       model: context.speech.model,
+      ...(line.playbackUnknown ? { playbackUnknown: true } : {}),
       heardChars: line.heardChars,
     }),
     erasable: { text: line.text },

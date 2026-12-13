@@ -9,6 +9,7 @@ import { closeSpeechSession } from './close-speech-session';
 import type { EndedThread } from './pick-ended-threads';
 import { pickEndedThreads } from './pick-ended-threads';
 import { readCall } from './read-call';
+import { readCallTerms } from './read-call-terms';
 import { readRingingThread } from './read-ringing-thread';
 
 export interface EndOptions {
@@ -57,7 +58,10 @@ export async function endCall(
       return ringEndedBy;
     }
 
-    const price = context.readVoiceDefinitions().pricePerMinuteMicros;
+    const terms = await readCallTerms(tx, callID);
+
+    const price =
+      terms?.pricePerMinuteMicros ?? context.readVoiceDefinitions().pricePerMinuteMicros;
 
     const paid =
       endedBy === 'budget' || price === null
@@ -77,7 +81,10 @@ export async function endCall(
               kind: callClosingCodec.kind,
               definitions: context.definitions(),
               thread: call.taskID,
-              payload: callClosingCodec.encode({ callID }),
+              payload: callClosingCodec.encode({
+                callID,
+                ...(context.speech?.attach ? { native: true as const } : {}),
+              }),
             },
           ]),
       ...buildEndedRecords(context, threads, {
@@ -115,6 +122,9 @@ function buildEndedRecords(
 }
 
 function stopWatch(context: CallsContext, callID: string): void {
+  context.runtime.goodbyes.get(callID)?.abort();
+  context.runtime.goodbyes.delete(callID);
+  context.runtime.rounds.delete(callID);
   context.runtime.watches.get(callID)?.abort();
   context.runtime.watches.delete(callID);
   context.runtime.handOffs.delete(callID);

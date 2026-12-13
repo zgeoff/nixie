@@ -631,3 +631,25 @@ test('it sends no answer for a turn that ends after a restart, which no hand-off
     logged: restarted.logged.map((entry) => entry.event),
   }).toStrictEqual({ answers: [], logged: ['calls.answer_dropped'] });
 });
+
+test('it refuses to change the speech provider on a call that already has a rate', async () => {
+  const ctx = await setupTest();
+
+  const native = { ...ctx.context, speech: { ...ctx.speech, attach: () => null } };
+
+  const start = await startCall(native, { carryingSession: 'reader' });
+
+  invariant(start.status === 'started', 'started');
+
+  const changed = { ...native, speech: { ...native.speech, model: 'another-speech-model' } };
+
+  const result = await connectCall(changed, {
+    callID: start.callID,
+    session: 'reader',
+    sdpOffer: 'relay',
+    probeCaller: probeStubbedCaller,
+  });
+
+  expect(result).toStrictEqual({ status: 'refused', error: 'SPEECH_UNAVAILABLE' });
+  expect(ctx.speech.calls).toHaveLength(0);
+});

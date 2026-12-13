@@ -1,4 +1,8 @@
 export type {
+  AudioDevice,
+  AudioLink,
+  SpeechTool,
+  SpeechRequest,
   Call,
   CallState,
   CallsContext,
@@ -66,3 +70,5 @@ export { callToolGroup } from './tool/call-tool-group';
 export { readVoiceDefinitions, voiceDefinitionSection } from './voice/voice-definition-section';
 export { createCallsProcedures } from './api/create-calls-procedures';
 export { buildCallSessionHook } from './session/build-call-session-hook';
+export { redeemAudioTicket } from './api/redeem-audio-ticket';
+export { listCallTranscripts } from './utils/list-call-transcripts';

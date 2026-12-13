@@ -24,7 +24,7 @@
     "zgeoff/function-verb": [
       "error",
       {
-        "exemptNames": ["executeQuery"]
+        "exemptNames": ["executeQuery", "process"]
       }
     ],
     // a read of the secrets file's groups goes through the credentials module

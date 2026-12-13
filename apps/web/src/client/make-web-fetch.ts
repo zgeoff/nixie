@@ -87,6 +87,10 @@ function readBrowserAsset(
   clientDir: string,
   pathname: string,
 ): Promise<Response | undefined> | undefined {
+  if (pathname === '/voice/audio.js' || pathname === '/voice/create-interrupt-detector.js') {
+    return readAsset(join(clientDir, pathname), 'no-cache');
+  }
+
   if (publicPaths.has(pathname)) {
     return readAsset(join(clientDir, pathname), 'public, max-age=3600');
   }

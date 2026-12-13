@@ -3,6 +3,7 @@ import type { CallsContext } from '../types';
 import { chargeOwedMinutes } from '../utils/charge-owed-minutes';
 import { endCall } from '../utils/end-call';
 import { readEndedCallsSince, readOpenCalls } from '../utils/read-call';
+import { readCallTerms } from '../utils/read-call-terms';
 import { startReconnectWait } from '../utils/start-reconnect-wait';
 import { pickCallMoves } from './pick-call-moves';
 import type { CallMove } from './pick-call-moves';
@@ -58,7 +59,23 @@ async function runMove(context: CallsContext, move: CallMove): Promise<void> {
     return;
   }
 
-  const price = context.readVoiceDefinitions().pricePerMinuteMicros;
+  const terms = await readCallTerms(context.log.writer.db, move.callID);
+
+  const current = context.readVoiceDefinitions();
+
+  if (
+    terms &&
+    (terms.provider !== context.voice?.provider ||
+      terms.model !== context.speech?.model ||
+      terms.voice !== current.voice ||
+      current.pricePerMinuteMicros === null)
+  ) {
+    await endCall(context, move.callID, 'dropped');
+
+    return;
+  }
+
+  const price = terms?.pricePerMinuteMicros ?? current.pricePerMinuteMicros;
 
   if (price === null) {
     await endCall(context, move.callID, 'dropped');

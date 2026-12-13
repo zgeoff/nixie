@@ -5,7 +5,13 @@ import type { APIContext } from '../types';
 import { watchRoutePath } from './build-watch-stream-url';
 import { watchSessionEnd } from './watch-session-end';
 
+type AttachAudio = NonNullable<ReturnType<NonNullable<APIContext['redeemAudioTicket']>>>;
+
+const audioPath = '/rpc/calls/audio';
+
 export interface WatchSocketData {
+  readonly attachAudio?: AttachAudio;
+  audio?: ReturnType<AttachAudio>;
   readonly identityID: string;
   connection: WatchConnection | null;
   stopWatching: (() => void) | null;
@@ -28,14 +34,27 @@ export interface WatchRoute {
 // the client header, and each call proves itself with a one-use ticket and the session cookie.
 export function createWatchRoute(context: APIContext): WatchRoute {
   return {
-    isWatchRequest: (request) => new URL(request.url).pathname === watchRoutePath,
+    isWatchRequest: (request) =>
+      [watchRoutePath, audioPath].includes(new URL(request.url).pathname),
     upgrade: (request, server) => upgradeWatch(context, request, server),
     websocket: {
       maxPayloadLength: 1024 * 1024,
       open: (socket) => {
-        void openWatch(context, socket);
+        void openDevice(context, socket);
       },
       message: (socket, message) => {
+        if (socket.data.attachAudio) {
+          if (message.length > 960 || !socket.data.audio) {
+            socket.close(1003, 'Invalid frame');
+
+            return;
+          }
+
+          socket.data.audio.receive(message);
+
+          return;
+        }
+
         if (typeof message === 'string') {
           socket.close(1003, 'binary messages only');
 
@@ -62,6 +81,36 @@ async function upgradeWatch(
   const watch = context.computerWatch;
 
   const ticket = new URL(request.url).searchParams.get('ticket');
+
+  if (new URL(request.url).pathname === audioPath) {
+    const credential = findSessionToken(request.headers);
+
+    if (ticket === null || credential.tokenSource !== 'cookie') {
+      return buildRefusal();
+    }
+
+    const identityID = await readSessionIdentity(context, credential.sessionToken);
+
+    if (identityID === null) {
+      return buildRefusal();
+    }
+
+    const attachAudio = context.redeemAudioTicket?.(ticket, identityID);
+
+    if (!attachAudio) {
+      return buildRefusal();
+    }
+
+    const data: WatchSocketData = {
+      identityID,
+      attachAudio,
+      connection: null,
+      stopWatching: null,
+      isClosed: false,
+    };
+
+    return server.upgrade(request, { data }) ? undefined : new Response(null, { status: 400 });
+  }
 
   const ticketOwner = ticket === null || watch === undefined ? null : watch.tickets.redeem(ticket);
 
@@ -96,6 +145,17 @@ function buildRefusal(): Response {
   return new Response(null, { status: 401 });
 }
 
+async function openDevice(
+  context: APIContext,
+  socket: Bun.ServerWebSocket<WatchSocketData>,
+): Promise<void> {
+  try {
+    await openWatch(context, socket);
+  } catch {
+    socket.close(1011, 'Connection failed');
+  }
+}
+
 // The session watcher starts first, so a revocation during the wake ends the watch as well.
 async function openWatch(
   context: APIContext,
@@ -103,7 +163,7 @@ async function openWatch(
 ): Promise<void> {
   const openWatchOnComputer = context.computerWatch?.readWatch();
 
-  if (openWatchOnComputer === null || openWatchOnComputer === undefined) {
+  if (!socket.data.attachAudio && !openWatchOnComputer) {
     socket.close(1011, 'no computer');
 
     return;
@@ -116,7 +176,9 @@ async function openWatch(
       socket.close(1008, 'session ended');
     },
     onRevokedUnheard: () => {
-      void context.computerWatch?.readTakeover()?.end('idle', socket.data.identityID);
+      if (!socket.data.attachAudio) {
+        void context.computerWatch?.readTakeover()?.end('idle', socket.data.identityID);
+      }
     },
   });
 
@@ -127,6 +189,29 @@ async function openWatch(
   }
 
   socket.data.stopWatching = stopWatching;
+
+  if (socket.data.attachAudio) {
+    socket.data.audio = socket.data.attachAudio({
+      send: (data) => {
+        if (socket.getBufferedAmount() > 192_000 || socket.send(data) === 0) {
+          socket.close(1011, 'Audio stalled');
+        }
+      },
+      close: () => socket.close(1000, 'Call ended'),
+    });
+
+    if (socket.data.audio) {
+      socket.send('ready');
+    } else {
+      socket.close(1008, 'No active call');
+    }
+
+    return;
+  }
+
+  if (!openWatchOnComputer) {
+    return;
+  }
 
   socket.data.connection = openWatchOnComputer(
     {
@@ -145,4 +230,5 @@ function closeWatch(data: WatchSocketData): void {
   data.isClosed = true;
   data.stopWatching?.();
   data.connection?.end();
+  data.audio?.end();
 }

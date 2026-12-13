@@ -18,6 +18,8 @@ import { toEntryJSON } from './to-entry-json';
 import type { LogInclude } from './types';
 
 export interface LogPageQuery {
+  readonly newest?: boolean;
+  readonly transcript?: boolean;
   readonly thread: string;
 
   readonly after: number;
@@ -37,6 +39,8 @@ export interface LogPageQuery {
 }
 
 export interface LogEntry {
+  readonly heardChars?: number | null;
+  readonly interrupted?: boolean;
   readonly sequence: number;
   readonly role: 'owner' | 'assistant' | 'tool' | 'task';
   readonly recordedAt: number;
@@ -90,7 +94,9 @@ export async function readLogPageWithSpan(
 
   return {
     entries: scan.entries,
-    next: scan.after >= bounds.through ? null : scan.after,
+    next: (query.newest ? scan.after <= bounds.after + 1 : scan.after >= bounds.through)
+      ? null
+      : scan.after,
     scanned: scan.scanned,
     searched: scan.searched,
   };
@@ -210,7 +216,8 @@ export async function readLogEntries(
 
 const includedKinds: Readonly<Record<LogInclude, readonly RecordKind[]>> = {
   owner: ['owner_message'],
-  assistant: ['model.reply'],
+  assistant: ['model.reply', 'call.spoke'],
+  calls: [],
   tools: ['tool_result', 'action.outcome'],
   tasks: ['task_message'],
 };
@@ -218,7 +225,9 @@ const includedKinds: Readonly<Record<LogInclude, readonly RecordKind[]>> = {
 const entryKinds: readonly RecordKind[] = Object.values(includedKinds).flat();
 
 function collectPageKinds(query: LogPageQuery): readonly RecordKind[] {
-  return query.include.flatMap((name) => includedKinds[name]);
+  const kinds = query.include.flatMap((name) => includedKinds[name]);
+
+  return query.transcript ? kinds.filter((kind) => kind !== 'model.reply') : kinds;
 }
 
 interface SequenceBounds {
@@ -230,13 +239,16 @@ async function readSequenceBounds(
   log: Pick<Log, 'writer'>,
   query: LogPageQuery,
 ): Promise<SequenceBounds | null> {
+  const direction = query.newest ? '<' : '>';
+  const cursor = query.newest && query.after === 0 ? Number.MAX_SAFE_INTEGER : query.after;
+
   const row = await log.writer.db
     .$extendTables<LogTables>()
     .selectFrom('records')
     .select((eb) => [eb.fn.min('sequence').as('first'), eb.fn.max('sequence').as('last')])
     .where('thread', '=', query.thread)
     .where('kind', 'in', collectPageKinds(query))
-    .where('sequence', '>', query.after)
+    .where('sequence', direction, cursor)
     .$if(query.from !== null, (select) => select.where('recorded_at', '>=', query.from ?? 0))
     .$if(query.to !== null, (select) => select.where('recorded_at', '<', query.to ?? 0))
     .executeTakeFirst();
@@ -265,16 +277,23 @@ async function readPageEntries(
   taskNames: ReadonlyMap<string, string>,
 ): Promise<PageScan> {
   const words = query.words.map((word) => normalizeSearchText(word)).filter((word) => word !== '');
-  let scan: PageScan = { entries: [], after: bounds.after, scanned: 0, searched: null };
+
+  let scan: PageScan = {
+    entries: [],
+    after: query.newest ? bounds.through + 1 : bounds.after,
+    scanned: 0,
+    searched: null,
+  };
 
   while (
     scan.entries.length < query.limit &&
     scan.scanned < query.scanLimit &&
-    scan.after < bounds.through
+    (query.newest ? scan.after > bounds.after + 1 : scan.after < bounds.through)
   ) {
     const batch = await readRecords(log, {
-      afterSequence: scan.after,
-      beforeSequence: bounds.through + 1,
+      order: query.newest ? 'newest' : 'oldest',
+      afterSequence: query.newest ? bounds.after : scan.after,
+      beforeSequence: query.newest ? scan.after : bounds.through + 1,
       thread: query.thread,
       kinds: collectPageKinds(query),
       limit: Math.min(batchSize, query.scanLimit - scan.scanned),
@@ -299,7 +318,7 @@ async function readPageEntries(
 
     scan =
       batch.length === 0
-        ? { ...scan, after: bounds.through }
+        ? { ...scan, after: query.newest ? bounds.after + 1 : bounds.through }
         : buildNextScan(scan, batch, { query, words, lookup, taskNames, voided, expired });
   }
 
@@ -406,6 +425,25 @@ function buildScannedEntry(
 ): ScannedEntry {
   const base = { sequence: record.sequence, recordedAt: record.recordedAt.getTime(), isCut: false };
   const fields = record.erasable.status === 'readable' ? record.erasable.fields : null;
+
+  if (record.kind === 'call.spoke') {
+    const text = typeof fields?.['text'] === 'string' ? fields['text'] : null;
+    const count = record.payload['heardChars'];
+
+    const heardChars =
+      typeof count === 'number' && record.payload['playbackUnknown'] !== true ? count : null;
+
+    return {
+      entry: {
+        ...base,
+        role: 'assistant',
+        text,
+        heardChars,
+        interrupted: heardChars === null || (text !== null && heardChars < text.length),
+      },
+      plain: text,
+    };
+  }
 
   if (record.kind === 'owner_message') {
     const parsed = ownerFields.safeParse(fields);
