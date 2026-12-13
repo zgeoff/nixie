@@ -46,7 +46,7 @@ export async function readSessionMarks(
   afterSequence = 0,
 ): Promise<SessionMarks> {
   const [invalidated, lastTurns, opened, summarized, failed, cliCompacted] = await Promise.all([
-    readNewest(context, afterSequence, {
+    readNewest(context, 0, {
       thread: taskID,
       kinds: ['model.session_invalidated'],
       limit: 1,
@@ -80,7 +80,9 @@ export async function readSessionMarks(
 
   return {
     previousCore: turn === undefined ? null : (ended?.pinnedCore ?? []),
-    isInvalidated: invalidatedThrough > (turn === undefined ? 0 : getTurnThrough(turn, ended)),
+    isInvalidated:
+      invalidatedThrough > afterSequence &&
+      (turn === undefined || invalidatedThrough > getTurnThrough(turn, ended)),
     invalidatedThrough,
 
     hasOpening: openedThrough > (cliCompacted.at(0)?.sequence ?? 0),

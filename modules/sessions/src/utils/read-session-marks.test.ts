@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
+import { seedSessionInvalidated } from '../test-utils/seed-session-invalidated';
+import { seedTurnEnded } from '../test-utils/seed-turn-ended';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readSessionMarks } from './read-session-marks';
 
@@ -339,6 +341,50 @@ test('it reads an empty core from a turn recorded before the core reached the pr
   const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
 
   expect(marks.previousCore).toStrictEqual([]);
+});
+
+test('it gives tools the earlier invalidation without carrying the previous turn into a fresh task run', async () => {
+  const ctx = await setupTest();
+  const invalidation = await seedSessionInvalidated(ctx.tasks.context);
+  const turn = await seedTurnEnded(ctx.tasks.context);
+  const marks = await readSessionMarks(ctx.tasks.context, 'conversation', turn.sequence);
+
+  expect(marks).toStrictEqual({
+    previousCore: null,
+    isInvalidated: false,
+    invalidatedThrough: invalidation.sequence,
+    hasOpening: false,
+    isBriefUnmarked: false,
+    lastContext: null,
+    openedPersonaHash: null,
+    sessionKey: null,
+    isSummarized: false,
+    compactionFailures: 0,
+    images: { bytes: 0, count: 0 },
+    isTurnCut: false,
+  });
+});
+
+test('it marks a fresh task run as invalidated when a forget lands after the run starts', async () => {
+  const ctx = await setupTest();
+  const turn = await seedTurnEnded(ctx.tasks.context);
+  const invalidation = await seedSessionInvalidated(ctx.tasks.context);
+  const marks = await readSessionMarks(ctx.tasks.context, 'conversation', turn.sequence);
+
+  expect(marks).toStrictEqual({
+    previousCore: null,
+    isInvalidated: true,
+    invalidatedThrough: invalidation.sequence,
+    hasOpening: false,
+    isBriefUnmarked: false,
+    lastContext: null,
+    openedPersonaHash: null,
+    sessionKey: null,
+    isSummarized: false,
+    compactionFailures: 0,
+    images: { bytes: 0, count: 0 },
+    isTurnCut: false,
+  });
 });
 
 test('it reads the session as invalidated when a forget invalidated it after the last turn', async () => {
