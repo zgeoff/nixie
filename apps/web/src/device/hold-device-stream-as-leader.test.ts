@@ -114,6 +114,7 @@ function setupTest() {
           };
         },
         getSnapshot: () => state.events,
+        markUnsupported: () => true,
         setViewPixels: () => {},
         mirror: (events) => {
           state.mirrored = events;
@@ -177,6 +178,7 @@ function setupTest() {
         },
         subscribe: () => () => {},
         getSnapshot: () => initialDeviceEvents,
+        markUnsupported: () => true,
         setViewPixels: () => {},
         mirror: () => {},
       };

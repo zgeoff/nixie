@@ -15,7 +15,7 @@ function setupTest() {
 
   return {
     region,
-    layout: (content: unknown) => ({
+    layout: <const Content>(content: Content) => ({
       columns: ['1fr'],
       rows: ['1fr'],
       regions: [{ ...region, content }],

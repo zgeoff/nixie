@@ -28,7 +28,7 @@ test.each(['kind', 'live'])(
       content,
     };
 
-    const show = (shown: string) => (
+    const show = (shown: string | null) => (
       <LayoutView layout={{ columns: ['1fr'], rows: ['1fr'], regions: [{ ...cell, shown }] }} />
     );
 
@@ -38,6 +38,12 @@ test.each(['kind', 'live'])(
     expect(region).toBeEmptyDOMElement();
 
     rendered.rerender(show('by7k8w2m3p'));
+
+    // A reconnect clears the layout before the stream replays the same assignment.
+    rendered.rerender(null);
+    rendered.rerender(show('by7k8w2m3p'));
+    rendered.rerender(show(null));
+    rendered.rerender(show(''));
     rendered.rerender(show('by7k8w2m3q'));
 
     const message = 'This screen can’t display this content. Refresh the screen.';

@@ -1,6 +1,6 @@
 import type { RegionEventContent } from '@heynixie/contract';
 import type { ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { ReplyText } from '../components/reply-text';
 import { css } from '../styled-system/css';
 import { DeviceImage } from './device-image';
@@ -9,6 +9,7 @@ import { LiveValue } from './live-value';
 import { PageRegion } from './page-region';
 import { pickRegionTextColour } from './pick-region-text-colour';
 import type { DeviceLayout, PageDataNotice, PageDelivery } from './types';
+import { useDeviceFeed } from './use-device-feed';
 import { useReportRegionError } from './use-report-region-error';
 
 export interface LayoutViewProps {
@@ -147,17 +148,15 @@ function RegionBody(props: RegionBodyProps): ReactNode {
 }
 
 function UnsupportedRegion(props: Pick<RegionBodyProps, 'shown' | 'onFail'>): ReactNode {
-  const reported = useRef<string | null>(null);
+  const feed = useDeviceFeed();
   const shown = props.shown;
   const onFail = props.onFail;
 
   useEffect(() => {
-    if (shown !== null && reported.current !== shown) {
-      reported.current = shown;
-
+    if (shown && shown.trim().length > 0 && shown.length <= 100 && feed.markUnsupported(shown)) {
       onFail('This screen can’t display this content. Refresh the screen.');
     }
-  }, [shown, onFail]);
+  }, [feed, shown, onFail]);
 
   return null;
 }
