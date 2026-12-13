@@ -285,7 +285,7 @@ test('it opens a conversation with the memory index right after the pinned memor
     ),
   ).toStrictEqual(['status', 'pinned-memory', 'memory-index']);
 
-  expect(text).toInclude('- Memory index: 1 item\n- Memory index tokens: 28 of 3000\n');
+  expect(text).not.toInclude('Memory index');
   expect(text).toInclude('home (1)  [b7kq2m9xza] spare pump');
   expect(opened).toMatchObject([{ payload: { status: { index_items: 1, index_tokens: 28 } } }]);
   expect(recalled).toStrictEqual([]);

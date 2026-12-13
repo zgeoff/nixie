@@ -111,7 +111,7 @@ function buildOpening(): string {
     renderSystemMessage({
       type: 'status',
       at,
-      body: '- Memory index: 240 items\n- Memory index tokens: 2983 of 3000',
+      body: '- Start: a new session. Earlier history is in the event log.',
     }),
     renderSystemMessage({ type: 'pinned-memory', at, body: pinned }),
     renderSystemMessage({ type: 'memory-index', at, body: buildIndex() }),

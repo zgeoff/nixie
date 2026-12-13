@@ -17,7 +17,7 @@ import type {
   TurnNote,
 } from '../types';
 import { readRecalledThrough } from '../utils/read-recalled-through';
-import type { StatusLine, StatusRegistry } from './build-status-registry';
+import type { StatusRegistry } from './build-status-registry';
 import type { BriefPlace } from './pick-brief-place';
 import { pickPinnedBrief } from './pick-pinned-brief';
 import { renderBriefEnvelope } from './render-brief-envelope';
@@ -161,13 +161,10 @@ export async function readSessionOpening(
     mint,
   );
 
-  const indexLines = buildIndexStatus(query.index ?? null);
-  const allStatus = [...status, ...indexLines];
-
   const statusBlock = renderOpeningMessage(
     'status',
     at,
-    allStatus.map((entry) => `- ${entry.line.text}`).join('\n'),
+    status.map((entry) => `- ${entry.line.text}`).join('\n'),
     mint,
   );
 
@@ -209,7 +206,10 @@ export async function readSessionOpening(
       recentEvents: replayed?.eventCount ?? 0,
       recalledThrough,
       briefSequence: brief.briefSequence,
-      status: Object.fromEntries(allStatus.map((entry) => [entry.name, entry.line.value])),
+      status: {
+        ...Object.fromEntries(status.map((entry) => [entry.name, entry.line.value])),
+        ...buildIndexStatus(query.index ?? null),
+      },
     },
     sources: replayed?.sources ?? [],
   };
@@ -283,28 +283,10 @@ function pickIndexText(index: SessionIndex | null): string | null {
   return index === null || index.text === '' ? null : index.text;
 }
 
-// With no budget the index shows neither line.
-function buildIndexStatus(
-  index: SessionIndex | null,
-): readonly { readonly name: string; readonly line: StatusLine }[] {
+function buildIndexStatus(index: SessionIndex | null): Readonly<Record<string, number>> {
   if (index === null || index.budget === 0) {
-    return [];
+    return {};
   }
 
-  return [
-    {
-      name: 'index_items',
-      line: {
-        value: index.items,
-        text: `Memory index: ${String(index.items)} ${index.items === 1 ? 'item' : 'items'}`,
-      },
-    },
-    {
-      name: 'index_tokens',
-      line: {
-        value: index.tokens,
-        text: `Memory index tokens: ${String(index.tokens)} of ${String(index.budget)}`,
-      },
-    },
-  ];
+  return { index_items: index.items, index_tokens: index.tokens };
 }
