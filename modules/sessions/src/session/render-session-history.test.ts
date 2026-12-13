@@ -54,7 +54,7 @@ test('it renders the recent turns in order after a heading, each line with its e
       buildMockTaskMessageView(),
     ),
   ).toMatchInlineSnapshot(`
-    "The most recent turns before this session, oldest first, word for word. Older turns are in the event log.
+    "Recent turns, oldest first.
     [#48213 · Mon 12 Oct, 22:40, Sydney] owner: Goodnight.
     [#48214 · Mon 12 Oct, 22:40, Sydney] nixie: Sleep well.
     [#48215 · Tue 13 Oct, 07:15, Sydney] owner: Good morning."

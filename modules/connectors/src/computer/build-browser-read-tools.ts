@@ -206,8 +206,8 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
     name: 'computer.browser_screenshot',
     description: [
       'Shows you a picture of what an open tab shows, or of one control on it. Use it when ',
-      'the look of the page matters, such as a chart or a layout. isShown false means ',
-      'this session had no room for the picture. A control that moved or lies outside the view is refused with ',
+      'the look of the page matters, such as a chart or a layout. ',
+      'A control that moved or lies outside the view is refused with ',
       'STALE_ELEMENT, so scroll to it or read the page again.',
       filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),

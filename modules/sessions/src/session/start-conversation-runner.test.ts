@@ -1534,7 +1534,7 @@ test('it rebuilds the session with the recent turns when the guest has lost the 
       uuid: expect.toBeString(),
       text: expect.toSatisfy(
         (text: string) =>
-          text.includes('- Start: a rebuild, because the earlier session was lost.') &&
+          text.includes('- Your context was rebuilt.') &&
           text.includes('] owner: Hi.\n[') &&
           text.includes('] nixie: Hello.\n</system-message') &&
           /\n\n<owner-message id="\d+" from="the owner" sent="\w{3} \d{1,2} \w{3}(?: \d{4})?, \d{2}:\d{2}, UTC" since-your-last-turn="[^"]+" since-owner-last-wrote="[^"]+">\nHi again\.\n<\/owner-message>$/u.test(
@@ -2115,7 +2115,7 @@ test('it opens the first turn after a forget with a status that says so, and res
       text: expect.toSatisfy(
         (text: string) =>
           text.startsWith('<system-message type="status"') &&
-          text.includes('- Start: a rebuild after a forget.') &&
+          text.includes('- Your context was rebuilt after a forget.') &&
           text.includes('<system-message type="recent-turns"') &&
           /\n\n<owner-message id="\d+" from="the owner" sent="\w{3} \d{1,2} \w{3}(?: \d{4})?, \d{2}:\d{2}, UTC" since-your-last-turn="[^"]+" since-owner-last-wrote="[^"]+">\nHi again\.\n<\/owner-message>$/u.test(
             text,

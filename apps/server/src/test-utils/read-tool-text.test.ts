@@ -153,3 +153,23 @@ test('it keeps no entry in the exemption list that has stopped breaking its rule
     ),
   ).toStrictEqual([]);
 });
+
+test.each(['image.read', 'image.draw', 'image.import', 'computer.browser_screenshot'])(
+  'it describes %s without relying on hidden image capacity fields',
+  async (name) => {
+    const ctx = await setupTest();
+
+    const tool = ctx.tools.find((candidate) => candidate.name === name);
+
+    expect(tool?.description).toBeString();
+
+    expect(tool?.description).not.toMatch(
+      /isShown|roomLeft|session has room|new session with room/iu,
+    );
+
+    if (name === 'image.draw') {
+      expect(tool?.description).toInclude('Only you see the preview, if it fits.');
+      expect(tool?.description).toInclude('file.send');
+    }
+  },
+);

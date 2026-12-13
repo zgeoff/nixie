@@ -15,7 +15,7 @@ export function renderSessionHistory(
   }
 
   return [
-    'The most recent turns before this session, oldest first, word for word. Older turns are in the event log.',
+    'Recent turns, oldest first.',
     ...turns.map((turn) => renderHistoryLine(turn, times, view, mint)),
   ].join('\n');
 }

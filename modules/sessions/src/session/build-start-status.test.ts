@@ -10,17 +10,17 @@ test.each([
   [
     { kind: 'compaction' } as const,
     'compaction',
-    'Start: after a compaction. The summary below is yours, written as the earlier session closed, and it covers every turn of that session. Earlier history is in the event log.',
+    'You wrote the summary below before compaction. Earlier history is in the event log.',
   ],
   [
     { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' } as const,
     'rebuild:lost',
-    'Start: a rebuild, because the earlier session was lost. Earlier history is in the event log.',
+    'Your context was rebuilt. Earlier history is in the event log.',
   ],
   [
     { kind: 'rebuild', reason: 'forget', lostSessionID: null } as const,
     'rebuild:forget',
-    'Start: a rebuild after a forget. The forget erased the summary of earlier sessions, so the gap is deliberate. Earlier history is in the event log.',
+    'Your context was rebuilt after a forget. Earlier history is in the event log.',
   ],
   [
     { kind: 'rebuild', reason: 'persona', lostSessionID: 'an-earlier-session' } as const,
