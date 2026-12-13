@@ -1,0 +1,146 @@
+# Private project storage
+
+- **Status:** Draft for owner review
+- **Work item:**
+  [Keep project files and revisions on the host](https://linear.app/zgeoff/issue/GEO-3056/keep-private-project-files-and-their-revisions-on-the-host)
+
+You can keep the companion's creations on your own hardware, restore them with the rest of nixie and
+choose when to share a copy. The companion can use a path to find a file and keep referring to the
+same file after a move. [Widgets](widgets.md) use this store first.
+
+## Shape
+
+```mermaid
+flowchart LR
+  widgets[Widgets] --> store[Project storage]
+  store --> writer[Log writer]
+  writer --> tree[Projects, paths and revisions]
+  writer --> keys[Erasure keys]
+  store --> blobs[Blob adapter]
+  blobs --> bytes[Sealed bytes in SQLite]
+  tree --> backup[Backup pair]
+  keys --> backup
+  bytes --> backup
+```
+
+## Contracts
+
+### Projects
+
+A project is a directory with one current revision. A revision gives the caller a consistent view of
+the entire directory. A file keeps its identity across edits and moves within the project.
+
+```ts
+const created = await projects.create('tide-board', request);
+// → { project: "h6r4yq7vcm", revision: "v8tf5xcmrw" } with an empty tree
+const saved = await projects.commit(
+  created,
+  [
+    { put: 'index.html', bytes: page, mediaType: 'text/html' },
+    { put: 'icons/moon.svg', bytes: moon, mediaType: 'image/svg+xml' },
+  ],
+  requestForEdit,
+);
+// → { project: "h6r4yq7vcm", revision: "ebadwgmr42" }
+await projects.list(saved, 'icons');
+// → [{ file: "j3ar697gxx", path: "icons/moon.svg", mediaType: "image/svg+xml", size: 312 }]
+await projects.read(saved, { file: 'j3ar697gxx' }); // → the original 312 bytes
+await projects.commit(saved, [{ move: 'icons/moon.svg', to: 'moon.svg' }], requestForMove);
+// → a new revision. Reading saved still resolves icons/moon.svg.
+
+// The storage module owns these contracts. Request carries the caller's scope and operation ID.
+type Snapshot = { project: string; revision: string };
+type Change =
+  | { put: string; bytes: Uint8Array; mediaType: string }
+  | { move: string; to: string }
+  | { remove: string };
+type FileRef = { file: string } | { path: string };
+type Entry = { file: string; path: string; mediaType: string; size: number };
+type Failure = 'missing' | 'stale' | 'invalid_path' | 'conflict' | 'too_large' | 'unavailable';
+```
+
+- Scope each operation to a project the calling feature authorises. Apply the existing policy checks
+  before a tool can read or change it. Expose short IDs to the model.
+- Resolve paths relative to the project root. Use case-sensitive names and slash separators. Reject
+  absolute paths, empty components, dot segments, backslashes, links and file/directory collisions.
+  Derive directories from file paths. List an empty path as the root.
+- Apply changes in order to the expected revision. Reject a move onto an existing file. A put at an
+  existing path keeps the file ID. Removing and recreating it gives the new file a new ID.
+- Use one writer transaction for revision metadata, the current pointer, the consuming feature's
+  changes and the log entry. Allow a caller to pin a specific snapshot in the same transaction.
+- When the expected revision is stale, report the current revision and change nothing. A retry of a
+  committed operation with the same ID and contents returns its first result even after later edits.
+  Reject reuse of that ID for different contents.
+- Let a caller read a pinned revision while another caller edits the project. Never combine paths
+  from different revisions in one read. A failed read names the file and gives a failure code.
+
+### Blob adapter
+
+The server supplies the adapter to storage. The first adapter uses the existing database pair. The
+storage module seals bytes before handing them to the adapter. Only storage interprets a path.
+
+```ts
+await blobs.put(id, sealed); // → stored, or already stored with identical bytes
+const restored = await blobs.get(id); // → bytes or missing
+await blobs.remove(id); // → success even if already absent
+
+// Storage owns the port. Blob IDs are random internal values independent of paths.
+interface BlobStore {
+  put(id: string, sealed: Uint8Array): Promise<void>;
+  get(id: string): Promise<Uint8Array | null>;
+  remove(id: string): Promise<void>;
+}
+```
+
+- Write immutable blobs before committing references. Refuse a different value at the same ID. Reuse
+  unchanged file versions within a project. Keep keys and blobs separate across projects.
+- Record a pending write before staging bytes. Protect it from collection until the writer commits
+  or abandons the operation. Recover unfinished writes on restart. A failure can leave unreferenced
+  bytes, never a visible revision with missing bytes.
+- Keep the adapter independent of publishing. Widgets own the published revision pointer and decide
+  how to validate a project. A stored directory never executes by itself.
+
+## Constraints
+
+- Keep file contents, paths, names and other personal metadata erasable. Record references and
+  operation outcomes in the log without copying private text into permanent fields.
+- Removing a file leaves earlier revisions readable. Retiring a widget keeps its project. A
+  permanent project forget makes every revision unavailable, including exports still managed by
+  nixie, through the existing [erasure process](../../architecture/core/forgetting.md). Remove
+  active feature references before cleanup. A caller cannot pin an erased revision.
+- Keep all revisions for the first release. Enforce configured project and total byte limits before
+  commit, counting new bytes once and retained history towards the limit. Report what exceeded the
+  limit. Never discard old revisions to make space.
+- Use the [existing backup pair](../../architecture/platform/backups.md) for SQLite. Verify a
+  restore by reading the current and pinned revisions and checking their contents. Exclude pending
+  writes from visible trees after recovery.
+- A future external adapter must preserve a consistent set of blobs for each retained backup and
+  verify them before restore. Block activation until backup, restore and erasure work with that
+  adapter. Copy and verify live blobs before switching readers. Preserve IDs across the switch.
+- The assistant's computer can work on an explicitly supplied copy. No repository, computer or
+  third-party service receives projects automatically.
+
+## Decisions
+
+- Use stable IDs and readable paths so a file can move without breaking a reference.
+- Keep blob access behind an adapter so a deployment can later choose self-hosted object storage.
+- Keep the first deployment on SQLite so you can restore it with the existing databases.
+
+## Designer's calls and assumptions
+
+- **Keep history until explicit erasure.** This makes a bad edit recoverable. Review retention and
+  capacity before implementation in the
+  [storage work item](https://linear.app/zgeoff/issue/GEO-3056/keep-private-project-files-and-their-revisions-on-the-host).
+- **Start with project boundaries.** Copying a file into another project creates an independent
+  copy. This keeps each project's erasure scope understandable.
+
+## Builder decides
+
+Choose the table layout, indexes, internal revision representation, size defaults and collection
+schedule. Test a failed multi-file edit, a concurrent publish, an interrupted write, a restore and
+an erasure with a retained backup.
+
+## Out of scope
+
+General file tools, a second backend, automatic sync and migration of existing definitions or
+skills.
