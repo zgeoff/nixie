@@ -8,6 +8,8 @@ export { imagesConfigSchema } from '../../image/images-config-schema';
 export type { ImageSize } from '../../image/image-size';
 export { imageSizes } from '../../image/image-size';
 export { readImageEntry } from '../../image/read-image-entry';
+export { readImageRow } from '../../image/read-image-row';
+export { imageIDInput } from '../../image/image-id-input';
 export { readErasingImageUUIDs } from '../../image/read-erasing-image-uuids';
 export type { GalleryImage } from '../../image/types';
 export { readGalleryImage } from '../../image/read-gallery-image';

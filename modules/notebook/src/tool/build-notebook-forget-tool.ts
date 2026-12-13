@@ -29,7 +29,7 @@ export function buildNotebookForgetTool(readStore: () => NotebookToolStore): Too
       ...refusalOutput,
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['delete'],
       destinations: [],
       amount: null,
       content: [],

@@ -4,6 +4,27 @@ import { buildRuleEntry } from './build-rule-entry';
 import { readStarterDecisionPoint } from './read-starter-decision-point';
 import { readStarterRules } from './read-starter-rules';
 
+test.each([
+  { tool: 'notebook.forget', outcome: 'allow' },
+  { tool: 'phone.forget', outcome: 'allow' },
+  { tool: 'image.forget', outcome: 'allow' },
+  { tool: 'forget.message', outcome: 'ask' },
+  { tool: 'drive.trash', outcome: 'ask' },
+  { tool: 'archive.remove', outcome: 'ask' },
+])('it applies the starter delete rules to $tool with outcome $outcome', async (row) => {
+  const decide = readStarterDecisionPoint(() => ({
+    effects: ['delete'],
+    destinations: [],
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const result = await decide(buildPolicyCall({ tool: row.tool, toolList: [row.tool], args: {} }));
+
+  expect(result.decision.outcome).toBe(row.outcome);
+});
+
 test('it allows a sandbox task start with memory read and no persona, under the starter rule for notes', async () => {
   const decide = readStarterDecisionPoint(() => ({
     effects: ['note'],

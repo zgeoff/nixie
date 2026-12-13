@@ -13,8 +13,16 @@ const queuedEffects: ReadonlySet<Effect> = new Set([
   'install_package',
 ]);
 
-// A tool whose effects reach outside nixie, or remove its own records for good, runs queued as an action, and every other tool runs
-// direct, inside the turn.
-export function hasQueuedEffect(effects: readonly Effect[]): boolean {
+// The notebook and phone start erasure inside the calling step and finish after it commits.
+// Keep that execution order even after approval. The policy still decides a delete in both cases.
+export function hasQueuedEffect(effects: readonly Effect[], tool?: string): boolean {
+  if (
+    effects.length === 1 &&
+    effects[0] === 'delete' &&
+    (tool === 'notebook.forget' || tool === 'phone.forget')
+  ) {
+    return false;
+  }
+
   return effects.some((effect) => queuedEffects.has(effect));
 }

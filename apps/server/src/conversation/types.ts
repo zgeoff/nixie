@@ -59,6 +59,7 @@ export interface ConversationEndpointTools {
   readonly codeRun: ToolDefinition | null;
   readonly fileSend: ToolDefinition;
   readonly forget: ToolDefinition;
+  readonly imageForget: ToolDefinition;
   readonly readErasure: () => ErasureStuckPort | null;
   readonly search: ConversationSearch | null;
   readonly listen: ConversationListen | null;

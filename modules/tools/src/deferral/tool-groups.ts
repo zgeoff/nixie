@@ -41,7 +41,7 @@ const leading: readonly ToolGroup[] = [
     names: ['coding.'],
     buildText: () => 'coding agents that work on a repository.',
   },
-  { id: 'images', names: ['image.'], buildText: () => 'draw pictures and keep them.' },
+  { id: 'images', names: ['image.'], buildText: () => 'draw, keep and forget pictures.' },
   {
     id: 'files',
     names: ['file.send'],

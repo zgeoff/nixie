@@ -35,7 +35,7 @@ test('it lists a group for each feature that holds a deferred tool and none for 
   expect(lines).toStrictEqual([
     { id: 'phone', text: 'your own number, to read and send texts.' },
     { id: 'google', text: "Robin's Gmail, Calendar and Drive." },
-    { id: 'images', text: 'draw pictures and keep them.' },
+    { id: 'images', text: 'draw, keep and forget pictures.' },
     { id: 'tracker', text: '2 tools' },
   ]);
 });

@@ -88,9 +88,18 @@ allow-narrowing:
   outcome: allow
   effects: [policy_narrow, budget_lower]
 
+allow-personal-erasure:
+  outcome: allow
+  tools: [notebook.forget, phone.forget, image.forget]
+  effects: [delete]
+  note: The assistant can forget its notes, received texts and drawings.
+
 ask-permanent-deletes:
   outcome: ask
   effects: [delete]
+  except:
+    - tools: [notebook.forget, phone.forget, image.forget]
+  note: Ask before any other deletion.
 
 ask-exports:
   outcome: ask

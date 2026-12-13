@@ -11,6 +11,7 @@ import { startConversationEndpoint } from '../conversation/start-conversation-en
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
 import { addLogForget } from '../forget/add-log-forget';
+import { buildImageForgetTool } from '../forget/build-image-forget-tool';
 import { buildLogForgetTool } from '../forget/build-log-forget-tool';
 import { addGoogleConnectors } from '../google/add-google-connectors';
 import { addMailConnectors } from '../mail/add-mail-connectors';
@@ -227,7 +228,12 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         testProviderURL: NIXIE_TEST_BUILD ? (options.harness?.providerURL ?? null) : null,
       });
 
-      const withForget = addLogForget(actions, buildLogForgetTool(apiContext));
+      const withForget = addLogForget(
+        actions,
+        buildLogForgetTool(apiContext),
+        buildImageForgetTool(apiContext),
+      );
+
       const withComputer = addComputerConnector(withForget, parts.find('computer'));
       const withCoding = addCodingConnectors(withComputer, parts.get('context').coding);
       const mail = parts.get('context').mail;
@@ -316,6 +322,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           // with no one feature
           fileSend: buildFileSendTool({ log: parts.get('context').apiContext.log }),
           forget: parts.get('actions').forget.tool,
+          imageForget: parts.get('actions').imageForget.tool,
           readErasure: makeReadErasureStuckPort(() => parts.find('erasure'), {
             nowMs: () => parts.get('context').apiContext.clock.now(),
             stuckAfterMs: options.config.erasure.stuckAfterMs,
