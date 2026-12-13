@@ -245,7 +245,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/calls": "workspace:*",
-        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
     },
