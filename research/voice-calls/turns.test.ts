@@ -83,3 +83,51 @@ test('an interruption waits for a requested tool follow-up to cancel before comm
   turns.committed();
   expect(sent.slice(4)).toEqual(['input_audio_buffer.commit', 'session.update', 'response.create']);
 });
+
+test.each(['cancel', 'commit'])(
+  'a missing %s confirmation drops the cut and keeps the next turn usable',
+  (stage) => {
+    const { sent, turns } = setup();
+    turns.startReply();
+    turns.playAudio();
+    if (stage === 'commit') turns.finishReply();
+    turns.signal('overlap');
+    turns.signal('quiet');
+    const before = sent.length;
+    expect(turns.recover()).toBe(stage);
+    expect(turns.isAutomatic()).toBeTrue();
+    expect(turns.recover()).toBeUndefined();
+    expect(turns.committed()).toBeFalse();
+    expect(turns.startReply()).toBeFalse();
+    expect(turns.playAudio()).toBeFalse();
+    expect(turns.acceptsTools()).toBeFalse();
+    expect(turns.finishReply()).toBeFalse();
+    expect(sent.slice(before)).toEqual(['input_audio_buffer.clear', 'session.update']);
+    turns.speechStarted();
+    expect(turns.startReply()).toBeTrue();
+    expect(turns.playAudio()).toBeTrue();
+    expect(turns.finishReply()).toBeTrue();
+  },
+);
+
+test.each([true, false])(
+  'an already finished reply releases one commit when quiet comes first = %s',
+  (quietFirst) => {
+    const { sent, turns } = setup();
+    turns.startReply();
+    turns.playAudio();
+    turns.signal('overlap');
+    if (quietFirst) turns.signal('quiet');
+    turns.cancelInactive();
+    if (!quietFirst) turns.signal('quiet');
+    turns.finishReply();
+    expect(turns.committed()).toBeTrue();
+    expect(turns.recover()).toBeUndefined();
+    expect(sent.slice(2)).toEqual([
+      'response.cancel',
+      'input_audio_buffer.commit',
+      'session.update',
+      'response.create',
+    ]);
+  },
+);

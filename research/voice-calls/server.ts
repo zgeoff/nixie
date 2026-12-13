@@ -9,7 +9,7 @@ const user = process.env.TRIAL_USER;
 if (origin !== local && (!user || new URL(origin).protocol !== 'https:'))
   throw new Error('Set an HTTPS origin and the allowed login for the private proxy.');
 let active = false;
-let remaining = 5;
+let remaining = process.env.TRIAL_SINGLE_CALL === '1' ? 1 : 5;
 const files = new Map([
   ['/', 'index.html'],
   ['/call.js', 'call.js'],

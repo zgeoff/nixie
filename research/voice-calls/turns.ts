@@ -2,7 +2,13 @@ export type PlaybackSignal = 'overlap' | 'quiet' | 'drained';
 
 type Command =
   | { type: 'session.update'; session: { turn_detection: null | { type: 'server_vad' } } }
-  | { type: 'response.cancel' | 'response.create' | 'input_audio_buffer.commit' };
+  | {
+      type:
+        | 'response.cancel'
+        | 'response.create'
+        | 'input_audio_buffer.commit'
+        | 'input_audio_buffer.clear';
+    };
 
 // Grok can discard short speech during a reply. Choose manual detection before
 // the first audio reaches the caller. Never resend a recording to recover it.
@@ -11,6 +17,7 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
   let reply: 'idle' | 'requested' | 'active' = 'idle';
   let waitingForEnd = false;
   let streaming = false;
+  let discarded = false;
   function automatic() {
     mode = 'automatic';
     send({ type: 'session.update', session: { turn_detection: { type: 'server_vad' } } });
@@ -25,7 +32,13 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
       reply = 'requested';
       send({ type: 'response.create' });
     },
+    speechStarted() {
+      if (mode !== 'automatic') return;
+      discarded = false;
+      heard();
+    },
     startReply() {
+      if (discarded) return false;
       reply = 'active';
       if (mode === 'speaking') {
         send({ type: 'response.cancel' });
@@ -34,6 +47,7 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
       return mode !== 'committing';
     },
     playAudio() {
+      if (discarded) return false;
       streaming = true;
       if (mode === 'automatic') {
         mode = 'playing';
@@ -42,6 +56,7 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
       return mode === 'playing';
     },
     finishReply() {
+      if (discarded) return false;
       streaming = false;
       reply = 'idle';
       if (waitingForEnd) commit();
@@ -66,6 +81,25 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
       automatic();
       send({ type: 'response.create' });
       return true;
+    },
+    cancelInactive() {
+      if (mode !== 'speaking' || reply !== 'active') return;
+      streaming = false;
+      reply = 'idle';
+      if (waitingForEnd) commit();
+    },
+    recover() {
+      if (mode !== 'committing' && !waitingForEnd) return;
+      const stage = waitingForEnd ? 'cancel' : 'commit';
+      waitingForEnd = streaming = false;
+      discarded = true;
+      reply = 'idle';
+      send({ type: 'input_audio_buffer.clear' });
+      automatic();
+      return stage;
+    },
+    acceptsTools() {
+      return !discarded && (mode === 'automatic' || mode === 'playing');
     },
     isAutomatic() {
       return mode === 'automatic';

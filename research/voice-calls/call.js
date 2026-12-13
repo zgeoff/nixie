@@ -132,7 +132,7 @@ async function start() {
         return;
       }
       const event = JSON.parse(data);
-      log(s, 'relay.' + event.type);
+      log(s, 'relay.' + event.type, event.stage ? { stage: event.stage } : {});
       if (event.type === 'ready') {
         ready = true;
         startAudio();
@@ -140,7 +140,12 @@ async function start() {
       if (event.type === 'heard' || event.type === 'response' || event.type === 'finished')
         node.port.postMessage(event.type);
       if (event.type === 'tool') tool.textContent = labels[event.name] ?? 'Lookup';
-      if (event.type === 'retry') tool.textContent = 'No answer · try asking again';
+      if (event.type === 'retry')
+        tool.textContent = event.stage
+          ? 'Missed that · please repeat'
+          : 'No answer · try asking again';
+      if (event.type === 'response' && tool.textContent === 'Missed that · please repeat')
+        tool.textContent = '';
       if (event.type === 'heard' && tool.textContent === 'Paused for your voice')
         tool.textContent = '';
       if (event.type === 'end') finish(s, event.reason);

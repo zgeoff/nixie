@@ -36,7 +36,7 @@ op read 'op://<vault>/<item>/<field>' | bun server.ts
 
 Open [the call screen](http://127.0.0.1:27465) and choose **Start call**. Allow microphone access.
 The server accepts one call at a time, up to five calls of three minutes each, and exits after one
-hour. Press Ctrl+C to stop it earlier.
+hour. Set `TRIAL_SINGLE_CALL=1` for one call. Press Ctrl+C to stop the server.
 
 For a phone trial, put the loopback server behind a private HTTPS reverse proxy on the same host.
 Set `TRIAL_ORIGIN` to its HTTPS origin without a trailing slash and `TRIAL_USER` to the allowed
@@ -63,8 +63,4 @@ transcript.
 
 ## Results
 
-See [answer times and interruptions](results.md).
-
-## Untested
-
-Check [room noise and echo](results.md#untested) on a phone.
+See [answer times and interruptions](results.md). Check [echo](results.md#untested) on a phone.

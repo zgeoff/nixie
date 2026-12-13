@@ -53,6 +53,14 @@ export function openGrok(
   }
   const heard = () => client.send('{"type":"heard"}');
   const turns = createTurns(send, heard);
+  function recover() {
+    if (closed || socket.readyState !== WebSocket.OPEN) return;
+    const stage = turns.recover();
+    if (!stage) return;
+    clearTimeout(settlement);
+    pending.length = rounds = 0;
+    client.send(JSON.stringify({ type: 'retry', stage }));
+  }
   socket.onopen = () => send({ type: 'session.update', session });
   socket.onclose = () => close('Speech service disconnected');
   socket.onerror = () => close('Speech service unavailable');
@@ -68,7 +76,7 @@ export function openGrok(
           client.send('{"type":"ready"}');
           break;
         case 'input_audio_buffer.speech_started':
-          if (turns.isAutomatic()) heard();
+          turns.speechStarted();
           break;
         case 'input_audio_buffer.committed':
           if (turns.committed()) clearTimeout(settlement);
@@ -80,6 +88,7 @@ export function openGrok(
           if (turns.playAudio()) client.send(Buffer.from(event.delta, 'base64'));
           break;
         case 'response.function_call_arguments.done':
+          if (!turns.acceptsTools()) break;
           if (
             typeof event.call_id !== 'string' ||
             typeof event.arguments !== 'string' ||
@@ -126,10 +135,16 @@ export function openGrok(
           break;
         }
         case 'error':
-          if (ready && event.error?.code === 'response_cancel_not_active') break;
+          if (ready && event.error?.code === 'response_cancel_not_active') {
+            turns.cancelInactive();
+            break;
+          }
           if (ready && socket.readyState === WebSocket.OPEN) {
-            // Only a commit acknowledgement or the settlement timeout can resolve the cut.
-            if (turns.isInterrupted()) break;
+            if (turns.isInterrupted()) {
+              client.send('{"type":"interruption_error"}');
+              recover();
+              break;
+            }
             pending.length = 0;
             turns.finishReply();
             client.send('{"type":"finished"}');
@@ -146,7 +161,7 @@ export function openGrok(
     signal(event) {
       if (ready && !closed && socket.readyState === WebSocket.OPEN && turns.signal(event)) {
         clearTimeout(settlement);
-        settlement = setTimeout(() => close('No confirmation · please reconnect'), 5000);
+        settlement = setTimeout(recover, 5000);
       }
     },
     send(samples) {
