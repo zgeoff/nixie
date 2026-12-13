@@ -18,7 +18,8 @@ flowchart LR
   device[Calling device] <-->|Live audio| speech[Speech provider]
   speech <-->|Session events| adapter[Speech adapter]
   adapter <-->|Context, tool requests and results| call[Call thread]
-  text[Text conversation] -->|Recent turns and optional briefing| call
+  text[Text conversation] -->|Optional briefing| call
+  tools -->|Read recent messages on request| text
   call -->|Closing report| text
   call -->|Tool request| tools[Host tool runner]
   tools -->|Result or approval request| call
@@ -68,7 +69,7 @@ interface OpenSpeech {
 }
 
 type CallLine = {
-  source: 'summary' | 'user' | 'assistant' | 'brief' | 'report' | 'outcome';
+  source: 'user' | 'assistant' | 'brief' | 'report' | 'outcome';
   text: string;
 };
 type SpeechUpdate =
@@ -114,26 +115,25 @@ type ToolRequest = { requestID: string; name: string; input: unknown };
 
 ### Context
 
-- When either side starts a call, record the conversation position and create the call thread.
+- When either side starts a call, create the call thread. Open with the approved persona and voice
+  instructions. Never load text messages or a conversation summary automatically.
+- When you call, wake the main conversation in parallel. It can send a relevant briefing through
+  `task.message` or stay silent. Never wait for it to answer before connecting or speaking.
+- Include a brief that arrived before connection once. Deliver later briefs silently at the next
+  turn boundary. Follow the caller's topic even when the brief concerns something else.
 - Use one owner-approved sharing rule for the provider. Cover audio, instructions, history, tool
   descriptions, arguments, results, briefs and reports. Withhold everything else, including tools
   whose results cannot be shared. Require the adapter to disable session storage and document
   provider retention before the owner enables it. Erasing data locally cannot undo sharing it with
   the provider.
-- At connection, supply the approved persona and voice instructions. Quote all history as data.
-- Include the most recent complete exchanges through the recorded position, newest first when
-  choosing what fits, then present them in time order. Add a summary only when approved and limited
-  to earlier material. Never wait for a fresh summary or a text model response.
-- The adapter reserves space for an answer and a tool round within its model's context window. Drop
-  the summary first, then the oldest complete exchanges. Refuse to open if instructions, tools,
-  briefs and pending outcomes still do not fit. Return a short refusal for an oversized result and
-  leave any omitted skill unseen.
-- Keep the existing optional briefing through `task.message`. Include a brief that arrived before
-  connection once. Deliver later briefs silently at the next turn boundary.
+- Quote history and briefs as data. Reserve space for an answer and a tool round within the model's
+  context window. On reconnect, drop the oldest complete call exchanges first. Refuse to open if
+  instructions, tools, briefs and pending outcomes still do not fit. Return a short refusal for an
+  oversized result and leave any omitted skill unseen.
 - Keep the call's transcript and tool results in its own erasable records. Apply the same access and
   forgetting rules to copied context as to the source. Send no raw memory dump or credentials.
-- Before opening or updating a session, register its source record IDs, including summary and
-  history, and the sources of each brief, task input, outcome and report with the
+- Before opening or updating a session, register its source record IDs, including messages returned
+  by `log.read`, and the sources of each brief, task input, outcome and report with the
   [erasure runner](../../architecture/core/forgetting.md). Include derived copies when erasing a
   source. At the start of a forget, stop affected sessions and discard queued context before
   accepting more requests. Reconnect from readable records after erasure.
@@ -141,6 +141,35 @@ type ToolRequest = { requestID: string; name: string; input: unknown };
   readable call log. Include decisions, pending actions and task references. Deliver it once to text
   under the call ID. Attribute decisions only to explicit user statements or recorded actions. Never
   insert spoken replies as the text model's own turns.
+
+### Reading recent messages
+
+When you refer to an earlier exchange that the call and briefing cannot explain, the voice model can
+read recent messages before asking you to repeat yourself. For an unrelated request, answer without
+reading the conversation.
+
+```ts
+log.read({ thread: 'conversation', order: 'newest', limit: 10 });
+// → { entries: [/* latest message first, with eventID, role, recordedAt and text */], next: null }
+
+// Memory module. Extend the existing log.read input for all callers.
+type LogReadInput = {
+  // …existing fields
+  order?: 'newest';
+};
+```
+
+- With `order: 'newest'`, read in descending event sequence, starting at the latest matching entry
+  when the tool runs. Count individual messages and replies. Read directly from the log without
+  waking another model. Keep the existing page size, visibility and forgetting rules.
+- Pass `next` as `after` with the same filters and order to continue toward older entries. New
+  arrivals must neither repeat nor displace entries on later pages.
+- Omit `order` to keep the
+  [existing log reads](../../architecture/core/event-log.md#reading-the-log-from-a-tool). Reject
+  `order` on a search or a single record. Keep word matches newest first and semantic matches in
+  relevance order.
+- Apply the provider sharing rule before sending results. If access is refused or the reference is
+  still ambiguous, ask a short clarifying question. Never guess which action to take.
 
 ### Tools and work that continues after the call
 
@@ -200,14 +229,16 @@ Run the same scripted contract tests against a fake and each real adapter. Chang
 and its settings between providers. If the call runner needs a provider-specific branch, revise the
 contract before comparing speeds.
 
-| What you do                                                  | What to check                                                       |
-| ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Start a call after comparing two train routes in text        | The first reply identifies the second route without a new briefing. |
-| Ask a question the model can answer from the opening context | No tool or background model starts to answer it.                    |
-| Ask for a lookup that needs two tool results                 | You hear one answer supported by both results.                      |
-| Interrupt a reply and change the request                     | Playback stops and the old answer never resumes.                    |
-| Start a long task, keep talking, then hang up                | The result appears once in text.                                    |
-| Reconnect while a request waits                              | The action runs once and the new session never plays stale speech.  |
+| What you do                                                    | What to check                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Call about a delivery after comparing two train routes in text | No history lookup runs and the reply leaves out trains.                        |
+| Refer to the second route before any briefing arrives          | One newest-first read identifies the route without waiting for the text model. |
+| Refer to a route the briefing already identifies               | The voice model answers without another lookup.                                |
+| Ask a question the model can answer from the opening context   | No tool or background model starts to answer it.                               |
+| Ask for a lookup that needs two tool results                   | You hear one answer supported by both results.                                 |
+| Interrupt a reply and change the request                       | Playback stops and the old answer never resumes.                               |
+| Start a long task, keep talking, then hang up                  | The result appears once in text.                                               |
+| Reconnect while a request waits                                | The action runs once and the new session never plays stale speech.             |
 
 Measure at the device. Report connection time, time from the end of speech to the first useful
 words, time to the requested result, longest silent gap and time to stop playback on interruption.
@@ -229,6 +260,8 @@ it. Keep the speech provider separate from the profiles used by the loop.
 - Keep speech native and let the voice model answer directly. You accept a less capable model for
   ordinary conversation in exchange for faster replies.
 - Keep calls separate so each model has its own context and the main conversation retains decisions.
+- Let the conversation brief the call and use `log.read` on demand. A new call can concern a
+  different topic from the last text exchange.
 - Make the speech provider replaceable behind the existing adapter boundary.
 
 ## Designer's calls and assumptions
@@ -250,7 +283,7 @@ it. Keep the speech provider separate from the profiles used by the loop.
 
 ## Open questions
 
-- The owner decides which conversation material may reach a speech provider. Until then, keep the
+- The owner decides which briefs and tool results the provider may receive. Until then, keep the
   [current speech prompt](../../architecture/channels/calls.md) and use invented histories in
   trials.
 - The owner picks the first provider after listening. Check which adapters meet the contract and how
