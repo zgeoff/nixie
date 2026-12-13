@@ -24,6 +24,7 @@ test('it shows the day and model for each self-note without claiming the owner a
       {
         shortID: 'm3cv7t5rye',
         revision: 2,
+        firstRecordedAtMs: Date.UTC(2025, 8, 15, 10),
         recordedAt: Date.UTC(2025, 10, 2, 18, 0),
         text: 'Long lists of chores leave me flat',
         model: null,
@@ -42,7 +43,7 @@ test('it shows the day and model for each self-note without claiming the owner a
     - <memory-text fence="f00000000001">
     Long lists of chores leave me flat
     </memory-text fence="f00000000001">
-      m3cv7t5rye v2 · 2 Nov 2025 · you wrote this"
+      m3cv7t5rye v2 · 15 Sep 2025 · edited 2 Nov 2025 · you wrote this"
   `);
 });
 

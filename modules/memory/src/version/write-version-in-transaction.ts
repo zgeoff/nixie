@@ -211,6 +211,7 @@ async function encodePinnableVersion(
       subject: version.subject,
       version: version.ref.version,
       revision: version.revision,
+      change: version.next.change,
       text: version.next.text.text,
       origin: provenance.origin,
       source: version.next.source ?? provenance.source,

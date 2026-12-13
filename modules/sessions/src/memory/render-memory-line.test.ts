@@ -1,6 +1,26 @@
 import { expect, test } from 'bun:test';
 import { renderMemoryLine } from './render-memory-line';
 
+test.each([
+  ['2026-12-31T11:00:00Z', '31 Dec 2026 · edited 1 Jan'],
+  ['2026-12-31T14:00:00Z', '1 Jan'],
+])('it compares the original day at %s with the edit in the local zone', (first, days) => {
+  const line = renderMemoryLine(
+    {
+      shortID: 'fd8s9m2trw',
+      shownVersion: 2,
+      firstRecordedAtMs: Date.parse(first),
+      recordedAt: Date.parse('2027-01-01T01:00:00Z'),
+      origin: 'owner',
+      source: 'owner',
+      approval: null,
+    },
+    { ownerName: 'Ellis', defaultZone: 'Australia/Sydney', now: new Date('2027-01-02T00:00:00Z') },
+  );
+
+  expect(line).toBe(`fd8s9m2trw v2 · ${days} · Ellis said this`);
+});
+
 test('it renders the target example for an approved conversation item from a pasted page', () => {
   expect(
     renderMemoryLine(
