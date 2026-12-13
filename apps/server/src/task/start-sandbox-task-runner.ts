@@ -3,7 +3,6 @@ import type { Connections } from '@heynixie/connections/runtime';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import type { LoopSettings, SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';
-import { joinListedSkills } from '@heynixie/skills';
 import { buildTurnStop } from '@heynixie/spend';
 import { makeInStepActions } from '../action/make-in-step-actions';
 import { runJobConnectionStatus } from '../connection/run-job-connection-status';
@@ -59,12 +58,6 @@ export async function startSandboxTaskRunner(
     ...(parts.spend === null ? {} : { gateway: parts.spend.gateway }),
     ...(parts.spendContext === null ? {} : { spend: buildTurnStop(parts.spendContext) }),
     skills: {
-      join: (input) =>
-        joinListedSkills(parts.context.log, {
-          thread: input.thread,
-          inForce: parts.inForce.read(),
-          list: input.list,
-        }),
       readCatalog: (query) =>
         readSkillCatalog(
           {

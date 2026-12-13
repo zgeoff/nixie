@@ -117,7 +117,7 @@ export type ApplyOutcome =
       // the ID the apply made, such as a rule's revision; goes into the settlement
       readonly usedBy: string | null;
 
-      // the family's own line for the proposer, such as "call skill.reload"
+      // the family's own line for the proposer
       readonly detail: string | null;
 
       // the stakes of the other proposers of a merged proposal, which also hear the settlement

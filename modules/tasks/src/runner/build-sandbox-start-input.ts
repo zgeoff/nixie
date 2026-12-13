@@ -18,8 +18,8 @@ const skillsSchema = z
   .exactOptional()
   .describe(
     'The skills you hold that the task may read, by name, such as ["tide-tables"]. ' +
-      'With any skill, the task also gets skill.read, skill.reload and skill.reload_all, so ' +
-      'leave those out of tools. Leave it out for a task with no skills.',
+      'With any skill, the task also gets skill.read, so ' +
+      'leave it out of tools. Leave it out for a task with no skills.',
   );
 
 const reportShapeSchema = z

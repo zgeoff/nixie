@@ -1,6 +1,5 @@
-import { countCodePoints } from '@heynixie/tools/definition';
-import type { BodyChange } from './apply-changes';
-import { applyChanges } from './apply-changes';
+import type { BodyChange } from '@heynixie/tools/definition';
+import { applyChanges, countCodePoints } from '@heynixie/tools/definition';
 import { mergeTags } from './merge-tags';
 import type { NoteRefusal } from './note-refusal';
 import { buildRefusal } from './note-refusal';

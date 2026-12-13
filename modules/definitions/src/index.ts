@@ -68,6 +68,7 @@ export type { WrittenSkillEntry } from './written/read-written-skills';
 export type { WrittenSkillChange } from './written/read-written-skill-change';
 export { readWrittenSkillChange } from './written/read-written-skill-change';
 export { readWrittenSkills } from './written/read-written-skills';
+export { readLatestWrittenSkill } from './written/read-latest-written-skill';
 export { readSkillExportURLs } from './skill/read-skill-export-urls';
 
 export type {

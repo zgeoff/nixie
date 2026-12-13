@@ -82,7 +82,7 @@ function buildHandler(family: ProposalKindHandler['family']): ProposalKindHandle
         status: 'done',
         result: { proposalID: row.id, state: 'approved' },
         usedBy: 'made-1',
-        detail: 'call skill.reload',
+        detail: 'the skill is available',
         otherStakes: [],
       }),
     discard: (_run, row, outcome) => Promise.resolve(buildDiscardedOutcome(row, outcome)),

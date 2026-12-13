@@ -1285,7 +1285,6 @@
       "name": "@heynixie/skills",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/async": "workspace:*",
         "@heynixie/clock": "workspace:*",
         "@heynixie/compaction": "workspace:*",
         "@heynixie/db": "workspace:*",
@@ -1293,7 +1292,6 @@
         "@heynixie/log": "workspace:*",
         "@heynixie/policy": "workspace:*",
         "@heynixie/proposals": "workspace:*",
-        "@heynixie/sessions": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",

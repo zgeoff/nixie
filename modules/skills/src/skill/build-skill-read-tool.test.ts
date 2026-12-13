@@ -10,7 +10,6 @@ import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSkillReadTool } from './build-skill-read-tool';
-import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -68,7 +67,6 @@ test('it returns the instructions without their frontmatter and the list of the 
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -107,7 +105,6 @@ test("it labels a skill's text and file list as untrusted, and its name and vers
         clock: createFakeClock({ startMs: 0 }),
         readInForce: () => null,
         runInForceSeed: () => Promise.resolve(),
-        refreshDefinitions: () => Promise.resolve(null),
         readSkillList: () => [],
       }),
     ],
@@ -152,7 +149,6 @@ test('it returns the file at a path inside the skill folder', async () => {
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -219,7 +215,6 @@ test.each([
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -266,7 +261,6 @@ test('it refuses a path the skill has no file at', async () => {
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -324,7 +318,6 @@ test("it refuses a skill that is off the caller's skill list", async () => {
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => seeded.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -347,7 +340,7 @@ test("it refuses a skill that is off the caller's skill list", async () => {
   });
 });
 
-test('it reads the version the task first loaded after a seed changes the skill', async () => {
+test('it reads the current instructions after a seed changes a skill the task already read', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.root, 'skills', 'tide-tables'));
@@ -373,7 +366,6 @@ test('it reads the version the task first loaded after a seed changes the skill'
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => first.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(first.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -407,7 +399,6 @@ test('it reads the version the task first loaded after a seed changes the skill'
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => second.inForce,
     runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(second.inForce),
     readSkillList: () => ['tide-tables'],
   });
 
@@ -428,11 +419,11 @@ test('it reads the version the task first loaded after a seed changes the skill'
     status: 'ok',
     result: {
       skill: 'tide-tables',
-      version: first.inForce?.skills[0]?.skillHash ?? null,
-      text: '# Tides\n',
+      version: second.inForce?.skills[0]?.skillHash ?? null,
+      text: '# Tides by port\n',
       files: [],
     },
-    skillSighting: { name: 'tide-tables', skillHash: first.inForce?.skills[0]?.skillHash ?? '' },
+    skillSighting: { name: 'tide-tables', skillHash: second.inForce?.skills[0]?.skillHash ?? '' },
   });
 });
 
@@ -469,19 +460,11 @@ test.each([
       buildPolicy: () => ({ rules: [], tools: [] }),
     });
 
-    // the thread already pins both skills, as a thread whose first run listed both would
-    await loadOrPinTaskSkills(ctx.log, {
-      thread: 'task-a',
-      inForce: seeded.inForce,
-      list: ['bird-log', 'tide-tables'],
-    });
-
     const tool = buildSkillReadTool({
       log: ctx.log,
       clock: createFakeClock({ startMs: 0 }),
       readInForce: () => seeded.inForce,
       runInForceSeed: () => Promise.resolve(),
-      refreshDefinitions: () => Promise.resolve(seeded.inForce),
       readSkillList: (run) => run.skills ?? [],
     });
 

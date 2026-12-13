@@ -1103,7 +1103,7 @@ test('it gives a job run that lists a skill the skill tools alone, and names no 
       .filter((event) => event.event === 'tools.run_tool_unknown')
       .map((event) => event['tool']),
   }).toStrictEqual({
-    skillTools: ['skill.read', 'skill.reload', 'skill.reload_all'],
+    skillTools: ['skill.read'],
     unknownTools: [],
   });
 });
@@ -1137,7 +1137,7 @@ test('it leaves the code tool out of a job run pinned to a version that lists it
       .filter((event) => event.event === 'tools.run_tool_unknown')
       .map((event) => event['tool']),
   }).toStrictEqual({
-    skillTools: ['skill.read', 'skill.reload', 'skill.reload_all'],
+    skillTools: ['skill.read'],
     unknownTools: [],
   });
 });
@@ -1168,8 +1168,6 @@ test('it gives a job run that lists a skill the code tool beside the skill tools
   expect(tools.filter((name) => /^(?:skill|code)\./u.test(name)).toSorted()).toStrictEqual([
     'code.run',
     'skill.read',
-    'skill.reload',
-    'skill.reload_all',
   ]);
 });
 

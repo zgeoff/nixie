@@ -7,6 +7,47 @@ import { parseRuleFiles } from './parse-rule-files';
 
 test.each<[string, Rule, Partial<RuleCall>, boolean]>([
   [
+    'a condition denying skill writes also denies edits',
+    {
+      id: 'deny-changes',
+      outcome: 'deny',
+      cel: 'tool == "skill.write"',
+      note: 'No skill changes.',
+    },
+    { tool: 'skill.edit', effects: ['note'] },
+    true,
+  ],
+  [
+    'a condition allowing skill writes does not grant retirement',
+    { id: 'allow-writes', outcome: 'allow', cel: 'tool == "skill.write"', note: 'Allow writes.' },
+    { tool: 'skill.retire', effects: ['note'] },
+    false,
+  ],
+  [
+    'a rule asking before skill writes also asks before an edit',
+    { id: 'ask-writes', outcome: 'ask', tools: ['skill.write'] },
+    { tool: 'skill.edit', effects: ['note'] },
+    true,
+  ],
+  [
+    'a rule denying skill writes also denies retirement',
+    { id: 'deny-writes', outcome: 'deny', tools: ['skill.write'] },
+    { tool: 'skill.retire', effects: ['note'] },
+    true,
+  ],
+  [
+    'permission to write a skill alone does not grant permission to edit it',
+    { id: 'allow-writes', outcome: 'allow', tools: ['skill.write'] },
+    { tool: 'skill.edit', effects: ['note'] },
+    false,
+  ],
+  [
+    'an exception for skill writes keeps retirement out of a general note allowance',
+    { id: 'notes', outcome: 'allow', effects: ['note'], except: [{ tools: ['skill.write'] }] },
+    { tool: 'skill.retire', effects: ['note'] },
+    false,
+  ],
+  [
     'a deny that lists memory_write matches a call that declares memory_write',
     { id: 'deny-memory', outcome: 'deny', effects: ['memory_write'] },
     { effects: ['memory_write'] },
