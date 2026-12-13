@@ -54,6 +54,7 @@ export function createInterruptDetector(room = []) {
   let cooldown = 0;
   let overlap = 0;
   let voiced = 0;
+  let speechFrames = 0;
   let lastPeak = 0;
   let lastQuiet = 0;
   const levels = [];
@@ -74,7 +75,7 @@ export function createInterruptDetector(room = []) {
         return { detected: false, gain: 1, pending: false, claim: false };
       }
       levels.push(level);
-      if (levels.length > 60) levels.shift();
+      if (levels.length > 120) levels.shift();
       if (repeatingPeak(levels)) {
         hold = pause = overlap = voiced = lastPeak = 0;
         resetBurst();
@@ -113,10 +114,13 @@ export function createInterruptDetector(room = []) {
       if (!playing || cooldown > 0) {
         overlap = voiced = gaps = 0;
       } else if (speech || overlap) {
+        if (!overlap) speechFrames = 0;
         overlap++;
+        if (speech) speechFrames++;
         if (voiced < 4 && loud && hasPitch(samples)) voiced++;
         gaps = speech ? 0 : gaps + 1;
-        if (gaps >= 4 && voiced < 4) overlap = voiced = gaps = 0;
+        // A brief swell in a continuous tone can match pitch but only trip the level check once.
+        if (gaps >= 4 && (voiced < 4 || speechFrames < 2)) overlap = voiced = gaps = 0;
       } else {
         // Level changes can lag the start of a vowel. Keep consecutive pitched frames.
         voiced = loud && hasPitch(samples) ? Math.min(4, voiced + 1) : 0;

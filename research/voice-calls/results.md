@@ -48,6 +48,11 @@ In a browser replay with a simulated relay, all five short speech clips triggere
 190 ms burst of filtered noise and a steady fan did not. We did not test a real throat clear. The
 detector can mistake a pitched sound for a word or miss an unvoiced command.
 
+We also tried two synthetic fan sounds that repeatedly interrupted playback. We now require two
+frames that sound like speech before treating a brief pitch as a word. A continuous tone with short
+swells no longer interrupted. With a 1 Hz beat we counted one interruption in ten seconds instead of
+four. The detector now remembers enough levels to recognize two cycles of that beat.
+
 We mixed a quiet recording with synthetic fan noise. At half volume, the earlier microphone gate
 discarded 25 of 87 frames containing speech. At quarter volume, it discarded 76. With the gate
 removed, the browser forwarded all 87 at both levels. In a live call, the provider detected no

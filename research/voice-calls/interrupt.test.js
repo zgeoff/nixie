@@ -22,6 +22,24 @@ test.each([
   for (let i = 0; i < 30; i++) frames.push(detector.observe(800, true));
   expect(frames.filter((f) => f.claim)).toHaveLength(claims);
 });
+test.each([1, 0])(
+  'a fan with a %i Hz beat or brief swells settles without repeated interruptions',
+  (beat) => {
+    const detector = createInterruptDetector([800]);
+    const claims = [];
+    for (let frame = 0; frame < 350; frame++) {
+      const samples = Int16Array.from({ length: 480 }, (_, i) => {
+        const phase = (2 * Math.PI * (frame * 480 + i)) / 24000;
+        if (beat) return 1400 * (Math.sin(150 * phase) + Math.sin(151 * phase));
+        const level = [1700, 1750, 1600, 3000][frame % 50] ?? 800;
+        return 1.4 * level * Math.sin(150 * phase);
+      });
+      const result = detector.observe(Math.hypot(...samples) / Math.sqrt(480), true, samples);
+      if (result.claim) claims.push(frame);
+    }
+    expect(claims.filter((frame) => !beat || frame >= 100)).toEqual([]);
+  },
+);
 test('calibration ignores an empty startup buffer and an isolated spike', () => {
   const detector = createInterruptDetector([0, 0, 0, 800, 840, 750, 12000]);
   for (const value of [680, 1100, 750, 900]) {
