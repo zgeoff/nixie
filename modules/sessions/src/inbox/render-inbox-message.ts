@@ -83,6 +83,7 @@ export function renderInboxMessage(
   if (added !== null) {
     return added.render(record, {
       at: formatMessageTime(record.recordedAt, null, times),
+      timeZone: times.defaultZone,
       ownerName: view.messaging.ownerName,
       mint: mintBlockID,
       extra: extras.kindExtra,

@@ -2,7 +2,10 @@ import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pauseNixieInTransaction, resumeNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { buildEventRegistry, readEventsBlock, readEventsNote } from '@heynixie/sessions/events';
+import { writeTestTriggerFire } from '@heynixie/tasks/test-utils';
 import { startTestLog } from '../test-utils/start-test-log';
 import { writeStartRecord } from '../utils/write-start-record';
 import { buildOutageKind } from './build-outage-kind';
@@ -23,9 +26,125 @@ async function setupTest() {
   stack.defer(() => log.writer.stop());
 
   const registry = buildEventRegistry([buildOutageKind(log), buildRestartKind(log)]);
+  const context = { log, definitions: () => ({ snapshotHash: 'sha256:test' }) };
 
-  return { log, registry, context: { log, definitions: () => ({ snapshotHash: 'sha256:test' }) } };
+  return {
+    log,
+    registry,
+    context,
+    pause: () =>
+      withWriteTransaction(log.writer, (tx) =>
+        pauseNixieInTransaction(tx, log, {
+          cause: 'spending',
+          definitions: context.definitions(),
+          by: null,
+          recoveryID: null,
+        }),
+      ),
+    resume: () =>
+      withWriteTransaction(log.writer, (tx) =>
+        resumeNixieInTransaction(tx, log, { by: 'spend', definitions: context.definitions() }),
+      ),
+    fire: (scheduledFor: string) =>
+      writeTestTriggerFire(context, 'conversation', {
+        definitionHash: 'sha256:alarm',
+        scheduledFor,
+        dedupeKey: scheduledFor,
+        firedAt: new Date().toISOString(),
+        isCatchUp: true,
+      }),
+  };
 }
+
+test('it gives the first turn one local hold interval when a reminder fell due in a global pause', async () => {
+  const ctx = await setupTest();
+
+  setSystemTime(new Date('2027-02-02T03:03:00Z'));
+
+  await ctx.pause();
+
+  setSystemTime(new Date('2027-02-02T06:54:00Z'));
+
+  await ctx.resume();
+  await ctx.fire('2027-02-02T03:04:00Z');
+
+  const through = await ctx.fire('2027-02-02T05:00:00Z');
+
+  const block = await readEventsBlock(
+    ctx.registry,
+    { after: 0, through },
+    {
+      ownerName: 'Rory',
+      timeZone: 'Australia/Sydney',
+      isNewSession: true,
+    },
+  );
+
+  expect(block.text?.split('\n').slice(1)).toStrictEqual([
+    '- Tue 2 Feb, 17:54, Sydney · You were held from 14:03 to 17:54 (3 h 51 min).',
+  ]);
+});
+
+test('it omits an idle pause when the reminder was due after the pause ended', async () => {
+  const ctx = await setupTest();
+
+  setSystemTime(new Date('2027-02-02T03:03:00Z'));
+
+  await ctx.pause();
+
+  setSystemTime(new Date('2027-02-02T06:54:00Z'));
+
+  await ctx.resume();
+
+  setSystemTime(new Date('2027-02-02T07:00:00Z'));
+
+  const through = await ctx.fire('2027-02-02T07:00:00Z');
+
+  const block = await readEventsBlock(
+    ctx.registry,
+    { after: 0, through },
+    {
+      ownerName: 'Rory',
+      timeZone: 'Australia/Sydney',
+    },
+  );
+
+  expect(block.text).toBeNull();
+});
+
+test('it joins an overnight pause and a restart into one notice when work was waiting', async () => {
+  const ctx = await setupTest();
+
+  setSystemTime(new Date('2027-03-10T23:00:00Z'));
+
+  await ctx.pause();
+
+  const upAtMs = Date.parse('2027-03-11T00:10:00Z');
+
+  setSystemTime(new Date(upAtMs));
+
+  await writeStartRecord(ctx.context, { tools: [], personaVersion: null }, '0.11.0', {
+    processStartedAtMs: upAtMs,
+    lastAliveAtMs: Date.parse('2027-03-10T23:15:00Z'),
+    thresholdMs: 600_000,
+  });
+
+  setSystemTime(new Date('2027-03-11T00:30:00Z'));
+
+  await ctx.resume();
+
+  const through = await ctx.fire('2027-03-10T23:10:00Z');
+
+  const block = await readEventsBlock(
+    ctx.registry,
+    { after: 0, through },
+    { ownerName: 'Rory', timeZone: 'UTC' },
+  );
+
+  expect(block.text?.split('\n').filter((line) => line.includes('You were held'))).toStrictEqual([
+    '- Thu 11 Mar, 00:30, UTC · You were held from 10 Mar 23:00 to 11 Mar 00:30 (1 h 30 min).',
+  ]);
+});
 
 test('it keeps the outage when ten earlier events fill the cap', async () => {
   const given = { tools: ['memory_search'], personaVersion: 'sha256:persona' };
@@ -52,16 +171,18 @@ test('it keeps the outage when ten earlier events fill the cap', async () => {
     thresholdMs: 600_000,
   });
 
+  const through = await ctx.fire('2025-10-13T21:30:00Z');
+
   const block = await readEventsBlock(
     ctx.registry,
-    { after: 1, through: 12 },
+    { after: 1, through },
     { ownerName: 'Avery', timeZone: 'UTC' },
   );
 
   const lines = block.text?.split('\n') ?? [];
 
   expect(lines[1]).toBe(
-    '- Mon 13 Oct, 22:40, UTC · nixie was down from Mon 13 Oct, 21:05, UTC to Mon 13 Oct, 22:40, UTC.',
+    '- Mon 13 Oct, 22:40, UTC · You were held from 21:05 to 22:40 (1 h 35 min).',
   );
 
   expect(lines.at(-1)).toBe('…and 1 more');
@@ -120,12 +241,14 @@ test('it leaves the outage out of the events a rebuilt session replays', async (
     thresholdMs: 600_000,
   });
 
+  const through = await ctx.fire('2025-10-13T21:30:00Z');
+
   const block = await readEventsBlock(
     ctx.registry,
-    { after: 0, through: 2 },
+    { after: 0, through },
     { ownerName: 'Avery', timeZone: 'UTC', isNewSession: true, isReplay: true },
   );
 
-  expect(block.text).not.toContain('nixie was down');
+  expect(block.text).not.toContain('You were held');
   expect(block.text).toContain('nixie restarted on version 0.12.0');
 });

@@ -48,9 +48,10 @@ async function setupTest() {
     readInbox: (
       inbox: Parameters<typeof readTurnBatch>[1],
       toldWaitNotices: ReadonlySet<number> = new Set(),
+      defaultZone = 'UTC',
     ) =>
       readTurnBatch({ log: spend.log, readDefinitionVersion: () => Promise.resolve(null) }, inbox, {
-        times: { defaultZone: 'UTC', now: new Date(spend.clock.now()) },
+        times: { defaultZone, now: new Date(spend.clock.now()) },
         view: buildMockTaskMessageView(),
         imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
         toldWaitNotices,
@@ -447,7 +448,7 @@ test('it restates a standing provider stop that gains a route and holds a task o
   ]);
 });
 
-test('it tells the model its next wake that it waited about so many minutes for a limit, with no dollar figure and no route', async () => {
+test('it tells the model the local time and duration of its hold without giving the cause', async () => {
   const ctx = await setupTest();
 
   ctx.gateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
@@ -466,12 +467,10 @@ test('it tells the model its next wake that it waited about so many minutes for 
 
   const message = batch.messages.map((entry) => entry.text).join('\n');
 
-  expect(message).toInclude(
-    'This task waited about 5 min for a spending limit and has resumed. Nothing was lost.',
-  );
+  expect(message).toInclude('You were held from 09:00 to 09:05 (5 min).');
 
   // the message's id is random hex, so a figure counts only as a whole word
-  expect(message).not.toMatch(/\$|dollar|\bplan\b|\b41(?:\.2)?\b/u);
+  expect(message).not.toMatch(/\$|dollar|spending|limit|\bplan\b|\b41(?:\.2)?\b/u);
 
   // a row number is no ID for the model to read; the notice's short ID is, and it stays the same
   expect(message).not.toInclude(`[#${String(notices[0]?.record.sequence)}]`);
@@ -483,7 +482,7 @@ test('it tells the model its next wake that it waited about so many minutes for 
   const again = await ctx.readInbox(notices.map((notice) => notice.record));
 
   expect([message, again.messages.map((entry) => entry.text).join('\n')]).toSatisfyAll(
-    (text: string) => text.includes(`[${shortID}] This task waited`),
+    (text: string) => text.includes(`[${shortID}] You were held`),
   );
 });
 
@@ -527,11 +526,13 @@ test("it tells a notice in a turn's opening with the notice's short ID and the s
   const notices = await ctx.readWaitNotices();
 
   const inbox = notices.map((notice) => notice.record);
-  const times = { defaultZone: 'UTC', now: new Date(ctx.clock.now()) };
+  const times = { defaultZone: 'Australia/Sydney', now: new Date(ctx.clock.now()) };
 
-  const batch = await ctx.readInbox(inbox);
+  const batch = await ctx.readInbox(inbox, new Set(), times.defaultZone);
 
   const shown = batch.messages.map((entry) => entry.text).join('\n\n');
+
+  expect(shown).toInclude('You were held from 20:00 to 20:05 (5 min).');
 
   expect([renderToldWaitNotices(inbox, times), renderToldWaitNotices(inbox, times)]).toStrictEqual([
     shown,

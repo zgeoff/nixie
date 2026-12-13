@@ -15,7 +15,11 @@ export function renderToldWaitNotices(
 
   return records
     .map((record) =>
-      renderSpendWaitNotice(record, formatMessageTime(record.recordedAt, null, times)),
+      renderSpendWaitNotice(
+        record,
+        formatMessageTime(record.recordedAt, null, times),
+        times.defaultZone,
+      ),
     )
     .join('\n\n');
 }

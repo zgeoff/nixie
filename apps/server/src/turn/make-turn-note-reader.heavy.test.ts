@@ -245,6 +245,15 @@ test('it lists the outage before an event queued during it in the next turn', as
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 5)));
 
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'owner_message',
+      definitions: ctx.context.definitions(),
+      thread: conversationTaskID,
+      erasable: { text: 'Check the tide table too.' },
+    },
+  ]);
+
   const written = await ctx.notebook.write(
     { writer: 'conversation', model: 'model-a' },
     { title: 'Tidal pools', body: 'The eastern pools fill first.' },
@@ -271,7 +280,7 @@ test('it lists the outage before an event queued during it in the next turn', as
   const turn = await conversation.send('And tomorrow?');
 
   expect(turn.input[0]?.text).toMatch(
-    /nixie was down from [^\n]+ to [^\n]+\.\n[^]*The owner forgot note /u,
+    /You were held from [^\n]+ to [^\n]+\.\n[^]*The owner forgot note /u,
   );
 });
 
@@ -298,6 +307,15 @@ test('it lists the outage in one turn only, and not again in the turn after', as
   await conversation.send('When is high tide?');
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 5)));
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'owner_message',
+      definitions: ctx.context.definitions(),
+      thread: conversationTaskID,
+      erasable: { text: 'Check the tide table too.' },
+    },
+  ]);
 
   const written = await ctx.notebook.write(
     { writer: 'conversation', model: 'model-a' },
@@ -326,7 +344,7 @@ test('it lists the outage in one turn only, and not again in the turn after', as
 
   const turn = await conversation.send('And the day after?');
 
-  expect(turn.input[0]?.text).not.toInclude('nixie was down');
+  expect(turn.input[0]?.text).not.toInclude('You were held');
 });
 
 test('it starts the range of the turn after an outage from the position the outage turn saved', async () => {

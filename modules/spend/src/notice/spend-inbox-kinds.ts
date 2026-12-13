@@ -8,6 +8,6 @@ export const spendInboxKinds: readonly InboxKind[] = [
   {
     kind: waitNoticeCodec.kind,
     wakes: () => false,
-    render: (record, context) => renderSpendWaitNotice(record, context.at),
+    render: (record, context) => renderSpendWaitNotice(record, context.at, context.timeZone),
   },
 ];
