@@ -105,27 +105,6 @@ test.each<[string, LogRecord[], Partial<CompactionFacts>, CompactionNeed | null]
     null,
   ],
   [
-    'a profile with no window',
-    [
-      buildMockTranscriptOpenedRecord({ sequence: 1 }),
-      buildMockInputAddedRecord({ sequence: 2 }),
-      buildMockRequestStartedRecord({ sequence: 3 }),
-      buildMockMessageRecord({
-        sequence: 4,
-        request: 3,
-        usage: {
-          uncachedInputTokens: 189_900,
-          cacheReadTokens: 0,
-          cacheWrite5mTokens: 0,
-          cacheWrite1hTokens: 0,
-          outputTokens: 100,
-        },
-      }),
-    ],
-    { contextWindow: null },
-    null,
-  ],
-  [
     'a turn that is not starting',
     [
       buildMockTranscriptOpenedRecord({ sequence: 1 }),

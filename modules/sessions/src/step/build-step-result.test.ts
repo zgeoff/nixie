@@ -1,13 +1,12 @@
 import { expect, test } from 'bun:test';
 import { bindHarness } from '@heynixie/models';
-import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { encodeInboxUUID } from '../inbox/encode-inbox-uuid';
 import { buildStepResult } from './build-step-result';
 
 function setupTest() {
   return {
     agentSDK: bindHarness(buildMockModelProfile()),
-    codex: bindHarness(buildMockCodexProfile()),
     source: {
       definitions: () => ({ snapshotHash: 'sha256:test' }),
       model: { model: 'claude-test-1', profile: 'chat-direct' },
@@ -258,7 +257,7 @@ test('it keeps the text a silent turn wrote, and marks its turn end silent', () 
   );
 });
 
-test('it stores no session point for a step on a harness with no session, and records the outcome of the turn', () => {
+test('it stores the session point and outcome of a turn that reached its limit', () => {
   const ctx = setupTest();
 
   const result = buildStepResult(
@@ -273,6 +272,7 @@ test('it stores no session point for a step on a harness with no session, and re
         ended: [
           {
             type: 'ended',
+            boundary: ctx.boundary,
             outcome: 'limit',
             stopReason: 'tool_use',
             turns: 2,
@@ -291,7 +291,7 @@ test('it stores no session point for a step on a harness with no session, and re
       isSilent: false,
       runID: 'step-1@1',
       silent: new Set(),
-      harness: ctx.codex,
+      harness: ctx.agentSDK,
       prices: null,
       memory: { pinnedCore: [], retrieved: [], invalidatedThrough: 0 },
     },
@@ -300,7 +300,10 @@ test('it stores no session point for a step on a harness with no session, and re
 
   const ended = result.records.find((record) => record.kind === 'model.turn_ended');
 
-  expect([result.sessionBoundary, ended?.payload?.['outcome']]).toStrictEqual([null, 'limit']);
+  expect([result.sessionBoundary, ended?.payload?.['outcome']]).toStrictEqual([
+    JSON.stringify(ctx.boundary),
+    'limit',
+  ]);
 });
 
 test('it fails a step whose turn overflowed', () => {
@@ -319,6 +322,7 @@ test('it fails a step whose turn overflowed', () => {
           ended: [
             {
               type: 'ended',
+              boundary: ctx.boundary,
               outcome: 'overflow',
               stopReason: null,
               turns: 1,
@@ -337,7 +341,7 @@ test('it fails a step whose turn overflowed', () => {
         isSilent: false,
         runID: 'step-1@1',
         silent: new Set(),
-        harness: ctx.codex,
+        harness: ctx.agentSDK,
         prices: null,
         memory: { pinnedCore: [], retrieved: [], invalidatedThrough: 0 },
       },
@@ -409,10 +413,10 @@ test('it fails a step whose earlier ended frame broke the contract, though its l
               stopReason: 'end_turn',
               turns: 1,
               usage: ctx.usage,
-              context: { size: 10, window: 100 },
             },
             {
               type: 'ended',
+              boundary: ctx.boundary,
               outcome: 'finished',
               stopReason: 'end_turn',
               turns: 1,
@@ -431,13 +435,13 @@ test('it fails a step whose earlier ended frame broke the contract, though its l
         isSilent: false,
         runID: 'step-1@1',
         silent: new Set(),
-        harness: ctx.codex,
+        harness: ctx.agentSDK,
         prices: null,
         memory: { pinnedCore: [], retrieved: [], invalidatedThrough: 0 },
       },
       [],
     ),
-  ).toThrow('it sent a context size');
+  ).toThrow('it ended its turn with no session point');
 });
 
 test('it acknowledges a silent record that the guest never reports read, and a read record that was sent', () => {

@@ -81,7 +81,7 @@ refresh the token. The gateway returns the refusal, and the caller decides wheth
 Price final token usage at the route's rates, including cache and long-prompt rates. For a Messages
 stream, wait for the stop event as well as the usage events because the deltas carry running usage.
 For a Responses stream, use the complete usage from the terminal event to record the charge even
-when Codex stops reading there. Pass streamed bytes through while reading usage. If stream
+when the guest stops reading there. Pass streamed bytes through while reading usage. If stream
 completion starts a charge, wait for it before closing the stream.
 
 The upstream provider can bill a reply even if the connection breaks. If the provider may have

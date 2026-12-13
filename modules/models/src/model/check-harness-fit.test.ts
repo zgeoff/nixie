@@ -3,16 +3,7 @@ import { checkHarnessFit } from './check-harness-fit';
 
 test.each([
   ['conversation', 'agent-sdk', { fits: true, missing: [], role: 'conversation' }],
-  ['task', 'codex', { fits: true, missing: [], role: 'task' }],
-  [
-    'conversation',
-    'codex',
-    {
-      fits: false,
-      missing: ['resume', 'resume-at-entry', 'live-messages', 'summarize', 'context-window'],
-      role: 'conversation',
-    },
-  ],
+  ['task', 'agent-sdk', { fits: true, missing: [], role: 'task' }],
   ['conversation', 'loop', { fits: true, missing: [], role: 'conversation' }],
   ['task', 'loop', { fits: true, missing: [], role: 'task' }],
   ['call', 'loop', { fits: false, missing: [], role: 'call' }],

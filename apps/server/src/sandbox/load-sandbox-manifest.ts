@@ -8,7 +8,9 @@ export const imageRefSchema = z
   .string()
   .regex(/^[^\s@]+@sha256:[\da-f]{64}$/u, 'an image reference pinned by digest');
 
-const manifestSchema = buildImageShape(sandboxImageKeys, imageRefSchema, 'optional');
+const manifestSchema = buildImageShape(sandboxImageKeys, imageRefSchema, 'optional').extend({
+  codex: z.never({ error: 'remove the codex key from the sandbox manifest' }).optional(),
+});
 
 export type SandboxImages = Readonly<Partial<Record<SandboxImageKey, SandboxImage>>>;
 

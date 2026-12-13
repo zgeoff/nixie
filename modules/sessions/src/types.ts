@@ -27,8 +27,7 @@ export interface SkillCatalogInput {
   readonly thread: string;
   readonly list: readonly string[];
 
-  // null when the harness reports none
-  readonly contextWindow: number | null;
+  readonly contextWindow: number;
 }
 
 // What a run's definition asks to put on the pin of its task.

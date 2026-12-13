@@ -45,12 +45,13 @@ export const loopProfileSchema = z
     // true when the credential is a plan login
     plan_login: z.boolean().default(false),
 
+    // The deployment loader strips unknown keys. Dropping this one would switch to API billing.
+    chatgpt_login: z.never({ error: 'replace chatgpt_login with plan_login' }).optional(),
+
     // false for a model that cannot load a tool inside a conversation
     tool_search: z.boolean().default(true),
   })
   .superRefine((input, ctx) => {
-    // a ChatGPT plan's requests go to the model gateway's plan route of the profile's ID, as a Codex
-    // plan profile's do
     if (input.plan_login && input.api === 'openai-responses' && !isChatGPTBaseURL(input.base_url)) {
       ctx.addIssue({
         code: 'custom',

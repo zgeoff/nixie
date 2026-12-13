@@ -157,3 +157,43 @@ test.each(['web', 'coding'])(
     );
   },
 );
+
+test('it refuses a ChatGPT plan migrated to loop with the retired login key', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.path,
+    [
+      'models:',
+      '  profiles:',
+      '    voyage:',
+      '      harness: loop',
+      '      api: openai-responses',
+      '      base_url: https://chatgpt.com',
+      '      credential: deployment:voyage',
+      '      chatgpt_login: true',
+      '      model: gpt-test-1',
+      '      effort: medium',
+      '      context_window: 200000',
+      '    voice:',
+      '      harness: agent-sdk',
+      '      base_url: https://api.anthropic.com',
+      '      credential: deployment:voice',
+      '      auth_header: x-api-key',
+      '      model: claude-test-1',
+      '      effort: medium',
+      '  roles: { conversation: voyage, call: voice }',
+      'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
+      'definitions:',
+      '  source: { kind: path, path: /etc/nixie/definitions }',
+      'spendStop:',
+      '  control: http://127.0.0.1:18091',
+      '  token: deployment:gateway-control',
+      '  modelURL: http://127.0.0.1:18090',
+    ].join('\n'),
+  );
+
+  expect(readDeploymentConfig(ctx.path)).rejects.toThrow(
+    'models.profiles.voyage.chatgpt_login: replace chatgpt_login with plan_login',
+  );
+});

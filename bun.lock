@@ -377,7 +377,6 @@
         "@heynixie/web": "workspace:*",
         "@impz/testing": "catalog:",
         "@modelcontextprotocol/client": "catalog:",
-        "@modelcontextprotocol/server": "catalog:",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
         "msw": "catalog:",
@@ -445,18 +444,6 @@
       "peerDependencies": {
         "@pulumi/kubernetes": ">=4.34.2 <5",
         "@pulumi/pulumi": ">=3.268.0 <4",
-      },
-    },
-    "guests/codex": {
-      "name": "@heynixie/codex",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/wire": "workspace:*",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/testing": "workspace:*",
       },
     },
     "guests/computer": {
@@ -1943,8 +1930,6 @@
     "@heynixie/channels": ["@heynixie/channels@workspace:modules/channels"],
 
     "@heynixie/clock": ["@heynixie/clock@workspace:libs/clock"],
-
-    "@heynixie/codex": ["@heynixie/codex@workspace:guests/codex"],
 
     "@heynixie/coding": ["@heynixie/coding@workspace:modules/coding"],
 

@@ -50,9 +50,6 @@ interface RunnerOptions {
   readonly startGuest?: StartLoopGuest;
   readonly spend?: TurnStop;
 
-  // the window of the conversation's profile, which sets none unless a test gives one
-  readonly contextTokens?: number;
-
   // the loop profile's image limit, which keeps its default unless a test gives one
   readonly images?: ImageTally;
 
@@ -231,8 +228,7 @@ async function setupTest() {
         ...(options.spend === undefined ? {} : { spend: options.spend }),
         context: tasks.context,
 
-        // the loop harness's record, with the window the test gives or none
-        harness: { ...bindHarness(profile), contextWindow: options.contextTokens ?? null },
+        harness: bindHarness(profile),
         profile: {
           profile,
           credential: buildMockCredentialRef(),
@@ -568,22 +564,19 @@ test('it compacts at a turn start from the context of the newest answer that rep
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
   const { usage: _usage, ...unreported } = buildMockLoopAnswer('Bed 4 holds leeks.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
-      },
-      { kind: 'answer', answer: unreported },
-      { kind: 'answer', answer: buildMockLoopAnswer('You asked about beds 3 and 4.') },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds garlic.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+    },
+    { kind: 'answer', answer: unreported },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked about beds 3 and 4.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds garlic.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
@@ -661,20 +654,17 @@ test("it sums up a transcript at the threshold before the turn's request, and se
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
   const summary = buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: { ...summary, usage: { ...summary.usage, uncachedInputTokens: 5000 } },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: { ...summary, usage: { ...summary.usage, uncachedInputTokens: 5000 } },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
@@ -727,20 +717,17 @@ test('it sends the compaction the transcript as text with no tools, and the next
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.'),
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.'),
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
@@ -898,20 +885,17 @@ test('it holds the turn with overflow_after_compaction when the request after a 
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-      },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'Here is the whole seed catalogue.');
@@ -931,20 +915,17 @@ test("it sends nothing and holds the turn again when the newest transcript's fir
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-      },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'Here is the whole seed catalogue.');
@@ -1027,20 +1008,17 @@ test("it sends no threshold compaction again, and sends the turn, when a step th
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'invalid_request', detail: 'messages.1: empty' },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'invalid_request', detail: 'messages.1: empty' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
 
@@ -1087,20 +1065,17 @@ test('it writes a failed compaction at the threshold and sends the turn on the t
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
@@ -1139,7 +1114,6 @@ test('it writes a failed compaction at the threshold when no guest starts for it
   const starts = { count: 0 };
 
   const started = await ctx.startRunner([], {
-    contextTokens: 200_000,
     startGuest: () => {
       starts.count += 1;
 
@@ -1176,27 +1150,24 @@ test('it ends a compaction whose answer calls a tool with its usage, stores no m
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: {
-          ...full,
-          stop: 'calls',
-          message: {
-            ...full.message,
-            content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
-          },
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: {
+        ...full,
+        stop: 'calls',
+        message: {
+          ...full.message,
+          content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
         },
       },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
@@ -1298,28 +1269,25 @@ test("it counts a failed compaction from 1 again on a transcript whose opening w
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-      },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
-      },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+    },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
@@ -1342,16 +1310,13 @@ test('it stores none of the compaction records and ends the step held when a for
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
 
@@ -1602,21 +1567,18 @@ test("it opens with the reason forget after a forget's finish removes a compacti
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.'),
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds beans.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.'),
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds beans.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
@@ -1653,21 +1615,18 @@ test("it opens with no summary after a forget's session cleanup of the thread re
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
 
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
-      },
-      {
-        kind: 'answer',
-        answer: buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.'),
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds beans.') },
-    ],
-    { contextTokens: 200_000 },
-  );
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: buildMockLoopAnswer('You asked what grows in bed 3, and it holds kale.'),
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds beans.') },
+  ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');

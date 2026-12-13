@@ -3,7 +3,6 @@ import type { Log } from '@heynixie/log/records';
 import type { Harness } from '@heynixie/models';
 import type { SkillsConfig } from '@heynixie/skills';
 import { loadOrPinTaskSkills, renderSkillCatalog } from '@heynixie/skills';
-import invariant from 'tiny-invariant';
 
 export interface SkillCatalogLoaderOptions {
   readonly log: Log;
@@ -17,12 +16,7 @@ export interface SkillCatalogLoaderOptions {
 export function makeSkillCatalogLoader(
   options: SkillCatalogLoaderOptions,
 ): (taskID: string) => Promise<string | null> {
-  const window = options.harness.contextWindow;
-
-  // Only the conversation builds a catalog, and its role needs the context-window capability.
-  invariant(window !== null, 'the harness of a skill catalog reports no context window');
-
-  const capTokens = Math.floor(window * options.skills.catalogShare);
+  const capTokens = Math.floor(options.harness.contextWindow * options.skills.catalogShare);
 
   return async (taskID) => {
     const inForce = options.readInForce();

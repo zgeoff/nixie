@@ -12,7 +12,6 @@ export function readDeferredTools(
   const isListed = match(run.turnProfile)
     .with({ harness: 'agent-sdk' }, (profile) => profile.requestRewrite === null)
     .with({ harness: 'loop' }, () => isLoopToolSearch(run.profile))
-    .with({ harness: 'codex' }, () => false)
     .exhaustive();
 
   if (!isListed) {

@@ -5,8 +5,8 @@
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of a task step and its recovery, parts 2 and 4 of the
-[build order](README.md#readiness). It also holds the forgets in flight of part 6, and `isKept`, of
-part 7.
+[build order](README.md#build-order). It also holds the forgets in flight of part 6, and `isKept`,
+of part 7.
 
 A task step on this harness sends at most one turn request that a model answers, and runs the tool
 calls of that answer. It also sends at most one compaction request. The step stores each record as
@@ -62,7 +62,11 @@ interface CallState {
 ```ts
 // tools module. Stores the result of a call whose tool_called record exists and has no result.
 // It prepares nothing, asks the decision point nothing, queues nothing and runs no tool.
-function settleOpenCall(called: CalledRecord, run: ToolRun): Promise<void>;
+function settleOpenCall(
+  called: LogRecord,
+  run: ToolRun,
+  options: ToolCallOptions,
+): Promise<WrittenResult>;
 
 interface ToolRun {
   // …existing fields
@@ -285,11 +289,12 @@ Request limits and spend:
   The conversation has none. The harness reads it without the `turn-limit` capability.
 - A step whose turn already holds that many `model.request_started` records sends no request. It
   commits with `model.turn_ended` and the outcome `limit`, and its result names no limit, as on the
-  older harnesses. The task run's `turns` meter counts the turn once, and that turn does not end the
-  task run on a meter.
-- A `model.message` or a `model.request_ended` whose guest reported no usage holds none, and counts
-  nothing toward any spend count. A request that a kill cut, or whose frame never left, holds none
-  too.
+  Agent SDK harness. The task run's `turns` meter counts the turn once. No meter ends the task run
+  on that turn.
+- Without reported usage, the host records no usage on `model.message` or `model.request_ended` and
+  adds nothing to the task's budget. The
+  [model gateway](../../../architecture/policy/model-gateway.md#reply-charges) counts requests
+  independently and can estimate a charge when a reply breaks off.
 - nixie counts spend in 4 places, and the harness changes none of them:
 
   | Count                                | What it reads                                                            | On this harness                                                                   |
@@ -389,8 +394,9 @@ Compaction and overflow:
 
 - A step that starts a turn compacts first when the context of the newest `model.message` with usage
   after the transcript's opening record is at or past the threshold that
-  [compaction](../../../architecture/core/conversation-turns.md#compaction) describes. A transcript
-  with no answer since its opening never compacts. The step first writes any opening record that
+  [compaction](../../../architecture/core/conversation-turns.md#compaction) describes. Without
+  reported usage since the opening, the step skips the threshold check. An overflow can still
+  trigger compaction. The step first writes any opening record that
   [records](records.md#constraints) calls for, so it never compacts an invalidated transcript, and a
   summary always follows the opening of the transcript it sums up. The context is the count the
   model API gave for that request, so it holds the tokens of every image the request carried.
@@ -450,9 +456,9 @@ Compaction and overflow:
   intent is stored and no result is, and K8, where one result is stored and the other calls are not.
   The host has stopped the guest by K4, where the model's whole answer has arrived and no call has
   started, under the rules for one request at a time. K4 to K8 therefore kill only the host.
-- **A new guest process per step keeps the prompt cache.** The spike read 0, 8,046 and 8,338 cached
-  tokens on the 3 requests of one turn, outside a sandbox. The builder checks the same in a real
-  sandbox, and keeps one guest for the steps of a turn when the cache misses.
+- **The host starts a guest for each request.** Outside a sandbox, the model read 0, 8,046 and 8,338
+  cached tokens on successive requests in one turn during the spike. Check cache use again in a real
+  sandbox.
 - **A step compacts once.** A turn request that overflows on a transcript the step has just summed
   up holds an inbox too large for the window, which a second summary would not shrink. Compacting
   again was the other option.
@@ -475,20 +481,20 @@ Compaction and overflow:
   writes a second note or searches again on a paid tool, as the scripted model did in the spike. You
   see 2 copies and can forget one, and the budget shows a second charge. The action queue's unknown
   outcome covers every tool with an effect outside nixie.
-- **A request that ends with no reported usage, such as one a host kill cuts, counts nothing.** A
-  task's budget can therefore run a little past its number. You see the request in the provider's
-  own usage, and the provider's limit on the key, the plan or the card caps the overrun.
+- **If a request ends without reported usage, the host adds nothing to the task's budget.** This can
+  happen if the host stops mid-request. A task's budget can therefore run a little past its number.
+  You see the request in the provider's own usage, and the provider's limit on the key, the plan or
+  the card caps the overrun.
 - **A frame past the guest's limit stops the thread until you forget the large input.** No later
   step leaves text out, so each step that meets it throws `frame_over_limit` again. It reaches you
   as a conversation that waits, or a task that fails, with a cause that names the size. You put it
   right by forgetting the message that holds the text, which opens a new transcript.
 - **An opening record inside a turn makes the model start the turn's work again.** A forget, the
-  expiry age or an overflow in the middle of a turn does it. It reaches the model, which may repeat
-  a direct write, and you see 2 copies. A turn that runs again does the same today.
+  expiry age or an overflow can trigger a new opening mid-turn. The model may ask for another direct
+  write even though the host reuses each stored result. If you find two copies, you can forget one.
 
 ## Builder decides
 
-- Whether one guest process serves several steps of a turn.
 - The wording of the interruption result and of each step error's cause.
 - Where the fault points at each commit inside a step sit, and their names.
 - The name of the config key for the limit of 3 unanswered requests.

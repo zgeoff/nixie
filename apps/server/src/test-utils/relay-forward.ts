@@ -1,5 +1,4 @@
-// A TCP forwarder for the relay imp of the codex gates: it passes each connection, byte for byte, to
-// a port on the imp's own loopback. Run it in the imp with Bun:
+// Forward connections to a port on the relay imp's loopback. Run this command in the imp.
 // `bun relay-forward.ts <listen_port> <target_port>`.
 
 export interface RelayForward {

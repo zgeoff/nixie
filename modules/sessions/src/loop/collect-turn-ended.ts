@@ -13,8 +13,7 @@ import { toContextTokens } from './to-context-tokens';
 export interface TurnEndedFacts {
   readonly prices: ModelPrices | null;
 
-  // the profile's context window, or null when it sets none
-  readonly contextWindow: number | null;
+  readonly contextWindow: number;
 }
 
 type TurnEndedPayload = Omit<ReturnType<typeof modelTurnEndedCodec.decode>, 'model' | 'profile'>;
@@ -52,10 +51,7 @@ export function collectTurnEnded(
     stopReason: answered?.stop ?? null,
     turns,
     ...collectTurnSpend(records, facts.prices),
-    ...(contextSize === null ? {} : { contextSize }),
-    ...(contextSize === null || facts.contextWindow === null
-      ? {}
-      : { contextWindow: facts.contextWindow }),
+    ...(contextSize === null ? {} : { contextSize, contextWindow: facts.contextWindow }),
     ...collectTurnMarks(records),
     sessionImageBytes: 0,
     sessionImageCount: 0,

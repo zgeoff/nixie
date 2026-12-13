@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bindHarness } from '@heynixie/models';
-import { buildMockCodexProfile, buildMockLoopProfile } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import { loopTurnProfileSchema } from '@heynixie/wire/loop';
 import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { PlanLoginError } from './plan-login-error';
@@ -11,48 +11,32 @@ function setupTest() {
 
   return {
     spend,
-    planProfile: buildMockCodexProfile({ id: 'codex-plan', chatgptLogin: true }),
-    buildTurnProfile: (profile: ReturnType<typeof buildMockCodexProfile>) =>
+    planProfile: buildMockLoopProfile({
+      id: 'loop-plan',
+      api: 'openai-responses',
+      planLogin: true,
+    }),
+    buildTurnProfile: (profile: ReturnType<typeof buildMockLoopProfile>) =>
       bindHarness(profile).toTurnProfile('kept'),
   };
 }
 
 test('it passes a turn profile on an API key profile through unchanged', () => {
   const ctx = setupTest();
-  const profile = buildMockCodexProfile({ id: 'codex-key', chatgptLogin: false });
+
+  const profile = buildMockLoopProfile({
+    id: 'loop-key',
+    api: 'openai-responses',
+    planLogin: false,
+  });
+
   const turnProfile = ctx.buildTurnProfile(profile);
 
   expect(resolvePlanTurnProfile({ turnProfile, profile, spend: undefined })).toBe(turnProfile);
 });
 
-test('it puts the account and plan of an active login in the turn profile', () => {
-  const ctx = setupTest();
-
-  ctx.spend.planLogins.write({
-    state: 'read',
-    routes: { 'codex-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
-  });
-
-  const resolved = resolvePlanTurnProfile({
-    turnProfile: ctx.buildTurnProfile(ctx.planProfile),
-    profile: ctx.planProfile,
-    spend: ctx.spend,
-  });
-
-  expect(resolved).toMatchObject({
-    harness: 'codex',
-    chatgptLogin: { accountID: 'acct-test-1', planType: 'plus' },
-  });
-});
-
 test('it gives a loop turn profile on a ChatGPT plan a credential that the guest frame accepts', () => {
   const ctx = setupTest();
-
-  const profile = buildMockLoopProfile({
-    id: 'loop-plan',
-    api: 'openai-responses',
-    planLogin: true,
-  });
 
   ctx.spend.planLogins.write({
     state: 'read',
@@ -60,8 +44,8 @@ test('it gives a loop turn profile on a ChatGPT plan a credential that the guest
   });
 
   const resolved = resolvePlanTurnProfile({
-    turnProfile: bindHarness(profile).toTurnProfile('kept'),
-    profile,
+    turnProfile: ctx.buildTurnProfile(ctx.planProfile),
+    profile: ctx.planProfile,
     spend: ctx.spend,
   });
 
@@ -79,7 +63,7 @@ test.each([
     {
       state: 'read',
       routes: {
-        'codex-plan': { status: 'needs_login', accountID: 'acct-test-1', planType: 'plus' },
+        'loop-plan': { status: 'needs_login', accountID: 'acct-test-1', planType: 'plus' },
       },
     } as const,
   ],

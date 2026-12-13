@@ -5,11 +5,11 @@
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of the guest and its profile, and of tool search, parts 3 and 5 of the
-[build order](README.md#readiness). It also holds the roles and the checker, of part 7.
+[build order](README.md#build-order). For the roles in part 7, see [Constraints](#constraints).
 
 The guest takes one model input in a frame, sends it to the model API through the provider package,
-and answers with the model's message. It stores nothing, calls no tool and retries nothing. Pick the
-harness by name in a model profile, as for the 2 harnesses that exist.
+and answers with the model's message. It stores nothing, calls no tool and retries nothing. Set
+`harness: loop` in the model profile.
 
 ## Shape
 
@@ -34,7 +34,7 @@ type LoopHostFrame =
       request: number;
       profile: LoopTurnProfile;
       input: FrameInput;
-      output?: JSONObject; // a JSON Schema that the answer's text must fit. Only the checker sets it.
+      output?: JSONObject; // a JSON Schema that the answer's text must fit.
     }
   | { type: 'abort'; request: number };
 
@@ -62,7 +62,7 @@ type FrameBlock =
   | { type: 'image'; mediaType: string; data: string }; // the bytes in base64
 
 // Joins the wire library's TurnProfile union, which the `harness` field tells apart, so
-// Harness.toTurnProfile returns it. A 'one-off' use, such as a check, gets cacheLifetime 'short'.
+// Harness.toTurnProfile returns it. A 'one-off' use gets cacheLifetime 'short'.
 interface LoopTurnProfile {
   harness: 'loop';
   api: 'anthropic-messages' | 'openai-responses';
@@ -81,7 +81,7 @@ interface LoopTurnProfile {
 // guests/loop. Adapters: one per row of the table in Constraints, 4 in all, and a scripted model
 // for tests.
 interface ModelAdapter {
-  // output is the frame's output schema, set only for a check
+  // output is the frame's output schema
   request(
     input: FrameInput,
     profile: LoopTurnProfile,
@@ -92,7 +92,7 @@ interface ModelAdapter {
 ```
 
 ```ts
-// sessions module. The step and the checker runner both talk to a guest through this, and the
+// sessions module. The step talks to a guest through this, and the
 // sandbox's spawn backs it. A test passes a scripted one.
 const guest = await startLoopGuest(sandbox, harness); // runs the harness record's one entry file
 
@@ -151,9 +151,8 @@ interface Harness {
 
 Frames:
 
-- The host sends one `request` frame for each `model.request_started` record and one for each check,
-  and the guest answers each with exactly one `answer` or `failed` frame that holds the same
-  `request`.
+- The host sends one `request` frame for each `model.request_started` record, and the guest answers
+  each with exactly one `answer` or `failed` frame that holds the same `request`.
 - On an `abort` frame the guest aborts the request and answers `failed` with the error `aborted`.
 - The guest sends the provider package no retry count above 0.
 - The host parses each frame against the frame schema. The host ends the request as `failed` with
@@ -176,8 +175,10 @@ Adapters:
   it `claude_plan` for `anthropic-messages` and `chatgpt_plan` for `openai-responses`.
 - Only the files of `guests/loop` that implement `ModelAdapter` import the provider package.
 - An adapter maps `FrameInput` to the package's messages and the package's answer to
-  `AnswerMessage`, and it adds no text, no time and no ID of its own. It gives each result the
-  provider's call ID of the call that the result's `call` names.
+  `AnswerMessage`, without adding text or timestamps of its own. For each result, the adapter
+  follows `call` to the original call and reuses the provider's call ID. Only the extra pair for an
+  OpenAI tool search needs a separate ID. The adapter derives it from the search call as described
+  under tool search.
 - The package wants a timestamp on each message, and an adapter sets every one to 0.
 - An adapter fills an answer's `source` with the package's own names for its provider and API, and
   the frame's model. The package sends a reasoning block back only when all 3 match its own, so a
@@ -277,15 +278,14 @@ Selecting the harness:
   the key every harness's profile has.
 - The harness's row in the capability table is empty. No code reads a capability to decide what this
   harness does: the step reads `contextWindow` and `roles` from the harness record.
-- The harness record's `session` is null. Its `roles` are `conversation`, `task` and `checker`. It
-  never holds `call`, which is out of scope in [steps](steps.md#out-of-scope).
+- The harness record's `session` is null. Its `roles` are `conversation` and `task`. It never holds
+  `call`, which is out of scope in [steps](steps.md#out-of-scope).
 - The config's load and a task's start call `checkHarnessFit` with the role, and name the role when
   it is missing.
 - A role's runner takes the loop step when the harness record's `roles` is not null, and never
   compares a harness ID.
-- The harness record names the guest `loop`, its entry file and its image key. Its `check` entry
-  names the same file as its `turn` entry, so the checker's startup builds its guest command as it
-  does today. The guest's image holds Bun, the guest and the provider package, and no agent CLI.
+- Set the guest name to `loop` in the harness record and specify its entry file and image key.
+  Include Bun, the guest and the provider package in the image. Leave out the agent CLI.
 - The harness record's `toolUseMetaKey` and `toolCallWaitMs` are null and `rewritesRequests` is
   false. Its `secretHeader` is `x-api-key` for a profile on an Anthropic API key and `bearer` for
   every other profile, and its `contextWindow` is the profile's.
@@ -300,23 +300,6 @@ Selecting the harness:
   package no exporter, so it sends nothing. The rest, such as 2 cloud SDKs, sit unused in the
   guest's image.
 - At the swap, the profile schema refuses the `harness` key with an error that says to delete it.
-
-The `checker` role:
-
-- A check is one `request` frame with `output` set, and one answer. Its input is the check's system
-  prompt and one user message with the check's input, and its `request` is a number the runner
-  counts for itself.
-- When the profile's harness record has `roles`, the checker runner starts a guest with
-  `startLoopGuest` for each check, in the sandbox it holds today, and stops it after the answer. 2
-  checks at once are 2 guest processes. On an older harness the runner sends `CheckRequest` to the
-  `check` entry, as today.
-- The runner parses the answer's text as JSON and checks it against the check's own schema. An
-  answer that fails either, a `failed` frame and a guest that dies each give the runner's "unsure"
-  answer.
-- The runner prices the answer's usage with the profile's `prices`, in place of the `costUSD` that a
-  `CheckReply` carries.
-- A check writes no transcript record and takes no task step, as a check writes no session today.
-- The 2 older harnesses go only when a check passes on this harness, on each API a deployment uses.
 
 ## Designer's calls and assumptions
 
@@ -333,9 +316,8 @@ The `checker` role:
 - **The gateway gains no rule for this harness.** 2 refusals on a route of the harness were the
   other option: one for a body that asks the provider to store it, and one for a second request from
   a sandbox with one in flight. The gateway registers a sandbox with no harness, so both needed a
-  new version of its store, and the second refused the checker's 2 checks at once. Both belong with
-  the check of each request against the host's input, in
-  [Linear](https://linear.app/zgeoff/issue/GEO-2981).
+  new version of its store. Both checks belong with the check of each request against the host's
+  input, in [Linear](https://linear.app/zgeoff/issue/GEO-2981).
 - **Assumes the plain placeholder gives the API-key request shape.**
   [The request probe](../../../../research/pi-durable-guest/results.md) sent `x-api-key` with the
   placeholder to the Anthropic path and a bearer to the OpenAI path, with only the caller's system
@@ -348,10 +330,6 @@ The `checker` role:
   builder sends one request on it through a real sandbox's broker. When the API refuses it, the
   builder stops and reports the refusal, and the profile's schema refuses `plan_login` on that `api`
   until the fix.
-- **Assumes the provider package gives an answer that fits a schema, on each API.** No spike sent a
-  request with `output`. Before building the checker, the builder sends one check on each API. When
-  the package cannot, the builder reports it, the checker stays on an older harness, and the swap
-  waits.
 - **The search is nixie's own, and each API loads the tools it finds.** The shapes in the table come
   from the docs of both APIs: a `tool_reference` block in a custom tool's result on the Messages
   API, and a `tool_search_output` item on the Responses API, from `gpt-5.4` on. Each API's hosted
@@ -428,8 +406,8 @@ The `checker` role:
 - The speech layer of a call, which reaches its own model through the speech adapter.
 - A check of the request the provider gets against the input the host built. A guest that outside
   text takes over can send a request the host did not build, ask the provider to store it, or send 2
-  at once past one spend check, as each older guest can today. You would notice none of these, so
-  they cannot be accepted risks. The fix is a relay that holds the host's input, in
+  at once past one spend check, as the Agent SDK guest can. You cannot detect these actions, so the
+  risks are unacceptable. See the plan for a relay that holds the host's input in
   [Linear](https://linear.app/zgeoff/issue/GEO-2981).
 
 ## Open questions

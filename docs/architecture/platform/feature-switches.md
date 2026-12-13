@@ -31,7 +31,7 @@ The server enables a feature when its section is present and non-null in the val
 if the section is empty. To turn a feature off, omit its section, turn off features that depend on
 it and restart. `images: null` turns images off too. The API reports `spend` for `spendStop`.
 Without `spendStop`, the server requires local prices for profiles used by tasks or selectable
-models, and refuses Codex profiles that use ChatGPT sign-in because they need the gateway's logins.
+models, and refuses loop profiles that use a ChatGPT plan because the gateway holds the login.
 
 The planner leaves out parts whose feature is off. Declare a hard dependency on another feature in
 `requires` and name the part in `needs`. The planner refuses a selected part if the dependency lacks

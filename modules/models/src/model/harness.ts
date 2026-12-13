@@ -40,10 +40,8 @@ export interface Harness {
   // the key of the guest's image in the sandbox manifest
   readonly imageKey: SandboxImageKey;
 
-  // the size row of each role's sandbox: conversation is null on a harness that serves no
-  // conversation, and systemTask serves a system task
   readonly sizeRows: {
-    readonly conversation: SandboxSizeRow | null;
+    readonly conversation: SandboxSizeRow;
     readonly systemTask: SandboxSizeRow;
   };
 
@@ -72,8 +70,7 @@ export interface Harness {
   // 'kept': a session nixie resumes. 'one-off': a session nixie never resumes, such as a check's.
   readonly toTurnProfile: (use: 'kept' | 'one-off') => TurnProfile;
 
-  // in tokens; null without the context-window capability
-  readonly contextWindow: number | null;
+  readonly contextWindow: number;
 
   // non-null exactly for a harness with a session; the definition's type enforces it
   readonly session: HarnessSession | null;

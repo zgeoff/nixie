@@ -193,9 +193,11 @@ export function buildScriptedReplies(
   const { reply: taskReply, memory: taskMemory, skillReads, skillReport, ...task } = reply.task;
   const forTask = { when: (body: ScriptedBody) => !isConversationTurn(body) };
 
-  // A task writes memory only when its start grants the read and the tool
+  // The task must read the conversation log to cite a message when it saves a memory.
   const taskStart =
-    taskMemory === undefined ? task : { ...task, memory: 'read', tools: ['memory.remember'] };
+    taskMemory === undefined
+      ? task
+      : { ...task, memory: 'read', tools: ['log.read', 'memory.remember'] };
 
   const taskProposal = taskMemory === undefined ? [] : buildMemoryReplies(taskMemory, forTask.when);
 

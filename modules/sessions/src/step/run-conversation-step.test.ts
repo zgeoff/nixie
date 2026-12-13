@@ -10,29 +10,26 @@ import {
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
 import { readRecords, writeRecords } from '@heynixie/log/records';
-import type { Harness } from '@heynixie/models';
-import { bindHarness } from '@heynixie/models';
-import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { writeStepCommit } from '@heynixie/tasks/runner';
 import { claimTask, createConversationTask } from '@heynixie/tasks/task';
 import {
-  readTestTaskProgress,
   seedDefinitionTask,
   seedOpenDefinitionRun,
   writeTestTaskMessage,
 } from '@heynixie/tasks/test-utils';
-import type { InboxMessage } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import type { ConversationRunnerOptions } from '../session/start-conversation-runner';
 import { startConversationRunner } from '../session/start-conversation-runner';
+import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
+import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { buildStubTurnScript } from '../test-utils/build-stub-turn-script';
 import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { runNextStep } from '../test-utils/run-next-step';
-import { takeGuestMessages } from '../test-utils/take-guest-messages';
 import type { ConversationMemory } from '../types';
 import type { StepCaptureInput, StepCapturePort } from '../utils/open-step-capture';
 
@@ -61,11 +58,6 @@ test('it records the error and keeps no turn when the memory rejects', async () 
 });
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
-
-interface RunnerExtra {
-  readonly harness?: Harness;
-  readonly overrides?: Partial<ConversationRunnerOptions>;
-}
 
 async function setupTest() {
   const tasks = await startTestActions();
@@ -134,11 +126,10 @@ async function setupTest() {
       loadOrPinSkillCatalog: (taskID: string) => Promise<string | null> = () =>
         Promise.resolve(null),
       turnInputs?: StepCapturePort,
-      extra: RunnerExtra = {},
+      overrides: Partial<ConversationRunnerOptions> = {},
     ) =>
       startConversationRunner({
         context: tasks.context,
-        ...(extra.harness === undefined ? {} : { harness: extra.harness }),
         profile: { profile, credential: buildMockCredentialRef() },
         store: credentials.store,
         sandboxes: sandboxes.adapter,
@@ -173,7 +164,7 @@ async function setupTest() {
         log: () => {},
         clearFetchPauses: () => {},
         ...(turnInputs === undefined ? {} : { turnInputs }),
-        ...extra.overrides,
+        ...overrides,
       }),
     writeMessage: (text: string) =>
       writeInboxRecords(tasks.context, [
@@ -884,147 +875,30 @@ test('it runs the step on the profile base URL when the log fails to open a capt
   expect(turn?.profile.baseURL).toBe(ctx.profile.baseURL);
 });
 
-test('it opens each later step on a harness with no session as an unkept rebuild, and stores no point', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner(2000, () => Promise.resolve(null), undefined, {
-    harness: bindHarness(buildMockCodexProfile()),
-  });
-
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    { type: 'assistant', messageID: crypto.randomUUID(), text: 'Noted.', toolUses: [] },
-    {
-      type: 'ended',
-      outcome: 'finished',
-      stopReason: 'end_turn',
-      turns: 1,
-      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    },
-  ]);
-
-  await ctx.sendMessage(runner, 'One.');
-  await ctx.sendMessage(runner, 'Two.');
-
-  const openings = await ctx.readKinds('model.session_opened');
-  const task = await readTestTaskProgress(ctx.context, 'conversation');
-
-  expect(openings).toMatchObject([
-    { payload: { kind: 'first', reason: null } },
-    { payload: { kind: 'rebuild', reason: null, lostSessionID: null } },
-  ]);
-
-  expect(task.sessionBoundary).toBeNull();
-
-  expect(ctx.sandboxes.turns.map((turn) => Object.hasOwn(turn, 'resume'))).toStrictEqual([
-    false,
-    false,
-  ]);
-});
-
-test('it fails the step of a turn that overflows on a harness with no session, and opens the next step from the log', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner(2000, () => Promise.resolve(null), undefined, {
-    harness: bindHarness(buildMockCodexProfile()),
-  });
-
-  const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
-
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    { type: 'ended', outcome: 'finished', stopReason: 'end_turn', turns: 1, usage },
-  ]);
-
-  await ctx.sendMessage(runner, 'One.');
-
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    { type: 'ended', outcome: 'overflow', stopReason: 'end_turn', turns: 1, usage },
-  ]);
-
-  await ctx.sendMessage(runner, 'Two.');
-
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    { type: 'ended', outcome: 'finished', stopReason: 'end_turn', turns: 1, usage },
-  ]);
-
-  await ctx.sendMessage(runner, 'Three.');
-
-  const errored = await ctx.readKinds('task.step_errored');
-  const openings = await ctx.readKinds('model.session_opened');
-
-  expect(errored).toMatchObject([
-    { erasable: { fields: { message: 'the conversation turn passed the context window' } } },
-  ]);
-
-  expect(ctx.sandboxes.summaries).toStrictEqual([]);
-
-  expect(openings).toMatchObject([
-    { payload: { kind: 'first' } },
-    { payload: { kind: 'rebuild', reason: null } },
-  ]);
-});
-
-test('it sends no live message frame on a harness without live messages, and leaves a message that lands mid-turn for the next step', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner(2000, () => Promise.resolve(null), undefined, {
-    harness: bindHarness(buildMockCodexProfile()),
-  });
-
-  const delivered: InboxMessage[] = [];
-
-  ctx.sandboxes.setGuestScript(async (turn, guest) => {
-    await ctx.writeMessage('Are you there?');
-
-    delivered.push(...takeGuestMessages(guest));
-
-    return [
-      { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-      {
-        type: 'ended',
-        outcome: 'finished',
-        stopReason: 'end_turn',
-        turns: 1,
-        usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      },
-    ];
-  });
-
-  await ctx.sendMessage(runner, 'Hello.');
-
-  const task = await readTestTaskProgress(ctx.context, 'conversation');
-
-  expect([delivered, task.state]).toStrictEqual([[], 'ready']);
-});
-
 test('it fails a step on a plan profile whose login is not active, with no capture and no turn', async () => {
   const ctx = await setupTest();
 
   const spend = buildStubTurnStop();
-  const planProfile = buildMockCodexProfile({ id: 'codex-plan', chatgptLogin: true });
+
+  const planProfile = buildMockLoopProfile({
+    id: 'loop-plan',
+    api: 'openai-responses',
+    planLogin: true,
+  });
 
   spend.planLogins.write({
     state: 'read',
-    routes: { 'codex-plan': { status: 'needs_login', accountID: 'acct-test-1', planType: 'plus' } },
+    routes: { 'loop-plan': { status: 'needs_login', accountID: 'acct-test-1', planType: 'plus' } },
   });
 
   await createConversationTask(ctx.context);
 
+  const scripted = buildScriptedLoopGuest([]);
+
   const runner = await ctx.startRunner(2000, undefined, ctx.port, {
-    harness: bindHarness(planProfile),
-    overrides: {
-      profile: { profile: planProfile, credential: buildMockCredentialRef() },
-      spend,
-    },
+    profile: { profile: planProfile, credential: buildMockCredentialRef() },
+    spend,
+    loop: { startGuest: scripted.startGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
   });
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
@@ -1032,7 +906,7 @@ test('it fails a step on a plan profile whose login is not active, with no captu
   const errored = await ctx.readKinds('task.step_errored');
 
   expect(errored).toMatchObject([{ payload: { reason: 'model_auth.chatgpt_login' } }]);
-  expect([ctx.opened, ctx.sandboxes.turns]).toStrictEqual([[], []]);
+  expect([ctx.opened, scripted.sent]).toStrictEqual([[], []]);
 });
 
 test('it asks the stop to hold the task on the route of its profile before its turn', async () => {
@@ -1050,7 +924,7 @@ test('it asks the stop to hold the task on the route of its profile before its t
 
   await createConversationTask(ctx.context);
 
-  const runner = await ctx.startRunner(2000, undefined, undefined, { overrides: { spend } });
+  const runner = await ctx.startRunner(2000, undefined, undefined, { spend });
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
 
@@ -1074,7 +948,7 @@ test('it counts no step error for a step that the stop says the gateway refused 
 
   ctx.readTurnMemory.mockRejectedValue(new Error('the model API refused the request'));
 
-  const runner = await ctx.startRunner(2000, undefined, undefined, { overrides: { spend } });
+  const runner = await ctx.startRunner(2000, undefined, undefined, { spend });
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
 
@@ -1087,31 +961,41 @@ test('it sends the account and plan of an active login in the turn profile of a 
   const ctx = await setupTest();
 
   const spend = buildStubTurnStop();
-  const planProfile = buildMockCodexProfile({ id: 'codex-plan', chatgptLogin: true });
+
+  const planProfile = buildMockLoopProfile({
+    id: 'loop-plan',
+    api: 'openai-responses',
+    planLogin: true,
+  });
 
   spend.planLogins.write({
     state: 'read',
-    routes: { 'codex-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
+    routes: { 'loop-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
   });
 
   await createConversationTask(ctx.context);
 
-  const runner = await ctx.startRunner(2000, undefined, undefined, {
-    harness: bindHarness(planProfile),
-    overrides: {
-      profile: { profile: planProfile, credential: buildMockCredentialRef() },
-      spend,
-    },
-  });
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('The gauge reads 2 m.') },
+  ]);
 
-  ctx.sandboxes.setGuestScript(ctx.callingScript);
+  const runner = await ctx.startRunner(2000, undefined, undefined, {
+    profile: { profile: planProfile, credential: buildMockCredentialRef() },
+    spend,
+    loop: { startGuest: scripted.startGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
+  });
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
 
-  expect(ctx.sandboxes.turns.at(-1)?.profile).toMatchObject({
-    harness: 'codex',
-    chatgptLogin: { accountID: 'acct-test-1', planType: 'plus' },
-  });
+  expect(scripted.sent).toStrictEqual([
+    expect.objectContaining({
+      type: 'request',
+      profile: expect.objectContaining({
+        harness: 'loop',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-test-1', planType: 'plus' },
+      }),
+    }),
+  ]);
 });
 
 test('it voids the replies of an overflowed turn in the commit of its compaction', async () => {
@@ -1155,22 +1039,19 @@ test('it voids the replies of an overflowed turn in the commit of its compaction
   ]);
 });
 
-test('it voids the replies of a turn that failed on a harness with no summary to compact an overflow', async () => {
+test('it voids the replies of a turn that overflows a new session', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
 
-  const runner = await ctx.startRunner(2000, () => Promise.resolve(null), undefined, {
-    harness: bindHarness(buildMockCodexProfile()),
-  });
+  const runner = await ctx.startRunner();
 
-  const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
-
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    { type: 'assistant', messageID: 'msg_1', text: 'Reading the first page.', toolUses: [] },
-    { type: 'ended', outcome: 'overflow', stopReason: 'end_turn', turns: 1, usage },
-  ]);
+  ctx.sandboxes.setGuestScript(
+    buildStubTurnScript(() => ({
+      reply: 'Reading the first page.',
+      terminalReason: 'prompt_too_long',
+    })),
+  );
 
   await ctx.sendMessage(runner, 'Read me every page of the gauge log.');
 

@@ -360,27 +360,6 @@ jobs:
           repository: ${{ env.REGISTRY }}/nixie-render
           digest: ${{ steps.render.outputs.digest }}
 
-      - name: Build the codex image
-        id: codex
-        uses: ./.github/actions/build-image
-        with:
-          repository: ${{ env.REGISTRY }}/nixie-codex
-          dockerfile: guests/codex/Dockerfile
-          cache-scope: codex
-
-      # the image runs only the Codex CLI version that its guest accepts
-      - name: Check that the codex image runs its pinned CLI
-        env:
-          CODEX: ${{ env.REGISTRY }}/nixie-codex@${{ steps.codex.outputs.digest }}
-        run: bun run --silent ci:images:check-codex-image
-
-      - name: Attest the codex image
-        if: ${{ github.event_name == 'push' }}
-        uses: ./.github/actions/attest-image
-        with:
-          repository: ${{ env.REGISTRY }}/nixie-codex
-          digest: ${{ steps.codex.outputs.digest }}
-
       - name: Build the loop image
         id: loop
         uses: ./.github/actions/build-image
@@ -497,11 +476,6 @@ jobs:
         env:
           IMAGE: ${{ env.REGISTRY }}/nixie-render@${{ steps.render.outputs.digest }}
         run: bun run --silent ci:images:check-image-size render
-
-      - name: Check the codex image size
-        env:
-          IMAGE: ${{ env.REGISTRY }}/nixie-codex@${{ steps.codex.outputs.digest }}
-        run: bun run --silent ci:images:check-image-size codex
 
       - name: Check the loop image size
         env:

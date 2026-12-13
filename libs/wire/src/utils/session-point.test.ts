@@ -30,7 +30,7 @@ test('it reads a stored session point with no harness as an Agent SDK point', ()
 
 test('it refuses a session point on a harness with no point shape', () => {
   const result = sessionPointSchema.safeParse({
-    harness: 'codex',
+    harness: 'loop',
     sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
     messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
   });

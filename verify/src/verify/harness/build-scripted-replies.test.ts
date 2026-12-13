@@ -1152,7 +1152,7 @@ test('it calls the named tool of an MCP server before the closing reply', () => 
   ]);
 });
 
-test('it starts the task with the memory read and the remember tool when it saves a memory', () => {
+test('it lets a task read the log and cite a message when it saves a memory', () => {
   const replies = buildScriptedReplies({
     text: 'I started the tide tables.',
     task: {
@@ -1173,7 +1173,7 @@ test('it starts the task with the memory read and the remember tool when it save
         name: 'Tide tables',
         brief: 'Write down the tides.',
         memory: 'read',
-        tools: ['memory.remember'],
+        tools: ['log.read', 'memory.remember'],
       },
     },
   });

@@ -14,7 +14,6 @@ import type { ImageTally, MemoryRef } from '../types';
 import { buildReplyVoids } from '../utils/build-reply-voids';
 import { isContextOverflow } from '../utils/is-context-overflow';
 import type { GuestTurn } from '../utils/run-guest-turn';
-import { checkEndedContract } from './check-ended-contract';
 import { ModelAuthError } from './model-auth-error';
 
 export interface WaitTelling {
@@ -87,8 +86,10 @@ export function buildStepResult(
     );
   }
 
-  for (const ended of completed.turn.ended) {
-    checkEndedContract(completed.harness, ended);
+  if (completed.turn.ended.some((ended) => ended.boundary === undefined)) {
+    throw new Error(
+      `the ${completed.harness.guest.package} guest broke its contract: it ended its turn with no session point`,
+    );
   }
 
   if (isContextOverflow(last)) {
@@ -106,7 +107,7 @@ export function buildStepResult(
         ),
       ...completed.silent,
     ],
-    sessionBoundary: completed.harness.session === null ? null : JSON.stringify(last.boundary),
+    sessionBoundary: JSON.stringify(last.boundary),
   };
 }
 

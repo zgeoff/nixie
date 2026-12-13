@@ -64,10 +64,10 @@ including the assistant's code, drain the raw output and cap how much the host r
 
 Use the same framing for every guest program. Define the messages for each job in the caller and the
 guest. For turns, the host accepts only input that uses capabilities the harness declares. The
-harness is the program that runs the model loop. The Claude Code and Codex turn guests require a
-valid opening request before they accept live input. The turn reader requires a turn-end or failure
-frame even after a clean process exit. Accept a turn-end frame only if it includes a session point
-for a resumable harness or omits the session point for a harness that cannot resume.
+harness is the program that runs the model loop. The Agent SDK guest accepts live input only after a
+valid opening request. Require a turn-end frame with a session point or a failure frame, even after
+a clean process exit. On the loop harness, the host keeps the transcript in the event log and the
+guest answers one model request at a time.
 
 ## Grants
 

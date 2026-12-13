@@ -1,121 +1,39 @@
 import { expect, test } from 'bun:test';
 import { harnessCapabilities } from '@heynixie/wire/guest';
-import { agentSDKHarnessDefinition } from '../agent/agent-sdk-harness-definition';
-import { codexHarnessDefinition } from '../codex/codex-harness-definition';
 import { harnesses } from './bind-harness';
-import type { ModelsConfigSchemaOptions } from './build-models-config-schema';
 import { buildModelsConfigSchema } from './build-models-config-schema';
 
 function setupTest(capabilities = harnessCapabilities) {
   return {
-    schema: buildModelsConfigSchema([agentSDKHarnessDefinition, codexHarnessDefinition], {
-      capabilities,
-    }),
-    buildLoopSchema: (options: ModelsConfigSchemaOptions = {}) =>
-      buildModelsConfigSchema(harnesses, options),
+    schema: buildModelsConfigSchema(harnesses, { capabilities }),
   };
 }
-
-test('it refuses the conversation role on a harness that lacks resume at an entry, naming each missing feature', () => {
-  const ctx = setupTest();
-
-  const result = ctx.schema.safeParse({
-    profiles: {
-      'chat-codex': {
-        harness: 'codex',
-        effort: 'medium',
-        base_url: 'https://models.example.test',
-        credential: 'deployment:openai',
-        model: 'gpt-test-1',
-      },
-    },
-    roles: { conversation: 'chat-codex' },
-  });
-
-  expect(result.error?.issues).toPartiallyContain({
-    path: ['roles', 'conversation'],
-    message:
-      'the conversation role runs on the profile chat-codex, whose codex harness lacks resume, resume-at-entry, live-messages, summarize, context-window',
-  });
-});
-
-test("it refuses an unset role on the conversation's profile when that profile's harness lacks the role's needs", () => {
-  const ctx = setupTest();
-
-  const result = ctx.schema.safeParse({
-    profiles: {
-      'chat-codex': {
-        harness: 'codex',
-        effort: 'medium',
-        base_url: 'https://models.example.test',
-        credential: 'deployment:openai',
-        model: 'gpt-test-1',
-      },
-    },
-    roles: { conversation: 'chat-codex' },
-  });
-
-  expect(result.error?.issues).toPartiallyContain({
-    path: ['roles', 'call'],
-    message:
-      'the call role runs on the profile chat-codex, whose codex harness lacks resume, resume-at-entry, live-messages',
-  });
-});
-
-test('it accepts a selectable model on a profile whose harness has everything a task needs', () => {
-  const ctx = setupTest();
-
-  const result = ctx.schema.safeParse({
-    profiles: {
-      'chat-direct': {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-test-1',
-        effort: 'medium',
-        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-      },
-      'task-codex': {
-        harness: 'codex',
-        effort: 'medium',
-        base_url: 'https://models.example.test',
-        credential: 'deployment:openai',
-        model: 'gpt-test-1',
-        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
-      },
-    },
-    roles: { conversation: 'chat-direct' },
-    selectable: { 'second-look': { profile: 'task-codex', description: 'Another loop' } },
-  });
-
-  expect(result.error).toBeUndefined();
-});
 
 test.each(['conversation', 'task'] as const)(
   'it refuses the %s role on a profile whose harness lacks images',
   (role) => {
     const ctx = setupTest({
       ...harnessCapabilities,
-      codex: new Set(harnessCapabilities['agent-sdk']).difference(new Set(['images'])),
+      'agent-sdk': new Set(harnessCapabilities['agent-sdk']).difference(new Set(['images'])),
     });
 
     const result = ctx.schema.safeParse({
       profiles: {
-        'chat-codex': {
-          harness: 'codex',
+        'chat-direct': {
+          harness: 'agent-sdk',
+          auth_header: 'x-api-key',
           effort: 'medium',
           base_url: 'https://models.example.test',
           credential: 'deployment:openai',
-          model: 'gpt-test-1',
+          model: 'claude-test-1',
         },
       },
-      roles: { conversation: 'chat-codex' },
+      roles: { conversation: 'chat-direct' },
     });
 
     expect(result.error?.issues).toPartiallyContain({
       path: ['roles', role],
-      message: `the ${role} role runs on the profile chat-codex, whose codex harness lacks images`,
+      message: `the ${role} role runs on the profile chat-direct, whose agent-sdk harness lacks images`,
     });
   },
 );
@@ -124,13 +42,13 @@ test.each([
   {
     name: 'names no harness',
     profile: {},
-    message: 'the profile chat-direct names no harness; add harness: agent-sdk or harness: codex',
+    message: 'the profile chat-direct names no harness; add harness: agent-sdk or harness: loop',
   },
   {
     name: 'names a harness outside the table',
     profile: { harness: 'gemini' },
     message:
-      'the profile chat-direct names the harness gemini, which nixie does not run; use harness: agent-sdk or harness: codex',
+      'the profile chat-direct names the harness gemini, which nixie does not run; use harness: agent-sdk or harness: loop',
   },
 ])('it lists every harness in the table when a profile $name', (row) => {
   const ctx = setupTest();
@@ -232,42 +150,10 @@ test('it accepts a call role that names a profile of a harness that fits a call'
   expect(result.data?.roles).toStrictEqual({ conversation: 'chat-direct', call: 'call-fast' });
 });
 
-test('it refuses the call role on a profile whose harness lacks resume at an entry', () => {
-  const ctx = setupTest();
-
-  const result = ctx.schema.safeParse({
-    profiles: {
-      'chat-direct': {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-test-1',
-        effort: 'medium',
-        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-      },
-      'chat-codex': {
-        harness: 'codex',
-        effort: 'medium',
-        base_url: 'https://models.example.test',
-        credential: 'deployment:openai',
-        model: 'gpt-test-1',
-      },
-    },
-    roles: { conversation: 'chat-direct', call: 'chat-codex' },
-  });
-
-  expect(result.error?.issues).toPartiallyContain({
-    path: ['roles', 'call'],
-    message:
-      'the call role runs on the profile chat-codex, whose codex harness lacks resume, resume-at-entry, live-messages',
-  });
-});
-
 test('it loads a loop profile on the conversation and task roles in a test build', () => {
   const ctx = setupTest();
 
-  const result = ctx.buildLoopSchema().safeParse({
+  const result = ctx.schema.safeParse({
     profiles: {
       'chat-loop': {
         harness: 'loop',
@@ -306,7 +192,7 @@ test('it loads a loop profile on the conversation and task roles in a test build
 test('it accepts a selectable model on a loop profile in a test build', () => {
   const ctx = setupTest();
 
-  const result = ctx.buildLoopSchema().safeParse({
+  const result = ctx.schema.safeParse({
     profiles: {
       'chat-direct': {
         harness: 'agent-sdk',
@@ -340,7 +226,7 @@ test('it accepts a selectable model on a loop profile in a test build', () => {
 test('it refuses only the call role on a loop profile that every role falls back to, and says why and which harness to set', () => {
   const ctx = setupTest();
 
-  const result = ctx.buildLoopSchema().safeParse({
+  const result = ctx.schema.safeParse({
     profiles: {
       'chat-loop': {
         harness: 'loop',
@@ -368,7 +254,7 @@ test('it refuses only the call role on a loop profile that every role falls back
 test('it refuses the call role that names a loop profile, and says which harness to set', () => {
   const ctx = setupTest();
 
-  const result = ctx.buildLoopSchema().safeParse({
+  const result = ctx.schema.safeParse({
     profiles: {
       'chat-direct': {
         harness: 'agent-sdk',
@@ -405,7 +291,7 @@ test('it refuses the call role that names a loop profile, and says which harness
 test('it loads the task role on a loop profile', () => {
   const ctx = setupTest();
 
-  const result = ctx.buildLoopSchema().safeParse({
+  const result = ctx.schema.safeParse({
     profiles: {
       'chat-direct': {
         harness: 'agent-sdk',
@@ -439,7 +325,7 @@ test('it loads the task role on a loop profile', () => {
 test('it loads the conversation and task roles and a selectable model on loop profiles, with the call role on agent-sdk', () => {
   const ctx = setupTest();
 
-  const result = ctx.buildLoopSchema().safeParse({
+  const result = ctx.schema.safeParse({
     profiles: {
       'chat-direct': {
         harness: 'agent-sdk',

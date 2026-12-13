@@ -12,7 +12,6 @@ export { harnessCapabilities, harnessCapabilityLists, harnessIDs } from '../../h
 
 export type {
   AgentSDKTurnProfile,
-  CodexTurnProfile,
   HostFrame,
   InboxImage,
   InboxMessage,
@@ -20,7 +19,7 @@ export type {
 } from '../../utils/host-frame';
 
 export { hostFrameLimitBytes } from '../../host/host-frame-limit-bytes';
-export { codexAPIKeyEnvName, codexEfforts, hostFrameSchema } from '../../utils/host-frame';
+export { hostFrameSchema } from '../../utils/host-frame';
 export type { FrameDecoder } from '../../frame/make-frame-decoder';
 export { makeFrameDecoder } from '../../frame/make-frame-decoder';
 export type { SessionPoint } from '../../utils/session-point';

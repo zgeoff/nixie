@@ -5,6 +5,5 @@ import type { ModelRole } from '../types';
 // the capability table and the role's needs.
 export const harnessRoles: Readonly<Record<HarnessID, ReadonlySet<ModelRole> | null>> = {
   'agent-sdk': null,
-  codex: null,
   loop: new Set(['conversation', 'task']),
 };
