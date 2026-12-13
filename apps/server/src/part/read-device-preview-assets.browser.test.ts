@@ -30,7 +30,9 @@ async function setupTest(theme: 'light' | 'dark') {
 
   const view = new Bun.WebView({ backend: 'chrome' });
 
-  onTestFinished(() => view.close());
+  onTestFinished(() => {
+    view.close();
+  });
 
   await view.navigate('about:blank');
   await view.cdp('Network.clearBrowserCookies');

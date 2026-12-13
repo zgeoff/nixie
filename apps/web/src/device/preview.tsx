@@ -24,7 +24,7 @@ async function runPreview(): Promise<void> {
   const container = document.querySelector<HTMLElement>('#root');
   const data = document.querySelector('#preview-data')?.textContent;
 
-  if (container === null || !data) {
+  if (container === null || data === undefined || data === '') {
     throw new Error('The device preview needs a root and its data.');
   }
 
