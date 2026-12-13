@@ -60,15 +60,6 @@ test('it offers model.list on demand', async () => {
   });
 });
 
-test('it keeps the handoff between reminders and scheduled work brief', async () => {
-  const ctx = await setupTest();
-
-  expect(ctx.tools.find((tool) => tool.name === 'reminder.set')?.description).toBe(
-    'Sets a one-off or repeating reminder and returns its ID and next occurrences. When it ' +
-      'fires, the reminder comes to this conversation for you to pass on. Use task.define for scheduled work.',
-  );
-});
-
 test('it tells skill authors how to cover tools and what happens on the first call', async () => {
   const ctx = await setupTest();
 

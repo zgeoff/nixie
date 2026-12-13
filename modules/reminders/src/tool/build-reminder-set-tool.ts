@@ -17,8 +17,9 @@ export function buildReminderSetTool(context: RemindersContext): ToolDefinition 
     name: 'reminder.set',
     loaded: true,
     description:
-      'Sets a one-off or repeating reminder and returns its ID and next occurrences. When it ' +
-      'fires, the reminder comes to this conversation for you to pass on. Use task.define for scheduled work.',
+      'Sets a one-off or repeating reminder. When it fires, you receive the note in this ' +
+      'conversation. Use it to remind someone, resume something you intend to do, or revisit ' +
+      'a thought at a better time.',
     input: reminderSetInputSchema,
     output: z.strictObject({
       reminder: z.string().exactOptional().describe('the ID to pass to the other reminder tools'),
