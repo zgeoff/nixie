@@ -25,7 +25,7 @@ test('it hides the Device view menu entry of a nixie with no devices section, an
   );
 
   const hasDeviceEntry = await ctx.view.evaluate(
-    "[...document.querySelectorAll('header > nav a')].some((link) => ['Device view', 'Add a device'].includes(link.textContent))",
+    "[...document.querySelectorAll('header > nav a')].some((link) => ['Device view', 'Devices'].includes(link.textContent))",
   );
 
   await ctx.view.navigate(`${ctx.appURL}/device-view`);

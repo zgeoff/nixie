@@ -41,7 +41,7 @@ const entries = [
   { exact: false, label: 'Admin', to: '/admin' },
   { exact: false, label: 'Connections', to: '/settings/connections', feature: 'google' },
   { exact: false, label: 'MCP servers', to: '/settings/mcp', feature: 'mcp' },
-  { exact: false, label: 'Add a device', to: '/add-device', feature: 'devices' },
+  { exact: false, label: 'Devices', to: '/add-device', feature: 'devices' },
 ] as const satisfies readonly NavEntry[];
 
 const bar = css({

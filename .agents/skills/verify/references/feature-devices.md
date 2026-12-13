@@ -12,23 +12,26 @@ the user sees it only the next time they open the device.
   name and no code. In a browser with no session, it shows the enrol form of the
   [sign-in map](feature-sign-in.md).
 - device-mode: after a device enrolment, the page shows "Device mode", with "Switch on screen" or
-  "Switch off screen", "Full screen" and "Sign out". With the screen off, it says the assistant can
-  show nothing on it.
+  "Switch off screen", "Full screen" and "Sign out". When the screen is off, the user sees a message
+  that the assistant can't show anything on the screen.
 - show: `device.show` puts a picture on a device whose screen is on, and nixie records what the
   device shows.
 - device-view: "Device view" in the main navigation draws the browser's own device at the size of
   the content area. During a call, it shows the call bar too.
+- devices: in "Devices", the user can get a code or remove another device, even after its session
+  expires. The user sees "This browser" beside the current device, with no button to remove it.
 
 ## How a user reaches it
 
 - Open "Device view" in the main navigation, or open `/device` in a tab.
+- Open "Devices" in the main navigation to add or remove a device.
 - On a new screen, open `/device`, and enrol it with a code from `nixie enrol-code device` on the
   host.
 
 ## How to drive it
 
-From a signed-in browser, whose device is `hallway tablet`, read the devices, have the model show a
-photo, and open the Device view:
+Use a signed-in browser whose device is `hallway tablet`. Check the list of devices. Ask the model
+to show a photo, then open "Device view".
 
 ```wringer
 bun verify db query "select name, device_kind, json_extract(capabilities, '$.screen') as screen_on from devices"
@@ -38,7 +41,7 @@ bun verify browser goto /
 bun verify browser click --role link --name 'Device view'
 ```
 
-For an enrolled device, run `up --restart`, and enrol from the device page before any sign-in:
+Run `up --restart` and enrol from the device page before you sign in.
 
 ```wringer
 bun verify browser goto /device
@@ -46,9 +49,24 @@ bun verify enrol-code --kind device --device 'hall display'
 bun verify browser click --role button --name 'Switch on screen'
 ```
 
+To remove the hall display, reset the browser after enrolment and sign in as another device. Check
+that the confirmation warns about saved layouts. After you confirm, check that the hall display is
+gone and the other devices remain.
+
+```wringer
+bun verify browser reset
+bun verify browser goto /
+bun verify enrol-code --device 'desk browser'
+bun verify browser click --role link --name Devices
+bun verify browser click --role button --name 'Remove hall display'
+bun verify browser snapshot
+bun verify browser click --role button --name 'Confirm removal'
+bun verify db query "select name from devices"
+```
+
 ## Gotchas
 
 - `show-on-device` sends the user's message and queues the turn. Pass `--device` to aim at a device
   other than the first one enrolled with a code.
-- Enrolling a device replaces the browser's session. Run `up --restart` before any check that needs
-  the signed-in browser.
+- Enrolling a device replaces the browser's session. To keep the device while you sign in again,
+  reset the browser and enrol with a browser code. Restarting the local app clears the test data.

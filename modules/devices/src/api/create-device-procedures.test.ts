@@ -166,6 +166,66 @@ async function setupTest() {
   };
 }
 
+test('it lists the actual devices even after a screen session lapses and drops the screen on revocation', async () => {
+  const ctx = await setupTest();
+  const screen = await ctx.enrol('device', 'hall display');
+  const old = await ctx.readDevice(screen.sessionID);
+
+  invariant(old);
+
+  const sessions = await ctx.ownerClient.sessions.list();
+
+  const owner = sessions.sessions.find((session) => session.current);
+
+  invariant(owner);
+
+  await ctx.removeDevice(owner.sessionID);
+
+  ctx.clock.advance(ctx.context.settings.sessionIdleMs + 1);
+
+  const fresh = await createDeviceSession(ctx.context, 'desk browser');
+
+  const client = buildTestClient(ctx.url, fresh.token);
+
+  const current = await client.devices.register({
+    clientActionID: crypto.randomUUID(),
+    name: 'studio display',
+  });
+
+  const live = await client.sessions.list();
+  const before = await client.devices.list();
+
+  await client.sessions.revoke({
+    clientActionID: crypto.randomUUID(),
+    sessionID: screen.sessionID,
+  });
+
+  const after = await client.devices.list();
+
+  const own = {
+    name: 'studio display',
+    deviceID: current.deviceID,
+    deviceKind: 'client' as const,
+    sessionID: fresh.sessionID,
+    current: true,
+  };
+
+  expect(live.sessions.map((session) => session.sessionID)).toStrictEqual([fresh.sessionID]);
+
+  expect(before.devices).toStrictEqual([
+    own,
+    {
+      name: 'hall display',
+      deviceID: old.deviceID,
+      deviceKind: 'screen',
+      sessionID: screen.sessionID,
+      current: false,
+    },
+  ]);
+
+  expect(after.devices).toStrictEqual([own]);
+});
+
 test('it enrols a device session with a device named for it and its screen off', async () => {
   const ctx = await setupTest();
   const device = await ctx.enrol('device', 'desk panel');
@@ -536,6 +596,18 @@ test('it acts on the own row of a full session when another session holds a row 
     true,
     false,
   ]);
+});
+
+test('it refuses to list other devices for a screen session', async () => {
+  const ctx = await setupTest();
+  const screen = await ctx.enrol('device', 'north wall');
+
+  const refused = screen.client.devices.list();
+
+  expect(refused).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+    cause: { response: { status: 403 } },
+  });
 });
 
 test('it refuses a register from a device session', async () => {

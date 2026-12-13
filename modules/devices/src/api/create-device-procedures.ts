@@ -3,6 +3,7 @@ import { apiImplementer, requireCaller } from '@heynixie/api';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { writeThreadRecordInTransaction } from '@heynixie/tasks/inbox';
 import { conversationTaskID } from '@heynixie/tasks/task';
+import { readDevices } from '../device/read-devices';
 import { writeScreenSwitch } from '../device/write-screen-switch';
 import { readPageData } from '../page/read-page-data';
 import { recordPageEvent } from '../page/record-page-event';
@@ -15,6 +16,27 @@ import { writeDeviceRegistration } from './write-device-registration';
 
 export function createDeviceProcedures(streams: DeviceStreams, context: APIContext) {
   return {
+    // An idle session can still have a screen and saved layouts after it leaves sessions.list.
+    list: apiImplementer.devices.list.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      const devices = await readDevices(context.log.writer.db);
+
+      return {
+        devices: devices.map((device) => ({
+          deviceID: device.deviceID,
+          name: device.name,
+          deviceKind: device.deviceKind,
+          sessionID: device.identityID,
+          current: device.identityID === caller.identityID,
+        })),
+      };
+    }),
+
     register: apiImplementer.devices.register.handler(async (options) => {
       const caller = await requireCaller(
         context,

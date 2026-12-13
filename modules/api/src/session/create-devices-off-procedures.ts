@@ -7,6 +7,12 @@ import { refuseFeature } from '../utils/require-feature';
 // session, then refuses. The devices module supplies the procedures of a nixie that has it on.
 export function createDevicesOffProcedures(context: APIContext) {
   return {
+    list: apiImplementer.devices.list.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('devices', options.errors.FEATURE_OFF);
+    }),
+
     register: apiImplementer.devices.register.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
