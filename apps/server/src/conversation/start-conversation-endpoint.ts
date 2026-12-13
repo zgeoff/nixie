@@ -145,6 +145,8 @@ export async function startConversationEndpoint(
 
   const memory = {
     readStore: tools.readStore,
+    readLinkedNotes: (itemID: string, limit: number) =>
+      tools.readNotebook()?.readLinkedNotes(itemID, limit) ?? Promise.resolve([]),
     clock: options.context.clock,
     ownerName: options.config.owner.name,
     defaultZone: options.config.time.default_zone,
@@ -173,7 +175,7 @@ export async function startConversationEndpoint(
     }
 
     return store;
-  });
+  }, options.config.time.default_zone);
 
   const definitionToolOptions = {
     relatedMemory,

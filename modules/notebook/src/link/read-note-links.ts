@@ -4,12 +4,14 @@ import type { TargetInfo } from './read-target-infos';
 import { buildTargetKey, readTargetInfos } from './read-target-infos';
 
 interface NoteLinkEntry {
+  readonly item?: number;
   readonly type: LinkType;
   readonly target: TargetInfo;
   readonly reason: string | null;
 }
 
 interface NoteBacklinkEntry {
+  readonly item?: number;
   readonly type: LinkType;
   readonly fromNoteID: string;
   readonly from: string;
@@ -42,7 +44,12 @@ export async function readNoteLinks(
   const incoming = await db
     .selectFrom('notebook_links')
     .innerJoin('notebook_notes', 'notebook_notes.note_id', 'notebook_links.from_note_id')
-    .select(['notebook_links.type', 'notebook_links.from_note_id', 'notebook_notes.short_id'])
+    .select([
+      'notebook_links.type',
+      'notebook_links.from_note_id',
+      'notebook_links.from_item',
+      'notebook_notes.short_id',
+    ])
     .where('notebook_links.target_kind', '=', 'note')
     .where('notebook_links.target_id', '=', noteID)
     .where('notebook_notes.state', '=', 'active')
@@ -71,16 +78,17 @@ export async function readNoteLinks(
         : [
             {
               type: row.type,
+              ...(row.from_item === 0 ? {} : { item: row.from_item }),
               target,
               reason: row.reason_seq === null ? null : (reasons.get(row.reason_seq) ?? null),
             },
           ];
     }),
-    backlinks: (limit === null ? incoming : incoming.slice(0, limit)).map((row) => ({
-      type: row.type,
-      fromNoteID: row.from_note_id,
-      from: row.short_id,
-    })),
+    backlinks: (limit === null ? incoming : incoming.slice(0, limit)).map((row) => {
+      const source = { type: row.type, fromNoteID: row.from_note_id, from: row.short_id };
+
+      return row.from_item === 0 ? source : Object.assign(source, { item: row.from_item });
+    }),
     linkCount: out.length,
     backlinkCount: incoming.length,
   };

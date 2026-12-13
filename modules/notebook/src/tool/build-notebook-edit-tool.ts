@@ -7,6 +7,7 @@ import { makeInputRecorder } from './make-input-recorder';
 import type { NotebookToolStore } from './notebook-tool-store';
 import { noteIDInput, ownerData, refusalOutput, tagsInput, titleInput } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
+import { parseRetireAt, retireAtDescription, retireAtInput } from './retire-at-input';
 
 const inputSchema = z.strictObject({
   note: noteIDInput,
@@ -31,6 +32,12 @@ const inputSchema = z.strictObject({
       'Text to add at the end of the body, after any changes. It joins the body with no ' +
         'break, so start it with a new line when you want one.',
     ),
+  retireAt: retireAtInput
+    .nullable()
+    .exactOptional()
+    .describe(
+      `${retireAtDescription} Pass null to clear the date. Leave it out to keep the current date.`,
+    ),
   title: titleInput.exactOptional(),
   tags: tagsInput.exactOptional().describe('Tags that replace all the tags, or [] to clear them.'),
   isPrivate: z
@@ -42,7 +49,10 @@ const inputSchema = z.strictObject({
     ),
 });
 
-export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolDefinition {
+export function buildNotebookEditTool(
+  readStore: () => NotebookToolStore,
+  zone = 'UTC',
+): ToolDefinition {
   return defineTool({
     name: 'notebook.edit',
     loaded: true,
@@ -53,7 +63,7 @@ export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolD
       'append, text added at the end. Every change but an append alone needs the version you ' +
       'read, so an edit never overwrites a version you have not seen. An append alone with ' +
       'no version never goes stale, so 2 tasks can append to one note. A refused edit ' +
-      'changes nothing.',
+      'changes nothing. For checklist items use notebook.edit_checklist.',
     input: inputSchema,
     output: z.strictObject({
       note: z.string().exactOptional(),
@@ -81,6 +91,9 @@ export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolD
       const input = call.input;
 
       const edited = await readStore().edit(buildNotebookCaller(context), input.note, {
+        ...(input.retireAt === undefined
+          ? {}
+          : { retireAt: input.retireAt === null ? null : parseRetireAt(input.retireAt, zone) }),
         ...(input.version === undefined ? {} : { version: input.version }),
         ...(input.body === undefined ? {} : { body: input.body }),
         ...(input.changes === undefined ? {} : { changes: input.changes }),

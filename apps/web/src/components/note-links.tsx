@@ -48,7 +48,8 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
               <h3>{typeLabels[type]}</h3>
               <ul className={list}>
                 {ofType.map((entry) => (
-                  <li key={`${entry.kind}:${entry.target}`}>
+                  <li key={`${entry.kind}:${entry.target}:${entry.item ?? 0}`}>
+                    {entry.item === undefined ? null : `Item ${entry.item} · `}
                     <LinkTarget link={entry} search={search} />
                     {entry.reason === null ? null : (
                       <span className={muted}> — {entry.reason}</span>
@@ -65,7 +66,7 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
         {props.backlinks.length === 0 ? <p className={muted}>No note links here.</p> : null}
         <ul className={list}>
           {props.backlinks.map((entry) => (
-            <li key={`${entry.from}:${entry.type}`}>
+            <li key={`${entry.from}:${entry.type}:${entry.item ?? 0}`}>
               <span className={muted}>{typeLabels[entry.type]} this: </span>
               <Link
                 className={link}
@@ -74,6 +75,7 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
                 to="/notebook/$note"
               >
                 {entry.title}
+                {entry.item === undefined ? null : ` · Item ${entry.item}`}
               </Link>
             </li>
           ))}

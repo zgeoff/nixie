@@ -4,5 +4,10 @@ import { linkTargetSchema, linkTypeSchema } from './link-target-schema';
 
 export const noteUnlinkedCodec = defineRecordCodec(
   'notebook.unlinked',
-  z.object({ from: z.string(), to: linkTargetSchema, type: linkTypeSchema }),
+  z.object({
+    from: z.string(),
+    item: z.int().positive().exactOptional(),
+    to: linkTargetSchema,
+    type: linkTypeSchema,
+  }),
 );

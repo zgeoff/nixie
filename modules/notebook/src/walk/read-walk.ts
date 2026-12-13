@@ -65,6 +65,7 @@ export async function readWalk(
           infos.get(buildTargetKey({ kind: link.target_kind, id: link.target_id }))?.shownID ?? '',
       },
       type: link.type,
+      ...(link.from_item === 0 ? {} : { item: link.from_item }),
       ...(link.reason_seq === null || !reasons.has(link.reason_seq)
         ? {}
         : { reason: reasons.get(link.reason_seq) ?? '' }),

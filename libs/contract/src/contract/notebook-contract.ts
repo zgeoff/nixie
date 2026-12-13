@@ -34,7 +34,10 @@ const listSchema = z.object({
   after: z.string().max(200).optional(),
 });
 
+const sourceItem = z.int().positive().exactOptional();
+
 const linkSchema = z.object({
+  item: sourceItem,
   type: linkTypeSchema,
   kind: z.enum(['note', 'memory', 'moment', 'event']),
   target: z.string(),
@@ -47,6 +50,7 @@ const linkSchema = z.object({
 });
 
 const backlinkSchema = z.object({
+  item: sourceItem,
   type: linkTypeSchema,
   from: z.string(),
   title: z.string(),
@@ -79,6 +83,7 @@ const noteSchema = z.object({
 
   // null for a private note, which only the checked open returns
   body: z.string().nullable(),
+  openItems: z.string().exactOptional(),
   links: z.array(linkSchema),
   backlinks: z.array(backlinkSchema),
   history: z.array(historyEntrySchema),
@@ -94,12 +99,17 @@ const checkTargetSchema = z.record(z.string(), z.string());
 const checkOrphanSchema = z.object({ note: z.string(), title: z.string() });
 
 const checkDanglingSchema = z.object({
+  item: sourceItem,
   from: z.string(),
   to: checkTargetSchema,
   type: linkTypeSchema,
 });
 
-const checkReasonLinkSchema = z.object({ from: z.string(), to: checkTargetSchema });
+const checkReasonLinkSchema = z.object({
+  item: sourceItem,
+  from: z.string(),
+  to: checkTargetSchema,
+});
 
 const checkRepeatedSchema = z.object({
   reason: z.string(),
@@ -142,6 +152,7 @@ export const notebookContract = {
       z.object({
         body: z.string(),
         previousBody: z.string().nullable(),
+        openItems: z.string().exactOptional(),
         ownerOpenedAt: z.date().nullable(),
       }),
     ),

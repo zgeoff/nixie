@@ -1,10 +1,15 @@
 import type { BodyChange } from '@heynixie/tools/definition';
 import { applyChanges, countCodePoints } from '@heynixie/tools/definition';
+import { applyChecklistChanges } from '../checklist/apply-checklist-changes';
+import { renderChecklist } from '../checklist/render-checklist';
+import type { ChecklistChange, ChecklistItem } from '../checklist/types';
 import { mergeTags } from './merge-tags';
 import type { NoteRefusal } from './note-refusal';
 import { buildRefusal } from './note-refusal';
 
 export interface EditInput {
+  readonly checklistChanges?: readonly ChecklistChange[];
+  readonly retireAt?: number | null;
   readonly version?: number;
   readonly body?: string;
   readonly changes?: readonly BodyChange[];
@@ -15,6 +20,7 @@ export interface EditInput {
 }
 
 export interface CurrentNote {
+  readonly checklist?: readonly ChecklistItem[];
   readonly shortID: string;
   readonly version: number;
   readonly title: string;
@@ -27,6 +33,8 @@ export type EditPlan =
   | { readonly kind: 'refused'; readonly refusal: NoteRefusal }
   | {
       readonly kind: 'edit';
+      readonly checklist?: readonly ChecklistItem[];
+      readonly added?: readonly number[];
       readonly title: string;
       readonly body: string;
       readonly tags: readonly string[];
@@ -44,6 +52,40 @@ export function planEdit(current: CurrentNote, input: EditInput, noteChars: numb
   }
 
   let body = input.body ?? current.body;
+  let checklist = current.checklist;
+  let added: readonly number[] | undefined;
+
+  if (
+    checklist !== undefined &&
+    (input.body !== undefined || input.append !== undefined || input.changes !== undefined)
+  ) {
+    return {
+      kind: 'refused',
+      refusal: buildRefusal(
+        'IS_CHECKLIST',
+        'use notebook.edit_checklist to change checklist items',
+      ),
+    };
+  }
+
+  if (input.checklistChanges !== undefined) {
+    if (checklist === undefined) {
+      return {
+        kind: 'refused',
+        refusal: buildRefusal('NOT_CHECKLIST', 'use notebook.edit to change the body of this page'),
+      };
+    }
+
+    const change = applyChecklistChanges(checklist, input.checklistChanges);
+
+    if (change.kind === 'refused') {
+      return change;
+    }
+
+    checklist = change.items;
+    added = change.added;
+    body = renderChecklist(checklist, true);
+  }
 
   if (input.changes !== undefined) {
     const applied = applyChanges(body, input.changes);
@@ -89,6 +131,8 @@ export function planEdit(current: CurrentNote, input: EditInput, noteChars: numb
 
   return {
     kind: 'edit',
+    ...(checklist === undefined ? {} : { checklist }),
+    ...(added === undefined ? {} : { added }),
     title: input.title ?? current.title,
     body,
     tags: input.tags === undefined ? current.tags : mergeTags(input.tags),
@@ -100,6 +144,8 @@ function pickEditRefusal(current: CurrentNote, input: EditInput): NoteRefusal | 
   const setsAppend = input.append !== undefined;
 
   const setsOther =
+    input.checklistChanges !== undefined ||
+    input.retireAt !== undefined ||
     input.body !== undefined ||
     input.changes !== undefined ||
     input.title !== undefined ||

@@ -17,7 +17,12 @@ export function buildItemLinkCounts(log: Pick<Log, 'writer'>): ItemLinkCounts {
           .$extendTables<NotebookTables>()
           .selectFrom('notebook_links')
           .innerJoin('notebook_notes', 'notebook_notes.note_id', 'notebook_links.from_note_id')
-          .select(['notebook_links.target_id', 'notebook_links.type'])
+          .select([
+            'notebook_links.target_id',
+            'notebook_links.type',
+            'notebook_links.from_note_id',
+          ])
+          .distinct()
           .where('notebook_links.target_kind', '=', 'memory')
           .where('notebook_links.target_id', 'in', itemIDs.slice(start, start + chunkSize))
           .where('notebook_links.type', 'in', ['disputes', 'supersedes'])

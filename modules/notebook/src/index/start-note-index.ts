@@ -10,6 +10,7 @@ import { readNoteText } from '../note/read-note-text';
 import type { NotebookTables } from '../types';
 
 export interface NoteMeta {
+  readonly isChecklist?: boolean;
   readonly noteID: string;
   readonly shortID: string;
   readonly title: string;
@@ -135,6 +136,7 @@ async function loadNotes(
       editedAt: row.edited_at,
       isPrivate: row.is_private === 1,
       textSeq: row.text_seq,
+      ...(text.checklist === undefined ? {} : { isChecklist: true }),
     };
 
     state.metas.set(meta.noteID, meta);

@@ -1,11 +1,13 @@
 import { readActiveNoteRow } from '../note/read-note-row';
 import { readNoteText } from '../note/read-note-text';
 import type { NotebookContext, NotebookTables } from '../types';
+import { buildOpenItems } from './build-open-items';
 
 export type PrivateBodies =
   | {
       readonly status: 'read';
       readonly body: string;
+      readonly openItems?: string;
       readonly previousBody: string | null;
       readonly ownerOpenedAt: number | null;
     }
@@ -55,6 +57,7 @@ export async function readPrivateBodies(
   return {
     status: 'read',
     body: body.body,
+    ...buildOpenItems(body),
     previousBody: before?.body ?? null,
     ownerOpenedAt: row.owner_opened_at,
   };

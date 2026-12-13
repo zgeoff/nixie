@@ -11,6 +11,7 @@ import type { MomentLink } from '../moment/read-moment-links';
 import type { MomentStore } from '../moment/store/build-moment-store';
 import type {
   ItemIDStore,
+  LinkedNote,
   RecallOmitted,
   RecallRequest,
   RecallResult,
@@ -29,6 +30,7 @@ import { recallOutputSchema } from './recall-output-schema';
 import { runTopicCall } from './run-topic-call';
 
 export interface RecallLineOptions {
+  readonly readLinkedNotes?: (itemID: string, limit: number) => Promise<readonly LinkedNote[]>;
   readonly ownerName: string;
   readonly defaultZone: string;
   readonly clock: Pick<Clock, 'now'>;
@@ -54,7 +56,9 @@ export function buildRecallTool(
       'before would change your answer. For your own longer thinking, use notebook.find. Answer ' +
       "from the items' own words, because a gist or an earlier summary leaves details out. When " +
       'the reason behind a fact matters, read the moment its item links to with moment.read. ' +
-      'When an item comes from a photo in this conversation, open it with log.read_image.',
+      'When an item comes from a photo in this conversation, open it with log.read_image. ' +
+      'If you have notebook.read, each item shows up to 25 links in notes. Pass a note ID ' +
+      'to notebook.read to open it. notesCut is true when more links exist.',
     input: recallInputSchema,
     output: recallOutputSchema,
     declaration: {
@@ -79,6 +83,7 @@ export function buildRecallTool(
         call,
         thread: context.run.thread,
         callSequence: context.callSequence,
+        canReadNotes: context.run.tools.includes('notebook.read'),
       }),
   });
 }
@@ -89,6 +94,7 @@ interface RecallCall {
   readonly call: ToolCall<RecallInput>;
   readonly thread: string;
   readonly callSequence: number;
+  readonly canReadNotes: boolean;
 }
 
 async function runRecallCall(
@@ -115,6 +121,7 @@ async function runRecallCall(
 
   const readRendered = makeItemReader(memory, lines, {
     readUsage: makeUsageReader(memory, recall.callSequence),
+    readLinkedNotes: recall.canReadNotes ? options.readLinkedNotes : undefined,
     nowMs: options.clock.now(),
     defaultZone: options.defaultZone,
   });
@@ -146,6 +153,7 @@ async function runRecallCall(
       : fitFirstItem(body, {
           item: first,
           links: entries[0]?.links ?? [],
+          notes: entries[0]?.notes ?? [],
           lines,
           usage: entries[0]?.usage ?? '',
         });
@@ -188,16 +196,20 @@ function pickRefusal(input: RecallInput): string | null {
 }
 
 interface RenderedItem {
+  readonly notes: readonly LinkedNote[];
   readonly json: JSONObject;
   readonly links: readonly MomentLink[];
   readonly usage: string;
 }
 
 interface UsageSource {
+  readonly readLinkedNotes: RecallLineOptions['readLinkedNotes'];
   readonly readUsage: () => Promise<MemoryUsage>;
   readonly nowMs: number;
   readonly defaultZone: string;
 }
+
+const noteLimit = 25;
 
 // The rendering that the measure reads is the one the result returns, so a later clock reading
 // cannot change a size after the store counted it.
@@ -213,7 +225,8 @@ function makeItemReader(
 
     const itemLinks = links.get(item.itemID) ?? [];
 
-    const [usage, savedTimes] = await Promise.all([
+    const [notes, usage, savedTimes] = await Promise.all([
+      usageSource.readLinkedNotes?.(item.itemID, noteLimit + 1) ?? [],
       usageSource.readUsage(),
       memory.readSavedTimes([item.itemID]),
     ]);
@@ -226,7 +239,8 @@ function makeItemReader(
     const usageLine = formatUsageLine(report, usageSource);
 
     return {
-      json: toItemJSON(item, lines, { links: itemLinks, usage: usageLine }),
+      json: toItemJSON(item, lines, { links: itemLinks, usage: usageLine, notes }),
+      notes,
       links: itemLinks,
       usage: usageLine,
     };
@@ -248,6 +262,8 @@ function makeItemReader(
 }
 
 interface ItemExtras {
+  readonly notes: readonly LinkedNote[];
+  readonly notesCut?: boolean;
   readonly links: readonly MomentLink[];
   readonly usage: string;
 }
@@ -285,6 +301,10 @@ function toItemJSON(item: RecalledItem, lines: MemoryLineOptions, extras: ItemEx
             triggers: [...entry.triggers],
           })),
         }),
+    ...(extras.notes.length === 0
+      ? {}
+      : { notes: extras.notes.slice(0, noteLimit).map((note) => toLinkedNoteJSON(note)) }),
+    ...(extras.notes.length > noteLimit || extras.notesCut === true ? { notesCut: true } : {}),
     ...(links.length === 0
       ? {}
       : { moments: links.map((link) => ({ momentID: link.momentID, title: link.title })) }),
@@ -339,6 +359,10 @@ function toPastVersionJSON(
     next,
     number: { textVersion: version.version },
   });
+}
+
+function toLinkedNoteJSON(note: LinkedNote): JSONObject {
+  return { ...note };
 }
 
 // The usage counts only the records before this call, so a recall never counts itself.
@@ -455,6 +479,7 @@ function buildLeftOut(omitted: RecallOmitted): JSONObject {
 }
 
 interface OversizedItem {
+  readonly notes: readonly LinkedNote[];
   readonly item: RecalledItem;
   readonly links: readonly MomentLink[];
   readonly lines: MemoryLineOptions;
@@ -469,14 +494,29 @@ interface FittedResult {
 // The record names each moment link by ID, so the links the result keeps are the links it records.
 function fitFirstItem(body: JSONObject, oversized: OversizedItem): FittedResult {
   let links = oversized.links;
+  let notes = oversized.notes.slice(0, noteLimit);
   let candidate = body;
 
-  while (links.length > 0 && Buffer.byteLength(JSON.stringify(candidate)) > recallPageLimitBytes) {
-    links = links.slice(0, -1);
+  while (
+    (links.length > 0 || notes.length > 0) &&
+    Buffer.byteLength(JSON.stringify(candidate)) > recallPageLimitBytes
+  ) {
+    if (notes.length > 0) {
+      notes = notes.slice(0, -1);
+    } else {
+      links = links.slice(0, -1);
+    }
 
     candidate = {
       ...body,
-      items: [toItemJSON(oversized.item, oversized.lines, { links, usage: oversized.usage })],
+      items: [
+        toItemJSON(oversized.item, oversized.lines, {
+          links,
+          notes,
+          notesCut: notes.length < oversized.notes.length,
+          usage: oversized.usage,
+        }),
+      ],
     };
   }
 

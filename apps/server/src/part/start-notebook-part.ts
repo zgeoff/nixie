@@ -18,6 +18,9 @@ export async function startNotebookPart(
     definitions: parts.context.definitions,
     clock: parts.context.clock,
     settings: parts.config.notebook,
+    onRetirementError: (error) => {
+      parts.log('notebook.retirement_failed', toErrorFields(error), 'warn');
+    },
     memory: buildNotebookMemory(() => memory),
     erasure,
     readRunningStep: (thread) => readRunningStep(parts.context, thread),

@@ -45,6 +45,13 @@ const momentsSchema = z
   .exactOptional()
   .describe('the moments linked to the item, each by its momentID and title');
 
+const linkedNote = z.strictObject({
+  note: z.string(),
+  title: z.string(),
+  type: z.string(),
+  item: wholeNumber().exactOptional(),
+});
+
 const nestedItemSchema2 = z.looseObject({
   ...recalledVersion,
   version: wholeNumber().describe(
@@ -74,6 +81,16 @@ const nestedItemSchema2 = z.looseObject({
   history: historySchema,
   labelHistory: labelHistorySchema,
   moments: momentsSchema,
+  notes: z
+    .array(linkedNote)
+    .exactOptional()
+    .describe(
+      'Up to 25 links to notes, with checklist item numbers where present, when you have notebook.read.',
+    ),
+  notesCut: z
+    .boolean()
+    .exactOptional()
+    .describe('true when more linked notes exist than fit in the result.'),
 });
 
 const itemsSchema = z.array(nestedItemSchema2).exactOptional();

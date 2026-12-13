@@ -1,12 +1,14 @@
 import type { Clock } from '@heynixie/clock';
 import type { MemoryToolStore } from '@heynixie/memory';
 import { buildMemoryTools } from '@heynixie/memory';
+import type { NotebookToolStore } from '@heynixie/notebook';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildProposalsPendingTool } from '../proposal/build-proposals-pending-tool';
 import { buildProposalsWithdrawTool } from '../proposal/build-proposals-withdraw-tool';
 import type { ProposalsToolDeps } from '../proposal/types';
 
 export interface ConversationMemory {
+  readonly readLinkedNotes?: NotebookToolStore['readLinkedNotes'];
   readonly readStore: () => MemoryToolStore | null;
   readonly clock: Pick<Clock, 'now'>;
   readonly ownerName: string;
@@ -70,6 +72,7 @@ export function buildConversationMemoryTools(
     },
     {
       clock: memory.clock,
+      ...(memory.readLinkedNotes === undefined ? {} : { readLinkedNotes: memory.readLinkedNotes }),
       ownerName: memory.ownerName,
       defaultZone: memory.defaultZone,
     },

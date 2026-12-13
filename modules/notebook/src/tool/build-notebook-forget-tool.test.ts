@@ -29,7 +29,17 @@ async function setupTest(options: TestNotebookOptions = {}) {
     return pickText(found?.record.payload['note']);
   };
 
-  return { ...ctx, write, readNoteID };
+  // The retirement sweep already has a timer. Advance only after cleanup schedules its retry.
+  const pendingBefore = ctx.clock.countPending();
+  const retryMs = options.cleanupRetryMs ?? 1;
+
+  const waitForRetry = () =>
+    waitFor(() => {
+      expect(ctx.clock.countPending()).toBe(pendingBefore + 1);
+      expect(ctx.clock.readNextDueMs()).toBe(ctx.clock.now() + retryMs);
+    });
+
+  return { ...ctx, write, readNoteID, waitForRetry };
 }
 
 test('it forgets a note by its short ID and answers forgetting with the short ID and the title', async () => {
@@ -190,9 +200,9 @@ test('it finishes a forget whose session cleanup failed once', async () => {
   const note = await ctx.write('Boiler');
   const outcome = await ctx.call('notebook.forget', { id: note });
 
-  await waitFor(() => {
-    expect(ctx.clock.countPending()).toBeGreaterThan(0);
-  });
+  await ctx.waitForRetry();
+
+  expect(attempts).toBe(1);
 
   ctx.clock.advance(1);
 
@@ -200,7 +210,7 @@ test('it finishes a forget whose session cleanup failed once', async () => {
 
   const records = await ctx.readRecords(['erasure.finished']);
 
-  expect([outcome.status, records.length]).toStrictEqual(['ok', 1]);
+  expect([outcome.status, attempts, records.length]).toStrictEqual(['ok', 2, 1]);
 });
 
 test('it answers forgetting, and records no finished erasure, while the session cleanup keeps failing', async () => {
@@ -357,17 +367,15 @@ test('it keeps running the cleanup of a confirmed forget until it ends', async (
   const note = await ctx.write('Boiler');
 
   await ctx.call('notebook.forget', { id: note });
+  await ctx.waitForRetry();
 
-  await waitFor(() => {
-    expect(ctx.clock.countPending()).toBe(1);
-  });
+  expect(attempts).toBe(1);
 
   ctx.clock.advance(1);
 
-  await waitFor(() => {
-    expect(attempts).toBe(2);
-    expect(ctx.clock.countPending()).toBe(1);
-  });
+  await ctx.waitForRetry();
+
+  expect(attempts).toBe(2);
 
   ctx.clock.advance(1);
 
@@ -386,11 +394,7 @@ test('it stops while a failed cleanup waits to run again, with no clock movement
   const note = await ctx.write('Boiler');
 
   await ctx.call('notebook.forget', { id: note });
-
-  await waitFor(() => {
-    expect(ctx.clock.countPending()).toBeGreaterThan(0);
-  });
-
+  await ctx.waitForRetry();
   await ctx.notebook.stop();
 
   expect(ctx.clock.countPending()).toBe(0);

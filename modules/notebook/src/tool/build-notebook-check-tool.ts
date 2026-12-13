@@ -36,7 +36,8 @@ export function buildNotebookCheckTool(readStore: () => NotebookToolStore): Tool
       const result = cutResultLists(
         {
           dangling: check.dangling.map((entry) => ({
-            from: entry.from,
+            from:
+              entry.item === undefined ? entry.from : { checklist: entry.from, item: entry.item },
             to: { ...entry.to },
             type: entry.type,
           })),

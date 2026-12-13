@@ -15,6 +15,9 @@ const outputSchema = z.strictObject({
   tags: z.array(z.string()).exactOptional(),
   isPrivate: z.boolean().exactOptional(),
   isRetired: z.boolean().exactOptional(),
+  isChecklist: z.boolean().exactOptional(),
+  checkedCount: wholeNumber().exactOptional(),
+  retireAt: z.string().exactOptional(),
   retiredAt: z.string().nullable().exactOptional(),
   ownerOpenedAt: z.string().nullable().exactOptional(),
   body: z.string().exactOptional(),
@@ -43,6 +46,12 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
       'private note, ownerOpenedAt is when {{ owner.name }} last opened it, or null.',
     input: z.strictObject({
       note: noteIDInput,
+      includeChecked: z
+        .boolean()
+        .exactOptional()
+        .describe(
+          'true shows checked items too. Leave it out to see only open items on a checklist.',
+        ),
       version: wholeNumber()
         .min(1)
         .exactOptional()
@@ -74,6 +83,9 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
         versionCount: ownerData,
         title: untrusted,
         tags: untrusted,
+        isChecklist: ownerData,
+        checkedCount: ownerData,
+        retireAt: ownerData,
         isPrivate: ownerData,
         isRetired: ownerData,
         retiredAt: ownerData,
@@ -104,6 +116,7 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
 
       const read = await readStore().read({
         note: input.note,
+        ...(input.includeChecked === undefined ? {} : { includeChecked: input.includeChecked }),
         ...(input.version === undefined ? {} : { version: input.version }),
         ...(input.part === undefined ? {} : { part: input.part }),
         ...(input.find === undefined ? {} : { find: input.find }),

@@ -10,6 +10,7 @@ export interface CheckNote {
 }
 
 export interface CheckLink {
+  readonly item?: number;
   readonly fromNoteID: string;
   readonly fromShortID: string;
   readonly type: LinkType;
@@ -33,6 +34,7 @@ export interface CheckOptions {
 export interface NotebookCheck {
   readonly orphans: readonly { readonly note: string; readonly title: string }[];
   readonly dangling: readonly {
+    readonly item?: number;
     readonly from: string;
     readonly to: Readonly<Record<string, string>>;
     readonly type: LinkType;
@@ -41,6 +43,7 @@ export interface NotebookCheck {
     readonly reason: string;
     readonly count: number;
     readonly links: readonly {
+      readonly item?: number;
       readonly from: string;
       readonly to: Readonly<Record<string, string>>;
     }[];
@@ -91,11 +94,15 @@ export function buildCheck(
 
   const dangling = shown
     .filter((link) => link.isGone)
-    .map((link) => ({
-      from: link.fromShortID,
-      to: { [link.kind]: link.targetShownID },
-      type: link.type,
-    }));
+    .map((link) => {
+      const source = {
+        from: link.fromShortID,
+        to: { [link.kind]: link.targetShownID },
+        type: link.type,
+      };
+
+      return link.item === undefined ? source : Object.assign(source, { item: link.item });
+    });
 
   const repeated = collectRepeatedReasons(links.toSorted(byLinkOrder), options.checkReasonRepeats)
     .map((group) => ({
@@ -109,10 +116,11 @@ export function buildCheck(
     .map((group) => ({
       reason: group.reason,
       count: group.links.length,
-      links: group.links.map((link) => ({
-        from: link.fromShortID,
-        to: { [link.kind]: link.targetShownID },
-      })),
+      links: group.links.map((link) => {
+        const source = { from: link.fromShortID, to: { [link.kind]: link.targetShownID } };
+
+        return link.item === undefined ? source : Object.assign(source, { item: link.item });
+      }),
     }));
 
   return {

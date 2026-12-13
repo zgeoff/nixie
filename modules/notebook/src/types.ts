@@ -31,6 +31,7 @@ interface NotebookNoteTable {
   readonly read_at: number | null;
   readonly owner_opened_at: number | null;
   readonly retired_at: number | null;
+  readonly retire_at: number | null;
 }
 
 interface NotebookVersionTable {
@@ -46,6 +47,7 @@ interface NotebookVersionTable {
 interface NotebookLinkTable {
   readonly link_key: string;
   readonly from_note_id: string;
+  readonly from_item: number;
   readonly target_kind: TargetKind;
   readonly target_id: string;
   readonly type: LinkType;

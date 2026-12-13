@@ -417,8 +417,14 @@ export interface ItemIDStore {
   readonly readShortIDs: (itemIDs: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 }
 
-// How many active notes dispute or supersede an item. The notebook module counts them, and memory
-// learns nothing else about a note.
+// A caller with notebook.read can follow a link from a recalled item.
+export interface LinkedNote {
+  readonly note: string;
+  readonly title: string;
+  readonly type: string;
+  readonly item?: number;
+}
+
 export interface ItemLinkCount {
   readonly disputedBy: number;
   readonly supersededBy: number;

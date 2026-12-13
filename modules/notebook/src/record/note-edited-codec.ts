@@ -10,5 +10,6 @@ export const noteEditedCodec = defineRecordCodec(
     writer: z.string(),
     model: z.string(),
     isPrivate: z.boolean(),
+    retireAt: z.int().exactOptional(),
   }),
 );

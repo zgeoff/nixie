@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readTestProjectionDrift } from '@heynixie/log/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { formatUTC } from '../note/format-utc';
 import { buildNotebookToolCaller, pickText, startTestNotebook } from '../test-utils';
@@ -257,4 +258,74 @@ test('it rebuilds the retired flag from the log', async () => {
   const drift = await readTestProjectionDrift(ctx.log);
 
   expect(drift).toStrictEqual([]);
+});
+
+test('it retires a due note once without a model turn and leaves it restored after unretire', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.call('notebook.write', {
+    title: 'Stage plan',
+    body: 'Keep the aisle open',
+    retireAt: '2026-11-21T08:01:00Z',
+  });
+
+  invariant(created.status === 'ok');
+
+  const note = pickText(created.result['note']);
+
+  await ctx.call('notebook.edit', { note, append: ' on both sides.' });
+
+  const before = await ctx.call('notebook.read', { note });
+
+  expect(before).toMatchObject({
+    result: { retireAt: '2026-11-21T08:01:00.000Z', isRetired: false },
+  });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(async () => {
+    const retirements = await ctx.readRecords(['notebook.note_retired']);
+
+    expect(retirements).toHaveLength(1);
+  });
+
+  const hidden = await ctx.call('notebook.find', {});
+
+  await ctx.call('notebook.unretire', { note });
+
+  ctx.clock.advance(120_000);
+
+  const restored = await ctx.call('notebook.read', { note });
+
+  expect(hidden).toMatchObject({ result: { notes: [] } });
+
+  expect(restored).toMatchObject({
+    result: { isRetired: false, version: 2, body: 'Keep the aisle open on both sides.' },
+  });
+
+  const records = await ctx.readRecords(['notebook.note_retired']);
+
+  expect(records).toHaveLength(1);
+});
+
+test('it retires an overdue note at startup and respects a cancelled date', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.write('Ledger');
+  const other = await ctx.write('Tickets');
+
+  await ctx.call('notebook.edit', { note, version: 1, retireAt: '2026-11-22' });
+  await ctx.call('notebook.edit', { note: other, version: 1, retireAt: '2026-11-22' });
+  await ctx.call('notebook.edit', { note: other, version: 2, retireAt: null });
+  await ctx.notebook.stop();
+
+  ctx.clock.advance(86_400_000);
+
+  const restarted = await ctx.start();
+  const found = await restarted.readFound({});
+
+  expect(found.notes.map((entry) => entry.meta.shortID)).toStrictEqual([other]);
+
+  const retirements = await ctx.readRecords(['notebook.note_retired']);
+
+  expect(retirements).toHaveLength(1);
 });

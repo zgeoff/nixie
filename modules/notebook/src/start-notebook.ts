@@ -1,3 +1,4 @@
+import { startSweep } from '@heynixie/clock';
 import type { ErasureRegistry } from '@heynixie/log/erasure';
 import { readErasureFinishedSequence } from '@heynixie/log/erasure';
 import type { WriteTransaction } from '@heynixie/log/records';
@@ -15,6 +16,7 @@ import type { NoteOpened } from './client/write-note-opened';
 import { writeNoteOpened } from './client/write-note-opened';
 import type { LinkingNote } from './count/read-notes-linking-event';
 import { readNotesLinkingEvent } from './count/read-notes-linking-event';
+import { readNotesLinkingItem } from './count/read-notes-linking-item';
 import type { BegunNoteForget, NoteForgetTarget } from './erasure/begin-note-forget';
 import { beginNoteForget } from './erasure/begin-note-forget';
 import { buildNoteErasable } from './erasure/build-note-erasable';
@@ -30,6 +32,7 @@ import { noteErasableDescriptor } from './record/note-erasable-descriptor';
 import type { NotebookToolStore } from './tool/notebook-tool-store';
 import type { NoteForgetCaller, NotebookContext, RunningStepClaim } from './types';
 import { readWalk } from './walk/read-walk';
+import { retireDueNotes } from './write/retire-due-notes';
 import { writeNote } from './write/write-note';
 import { writeNoteEdit } from './write/write-note-edit';
 import { writeNoteLink } from './write/write-note-link';
@@ -81,6 +84,7 @@ export interface StartNotebookOptions extends NotebookContext {
 
   // how long a tool forget's cleanup waits before it runs again after it failed
   readonly cleanupRetryMs?: number;
+  readonly onRetirementError?: (error: unknown) => void;
 }
 
 const defaultCleanupRetryMs = 1000;
@@ -95,6 +99,8 @@ export async function startNotebook(options: StartNotebookOptions): Promise<Note
   const context: NotebookContext = options;
 
   const index = await startNoteIndex({ log: context.log, semanticSearch: options.semanticSearch });
+
+  await retireDueNotes(context);
 
   await index.load();
 
@@ -162,10 +168,18 @@ export async function startNotebook(options: StartNotebookOptions): Promise<Note
     return begun;
   };
 
+  const retirement = startSweep({
+    clock: context.clock,
+    intervalMs: 60_000,
+    run: () => retireDueNotes(context),
+    onError: (error) => options.onRetirementError?.(error),
+  });
+
   return {
     write: (caller, input) => writeNote(context, index, caller, input),
     edit: (caller, note, input) => writeNoteEdit(context, index, caller, { note, input }),
     read: (request) => readNote(context, index, request),
+    readLinkedNotes: (itemID, limit) => readNotesLinkingItem(context, index, itemID, limit),
     readHistory: (note, after) => readNoteHistory(context, note, after),
     readFound: (request) => readFoundNotes(context, index, request),
     readCheck: () => readCheck(context, index, { isPrivateShown: true }),
@@ -211,6 +225,7 @@ export async function startNotebook(options: StartNotebookOptions): Promise<Note
     stop: async () => {
       stopping.abort();
 
+      await retirement.stop();
       await Promise.all(cleanups.values());
       await index.stop();
     },

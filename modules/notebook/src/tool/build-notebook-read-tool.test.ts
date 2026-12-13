@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { JSONValue } from '@heynixie/log/records';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { pickText, startTestNotebook } from '../test-utils';
 
@@ -246,6 +247,93 @@ test("it reads a retired note's body, links and backlinks, with isRetired and re
     record: { note: boiler, version: 1, part: 1, parts: 1 },
     hidden: { uuids: { [boiler]: expect.any(String) } },
   });
+});
+
+test('it resumes at the same character after a scheduled retirement clears its date', async () => {
+  const ctx = await setupTest();
+
+  const body = Array.from({ length: 7500 }, (_, index) => String(index)).join('');
+
+  const note = await ctx.write({ title: 'Trail segments', body, retireAt: '2026-11-21T08:01:00Z' });
+  const first = await ctx.call('notebook.read', { note, part: 1 });
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(async () => {
+    const retired = await ctx.readRecords(['notebook.note_retired']);
+
+    expect(retired).toHaveLength(1);
+  });
+
+  const second = await ctx.call('notebook.read', { note, part: 2 });
+
+  invariant(first.status === 'ok' && second.status === 'ok');
+
+  const read = pickText(first.result['body']) + pickText(second.result['body']);
+
+  expect(first.result['retireAt']).toBe('2026-11-21T08:01:00.000Z');
+  expect(second.result).not.toHaveProperty('retireAt');
+  expect(second.result).toMatchObject({ isRetired: true, version: 1 });
+  expect(read.length).toBe(body.length);
+  expect(read).toBe(body);
+});
+
+test('it keeps checklist parts stable when a long backlink arrives between reads', async () => {
+  const ctx = await setupTest();
+
+  const checklist = Array.from({ length: 60 }, (_, index) => ({
+    text: `Sign ${String(index)} ${'a'.repeat(420)}`,
+  }));
+
+  const note = await ctx.write({ title: 'Signs', checklist });
+  const source = await ctx.write({ title: '看'.repeat(200), body: 'Plans' });
+  const first = await ctx.call('notebook.read', { note, part: 1 });
+
+  await ctx.call('notebook.link', { from: { note: source }, to: { note }, type: 'cites' });
+
+  const second = await ctx.call('notebook.read', { note, part: 2 });
+
+  invariant(first.status === 'ok' && second.status === 'ok');
+
+  const read = pickText(first.result['body']) + pickText(second.result['body']);
+
+  const body = checklist
+    .map((entry, index) => `- [ ] ${String(index + 1)}. ${entry.text}`)
+    .join('\n');
+
+  expect(read.length).toBe(body.length);
+  expect(read).toBe(body);
+});
+
+test('it trims long item backlinks to fit the first part and keeps the total', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.write({ title: 'Map', body: 'x'.repeat(25_000) });
+
+  const source = await ctx.write({
+    title: '区'.repeat(200),
+    checklist: Array.from({ length: 12 }, (_, index) => ({ text: `Section ${String(index + 1)}` })),
+  });
+
+  for (let item = 1; item <= 12; item++) {
+    await ctx.call('notebook.link', {
+      from: { checklist: source, item },
+      to: { note },
+      type: 'cites',
+    });
+  }
+
+  const read = await ctx.call('notebook.read', { note });
+
+  invariant(read.status === 'ok');
+
+  const links = read.result['backlinks'];
+
+  invariant(Array.isArray(links));
+
+  expect(links.length).toBeGreaterThan(0);
+  expect(links.length).toBeLessThan(12);
+  expect(read.result['backlinkCount']).toBe(12);
+  expect(Buffer.byteLength(JSON.stringify(read.result))).toBeLessThanOrEqual(20_000);
 });
 
 test('it starts part 2 where part 1 ended when the note is unretired between the 2 reads', async () => {

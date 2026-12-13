@@ -44,7 +44,7 @@ export async function writeNoteUnlink(
   }
 
   const target = buildLinkTarget(resolved.kind, resolved.id);
-  const linkKey = buildLinkKey(from.note_id, target, request.type);
+  const linkKey = buildLinkKey(from.note_id, target, request.type, request.item);
 
   const isUnlinked = await withWriteTransaction(context.log.writer, async (tx) => {
     const existing = await tx
@@ -62,7 +62,12 @@ export async function writeNoteUnlink(
       {
         kind: 'notebook.unlinked',
         definitions: context.definitions(),
-        payload: noteUnlinkedCodec.encode({ from: from.note_id, to: target, type: request.type }),
+        payload: noteUnlinkedCodec.encode({
+          from: from.note_id,
+          ...(request.item === undefined ? {} : { item: request.item }),
+          to: target,
+          type: request.type,
+        }),
       },
     ]);
 
