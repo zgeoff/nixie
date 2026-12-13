@@ -42,12 +42,14 @@ flowchart LR
 Use a registered client to start consent. Look up the request by hashing the random state the
 browser returns.
 
-When the request names no connection, finishing it makes a new connection, so it takes a passkey tap
-that the passkey window covers, bound to the hash of the state
+When the request names no connection, the user may be adding an account. Require a passkey tap
+before exchanging the code, even if the account later matches an existing connection. Bind the tap
+to the hash of the state and accept a tap that the passkey window covers
 ([what takes a tap](../channels/auth.md#what-takes-a-tap)). Check the tap before claiming the
 request, so a refusal leaves the request and its code to use again. When the window is shut, the web
 client asks for the tap on a page that keeps the state and the code in the address fragment, out of
-every server and log. A renewal, and a return that holds an error or no code, take no tap.
+every server and log. Skip the tap when the request names a connection or the return holds an error
+or no code.
 
 Claim the request before exchanging the code so a valid return works once, even when the user denies
 consent. Accept the return only from the device session that started the request and before the
@@ -81,10 +83,10 @@ and still connect. If Google lists scopes in its token response, keep omitted sc
 grant during consent because a probe can pass with a narrower grant. Later checks can clear an
 API-disabled result. Keep saved scope coverage if a later check fails.
 
-With `connection.list`, the assistant can look up accounts on demand. Show a service on an account
+The assistant calls `connection.list` to look up accounts on demand. Show a service on an account
 only when the task has a tool for that service, the task allows that account for the tool and the
-account has the scopes the tool needs. Omit accounts with no such service so a task cannot learn
-about other accounts by asking for a list.
+account has the scopes the tool needs. Omit accounts with no such service so the assistant cannot
+discover other accounts through the list.
 
 Derive expiry from the grant's deadline even before the status watch records the transition. Allow
 calls to a `failing` connection because it can recover. If the grant expires while the connection is

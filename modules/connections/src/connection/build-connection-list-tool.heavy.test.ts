@@ -75,6 +75,34 @@ test('#connection.list shows each service once for the accounts the task can rea
   });
 });
 
+test('#connection.list limits the list even when the task can read mail in both accounts', async () => {
+  const ctx = await setupTest();
+  const work = await ctx.connect('code-work');
+  const home = await ctx.connect('code-home');
+
+  invariant(work.kind === 'finished' && home.kind === 'finished');
+
+  const result = await ctx.list(['gmail.read'], {
+    'connection.list': [home.connection],
+    'gmail.read': [work.connection, home.connection],
+  });
+
+  expect(result).toStrictEqual({
+    status: 'ok',
+    result: {
+      connections: [
+        {
+          id: home.connection,
+          provider: 'google',
+          account: 'home@example.test',
+          services: ['gmail'],
+          status: 'active',
+        },
+      ],
+    },
+  });
+});
+
 test('#connection.list reveals no account when the task lacks a matching tool, account or grant', async () => {
   const ctx = await setupTest();
 

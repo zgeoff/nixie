@@ -15,6 +15,11 @@ older release's compatibility with the database, configuration and shared format
    `coding.start` to `coding.spawn` in the allow rule. The old allow rule lets nixie join a coding
    session without approval after the upgrade.
 
+   If you use `connection` as a server ID under `mcp.servers`, rename it before upgrading. Nixie
+   reserves that name for `connection.list` and refuses to start with the old ID. Update any tasks
+   and rules that name the server's tools. After upgrading,
+   [sign in to the server](../guides/mcp-servers.md#sign-in-to-the-mcp-server) under its new ID.
+
    If you upgrade to the release in which rules can allow package installs, check each allow rule
    whose `destinations` holds a pattern with `*`. From that release, `*` covers every email address,
    and `*@example.org` covers each address at that domain. With `*` in a rule, nixie can write to
