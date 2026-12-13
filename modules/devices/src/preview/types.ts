@@ -26,4 +26,5 @@ export interface PreviewPageInput {
 
   readonly nowMs: number;
   readonly timeZone: string;
+  readonly theme: 'light' | 'dark';
 }

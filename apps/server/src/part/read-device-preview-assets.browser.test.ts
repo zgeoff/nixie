@@ -15,7 +15,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readDevicePreviewAssets } from './read-device-preview-assets';
 
-async function setupTest() {
+async function setupTest(theme: 'light' | 'dark') {
   const api = await startTestDevicesAPI();
   const session = await createDeviceSession(api.context, 'kitchen display');
   const row = await readDeviceByIdentity(api.writer.db, session.sessionID);
@@ -42,9 +42,10 @@ async function setupTest() {
 
   await setupSignedInBrowser(view, { appURL: proxy.url, token: session.token });
 
+  await view.evaluate(`localStorage.setItem('nixie.theme', '${theme}')`);
   await view.navigate(`${proxy.url}/device`);
 
-  await waitForCondition(() => api.streams.readPixels(device) !== null);
+  await waitForCondition(() => api.streams.readPixels(device)?.theme === theme);
 
   const assets = await readDevicePreviewAssets();
 
@@ -92,6 +93,7 @@ async function setupTest() {
     layout: z.array(z.json()),
     lines: z.array(rect),
     label: z.string(),
+    theme: z.string(),
     href: z.string().nullable(),
   });
 
@@ -117,6 +119,7 @@ async function setupTest() {
             'h1', 'strong', '[data-live="clock"]', '[data-region="key"] a'].map(selector => measure(document.querySelector(selector))),
           lines: Array.from(range.getClientRects(), bounds),
           label: link.textContent,
+          theme: document.documentElement.dataset.theme,
           href: link.getAttribute('href'),
         };
       })()`);
@@ -126,56 +129,60 @@ async function setupTest() {
   };
 }
 
-test('it fits headings, bold text, wrapped lines, links and a clock as the live device does', async () => {
-  const ctx = await setupTest();
+test.each(['light', 'dark'] as const)(
+  'it fits headings, bold text, wrapped lines, links and a clock as the live device does in %s mode',
+  async (theme) => {
+    const ctx = await setupTest(theme);
 
-  const device = ctx.device;
+    const device = ctx.device;
 
-  await ctx.call('device.layout', {
-    device,
-    columns: ['2fr', '1fr'],
-    rows: ['2fr', '1fr'],
-    regions: [
-      { name: 'note', column: 1, row: 1, rowSpan: 2 },
-      { name: 'clock', column: 2, row: 1 },
-      { name: 'key', column: 2, row: 2, background: 'teal' },
-    ],
-  });
+    await ctx.call('device.layout', {
+      device,
+      columns: ['2fr', '1fr'],
+      rows: ['2fr', '1fr'],
+      regions: [
+        { name: 'note', column: 1, row: 1, rowSpan: 2 },
+        { name: 'clock', column: 2, row: 1 },
+        { name: 'key', column: 2, row: 2, background: 'teal' },
+      ],
+    });
 
-  await ctx.call('device.region', {
-    device,
-    region: 'note',
-    content: {
-      kind: 'markdown',
-      markdown:
-        '# The crossing\n\nTake the **early ferry** across the channel and follow the lighthouse trail to the old stone pier.',
-    },
-  });
+    await ctx.call('device.region', {
+      device,
+      region: 'note',
+      content: {
+        kind: 'markdown',
+        markdown:
+          '# The crossing\n\nTake the **early ferry** across the channel and follow the lighthouse trail to the old stone pier.',
+      },
+    });
 
-  const url = 'https://walks.example/map';
+    const url = 'https://walks.example/map';
 
-  await ctx.call('device.region', {
-    device,
-    region: 'key',
-    content: { kind: 'markdown', markdown: `[Trail map](${url})` },
-  });
+    await ctx.call('device.region', {
+      device,
+      region: 'key',
+      content: { kind: 'markdown', markdown: `[Trail map](${url})` },
+    });
 
-  await ctx.call('device.region', {
-    device,
-    region: 'clock',
-    content: { kind: 'live', live: 'clock', format: 'HH:mm' },
-  });
+    await ctx.call('device.region', {
+      device,
+      region: 'clock',
+      content: { kind: 'live', live: 'clock', format: 'HH:mm' },
+    });
 
-  const live = await ctx.readScreen();
+    const live = await ctx.readScreen();
 
-  await ctx.call('device.preview', { device });
+    await ctx.call('device.preview', { device });
 
-  const preview = await ctx.readScreen();
+    const preview = await ctx.readScreen();
 
-  // Inline bold text can create several rectangles on one line.
-  const lineTops = new Set(live.lines.map((line) => line[1]));
+    // Inline bold text can create several rectangles on one line.
+    const lineTops = new Set(live.lines.map((line) => line[1]));
 
-  expect(lineTops.size).toBeGreaterThan(1);
-  expect([live.label, live.href]).toStrictEqual(['Trail map', url]);
-  expect(preview).toStrictEqual({ ...live, href: null });
-});
+    expect(lineTops.size).toBeGreaterThan(1);
+    expect(live.theme).toBe(theme);
+    expect([live.label, live.href]).toStrictEqual(['Trail map', url]);
+    expect(preview).toStrictEqual({ ...live, href: null });
+  },
+);

@@ -71,8 +71,9 @@ first, then a layout with content or a background, then the idle scene. The live
 covered layout mounted so its pages keep their state. A preview draws only the visible content.
 
 When adding a region type, put its appearance in the shared grid. Supply live data, interactions and
-error reporting from the device view. Supply a fixed time, the device's time zone and local files
-from the preview. Both paths use the same Markdown, text fitting and image placement.
+error reporting from the device view. Supply a fixed time, the device's time zone, its theme and
+local files from the preview. Older devices that omit the theme get a light preview. Both paths use
+the same Markdown, text fitting and image placement.
 
 The server build packages a standalone browser script and stylesheet beside the server. For each
 preview the server sends those files, the screen data and the files the screen needs to the render

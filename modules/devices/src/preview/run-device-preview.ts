@@ -105,6 +105,7 @@ async function drawPicture(
       fetchReplies,
       nowMs: inputs.nowMs,
       timeZone: inputs.pixels.timeZone ?? preview.timeZone,
+      theme: inputs.pixels.theme ?? 'light',
     }),
   });
 

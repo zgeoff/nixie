@@ -5,7 +5,7 @@ import { deviceStore } from '../mocks/device-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { renderHook } from '../test-utils/render-hook';
 import { useDeviceFeed } from './use-device-feed';
-import { useWindowPixels } from './use-window-pixels';
+import { useViewPixels } from './use-view-pixels';
 
 interface WindowSize {
   readonly width: number;
@@ -27,7 +27,7 @@ function setupTest() {
         const feed = useDeviceFeed();
 
         useEffect(() => feed.retain(), [feed]);
-        useWindowPixels();
+        useViewPixels();
       }),
     resizeTo: (next: WindowSize) => {
       globalThis.innerWidth = next.width;
@@ -35,6 +35,7 @@ function setupTest() {
 
       globalThis.dispatchEvent(new Event('resize'));
     },
+    readThemes: () => deviceStore.resizes.findMany().map((row) => row.theme),
     readResizes: () =>
       deviceStore.resizes.findMany().map((row) => ({
         width: row.width,
@@ -43,6 +44,36 @@ function setupTest() {
       })),
   };
 }
+
+test('it reports a new theme when the window stays the same size', async () => {
+  const ctx = setupTest();
+  const root = document.documentElement;
+  const previous = root.dataset['theme'];
+
+  onTestFinished(() => {
+    if (previous === undefined) {
+      delete root.dataset['theme'];
+    } else {
+      root.dataset['theme'] = previous;
+    }
+  });
+
+  root.dataset['theme'] = 'light';
+
+  await createDeviceSession();
+
+  ctx.mount();
+
+  await waitFor(() => {
+    expect(ctx.readThemes()).toStrictEqual(['light']);
+  });
+
+  root.dataset['theme'] = 'dark';
+
+  await waitFor(() => {
+    expect(ctx.readThemes()).toStrictEqual(['light', 'dark']);
+  });
+});
 
 test('it reports the size of the window to the device once its stream opens', async () => {
   const ctx = setupTest();

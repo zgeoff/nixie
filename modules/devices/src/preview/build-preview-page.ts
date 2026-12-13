@@ -24,6 +24,7 @@ export function buildPreviewPage(input: PreviewPageInput): RenderFile[] {
     images,
     nowMs: input.nowMs,
     timeZone: input.timeZone,
+    theme: input.theme,
   }).replaceAll('<', String.raw`\u003c`);
 
   const html =

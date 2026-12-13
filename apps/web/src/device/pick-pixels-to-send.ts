@@ -9,7 +9,8 @@ export function pickPixelsToSend(
     sent !== null &&
     sent.width === current.width &&
     sent.height === current.height &&
-    sent.pixelRatio === current.pixelRatio;
+    sent.pixelRatio === current.pixelRatio &&
+    sent.theme === current.theme;
 
   return isSame ? null : current;
 }

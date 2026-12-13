@@ -96,6 +96,7 @@ export interface ScreenPixels {
 
   // the IANA time zone of the device's browser, absent for a page that sent none
   readonly timeZone?: string;
+  readonly theme?: 'light' | 'dark';
 }
 
 // A region's place in the grid, 1-based.

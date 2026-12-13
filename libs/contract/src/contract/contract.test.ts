@@ -197,6 +197,20 @@ test('it refuses a live follow that mixes the page and device forms', () => {
   ).toBe(false);
 });
 
+test('it accepts only a resolved theme when a screen reports one', () => {
+  const resize = readInputSchema(contract.devices.resize, 'devices.resize');
+  const pixels = { width: 800, height: 600 };
+
+  expect(resize.safeParse(pixels).success).toBeTrue();
+  expect(resize.safeParse({ ...pixels, theme: 'system' }).success).toBeFalse();
+
+  expect(resize.parse({ ...pixels, theme: 'dark' })).toStrictEqual({
+    ...pixels,
+    pixelRatio: 1,
+    theme: 'dark',
+  });
+});
+
 test.each([
   ['opened', { kind: 'opened' }],
   ['changed', { kind: 'changed', topics: ['nixie', 'tasks'] }],

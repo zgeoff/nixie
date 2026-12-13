@@ -70,6 +70,7 @@ test('it shows a clock in the time zone that the device sent', async () => {
     height: 1404,
     pixelRatio: 2,
     timeZone: 'Australia/Sydney',
+    theme: 'dark',
   });
 
   await ctx.call('device.layout', {
@@ -89,7 +90,11 @@ test('it shows a clock in the time zone that the device sent', async () => {
 
   const data = readPreviewData(ctx.draw.mock.calls[0]?.[0].files ?? []);
 
-  expect(data).toMatchObject({ timeZone: 'Australia/Sydney', nowMs: ctx.clock.now() });
+  expect(data).toMatchObject({
+    timeZone: 'Australia/Sydney',
+    theme: 'dark',
+    nowMs: ctx.clock.now(),
+  });
 });
 
 test('it sends no image that a show covers', async () => {
@@ -239,6 +244,7 @@ test('it draws the regions that hold content into the page it sends', async () =
       },
     },
     timeZone: 'UTC',
+    theme: 'light',
   });
 });
 

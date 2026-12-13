@@ -45,6 +45,7 @@ test('it sends the browser the grid and assigned content without stored record d
     images: new Map(),
     nowMs: 1000,
     timeZone: 'Australia/Sydney',
+    theme: 'dark',
   });
 
   expect(readPreviewData(files)).toStrictEqual({
@@ -71,6 +72,7 @@ test('it sends the browser the grid and assigned content without stored record d
     images: {},
     nowMs: 1000,
     timeZone: 'Australia/Sydney',
+    theme: 'dark',
   });
 });
 
@@ -89,6 +91,7 @@ test('it keeps markdown as text in the data block and sends just the available i
     images: new Map([['k3x9m2p7qa', { path: 'images/0', mediaType: 'image/png', base64: 'AQID' }]]),
     nowMs: 2000,
     timeZone: 'UTC',
+    theme: 'light',
   });
 
   const page = readPreviewPage(files);
@@ -98,6 +101,7 @@ test('it keeps markdown as text in the data block and sends just the available i
     images: { k3x9m2p7qa: 'images/0' },
     nowMs: 2000,
     timeZone: 'UTC',
+    theme: 'light',
   });
 
   expect(page).not.toContain(blocks[0]?.text ?? '');
@@ -144,6 +148,7 @@ test('it gives the renderer a local frame path and keeps the page in its own fil
     images: new Map(),
     nowMs: Date.parse('2026-11-21T08:05:09.000Z'),
     timeZone: 'UTC',
+    theme: 'light',
   });
 
   const page = readPreviewPage(files);
@@ -196,6 +201,7 @@ test('it gives a page the policy of a device frame in a meta tag, with no networ
     images: new Map(),
     nowMs: Date.parse('2026-11-21T08:05:09.000Z'),
     timeZone: 'UTC',
+    theme: 'light',
   });
 
   const frame = Buffer.from(files[1]?.base64 ?? '', 'base64').toString();
@@ -240,6 +246,7 @@ test('it hands a page its retained message as its first message', () => {
     retained: new Map([['pond', { ripples: 3 }]]),
     nowMs: Date.parse('2026-11-21T08:05:09.000Z'),
     timeZone: 'UTC',
+    theme: 'light',
   });
 
   const frame = Buffer.from(files[1]?.base64 ?? '', 'base64').toString();
@@ -279,6 +286,7 @@ test('it points a declared image of a page at the image file the preview holds',
     images: new Map([['k3x9m2p7qa', { path: 'images/0', mediaType: 'image/png', base64: 'AQID' }]]),
     nowMs: Date.parse('2026-11-21T08:05:09.000Z'),
     timeZone: 'UTC',
+    theme: 'light',
   });
 
   const frame = Buffer.from(
@@ -329,6 +337,7 @@ test('it builds a render request that the sandbox takes for the largest layout o
     ),
     nowMs: Date.parse('2026-11-21T08:05:09.000Z'),
     timeZone: 'UTC',
+    theme: 'light',
   });
 
   const request = renderRequestSchema.safeParse({ width: 1920, height: 480, pixelRatio: 1, files });

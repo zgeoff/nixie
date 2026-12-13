@@ -732,7 +732,7 @@ test('it updates the size that device.list reads when a session resizes', async 
   });
 });
 
-test('it keeps the time zone that a device sends with its size', async () => {
+test('it keeps the time zone and theme that a device sends with its size', async () => {
   const ctx = await setupTest();
   const device = await ctx.enrol('device', 'desk panel');
   const row = await readDeviceByIdentity(ctx.writer.db, device.sessionID);
@@ -741,7 +741,7 @@ test('it keeps the time zone that a device sends with its size', async () => {
 
   const events = await followTestDevice(
     device.client,
-    { pixels: { width: 800, height: 600, timeZone: 'Australia/Sydney' } },
+    { pixels: { width: 800, height: 600, timeZone: 'Australia/Sydney', theme: 'dark' } },
     { signal: stopped.signal },
   );
 
@@ -754,6 +754,7 @@ test('it keeps the time zone that a device sends with its size', async () => {
     height: 768,
     pixelRatio: 2,
     timeZone: 'Europe/London',
+    theme: 'light',
   });
 
   const resized = ctx.streams.readPixels(row?.deviceID ?? '');
@@ -761,8 +762,8 @@ test('it keeps the time zone that a device sends with its size', async () => {
   stopped.abort();
 
   expect({ opened, resized }).toStrictEqual({
-    opened: { width: 800, height: 600, pixelRatio: 1, timeZone: 'Australia/Sydney' },
-    resized: { width: 1024, height: 768, pixelRatio: 2, timeZone: 'Europe/London' },
+    opened: { width: 800, height: 600, pixelRatio: 1, timeZone: 'Australia/Sydney', theme: 'dark' },
+    resized: { width: 1024, height: 768, pixelRatio: 2, timeZone: 'Europe/London', theme: 'light' },
   });
 });
 

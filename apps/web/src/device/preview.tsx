@@ -17,6 +17,7 @@ const preview = z.object({
   images: z.record(z.string(), z.string()),
   nowMs: z.number(),
   timeZone: z.string(),
+  theme: z.enum(['dark', 'light']),
 });
 
 async function runPreview(): Promise<void> {
@@ -29,6 +30,7 @@ async function runPreview(): Promise<void> {
 
   const input = preview.parse(JSON.parse(data));
 
+  document.documentElement.dataset['theme'] = input.theme;
   document.body.className = documentBody;
   container.inert = true;
 
