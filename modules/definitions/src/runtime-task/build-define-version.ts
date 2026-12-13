@@ -120,10 +120,14 @@ function formatFault(fault: SeedFault): readonly string[] {
 function formatWarning(warning: TaskDefinitionWarning): readonly string[] {
   return match(warning)
     .with({ kind: 'field_unknown' }, (found) => [`the field ${found.field} is unknown`])
-    .with({ kind: 'tool_dropped' }, (found) => [`the tool ${found.tool} is unknown`])
+    .with({ kind: 'tool_dropped' }, (found) => [formatUnknownTool(found.tool)])
     .with({ kind: 'tool_renamed' }, () => [])
     .with({ kind: 'log_ignored' }, () => [])
     .exhaustive();
+}
+
+export function formatUnknownTool(tool: string): string {
+  return `the tool ${tool} is unknown`;
 }
 
 function toStoredDefinition(definition: TaskDefinition): StoredTaskDefinition {

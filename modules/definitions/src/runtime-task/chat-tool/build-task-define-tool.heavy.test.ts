@@ -23,6 +23,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readDefinitionVersion } from '../../task/read-definition-version';
 import { buildTestDefineInput } from '../../test-utils/build-test-define-input';
+import { buildTestTaskSeed } from '../../test-utils/build-test-task-seed';
 import { buildTestTaskYaml } from '../../test-utils/build-test-task-yaml';
 import { readTestRuntimeTasks } from '../../test-utils/read-test-runtime-tasks';
 import { startTestDefinitions } from '../../test-utils/start-test-definitions';
@@ -424,6 +425,70 @@ test('it returns INVALID with the reasons for a version that a start refuses', a
     status: 'ok',
     result: { refused: { code: 'INVALID', reasons: expect.any(Array) } },
     refusalCode: 'INVALID',
+  });
+});
+
+test('it refuses unknown tools before a request to write self-notes can ask for approval', async () => {
+  const ctx = await setupTest();
+
+  const input = await ctx.resolve(
+    buildTestDefineInput({ memory: 'self_notes', tools: ['time.now', 'time.later', 'absent.*'] }),
+  );
+
+  invariant(input?.status === 'ok');
+
+  const prepared = await ctx.tool.prepare?.(input.input, buildMockToolContext());
+
+  expect(prepared).toStrictEqual({
+    result: {
+      refused: {
+        code: 'INVALID',
+        reasons: ['the tool time.later is unknown', 'the tool absent.* is unknown'],
+      },
+    },
+    refusalCode: 'INVALID',
+  });
+});
+
+test('it still asks for self-notes with renamed tools, SDK names and configured MCP tools', async () => {
+  const ctx = await setupTest();
+
+  const definitions = { ...ctx.context, ...buildTestTaskSeed(['tracker']) };
+
+  const tool = buildTaskDefineTool({
+    readDefinitions: () => definitions,
+    readZone: () => Promise.resolve('UTC'),
+  });
+
+  const input = buildTestDefineInput({
+    memory: 'self_notes',
+    tools: ['tasks.list', 'mcp__nixie__time_now', 'tracker.*', 'tracker.item_get'],
+  });
+
+  const prepared = await tool.prepare?.(
+    parseJSONObject(JSON.stringify(input)),
+    buildMockToolContext(),
+  );
+
+  expect(prepared).toStrictEqual({ destinations: [], effects: ['schedule', 'policy_widen'] });
+});
+
+test('it waits for definitions before requesting approval', async () => {
+  const tool = buildTaskDefineTool({
+    readDefinitions: () => null,
+    readZone: () => Promise.resolve('UTC'),
+  });
+
+  const input = buildTestDefineInput({ memory: 'self_notes', tools: ['time.now'] });
+
+  const prepared = await tool.prepare?.(
+    parseJSONObject(JSON.stringify(input)),
+    buildMockToolContext(),
+  );
+
+  expect(prepared).toStrictEqual({
+    status: 'error',
+    message: 'Task definitions are not ready yet. Try again shortly.',
   });
 });
 
