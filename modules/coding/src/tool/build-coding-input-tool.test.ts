@@ -138,7 +138,10 @@ test('#coding.steer fails, and the step tells the report target, while the sessi
     messages: await ctx.readMessagesTo('conversation'),
   }).toStrictEqual({
     status: 'failed',
-    messages: ['The coding session did not get the steer: menu_open.'],
+    messages: [
+      'The coding session started.',
+      'The coding session did not get the steer: menu_open.',
+    ],
   });
 });
 
