@@ -39,7 +39,7 @@ export function renderSessionPrompt(frame: SessionFrame, values: SessionPromptVa
     .with({ kind: 'conversation' }, () => {
       const prompt = renderPrompt('session', session, values.prompts);
 
-      return values.conversationClockEnabled
+      return values.conversationClockEnabled === true
         ? `${prompt}\n\nThe clock occasionally wakes you when nothing else has.`
         : prompt;
     })

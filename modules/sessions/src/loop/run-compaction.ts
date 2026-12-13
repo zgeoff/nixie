@@ -17,6 +17,7 @@ import { buildTranscriptInput } from './build-transcript-input';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
+import { isImageUpdate } from './is-image-update';
 import { pickSummaryText } from './pick-summary-text';
 import { runModelRequest } from './run-model-request';
 import type { LoopStep } from './types';
@@ -51,7 +52,9 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
   const turn = collectTurnRecords(loop.records);
 
   const last = turn.findLast(
-    (record) => record.kind === 'model.input_added' || record.kind === 'model.message',
+    (record) =>
+      (record.kind === 'model.input_added' && !isImageUpdate(record)) ||
+      record.kind === 'model.message',
   );
 
   const transcript =

@@ -6,8 +6,8 @@ import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { bindHarness, transcriptOpenedFieldsSchema } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
-import { writeInboxRecords } from '@heynixie/tasks/inbox';
-import { createConversationTask } from '@heynixie/tasks/task';
+import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
+import { createConversationTask, recoveryNoticeCodec } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import { buildToolSearchTool } from '@heynixie/tools/search';
@@ -141,6 +141,7 @@ async function setupTest() {
       const scripted = buildScriptedLoopGuest(replies);
 
       const profile = buildMockLoopProfile({
+        id: 'orchard',
         model: 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',
         effort: 'medium',
@@ -253,6 +254,39 @@ test('it acknowledges a queued clock without sending a request after the clock i
 
   expect(records.map((record) => record.kind)).toStrictEqual(['task.step_committed']);
 });
+
+test.each([true, false])(
+  'it leaves a restore notice that arrived after a clock wake for the owner (clock enabled %p)',
+  async (conversationClockEnabled) => {
+    const ctx = await setupTest();
+
+    await ctx.writeClock();
+
+    await writeInboxRecords(ctx.context, [
+      {
+        kind: recoveryNoticeCodec.kind,
+        definitions: ctx.context.definitions(),
+        thread: 'conversation',
+        payload: recoveryNoticeCodec.encode({
+          recoveryID: 'orchard',
+          restoredAt: 2000,
+          backupTakenAt: 1000,
+        }),
+      },
+    ]);
+
+    const started = await ctx.startRunner([], { conversationClockEnabled });
+
+    await ctx.runNextStep(started.runner);
+
+    const inbox = await readInbox(ctx.context, 'conversation');
+
+    expect({
+      sent: started.scripted.sent,
+      remaining: inbox.map((record) => record.kind),
+    }).toStrictEqual({ sent: [], remaining: ['recovery.notice'] });
+  },
+);
 
 test('it accounts for successive silent clock turns and replays neither of them', async () => {
   const ctx = await setupTest();
@@ -369,14 +403,15 @@ test('it refuses silence when a message joins the clock before the turn starts',
   );
 });
 
-test.each([false, true])(
-  'it keeps the summary and omits a silent clock after compaction with overflow (%p)',
-  async (overflows) => {
+test.each(['threshold', 'overflow', 'images'])(
+  'it keeps the summary and omits a silent clock after compaction for %s',
+  async (reason) => {
     const ctx = await setupTest();
 
+    const overflows = reason !== 'threshold';
     const full = buildMockLoopAnswer('The fig tree is dormant.');
 
-    const started = await ctx.startRunner(
+    const first = await ctx.startRunner(
       [
         {
           kind: 'answer',
@@ -385,6 +420,31 @@ test.each([false, true])(
             usage: { ...full.usage, uncachedInputTokens: overflows ? 300 : 170_000 },
           },
         },
+      ],
+      { toolNames: ['turn.end_silently'] },
+    );
+
+    if (reason === 'images') {
+      await writeInboxRecords(
+        ctx.context,
+        [1, 2].map((value) => ({
+          kind: 'owner_message' as const,
+          thread: 'conversation',
+          definitions: ctx.context.definitions(),
+          payload: { images: [{ mediaType: 'image/png' }] },
+          erasable: { text: 'How is the fig tree?' },
+          attachments: [new Uint8Array([value])],
+        })),
+      );
+    } else {
+      await ctx.writeMessage('How is the fig tree?');
+    }
+
+    await ctx.runNextStep(first.runner);
+    await first.runner.stop();
+
+    const started = await ctx.startRunner(
+      [
         ...(overflows
           ? [
               {
@@ -404,11 +464,9 @@ test.each([false, true])(
         },
         { kind: 'answer', answer: buildMockLoopAnswer('In spring.') },
       ],
-      { toolNames: ['turn.end_silently'] },
+      { toolNames: ['turn.end_silently'], images: { count: 1, bytes: 1_000_000 } },
     );
 
-    await ctx.writeMessage('How is the fig tree?');
-    await ctx.runNextStep(started.runner);
     await ctx.writeClock();
     await ctx.runNextStep(started.runner);
     await ctx.writeMessage('When should I check it?');

@@ -1,3 +1,4 @@
+import type { Definitions, RecordInput } from '@heynixie/log/records';
 import { modelTurnEndedCodec } from '@heynixie/models';
 import { readInbox, writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
 import type { TasksTables } from '@heynixie/tasks/task';
@@ -39,22 +40,27 @@ export async function writeConversationClock(
       )
     : null;
 
-  if (inbox?.length !== 0) {
+  const wake = pickClockWake(inbox?.length, core.definitions(), clock.zone);
+
+  if (wake === null) {
     return false;
   }
 
-  await writeInboxRecordsInTransaction(tx, core, [
-    {
-      kind: 'conversation.clock',
-      thread: conversationTaskID,
-      definitions: core.definitions(),
-      payload: { zone: clock.zone },
-    },
-  ]);
+  await writeInboxRecordsInTransaction(tx, core, [wake]);
 
   return true;
 }
 
 function isClockDue(lastMs: number | undefined, nowMs: number, intervalMs: number): boolean {
   return lastMs !== undefined && nowMs - lastMs >= intervalMs;
+}
+
+function pickClockWake(
+  unread: number | undefined,
+  definitions: Definitions,
+  zone: string,
+): RecordInput | null {
+  return unread === 0
+    ? { kind: 'conversation.clock', thread: conversationTaskID, definitions, payload: { zone } }
+    : null;
 }

@@ -8,6 +8,7 @@ import {
 } from '@heynixie/models';
 import { collectCompactionRequests } from './collect-compaction-requests';
 import { collectTurnSpend } from './collect-turn-spend';
+import { isImageUpdate } from './is-image-update';
 import type { TurnEnd } from './pick-turn-end';
 import { toContextTokens } from './to-context-tokens';
 
@@ -67,7 +68,10 @@ function findEmptyClock(
   records: readonly LogRecord[],
   compactions: ReadonlySet<number>,
 ): number | null {
-  const inputs = records.filter((record) => record.kind === modelInputAddedCodec.kind);
+  const inputs = records.filter(
+    (record) => record.kind === modelInputAddedCodec.kind && !isImageUpdate(record),
+  );
+
   const clock = inputs.at(-2);
   const result = inputs.at(-1);
 

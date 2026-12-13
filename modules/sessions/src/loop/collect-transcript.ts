@@ -1,5 +1,6 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { modelTranscriptOpenedCodec, modelTurnEndedCodec } from '@heynixie/models';
+import { isImageUpdate } from './is-image-update';
 
 // A clock turn keeps its records for accounting and recovery. Only the transcript skips it.
 export function collectTranscript(records: readonly LogRecord[]): LogRecord[] {
@@ -10,22 +11,21 @@ export function collectTranscript(records: readonly LogRecord[]): LogRecord[] {
   }
 
   const transcript: LogRecord[] = [];
+  let omitFrom = Number.POSITIVE_INFINITY;
 
-  for (const record of records) {
+  for (const record of records.toReversed()) {
     if (record.sequence < opening.sequence) {
-      continue;
+      break;
     }
 
     const from = record.kind === modelTurnEndedCodec.kind ? record.payload['emptyClockFrom'] : null;
 
     if (typeof from === 'number') {
-      while ((transcript.at(-1)?.sequence ?? -1) >= from) {
-        transcript.pop();
-      }
-    } else {
+      omitFrom = from;
+    } else if (record.sequence < omitFrom || isImageUpdate(record)) {
       transcript.push(record);
     }
   }
 
-  return transcript;
+  return transcript.toReversed();
 }
