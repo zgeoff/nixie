@@ -2298,10 +2298,15 @@
       "type": "object",
       "properties": {
         "provider": {
-          "type": "string",
-          "enum": [
-            "gpt-live",
-            "grok-voice"
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "gpt-live"
+            },
+            {
+              "type": "string",
+              "const": "grok-voice"
+            }
           ]
         },
         "credential": {

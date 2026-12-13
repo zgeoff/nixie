@@ -247,7 +247,7 @@ function resolveTaskImp(runner: TaskRunner, taskID: string): TaskImpActor {
 function buildTaskImpParts(
   runner: TaskRunner,
   taskID: string,
-  voiceTools?: readonly string[],
+  endpointTools?: readonly string[],
 ): TaskImpParts {
   const options = runner.options;
 
@@ -260,7 +260,7 @@ function buildTaskImpParts(
       return options.tools.startRun({
         runID: taskID,
         thread: taskID,
-        tools: voiceTools ?? collectEndpointTools(run),
+        tools: endpointTools ?? collectEndpointTools(run),
         model: run.model,
         skills: run.skills,
         ...run.pinned,
