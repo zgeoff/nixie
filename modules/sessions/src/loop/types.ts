@@ -3,6 +3,7 @@ import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
 import type { StepInput, TasksContext } from '@heynixie/tasks/task';
 import type { InputBlock, LoopGuestFrame, LoopHostFrame } from '@heynixie/wire/loop';
 import type { ConversationRun, LoopHarness, SessionStep } from '../types';
+import type { TurnSilence } from '../utils/build-turn-silence';
 
 // The part of a loop step that its record writes read: a claimed step needs no guest or sandbox to
 // store a request's start or its answer.
@@ -23,6 +24,7 @@ export interface LoopStep {
   step: SessionStep;
   readonly loop: LoopHarness;
   readonly token: string;
+  readonly silence: TurnSilence;
   records: LogRecord[];
 }
 

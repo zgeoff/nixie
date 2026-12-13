@@ -1,6 +1,6 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { modelTranscriptOpenedCodec } from '@heynixie/models';
-import type { ToolSession } from '@heynixie/tools/definition';
+import type { SilentEnd, ToolSession } from '@heynixie/tools/definition';
 
 export interface LinkSessionSource {
   // the step's records, which grow as the step writes, so an opening the step writes counts
@@ -9,6 +9,7 @@ export interface LinkSessionSource {
   // the key of a call before any opening, such as the step's run ID
   readonly fallbackKey: string;
   readonly invalidatedThrough: number;
+  readonly endSilently: () => SilentEnd;
 }
 
 // The web tools number links per session, and a loop step's session is the transcript the model
@@ -20,6 +21,7 @@ export function buildLinkSession(source: LinkSessionSource): ToolSession {
       return pickOpeningKey(source.records) ?? source.fallbackKey;
     },
     invalidatedThrough: source.invalidatedThrough,
+    endSilently: source.endSilently,
     reserveImages: () => true,
     holdImageRoom: () => true,
     releaseImageRoom: () => {},
