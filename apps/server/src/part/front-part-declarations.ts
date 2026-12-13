@@ -193,6 +193,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
     start: (parts) =>
       Promise.resolve(
         makeServerDecisions({
+          assistantEmail: parts.get('inputs').options.config.mail?.address,
           readOwnerAddress: (addressRef) =>
             readOwnerAddress(parts.get('context').apiContext.log, addressRef),
           log: parts.get('context').apiContext.log,

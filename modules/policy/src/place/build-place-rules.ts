@@ -19,7 +19,7 @@ export interface BuiltPlaceRule {
 const scopes: readonly PlaceRuleScope[] = ['sites', 'personal'];
 
 // The place rules that give each entry the authority its level gave. A call to one place gains no
-// allow that its level lacked. place-act always lists @self, so your own places act as they did.
+// allow that its level lacked. place-act always lists @owner, so your own places act as they did.
 export function buildPlaceRules(places: readonly LeveledPlace[]): readonly BuiltPlaceRule[] {
   return scopes.flatMap((scope) => buildScopeRules(places, scope));
 }
@@ -67,7 +67,7 @@ function buildScopeRules(
   ];
 }
 
-// The body of the place rule of one kind with these places. place-act always lists @self, so your
+// The body of the place rule of one kind with these places. place-act always lists @owner, so your
 // own places act as they did, and the other kinds need a place to be worth a rule.
 export function buildPlaceRuleBody(
   base: 'blocked' | 'read' | 'act',
@@ -77,7 +77,7 @@ export function buildPlaceRuleBody(
     return {
       outcome: 'allow',
       effects: [...listPlaceActEffects()],
-      destinations: ['@self', ...patterns],
+      destinations: ['@owner', ...patterns],
       note: placeNotes.act,
     };
   }

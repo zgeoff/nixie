@@ -368,7 +368,7 @@ export async function startConversationEndpoint(
       defaultZone: options.config.time.default_zone,
       readVaultGroupShortIDs: tools.readVaultGroupShortIDs,
     }),
-    buildRulesListTool(options.context),
+    buildRulesListTool(options.context, options.config.owner.name),
     buildForgetStuckTool(tools.readErasure),
     buildForgetRetryTool(tools.readErasure),
     buildSilentEndTool(messaging),

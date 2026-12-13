@@ -17,7 +17,7 @@ import {
   writePlaceLevelInTransaction,
 } from './write-place-level-in-transaction';
 
-async function setupTest() {
+async function setupTest(files: Readonly<Record<string, string>> = {}) {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
@@ -35,6 +35,11 @@ async function setupTest() {
   await mkdir(root, { recursive: true });
   await writeFile(join(root, 'nixie.yaml'), 'format: 7\n');
   await writeFile(join(root, 'persona.md'), '# Persona\n');
+  await mkdir(join(root, 'rules'));
+
+  for (const [name, body] of Object.entries(files)) {
+    await writeFile(join(root, 'rules', name), body);
+  }
 
   const deploymentKey = await crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, false, [
     'wrapKey',
@@ -107,7 +112,7 @@ test('it adds a place at read, marks it known and lists it in the read rule only
   });
 });
 
-test('it lists a place at act in the read rule and in the act rule, which keeps @self', async () => {
+test('it lists a place at act in the read rule and in the act rule, which keeps @owner', async () => {
   const ctx = await setupTest();
 
   await ctx.set({ ...ctx.base, level: 'act' });
@@ -115,7 +120,7 @@ test('it lists a place at act in the read rule and in the act rule, which keeps 
   expect({
     read: await ctx.readDestinations('place-read'),
     act: await ctx.readDestinations('place-act'),
-  }).toStrictEqual({ read: ['library.example.org'], act: ['@self', 'library.example.org'] });
+  }).toStrictEqual({ read: ['library.example.org'], act: ['@owner', 'library.example.org'] });
 });
 
 test('it adds a blocked place with no mark, listed in the blocked rule only', async () => {
@@ -139,7 +144,7 @@ test('it raises a place from read to act, and says it raised it', async () => {
 
   expect({ status: raised.status, act: await ctx.readDestinations('place-act') }).toStrictEqual({
     status: 'raised',
-    act: ['@self', 'library.example.org'],
+    act: ['@owner', 'library.example.org'],
   });
 });
 
@@ -159,7 +164,7 @@ test('it never lowers a level unless the write says so', async () => {
   }).toStrictEqual({
     kept: 'unchanged',
     lowered: 'lowered',
-    act: ['@self'],
+    act: ['@owner'],
     read: ['library.example.org'],
   });
 });
@@ -218,7 +223,7 @@ test('it keeps the personal places in the personal rules', async () => {
   expect({
     sites: await ctx.readDestinations('place-act'),
     personal: await ctx.readDestinations('place-act-personal'),
-  }).toStrictEqual({ sites: undefined, personal: ['@self', 'sam@example.org'] });
+  }).toStrictEqual({ sites: undefined, personal: ['@owner', 'sam@example.org'] });
 });
 
 test('it takes a removed place out of every place rule', async () => {
@@ -230,7 +235,7 @@ test('it takes a removed place out of every place rule', async () => {
   expect({
     read: await ctx.readDestinations('place-read'),
     act: await ctx.readDestinations('place-act'),
-  }).toStrictEqual({ read: undefined, act: ['@self'] });
+  }).toStrictEqual({ read: undefined, act: ['@owner'] });
 });
 
 test('it puts a snapshot that holds the rules in force in the same transaction', async () => {
@@ -243,3 +248,18 @@ test('it puts a snapshot that holds the rules in force in the same transaction',
 
   expect(after?.snapshotHash).not.toBe(before?.snapshotHash);
 });
+
+test.each(['@owner', '@self', '@assistant'])(
+  'it keeps %s blocked when removing a different place',
+  async (role) => {
+    const ctx = await setupTest({
+      'blocks.yaml': `place-blocked:\n  outcome: deny\n  destinations: ['${role}', 'library.example.org']\n`,
+    });
+
+    await ctx.remove(ctx.base.key);
+
+    const destinations = await ctx.readDestinations('place-blocked');
+
+    expect(destinations).toStrictEqual([role]);
+  },
+);

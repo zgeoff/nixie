@@ -254,6 +254,7 @@ export interface MailContext {
 // context.
 export interface MailToolContext extends MailContext {
   readonly tasks: TasksContext;
+  readonly readOwnerEmails?: (tx: WriteTransaction) => Promise<readonly string[]>;
 }
 
 interface MailMessageTable {

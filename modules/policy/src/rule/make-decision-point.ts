@@ -28,6 +28,8 @@ import { pickRuleOutcome } from './pick-rule-outcome';
 import { renderDenySentence } from './render-deny-sentence';
 
 export interface DecisionPointOptions {
+  readonly assistantEmail?: string | undefined;
+
   // the declarations in code, which a snapshot's declaration overrides
   readonly findDeclaration: (tool: string) => EffectDeclaration | null;
   readonly readInputs: (snapshot: string) => Promise<PolicyInputs>;
@@ -141,7 +143,13 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
       ? []
       : await input.options.readTaskDestinations(call.definitionHash);
 
-  const facts = collectDestinationFacts(call.destinations, input.inputs.places, taskDestinations);
+  const facts = collectDestinationFacts(
+    call.destinations,
+    input.inputs.places,
+    taskDestinations,
+    input.options.assistantEmail,
+  );
+
   const ruleCall = buildRuleCall(input, facts);
   const run: StageRun = { ...input, entries, ruleCall };
   const pickEntry = makeEntryPicker(entries, ruleCall);

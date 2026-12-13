@@ -20,7 +20,14 @@ export function isDestinationInside(
   rule: DestinationRuleKind,
 ): boolean {
   if (isDestinationKeyword(outer) || isDestinationKeyword(inner) || inner.startsWith('@')) {
-    return inner === outer || (isDestinationKeyword(inner) && isUniversal(outer));
+    const sameOwner =
+      (inner === '@self' && outer === '@owner') || (inner === '@owner' && outer === '@self');
+
+    return (
+      sameOwner ||
+      inner === outer ||
+      (!isPlaceRuleID(rule.id) && isDestinationKeyword(inner) && isUniversal(outer))
+    );
   }
 
   if (isPlaceRuleID(rule.id)) {

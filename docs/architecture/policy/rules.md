@@ -16,8 +16,10 @@ The [decision point](./decision-point.md) checks rules alongside the other limit
 ## Matching calls
 
 Nixie requires the call to meet all the fixed restrictions a rule specifies. When an allow rule
-restricts effects, sources, destinations or the values of a list argument, nixie requires a nonempty
-set of values and checks that the rule covers all of them. For an ask or deny, nixie requires at
+restricts effects, sources or the values of a list argument, nixie requires a nonempty set of values
+and checks that the rule covers all of them. When an allow rule lists destinations, nixie checks
+that it covers every destination of the call. If the call has none, nixie skips place rules and
+cannot allow the call if the tool requires a destination. For an ask or deny, nixie requires at
 least one covered value for each fixed restriction of those kinds. A matching deny beats an ask, and
 a matching ask beats an allow, regardless of specificity. When nixie chooses among matching rules of
 the same outcome, it picks the first by ID.
@@ -31,9 +33,9 @@ way, a call that a block covers only in part gets the stricter outcome. Nixie re
 no field, because that block would skip every call.
 
 Name the destinations a rule covers in `destinations`, with patterns and the keywords `@known`,
-`@self` and `@task`. [The decision point](decision-point.md#destinations) says when a rule covers a
-call. With `*` in an allow rule, nixie can write to anyone, so narrow the rule to the domains the
-user wants.
+`@owner`, `@assistant` and `@task`. See how
+[nixie checks destinations](decision-point.md#destinations). With `*` in an allow rule, nixie can
+write to anyone, so narrow the rule to the domains the user wants.
 
 ## Conditions
 

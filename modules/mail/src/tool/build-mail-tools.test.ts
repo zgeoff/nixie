@@ -203,6 +203,20 @@ test.each([
   expect(records.map((entry) => entry.record.contentSource)).toStrictEqual(['untrusted']);
 });
 
+test('#mail.wake_set accepts @owner alongside addresses and domains and refuses unknown roles', async () => {
+  const ctx = await setupTest();
+
+  const registry = buildToolRegistry(buildMailTools(ctx.context, ctx.html), testToolTextValues);
+  const tool = registry.findTool('mail.wake_set');
+
+  expect(
+    tool?.parseInput({ from: ['@owner', '@shop.example', 'sale@market.example'] }).isValid,
+  ).toBeTrue();
+
+  expect(tool?.parseInput({ from: ['@self'] }).isValid).toBeFalse();
+  expect(tool?.parseInput({ from: ['@assistant'] }).isValid).toBeFalse();
+});
+
 test('#mail.wake_set sets a rule that wakes the caller and stays with no expiry', async () => {
   const ctx = await setupTest();
   const set = await ctx.callTool('mail.wake_set', { from: ['@library.example.org'] });

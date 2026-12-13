@@ -239,6 +239,7 @@ export type RetireOneShot = (
 
 export interface TriggerCoreContext {
   readonly log: Log;
+  readonly readOwnerEmails?: (tx: Transaction<unknown>) => Promise<readonly string[]>;
 
   // the writer's clock: firedAt and recordedAt
   readonly clock: Clock;

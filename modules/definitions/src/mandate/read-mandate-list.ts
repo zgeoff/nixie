@@ -22,7 +22,11 @@ const mandateKinds = [
 ];
 
 // Every mandate that a recent record names, in each state, the newest proposal first.
-export async function readMandateList(log: Log, now: number): Promise<readonly ListedMandate[]> {
+export async function readMandateList(
+  log: Log,
+  now: number,
+  ownerName?: string,
+): Promise<readonly ListedMandate[]> {
   const records = await readRecords(log, {
     afterSequence: 0,
     kinds: mandateKinds,
@@ -82,5 +86,5 @@ export async function readMandateList(log: Log, now: number): Promise<readonly L
 
   const groupNames = await ruleGroupNames.read(log.writer.db);
 
-  return collectMandateList(events, now, groupNames);
+  return collectMandateList(events, now, groupNames, ownerName);
 }

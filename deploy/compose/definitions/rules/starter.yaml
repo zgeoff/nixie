@@ -13,14 +13,16 @@ allow-notes:
 allow-service-writes:
   outcome: allow
   effects: [write]
-  destinations: ['@known', '@self', '@task']
+  destinations: ['@known', '@owner', '@task']
   note: The service can restore what a write changes.
 
 allow-sends-within-limits:
   outcome: allow
   effects: [send, fetch] # fetch too, so a browser click that sends is covered
-  destinations: ['@known', '@self', '@task'] # a send to anyone else asks, a reply included
-  note: A send to someone you know, to yourself or to a place of the task goes. Any other asks.
+  destinations: ['@known', '@owner', '@assistant', '@task'] # a send to anyone else asks, a reply included
+  note:
+    A send to someone you know, to yourself, to your assistant or to a place of the task goes. Any
+    other asks.
 
 allow-sandboxed-code:
   outcome: allow
@@ -61,7 +63,7 @@ allow-sign-in:
 allow-sign-ups:
   outcome: allow
   effects: [account_create]
-  destinations: ['@known', '@self', '@task'] # a sign-up on any other site asks
+  destinations: ['@known', '@owner', '@task'] # a sign-up on any other site asks
   note: nixie signs up at once on a site you know, and asks before signing up anywhere else.
 
 ask-rotating-saved-accounts:
@@ -98,7 +100,7 @@ ask-exports:
 allow-coding-spawns:
   outcome: allow
   tools: [coding.start, coding.spawn]
-  destinations: ['@known', '@self', '@task'] # a start on any other repository host, or a join, asks
+  destinations: ['@known', '@owner', '@task'] # a start on any other repository host, or a join, asks
   note:
     nixie starts a coding session at once on a repository host you know. Any other start, and a
     join, asks.

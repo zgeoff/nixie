@@ -54,7 +54,7 @@ test('it lowers a place at once, takes it out of the rules above the level, and 
   }).toStrictEqual({
     outcome: { status: 'ok', result: { place, trust: 'known' } },
     read: undefined,
-    act: ['@self'],
+    act: ['@owner'],
   });
 });
 
@@ -67,7 +67,7 @@ test('it keeps a place in the read rule when it lowers it from act to read', asy
   expect({
     read: await ctx.readRule('place-read'),
     act: await ctx.readRule('place-act'),
-  }).toStrictEqual({ read: ['tickets.example.com'], act: ['@self'] });
+  }).toStrictEqual({ read: ['tickets.example.com'], act: ['@owner'] });
 });
 
 test('it blocks a place by listing it in the blocked rule', async () => {
