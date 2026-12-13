@@ -76,12 +76,13 @@ export function parseVoiceFiles(texts: ReadonlyMap<string, string>): ParsedVoice
   return {
     voice: {
       ...(voiceData?.provider ? { provider: voiceData.provider } : {}),
-      ...(voiceData?.model ? { model: voiceData.model } : {}),
+      ...(voiceData?.model === undefined ? {} : { model: voiceData.model }),
       voice: voiceData?.voice ?? defaults.voice,
       holdAfterMs: voiceData?.hold_after_ms ?? defaults.holdAfterMs,
       pricePerMinuteMicros:
         voiceData?.price_per_minute === undefined ||
-        (voiceData.provider === 'grok-voice' && (!voiceData.voice || !voiceData.model))
+        (voiceData.provider === 'grok-voice' &&
+          (voiceData.voice === undefined || voiceData.model === undefined))
           ? defaults.pricePerMinuteMicros
           : Math.max(1, Math.round(voiceData.price_per_minute * 1_000_000)),
       lines: {

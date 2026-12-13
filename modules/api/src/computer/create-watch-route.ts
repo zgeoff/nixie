@@ -197,7 +197,9 @@ async function openWatch(
           socket.close(1011, 'Audio stalled');
         }
       },
-      close: () => socket.close(1000, 'Call ended'),
+      close: () => {
+        socket.close(1000, 'Call ended');
+      },
     });
 
     if (socket.data.audio) {

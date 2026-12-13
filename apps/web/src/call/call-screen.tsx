@@ -67,7 +67,7 @@ export function CallScreen(props: CallScreenProps): ReactNode {
     <main className={layout}>
       <h1 className={heading}>Call</h1>
       <p aria-live="polite" className={status} role="status">
-        {call.snapshot.phase === 'live' && call.snapshot.retrySpeech
+        {call.snapshot.phase === 'live' && call.snapshot.retrySpeech === true
           ? 'Missed that · please repeat'
           : formatCallStatus(call.snapshot)}
       </p>

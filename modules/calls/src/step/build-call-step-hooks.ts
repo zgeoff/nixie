@@ -84,7 +84,7 @@ export function buildCallStepHooks(
 
           const actions = await step.actions?.probePending(taskID);
 
-          if (pending || actions) {
+          if (pending || actions === true) {
             return result;
           }
 
@@ -105,7 +105,7 @@ export function buildCallStepHooks(
 
         const hasApprovals = await step.actions?.probePending(taskID);
 
-        if (hasApprovals) {
+        if (hasApprovals === true) {
           await runSpeechStep(calls, step);
         }
       }
@@ -129,13 +129,13 @@ export function buildCallStepHooks(
 
       const accepted = await step.actions?.probePending(taskID);
 
-      if (!waiting && !accepted) {
+      if (!waiting && accepted !== true) {
         return result;
       }
 
       const { isFinal: _final, ...held } = result;
 
-      return { ...held, next: accepted ? 'continue' : 'wait' };
+      return { ...held, next: accepted === true ? 'continue' : 'wait' };
     },
   };
 }

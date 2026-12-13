@@ -35,7 +35,7 @@ export async function readSpeechContext(context: CallsContext, callID: string) {
         ? { id: record.payload['actionID'], status: record.payload['status'] }
         : (fields['body'] ?? fields['text'] ?? fields['result']);
 
-    if (!text) {
+    if (text === undefined || text === null || text === '') {
       continue;
     }
 

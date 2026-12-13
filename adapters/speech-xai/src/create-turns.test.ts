@@ -5,8 +5,12 @@ function setupTest() {
   const sent: string[] = [];
 
   const turns = createTurns(
-    (message) => sent.push(message.type),
-    () => sent.push('heard'),
+    (message) => {
+      sent.push(message.type);
+    },
+    () => {
+      sent.push('heard');
+    },
   );
 
   return { sent, turns };
@@ -146,7 +150,7 @@ test.each(['cancel', 'commit'])(
 
     expect(turns.recover()).toBe(stage);
     expect(turns.isAutomatic()).toBeTrue();
-    expect(turns.recover()).toBeUndefined();
+    expect(turns.recover()).toBeNull();
     expect(turns.committed()).toBeFalse();
     expect(turns.startReply()).toBeFalse();
     expect(turns.playAudio()).toBeFalse();
@@ -186,7 +190,7 @@ test.each([true, false])(
     turns.finishReply();
 
     expect(turns.committed()).toBeTrue();
-    expect(turns.recover()).toBeUndefined();
+    expect(turns.recover()).toBeNull();
 
     expect(sent.slice(2)).toStrictEqual([
       'response.cancel',

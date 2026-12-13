@@ -37,11 +37,11 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
 
     const body = record.erasable.fields['body'];
 
-    if (typeof body === 'string' && !sessionID && calls.openings.has(callID)) {
+    if (typeof body === 'string' && sessionID === undefined && calls.openings.has(callID)) {
       calls.runtime.briefs.set(callID, record.sequence);
     }
 
-    if (typeof body !== 'string' || !sessionID) {
+    if (typeof body !== 'string' || sessionID === undefined) {
       continue;
     }
 
@@ -52,7 +52,7 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
 
   const hasApproved = await step.actions?.probePending(input.taskID);
 
-  if (!step.startTools || (!round && !hasApproved)) {
+  if (!step.startTools || (!round && hasApproved !== true)) {
     return outcome;
   }
 
@@ -62,14 +62,14 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
       callHandedOffCodec.decode(entry.payload).handOffID === round?.responseID,
   );
 
-  if (!record && !hasApproved) {
+  if (!record && hasApproved !== true) {
     return outcome;
   }
 
   const active = () =>
     calls.runtime.rounds.get(callID) === round &&
     calls.sessions.get(callID) === sessionID &&
-    !step.invalidated?.aborted &&
+    step.invalidated?.aborted !== true &&
     !input.signal.aborted &&
     !input.interrupt.aborted;
 
@@ -112,13 +112,13 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
   const results: { id: string; text: string }[] = [];
 
   try {
-    if (hasApproved && step.actions) {
+    if (hasApproved === true && step.actions) {
       const settled = await step.actions.run({
         lease: input.lease,
         runCall: (request) => endpoint.runApproved(token.token, request),
       });
 
-      if (sessionID && calls.sessions.get(callID) === sessionID) {
+      if (sessionID !== undefined && calls.sessions.get(callID) === sessionID) {
         for (const result of settled) {
           const [entry] = await readRecords(calls.log, {
             afterSequence: 0,
@@ -191,7 +191,7 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
                 return Promise.resolve();
               }
 
-              const sources = entries.flatMap((entry) => {
+              const sources = entries.flatMap((entry: unknown) => {
                 if (typeof entry !== 'object' || entry === null || !('eventID' in entry)) {
                   return [];
                 }
@@ -225,7 +225,7 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
 
       const accepted = await calls.speech?.results?.(sessionID, round.responseID, results);
 
-      if (!accepted || calls.sessions.get(callID) !== sessionID) {
+      if (accepted !== true || calls.sessions.get(callID) !== sessionID) {
         return outcome;
       }
 

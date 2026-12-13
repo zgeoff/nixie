@@ -1867,7 +1867,12 @@ test('it uses a newest-first cursor that excludes later arrivals and reads the p
         tool: 'log.read',
         callID: 'lookup',
         toolUseID: null,
-        input: { thread: 'conversation', limit: 1, order: 'newest', ...(after ? { after } : {}) },
+        input: {
+          thread: 'conversation',
+          limit: 1,
+          order: 'newest',
+          ...(after === undefined ? {} : { after }),
+        },
       },
       buildMockToolContext(),
     );

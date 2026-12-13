@@ -81,7 +81,10 @@ export function openGrokSession(
   const heard = new Set<string>();
   const names = new Map(input.tools?.map((tool) => [tool.name.replaceAll('.', '__'), tool]));
 
-  const waiting = setTimeout(() => close(true), 12_000);
+  const waiting = setTimeout(() => {
+    close(true);
+  }, 12_000);
+
   let attachTimer: ReturnType<typeof setTimeout> | undefined;
   let settlement: ReturnType<typeof setTimeout> | undefined;
 
@@ -181,7 +184,7 @@ export function openGrokSession(
 
     const stage = turns.recover();
 
-    if (!stage) {
+    if (stage === null) {
       return;
     }
 
@@ -195,7 +198,10 @@ export function openGrokSession(
 
     fresh.clear();
 
-    clearTimer = setTimeout(() => close(true), 5000);
+    clearTimer = setTimeout(() => {
+      close(true);
+    }, 5000);
+
     device?.send(`retry:${stage}`);
   };
 
@@ -277,7 +283,9 @@ export function openGrokSession(
 
         clearTimeout(waiting);
 
-        attachTimer = setTimeout(() => close(true), 15_000);
+        attachTimer = setTimeout(() => {
+          close(true);
+        }, 15_000);
 
         ready.resolve(true);
       }
@@ -292,7 +300,7 @@ export function openGrokSession(
         clearing = false;
       }
 
-      if (event.item_id) {
+      if (event.item_id !== undefined) {
         abandoned.add(event.item_id);
       }
 
@@ -302,7 +310,7 @@ export function openGrokSession(
     if (event.type === 'conversation.item.added' || event.type === 'conversation.item.created') {
       const callID = event.item?.call_id;
 
-      if (callID && awaiting.delete(callID) && awaiting.size === 0) {
+      if (callID !== undefined && awaiting.delete(callID) && awaiting.size === 0) {
         settleResults(true);
 
         followup = true;
@@ -320,7 +328,7 @@ export function openGrokSession(
     if (event.type === 'input_audio_buffer.speech_started') {
       turns.speechStarted();
 
-      if (recovered && event.item_id && turns.acceptsTranscript()) {
+      if (recovered && event.item_id !== undefined && turns.acceptsTranscript()) {
         fresh.add(event.item_id);
       }
 
@@ -328,11 +336,11 @@ export function openGrokSession(
     }
 
     if (event.type === 'input_audio_buffer.committed') {
-      if (recovered && event.item_id && turns.acceptsTranscript()) {
+      if (recovered && event.item_id !== undefined && turns.acceptsTranscript()) {
         fresh.add(event.item_id);
       }
 
-      if (!turns.acceptsTranscript() && event.item_id) {
+      if (!turns.acceptsTranscript() && event.item_id !== undefined) {
         abandoned.add(event.item_id);
       }
 
@@ -344,23 +352,26 @@ export function openGrokSession(
     }
 
     if (event.type === 'conversation.item.input_audio_transcription.completed') {
-      if (!turns.acceptsTranscript() || (event.item_id && abandoned.has(event.item_id))) {
+      if (
+        !turns.acceptsTranscript() ||
+        (event.item_id !== undefined && abandoned.has(event.item_id))
+      ) {
         return;
       }
 
-      if (recovered && (!event.item_id || !fresh.delete(event.item_id))) {
+      if (recovered && (event.item_id === undefined || !fresh.delete(event.item_id))) {
         return;
       }
 
-      if (event.item_id && heard.has(event.item_id)) {
+      if (event.item_id !== undefined && heard.has(event.item_id)) {
         return;
       }
 
-      if (event.item_id) {
+      if (event.item_id !== undefined) {
         heard.add(event.item_id);
       }
 
-      if (event.transcript?.trim()) {
+      if (event.transcript !== undefined && event.transcript.trim() !== '') {
         emit({ kind: 'heard', text: event.transcript, startedAtMs: 0, endedAtMs: 0 });
       }
 
@@ -402,8 +413,12 @@ export function openGrokSession(
       return;
     }
 
-    if (event.type === 'response.output_audio.delta' && event.delta && turns.playAudio()) {
-      if (event.item_id) {
+    if (
+      event.type === 'response.output_audio.delta' &&
+      event.delta !== undefined &&
+      turns.playAudio()
+    ) {
+      if (event.item_id !== undefined) {
         outputItems.add(event.item_id);
       }
 
@@ -413,14 +428,19 @@ export function openGrokSession(
 
     if (
       event.type === 'response.output_audio_transcript.done' &&
-      event.transcript &&
+      event.transcript !== undefined &&
       turns.acceptsTools()
     ) {
       transcript += event.transcript;
     }
 
     if (event.type === 'response.function_call_arguments.done' && turns.acceptsTools()) {
-      if (!event.name || !event.call_id || !event.arguments || seen.has(event.call_id)) {
+      if (
+        event.name === undefined ||
+        event.call_id === undefined ||
+        event.arguments === undefined ||
+        seen.has(event.call_id)
+      ) {
         return;
       }
 
@@ -470,7 +490,7 @@ export function openGrokSession(
     if (playing) {
       finished = true;
       device?.send(`finished:${String(playback)}`);
-    } else if (!pendingID && !receipt && !followup) {
+    } else if (pendingID === null && !receipt && !followup) {
       emit({ kind: 'silent' });
     }
   };
@@ -526,7 +546,12 @@ export function openGrokSession(
         say(notice);
       }
 
-      return { receive, end: () => close(true) };
+      return {
+        receive,
+        end: () => {
+          close(true);
+        },
+      };
     },
     say,
     inform,
@@ -547,7 +572,11 @@ export function openGrokSession(
       const batch = Promise.withResolvers<boolean>();
 
       receipt = batch;
-      resultTimer = setTimeout(() => close(true), 5000);
+
+      resultTimer = setTimeout(() => {
+        close(true);
+      }, 5000);
+
       pendingID = null;
       pending = [];
 
@@ -562,6 +591,8 @@ export function openGrokSession(
 
       return batch.promise;
     },
-    close: () => close(),
+    close: () => {
+      close();
+    },
   };
 }

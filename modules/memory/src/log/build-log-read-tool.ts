@@ -164,7 +164,7 @@ export function buildLogReadTool(
         return { status: 'error', message: 'Leave out order on a search.' };
       }
 
-      if (input.include?.includes('calls')) {
+      if (input.include?.includes('calls') === true) {
         if (
           input.include.length !== 1 ||
           resolved.thread !== 'conversation' ||

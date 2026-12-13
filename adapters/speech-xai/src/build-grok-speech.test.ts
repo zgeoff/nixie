@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SpeechEvent } from '@heynixie/calls';
+import { z } from 'zod';
 import { buildGrokSpeech } from './build-grok-speech';
 
 test('#buildGrokSpeech a direct spoken answer streams before the transcript without handing the turn to another model', async () => {
@@ -85,7 +86,9 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
   device.receive('drained:0');
 
   expect(
-    sent.map((value) => JSON.parse(value).type).filter((value) => value === 'session.update'),
+    sent
+      .map((value) => z.object({ type: z.string() }).parse(JSON.parse(value)).type)
+      .filter((value) => value === 'session.update'),
   ).toHaveLength(2);
 
   device.receive('drained:1');
@@ -126,5 +129,8 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
   ).toStrictEqual(['Which day follows Monday?', 'Tuesday.', 'Next.', 'fresh']);
 
   expect(events.some((event) => event.kind === 'hand_off')).toBeFalse();
-  expect(sent.map((text) => JSON.parse(text).type)).toContain('input_audio_buffer.append');
+
+  expect(sent.map((text) => z.object({ type: z.string() }).parse(JSON.parse(text)).type)).toContain(
+    'input_audio_buffer.append',
+  );
 });

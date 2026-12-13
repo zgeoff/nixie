@@ -888,12 +888,16 @@ test('it lets the caller interrupt during the two seconds after a goodbye', asyn
   ctx.context.runtime.hangUps.add(ctx.callID);
   ctx.speech.emit(ctx.sessionID, { kind: 'played' });
 
-  await waitFor(() => expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeTrue());
+  await waitFor(() => {
+    expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeTrue();
+  });
 
   ctx.clock.advance(1200);
   ctx.speech.emit(ctx.sessionID, { kind: 'started' });
 
-  await waitFor(() => expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeFalse());
+  await waitFor(() => {
+    expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeFalse();
+  });
 
   ctx.clock.advance(2000);
 
@@ -908,7 +912,9 @@ test('it closes once after the goodbye has played and two seconds have passed', 
   ctx.context.runtime.hangUps.add(ctx.callID);
   ctx.speech.emit(ctx.sessionID, { kind: 'played' });
 
-  await waitFor(() => expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeTrue());
+  await waitFor(() => {
+    expect(ctx.context.runtime.goodbyes.has(ctx.callID)).toBeTrue();
+  });
 
   ctx.clock.advance(1999);
 

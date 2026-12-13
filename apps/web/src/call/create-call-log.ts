@@ -26,7 +26,9 @@ export function createCallLog() {
 
   return {
     record,
-    mark: () => record('marker'),
+    mark: () => {
+      record('marker');
+    },
     write: () => {
       const link = document.createElement('a');
 
@@ -38,7 +40,9 @@ export function createCallLog() {
 
       link.click();
 
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      setTimeout(() => {
+        URL.revokeObjectURL(link.href);
+      }, 1000);
     },
   };
 }

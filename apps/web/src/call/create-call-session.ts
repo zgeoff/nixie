@@ -135,7 +135,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   const openPeer = (): CallPeer => {
     const opened = relay
       ? dependencies.environment.createRelayPeer?.(
-          (retrySpeech) => change({ retrySpeech }),
+          (retrySpeech) => {
+            change({ retrySpeech });
+          },
           (event, levels) => log?.record(event, levels),
         )
       : dependencies.environment.createPeer();

@@ -67,7 +67,7 @@ export async function listCallTranscripts(
       const body = record.erasable.status === 'readable' ? record.erasable.fields['body'] : null;
       const thread = threads.get(record.sequence);
 
-      if (thread && typeof body === 'string') {
+      if (thread !== undefined && typeof body === 'string') {
         summaries.set(thread, { body, sequence: record.sequence });
       }
     }

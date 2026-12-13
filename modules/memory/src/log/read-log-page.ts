@@ -94,7 +94,7 @@ export async function readLogPageWithSpan(
 
   return {
     entries: scan.entries,
-    next: (query.newest ? scan.after <= bounds.after + 1 : scan.after >= bounds.through)
+    next: (query.newest === true ? scan.after <= bounds.after + 1 : scan.after >= bounds.through)
       ? null
       : scan.after,
     scanned: scan.scanned,
@@ -227,7 +227,7 @@ const entryKinds: readonly RecordKind[] = Object.values(includedKinds).flat();
 function collectPageKinds(query: LogPageQuery): readonly RecordKind[] {
   const kinds = query.include.flatMap((name) => includedKinds[name]);
 
-  return query.transcript ? kinds.filter((kind) => kind !== 'model.reply') : kinds;
+  return query.transcript === true ? kinds.filter((kind) => kind !== 'model.reply') : kinds;
 }
 
 interface SequenceBounds {
@@ -239,8 +239,8 @@ async function readSequenceBounds(
   log: Pick<Log, 'writer'>,
   query: LogPageQuery,
 ): Promise<SequenceBounds | null> {
-  const direction = query.newest ? '<' : '>';
-  const cursor = query.newest && query.after === 0 ? Number.MAX_SAFE_INTEGER : query.after;
+  const direction = query.newest === true ? '<' : '>';
+  const cursor = query.newest === true && query.after === 0 ? Number.MAX_SAFE_INTEGER : query.after;
 
   const row = await log.writer.db
     .$extendTables<LogTables>()
@@ -280,7 +280,7 @@ async function readPageEntries(
 
   let scan: PageScan = {
     entries: [],
-    after: query.newest ? bounds.through + 1 : bounds.after,
+    after: query.newest === true ? bounds.through + 1 : bounds.after,
     scanned: 0,
     searched: null,
   };
@@ -288,12 +288,12 @@ async function readPageEntries(
   while (
     scan.entries.length < query.limit &&
     scan.scanned < query.scanLimit &&
-    (query.newest ? scan.after > bounds.after + 1 : scan.after < bounds.through)
+    (query.newest === true ? scan.after > bounds.after + 1 : scan.after < bounds.through)
   ) {
     const batch = await readRecords(log, {
-      order: query.newest ? 'newest' : 'oldest',
-      afterSequence: query.newest ? bounds.after : scan.after,
-      beforeSequence: query.newest ? scan.after : bounds.through + 1,
+      order: query.newest === true ? 'newest' : 'oldest',
+      afterSequence: query.newest === true ? bounds.after : scan.after,
+      beforeSequence: query.newest === true ? scan.after : bounds.through + 1,
       thread: query.thread,
       kinds: collectPageKinds(query),
       limit: Math.min(batchSize, query.scanLimit - scan.scanned),
@@ -318,7 +318,7 @@ async function readPageEntries(
 
     scan =
       batch.length === 0
-        ? { ...scan, after: query.newest ? bounds.after + 1 : bounds.through }
+        ? { ...scan, after: query.newest === true ? bounds.after + 1 : bounds.through }
         : buildNextScan(scan, batch, { query, words, lookup, taskNames, voided, expired });
   }
 

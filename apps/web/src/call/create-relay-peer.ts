@@ -105,7 +105,9 @@ export function createRelayPeer(
         change('failed');
       };
 
-      cancelled = () => opened.reject(new Error('Call ended'));
+      cancelled = () => {
+        opened.reject(new Error('Call ended'));
+      };
 
       const timer = setTimeout(fail, 12_000);
 
@@ -119,7 +121,7 @@ export function createRelayPeer(
       processor.port.addEventListener('message', (event: MessageEvent<unknown>) => {
         const data = event.data;
 
-        if (data instanceof ArrayBuffer === false) {
+        if (!(data instanceof ArrayBuffer)) {
           if (typeof data === 'string') {
             record(data);
           } else {
@@ -138,7 +140,7 @@ export function createRelayPeer(
         }
 
         if (data instanceof ArrayBuffer) {
-          const frame = source?.getAudioTracks()[0]?.enabled ? data : new ArrayBuffer(960);
+          const frame = source?.getAudioTracks()[0]?.enabled === true ? data : new ArrayBuffer(960);
 
           channel.send(frame);
         } else if (

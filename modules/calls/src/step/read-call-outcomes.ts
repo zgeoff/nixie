@@ -14,13 +14,16 @@ export async function readCallOutcomes(log: Log, taskID: string) {
 
     if (typeof id === 'string' && !ids.has(id)) {
       ids.add(id);
-      outcomes.push(`Action ${id}: ${String(entry.payload['status'] ?? entry.payload['outcome'])}`);
+
+      outcomes.push(
+        `Action ${id}: ${JSON.stringify(entry.payload['status'] ?? entry.payload['outcome'])}`,
+      );
     }
 
     const result = entry.erasable.status === 'readable' ? entry.erasable.fields['result'] : null;
 
     if (
-      result &&
+      result !== null &&
       typeof result === 'object' &&
       'taskID' in result &&
       typeof result['taskID'] === 'string'

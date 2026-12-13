@@ -109,7 +109,7 @@ export async function connectCall(
     const brief = context.runtime.briefs.get(input.callID);
     const sessionID = context.sessions.get(input.callID);
 
-    if (result.status === 'connected' && sessionID && brief) {
+    if (result.status === 'connected' && sessionID !== undefined && brief !== undefined) {
       const [entry] = await readRecords(context.log, {
         afterSequence: 0,
         sequences: [brief],

@@ -58,12 +58,15 @@ async function setupTest() {
 
   const connecting = api.client.calls.connect({ callID: call.callID, sdpOffer: 'relay' });
 
-  await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+  await waitFor(() => {
+    expect(sent.length).toBeGreaterThan(0);
+  });
+
   await emit({ type: 'session.updated' });
 
   const answer = await connecting;
 
-  invariant(answer.relayTicket, 'the call needs a relay ticket');
+  invariant(answer.relayTicket !== undefined, 'the call needs a relay ticket');
 
   const url = new URL('/rpc/calls/audio', api.url);
 
@@ -81,9 +84,13 @@ async function setupTest() {
     received.push(message);
   });
 
-  onTestFinished(() => client.close());
+  onTestFinished(() => {
+    client.close();
+  });
 
-  await waitFor(() => expect(received).toContain('ready'));
+  await waitFor(() => {
+    expect(received).toContain('ready');
+  });
 
   return { sent, received, emit, client, api, call, nixie };
 }
@@ -96,9 +103,9 @@ test('it relays spoken turns, runs log.read on the host and accepts a follow-up 
 
   ctx.client.send(new Uint8Array(960));
 
-  await waitFor(() =>
-    expect(ctx.sent.some((text) => text.includes('input_audio_buffer.append'))).toBeTrue(),
-  );
+  await waitFor(() => {
+    expect(ctx.sent.some((text) => text.includes('input_audio_buffer.append'))).toBeTrue();
+  });
 
   await ctx.emit({
     type: 'conversation.item.input_audio_transcription.completed',
@@ -120,9 +127,9 @@ test('it relays spoken turns, runs log.read on the host and accepts a follow-up 
   await ctx.emit(request);
   await ctx.emit({ type: 'response.done', response: { id: 'a3', status: 'completed' } });
 
-  await waitFor(() =>
-    expect(ctx.sent.filter((text) => text.includes('function_call_output'))).toHaveLength(1),
-  );
+  await waitFor(() => {
+    expect(ctx.sent.filter((text) => text.includes('function_call_output'))).toHaveLength(1);
+  });
 
   const result = ctx.sent.find((text) => text.includes('function_call_output'));
 
@@ -144,9 +151,9 @@ test('it relays spoken turns, runs log.read on the host and accepts a follow-up 
 
   await ctx.emit({ type: 'response.done', response: { id: 'next', status: 'completed' } });
 
-  await waitFor(() =>
-    expect(ctx.sent.filter((text) => text.includes('function_call_output'))).toHaveLength(2),
-  );
+  await waitFor(() => {
+    expect(ctx.sent.filter((text) => text.includes('function_call_output'))).toHaveLength(2);
+  });
 
   const next = ctx.sent.find((text) => text.includes('read2'));
 
@@ -168,13 +175,17 @@ test('it relays spoken turns, runs log.read on the host and accepts a follow-up 
 
   await ctx.emit({ type: 'response.done', response: { id: 'a4', status: 'completed' } });
 
-  await waitFor(() => expect(ctx.received).toContain('finished:3'));
+  await waitFor(() => {
+    expect(ctx.received).toContain('finished:3');
+  });
 
   expect(ctx.received).toContain('audio');
 
   ctx.client.send('drained:3');
 
-  await waitFor(() => expect(ctx.sent.at(-1)).toContain('server_vad'));
+  await waitFor(() => {
+    expect(ctx.sent.at(-1)).toContain('server_vad');
+  });
 
   const turns = () =>
     ctx.nixie.guest.received.filter(
@@ -190,5 +201,7 @@ test('it relays spoken turns, runs log.read on the host and accepts a follow-up 
 
   expect(end.endedBy).toBe('you');
 
-  await waitFor(() => expect(turns()).toHaveLength(1));
+  await waitFor(() => {
+    expect(turns()).toHaveLength(1);
+  });
 });

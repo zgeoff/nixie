@@ -55,7 +55,9 @@ export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
       try {
         const socket = await options.openSocket(`wss://api.x.ai/v1/realtime?model=${model}`);
 
-        const session = openGrokSession(socket, input, () => sessions.delete(sessionID));
+        const session = openGrokSession(socket, input, () => {
+          sessions.delete(sessionID);
+        });
 
         sessions.set(sessionID, session);
 

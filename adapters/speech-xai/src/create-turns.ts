@@ -138,7 +138,7 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
     },
     recover() {
       if (mode !== 'committing' && mode !== 'speaking') {
-        return;
+        return null;
       }
 
       const stage = waitingForEnd ? 'cancel' : 'commit';
