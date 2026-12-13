@@ -4,9 +4,15 @@
 const mailFramePolicy =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
 
-// The document of the frame: the policy, then the mail's markup. The policy comes first, so it
-// binds everything that follows. A link in the markup cannot take the frame anywhere, because the
-// page that holds the card allows no frame source but `about:`, as `make-web-fetch.ts` sets.
+// Chrome checks a link that would navigate the mail against the parent document's frame
+// policy. Keep that parent local to the card so the app can still load pages in Device view.
 export function buildMailFrameDocument(html: string): string {
-  return `<meta http-equiv="Content-Security-Policy" content="${mailFramePolicy}">${html}`;
+  const body = `<meta http-equiv="Content-Security-Policy" content="${mailFramePolicy}">${html}`;
+  const source = body.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+
+  return (
+    '<meta http-equiv="Content-Security-Policy" content="frame-src about:">' +
+    '<iframe sandbox="" referrerpolicy="no-referrer" title="Mail body" ' +
+    `style="position:fixed;inset:0;width:100%;height:100%;border:0" srcdoc="${source}"></iframe>`
+  );
 }

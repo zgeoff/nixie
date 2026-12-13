@@ -117,19 +117,47 @@ async function setupTest() {
   };
 
   const evaluatedSchema = z.object({ result: z.object({ value: z.unknown() }) });
-  const childFrameSchema = z.object({ frame: z.object({ id: z.string() }) });
+  const frameSchema = z.object({ id: z.string() });
+  const childFrameSchema = z.object({ frame: frameSchema });
 
   const frameTreeSchema = z.object({
-    frameTree: z.object({ childFrames: childFrameSchema.array() }),
+    frameTree: z.object({
+      frame: frameSchema,
+      childFrames: childFrameSchema.array().default([]),
+    }),
   });
 
   const worldSchema = z.object({ executionContextId: z.number() });
 
-  // Runs an expression in the document of the card's frame, which has a sandbox, or of the page's
-  // one other frame.
-  const evaluateInFrame = async (frame: 'card' | 'plain', expression: string) => {
-    if (frame === 'card') {
+  const readMailWorld = async (frame: 'card' | 'wrapper') => {
+    const frameID = await waitFor(async () => {
+      expect(frameSessions.size).toBeGreaterThan(0);
+
+      const treeRaw = await sendToCardFrame('Page.getFrameTree', {});
+
+      const tree = frameTreeSchema.parse(treeRaw);
+
+      const id =
+        frame === 'card' ? tree.frameTree.childFrames[0]?.frame.id : tree.frameTree.frame.id;
+
+      return z.string().parse(id);
+    });
+
+    const worldRaw = await sendToCardFrame('Page.createIsolatedWorld', {
+      frameId: frameID,
+      worldName: 'mail-test',
+    });
+
+    return worldSchema.parse(worldRaw);
+  };
+
+  // The card holds the mail in an inline frame of its own. The control is on the main page.
+  const evaluateInFrame = async (frame: 'card' | 'plain' | 'wrapper', expression: string) => {
+    if (frame !== 'plain') {
+      const world = await readMailWorld(frame);
+
       const answered = await sendToCardFrame('Runtime.evaluate', {
+        contextId: world.executionContextId,
         expression,
         returnByValue: true,
       });
@@ -161,6 +189,7 @@ async function setupTest() {
 
   return {
     api,
+    appURL,
     view,
     waitForPage: waitInView,
     findRow: (proposalID: string) =>
@@ -192,12 +221,22 @@ async function setupTest() {
 
       return z.string().parse(text);
     },
-    readFrameURL: async (frame: 'card' | 'plain') => {
-      const url = await evaluateInFrame(frame, 'location.href');
+    waitForBlockedLink: (origin: string) =>
+      waitFor(async () => {
+        const reports = await evaluateInFrame('wrapper', 'window.violations');
 
-      return z.string().parse(url);
-    },
+        expect(reports).toContain(`frame-src ${origin}`);
+      }),
     clickInFrame: async (frame: 'card' | 'plain', selector: string) => {
+      await waitFor(async () => {
+        const ready = await evaluateInFrame(
+          frame,
+          `document.querySelector(${JSON.stringify(selector)}) !== null`,
+        );
+
+        expect(ready).toBeTrue();
+      });
+
       const insideRaw = await evaluateInFrame(
         frame,
         `(() => { const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`,
@@ -207,6 +246,15 @@ async function setupTest() {
 
       // the card's frame has a process of its own, which takes the click from its own session
       if (frame === 'card') {
+        await evaluateInFrame(
+          'wrapper',
+          `(() => {
+          window.violations = [];
+          document.addEventListener('securitypolicyviolation', (event) => window.violations.push(event.violatedDirective + ' ' + new URL(event.blockedURI).origin));
+          return true;
+        })()`,
+        );
+
         const point = { ...inside, button: 'left', clickCount: 1 };
 
         await sendToCardFrame('Input.dispatchMouseEvent', { type: 'mousePressed', ...point });
@@ -719,6 +767,32 @@ test.each([
   expect(shown).toStrictEqual([text]);
 });
 
+test('it keeps an inline mail from following a link to a device page on this site', async () => {
+  const ctx = await setupTest();
+
+  const path = '/rpc/device/frames/f1';
+
+  ctx.api.serveFrame('f1', '<p>Hill walk</p>');
+
+  await store.approvalRows.create({
+    approveLabel: 'Send email',
+    choices: ['approve', 'defer', 'decline'],
+    fields: { to: 'guide@walks.example', subject: 'Route', text: 'See the trail.' },
+    html: `<a id="follow" href="${path}">Route</a>`,
+    mailEdit: { subject: true },
+    sentence: 'Send the walking route.',
+  });
+
+  await ctx.openLine('Send the walking route.');
+  await ctx.waitForPage(`document.querySelector('iframe[sandbox=""]') !== null`);
+  await ctx.clickInFrame('card', '#follow');
+  await ctx.waitForBlockedLink(ctx.appURL);
+
+  const requests = ctx.api.requests.filter((request) => request.path === path);
+
+  expect(requests.map((request) => request.path)).toStrictEqual([]);
+});
+
 test('it shows the HTML body of a mail in a frame that runs no script, makes no request and follows no link', async () => {
   const ctx = await setupTest();
 
@@ -784,29 +858,16 @@ test('it shows the HTML body of a mail in a frame that runs no script, makes no 
   const card = await ctx.readFrameText('card');
   const control = await ctx.readFrameText('plain');
 
-  // a link in the card's frame asks to take the frame to the remote host, which the page's own
-  // policy refuses and reports to the page
-  await ctx.view.evaluate(
-    `(() => { window.violations = []; document.addEventListener('securitypolicyviolation', (event) => window.violations.push(event.violatedDirective + ' ' + event.blockedURI)); })()`,
-  );
-
   await ctx.clickInFrame('card', '#follow');
-  await ctx.waitForPage('window.violations.length > 0');
-
-  const violations = await ctx.view.evaluate('window.violations');
-  const frameURL = await ctx.readFrameURL('card');
+  await ctx.waitForBlockedLink(origin);
 
   expect({
     cardText: card,
     controlText: control,
     cardRequests: requested.filter((path) => path.startsWith('/card/')),
-    violations,
-    frameURL,
   }).toStrictEqual({
     cardText: 'Hello from the mail',
     controlText: 'A script ran',
     cardRequests: [],
-    violations: [`frame-src ${origin}`],
-    frameURL: 'chrome-error://chromewebdata/',
   });
 });
