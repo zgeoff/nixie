@@ -76,12 +76,10 @@ test('it tells skill authors how to cover tools and what happens on the first ca
 
   expect(description).toContain('SKILL.md frontmatter');
   expect(description).toContain('64 exact tool names under covered-tools');
-
-  expect(description).toContain(
-    'the first valid call to a covered tool stops before the tool runs',
-  );
-
-  expect(description).toContain('Read the instructions');
+  expect(description).toContain('your first valid call');
+  expect(description).toContain('show you the skill instead of running the tool');
+  expect(description).toContain('deciding whether to retry');
+  expect(description).not.toContain('harness');
   expect(description).toContain('24,000 UTF-16 code units');
 });
 
