@@ -42,33 +42,7 @@ async function setupTest() {
   };
 }
 
-test('#readTurnTaskState reads the proposals and actions of the task for a rebuilt session', async () => {
-  const ctx = await setupTest();
-  const rows = await ctx.seeded();
-
-  const body = await readTurnTaskState(ctx.context, {
-    taskID: ctx.taskID,
-    stepKey: ctx.step.stepKey,
-    ownerName: 'Rowan',
-    start: { kind: 'rebuild', reason: 'lost', lostSessionID: null },
-  });
-
-  expect(body?.split('\n')).toStrictEqual([
-    'This is where the task stands in nixie’s records, which a summary may have lost.',
-    'Proposals:',
-    `- proposal ${rows.pending.shortID} (action): still waiting for Rowan’s answer, so do not act as if it were approved`,
-    `- proposal ${rows.approved.shortID} (action): approved by Rowan`,
-    'Actions:',
-    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
-    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
-    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.done\): done$/u),
-    expect.stringMatching(
-      /^- action [a-z0-9]{10} \(test\.unknown\): unknown: it may or may not have happened, so do not report it as done and do not repeat it$/u,
-    ),
-  ]);
-});
-
-test('#readTurnTaskState reads the proposals and actions that the interrupted step started for its rerun', async () => {
+test('it reads the proposals and actions that the interrupted step started for its rerun', async () => {
   const ctx = await setupTest();
   const rows = await ctx.seeded();
 
@@ -78,7 +52,6 @@ test('#readTurnTaskState reads the proposals and actions that the interrupted st
     taskID: ctx.taskID,
     stepKey: ctx.step.stepKey,
     ownerName: 'Rowan',
-    start: null,
   });
 
   expect(body?.split('\n')).toStrictEqual([
@@ -96,7 +69,7 @@ test('#readTurnTaskState reads the proposals and actions that the interrupted st
   ]);
 });
 
-test('#readTurnTaskState reads nothing for a resumed turn of a step that no restart interrupted', async () => {
+test('it reads nothing for a step that was never interrupted', async () => {
   const ctx = await setupTest();
 
   await ctx.seeded();
@@ -105,7 +78,6 @@ test('#readTurnTaskState reads nothing for a resumed turn of a step that no rest
     taskID: ctx.taskID,
     stepKey: ctx.step.stepKey,
     ownerName: 'the owner',
-    start: null,
   });
 
   expect(body).toBeNull();
