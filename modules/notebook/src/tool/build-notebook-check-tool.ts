@@ -14,8 +14,9 @@ export function buildNotebookCheckTool(readStore: () => NotebookToolStore): Tool
   return defineTool({
     name: 'notebook.check',
     description:
-      'Lists links to forgotten items and returns their total count. You see up to 50 links, ' +
-      'oldest edit first. Use notebook.unlink to remove broken links, then check again for more.',
+      'Lists broken links, including links to forgotten items and erased events, and returns ' +
+      'their total count. You see up to 50, oldest edit first. Use notebook.unlink to remove ' +
+      'broken links, then check again for more.',
     input: z.strictObject({}),
     output: outputSchema,
     declaration: {

@@ -86,6 +86,8 @@ test.each(['notebook.read', 'notebook.write'])(
 
     const tool = buildNotebookTools(() => ctx.notebook).find((entry) => entry.name === name);
 
-    expect(tool?.description).not.toMatch(/too unsettled|short fact|memory\.remember/iu);
+    expect(tool?.description).not.toMatch(
+      /too unsettled|long thoughts?|short fact|memory\.remember/iu,
+    );
   },
 );
