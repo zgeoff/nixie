@@ -120,6 +120,14 @@
         padding: 17px 25px;
         flex: 1;
       }
+      #mark,
+      #save {
+        margin-top: 12px;
+        font-size: 14px;
+        padding: 10px 16px;
+        background: #dbe5dd;
+        color: #163a31;
+      }
       button:active {
         transform: scale(0.98);
       }
@@ -164,6 +172,8 @@
         <section>
           <button id="mute" hidden>Mute</button><button id="call">Start call</button>
         </section>
+        <button id="mark" hidden>Mark interruption</button>
+        <button id="save" hidden>Save call log</button>
       </article>
       <aside>
         <h2>Try a conversation</h2>
@@ -173,7 +183,8 @@
       </aside>
       <footer>
         Grok receives your microphone audio during a call. Use invented details. All tools are
-        simulated. Each call lasts up to 3 minutes, with 5 calls per server start.
+        simulated. Each call lasts up to 3 minutes, with 5 calls per server start. You can save
+        timing and volume levels after hanging up. The log contains no audio or transcript.
       </footer>
     </main>
     <script src="/call.js"></script>

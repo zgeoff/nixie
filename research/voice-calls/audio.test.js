@@ -37,6 +37,27 @@ async function withProcessor(check) {
   }
 }
 
+test('the call log reports levels and playback decisions without samples', async () => {
+  await withProcessor(({ send, render, signals, room }) => {
+    send(new Int16Array(2400).fill(4000).buffer);
+    render(room);
+    render(room);
+    send('mute');
+    render(room);
+    const levels = signals.filter((event) => typeof event === 'object');
+    expect(levels[1]).toEqual({
+      mic: 800,
+      threshold: 1080,
+      output: 4000,
+      queued: 1,
+      gain: 100,
+      target: 100,
+      detected: false,
+    });
+    expect(levels[2].mic).toBe(0);
+  });
+});
+
 test('a quiet frame reaches the relay intact before and during playback, and mute clears a partial frame', async () => {
   await withProcessor(({ send, render, frames, room }) => {
     const quiet = Int16Array.from(room, (_, i) => Math.round(90 * Math.sin(i / 12)));

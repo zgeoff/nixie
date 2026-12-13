@@ -42,6 +42,9 @@ export function createInterruptDetector(room = []) {
   }
 
   return {
+    get threshold() {
+      return Math.max(105, floor * 1.35);
+    },
     observe(level, playing) {
       if (level === null) {
         resetBurst();
@@ -56,7 +59,7 @@ export function createInterruptDetector(room = []) {
         resetBurst();
         return { detected: false, gain: 1 };
       }
-      const loud = level > Math.max(105, floor * 1.35);
+      const loud = level > this.threshold;
       if (loud) {
         if (lastPeak && lastQuiet > 0 && lastQuiet <= 2) {
           low = Math.min(lastPeak, level);

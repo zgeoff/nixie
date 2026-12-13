@@ -11,10 +11,34 @@ const labels = {
   start_task: 'Simulated a background task',
   refused: 'Refused an incomplete lookup',
 };
-let current;
+const mark = el('mark'),
+  save = el('save');
+let current, lastLog;
+save.onclick = () => {
+  if (!lastLog) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(lastLog)], { type: 'application/json' }));
+  a.download = 'nixie-call-' + Date.now() + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+function log(s, event, details = {}) {
+  s.events.push({ ms: Math.round(performance.now() - s.opened), event, ...details });
+}
+mark.onclick = () => {
+  if (!current) return;
+  log(current, 'marker');
+  mark.textContent = 'Mark interruption (' + ++current.marks + ')';
+};
 function finish(s, message) {
   if (current !== s) return;
   current = null;
+  mark.hidden = true;
+  if (s.started) {
+    log(s, 'ended');
+    save.hidden = false;
+    lastLog = s.events;
+  }
   clearInterval(s.timer);
   clearTimeout(s.pauseTimer);
   tool.textContent = '';
@@ -28,7 +52,9 @@ function finish(s, message) {
   mute.hidden = true;
 }
 async function start() {
-  const s = { muted: false };
+  const s = { muted: false, events: [], marks: 0, opened: performance.now() };
+  save.hidden = true;
+  lastLog = undefined;
   current = s;
   state.textContent = 'Connecting…';
   tool.textContent = '';
@@ -54,6 +80,10 @@ async function start() {
       return;
     }
     s.stream = stream;
+    const { echoCancellation, noiseSuppression, autoGainControl } = stream
+      .getAudioTracks()[0]
+      .getSettings();
+    log(s, 'microphone', { echoCancellation, noiseSuppression, autoGainControl });
     stream.getAudioTracks()[0].onended = () => finish(s, 'Microphone disconnected');
     const node = (s.node = new AudioWorkletNode(s.context, 'call-audio', {
       outputChannelCount: [1],
@@ -78,6 +108,8 @@ async function start() {
       s.started = performance.now();
       state.textContent = 'Listening';
       call.textContent = 'Hang up';
+      mark.hidden = false;
+      mark.textContent = 'Mark interruption';
       mute.hidden = false;
       mute.textContent = 'Mute';
       mute.setAttribute('aria-pressed', 'false');
@@ -95,10 +127,12 @@ async function start() {
     ws.onmessage = ({ data }) => {
       if (current !== s) return;
       if (data instanceof ArrayBuffer) {
+        log(s, 'packet', { samples: data.byteLength / 2 });
         node.port.postMessage(data, [data]);
         return;
       }
       const event = JSON.parse(data);
+      log(s, 'relay.' + event.type);
       if (event.type === 'ready') {
         ready = true;
         startAudio();
@@ -113,6 +147,11 @@ async function start() {
     };
     node.port.onmessage = ({ data }) => {
       if (s !== current) return;
+      if (typeof data === 'string') log(s, 'browser.' + data);
+      else if (!(data instanceof ArrayBuffer)) {
+        log(s, 'levels', data);
+        return;
+      }
       if (data === 'overlap' || data === 'quiet' || data === 'drained') {
         if (ws.readyState === WebSocket.OPEN) ws.send(data);
         return;
@@ -158,6 +197,7 @@ mute.onclick = () => {
   const s = current;
   if (!s?.node) return;
   s.muted = !s.muted;
+  log(s, s.muted ? 'mute' : 'unmute');
   s.stream.getAudioTracks()[0].enabled = !s.muted;
   s.node.port.postMessage(s.muted ? 'mute' : 'unmute');
   mute.textContent = s.muted ? 'Unmute' : 'Mute';

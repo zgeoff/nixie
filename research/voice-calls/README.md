@@ -55,6 +55,12 @@ Try these examples with the [trial setup](results.md#setup).
 The relay simulates a calendar, recent text, platform lookup and starting a task. It keeps no
 transcript or recording on disk. It never reads real messages, starts a task or changes a calendar.
 
+If a reply cuts out, select **Mark interruption**. After hanging up, select **Save call log** before
+you start another call. You can compare each marker with microphone and playback levels, the
+detection threshold, volume changes and events from the browser and relay. The browser keeps these
+details in memory until you start another call or leave the page. The download contains no audio or
+transcript.
+
 ## Results
 
 See [answer times and interruptions](results.md).

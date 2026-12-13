@@ -8,6 +8,7 @@ export class CallAudio extends AudioWorkletProcessor {
     this.connected = false;
     this.buffer = new Int16Array(480);
     this.index = 0;
+    this.power = 0;
     this.muted = false;
     this.recent = [];
     this.queue = [];
@@ -82,15 +83,26 @@ export class CallAudio extends AudioWorkletProcessor {
       }
     }
     if (!this.connected || !this.detector) {
-      this.index = 0;
+      this.index = this.power = 0;
       return;
     }
     // Allow enough frames to recognize speech starting over the last packet.
     this.tail = this.queue.length ? 10 : Math.max(0, this.tail - 1);
+    const threshold = this.detector.threshold;
     const { gain, detected } = this.detector.observe(
       this.muted ? null : level,
       this.tail > 0 && !this.drop,
     );
+    this.port.postMessage({
+      mic: Math.round(level),
+      threshold: Math.round(threshold),
+      output: Math.round(Math.sqrt(this.power / 480) * 32768),
+      queued: this.queue.length,
+      gain: Math.round(this.gain * 100),
+      target: this.drop ? 0 : Math.round(gain * 100),
+      detected,
+    });
+    this.power = 0;
     if (this.interrupting) {
       this.silence = detected ? 0 : this.silence + 1;
       if (this.silence >= 10) {
@@ -144,11 +156,13 @@ export class CallAudio extends AudioWorkletProcessor {
         this.last *= 0.98;
         if (Math.abs(this.last) < 0.00001) this.last = 0;
         out[i] = this.gain * this.last;
+        this.power += out[i] ** 2;
         continue;
       }
       const samples = this.queue[0];
       this.last = samples[this.offset++] / 32768;
       out[i] = this.gain * this.last;
+      this.power += out[i] ** 2;
       if (this.offset === samples.length) {
         this.queue.shift();
         this.offset = 0;
