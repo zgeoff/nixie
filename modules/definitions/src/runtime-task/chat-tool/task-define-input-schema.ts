@@ -1,5 +1,6 @@
 import { toolTriggerSchema } from '@heynixie/contract';
 import { z } from 'zod';
+import { taskContextSchema } from '../../task/definition-only-schema';
 
 export const taskDefineInputSchema = z.strictObject({
   definitionID: z
@@ -12,12 +13,12 @@ export const taskDefineInputSchema = z.strictObject({
         'garden-plan. Leave it out for a new definition, whose ID comes from its name.',
     ),
   name: z.string().min(1).describe('A short name for the task, such as "Garden plan".'),
-  brief: z
-    .string()
-    .min(1)
+  brief: z.string().min(1).describe('Everything the task needs to do its work on each run.'),
+  context: taskContextSchema
+    .optional()
     .describe(
-      'Everything the task needs to do the work on each run, because it sees only its brief ' +
-        'and the messages it gets.',
+      'Use continuing to resume the task’s previous conversation across runs. ' +
+        'Use fresh or leave it out to start a new conversation each run.',
     ),
   trigger: toolTriggerSchema,
   model: z

@@ -63,6 +63,7 @@ test('it lists a definition from the repo with the default task tools', async ()
           },
           rendered: 'every Friday at 08:00 (UTC)',
           next: 'Fri 12 Mar',
+          context: 'fresh',
           tools: ['task.list', 'task.message', 'task.report', 'time.now'],
           origin: 'definitions',
         },
@@ -101,19 +102,24 @@ test.each([
   },
 );
 
-test('it lists a definition from a change made in the conversation with the nixie origin', async () => {
+test('it lists the continuing context and origin of a definition made in conversation', async () => {
   const ctx = await setupTest();
 
   await ctx.seed();
 
-  await requestDefinitionChange(ctx.context, { kind: 'define', input: buildTestDefineInput({}) });
+  await requestDefinitionChange(ctx.context, {
+    kind: 'define',
+    input: buildTestDefineInput({ context: 'continuing' }),
+  });
 
   const outcome = await ctx.list();
 
   expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
-      definitions: [expect.objectContaining({ origin: 'nixie', isInForce: true })],
+      definitions: [
+        expect.objectContaining({ origin: 'nixie', isInForce: true, context: 'continuing' }),
+      ],
     },
   });
 });
@@ -147,6 +153,7 @@ test('it lists a disabled definition as out of force with no next fire', async (
           },
           rendered: 'every Friday at 08:00 (UTC)',
           next: null,
+          context: 'fresh',
           tools: ['task.list', 'task.message', 'task.report', 'time.now'],
           origin: 'definitions',
         },
@@ -180,6 +187,7 @@ test('it lists a definition whose version is lost as unreadable', async () => {
           trigger: null,
           rendered: null,
           next: null,
+          context: null,
           tools: [],
           origin: 'nixie',
         },

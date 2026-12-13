@@ -26,8 +26,15 @@ test('#isFileOnlyVersion accepts a form with every file-only key at its default'
   expect(isFileOnlyVersion(version)).toBe(false);
 });
 
+test('#isFileOnlyVersion allows replacing a continuing task from chat', () => {
+  const ctx = setupTest();
+
+  expect(
+    isFileOnlyVersion({ form: { ...ctx.defaultForm, context: 'continuing' }, files: {} }),
+  ).toBe(false);
+});
+
 test.each([
-  ['context', { context: 'continuing' }],
   ['wakeable', { wakeable: true }],
   ['maxCalls', { maxCalls: { 'web.fetch': 2 } }],
   ['destinations', { destinations: ['mail:*'] }],

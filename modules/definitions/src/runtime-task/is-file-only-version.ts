@@ -5,9 +5,7 @@ import { toCanonicalJSON } from '../utils/to-canonical-json';
 const fileOnlyFiles = new Set(['instructions.md']);
 
 const defaults: Readonly<Record<string, JSONValue>> = {
-  ...definitionOnlySchema
-    .pick({ context: true, wakeable: true, step: true, destinations: true })
-    .parse({}),
+  ...definitionOnlySchema.pick({ wakeable: true, step: true, destinations: true }).parse({}),
   maxCalls: maxCallsSchema.parse(undefined),
 };
 
