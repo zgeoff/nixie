@@ -701,7 +701,8 @@ test('it drops a trail event of a kind it does not know, and a note with a label
 });
 
 test('it yields a state event only when a session state changed, and ends a session the gateway confirms is missing', async () => {
-  const ctx = setupTest();
+  const clock = { now: 1000 };
+  const ctx = setupTest({ now: () => clock.now });
 
   ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a' });
 
@@ -715,9 +716,13 @@ test('it yields a state event only when a session state changed, and ends a sess
 
   const bound: BoundSession[] = [{ id: 'cloud.3f9a1c2e.a', state: 'running' }];
 
+  clock.now += 20;
+
   const changed = await ctx.readPages('g0', 2, bound);
 
   ctx.gateway.sessions.delete('cloud.3f9a1c2e.a');
+
+  clock.now += 20;
 
   const missing = await ctx.readPages('g0', 1, bound);
 
