@@ -63,6 +63,31 @@ async function setupTest() {
   };
 }
 
+test('it keeps Device view live without reporting a visible user until they return to chat', async () => {
+  const ctx = await setupTest();
+
+  const beats = () => ctx.api.requests.filter((request) => request.path === '/rpc/sessions/shown');
+
+  await waitFor(() => {
+    expect(beats()).toHaveLength(1);
+  });
+
+  await ctx.openIdle();
+  await ctx.view.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+
+  await waitFor(() => {
+    expect(ctx.readLastResizeHeight()).toBeGreaterThan(0);
+  });
+
+  expect(beats()).toHaveLength(1);
+
+  await ctx.view.navigate(`${ctx.proxy.url}/`);
+
+  await waitFor(() => {
+    expect(beats()).toHaveLength(2);
+  });
+});
+
 test.each(['direct', 'menu'])(
   'it runs an HTML region on a %s visit to Device view',
   async (entry) => {

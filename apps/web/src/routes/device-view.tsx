@@ -16,6 +16,7 @@ function DeviceViewRoute(): ReactNode {
 
   return (
     <SignedInPage
+      isDeviceView
       onRefresh={() => {
         void router.invalidate();
       }}

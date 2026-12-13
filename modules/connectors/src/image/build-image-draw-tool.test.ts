@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { readBudgetLedger } from '@heynixie/budgets';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, subscribeToChanged } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { deriveJSONSchema } from '@heynixie/tools/definition';
 import type { ToolRun } from '@heynixie/tools/definition';
@@ -71,6 +71,24 @@ test('it draws an image from a prompt, shows it, and tells how many more fit', a
   });
 
   expect(reply.content.map((block) => block.type)).toStrictEqual(['text', 'image']);
+});
+
+test('it refreshes the gallery when the assistant stores an unpinned drawing', async () => {
+  const ctx = await setupTest();
+
+  const changes: string[] = [];
+
+  onTestFinished(
+    subscribeToChanged(ctx.log.writer, (topics) => {
+      changes.push(...topics);
+    }),
+  );
+
+  const drawn = await ctx.read('image.draw', { prompt: 'A copper weather vane' });
+  const row = await readImageRow(ctx.log, readImageID(drawn));
+
+  expect(row?.is_pinned).toBe(0);
+  expect(changes).toContain('images');
 });
 
 test('it points to model.list instead of repeating configured image models', async () => {
