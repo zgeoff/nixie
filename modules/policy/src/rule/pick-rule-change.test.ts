@@ -6,6 +6,18 @@ import { pickRuleChange } from './pick-rule-change';
 
 test.each<[string, Rule | null, Rule | null, RuleChange]>([
   [
+    'an owner alias in an exception',
+    { id: 'mail', outcome: 'allow', except: [{ destinations: ['@self'] }] },
+    { id: 'mail', outcome: 'allow', except: [{ destinations: ['@owner'] }] },
+    'unchanged',
+  ],
+  [
+    'a place rule that starts covering the assistant mailbox',
+    { id: 'place-act', outcome: 'allow', destinations: ['*'] },
+    { id: 'place-act', outcome: 'allow', destinations: ['@assistant'] },
+    'widening',
+  ],
+  [
     'an allow that drops its vault groups',
     { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-household'] },
     { id: 'allow-household', outcome: 'allow' },

@@ -72,7 +72,7 @@ function renderConditions(
     ...(fields.destinations === undefined
       ? []
       : [renderDestinations(fields.destinations, isAllow, ownerName)]),
-    ...(fields.sources === undefined ? [] : [renderSources(fields.sources, isAllow)]),
+    ...(fields.sources === undefined ? [] : [renderSources(fields.sources, isAllow, ownerName)]),
     ...(fields.vaultGroups === undefined
       ? []
       : [
@@ -127,6 +127,10 @@ const keywordWords: Readonly<Record<string, string>> = {
 // A keyword in words, and a pattern as code.
 function renderDestination(destination: string, ownerName?: string): string {
   if (ownerName !== undefined) {
+    if (destination === '@known') {
+      return `a place ${ownerName} knows`;
+    }
+
     if (destination === '@owner' || destination === '@self') {
       return `one of ${ownerName}’s own places`;
     }
@@ -146,8 +150,17 @@ const sourceNames: Readonly<Record<RuleSource, string>> = {
   outside: 'outside',
 };
 
-function renderSources(sources: readonly RuleSource[], isAllow: boolean): string {
-  const listed = joinOr(sources.map((source) => sourceNames[source]));
+function renderSources(
+  sources: readonly RuleSource[],
+  isAllow: boolean,
+  ownerName?: string,
+): string {
+  const names =
+    ownerName === undefined
+      ? sourceNames
+      : { ...sourceNames, owner: ownerName, own_data: `${ownerName}’s own data` };
+
+  const listed = joinOr(sources.map((source) => names[source]));
 
   return isAllow
     ? `its content comes only from ${listed}`

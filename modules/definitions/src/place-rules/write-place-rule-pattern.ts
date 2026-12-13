@@ -42,10 +42,8 @@ export async function writePlaceRulePattern(
     ? [...held, pattern]
     : held.filter((listed) => listed.toLowerCase() !== pattern.toLowerCase());
 
-  const places = next.filter((listed) => listed !== '@self' && listed !== '@owner');
-
   if (current === null) {
-    const body = buildPlaceRuleBody(change.base, places);
+    const body = buildPlaceRuleBody(change.base, next);
 
     if (body !== null) {
       await writeRuntimeRuleInTransaction(tx, context, {
@@ -63,10 +61,7 @@ export async function writePlaceRulePattern(
 
   await writeRuntimeRuleInTransaction(tx, context, {
     ruleID,
-    rule:
-      next.length === 0 || (change.base !== 'act' && places.length === 0)
-        ? null
-        : { ...body, destinations: next },
+    rule: next.length === 0 ? null : { ...body, destinations: next },
     changedBy: 'owner',
     reason: describeChange(change),
   });

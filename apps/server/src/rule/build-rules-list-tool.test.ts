@@ -280,6 +280,7 @@ test('it describes the owner by name and the assistant mailbox from the callerâ€
     outcome: 'allow',
     tools: ['mail.send'],
     destinations: ['@owner', '@assistant'],
+    sources: ['owner'],
   });
 
   const result = await ctx.list();
@@ -287,7 +288,7 @@ test('it describes the owner by name and the assistant mailbox from the callerâ€
   expect(result['rules']).toContainEqual({
     rule: 'allow-mail',
     sentence:
-      '**Allow** `mail.send` when every destination matches your own mailbox or one of Ellisâ€™s own places.',
+      '**Allow** `mail.send` when every destination matches your own mailbox or one of Ellisâ€™s own places and its content comes only from Ellis.',
   });
 });
 

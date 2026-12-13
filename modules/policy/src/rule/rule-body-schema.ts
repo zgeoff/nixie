@@ -102,8 +102,8 @@ const matchFields = {
     .optional()
     .describe(
       'The destinations the rule matches, such as sam@example.org, *@example.org or ' +
-        '*.example.org, or a keyword: @known for a place you know, @owner for your own places, ' +
-        "@assistant for your assistant's mailbox, " +
+        "*.example.org, or a keyword: @known for a place the owner knows, @owner for the owner's places, " +
+        "@assistant for the assistant's mailbox, " +
         'and @task for the destinations of the task definition that makes the call. An allow ' +
         'rule covers a call only when every destination it declares matches. Leave it out to ' +
         'match any destination.',
@@ -114,7 +114,7 @@ const matchFields = {
     .optional()
     .describe(
       "Where the call's content came from: owner for text typed into the conversation, " +
-        'outside any pasted part, own_data for stored data of your own, task for the work of a ' +
+        'outside any pasted part, own_data for the owner’s stored data, task for the work of a ' +
         'task, or outside for anything else. Leave it out to match any source.',
     ),
   vaultGroups: z

@@ -17,7 +17,7 @@ import {
   writePlaceLevelInTransaction,
 } from './write-place-level-in-transaction';
 
-async function setupTest() {
+async function setupTest(files: Readonly<Record<string, string>> = {}) {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
@@ -35,6 +35,11 @@ async function setupTest() {
   await mkdir(root, { recursive: true });
   await writeFile(join(root, 'nixie.yaml'), 'format: 7\n');
   await writeFile(join(root, 'persona.md'), '# Persona\n');
+  await mkdir(join(root, 'rules'));
+
+  for (const [name, body] of Object.entries(files)) {
+    await writeFile(join(root, 'rules', name), body);
+  }
 
   const deploymentKey = await crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, false, [
     'wrapKey',
@@ -243,3 +248,18 @@ test('it puts a snapshot that holds the rules in force in the same transaction',
 
   expect(after?.snapshotHash).not.toBe(before?.snapshotHash);
 });
+
+test.each(['@owner', '@self', '@assistant'])(
+  'it keeps %s blocked when removing a different place',
+  async (role) => {
+    const ctx = await setupTest({
+      'blocks.yaml': `place-blocked:\n  outcome: deny\n  destinations: ['${role}', 'library.example.org']\n`,
+    });
+
+    await ctx.remove(ctx.base.key);
+
+    const destinations = await ctx.readDestinations('place-blocked');
+
+    expect(destinations).toStrictEqual([role]);
+  },
+);

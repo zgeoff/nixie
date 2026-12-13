@@ -132,5 +132,19 @@ function collectBlockForms(rule: Rule): readonly string[] {
 }
 
 function pickExcept(rule: Rule): Pick<Rule, 'except'> {
-  return rule.except === undefined ? {} : { except: rule.except };
+  if (rule.except === undefined) {
+    return {};
+  }
+
+  // Compare the two spellings without rewriting stored rules or their hashes.
+  const except = rule.except.map((block) =>
+    block.destinations === undefined
+      ? block
+      : {
+          ...block,
+          destinations: block.destinations.map((value) => (value === '@self' ? '@owner' : value)),
+        },
+  );
+
+  return { except };
 }

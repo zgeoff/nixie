@@ -23,7 +23,11 @@ export function isDestinationInside(
     const sameOwner =
       (inner === '@self' && outer === '@owner') || (inner === '@owner' && outer === '@self');
 
-    return sameOwner || inner === outer || (isDestinationKeyword(inner) && isUniversal(outer));
+    return (
+      sameOwner ||
+      inner === outer ||
+      (!isPlaceRuleID(rule.id) && isDestinationKeyword(inner) && isUniversal(outer))
+    );
   }
 
   if (isPlaceRuleID(rule.id)) {

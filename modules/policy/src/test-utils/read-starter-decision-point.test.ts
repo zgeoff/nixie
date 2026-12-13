@@ -410,3 +410,27 @@ test('it decides a call by the effects its prepare step set, in place of the dec
 
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
 });
+
+test.each([
+  { effect: 'send', address: 'box@example.org', mailbox: 'box@example.org', outcome: 'allow' },
+  { effect: 'send', address: 'else@example.org', mailbox: 'box@example.org', outcome: 'ask' },
+  { effect: 'send', address: 'box@example.org', mailbox: undefined, outcome: 'ask' },
+  { effect: 'write', address: 'box@example.org', mailbox: 'box@example.org', outcome: 'ask' },
+] as const)('it decides $effect to $address with mailbox $mailbox as $outcome', async (row) => {
+  const decide = readStarterDecisionPoint(
+    () => ({
+      effects: [row.effect],
+      destinations: ['to'],
+      amount: null,
+      content: [],
+      results: {},
+    }),
+    { assistantEmail: row.mailbox },
+  );
+
+  const call = buildPolicyCall({ destinations: [{ value: row.address }] });
+
+  const decision = await decide(call);
+
+  expect(decision.decision.outcome).toBe(row.outcome);
+});
