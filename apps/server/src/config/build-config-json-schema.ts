@@ -21,7 +21,7 @@ const loopProfilePath = [
   'profiles',
   'additionalProperties',
   'oneOf',
-  '2',
+  '1',
 ];
 
 // z.toJSONSchema drops every rule that zod checks in code, such as a refinement, so these rules

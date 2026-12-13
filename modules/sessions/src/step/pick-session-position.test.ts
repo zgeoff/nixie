@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bindHarness } from '@heynixie/models';
-import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
 import { sessionPointSchema } from '@heynixie/wire/guest';
 import { buildCapabilitiesWithout } from '@heynixie/wire/test-utils';
 import { pickSessionPosition } from './pick-session-position';
@@ -8,7 +8,7 @@ import { pickSessionPosition } from './pick-session-position';
 function setupTest() {
   return {
     agentSDK: bindHarness(buildMockModelProfile()),
-    codex: bindHarness(buildMockCodexProfile()),
+    loop: bindHarness(buildMockLoopProfile()),
     point: {
       harness: 'agent-sdk',
       sessionID: '5d0c8f3e-2a41-4c6b-9f7e-1b2d3c4e5f60',
@@ -403,8 +403,8 @@ test('it reads the first step of a task on a harness with no session as fresh', 
     pickSessionPosition({
       marks: { ...ctx.openedMarks, hasOpening: false, openedPersonaHash: null, lastContext: null },
       boundary: null,
-      session: ctx.codex.session,
-      capabilities: ctx.codex.capabilities,
+      session: ctx.loop.session,
+      capabilities: ctx.loop.capabilities,
       personaHash: 'sha256:persona-a',
       isTask: true,
       threshold: 0.8,
@@ -419,8 +419,8 @@ test('it reads a later step of a task on a harness with no session as unkept, wi
     pickSessionPosition({
       marks: ctx.openedMarks,
       boundary: null,
-      session: ctx.codex.session,
-      capabilities: ctx.codex.capabilities,
+      session: ctx.loop.session,
+      capabilities: ctx.loop.capabilities,
       personaHash: 'sha256:persona-a',
       isTask: true,
       threshold: 0.8,
@@ -435,8 +435,8 @@ test('it reads a later step of a task on a harness with no session as unkept, wh
     pickSessionPosition({
       marks: ctx.openedMarks,
       boundary: ctx.point,
-      session: ctx.codex.session,
-      capabilities: ctx.codex.capabilities,
+      session: ctx.loop.session,
+      capabilities: ctx.loop.capabilities,
       personaHash: 'sha256:persona-a',
       isTask: true,
       threshold: 0.8,
@@ -451,8 +451,8 @@ test('it reads a later step on a harness with no session as invalidated when the
     pickSessionPosition({
       marks: ctx.openedMarks,
       boundary: null,
-      session: ctx.codex.session,
-      capabilities: ctx.codex.capabilities,
+      session: ctx.loop.session,
+      capabilities: ctx.loop.capabilities,
       personaHash: 'sha256:persona-b',
       isTask: true,
       threshold: 0.8,
@@ -467,8 +467,8 @@ test('it reads a later step on a harness with no session as invalidated when a f
     pickSessionPosition({
       marks: { ...ctx.openedMarks, isInvalidated: true },
       boundary: ctx.point,
-      session: ctx.codex.session,
-      capabilities: ctx.codex.capabilities,
+      session: ctx.loop.session,
+      capabilities: ctx.loop.capabilities,
       personaHash: 'sha256:persona-a',
       isTask: true,
       threshold: 0.8,

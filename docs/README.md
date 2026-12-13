@@ -86,7 +86,7 @@
 - [Choose a verification check](runbooks/evidence-lanes.md)
 - [Declare an erasable kind](runbooks/declare-an-erasable-kind.md)
 - [Change the decision point](runbooks/change-the-decision-point.md)
-- [Run Codex tasks on a ChatGPT plan login](runbooks/chatgpt-plan-login.md)
+- [Use a ChatGPT plan login on the loop harness](runbooks/chatgpt-plan-login.md)
 - [Restore nixie on a new host](runbooks/restore.md)
 
 ## Design

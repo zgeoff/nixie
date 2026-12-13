@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { once } from 'node:events';
 import { bindHarness } from '@heynixie/models';
-import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { harnessCapabilities } from '@heynixie/wire/guest';
@@ -552,7 +552,7 @@ test('it sends nothing and fails when the turn frame holds a field its harness d
   const sandbox = await ctx.stub.adapter.create(buildMockSandboxSpec({ kind: 'conversation' }));
 
   const run = runGuestTurn({
-    harness: bindHarness(buildMockCodexProfile()),
+    harness: { ...ctx.harness, capabilities: new Set(['tools', 'fresh-session']) },
     sandbox,
     command: { argv: ['guest'], env: {} },
     turn: buildMockTurnFrame({ resume: null }),
@@ -580,7 +580,7 @@ test('it fails the turn, and sends the guest no live message, on a harness witho
 
   const turn = runGuestTurn({
     harness: {
-      ...bindHarness(buildMockCodexProfile()),
+      ...ctx.harness,
       capabilities: new Set(['tools', 'fresh-session', 'resume']),
     },
     sandbox,
@@ -612,7 +612,7 @@ test('it fails the turn, and sends the guest no interrupt, on a harness without 
 
   const turn = runGuestTurn({
     harness: {
-      ...bindHarness(buildMockCodexProfile()),
+      ...ctx.harness,
       capabilities: new Set(['tools', 'fresh-session', 'resume']),
     },
     sandbox,

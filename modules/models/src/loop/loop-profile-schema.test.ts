@@ -58,15 +58,12 @@ test('it gives each optional key its default', () => {
   });
 });
 
-test.each([['auth_header'], ['context_tokens'], ['chatgpt_login']])(
-  'it refuses the unknown key %s',
-  (key) => {
-    const ctx = setupTest();
-    const result = loopProfileSchema.safeParse(ctx.buildInput({ [key]: 'bearer' }));
+test.each([['auth_header'], ['context_tokens']])('it refuses the unknown key %s', (key) => {
+  const ctx = setupTest();
+  const result = loopProfileSchema.safeParse(ctx.buildInput({ [key]: 'bearer' }));
 
-    expect(result.error?.issues).toPartiallyContain({ code: 'unrecognized_keys', keys: [key] });
-  },
-);
+  expect(result.error?.issues).toPartiallyContain({ code: 'unrecognized_keys', keys: [key] });
+});
 
 test.each([['api'], ['context_window'], ['effort']])('it refuses a profile with no %s', (key) => {
   const ctx = setupTest();

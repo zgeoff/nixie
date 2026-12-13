@@ -43,14 +43,14 @@ test('it names a task role whose profile sets no prices', () => {
 
   expect(
     collectMissingPriceIssues({
-      profiles: { 'chat-direct': { prices: ctx.prices }, 'task-codex': { prices: null } },
-      roles: { conversation: 'chat-direct', task: 'task-codex' },
+      profiles: { 'chat-direct': { prices: ctx.prices }, 'task-direct': { prices: null } },
+      roles: { conversation: 'chat-direct', task: 'task-direct' },
       selectable: [],
     }),
   ).toStrictEqual([
     {
       path: ['models', 'roles', 'task'],
-      message: 'the task role names the profile task-codex, which sets no prices',
+      message: 'the task role names the profile task-direct, which sets no prices',
     },
   ]);
 });

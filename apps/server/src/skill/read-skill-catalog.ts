@@ -9,8 +9,7 @@ export interface SkillCatalogQuery {
   // the names a job run or a started task's run may use
   readonly list: readonly string[];
 
-  // null when the harness reports none, which leaves the catalog whole
-  readonly contextWindow: number | null;
+  readonly contextWindow: number;
 }
 
 export interface SkillCatalogReader {
@@ -32,10 +31,7 @@ export async function readSkillCatalog(
     isRestricted: true,
   });
 
-  const capTokens =
-    query.contextWindow === null
-      ? Number.POSITIVE_INFINITY
-      : Math.floor(query.contextWindow * reader.skills.catalogShare);
+  const capTokens = Math.floor(query.contextWindow * reader.skills.catalogShare);
 
   return renderListedSkillCatalog(query.list, skills, capTokens);
 }

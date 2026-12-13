@@ -66,9 +66,9 @@ test('it misses when the gateway answered no', () => {
   expect(pickCapturePlan({ ...ctx.input, answers })).toStrictEqual({ kind: 'miss' });
 });
 
-test('it misses for a codex profile', () => {
+test('it misses for a loop profile', () => {
   const ctx = setupTest();
-  const profile = { harness: 'codex', baseURL: 'https://gw.example.test/codex' } as const;
+  const profile = { harness: 'loop', baseURL: 'https://gw.example.test/loop' } as const;
 
   expect(pickCapturePlan({ ...ctx.input, profile })).toStrictEqual({ kind: 'miss' });
 });

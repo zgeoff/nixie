@@ -8,7 +8,6 @@ export const imageSizeBudgets: Record<ImageName, number> = {
   code: 329,
   computer: 568,
   render: 302,
-  codex: 229,
   loop: 93,
   backup: 105,
   web: 94,

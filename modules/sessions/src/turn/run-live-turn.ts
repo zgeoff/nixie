@@ -218,7 +218,7 @@ async function runTokenTurn(
         type: 'turn',
         profile: run.turnProfile,
         tools: { url, token: plan.token },
-        ...(run.harness.session === null ? {} : { resume: plan.resume }),
+        resume: plan.resume,
         systemPrompt: plan.systemPrompt,
         limits: {
           modelCalls: capabilities.has('turn-limit') ? (run.modelCallLimit ?? null) : null,
@@ -226,23 +226,22 @@ async function runTokenTurn(
         },
         input: turnInput,
       },
-      messages:
-        hasMore || !capabilities.has('live-messages')
-          ? []
-          : readLiveInbox(run.context, {
-              taskID: input.taskID,
-              canCut: capabilities.has('live-cut'),
-              sent,
-              silent,
-              signal: live.signal,
-              times: plan.times,
-              view: plan.view,
-              images: opening.images,
-              silence: plan.silence,
-              sources: plan.sources,
-              ...(plan.gaps === undefined ? {} : { gaps: plan.gaps }),
-              log: run.log,
-            }),
+      messages: hasMore
+        ? []
+        : readLiveInbox(run.context, {
+            taskID: input.taskID,
+            canCut: capabilities.has('live-cut'),
+            sent,
+            silent,
+            signal: live.signal,
+            times: plan.times,
+            view: plan.view,
+            images: opening.images,
+            silence: plan.silence,
+            sources: plan.sources,
+            ...(plan.gaps === undefined ? {} : { gaps: plan.gaps }),
+            log: run.log,
+          }),
       signal: plan.signal,
       ...(capabilities.has('interrupt') ? { interrupt: input.interrupt } : {}),
       readRecallMark: () => readTurnRecalledThrough(run.context, input),

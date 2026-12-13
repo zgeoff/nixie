@@ -9,7 +9,7 @@ import { harnessCapabilities } from './harness-ids';
 test('it encodes a frame as its JSON bytes when the harness declares what it needs', () => {
   const frame = { type: 'purge' } as const;
 
-  expect(new TextDecoder().decode(encodeHostFrame(harnessCapabilities.codex, frame))).toBe(
+  expect(new TextDecoder().decode(encodeHostFrame(harnessCapabilities['agent-sdk'], frame))).toBe(
     '{"type":"purge"}',
   );
 });

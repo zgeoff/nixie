@@ -43,9 +43,6 @@ interface RunnerOverrides {
   // tool runs with no search first
   readonly toolSearch?: boolean;
 
-  // the context window, which leaves the step no compaction unless a test gives one
-  readonly contextTokens?: number;
-
   // the names the task run may call besides the test's own tools, such as a server's wildcard
   readonly toolNames?: readonly string[];
 }
@@ -149,8 +146,7 @@ async function setupTest() {
       const runner = await startConversationRunner({
         context: host.context,
 
-        // the loop harness's record, with the window the test gives or none
-        harness: { ...bindHarness(profile), contextWindow: overrides.contextTokens ?? null },
+        harness: bindHarness(profile),
         profile: { profile, credential: buildMockCredentialRef() },
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
@@ -1102,7 +1098,7 @@ test('it opens a compaction with each loaded tool unflagged and the same tools h
       },
       { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 still holds kale.') },
     ],
-    { toolSearch: true, contextTokens: 200_000 },
+    { toolSearch: true },
   );
 
   await ctx.writeMessage('What grows in bed 3?');
@@ -1166,7 +1162,7 @@ test("it opens a compaction with the superseded opening's tools and hash when a 
       { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
       { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
     ],
-    { toolSearch: true, contextTokens: 200_000, toolNames: ['boxxy.*'] },
+    { toolSearch: true, toolNames: ['boxxy.*'] },
   );
 
   await ctx.writeMessage('What grows in bed 3?');

@@ -18,10 +18,6 @@ test('it holds the computer row', () => {
   expect(sandboxSizes.computer).toStrictEqual({ vcpus: 2, memoryMiB: 1536, diskMiB: 24_576 });
 });
 
-test('it holds the codex task row', () => {
-  expect(sandboxSizes.codexTask).toStrictEqual({ vcpus: 1, memoryMiB: 384, diskMiB: 4096 });
-});
-
 test('it holds the loop row', () => {
   expect(sandboxSizes.loop).toStrictEqual({ vcpus: 1, memoryMiB: 384, diskMiB: 4096 });
 });

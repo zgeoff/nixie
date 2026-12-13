@@ -66,7 +66,6 @@ test('it refuses to start a release bundle with a role on a loop profile and no 
     'conversation',
     'fetch',
     'code',
-    'codex',
     'computer',
     'render',
   ]);

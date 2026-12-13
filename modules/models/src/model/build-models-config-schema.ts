@@ -222,6 +222,10 @@ function formatHarnessIssue(
   const profileID = String(path.at(-2) ?? '');
   const harness = z.object({ harness: z.string() }).safeParse(input).data?.harness;
 
+  if (harness === 'codex') {
+    return `the profile ${profileID} uses the removed codex harness. Set harness: loop, api: openai-responses and context_window. Replace chatgpt_login with plan_login for a ChatGPT plan`;
+  }
+
   const choices = new Intl.ListFormat('en', { type: 'disjunction' }).format(
     ids.map((id) => `harness: ${id}`),
   );

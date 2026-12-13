@@ -256,7 +256,6 @@ async function writeManifest(path: string, extras: BootFileExtras): Promise<void
     ...(extras.isCodeOff === true
       ? {}
       : { code: `ghcr.io/example/nixie-code@sha256:${'d'.repeat(64)}` }),
-    codex: `ghcr.io/example/nixie-codex@sha256:${'e'.repeat(64)}`,
     ...(extras.isComputerOff === true
       ? {}
       : { computer: `ghcr.io/example/nixie-computer@sha256:${'a'.repeat(64)}` }),

@@ -1,26 +1,28 @@
 # Move a role to the loop harness
 
 Run the conversation and task roles on the loop harness by pointing each role at a profile with
-`harness: loop`. A profile with `harness: agent-sdk` or `harness: codex` keeps working as before, so
-you can move a role and move it back with the same edit. A role you leave unset under `models.roles`
-runs on the conversation's profile, so to move one role alone, set each of the others to its own
+`harness: loop`. Keep voice calls on `harness: agent-sdk`. Any role you leave unset under
+`models.roles` uses the conversation's profile. To move only one role, give each other role its own
 profile first. To see how the harness runs a turn, read the
 [loop harness design](../design/queue/loop-harness/README.md).
 
 ## Before you start
 
+- Replace every `harness: codex` profile before you restart nixie, even if no role uses it. Set
+  `harness: loop`, `api: openai-responses` and `context_window`. For a ChatGPT plan, replace
+  `chatgpt_login` with `plan_login: true`. For an API key, omit both login keys.
 - Run a nixie release whose notes say it serves roles on the loop harness. An earlier release
   refuses to start when a role names a loop profile.
-- When you write the sandbox manifest yourself, add the `loop` image to it. The manifest of each
-  release holds the image. nixie refuses to start when a role names a loop profile and the manifest
-  lacks the image.
+- If you write your own sandbox manifest, remove the `codex` key and include the `loop` image. nixie
+  refuses to start with an unknown key or a missing image for a role.
 - Find the model's context window in tokens, in the provider's model list.
 - Set a spending limit on the API key or the plan itself. nixie stops a task once a model call takes
   it past its dollar limit
   ([task run allowance](../architecture/policy/spending.md#task-run-allowance)), so the last call
   can go a little over, and a task can start with no limit. nixie sets no limit on what a
-  conversation or a check spends. The provider's limit caps those, and so does a limit you set on a
-  model gateway route when the requests go through the gateway.
+  conversation spends. The provider's limit covers conversations. A
+  [gateway limit](../architecture/policy/model-gateway.md#spending-counters) can stop later requests
+  once the gateway records the spend.
 - The loop harness has run in a real sandbox on a Claude plan login and a ChatGPT plan login, and on
   neither an Anthropic nor an OpenAI API key ([Linear](https://linear.app/zgeoff/issue/GEO-2979)).
   When a model on a key calls tools wrongly, set `tool_search: false` on the profile, which loads
@@ -72,7 +74,7 @@ profile first. To see how the harness runs a turn, read the
    Expect: nixie starts. When a role names a profile that cannot serve it, nixie refuses to start,
    and the message names the role and the profile.
 
-To move a role back, point it at its earlier profile and restart the nixie server.
+To move a role back to the Agent SDK, point it at an Agent SDK profile and restart nixie.
 
 ## Run a role on a Claude plan login
 
@@ -113,40 +115,6 @@ To move a role back, point it at its earlier profile and restart the nixie serve
 
 ## Run a role on a ChatGPT plan login
 
-Send a ChatGPT plan's requests through the model gateway's plan route, which you set up with the
-[ChatGPT plan login runbook](../runbooks/chatgpt-plan-login.md).
-
-1. Do steps 1 to 5 of
-   [Set up the plan route](../runbooks/chatgpt-plan-login.md#set-up-the-plan-route).
-
-2. In step 6, add this profile in place of the runbook's profile. Name the profile after the route,
-   and add nothing to the secrets file for `deployment:<route>`:
-
-   ```yaml
-   models:
-     profiles:
-       <route>:
-         harness: loop
-         api: openai-responses
-         base_url: https://chatgpt.com
-         credential: deployment:<route>
-         plan_login: true
-         model: <model>
-         effort: low
-         context_window: <context_window>
-   ```
-
-   Set no `prices` on this profile: a plan route needs the `spendStop` section, and with it the
-   model gateway prices each request from the route's `prices`. nixie refuses a ChatGPT plan profile
-   whose `base_url` is not `https://chatgpt.com`.
-
-3. Restart the gateway and the nixie server, following step 7 of the runbook.
-
-   Expect: the route's status is `needs_login`.
-
-4. Sign the route in, following
-   [Sign the route in](../runbooks/chatgpt-plan-login.md#sign-the-route-in).
-
-   Expect: the route's status is `active`.
-
-5. Point a role at the profile and restart, following steps 2 to 4 of [Move a role](#move-a-role).
+Follow the [ChatGPT plan login runbook](../runbooks/chatgpt-plan-login.md) to configure the gateway
+route, add the loop profile and sign in. Once the gateway reports the route as `active`, follow
+steps 2 to 4 of [Move a role](#move-a-role).

@@ -17,8 +17,7 @@ export interface CompactionFacts {
   // the share of the window at which a transcript compacts
   readonly threshold: number;
 
-  // the profile's context window, or null when it sets none
-  readonly contextWindow: number | null;
+  readonly contextWindow: number;
 }
 
 // `contextSize` is the context of the transcript's newest answer, or null when it has none.
@@ -55,7 +54,7 @@ export function pickCompaction(
       : { kind: 'compact', trigger: 'overflow', contextSize };
   }
 
-  if (!facts.isTurnStart || facts.contextWindow === null || contextSize === null) {
+  if (!facts.isTurnStart || contextSize === null) {
     return null;
   }
 

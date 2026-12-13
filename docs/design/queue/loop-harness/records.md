@@ -4,7 +4,7 @@
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
-This part is for the builder of the records, part 1 of the [build order](README.md#readiness). It
+This part is for the builder of the records, part 1 of the [build order](README.md#build-order). It
 also holds the image rules of part 4, the invalidation at a forget's finish of part 6, and the
 notice and the log view's switch of part 7.
 
@@ -332,7 +332,7 @@ Tool calls:
   and the error that replaces a result whose tool refused its own write, as a code run does when its
   session has ended. A result that the lease check refuses is not written at all. The sessions
   module passes the hook, and writes the result's `model.input_added` there.
-- `toResultMessage` gives the text that `toCallToolResult` gives the 2 older harnesses, with these
+- `toResultMessage` returns the same text as `toCallToolResult` on the Agent SDK harness, with these
   differences. Where that function returns structured content with no text, `toResultMessage` gives
   the result as JSON text. When every source of a text reply is untrusted, an error included,
   `toResultMessage` wraps the reply as untrusted text. `toCallToolResult` wraps a reply when it is
@@ -492,7 +492,7 @@ What the client shows:
 - **An image is stored twice, in the record that received it and in the transcript record.** It
   reaches the disk only, and the transcript's copy goes when its transcript is superseded.
 - **A summary outlives the tool results it read, and a new opening can send it again.** It reaches
-  the model and the disk, as every summary does on the 2 older harnesses today.
+  the model and the disk, as every summary does on the Agent SDK harness.
 - **On a thread that takes no step, the transcript's copy of an expired result keeps its key.** It
   reaches the disk only, until the thread's next step, a forget or the task's end. A session file on
   an idle sandbox holds the same text today.

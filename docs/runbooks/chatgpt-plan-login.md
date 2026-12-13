@@ -1,20 +1,17 @@
-# Run Codex tasks on a ChatGPT plan login
+# Use a ChatGPT plan login on the loop harness
 
-Use this runbook to let a task on the [Codex harness](../architecture/core/conversation-turns.md)
-spend a ChatGPT plan in place of an OpenAI API key.
-
-The [model gateway](../architecture/policy/model-gateway.md) is the process on the host that counts
+To run conversations or tasks on a ChatGPT plan, set up a plan route and sign in to the account. The
+[model gateway](../architecture/policy/model-gateway.md) is the process on the host that counts
 every model request. It holds the plan's login on a route of its own, the plan route, and adds the
 plan's token to each plan request itself. Neither the nixie server nor a sandbox ever holds that
 token, so no plan request can skip the gateway's count.
 [The plan route](../architecture/policy/model-gateway.md#billing-account) explains the path of a
 request.
 
-Two people take part:
+The operator and the account holder can be the same person.
 
-- The operator runs the commands on the host that runs the gateway.
-- The account holder signs in to the ChatGPT account and approves the sign-in code. The account
-  holder can be the operator.
+- If you're the operator, run the commands on the gateway host.
+- If you're the account holder, sign in to ChatGPT and approve the sign-in code.
 
 ## Before you start
 
@@ -37,9 +34,12 @@ first with the doc that its item links to.
 | `<gateway_user>`                                                             | the system user that the gateway's service runs as                                                                                                                                |
 | `<config_file>`                                                              | the gateway's config file                                                                                                                                                         |
 | `<route>`                                                                    | the plan route's ID, which is also the ID of the model profile that uses it                                                                                                       |
+| `<provider>`                                                                 | the provider ID shared by routes that spend the same allowance                                                                                                                    |
+| `<provider_day_dollars>`, `<provider_month_dollars>`                         | daily and monthly limits across that provider's routes in US dollars                                                                                                              |
 | `<route_key_file>`                                                           | a file on `<gateway_host>` for the route key, such as `/run/secrets/<route>-route-key`                                                                                            |
 | `<login_file>`                                                               | the file where the gateway keeps the login, such as `/var/lib/model-gateway/logins/<route>.json`                                                                                  |
-| `<model>`                                                                    | the Codex model ID, such as `gpt-6-luna`                                                                                                                                          |
+| `<model>`                                                                    | the model ID for the ChatGPT plan, such as `gpt-6-luna`                                                                                                                           |
+| `<context_window>`                                                           | the model's context window in tokens                                                                                                                                              |
 | `<day_dollars>`, `<month_dollars>`                                           | the most that the route counts in a day and in a month, in US dollars                                                                                                             |
 | `<input>`, `<cache_write>`, `<cache_write_1h>`, `<cached_input>`, `<output>` | OpenAI's API price for `<model>`, in US dollars per million tokens, for each class of token in [a price table](../architecture/policy/model-gateway.md)                           |
 | `<max_output_tokens>`                                                        | the model's largest output in tokens, which the gateway assumes for a request with no `max_output_tokens` ([the estimate](../architecture/policy/model-gateway.md#reply-charges)) |
@@ -63,8 +63,8 @@ answer holds no token and no email.
 
 ## Set up the plan route
 
-1. On `<gateway_host>`, make the route key. Only a sandbox that nixie grants the plan profile sends
-   this key, and the gateway refuses a plan request without it.
+1. On `<gateway_host>`, make the route key. The broker adds this key to the sandbox's requests. The
+   gateway refuses a plan request without it.
 
    ```bash
    openssl rand -hex 32 > <route_key_file>
@@ -82,9 +82,11 @@ answer holds no token and no email.
 
    The login command writes `<login_file>` itself, with mode 600.
 
-3. Add the plan's provider under `providers` and the route under `routes` in `<config_file>`:
+3. In `<config_file>`, enable sandbox counting and add the provider and route. Without
+   `countBySandbox: true`, the gateway reads the sandbox name as the route ID.
 
    ```yaml
+   countBySandbox: true
    providers:
      <provider>:
        limits: { day: <provider_day_dollars>, month: <provider_month_dollars> }
@@ -107,11 +109,10 @@ answer holds no token and no email.
          routeKeyFile: <route_key_file>
    ```
 
-   A plan has no price per token, but Codex use past the plan's own limit draws on credits bought
-   for the account. The gateway counts each plan request at these prices against the provider's
-   dollar `limits` and the route's own, so those limits cap that spend. The count therefore shows
-   more than the plan itself costs. A route with no `limits` of its own is held by its provider's
-   limits.
+   Set prices so the gateway can count plan requests against the provider's limits and any limits on
+   the route. The gateway checks accumulated charges before forwarding a request. Requests already
+   in progress can take the total over a limit
+   ([spending counters](../architecture/policy/model-gateway.md#spending-counters)).
 
 4. Print the name that nixie gives the plan profile's model secret:
 
@@ -150,26 +151,20 @@ answer holds no token and no email.
    models:
      profiles:
        <route>:
-         harness: codex
+         harness: loop
+         api: openai-responses
          base_url: https://chatgpt.com
          credential: deployment:<route>
-         chatgpt_login: true
+         plan_login: true
          model: <model>
          effort: low
+         context_window: <context_window>
    ```
 
-   Set `effort` to the reasoning effort the tasks need
-   ([conversation turns](../architecture/core/conversation-turns.md)). Set no `prices` on the
-   profile: with `spendStop` set, the nixie server refuses to start when a profile sets them, and
-   the gateway prices each request from the route's `prices` in step 3. Add nothing to nixie's
-   secrets file for `deployment:<route>`. With `spendStop` set, the nixie server refuses to start
-   when the secrets file has a `model_credentials` entry, and impd holds the route key
+   Name the profile after the route. Set `effort` to the reasoning effort the role needs. With
+   `spendStop` set, nixie refuses to start if a profile sets `prices` or the secrets file holds
+   `model_credentials`. Set prices on the gateway route in step 3 and keep the route key in impd
    ([credentials with a spending gateway](../architecture/policy/model-gateway.md#model-routes)).
-
-   To run the conversation or task role on the plan through the loop harness, add the profile in
-   [Move a role to the loop harness](../guides/loop-harness.md#run-a-role-on-a-chatgpt-plan-login)
-   in place of this one. Follow the same rules for `prices` and the secrets file. That profile runs
-   on the loop harness, so a role that names it no longer runs through Codex.
 
 7. Restart the gateway and the nixie server, so each reads its new config.
 
@@ -199,9 +194,10 @@ answer holds no token and no email.
 
 4. [Read the route's status](#read-the-routes-status). Expect: `"status": "active"` for `<route>`.
 
-A running gateway reads the new login at the next plan request, so it needs no restart.
+The gateway reads the login without a restart. Once the route is active,
+[point the role at the profile](../guides/loop-harness.md#move-a-role) and restart nixie.
 
-## When a Codex task fails with `model_auth.chatgpt_login`
+## When a turn fails with `model_auth.chatgpt_login`
 
 [Read the route's status](#read-the-routes-status), then act on it:
 

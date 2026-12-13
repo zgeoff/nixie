@@ -57,9 +57,9 @@ mocks.
 2. To include the gateway route checks, export `NIXIE_IMP_TEST_UPSTREAM_HOST` as a host name or IPv4
    address that impd can reach on the test machine. For a free port, leave
    `NIXIE_IMP_TEST_UPSTREAM_PORT` unset or set it to `0`. If impd cannot reach the test machine, use
-   the first three steps of the [relay setup](#check-codex-through-the-gateway) with local port
-   `18081`. Get the relay's IP from `impz ls --json`. Export `NIXIE_IMP_TEST_UPSTREAM_HOST` with
-   that IP and `NIXIE_IMP_TEST_UPSTREAM_PORT` with `18081`.
+   the [relay setup](#start-a-relay) with local port `18081`. Get the relay's IP from
+   `impz ls --json`. Export `NIXIE_IMP_TEST_UPSTREAM_HOST` with that IP and
+   `NIXIE_IMP_TEST_UPSTREAM_PORT` with `18081`.
 
    Expect the relay's forwarder and proxy to stay running if you use a relay.
 
@@ -114,48 +114,26 @@ mocks.
 
    Expect `0 fail` and one skip for the paste test with characters outside ASCII.
 
-## Check the Codex image
+## Start a relay
 
-1. Choose a test image name for `NIXIE_IMP_TEST_CODEX_IMAGE` and build it.
+If impd cannot reach the listener on the test machine directly, start a relay.
 
-   ```bash
-   impz image build . --file guests/codex/Dockerfile --name "$NIXIE_IMP_TEST_CODEX_IMAGE"
-   ```
-
-   Expect the image to appear in `impz image ls`.
-
-2. Export the image name and run the smoke test.
+1. Set `relay_name` to a unique imp name and `relay_image` to an image on impd with Bun installed.
 
    ```bash
-   bun run test:imp apps/server/src/part/list-image-needs.imp.test.ts
-   ```
-
-   Expect the pinned Codex CLI check to pass with zero skips.
-
-## Check Codex through the gateway
-
-Use a relay so the broker on impd can reach the gateway's loopback listener. The suite starts the
-gateway on the test machine and uses scripted model replies. See the
-[model gateway](../architecture/policy/model-gateway.md) for how model routes work.
-
-1. After you build the [Codex image](#check-the-codex-image), set `relay_name` to a unique relay
-   name. Check that local TCP port `18081` is free. Export
-   `NIXIE_IMP_TEST_CODEX_GATEWAY_PORT=18081`.
-
-   ```bash
-   impz new --image "$NIXIE_IMP_TEST_CODEX_IMAGE" --policy none "$relay_name"
+   impz new --image "$relay_image" --policy none "$relay_name"
    ```
 
    Expect the relay to boot on that image.
 
-2. In a shell with the relay name, gateway port and CLI environment set, start the reverse forward.
-   Leave it running.
+2. In a shell with the relay name and CLI environment set, assign the test suite's listener port to
+   `local_port`. Check that the port is free. Start the proxy and leave it running.
 
    ```bash
-   impz proxy "$relay_name" --reverse "18080:$NIXIE_IMP_TEST_CODEX_GATEWAY_PORT"
+   impz proxy "$relay_name" --reverse "18080:$local_port"
    ```
 
-   Expect a forwarding line from the relay's port `18080` to the gateway port.
+   Check that the proxy reports forwarding from port `18080` on the relay to the local port.
 
 3. Copy the forwarder into the imp. Start it in another shell with the relay name and CLI
    environment set. Leave it running.
@@ -167,23 +145,13 @@ gateway on the test machine and uses scripted model replies. See the
 
    Expect the process to stay running with a listener on port `18081`.
 
-4. Get the relay's IP from `impz ls --json`. Export `NIXIE_IMP_TEST_CODEX_RELAY` as
-   `http://<relay_ip>:18081`. Run the gateway suite.
-
-   ```bash
-   bun run test:imp apps/server/src/sandbox/create-sandbox-adapter.imp.test.ts
-   ```
-
-   Expect `0 fail` and zero skips.
-
 ## Check a ChatGPT plan login
 
-1. After you build the [Codex image](#check-the-codex-image) and export its name, follow the
-   [plan login runbook](chatgpt-plan-login.md) to sign in and check the plan route's status.
+1. Follow the [plan login runbook](chatgpt-plan-login.md) to set up the gateway route and sign in.
 
    Expect `GET /chatgpt-logins` to report the route as `active`.
 
-2. Export the gateway settings for the test.
+2. Pass these settings to the [live test](#run-the-live-rows-by-hand) for the ChatGPT plan.
 
    | Variable                                  | Value                                                |
    | ----------------------------------------- | ---------------------------------------------------- |
@@ -192,16 +160,8 @@ gateway on the test machine and uses scripted model replies. See the
    | `NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN` | Control listener token                               |
    | `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY`     | Plan route key                                       |
 
-   The route ID and model both default to `gpt-6-luna`. Export `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE` for
-   a different route ID and `NIXIE_IMP_TEST_CODEX_PLAN_MODEL` for a different model.
-
-3. If you intend to spend the account's plan allowance, run the tests.
-
-   ```bash
-   bun run test:imp apps/server/src/spend/create-spend-inputs.imp.test.ts
-   ```
-
-   Expect `0 fail` and zero skips.
+   The route ID defaults to `gpt-6-luna`. For another route, export its ID as
+   `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE`. Set `NIXIE_IMP_LIVE_LOOP_MODEL` to the route's model.
 
 ## Check the loop harness
 
@@ -216,18 +176,16 @@ stand-in takes the impd token from nixie's environment.
 
    ```bash
    docker run --rm --network none --read-only --entrypoint nixie <nixie_image> sandbox-manifest |
-     jq 'map_values(.ref)' > loop-manifest.json
+     jq '{loop, conversation, fetch} | map_values(.ref)' > loop-manifest.json
    ```
 
    Expect a JSON object with a `loop`, a `conversation` and a `fetch` key, each a reference pinned
    by `@sha256`. Export `NIXIE_IMP_TEST_LOOP_MANIFEST` with the file's path. The first test pulls
    each image into impd, which can take a minute.
 
-2. Start a relay as steps 1 to 3 of
-   [Check Codex through the gateway](#check-codex-through-the-gateway) say, with these changes. Use
-   any image with `bun` for the relay. Pick a free local TCP port for the scripted model, such as
-   `18091`, export it as `NIXIE_IMP_TEST_LOOP_MODEL_PORT`, and use it in place of the gateway port
-   in the reverse forward.
+2. Pick a free local TCP port for the scripted model, such as `18091`. Export it as
+   `NIXIE_IMP_TEST_LOOP_MODEL_PORT`. [Start a relay](#start-a-relay) with `local_port` set to the
+   same port.
 
    Expect the forwarder to stay running with a listener on port `18081`.
 
@@ -365,7 +323,7 @@ The suite takes the model API and its base URL from the credential. Pass the mod
 2. Compare `impz ls --json` and `impz secret ls --json` with your starting inventory. The tests
    register cleanup for their imps and secrets. After an interruption or failed cleanup, verify
    which resources remain from this test session before you remove anything. The tests use
-   `nixie-<id>` for imps and `nixie-test-<id>` for secrets, except the loop harness suite, which
+   `nixie-<id>` for imps and `nixie-test-<id>` for secrets, except the scripted loop tests, which
    names its secrets `nixie-model-<hash>`, the way nixie names a key that impd holds.
 
    Expect the inventories to differ only by resources you can attribute to this test session.

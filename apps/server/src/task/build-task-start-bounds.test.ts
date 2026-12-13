@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildMockModelsConfig } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile, buildMockModelsConfig } from '@heynixie/models/test-utils';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { buildTaskStartBounds } from './build-task-start-bounds';
 
@@ -17,16 +17,7 @@ test('it offers each selectable model that does not ask, with what its harness l
       ...config,
       profiles: {
         ...config.profiles,
-        'router-b': {
-          id: 'router-b',
-          harness: 'codex',
-          baseURL: 'https://models.example.test',
-          credential: 'deployment:openai',
-          model: 'gpt-test-1',
-          effort: 'medium',
-          prices: null,
-          chatgptLogin: false,
-        },
+        'router-b': buildMockLoopProfile({ id: 'router-b', api: 'openai-responses' }),
       },
     },
     [],

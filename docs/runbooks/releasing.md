@@ -120,7 +120,7 @@ release.
 
    ```bash
    bash .github/scripts/tag-images.sh "$version" \
-     "$conversation_ref" "$fetch_ref" "$code_ref" "$codex_ref" "$computer_ref" "$render_ref" \
+     "$conversation_ref" "$fetch_ref" "$code_ref" "$computer_ref" "$render_ref" \
      "$loop_ref" "$backup_ref" "$web_ref" "$server_ref"
    ```
 

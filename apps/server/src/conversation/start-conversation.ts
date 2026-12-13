@@ -69,10 +69,6 @@ export function startConversation(options: ConversationOptions): Promise<Convers
   invariant(resolved, `the conversation profile ${profile.id} was never resolved`);
 
   const harness = bindHarness(profile);
-  const conversationRow = harness.sizeRows.conversation;
-
-  // the models config refuses the conversation role on a harness that serves no conversation
-  invariant(conversationRow, `the ${harness.id} harness serves no conversation`);
 
   return startConversationRunner({
     context: options.context,
@@ -84,7 +80,7 @@ export function startConversation(options: ConversationOptions): Promise<Convers
     toolNames: options.toolNames,
     ...(options.readToolGroups === undefined ? {} : { readToolGroups: options.readToolGroups }),
     image: getHarnessImage(options.images, harness.imageKey),
-    limits: sandboxSizes[conversationRow],
+    limits: sandboxSizes[harness.sizeRows.conversation],
     command: buildGuestCommand(options.sandboxes, harness.guest),
     getDefinitions: options.getDefinitions,
     ...(options.readTurnNote === undefined ? {} : { readTurnNote: options.readTurnNote }),

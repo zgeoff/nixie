@@ -151,12 +151,10 @@ export const deploymentConfigSchema = z
     if (config.spendStop === undefined) {
       for (const [id, profile] of Object.entries(config.models.profiles)) {
         if (planLogin.isProfile(profile)) {
-          const key = profile.harness === 'loop' ? 'plan_login' : 'chatgpt_login';
-
           issues.addIssue({
             code: 'custom',
-            path: ['models', 'profiles', id, key],
-            message: `the profile ${id} sets ${key}, and the spendStop section is unset, which the server needs to reach the model gateway's logins`,
+            path: ['models', 'profiles', id, 'plan_login'],
+            message: `the profile ${id} sets plan_login, and the spendStop section is unset, which the server needs to reach the model gateway's logins`,
           });
         }
       }

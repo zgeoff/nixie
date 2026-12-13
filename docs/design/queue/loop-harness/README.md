@@ -4,10 +4,11 @@
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
-nixie gets a third model harness, built beside the Agent SDK harness and the Codex harness. Its
-guest makes one model request at a time and keeps nothing, and the host builds every request from
-records in the event log. A turn that a crash cuts therefore goes on from its last stored record,
-and no tool call whose result is stored runs again. A model profile names the harness `loop`.
+The loop harness replaces the Agent SDK harness in stages. Only the call role still requires the
+Agent SDK. The host builds each request from records in the event log. The loop guest makes one
+request at a time and stores nothing. After a crash, the host resumes from the last stored record
+and reuses stored tool results. If the host cannot recover an interrupted call's outcome, it tells
+the model to check before calling again. The model can still repeat the action.
 
 The owner reads this page to check the approach. A builder reads it for the build order, then builds
 from the page of their part.
@@ -18,20 +19,23 @@ from the page of their part.
 flowchart LR
   inbox[inbox records] --> step[task step on the host]
   step -->|"transcript records"| log[(event log)]
-  log -->|"build the input"| step
+  log -->|"build the input or resume after a crash"| step
   step -->|"request frame"| guest[guest in a sandbox]
   guest -->|"model request"| broker[credential broker]
   broker --> api[model API or model gateway]
   guest -->|"answer frame"| step
   step -->|"each tool call"| tools[tool call steps and policy]
   tools --> log
+  log -->|"recover a call after a crash"| recover{stored result?}
+  recover -->|"yes, reuse it"| step
+  recover -->|"no, look up the outcome"| step
 ```
 
 | Doc                   | Holds                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------- |
 | [Records](records.md) | the transcript records, what each copies, the input builder, images, and what a forget does |
 | [Steps](steps.md)     | what one task step does, what the host does after a kill, the limits, spend, and compaction |
-| [The guest](guest.md) | the frames, the model adapters, the credential path, tool search, the roles and the checker |
+| [The guest](guest.md) | the frames, the model adapters, the credential path, tool search and the roles              |
 
 ## Terms
 
@@ -49,20 +53,22 @@ flowchart LR
 
 ## Readiness
 
-The owner has answered every question of the design, and what stays open is a measurement.
+### What runs on the loop harness
 
-- Parts 1 to 6 are built: the records, the step with its recovery and a crash test for each kill
-  point, the guest with its 4 adapters and its profile, compaction and images, tool search, and the
-  forgets in flight. Of part 7, a release build serves the conversation and task roles on a profile
-  with `harness: loop`, and the client shows kept replies and hides transcript records by default.
-  The call role and the removal of the 2 older harnesses are still unbuilt in part 7. The loop
-  harness refuses the call role until the voice call design
-  ([Linear](https://linear.app/zgeoff/issue/GEO-2986)). The test build, the preview and the verify
-  build run the conversation and task roles on the loop harness, and the call role on the Agent SDK
-  harness. The Compose recipe and the reference Kubernetes manifests keep the Agent SDK harness,
-  because the release they pin refuses a loop profile in its config. They switch to the loop harness
-  when their pins move ([Linear](https://linear.app/zgeoff/issue/GEO-3053)). A part counts as built
-  when its code is merged with its tests against a scripted model.
+- Count a part as built once its code and tests against a scripted model have merged. Parts 1 to 6
+  are built. They cover the records, step recovery, crash tests at each kill point, the guest and
+  its 4 adapters, the profile, compaction, images, tool search and forgets in flight.
+- For part 7, a release build runs conversations and tasks on a profile with `harness: loop`. The
+  client shows kept replies and hides transcript records by default.
+- The test build, the preview and the verify build run conversations and tasks on the loop harness.
+  Keep voice calls on the Agent SDK harness until the
+  [voice call design](https://linear.app/zgeoff/issue/GEO-2986) covers them.
+- Keep the Agent SDK harness in the Compose recipe and the reference Kubernetes manifests because
+  the pinned release rejects loop profiles.
+  [Switch to the loop harness](https://linear.app/zgeoff/issue/GEO-3053) when you update the pins.
+
+### What the tests measured
+
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
@@ -78,6 +84,8 @@ The owner has answered every question of the design, and what stays open is a me
   run on an OpenAI API key or an Anthropic API key, so a profile on either key runs unmeasured.
   Those measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979).
 
+### Build order
+
 Build the parts in this order. Each ships on its own, and a role runs on the harness only from
 part 7.
 
@@ -89,17 +97,17 @@ part 7.
 | 4. Compaction and images     | compaction, overflow, the `images` record and its notice                                                  | the step of part 2                    |
 | 5. Tool search               | the search tool, a result that loads tools, and what each adapter sends for it                            | a live request on each API            |
 | 6. Forgets in flight         | the invalidation at every forget's finish, the gate on each write of a step, held endings                 | a scripted `LoopGuest`                |
-| 7. Roles and the client      | `conversation` and `task` on a profile, the checker, `isKept`, the notice and the log view's switch       | the crash tests of each kill point    |
+| 7. Roles and the client      | `conversation` and `task` on a profile, `isKept`, the notice and the log view's switch                    | the crash tests of each kill point    |
 
 Find the parts each page holds in its first lines. Part 6 is in [records](records.md#constraints)
-and [steps](steps.md#constraints). Part 7 has no page of its own: the roles and the checker are in
+and [steps](steps.md#constraints). Part 7 has no separate page. Find the roles in
 [the guest](guest.md#constraints), `isKept` is in [steps](steps.md#constraints), and the notice and
 the log view's switch are in [records](records.md#constraints).
 
 ## Constraints
 
-The harness calls the core as it stands, with these 17 changes. Each one's rule is in the part
-named.
+Keep the host in charge of recovery, erasure and tool calls. Follow the linked constraints when
+changing how the loop harness uses the core.
 
 | Part of the core          | What changes, and why                                                                             | Rule in                           |
 | ------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -127,7 +135,7 @@ or in how nixie counts spend.
 ## Decisions
 
 - **nixie runs one harness once the swap lands.** Each difference between 2 harnesses costs a branch
-  in a feature that should not know which model answers. Until the swap, nixie runs 3.
+  in a feature that needs no knowledge of the model.
 - **nixie has no workers, and this harness serves none.** A started task with no persona and no
   memory does the job a worker run did, and its start names the skills the task may load.
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
@@ -137,13 +145,13 @@ or in how nixie counts spend.
 - **The host keeps the transcript and decides when to ask again, and the guest only talks to the
   provider.** The guest then has nothing to lose in a crash, and the host needs no copy of what the
   guest holds. [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
-- **The harness is built beside the 2 that exist, and a later change swaps it in.** That is the
-  quickest way to a working harness, because nothing built today has to keep working on it.
+- **Move roles to the loop harness in stages.** Keep the Agent SDK harness until the loop harness
+  can serve voice calls.
 - **The harness reads no session of an older harness.** A thread that moves to it opens a new
   transcript from the log, as a rebuilt session does today.
-- **A cut turn resumes, and a tool call whose result is stored never runs again.** A stored result
-  is the proof that a call finished. A call that finished with no stored result reads to the model
-  as outcome unknown.
+- **After an interruption, the host resumes the turn and reuses stored results.** A stored result
+  confirms that the call finished. If the host recorded an intent but no result, it checks the
+  action or proposal before reporting an unknown outcome.
 - **Both plan logins reach their provider through the provider package.** The guest holds a
   stand-in, and the real login stays with the credential broker or the model gateway.
 - **The provider package is `@earendil-works/pi-ai`, pinned at 1.8.0, and only `guests/loop` imports
@@ -169,11 +177,10 @@ or in how nixie counts spend.
 
 ## Out of scope
 
-- The swap, and the removal of the 2 older harnesses with the machinery only they use. That work is
-  in [Linear](https://linear.app/zgeoff/issue/GEO-2978).
+- [Removing the Agent SDK harness and the code only it uses](https://linear.app/zgeoff/issue/GEO-2985).
 - The removal of the session image caps, of `isShown` and `roomLeft` in tool results, and of the
-  room a tool description mentions. The 2 older harnesses need them until the swap, and that work is
-  in [Linear](https://linear.app/zgeoff/issue/GEO-2985).
+  room a tool description mentions. The Agent SDK harness needs all of these until the switch. See
+  the [plan to remove them](https://linear.app/zgeoff/issue/GEO-2985).
 - The `call` role, which stays on an older harness for the reason in [steps](steps.md#out-of-scope).
   The swap waits for its design.
 - Text that streams to the client while a request runs. The client gets each reply when its message

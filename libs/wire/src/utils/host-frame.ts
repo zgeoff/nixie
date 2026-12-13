@@ -43,34 +43,10 @@ const agentSDKTurnProfileSchema = z
   })
   .readonly();
 
-// The reasoning efforts that the pinned Codex CLI's bundled catalog lists. The CLI's protocol types
-// name an effort as an open string, so the codex guest's unit test checks this list instead.
-// The environment variable in which the Codex guest's CLI reads its API key
-export const codexAPIKeyEnvName = 'OPENAI_API_KEY';
-export const codexEfforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
-
-const codexTurnProfileSchema = z
-  .object({
-    harness: z.literal('codex'),
-    model: z.string().min(1),
-    baseURL: z.url(),
-    effort: z.enum(codexEfforts),
-
-    // non-null on a plan profile: the guest logs in with a placeholder for this account
-    chatgptLogin: z
-      .object({ accountID: z.string().min(1), planType: z.string().min(1) })
-      .nullable()
-      .default(null),
-  })
-  .readonly();
-
-export type CodexTurnProfile = z.infer<typeof codexTurnProfileSchema>;
-
 export type AgentSDKTurnProfile = z.infer<typeof agentSDKTurnProfileSchema>;
 
 const turnProfileSchema = z.discriminatedUnion('harness', [
   agentSDKTurnProfileSchema,
-  codexTurnProfileSchema,
   loopTurnProfileSchema,
 ]);
 

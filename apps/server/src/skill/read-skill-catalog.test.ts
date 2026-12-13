@@ -65,7 +65,7 @@ test('it tells a run whose one listed skill a seed removed that the skill is gon
 
   const catalog = await readSkillCatalog(
     { log: ctx.log, readInForce: () => seeded.inForce, skills: { catalogShare: 0.02 } },
-    { thread: 'fresh-reader', list: ['tide-tables'], contextWindow: null },
+    { thread: 'fresh-reader', list: ['tide-tables'], contextWindow: 200_000 },
   );
 
   expect(catalog).toMatchInlineSnapshot(`
@@ -91,7 +91,7 @@ test('it lists the skills still in force and names the listed skill that is gone
 
   const catalog = await readSkillCatalog(
     { log: ctx.log, readInForce: () => seeded.inForce, skills: { catalogShare: 0.02 } },
-    { thread: 'fresh-reader', list: ['knot-tying', 'tide-tables'], contextWindow: null },
+    { thread: 'fresh-reader', list: ['knot-tying', 'tide-tables'], contextWindow: 200_000 },
   );
 
   expect(catalog).toMatchInlineSnapshot(`
@@ -122,7 +122,7 @@ test('it renders only the catalog when every listed skill is in force', async ()
 
   const catalog = await readSkillCatalog(
     { log: ctx.log, readInForce: () => seeded.inForce, skills: { catalogShare: 0.02 } },
-    { thread: 'fresh-reader', list: ['knot-tying'], contextWindow: null },
+    { thread: 'fresh-reader', list: ['knot-tying'], contextWindow: 200_000 },
   );
 
   expect(catalog).toMatchInlineSnapshot(`

@@ -214,14 +214,14 @@ test.each([
   ]);
 });
 
-test('it writes one no_capture_point miss for a codex profile', async () => {
+test('it writes one no_capture_point miss for a loop profile', async () => {
   const ctx = await setupTest();
 
   await ctx.turnInputs.runStart();
 
   const capture = await ctx.turnInputs.openCapture({
     step: ctx.step,
-    profile: { ...ctx.profile, harness: 'codex' },
+    profile: { ...ctx.profile, harness: 'loop' },
     role: 'task',
     isRewritten: false,
   });

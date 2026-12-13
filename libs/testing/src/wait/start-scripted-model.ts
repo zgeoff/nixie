@@ -268,8 +268,6 @@ function buildResponsesReply(reply: ScriptedReply, model: string, isStream: bool
     );
   }
 
-  // a client that follows each output item, such as the Codex CLI, reads its ID and its start and
-  // end events, as the real API sends them
   const item =
     reply.toolUse === undefined
       ? {
@@ -325,8 +323,6 @@ function buildResponsesReply(reply: ScriptedReply, model: string, isStream: bool
   );
 }
 
-// a client such as the Codex CLI reads the total, and the detail objects, from the usage as the real
-// API sends it
 function buildResponsesUsage(usage: ScriptedResponsesUsage | undefined) {
   const given = usage ?? { input_tokens: 10, output_tokens: 5 };
 
