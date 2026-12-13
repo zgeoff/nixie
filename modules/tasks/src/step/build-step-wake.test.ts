@@ -20,7 +20,7 @@ test('it counts a step woken by a schedule wake as hop 0, from an outside event'
   });
 });
 
-test("it counts a step woken by a task message at the message's hop", () => {
+test.each([false, true])('it keeps the task message hop with a queued clock (%p)', (hasClock) => {
   expect(
     buildStepWake(
       [
@@ -40,6 +40,9 @@ test("it counts a step woken by a task message at the message's hop", () => {
             source: 'task:planner',
           },
         },
+        ...(hasClock
+          ? [{ kind: 'conversation.clock' as const, thread: 'conversation', payload: {} }]
+          : []),
       ],
       0,
     ),

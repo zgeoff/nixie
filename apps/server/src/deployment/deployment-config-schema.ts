@@ -2,6 +2,7 @@ import { actionsConfigSchema } from '@heynixie/actions';
 import { apiConfigSchema } from '@heynixie/api';
 import { backupConfigSchema } from '@heynixie/backup';
 import { voiceConfigSchema } from '@heynixie/calls';
+import { buildDurationSchema } from '@heynixie/clock';
 import { codingConfigSchema } from '@heynixie/coding';
 import { codeConfigSchema } from '@heynixie/connectors/code';
 import { computerConfigSchema } from '@heynixie/connectors/computer';
@@ -59,6 +60,15 @@ export const deploymentConfigSchema = z
     listen: listenSectionSchema.optional(),
     time: timeConfigSchema.default(timeConfigSchema.parse({})),
     tools: toolsConfigSchema.default(toolsConfigSchema.parse({})),
+    conversation: z
+      .strictObject({
+        wake_after: buildDurationSchema()
+          .describe(
+            'How long the loop conversation waits after a turn before the clock wakes it, such as 15m. Omit to leave the clock off.',
+          )
+          .optional(),
+      })
+      .optional(),
     tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),
     reminders: remindersConfigSchema.default(remindersConfigSchema.parse({})),
     actions: actionsConfigSchema.default(actionsConfigSchema.parse({})),

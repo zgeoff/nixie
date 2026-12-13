@@ -3,6 +3,7 @@ import { conversationTaskID } from './conversation-task-id';
 import { inboxKinds } from './inbox-kinds';
 
 const coreInboxKinds: ReadonlySet<string> = new Set([
+  'conversation.clock',
   'owner_message',
   'timer.fired',
   'action.outcome',

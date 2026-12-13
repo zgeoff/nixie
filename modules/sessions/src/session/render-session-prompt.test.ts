@@ -61,12 +61,39 @@ test('it renders the session prompt with the persona and the skill catalog for t
   );
 });
 
+test('it describes the clock at the end of the conversation prompt when enabled', () => {
+  const ctx = setupTest();
+
+  const prompt = renderSessionPrompt(
+    { kind: 'conversation' },
+    {
+      taskID: 'conversation',
+      persona: '',
+      skillCatalog: null,
+      ownerName: 'Robin',
+      messaging: ctx.emptyMessaging,
+      prompts: {},
+      report: null,
+      conversationClockEnabled: true,
+    },
+  );
+
+  const session = renderPrompt(
+    'session',
+    { persona: '', skillCatalog: null, owner: { name: 'Robin' } },
+    {},
+  );
+
+  expect(prompt).toBe(`${session}\n\nThe clock occasionally wakes you when nothing else has.`);
+});
+
 test('it leaves the line that starts a task out of the prompt of a call', () => {
   const ctx = setupTest();
 
   const prompt = renderSessionPrompt(
     { kind: 'call', callID: 'c1', seedThrough: 4, prompt: 'You are on a call.' },
     {
+      conversationClockEnabled: true,
       taskID: 'conversation',
       persona: 'You are nixie.',
       skillCatalog: null,
@@ -88,6 +115,7 @@ test("it renders the task prompt with the task's name and brief from the directo
   const prompt = renderSessionPrompt(
     { kind: 'task', startedBy: 'conversation', report: 'wake' },
     {
+      conversationClockEnabled: true,
       taskID: 'k3vq8m2xpa',
       persona: '',
       skillCatalog: null,

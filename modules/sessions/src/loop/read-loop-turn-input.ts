@@ -5,12 +5,14 @@ import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
 import { renderSystemMessage } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
+import { isClockOnly } from '../inbox/is-clock-only';
 import { renderToldWaitNotices } from '../inbox/render-told-wait-notices';
 import { formatMessageTime } from '../message/format-message-time';
 import type { OpeningRecord } from '../session/read-session-opening';
 import { readSessionTurn } from '../session/read-session-turn';
 import { pickWaitTelling } from '../turn/pick-wait-telling';
 import { readTurnBatch } from '../turn/read-turn-batch';
+import { readTurnNoteRange } from '../turn/read-turn-note-range';
 import { readOpening, renderStateBlock } from '../turn/run-planned-turn';
 import type { MemoryRef, SessionStart, SessionStep } from '../types';
 
@@ -85,6 +87,27 @@ export async function readLoopTurnInput(
     toldWaitNotices: step.toldWaitNotices,
     ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });
+
+  if (isClockOnly(unread)) {
+    const range = await readTurnNoteRange(run.context.log);
+
+    return {
+      opening: opening === null ? null : { blocks: opening.blocks, record: opening.record },
+      messages: batch.messages.map((message) => ({
+        role: 'user',
+        content: [{ type: 'text', text: message.text }],
+      })),
+      images: [],
+      markers: [],
+      read: batch.records.map((record) => record.sequence),
+      marks: {
+        pinnedCore: start === null ? (step.marks.previousCore ?? []) : turn.context.pinnedCore,
+        retrieved: [],
+        invalidatedThrough: step.marks.invalidatedThrough,
+        memoryNotedThrough: range.after,
+      },
+    };
+  }
 
   const note =
     run.readTurnNote === undefined

@@ -1,4 +1,5 @@
 import { modelTurnEndedCodec } from '@heynixie/models';
+import { isWakingRecord } from '@heynixie/tasks/inbox';
 import { buildStepRunID, markHoldRefusal } from '@heynixie/tasks/runner';
 import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import {
@@ -211,7 +212,22 @@ async function readKeptInbox(conversation: ConversationRun, input: StepInput) {
 
   const answered = await readAnsweredSequences(conversation.context, input.taskID);
 
-  return pickAnsweredInbox(input.inbox, answered);
+  const kept = pickAnsweredInbox(input.inbox, answered);
+  const clock = kept.remaining.find((record) => record.kind === 'conversation.clock');
+
+  if (
+    clock === undefined ||
+    (conversation.loop?.conversationClockEnabled === true && kept.remaining.length === 1)
+  ) {
+    return kept;
+  }
+
+  const remaining = kept.remaining.filter((record) => record !== clock);
+
+  return {
+    remaining: remaining.some((record) => isWakingRecord(record)) ? remaining : [],
+    answered: [...kept.answered, clock.sequence],
+  };
 }
 
 async function runSessionStep(step: SessionStep): Promise<StepResult> {

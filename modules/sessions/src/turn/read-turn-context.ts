@@ -2,6 +2,7 @@ import type { LogRecord } from '@heynixie/log/records';
 import type { DeferredToolGroup, PromptOverrides } from '@heynixie/prompts';
 import type { TaskRunOpened } from '@heynixie/tasks/runs';
 import type { TaskBrief } from '@heynixie/tasks/task';
+import { isClockOnly } from '../inbox/is-clock-only';
 import { renderPinnedMemory } from '../memory/render-pinned-memory';
 import { formatMessageTime } from '../message/format-message-time';
 import type { BriefPlace } from '../session/pick-brief-place';
@@ -92,7 +93,7 @@ export async function readTurnContext(
   const core = memory === null ? [] : await memory.readPinnedCore();
 
   const retrieval =
-    readMemory === undefined
+    readMemory === undefined || isClockOnly(query.batch)
       ? noRetrieval
       : await readTurnMemory({ ...run, memory: readMemory }, query);
 

@@ -1,5 +1,6 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { modelInputAddedCodec } from '@heynixie/models';
+import { isClockOnly } from '../inbox/is-clock-only';
 import type { SessionStart } from '../types';
 import { collectNamedInbox } from './build-loop-result';
 import { collectTranscript } from './collect-transcript';
@@ -39,6 +40,7 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
   const payload = modelInputAddedCodec.parse({
     ...run.model,
     source: 'inbox',
+    ...(isClockOnly(unread) ? { isClock: true } : {}),
     read: rendered.read,
     marks: rendered.marks,
   });
