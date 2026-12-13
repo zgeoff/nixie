@@ -7,7 +7,7 @@ import type { WatchConnection, WatchSocket } from './types';
 
 export interface WatchHost {
   readonly watches: { count: number };
-  readonly onWatchChange?: (isWatched: boolean) => void;
+  readonly onWatchChange?: (isWatched: boolean, handBack?: Promise<void>) => void;
   readonly logger: Logger;
 
   // keeps the sandbox awake until the returned function runs
@@ -64,7 +64,7 @@ export function openComputerWatch(
     release: Promise.resolve(),
   };
 
-  const end = (): void => {
+  const end = (handBack?: Promise<void>): void => {
     if (state.isEnded) {
       return;
     }
@@ -75,7 +75,7 @@ export function openComputerWatch(
       host.watches.count -= 1;
 
       if (host.watches.count === 0) {
-        host.onWatchChange?.(false);
+        host.onWatchChange?.(false, handBack);
       }
 
       state.stream.close();
@@ -84,8 +84,8 @@ export function openComputerWatch(
     releaseHold();
   };
 
-  const endAndClose = (): void => {
-    end();
+  const endAndClose = (handBack?: Promise<void>): void => {
+    end(handBack);
 
     socket.close();
   };
@@ -97,8 +97,10 @@ export function openComputerWatch(
     releaseInput: () => {
       releaseInput(host, state, filter, endAndClose);
     },
-    closeAfterRelease: () => {
-      void closeAfter(state.release, endAndClose);
+    closeAfterRelease: (handBack) => {
+      void closeAfter(state.release, () => {
+        endAndClose(handBack);
+      });
     },
     receive: (bytes) => {
       if (state.isEnded) {

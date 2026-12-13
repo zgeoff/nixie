@@ -19,7 +19,13 @@ export function makeWatchNotifier(options: WatchNotifierOptions) {
   let pending = Promise.resolve();
   let closing: AbortController | null = null;
 
-  const close = async (signal: AbortSignal): Promise<void> => {
+  const close = async (handBack: Promise<void>, signal: AbortSignal): Promise<void> => {
+    await handBack;
+
+    if (signal.aborted) {
+      return;
+    }
+
     await options.log.writer.clock.sleep(watchCloseGraceMs, signal);
 
     if (!signal.aborted) {
@@ -29,13 +35,13 @@ export function makeWatchNotifier(options: WatchNotifierOptions) {
   };
 
   return {
-    onWatchChange: (isWatched: boolean) => {
-      if (!isWatched) {
+    onWatchChange: (isWatched: boolean, handBack?: Promise<void>) => {
+      if (!isWatched && handBack !== undefined) {
         closing = new AbortController();
 
-        void close(closing.signal);
+        void close(handBack, closing.signal);
       } else if (closing === null) {
-        pending = writeChange(options, pending, true);
+        pending = writeChange(options, pending, isWatched);
       } else {
         closing.abort();
 

@@ -59,7 +59,7 @@ export interface ComputerOptions {
 
   // the most bytes of one frame from the guest
   readonly maxMessageBytes?: number;
-  readonly onWatchChange?: (isWatched: boolean) => void;
+  readonly onWatchChange?: WatchHost['onWatchChange'];
 
   // the hold on the desktop: how long it lasts with no input from its device, and where it writes
   // its records; a hold with no records writer writes none

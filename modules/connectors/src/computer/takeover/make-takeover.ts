@@ -219,12 +219,15 @@ async function endHold(
 
   state.phase = { kind: 'ending' };
 
+  // Only the tab that hands back reconnects automatically, after the request returns.
+  const handBack = by === 'user' ? Promise.withResolvers<void>() : null;
+
   for (const watch of state.watches.get(held.deviceID) ?? []) {
     watch.releaseInput();
 
     // every stream of the holder's device ends with the hold, whichever tab handed it back, so no
     // viewer of that device goes on showing a hold that is over
-    watch.closeAfterRelease();
+    watch.closeAfterRelease(handBack?.promise);
   }
 
   const ending = state.phase;
@@ -247,6 +250,7 @@ async function endHold(
   release();
 
   held.releaseAwake();
+  handBack?.resolve();
 
   return { kind: 'ended', durationSeconds };
 }

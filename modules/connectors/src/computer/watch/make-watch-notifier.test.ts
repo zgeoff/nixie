@@ -21,6 +21,7 @@ async function setupTest() {
   return {
     clock,
     change: watches.onWatchChange,
+    stop: watches.stop,
     readChanges: async () => {
       const records = await readRecords(log, {
         afterSequence: 0,
@@ -33,21 +34,68 @@ async function setupTest() {
   };
 }
 
-test('it keeps one visit through a reconnect and announces a later departure', async () => {
+test('it keeps one visit through a slow hand-back and announces a later departure', async () => {
   const ctx = await setupTest();
 
+  const handBack = Promise.withResolvers<void>();
+
   ctx.change(true);
-  ctx.change(false);
+  ctx.change(false, handBack.promise);
+  ctx.clock.advance(watchCloseGraceMs * 3);
+
+  await waitForCondition(async () => {
+    const changes = await ctx.readChanges();
+
+    return changes.length > 0;
+  });
+
+  handBack.resolve();
+
+  await handBack.promise;
+
   ctx.clock.advance(watchCloseGraceMs - 1);
   ctx.change(true);
   ctx.clock.advance(watchCloseGraceMs);
   ctx.change(false);
+
+  await ctx.stop();
+
+  const changes = await ctx.readChanges();
+
+  expect(changes).toStrictEqual([true, false]);
+});
+
+test('it announces an ordinary disconnect even if the next viewer arrives immediately', async () => {
+  const ctx = await setupTest();
+
+  ctx.change(true);
+  ctx.change(false);
+  ctx.change(true);
+
+  await ctx.stop();
+
+  const changes = await ctx.readChanges();
+
+  expect(changes).toStrictEqual([true, false, true]);
+});
+
+test('it announces a departure if no viewer returns after a hand-back', async () => {
+  const ctx = await setupTest();
+
+  const handBack = Promise.withResolvers<void>();
+
+  ctx.change(true);
+  ctx.change(false, handBack.promise);
+  handBack.resolve();
+
+  await handBack.promise;
+
   ctx.clock.advance(watchCloseGraceMs);
 
   await waitForCondition(async () => {
     const changes = await ctx.readChanges();
 
-    return changes.length >= 2;
+    return changes.length === 2;
   });
 
   const changes = await ctx.readChanges();

@@ -292,6 +292,11 @@ test('it wakes the conversation when the live computer view opens and when it cl
 
   await waitForCondition(computer.isWatched);
 
+  await computer.takeover.start('desk');
+  await computer.takeover.end('user', 'desk');
+
+  await waitForCondition(() => !computer.isWatched());
+
   viewer.end();
 
   const reconnected = computer.watch({ send: () => {}, close: () => {} }, 'desk');

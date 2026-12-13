@@ -17,8 +17,9 @@ export interface WatchConnection {
   readonly releaseInput: () => void;
 
   // Closes the socket once the release of that input has gone out. The hold ended, so every viewer
-  // of the holder's device learns it from the stream's end.
-  readonly closeAfterRelease: () => void;
+  // of the holder's device learns it from the stream's end. The optional hand-back completion
+  // only affects the notice sent to the assistant. It never delays closing the stream.
+  readonly closeAfterRelease: (handBack?: Promise<void>) => void;
 
   // The socket closed or its session ended. Frames stop, and the watch releases the sandbox. Safe to
   // call more than once.
