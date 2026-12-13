@@ -78,11 +78,14 @@ export function buildSkillRetireTool(context: SkillToolsContext): ToolDefinition
         };
       }
 
-      await context.runInForceSeed();
+      const refreshed = await context
+        .runInForceSeed()
+        .then(() => true)
+        .catch(() => false);
 
       const active = context.readInForce()?.skills.some((skill) => skill.name === call.input.name);
 
-      if (active === undefined || active === (call.input.retired ?? true)) {
+      if (!refreshed || active === undefined || active === (call.input.retired ?? true)) {
         return {
           status: 'error',
           message:
@@ -98,7 +101,12 @@ export function buildSkillRetireTool(context: SkillToolsContext): ToolDefinition
   });
 }
 
-async function readTarget(db: Kysely<unknown>, input: z.output<typeof inputSchema>, run: ToolRun) {
+async function readTarget(
+  db: Kysely<unknown>,
+  input: z.output<typeof inputSchema>,
+  run: ToolRun,
+  expectedID?: string,
+) {
   if (run.skills !== undefined && !run.skills.includes(input.name)) {
     return null;
   }
@@ -106,47 +114,54 @@ async function readTarget(db: Kysely<unknown>, input: z.output<typeof inputSchem
   const written = await readLatestWrittenSkill(db, input.name);
   const inForce = await readDefinitionsInForce(db);
 
-  if (inForce === null || written === null || written.hasSource) {
+  if (inForce === null || written === null) {
     return null;
   }
 
   const active = inForce.skills.find((skill) => skill.name === input.name);
   const records = db.$extendTables<LogTables>().selectFrom('records').select('sequence');
 
-  if (input.retired === false) {
-    // A user's undo also leaves a retired row. Only an assistant retirement can be reversed here.
-    const retirement = await records
-      .where('kind', '=', skillsRetiredCodec.kind)
-      .where(sql`json_extract(payload, '$.approvalID')`, '=', written.approvalID)
-      .executeTakeFirst();
+  const retirement =
+    input.retired === false
+      ? await records
+          .where('kind', '=', skillsRetiredCodec.kind)
+          .where(sql`json_extract(payload, '$.approvalID')`, '=', written.approvalID)
+          .executeTakeFirst()
+      : undefined;
 
-    if (active !== undefined || written.state !== 'retired' || retirement === undefined) {
-      return null;
-    }
-  } else {
-    if (
-      active?.origin !== 'nixie' ||
-      active.skillHash !== written.skillHash ||
-      written.state !== 'in_force'
-    ) {
-      return null;
-    }
+  const ownerEdit =
+    written.approvalIDs.length === 0
+      ? undefined
+      : await records
+          .where('kind', '=', 'skills.write_approved')
+          .where(sql`json_extract(payload, '$.isEdited')`, '=', 1)
+          .where(sql`json_extract(payload, '$.approvalID')`, 'in', written.approvalIDs)
+          .executeTakeFirst();
 
-    const ownerEdit = await records
-      .where('kind', '=', 'skills.write_approved')
-      .where(sql`json_extract(payload, '$.isEdited')`, '=', 1)
-      .where(sql`json_extract(payload, '$.approvalID')`, 'in', written.approvalIDs)
-      .executeTakeFirst();
+  const plan = pickSkillRetirement(
+    {
+      writeID: written.writeID,
+      hasSource: written.hasSource,
+      isOwnerEdited: ownerEdit !== undefined,
+      isNameFree: active === undefined,
+      isActive:
+        active?.origin === 'nixie' &&
+        active.skillHash === written.skillHash &&
+        written.state === 'in_force',
+      isRetired: written.state === 'retired',
+      isAssistantRetired: retirement !== undefined,
+    },
+    expectedID,
+    input.retired,
+  );
 
-    if (ownerEdit !== undefined) {
-      return null;
-    }
-  }
-
-  return {
-    written,
-    definitions: { snapshotHash: inForce.snapshotHash, personaVersion: inForce.personaVersion },
-  };
+  return plan === 'refused'
+    ? null
+    : {
+        plan,
+        written,
+        definitions: { snapshotHash: inForce.snapshotHash, personaVersion: inForce.personaVersion },
+      };
 }
 
 async function writeRetirement(
@@ -160,21 +175,17 @@ async function writeRetirement(
 
   await run.requireUncut?.(tx);
 
-  const target = await readTarget(tx, input, run);
+  const target = await readTarget(tx, input, run, input.writeID);
 
-  const plan = pickSkillRetirement(target?.written.writeID, input.writeID, input.retired);
-
-  if (plan === 'refused') {
+  if (target === null) {
     return false;
   }
-
-  invariant(target);
 
   const written = target.written;
   const definitions = target.definitions;
   const at = context.clock.now();
 
-  if (plan === 'restore') {
+  if (target.plan === 'restore') {
     const versions = await loadSkillVersions(tx, [written.skillHash]);
 
     const skill = versions.get(written.skillHash);

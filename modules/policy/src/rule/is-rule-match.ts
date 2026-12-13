@@ -33,13 +33,22 @@ export function matchRule(rule: Rule, call: RuleCall): RuleMatch {
     return { kind: 'match' };
   }
 
-  const result = evaluateCondition(rule, call);
+  const direct = evaluateCondition(rule, call);
+
+  const result =
+    direct.kind === 'false' && rule.outcome !== 'allow' && isSkillChange(call.tool)
+      ? evaluateCondition(rule, { ...call, tool: 'skill.write' })
+      : direct;
 
   return match(result)
     .with({ kind: 'true' }, (): RuleMatch => ({ kind: 'match' }))
     .with({ kind: 'false' }, (): RuleMatch => ({ kind: 'miss' }))
     .with({ kind: 'error' }, (failed): RuleMatch => failed)
     .exhaustive();
+}
+
+function isSkillChange(tool: string): boolean {
+  return tool === 'skill.edit' || tool === 'skill.retire';
 }
 
 function isFixedMatch(rule: Rule, call: RuleCall): boolean {
@@ -87,9 +96,7 @@ function isFieldsMatch(fields: RuleExceptBlock, call: RuleCall, read: FieldsRead
       fields.tools.some(
         (pattern) =>
           isToolMatch(pattern, call.tool) ||
-          (!isCovering &&
-            (call.tool === 'skill.edit' || call.tool === 'skill.retire') &&
-            isToolMatch(pattern, 'skill.write')),
+          (!isCovering && isSkillChange(call.tool) && isToolMatch(pattern, 'skill.write')),
       )) &&
     (fields.contexts === undefined || fields.contexts.includes(call.context)) &&
     (fields.tasks === undefined || (call.task !== null && fields.tasks.includes(call.task))) &&

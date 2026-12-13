@@ -1,11 +1,29 @@
+interface RetirementFacts {
+  readonly writeID: string;
+  readonly hasSource: boolean;
+  readonly isActive: boolean;
+  readonly isNameFree: boolean;
+  readonly isRetired: boolean;
+  readonly isOwnerEdited: boolean;
+  readonly isAssistantRetired: boolean;
+}
+
 export function pickSkillRetirement(
-  currentID: string | undefined,
-  expectedID: string,
+  facts: RetirementFacts,
+  expectedID: string | undefined,
   retired: boolean | undefined,
 ): 'retire' | 'restore' | 'refused' {
-  if (currentID !== expectedID) {
+  if (
+    facts.hasSource ||
+    facts.isOwnerEdited ||
+    (expectedID !== undefined && facts.writeID !== expectedID)
+  ) {
     return 'refused';
   }
 
-  return retired === false ? 'restore' : 'retire';
+  if (retired === false) {
+    return facts.isRetired && facts.isNameFree && facts.isAssistantRetired ? 'restore' : 'refused';
+  }
+
+  return facts.isActive ? 'retire' : 'refused';
 }

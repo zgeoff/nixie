@@ -311,25 +311,34 @@ test('it aborts a retirement when a forget interrupts the calling step', async (
   expect(written.map((skill) => skill.name)).toStrictEqual(['bag-count']);
 });
 
-test('it reports a pending retirement when the catalog has not caught up', async () => {
-  const ctx = await setupTest();
+test.each(['delayed', 'failed'])(
+  'it reports a saved retirement when the catalog refresh is %s',
+  async (refresh) => {
+    const ctx = await setupTest();
 
-  await ctx.write('pond-log', '---\nname: pond-log\ndescription: Count water birds.\n---\n');
+    await ctx.write('pond-log', '---\nname: pond-log\ndescription: Count water birds.\n---\n');
 
-  const prepared = await ctx.resolve({ name: 'pond-log' });
+    const prepared = await ctx.resolve({ name: 'pond-log' });
 
-  invariant(prepared.status === 'ok');
+    invariant(prepared.status === 'ok');
 
-  const tool = buildSkillRetireTool({ ...ctx.context, runInForceSeed: () => Promise.resolve() });
+    const tool = buildSkillRetireTool({
+      ...ctx.context,
+      runInForceSeed: () =>
+        refresh === 'delayed'
+          ? Promise.resolve()
+          : Promise.reject(new Error('catalog refresh failed')),
+    });
 
-  const result = await tool.run(
-    { callID: 'retire', tool: tool.name, input: prepared.input, toolUseID: null },
-    { callSequence: 3, run: ctx.run },
-  );
+    const result = await tool.run(
+      { callID: 'retire', tool: tool.name, input: prepared.input, toolUseID: null },
+      { callSequence: 3, run: ctx.run },
+    );
 
-  expect(result).toMatchObject({ status: 'error', message: expect.stringContaining('saved') });
+    expect(result).toMatchObject({ status: 'error', message: expect.stringContaining('saved') });
 
-  await ctx.context.runInForceSeed();
+    await ctx.context.runInForceSeed();
 
-  expect(ctx.context.readInForce()?.conversationSkills).toStrictEqual([]);
-});
+    expect(ctx.context.readInForce()?.conversationSkills).toStrictEqual([]);
+  },
+);
