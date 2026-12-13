@@ -1,10 +1,12 @@
 import type { RegionEventContent } from '@heynixie/contract';
 import type { ReactNode } from 'react';
+import { useEffect } from 'react';
 import { DeviceImage } from './device-image';
 import { LayoutGrid } from './layout-grid';
 import { LiveValue } from './live-value';
 import { PageRegion } from './page-region';
 import type { DeviceLayout, PageDataNotice, PageDelivery } from './types';
+import { useDeviceFeed } from './use-device-feed';
 import { useReportRegionError } from './use-report-region-error';
 
 export interface LayoutViewProps {
@@ -44,7 +46,9 @@ export function LayoutView(props: LayoutViewProps): ReactNode {
 }
 
 interface RegionBodyProps {
-  readonly content: Exclude<RegionEventContent, { kind: 'markdown' }>;
+  readonly content:
+    | Exclude<RegionEventContent, { kind: 'markdown' }>
+    | { readonly kind: 'unsupported' };
   readonly region: string;
   readonly shown: string | null;
   readonly messages: readonly PageDelivery[];
@@ -75,5 +79,28 @@ function RegionBody(props: RegionBodyProps): ReactNode {
     );
   }
 
-  return <LiveValue content={content} />;
+  if (content.kind === 'live' && (content.live === 'clock' || content.live === 'countdown')) {
+    return <LiveValue content={content} />;
+  }
+
+  return <UnsupportedRegion shown={props.shown} onFail={props.onFail} />;
+}
+
+function UnsupportedRegion(props: Pick<RegionBodyProps, 'shown' | 'onFail'>): ReactNode {
+  const feed = useDeviceFeed();
+  const shown = props.shown;
+  const onFail = props.onFail;
+
+  useEffect(() => {
+    if (
+      typeof shown === 'string' &&
+      shown.trim().length > 0 &&
+      shown.length <= 100 &&
+      feed.markUnsupported(shown)
+    ) {
+      onFail('This screen can’t display this content. Refresh the screen.');
+    }
+  }, [feed, shown, onFail]);
+
+  return null;
 }

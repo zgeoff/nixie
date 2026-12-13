@@ -1,6 +1,7 @@
 import type { DeviceEvent } from '@heynixie/contract';
 import { deviceEventSchema } from '@heynixie/contract';
 import { z } from 'zod';
+import { deviceLayoutSchema } from './device-layout-schema';
 import type { DeviceEvents, PageDataNotice, PageDelivery, ScreenEvent } from './types';
 
 // What the tabs of one browser tell each other about the one device stream. A tab that joins asks
@@ -17,7 +18,7 @@ const numberedEventSchema = z.intersection(deviceEventSchema, z.object({ id: z.i
 
 const relayedEventsSchema = z.object({
   event: deviceEventSchema.nullable(),
-  layout: z.unknown(),
+  layout: deviceLayoutSchema,
   messages: z.array(numberedEventSchema),
   notices: z.array(numberedEventSchema),
   lastMessageID: z.int(),
@@ -48,14 +49,9 @@ export function parseDeviceRelayMessage(data: unknown): DeviceRelayMessage | nul
   }
 
   const events = message.events;
-  const layout = deviceEventSchema.safeParse({ kind: 'layout', layout: events.layout });
   const event = events.event;
 
-  if (
-    !layout.success ||
-    layout.data.kind !== 'layout' ||
-    (event !== null && !isScreenEvent(event))
-  ) {
+  if (event !== null && !isScreenEvent(event)) {
     return null;
   }
 
@@ -64,7 +60,7 @@ export function parseDeviceRelayMessage(data: unknown): DeviceRelayMessage | nul
     tab: message.tab,
     events: {
       event,
-      layout: layout.data.layout,
+      layout: events.layout,
       messages: events.messages.filter((item) => isPageDelivery(item)),
       notices: events.notices.filter((item) => isPageDataNotice(item)),
       lastMessageID: events.lastMessageID,

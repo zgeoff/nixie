@@ -8,7 +8,7 @@ import type { Surface } from './pick-surface';
 import { ScreenBlocks } from './screen-blocks';
 import { TimeValue } from './time-value';
 
-export interface PreviewData {
+interface PreviewData {
   readonly surface: Surface;
   readonly nowMs: number;
   readonly timeZone: string;
@@ -38,6 +38,10 @@ export function PreviewSurface(props: PreviewData): ReactNode {
 
             if (content.kind === 'html') {
               return <PageFrame region={region.name} source={content.frame} />;
+            }
+
+            if (content.kind === 'unsupported') {
+              return null;
             }
 
             return <TimeValue content={content} nowMs={props.nowMs} timeZone={props.timeZone} />;

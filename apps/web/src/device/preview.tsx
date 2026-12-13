@@ -1,37 +1,23 @@
 // oxlint-disable-next-line import/no-unassigned-import -- Vite emits the standalone preview stylesheet from this entry.
 import '../styles.css';
-import { deviceEventSchema, screenContentSchema } from '@heynixie/contract';
+import { screenContentSchema } from '@heynixie/contract';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { z } from 'zod';
 import { documentBody } from '../components/document-body';
-import type { PreviewData } from './preview-surface';
+import { deviceLayoutSchema } from './device-layout-schema';
 import { PreviewSurface } from './preview-surface';
 import { fitText } from './use-fit-text';
 
 const blocks = z.object({ kind: z.literal('blocks'), blocks: z.array(screenContentSchema) });
+const layout = z.object({ kind: z.literal('layout'), layout: deviceLayoutSchema.unwrap() });
 
 const preview = z.object({
-  surface: z.union([blocks, deviceEventSchema]),
+  surface: z.discriminatedUnion('kind', [blocks, layout]),
   images: z.record(z.string(), z.string()),
   nowMs: z.number(),
   timeZone: z.string(),
 });
-
-function parsePreviewData(text: string): PreviewData {
-  const data = preview.parse(JSON.parse(text));
-  const surface = data.surface;
-
-  if (surface.kind === 'blocks') {
-    return { ...data, surface };
-  }
-
-  if (surface.kind === 'layout' && surface.layout !== null) {
-    return { ...data, surface: { kind: 'layout', layout: surface.layout } };
-  }
-
-  throw new Error('The device preview needs a layout or screen blocks.');
-}
 
 async function runPreview(): Promise<void> {
   const container = document.querySelector<HTMLElement>('#root');
@@ -41,7 +27,7 @@ async function runPreview(): Promise<void> {
     throw new Error('The device preview needs a root and its data.');
   }
 
-  const input = parsePreviewData(data);
+  const input = preview.parse(JSON.parse(data));
 
   document.body.className = documentBody;
   container.inert = true;

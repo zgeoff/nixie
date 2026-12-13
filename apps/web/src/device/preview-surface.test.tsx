@@ -13,7 +13,7 @@ function setupTest() {
   return {
     blocks: (blocks: ScreenContent[]) =>
       render(<PreviewSurface {...data} surface={{ kind: 'blocks', blocks }} />),
-    region: (content: RegionEventContent) =>
+    region: (content: RegionEventContent | { kind: 'unsupported' }) =>
       render(
         <PreviewSurface
           {...data}
@@ -41,6 +41,15 @@ function setupTest() {
       ),
   };
 }
+
+test('it leaves unsupported regions blank without a live device feed', () => {
+  const ctx = setupTest();
+  const rendered = ctx.region({ kind: 'unsupported' });
+
+  expect(
+    rendered.getByTestId('layout').querySelector('[data-region="garden"]'),
+  ).toBeEmptyDOMElement();
+});
 
 test('it keeps raw HTML as text and styles a link without a destination', () => {
   const ctx = setupTest();

@@ -13,6 +13,9 @@ export interface DeviceFeed {
   readonly subscribe: (onChange: () => void) => () => void;
   readonly getSnapshot: () => DeviceEvents;
 
+  // True the first time this tab reports an unsupported assignment, even across reconnects.
+  readonly markUnsupported: (shown: string) => boolean;
+
   // The size of the device view's content area in device pixels, or null once the view closes. The
   // server learns it from a resize each time a stream opens and when the size changes, because a
   // stream that another tab opens must not replace it.
@@ -59,9 +62,21 @@ export function createDeviceFeed(options: DeviceFeedOptions): DeviceFeed {
   };
 
   const listeners = new Set<() => void>();
+  const reported = new Set<string>();
 
   const setEvents = (events: DeviceEvents): void => {
     state.events = events;
+
+    // A reconnect starts with no layout. Wait for its replacement before dropping old IDs.
+    if (events.layout !== null && reported.size > 0) {
+      const regions = events.layout.regions;
+
+      for (const shown of reported) {
+        if (!regions.some((region) => region.shown === shown)) {
+          reported.delete(shown);
+        }
+      }
+    }
 
     for (const listener of listeners) {
       listener();
@@ -212,6 +227,15 @@ export function createDeviceFeed(options: DeviceFeedOptions): DeviceFeed {
       };
     },
     getSnapshot: () => state.events,
+    markUnsupported: (shown) => {
+      if (reported.has(shown)) {
+        return false;
+      }
+
+      reported.add(shown);
+
+      return true;
+    },
     setViewPixels: (pixels) => {
       state.viewPixels = pixels;
 
