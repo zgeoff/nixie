@@ -285,6 +285,7 @@ export interface TaskStartBounds {
 // name, and the source of the IDs that fence untrusted text.
 export interface InboxRenderContext {
   readonly at: string;
+  readonly timeZone?: string;
   readonly ownerName: string;
   readonly mint: () => string;
 

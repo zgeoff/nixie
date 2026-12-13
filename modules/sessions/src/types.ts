@@ -470,6 +470,7 @@ export interface EventKind<Detail> {
   readonly isUncapped?: boolean;
 
   readonly isSessionBound?: boolean;
+  readonly isLiveOnly?: boolean;
 
   // where the text of the kind's events came from, when it is content from outside the owner's own
   // messages; a turn that lists one of these events counts the source as read
@@ -494,6 +495,7 @@ export type EventRegistry = readonly {
   readonly complete: (events: readonly ReadEvent[]) => Promise<readonly BoundEvent[]>;
   readonly isUncapped: boolean;
   readonly isSessionBound: boolean;
+  readonly isLiveOnly: boolean;
   readonly source: RuleSource | null;
 }[];
 

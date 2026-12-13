@@ -75,7 +75,7 @@ async function setupTest() {
     {
       kind: waitNoticeCodec.kind,
       wakes: () => false,
-      render: (record, context) => renderSpendWaitNotice(record, context.at),
+      render: (record, context) => renderSpendWaitNotice(record, context.at, context.timeZone),
     },
   ]);
 
@@ -3281,9 +3281,8 @@ test("it tells a wait notice past a full batch in the first turn's opening, with
     64,
     expect.toSatisfy(
       (text: string) =>
-        text.includes(
-          'This task waited about 5 min for a spending limit and has resumed. Nothing was lost.',
-        ) && !text.includes(`#${String(notice.sequence)}`),
+        text.includes('You were held from 00:00 to 00:05 (5 min).') &&
+        !text.includes(`#${String(notice.sequence)}`),
     ),
   ]);
 });
@@ -3363,7 +3362,7 @@ test('it tells a wait notice in no later turn, while later batches still fall sh
   await ctx.runNextStep(runner);
 
   const told = ctx.sandboxes.turns.map((turn) =>
-    turn.input.some((message) => message.text.includes('This task waited')),
+    turn.input.some((message) => message.text.includes('You were held')),
   );
 
   expect(told).toStrictEqual([true, false, false]);
@@ -3411,7 +3410,7 @@ test("it tells a wait notice that sits behind more images than a turn takes in t
 
   const told = ctx.sandboxes.turns.map((turn) => [
     turn.input.length,
-    turn.input.some((message) => message.text.includes('This task waited')),
+    turn.input.some((message) => message.text.includes('You were held')),
   ]);
 
   expect(told).toStrictEqual([
@@ -3457,7 +3456,7 @@ test('it tells a wait notice again when the turn whose opening told it read none
   await ctx.runNextStep(runner);
 
   const told = ctx.sandboxes.turns.map((turn) =>
-    turn.input.some((message) => message.text.includes('This task waited')),
+    turn.input.some((message) => message.text.includes('You were held')),
   );
 
   expect(told).toStrictEqual([true, true]);
@@ -3506,7 +3505,9 @@ test('it tells a wait notice in the batch again when the turn read only the open
 
   const retry = ctx.sandboxes.turns[1]?.input ?? [];
 
-  expect(retry.some((message) => message.text.includes('waited about 5 min'))).toBe(true);
+  expect(
+    retry.some((message) => message.text.includes('You were held from 00:00 to 00:05 (5 min).')),
+  ).toBe(true);
 });
 
 test('it tells a wait notice once though a message before it stays unread across turns', async () => {
@@ -3558,7 +3559,7 @@ test('it tells a wait notice once though a message before it stays unread across
   await ctx.runNextStep(runner);
 
   const told = ctx.sandboxes.turns.map((turn) =>
-    turn.input.some((message) => message.text.includes('This task waited')),
+    turn.input.some((message) => message.text.includes('You were held')),
   );
 
   expect(told).toStrictEqual([true, false, false]);

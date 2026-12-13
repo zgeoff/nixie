@@ -23,7 +23,11 @@ export async function readEventsBlock(
   settings: EventsBlockRead,
 ): Promise<EventsBlock> {
   const isNewSession = settings.isNewSession === true || settings.isReplay === true;
-  const registry = isNewSession ? everyKind.filter((kind) => !kind.isSessionBound) : everyKind;
+
+  const registry = everyKind.filter(
+    (kind) =>
+      !(isNewSession && kind.isSessionBound) && !(settings.isReplay === true && kind.isLiveOnly),
+  );
 
   const read = await Promise.all(registry.map((kind) => kind.read(range)));
 
