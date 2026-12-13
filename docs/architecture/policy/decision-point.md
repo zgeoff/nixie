@@ -57,11 +57,10 @@ decide every destination, so the same call to the same destinations gets the sam
   call that declares none, except a place rule, which covers only a call to the places it lists. A
   tool whose declaration requires a destination never gets an allow when its call lands on none.
 - An ask or deny rule catches a call when any destination matches.
-- A reply is a send like any other. No tool marks a reply target, so an allow rule that covers the
-  sender decides a reply, and a reply to a sender that no allow rule covers asks. The ask names the
-  sender.
+- Nixie checks the recipient of a reply as it would for any send. For mail the assistant received,
+  the recipient is the sender. For mail the assistant sent, it is the first recipient of that mail.
 
-A rule's destinations hold patterns and four keywords:
+You can use patterns and these keywords in a rule's destinations.
 
 | Keyword      | Covers a destination when                                                       |
 | ------------ | ------------------------------------------------------------------------------- |
@@ -70,9 +69,9 @@ A rule's destinations hold patterns and four keywords:
 | `@assistant` | it matches the assistant's configured mailbox address                           |
 | `@task`      | the definition of the task run that makes the call names it in its destinations |
 
-Older rules can still use `@self` for `@owner`. Neither keyword includes the assistant’s mailbox
-just because the assistant uses it. When the user has no mailbox configured for the assistant,
-`@assistant` matches nothing.
+Nixie treats `@self` in older rules as `@owner`. Both match the assistant's mailbox only if a
+directory entry marked `self` covers that address. If the user hasn't configured a mailbox for the
+assistant, `@assistant` matches nothing.
 
 `@task` covers nothing for a call made outside a task run, and a task definition's destinations give
 no permission unless a rule names `@task`. A pattern that starts with `@` and is no keyword fails
