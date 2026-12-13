@@ -12,6 +12,8 @@ export interface FakeFileSeed {
 
   // shared with anyone
   readonly isShared?: boolean;
+  readonly isOwned?: boolean;
+  readonly canTrash?: boolean;
 
   // the shared drive the file sits in
   readonly driveID?: string;
@@ -33,7 +35,9 @@ export interface StoredFile {
   version: string;
   isShared: boolean;
   readonly driveID: string | null;
-  readonly isTrashed: boolean;
+  isTrashed: boolean;
+  isOwned: boolean;
+  canTrash: boolean;
   readonly parentID: string;
   appProperties: Record<string, string>;
 }

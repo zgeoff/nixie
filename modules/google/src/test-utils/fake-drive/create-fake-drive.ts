@@ -37,6 +37,8 @@ export function createFakeDrive(): FakeDrive {
         isShared: seed.isShared ?? false,
         driveID: seed.driveID ?? null,
         isTrashed: seed.isTrashed ?? false,
+        isOwned: seed.isOwned ?? true,
+        canTrash: seed.canTrash ?? true,
         parentID: seed.parentID ?? 'root',
         appProperties: { ...seed.appProperties },
       });

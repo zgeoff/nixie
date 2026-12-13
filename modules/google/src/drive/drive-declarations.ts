@@ -45,4 +45,11 @@ export const driveDeclarations = {
     content: ['name', 'text'],
     results: { file: 'owner_data', link: 'owner_data' },
   },
+  trash: {
+    effects: ['delete'],
+    destinations: [],
+    amount: null,
+    content: [],
+    results: { file: 'owner_data', trashed: 'owner_data' },
+  },
 } as const satisfies Readonly<Record<string, Declaration>>;
