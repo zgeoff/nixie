@@ -74,7 +74,7 @@ export async function startConversationImp(
       },
       memory,
     ),
-    loadOrPinSkillCatalog: makeSkillCatalogLoader({
+    readSkillCatalog: makeSkillCatalogLoader({
       log: parts.context.log,
       readInForce: () => parts.inForce.read(),
       harness: conversationHarness,

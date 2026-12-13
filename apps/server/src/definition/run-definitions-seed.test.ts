@@ -6,6 +6,7 @@ import { readBudgetsInForce } from '@heynixie/budgets';
 import { buildRenamedCondition, nixieSchema } from '@heynixie/db/migration';
 import {
   createPathSource,
+  loadSnapshotSkills,
   readDefinitionsInForce,
   readRuleProposals,
   readRulesInForce,
@@ -768,4 +769,50 @@ test('it seeds the definitions of the compose recipe with its starter rules and 
     hasShellRule: true,
     proposals: [],
   });
+});
+
+test('it keeps the last good definitions in force when the source refuses a snapshot', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await mkdir(join(ctx.root, 'skills', 'tide-tables'), { recursive: true });
+
+  await writeFile(
+    join(ctx.root, 'skills', 'tide-tables', 'SKILL.md'),
+    '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+  );
+
+  const parts: SeedParts = {
+    config: {},
+    context: ctx.context.apiContext,
+    source: createPathSource({ directory: ctx.root }),
+    tasks: buildTestTaskSeed(),
+    buildPolicy: () => ({ rules: [], tools: [] }),
+    inForce: ctx.context.inForce,
+    state: buildStartState({ isReady: true, reason: null }),
+    log: () => {},
+  };
+
+  await runDefinitionsSeed(parts);
+
+  const good = ctx.context.inForce.read();
+
+  await writeFile(join(ctx.root, 'skills', 'tide-tables', 'SKILL.md'), '# Tides, by port\n');
+  await runDefinitionsSeed(parts);
+
+  const inForce = ctx.context.inForce.read();
+
+  invariant(good !== null && inForce !== null);
+
+  const skills = await loadSnapshotSkills(
+    ctx.context.apiContext.log.writer.db,
+    inForce.snapshotHash,
+  );
+
+  expect(inForce.snapshotHash).toBe(good.snapshotHash);
+
+  expect(skills.map((skill) => skill.files.get('SKILL.md'))).toStrictEqual([
+    '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+  ]);
 });

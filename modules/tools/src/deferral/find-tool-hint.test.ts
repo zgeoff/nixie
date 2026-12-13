@@ -18,6 +18,7 @@ test.each([
     'task.start',
     'start a task for work that should run on its own, and manage your tasks.',
   ],
+  ['the model choices', 'model.list', 'choose a task model or an image profile.'],
   ['a tool that sits in no group', 'unlisted.tool', null],
 ])('it hints %s', (_case, name, hint) => {
   expect(findToolHint(name, [], { ownerName: 'Robin', serverDescriptions: {} })).toBe(hint);

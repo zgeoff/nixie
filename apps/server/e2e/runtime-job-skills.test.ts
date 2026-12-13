@@ -77,8 +77,6 @@ test('it gives a job run the skills its definition lists: the tools, the catalog
   expect(tools.filter((name) => /skill_|code_run/u.test(name)).toSorted()).toStrictEqual([
     'mcp__nixie__code_run',
     'mcp__nixie__skill_read',
-    'mcp__nixie__skill_reload',
-    'mcp__nixie__skill_reload_all',
   ]);
 
   expect(system).toInclude('tide-tables: Reads a tide table.');
@@ -126,16 +124,14 @@ test('it gives a job run whose definition lists no skill no skill tool and no ca
 
 test.each([
   { tool: 'skill.read', input: { name: 'bird-log' }, outcome: 'error', refusal: '' },
-  { tool: 'skill.reload', input: { name: 'bird-log' }, outcome: 'error', refusal: '' },
   {
     tool: 'code.run',
     input: { language: 'python', program: 'print(1)', skills: ['bird-log'] },
     outcome: 'error',
     refusal: 'No skill bird-log is on your skill list.',
   },
-  { tool: 'skill.reload_all', input: {}, outcome: 'result', refusal: '' },
 ] as const)(
-  'it runs $tool of a job run only on the skills its definition lists now, though an earlier run pinned a skill it dropped',
+  'it runs $tool of a job run only on the skills its definition lists now, after a later definition dropped a skill',
   async (row) => {
     const ctx = await setupTest([
       'context: continuing',
@@ -206,11 +202,14 @@ test.each([
     const records = all.filter((record) => record.sequence > lastSequenceBefore);
     const results = records.filter((record) => record.kind === 'tool_result');
     const outcomes = results.map((record) => record.payload['outcome']);
-    const reloaded = records.filter((record) => record.kind === 'skills.reloaded');
+
+    const pins = records.filter(
+      (record) => record.kind === 'skills.pinned' || record.kind === 'skills.reloaded',
+    );
 
     expect(outcomes).toStrictEqual([row.outcome]);
     expect(JSON.stringify(ctx.nixie.model.requests.at(-1)?.body?.messages)).toInclude(row.refusal);
     expect(records.filter((record) => record.kind === 'sandbox.created')).toStrictEqual([]);
-    expect(JSON.stringify(reloaded)).not.toInclude('bird-log');
+    expect(pins).toStrictEqual([]);
   },
 );

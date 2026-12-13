@@ -16,7 +16,11 @@ export interface WrittenAsk {
 
 export interface ToolCallOptions {
   readonly skillsSeen?: readonly SkillSighting[];
-  readonly readCoveringSkills?: (run: ToolRun, tool: string) => Promise<readonly CoveringSkill[]>;
+  readonly readCoveringSkills?: (
+    run: ToolRun,
+    tool: string,
+    seen: ReadonlySet<string>,
+  ) => Promise<readonly CoveringSkill[]>;
 
   readonly registry: ToolRegistry;
   readonly decide: DecisionPoint;

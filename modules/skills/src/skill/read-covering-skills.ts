@@ -1,18 +1,17 @@
 import { loadSkillVersions } from '@heynixie/definitions';
 import type { CoveringSkill } from '@heynixie/tools/definition';
-import type { TaskSkillsQuery } from './load-or-pin-task-skill-refs';
+import type { TaskSkillsQuery } from '../types';
 import type { CoveringSkillsContext } from './read-covering-skill-refs';
 import { readCoveringSkillRefs } from './read-covering-skill-refs';
 import { toSkillBody } from './to-skill-body';
 
-// The skills a call of the tool shows, with the text that skill.read returns for each. Only a tool
-// that a pinned skill covers loads any skill's files.
 export async function readCoveringSkills(
   context: CoveringSkillsContext,
   query: TaskSkillsQuery,
   tool: string,
+  seen: ReadonlySet<string>,
 ): Promise<readonly CoveringSkill[]> {
-  const refs = await readCoveringSkillRefs(context, query, tool);
+  const refs = await readCoveringSkillRefs(context, query, tool, seen);
 
   if (refs.length === 0) {
     return [];

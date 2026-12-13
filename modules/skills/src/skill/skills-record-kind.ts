@@ -6,6 +6,7 @@ export type SkillsRecordKind =
   | 'skills.write_applied'
   | 'skills.write_rejected'
   | 'skills.write_lapsed'
+  | 'skills.retired'
   | 'skills.written_resolved';
 
 type SkillsErasableRecordKind = 'skills.write_rejected';

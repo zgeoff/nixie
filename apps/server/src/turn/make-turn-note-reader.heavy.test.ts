@@ -11,7 +11,6 @@ import {
   startNotebook,
 } from '@heynixie/notebook';
 import { readTurnNoteRange } from '@heynixie/sessions/turn';
-import { recordSkillPin, recordSkillReload } from '@heynixie/skills';
 import {
   conversationTaskID,
   createConversationTask,
@@ -222,50 +221,6 @@ test('it warns the next turn once that compaction is near after a turn ends at 1
   ).toHaveLength(1);
 });
 
-test("it names a skill that a reload on the conversation's thread changed in the next turn's note", async () => {
-  const base = setupTest();
-
-  const ctx = await base.startNoteReader();
-
-  const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
-    createConversationTask(ctx.context),
-  ]);
-
-  const conversation = buildConversationDriver({
-    context: ctx.context,
-    guest: ctx.guest,
-    getRunStep: () => runner.runStep,
-  });
-
-  ctx.guest.addReplies({ text: 'High tide is at noon.' }, { text: 'Noted.' });
-
-  await conversation.send('When is high tide?');
-
-  await recordSkillPin(ctx.context.log, {
-    thread: 'conversation',
-    inForce: {
-      snapshotHash: 'snapshot-a',
-      personaVersion: 'persona-a',
-      skills: [{ name: 'tide-tables', skillHash: 'hash-old', origin: 'definitions' }],
-    },
-    list: ['tide-tables'],
-  });
-
-  await recordSkillReload(ctx.context.log, {
-    thread: 'conversation',
-    inForce: { snapshotHash: 'snapshot-b', personaVersion: 'persona-a' },
-    plan: {
-      skills: [{ name: 'tide-tables', skillHash: 'hash-new', origin: 'definitions' }],
-      changes: [{ name: 'tide-tables', oldHash: 'hash-old', newHash: 'hash-new' }],
-    },
-  });
-
-  const turn = await conversation.send('And tomorrow?');
-
-  expect(turn.input[0]?.text).toInclude('Your skills changed: tide-tables has a new version.');
-});
-
 test('it lists the outage before an event queued during it in the next turn', async () => {
   const base = setupTest();
 
@@ -290,24 +245,18 @@ test('it lists the outage before an event queued during it in the next turn', as
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 5)));
 
-  await recordSkillPin(ctx.context.log, {
-    thread: 'conversation',
-    inForce: {
-      snapshotHash: 'snapshot-a',
-      personaVersion: 'persona-a',
-      skills: [{ name: 'tide-tables', skillHash: 'hash-old', origin: 'definitions' }],
-    },
-    list: ['tide-tables'],
-  });
+  const written = await ctx.notebook.write(
+    { writer: 'conversation', model: 'model-a' },
+    { title: 'Tidal pools', body: 'The eastern pools fill first.' },
+  );
 
-  await recordSkillReload(ctx.context.log, {
-    thread: 'conversation',
-    inForce: { snapshotHash: 'snapshot-b', personaVersion: 'persona-a' },
-    plan: {
-      skills: [{ name: 'tide-tables', skillHash: 'hash-new', origin: 'definitions' }],
-      changes: [{ name: 'tide-tables', oldHash: 'hash-old', newHash: 'hash-new' }],
-    },
-  });
+  invariant(written.status === 'written');
+
+  const begun = await ctx.notebook.beginForget({ note: written.shortID });
+
+  invariant(begun.status === 'begun');
+
+  await ctx.notebook.finishForget(begun.noteID);
 
   const upAtMs = Date.UTC(2025, 9, 13, 22, 40);
 
@@ -322,7 +271,7 @@ test('it lists the outage before an event queued during it in the next turn', as
   const turn = await conversation.send('And tomorrow?');
 
   expect(turn.input[0]?.text).toMatch(
-    /nixie was down from [^\n]+ to [^\n]+\.\n[^]*Your skills changed: tide-tables has a new version\./u,
+    /nixie was down from [^\n]+ to [^\n]+\.\n[^]*The owner forgot note /u,
   );
 });
 
@@ -350,24 +299,18 @@ test('it lists the outage in one turn only, and not again in the turn after', as
 
   setSystemTime(new Date(Date.UTC(2025, 9, 13, 21, 5)));
 
-  await recordSkillPin(ctx.context.log, {
-    thread: 'conversation',
-    inForce: {
-      snapshotHash: 'snapshot-a',
-      personaVersion: 'persona-a',
-      skills: [{ name: 'tide-tables', skillHash: 'hash-old', origin: 'definitions' }],
-    },
-    list: ['tide-tables'],
-  });
+  const written = await ctx.notebook.write(
+    { writer: 'conversation', model: 'model-a' },
+    { title: 'Tidal pools', body: 'The eastern pools fill first.' },
+  );
 
-  await recordSkillReload(ctx.context.log, {
-    thread: 'conversation',
-    inForce: { snapshotHash: 'snapshot-b', personaVersion: 'persona-a' },
-    plan: {
-      skills: [{ name: 'tide-tables', skillHash: 'hash-new', origin: 'definitions' }],
-      changes: [{ name: 'tide-tables', oldHash: 'hash-old', newHash: 'hash-new' }],
-    },
-  });
+  invariant(written.status === 'written');
+
+  const begun = await ctx.notebook.beginForget({ note: written.shortID });
+
+  invariant(begun.status === 'begun');
+
+  await ctx.notebook.finishForget(begun.noteID);
 
   const upAtMs = Date.UTC(2025, 9, 13, 22, 40);
 

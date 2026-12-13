@@ -31,7 +31,7 @@ export interface ConversationOptions {
 
   readonly readTurnNote?: ConversationRunnerOptions['readTurnNote'];
 
-  readonly loadOrPinSkillCatalog?: ConversationRunnerOptions['loadOrPinSkillCatalog'];
+  readonly readSkillCatalog?: ConversationRunnerOptions['readSkillCatalog'];
 
   readonly status?: ConversationRunnerOptions['status'];
 
@@ -84,9 +84,9 @@ export function startConversation(options: ConversationOptions): Promise<Convers
     command: buildGuestCommand(options.sandboxes, harness.guest),
     getDefinitions: options.getDefinitions,
     ...(options.readTurnNote === undefined ? {} : { readTurnNote: options.readTurnNote }),
-    ...(options.loadOrPinSkillCatalog === undefined
+    ...(options.readSkillCatalog === undefined
       ? {}
-      : { loadOrPinSkillCatalog: options.loadOrPinSkillCatalog }),
+      : { readSkillCatalog: options.readSkillCatalog }),
     ...(options.status === undefined ? {} : { status: options.status }),
     memory: options.memory,
     memorySettings: options.memorySettings,

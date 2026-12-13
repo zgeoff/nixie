@@ -13,7 +13,6 @@ import { buildNoteForgottenKind } from '@heynixie/notebook';
 import { buildEventRegistry, buildProposalSettledKind } from '@heynixie/sessions/events';
 import type { TurnNote, TurnNoteRequest } from '@heynixie/sessions/turn';
 import { buildCompactionHeadsUpKind, buildRetriedTurnKind } from '@heynixie/sessions/turn';
-import { buildSkillReloadKind } from '@heynixie/skills';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ForgetNoticesConfig } from '../config/forget-notices-config-schema';
 import { buildConnectionStatusKind } from '../connection/build-connection-status-kind';
@@ -62,7 +61,6 @@ export function makeTurnNoteReader(
     buildRestartKind(options.log),
     buildRetriedTurnKind(options.log),
     buildCompactionHeadsUpKind(options.log, options.compaction),
-    buildSkillReloadKind(options.log, conversationTaskID),
     buildPromptProposalAnswerKind(options.log, conversationTaskID),
     buildMandateStartedKind(options.log),
     buildMandateEndedKind(options.log),

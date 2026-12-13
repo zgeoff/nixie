@@ -23,9 +23,7 @@ export const taskDefineInputSchema = z.strictObject({
   model: z
     .string()
     .optional()
-    .describe(
-      'The model the task runs on, by a name task.start offers. Leave it out for the usual one.',
-    ),
+    .describe('A task model name from model.list. Leave it out for the usual one.'),
   persona: z
     .enum(['default', 'none'])
     .optional()

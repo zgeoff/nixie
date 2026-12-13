@@ -76,6 +76,7 @@ import { buildConversationMemoryTools } from './build-conversation-memory-tools'
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
 import { buildLogReaders } from './build-log-readers';
+import { buildModelListTool } from './build-model-list-tool';
 import { collectConversationToolNames } from './collect-conversation-tool-names';
 import { makeDeviceFetching } from './make-device-fetching';
 import { readToolGroups } from './read-tool-groups';
@@ -121,7 +122,6 @@ export async function startConversationEndpoint(
       log: options.context.log,
       clock: options.context.clock,
       readInForce: tools.readInForce,
-      refreshDefinitions: tools.refreshDefinitions,
       runInForceSeed: tools.runInForceSeed,
     },
     tools.vendor,
@@ -227,7 +227,7 @@ export async function startConversationEndpoint(
     buildTaskMessageTool(options.context, messaging),
     buildTaskStartTool(options.context, messaging, bounds, {
       relatedMemory,
-      readStarterSkills: (run) => readStarterSkills(options.context.log, tools.readInForce(), run),
+      readStarterSkills: (run) => Promise.resolve(readStarterSkills(tools.readInForce(), run)),
     }),
     buildTaskCloseTool(options.context, messaging),
   ];
@@ -351,6 +351,7 @@ export async function startConversationEndpoint(
     ...search,
     ...listen,
     ...images,
+    buildModelListTool(bounds.models, tools.images?.config ?? null),
     ...devices,
     ...tools.ringTools,
     ...definitionTools,
@@ -398,18 +399,17 @@ export async function startConversationEndpoint(
   const coverage = { log: options.context.log, coveredTools: new Map<string, readonly string[]>() };
 
   const endpoint = await startToolEndpoint({
-    readCoveringSkills: (run, tool) => {
+    readCoveringSkills: (run, tool, seen) => {
       const inForce = tools.readInForce();
 
       return readCoveringSkills(
         coverage,
         {
-          thread: run.thread,
           inForce,
           list: readRunSkillList(run, inForce),
-          isRestricted: run.skills !== undefined,
         },
         tool,
+        seen,
       );
     },
     toolGroups,

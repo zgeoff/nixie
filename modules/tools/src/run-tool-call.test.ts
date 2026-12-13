@@ -6008,7 +6008,7 @@ test('it cuts a vault secret with its marker, a card code beside no digit, and l
   );
 });
 
-test('it shows the current version before resolving a call when the transcript holds only the previous version', async () => {
+test('it shows an unseen skill before resolving a call when the transcript holds a different skill', async () => {
   const resolveInput = mock(() =>
     Promise.resolve({ status: 'ok' as const, input: { query: 'tides' } }),
   );
@@ -6028,7 +6028,7 @@ test('it shows the current version before resolving a call when the transcript h
     },
     {
       ...ctx.options,
-      skillsSeen: [{ name: 'note-keeping', skillHash: 'sha256:old' }],
+      skillsSeen: [{ name: 'tide-tables', skillHash: 'sha256:old' }],
       readCoveringSkills: () =>
         Promise.resolve([
           {
@@ -6059,6 +6059,35 @@ test('it shows the current version before resolving a call when the transcript h
     shown?.parent,
     shown?.contentSource,
   ]).toStrictEqual([2, null, 'tool_result', called?.sequence, 'untrusted']);
+});
+
+test('it carries the names already shown in this context into the skill lookup', async () => {
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
+
+  const lookup = mock(() => Promise.resolve([]));
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'tides' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    {
+      ...ctx.options,
+      skillsSeen: [{ name: 'note-keeping', skillHash: 'sha256:old' }],
+      readCoveringSkills: lookup,
+    },
+  );
+
+  expect(lookup).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    'notes_read',
+    new Set(['note-keeping']),
+  );
+
+  expect(result.structuredContent).toStrictEqual({ text: 'a note' });
 });
 
 test('it asks and queues nothing until the assistant sees the covering skill', async () => {

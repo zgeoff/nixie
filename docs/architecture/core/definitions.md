@@ -2,8 +2,8 @@
 
 nixie loads the user's persona, task definitions, skills, prompt overrides and policy from a local
 directory. It puts them in force together with any applied edits stored in the database. If nixie
-refuses a load, it keeps the last accepted definitions available. Tasks and skills can keep using
-versions that an accepted load has since replaced.
+refuses a load, it keeps the last accepted definitions available. A task can finish on an older
+definition, but it reads the current version of each skill on its list.
 
 ```mermaid
 flowchart LR
@@ -11,7 +11,7 @@ flowchart LR
     changes["Runtime changes ready to apply"] --> seed
     seed --> snapshot["Definitions in force"]
     seed --> tasks["Task bindings and trigger arming"]
-    snapshot --> skills["Skill catalog and pins"]
+    snapshot --> skills["Skill catalog"]
     snapshot --> prompts["Persona and prompt rendering"]
 ```
 
@@ -134,25 +134,27 @@ skill frontmatter, kept skill files with invalid UTF-8 and hidden control charac
 Find each vendored skill's upstream source, path, commit and content hash in the skill lock file.
 The seed refuses a lock entry whose folder is missing or whose content hash differs.
 
-List the source skills the conversation can pin in the manifest. Omit the list to include the whole
-source catalog. List the skills a task needs in its definition. The assistant gets skill names and
+In the manifest, list the skills the assistant can read. Omit the list to include the whole source
+catalog. List the skills a task needs in its definition. The assistant gets skill names and
 descriptions from the catalog. The `skill.read` tool refuses names outside the caller's available
 skills and paths outside the skill folder. Reading a skill grants no tools or permissions. nixie
 treats the returned text and file paths as untrusted.
 
-For a task that `task.start` starts, name its skills in the start's `skills` option. A start that
-leaves `skills` out gives the task no skills. A start may name only skills that are in force and
-that its starter can read now, so a skill seeded after the starter's pin waits for the starter's
-reload. When a seed removes a named skill after the start, nixie lists that skill as missing in the
-task's catalog and tells the task to say so in its report. A task with skills gets `skill.read`,
-`skill.reload` and `skill.reload_all`, and the code tool when it is on, as a job run does. nixie
-refuses a start that names one of the 3 skill tools in `tools`.
+The assistant can give a task any skill it can read by listing its name in `task.start` under
+`skills`. Omit `skills` to give the task none. A task can read only the skills on its list. If a
+skill disappears, the task sees the missing name in its catalog and reports it. A task with skills
+gets `skill.read` and the code tool when enabled. Leave `skill.read` out of `tools`.
 
-When definitions are in force and the thread has no pin, the skill loader pins names to stored
-versions. A task run with its own list can read a pinned skill only if the list includes it. When a
-task definition gains a skill, nixie can add it at the version in force while retaining existing
-pins. On reload, nixie tries a source seed and uses the definitions in force to update selected pins
-or drop skills the caller can no longer load.
+The assistant and its tasks read the current version each time they call `skill.read`. The assistant
+can create or replace a whole skill with `skill.write`. To edit one file with `skill.edit`, pass the
+version from `skill.read` so a later change stops the edit. Omit `path` to edit the instructions
+while keeping the header. Name `SKILL.md` to edit the whole file. Replace the text with `body`, or
+apply `changes` in order and optionally `append` text. If one change fails, none apply.
+
+The assistant can retire a skill it wrote with `skill.retire` and restore it with `retired: false`
+while the name is free. The user keeps the files and history. The assistant cannot retire skills the
+user supplied or installed. Rules that ask about or deny `skill.write` also cover `skill.edit` and
+`skill.retire`. To allow those tools by name, list them explicitly.
 
 A skill written inside nixie takes effect when the rules allow the write, and an ask rule holds the
 write as an action proposal. The starter rule `allow-notes` allows skill and prompt writes, so an
@@ -174,8 +176,8 @@ covered-tools:
   - mcp__nixie__memory_edit
 ```
 
-In a conversation or task on the loop harness, the assistant must see the pinned version of each
-covering skill on its skill list before it can use the tool. If any are missing, nixie returns their
+In a conversation or task on the loop harness, the assistant must see the instructions of each
+covering skill on its list before it can use the tool. If any are missing, nixie returns their
 instructions as untrusted text in an error and skips the call. If the instructions span several
 results, the assistant retries until it has seen them all. The assistant can also read the whole
 skill with `skill.read`. Reading a reference file alone does not count. When replacing sensitive
@@ -183,10 +185,11 @@ values makes even one skill too long to show, nixie asks the assistant to read t
 counts none of it as seen. If the skill covers `skill.read` itself, nixie asks for shorter
 instructions instead.
 
-Count only versions in tool results the model received before it wrote the message that requested
-the call. Two calls in one message therefore cannot use each other's results. Nixie saves each
-version with the result in the transcript, so a restart preserves what the model saw. After
-compaction or a reload that changes the skill, the assistant must see the instructions again.
+Count a skill as seen only when the assistant received its instructions before requesting the call.
+Two calls in one message cannot use each other's results. The transcript records which version the
+assistant saw. After a restart the assistant can continue with the same transcript. Editing a skill
+does not make the assistant read it again in that context. After compaction or a rebuild, the
+assistant must see the instructions again before using a covered tool.
 
 See [Skills](#skills) for which versions a task can read and
 [the call’s scope and result](../connectors/tool-calls.md#the-calls-scope-and-result) for the checks

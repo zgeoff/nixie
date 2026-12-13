@@ -1,5 +1,3 @@
-export type { SkillReloadChange, SkillReloadEvent } from './skill/build-skill-reload-kind';
-export { buildSkillReloadKind } from './skill/build-skill-reload-kind';
 export { buildSkillTools } from './skill/build-skill-tools';
 export type { SkillVendorContext } from './skill/build-skill-vendor-tool';
 export { buildSkillVendorTool } from './skill/build-skill-vendor-tool';
@@ -13,15 +11,9 @@ export type {
   SourcedSkill,
 } from './skill/skill-source';
 
-export type { TaskSkill, TaskSkillsQuery } from './skill/load-or-pin-task-skills';
-export { loadOrPinTaskSkills } from './skill/load-or-pin-task-skills';
+export { readTaskSkills } from './skill/read-task-skills';
 export { readCoveringSkills } from './skill/read-covering-skills';
-export { joinListedSkills } from './skill/join-listed-skills';
-export { loadSkillPin } from './skill/load-skill-pin';
 export { readPendingSkillProposals } from './skill/read-pending-skill-proposals';
-export type { SkillPinInput } from './skill/record-skill-pin';
-export { recordSkillPin } from './skill/record-skill-pin';
-export { recordSkillReload } from './skill/record-skill-reload';
 export type { SkillCatalog } from './skill/render-skill-catalog';
 export { renderSkillCatalog } from './skill/render-skill-catalog';
 export { renderListedSkillCatalog } from './skill/render-listed-skill-catalog';

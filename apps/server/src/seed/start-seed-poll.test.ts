@@ -7,7 +7,7 @@ import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import { refreshDefinitions } from '../definition/refresh-definitions';
+import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { createServerContext } from '../server/create-server-context';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import { startTestLog } from '../test-utils/start-test-log';
@@ -105,9 +105,9 @@ test('it reports the definitions ready again once the source returns to its last
   await waitForCondition(() => parts.state.read().definitions.isReady);
   await waitForCondition(() => clock.countPending() === 1);
   await writeFile(join(root, 'skills', 'tide-tables', 'SKILL.md'), '# Tides, by port\n');
+  await runDefinitionsSeed(parts);
 
-  const refused = await refreshDefinitions(parts, parts.inForce);
-
+  const refused = parts.inForce.read();
   const afterRefusal = parts.state.read().definitions.isReady;
 
   await writeFile(join(root, 'skills', 'tide-tables', 'SKILL.md'), skill);
