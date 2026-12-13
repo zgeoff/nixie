@@ -8,6 +8,10 @@ interface NormalizedSpans {
 // Spans that do not cover the text from its start to its end, in order, make the whole message one
 // typed span, as the client does for an edit it cannot place.
 export function normalizeSpans(text: string, spans: readonly Span[]): NormalizedSpans {
+  if (text === '') {
+    return { spans: [], labelled: spans.length === 0 ? 'as_sent' : 'unknown' };
+  }
+
   if (isSpanCover(text, spans)) {
     return { spans, labelled: 'as_sent' };
   }
