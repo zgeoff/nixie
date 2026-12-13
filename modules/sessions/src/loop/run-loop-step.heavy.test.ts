@@ -22,6 +22,7 @@ import type { ScriptedLoopGuest, ScriptedReply } from '../test-utils/build-scrip
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { runNextStep } from '../test-utils/run-next-step';
 import { startTestSessionHost } from '../test-utils/start-test-session-host';
+import { buildSilentEndTool } from '../turn/build-silent-end-tool';
 import type { ImageTally } from '../types';
 import type { StartLoopGuest } from './types';
 
@@ -120,6 +121,7 @@ async function setupTest() {
           }),
       }),
       buildToolSearchTool(),
+      buildSilentEndTool({ ownerName: 'the owner' }),
     ],
     sources: [server.source],
   });
@@ -224,6 +226,81 @@ async function setupTest() {
     },
   };
 }
+
+test('it ends a timer wake silently after replying to a previous turn', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('The gate is closed.') },
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([{ name: 'turn.end_silently', input: {} }]),
+      },
+    ],
+    { toolNames: ['turn.end_silently'] },
+  );
+
+  await ctx.writeMessage('Is the gate closed?');
+  await ctx.runNextStep(started.runner);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'timer.fired',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { timerID: 'garden-check', taskID: 'conversation', dueAt: 1000, firedAt: 1000 },
+    },
+  ]);
+
+  await ctx.runNextStep(started.runner);
+
+  const ends = await ctx.readKinds(['model.turn_ended']);
+
+  expect(ends.map((record) => record.payload)).toMatchObject([
+    { outcome: 'finished' },
+    { outcome: 'finished', isSilent: true, turns: 1 },
+  ]);
+});
+
+test('it refuses a silent end on every step of a turn that holds an owner message', async () => {
+  const ctx = await setupTest();
+
+  const answer = buildMockLoopCallAnswer([{ name: 'turn.end_silently', input: {} }]);
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer },
+      { kind: 'answer', answer },
+      { kind: 'answer', answer: buildMockLoopAnswer('The garden is open.') },
+    ],
+    { toolNames: ['turn.end_silently'] },
+  );
+
+  await ctx.writeMessage('Is the garden open?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const request = started.scripted.sent.at(-1);
+
+  invariant(request?.type === 'request');
+
+  expect(request.input.messages.filter((message) => message.role === 'result')).toMatchObject([
+    {
+      isError: true,
+      content: [
+        { type: 'text', text: expect.stringContaining('this turn has a message from the owner') },
+      ],
+    },
+    {
+      isError: true,
+      content: [
+        { type: 'text', text: expect.stringContaining('this turn has a message from the owner') },
+      ],
+    },
+  ]);
+});
 
 test('it runs a call in process, stores its result as input, and ends the turn on the next answer', async () => {
   const ctx = await setupTest();

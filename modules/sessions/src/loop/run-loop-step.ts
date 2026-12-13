@@ -4,9 +4,11 @@ import { buildStepRunID, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
 import type { LoopHarness, SessionStep } from '../types';
+import type { TurnSilence } from '../utils/build-turn-silence';
+import { buildTurnSilence } from '../utils/build-turn-silence';
 import { SessionInvalidatedError } from '../utils/session-invalidated-error';
 import { buildLinkSession } from './build-link-session';
-import { buildLoopResult } from './build-loop-result';
+import { buildLoopResult, collectNamedInbox } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
 import { collectTurnRecords } from './collect-turn-records';
@@ -65,17 +67,20 @@ export async function runLoopStep(
 
   const stepRunID = buildStepRunID(step.input);
 
+  const silence = await readTurnSilence(step, records);
+
   const token = step.run.endpoint.startStep(
     stepRunID,
     buildLinkSession({
       records,
       fallbackKey: stepRunID,
       invalidatedThrough: step.marks.invalidatedThrough,
+      endSilently: silence.end,
     }),
     buildTaskRun(step.input),
   );
 
-  const loopStep: LoopStep = { step, loop, token: token.token, records };
+  const loopStep: LoopStep = { step, loop, token: token.token, records, silence };
 
   try {
     return await runTokenStep(loopStep);
@@ -116,6 +121,28 @@ async function readCurrentInbox(step: SessionStep): Promise<readonly LogRecord[]
 // A cleanup can abort the step after its own check of the signal, so each ending checks it again.
 function isCleanupAbort(signal: AbortSignal): boolean {
   return signal.aborted && signal.reason instanceof SessionInvalidatedError;
+}
+
+// Earlier steps can acknowledge an owner message before the turn ends, so the current inbox
+// alone cannot tell us whether the assistant owes a reply.
+async function readTurnSilence(
+  step: SessionStep,
+  records: readonly LogRecord[],
+): Promise<TurnSilence> {
+  const named = collectNamedInbox(collectTurnRecords(records));
+
+  if (named.size === 0) {
+    return buildTurnSilence([]);
+  }
+
+  const messages = await readRecords(step.run.context.log, {
+    afterSequence: 0,
+    sequences: [...named],
+    kinds: ['owner_message'],
+    limit: 1,
+  });
+
+  return buildTurnSilence(messages.map((entry) => entry.record));
 }
 
 async function runTokenStep(loop: LoopStep): Promise<StepResult> {

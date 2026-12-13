@@ -28,6 +28,14 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
 
   const rendered = await readLoopTurnInput(loop.step, unread, { start, isOpening: false });
 
+  const read = new Set(rendered.read);
+
+  for (const record of unread) {
+    if (read.has(record.sequence)) {
+      loop.silence.take(record);
+    }
+  }
+
   const payload = modelInputAddedCodec.parse({
     ...run.model,
     source: 'inbox',

@@ -9,7 +9,13 @@ test('it keys the session by the newest opening, and follows an opening the step
     buildMockLogRecord({ kind: 'model.message', sequence: 6 }),
   ];
 
-  const session = buildLinkSession({ records, fallbackKey: 'run-1', invalidatedThrough: 2 });
+  const session = buildLinkSession({
+    records,
+    fallbackKey: 'run-1',
+    invalidatedThrough: 2,
+    endSilently: () => 'ended',
+  });
+
   const before = session.key;
 
   records.push(buildMockLogRecord({ kind: 'model.transcript_opened', sequence: 9 }));
@@ -22,13 +28,23 @@ test('it keys the session by the newest opening, and follows an opening the step
 });
 
 test('it keys the session by the fallback key before any opening', () => {
-  const session = buildLinkSession({ records: [], fallbackKey: 'run-1', invalidatedThrough: 0 });
+  const session = buildLinkSession({
+    records: [],
+    fallbackKey: 'run-1',
+    invalidatedThrough: 0,
+    endSilently: () => 'ended',
+  });
 
   expect(session.key).toBe('run-1');
 });
 
 test('it grants each image and each hold for an image that a tool asks for', () => {
-  const session = buildLinkSession({ records: [], fallbackKey: 'run-1', invalidatedThrough: 0 });
+  const session = buildLinkSession({
+    records: [],
+    fallbackKey: 'run-1',
+    invalidatedThrough: 0,
+    endSilently: () => 'ended',
+  });
 
   expect({
     isReserved: session.reserveImages?.([
