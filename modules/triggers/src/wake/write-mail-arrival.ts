@@ -47,7 +47,8 @@ export async function writeMailArrival(
   const live = await readLiveWakeRules(tx, event.mailbox);
 
   const needsOwner =
-    event.mailbox.kind === 'own' && live.some((entry) => entry.rule.match.from?.includes('@owner'));
+    event.mailbox.kind === 'own' &&
+    live.some((entry) => entry.rule.match.from?.includes('@owner') === true);
 
   const ownerEmails =
     needsOwner && core.readOwnerEmails !== undefined ? await core.readOwnerEmails(tx) : [];
