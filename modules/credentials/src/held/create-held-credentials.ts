@@ -401,7 +401,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
 
     if (token.state.status === 'needs_consent') {
       throw new CredentialRefusalError(
-        `${handle.label} needs consent. Ask the user to reconnect the account.`,
+        `${handle.label} needs consent. Ask for the account to be reconnected.`,
       );
     }
 

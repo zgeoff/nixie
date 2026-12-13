@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import { answerGoogleConsent } from '../test-utils/answer-google-consent';
 import { seedConnectionStatus } from '../test-utils/seed-connection-status';
-import { startGoogleConnections } from '../test-utils/start-google-connections';
+import { googleClientID, startGoogleConnections } from '../test-utils/start-google-connections';
 
 async function setupTest() {
   const ctx = await startGoogleConnections();
@@ -71,6 +72,47 @@ test('it answers null for a connection that is forgotten', async () => {
   expect(context).toBeNull();
 });
 
+test('it asks the caller to check the outcome after a new consent replaces a live connection', async () => {
+  const ctx = await setupTest();
+  const [live] = await ctx.connections.readLiveContexts();
+
+  const pending = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+
+  ctx.provider.answerToken(async () => {
+    pending.resolve();
+
+    await release.promise;
+
+    return Response.json({});
+  });
+
+  const sending = live?.fetch(`${ctx.provider.apiOrigin}/gmail/v1/users/me/labels`);
+  const outcome = Promise.allSettled([sending]);
+
+  await pending.promise;
+
+  const renewed = answerGoogleConsent(ctx.provider, {
+    clientID: googleClientID,
+    nowMs: () => ctx.clock.now(),
+  });
+
+  for (const [code, account] of ctx.google.accounts) {
+    renewed.accounts.set(code, account);
+  }
+
+  await ctx.connect('code-work');
+
+  release.resolve();
+
+  const [result] = await outcome;
+
+  expect(result).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringContaining('Check the outcome') },
+  });
+});
+
 test('it explains how to restore access after a connection disappears', async () => {
   const ctx = await setupTest();
   const [live] = await ctx.connections.readLiveContexts();
@@ -83,7 +125,7 @@ test('it explains how to restore access after a connection disappears', async ()
 
   expect(outcome).toMatchObject({
     status: 'rejected',
-    reason: { message: expect.stringContaining('Ask the user to reconnect the account') },
+    reason: { message: expect.stringContaining('Ask for the account to be reconnected') },
   });
 });
 
@@ -99,7 +141,7 @@ test('it tells the caller to reconnect when consent expired before a read', asyn
 
   expect(outcome).toMatchObject({
     status: 'rejected',
-    reason: { message: expect.stringContaining('Ask the user to reconnect the account') },
+    reason: { message: expect.stringContaining('Ask for the account to be reconnected') },
   });
 });
 

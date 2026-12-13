@@ -103,16 +103,16 @@ export async function readRowContext(
         const latest = await readConnectionRowByID(context.log, row.connection_id);
 
         const changed =
-          latest?.binding === 'enabled' && latest.removal_counter !== current?.removal_counter;
+          latest?.binding === 'enabled' && latest.removal_counter !== binding.removalCounter;
 
         if (latest?.binding === 'enabled' && latest.turned_off_at !== null) {
-          throw new CredentialRefusalError('The user turned this connection off.');
+          throw new CredentialRefusalError('This connection is switched off.');
         }
 
         // A new consent can replace a connection while the old request is in flight.
         const guidance = changed
           ? 'The connection changed during the request. Check the outcome before trying again.'
-          : 'This connection is unavailable. Ask the user to reconnect the account if access is still needed.';
+          : 'This connection is unavailable. Ask for the account to be reconnected if access is still needed.';
 
         throw new CredentialRefusalError(guidance);
       }
