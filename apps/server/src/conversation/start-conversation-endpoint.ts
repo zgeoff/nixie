@@ -34,6 +34,7 @@ import {
   buildRemindersListTool,
 } from '@heynixie/reminders';
 import { buildSilentEndTool } from '@heynixie/sessions/turn';
+import { readCoveringSkills } from '@heynixie/skills';
 import { buildTaskStartTool } from '@heynixie/tasks/runner';
 import { buildTaskReportTool, buildTasksRunsTool } from '@heynixie/tasks/runs';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
@@ -65,6 +66,7 @@ import { buildPlacesProposeTool } from '../place/build-places-propose-tool';
 import { buildMandateTool } from '../rule/build-mandate-tool';
 import { buildRulesListTool } from '../rule/build-rules-list-tool';
 import { makeReadZone } from '../server/make-read-zone';
+import { readRunSkillList } from '../skill/read-run-skill-list';
 import { readStarterSkills } from '../skill/read-starter-skills';
 import { buildTaskStartBounds } from '../task/build-task-start-bounds';
 import type { ServerParts } from '../types';
@@ -393,7 +395,23 @@ export async function startConversationEndpoint(
     ),
   };
 
+  const coverage = { log: options.context.log, coveredTools: new Map<string, readonly string[]>() };
+
   const endpoint = await startToolEndpoint({
+    readCoveringSkills: (run, tool) => {
+      const inForce = tools.readInForce();
+
+      return readCoveringSkills(
+        coverage,
+        {
+          thread: run.thread,
+          inForce,
+          list: readRunSkillList(run, inForce),
+          isRestricted: run.skills !== undefined,
+        },
+        tool,
+      );
+    },
     toolGroups,
     socketDir: join(options.config.server.dataDir, 'run', 'tools'),
     registry,

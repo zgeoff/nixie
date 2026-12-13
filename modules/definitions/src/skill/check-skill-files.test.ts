@@ -22,6 +22,7 @@ test('it returns the checked skill for a folder that passes every check', () => 
       compatibility: null,
       metadata: {},
       allowedTools: null,
+      coveredTools: [],
     },
     files: new Map([
       ['SKILL.md', '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n'],
@@ -277,4 +278,21 @@ test('it checks and hashes a file with CRLF line endings as the seed reads it, w
     skillHash: buildContentHash(seeded),
     files: new Map([['SKILL.md', lf]]),
   });
+});
+
+test('it refuses a written skill that covers tools and whose body passes 24,000 characters', () => {
+  expect(
+    checkSkillFiles('memory-items', [
+      {
+        path: 'SKILL.md',
+        text: `---\nname: memory-items\ndescription: How to write a memory item.\ncovered-tools:\n  - memory.remember\n---\n${'a'.repeat(24_001)}`,
+      },
+    ]),
+  ).toStrictEqual([
+    {
+      path: 'skills/memory-items/SKILL.md',
+      reason:
+        'covered-tools: a skill that covers tools keeps its body within 24,000 characters, and this body holds 24,001',
+    },
+  ]);
 });

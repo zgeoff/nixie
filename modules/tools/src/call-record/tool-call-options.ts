@@ -5,6 +5,7 @@ import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { ToolGroupContext } from '../deferral/types';
+import type { CoveringSkill, SkillSighting } from '../skill-gate/types';
 import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
 import type { KeyedResult } from './types';
 
@@ -14,6 +15,9 @@ export interface WrittenAsk {
 }
 
 export interface ToolCallOptions {
+  readonly skillsSeen?: readonly SkillSighting[];
+  readonly readCoveringSkills?: (run: ToolRun, tool: string) => Promise<readonly CoveringSkill[]>;
+
   readonly registry: ToolRegistry;
   readonly decide: DecisionPoint;
 

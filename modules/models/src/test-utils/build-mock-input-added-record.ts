@@ -17,6 +17,7 @@ interface InputAddedOverrides {
   readonly sequence?: number;
   readonly payload?: InputSource;
   readonly messages?: InputMessage[];
+  readonly skillsShown?: { name: string; skillHash: string }[];
 
   // an images record's markers name their record, and an inbox record's name only a place
   readonly markers?: { record?: number; place: number; text: string }[];
@@ -44,6 +45,7 @@ export function buildMockInputAddedRecord(overrides: InputAddedOverrides = {}): 
           (isImages
             ? []
             : [{ role: 'user', content: [{ type: 'text', text: 'Older images were left out.' }] }]),
+        ...(overrides.skillsShown === undefined ? {} : { skillsShown: overrides.skillsShown }),
         ...(markers === undefined ? {} : { markers }),
       },
     },

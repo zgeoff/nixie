@@ -42,6 +42,7 @@ import { pickDecidedMessage } from './settle/pick-decided-message';
 import { readQueuedResult } from './settle/read-queued-result';
 import { toCallToolResult } from './settle/to-call-tool-result';
 import type { Settled } from './settle/types';
+import { writeSkillShownCall } from './skill-gate/write-skill-shown-call';
 import type {
   DirectResult,
   OpenRepeat,
@@ -112,6 +113,21 @@ export async function runToolCall(
   }
 
   const isListed = found !== null && run.tools.includes(requested.tool);
+  const seen = options.skillsSeen;
+
+  if (isListed && seen !== undefined && options.readCoveringSkills !== undefined) {
+    const covering = await options.readCoveringSkills(run, requested.tool);
+
+    const unseen = covering.filter(
+      (skill) =>
+        !seen.some((item) => item.name === skill.name && item.skillHash === skill.skillHash),
+    );
+
+    if (unseen.length > 0) {
+      return writeSkillShownCall(requestRecorder, requested.tool, unseen);
+    }
+  }
+
   const pinned = findToolPins(run.connectionPins, requested.tool);
   const inputResolver = found !== null && isListed ? found.definition.resolveInput : undefined;
 

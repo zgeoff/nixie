@@ -305,6 +305,7 @@ function buildStepCallOptions(options: ToolCallOptions, step: StepCallHooks): To
   return {
     ...options,
     writeBesideResult: step.writeBesideResult,
+    ...(step.skillsSeen === undefined ? {} : { skillsSeen: step.skillsSeen }),
     ...(requireStepHeld === undefined
       ? {}
       : {

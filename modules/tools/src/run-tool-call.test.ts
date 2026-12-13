@@ -6007,3 +6007,113 @@ test('it cuts a vault secret with its marker, a card code beside no digit, and l
     'pw [vault password removed: A3] code [vault card code removed: B7] id 15812 the end',
   );
 });
+
+test('it shows the current version before resolving a call when the transcript holds only the previous version', async () => {
+  const resolveInput = mock(() =>
+    Promise.resolve({ status: 'ok' as const, input: { query: 'tides' } }),
+  );
+
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read', resolveInput })],
+    ownValues: () => ['harbour marker'],
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'tides' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    {
+      ...ctx.options,
+      skillsSeen: [{ name: 'note-keeping', skillHash: 'sha256:old' }],
+      readCoveringSkills: () =>
+        Promise.resolve([
+          {
+            name: 'note-keeping',
+            skillHash: 'sha256:new',
+            text: 'Check the harbour marker first.',
+            files: [],
+          },
+        ]),
+    },
+  );
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  const [called, shown] = entries.map((entry) => entry.record);
+
+  expect(result).toMatchObject({
+    isError: true,
+    content: [{ type: 'text', text: expect.stringContaining('Check the [secret removed] first.') }],
+  });
+
+  expect(resolveInput).not.toHaveBeenCalled();
+
+  expect([
+    entries.length,
+    called?.decision,
+    shown?.kind,
+    shown?.parent,
+    shown?.contentSource,
+  ]).toStrictEqual([2, null, 'tool_result', called?.sequence, 'untrusted']);
+});
+
+test('it asks and queues nothing until the assistant sees the covering skill', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'files_delete',
+        execution: 'queued',
+        declaration: { effects: ['delete'] },
+      }),
+    ],
+  });
+
+  await runToolCall(
+    { tool: 'files_delete', input: { query: 'old' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['files_delete'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    {
+      ...ctx.options,
+      skillsSeen: [],
+      readCoveringSkills: () =>
+        Promise.resolve([
+          { name: 'file-care', skillHash: 'sha256:one', text: 'Check the date.', files: [] },
+        ]),
+    },
+  );
+
+  const proposals = await readRecords(ctx.log, { afterSequence: 0, kinds: ['proposals.proposed'] });
+
+  expect([ctx.queue.actions, proposals]).toStrictEqual([[], []]);
+});
+
+test.each([
+  { reason: 'missing scope', tools: [], input: { query: 'milk' } },
+  { reason: 'invalid arguments', tools: ['notes_read'], input: { query: 10 } },
+])('it reads no skill for a call refused for $reason', async (row) => {
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
+
+  const lookup = mock(() => Promise.resolve([]));
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: row.input, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: row.tools,
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    { ...ctx.options, skillsSeen: [], readCoveringSkills: lookup },
+  );
+
+  expect(result.isError).toBeTrue();
+  expect(lookup).not.toHaveBeenCalled();
+});

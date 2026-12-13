@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { SkillFrontmatter } from '../types';
 
+// A row stored before skills could cover tools holds no coveredTools.
 export const storedSkillFrontmatterSchema = z.object({
   name: z.string(),
   description: z.string(),
@@ -8,4 +8,5 @@ export const storedSkillFrontmatterSchema = z.object({
   compatibility: z.string().nullable(),
   allowedTools: z.string().nullable(),
   metadata: z.record(z.string(), z.string()),
-}) satisfies z.ZodType<SkillFrontmatter>;
+  coveredTools: z.string().array().exactOptional(),
+});

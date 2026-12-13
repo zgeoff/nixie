@@ -1,4 +1,4 @@
-import { buildGuardedForms } from '@heynixie/egress/credential';
+import { buildGuardedForms, scrubMarkedText } from '@heynixie/egress/credential';
 import type {
   ContentSource,
   Decision,
@@ -102,7 +102,7 @@ export interface CallRecorder {
   // writes it, so a call whose result needs nothing more than the record commits once.
   readonly writeCall: (
     decided: CallPolicy | null,
-    settle?: (called: CalledRecord) => Settled | null,
+    settle?: (called: CalledRecord, scrub: (text: string) => string) => Settled | null,
   ) => Promise<WrittenCall>;
   readonly writeSettled: (callSequence: number, settled: Settled) => Promise<WrittenResult>;
 
@@ -395,7 +395,10 @@ export function makeCallRecorder(
 
         // A call that writes a new ask commits before its result, so a crash between the two
         // leaves the ask that a rerun of the step finds and asks no second time.
-        const settled = proposed.shortID === null ? (settle?.(called) ?? null) : null;
+        const settled =
+          proposed.shortID === null
+            ? (settle?.(called, (text) => scrubMarkedText(text, guarded)) ?? null)
+            : null;
 
         if (settled === null) {
           return { ...called, result: null };

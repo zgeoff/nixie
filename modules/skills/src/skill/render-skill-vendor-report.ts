@@ -20,16 +20,17 @@ export function renderSkillVendorReport(report: SkillVendorReport): string {
   const sections = [
     '## Review report',
     "nixie built this report in code from the skill's files. It points at what to read; it approves nothing, and only your merge lets the skill in.",
+    '### Fields the skill declares',
+    renderFields(report.frontmatter),
     '### Destination-like tokens',
     renderList(tokens, 'None found.'),
     '### Commands that install a package or reach the network',
     renderList(commands, 'None found.'),
-    '### Fields the skill declares',
-    renderFields(report.frontmatter),
     ...renderSignature(report.signature),
     ...renderSkipped(report.skipped),
   ];
 
+  // the fields come first, so a cut never drops the tools the skill covers
   return cutReport(sections.join('\n\n'));
 }
 
@@ -98,19 +99,6 @@ function renderCommand(command: ScriptCommand): string {
   return `- ${renderCode(`${command.path}:${String(command.line)}`)} ${label}: ${renderCode(command.text)}`;
 }
 
-const maxListItems = 50;
-
-function renderList(items: readonly string[], empty: string): string {
-  if (items.length === 0) {
-    return empty;
-  }
-
-  const shown = items.slice(0, maxListItems);
-  const more = items.length - shown.length;
-
-  return more > 0 ? [...shown, `- and ${String(more)} more`].join('\n') : shown.join('\n');
-}
-
 function renderFields(frontmatter: SkillFrontmatter): string {
   const allowed = frontmatter.allowedTools;
   const compatibility = frontmatter.compatibility;
@@ -122,7 +110,26 @@ function renderFields(frontmatter: SkillFrontmatter): string {
     compatibility === null
       ? '- `compatibility`: not set'
       : `- \`compatibility\`: ${renderCode(compatibility)}`,
+    frontmatter.coveredTools.length === 0
+      ? '- `covered-tools`: not set'
+      : [
+          '- `covered-tools`: a call of each shows the skill first, until the model has seen it:',
+          ...frontmatter.coveredTools.map((tool) => `  - ${renderCode(tool)}`),
+        ].join('\n'),
   ].join('\n');
+}
+
+const maxListItems = 50;
+
+function renderList(items: readonly string[], empty: string): string {
+  if (items.length === 0) {
+    return empty;
+  }
+
+  const shown = items.slice(0, maxListItems);
+  const more = items.length - shown.length;
+
+  return more > 0 ? [...shown, `- and ${String(more)} more`].join('\n') : shown.join('\n');
 }
 
 function renderSignature(signature: CommitSignature): readonly string[] {

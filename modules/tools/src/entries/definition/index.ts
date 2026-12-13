@@ -73,3 +73,4 @@ export type { ConnectionUnavailable } from '../../failure/types';
 export { buildConnectionUnavailable } from '../../failure/build-connection-unavailable';
 export { ToolResultRefusedError } from '../../types';
 export { deriveJSONSchema } from '../../schema/derive-json-schema';
+export type { SkillSighting, CoveringSkill } from '../../skill-gate/types';

@@ -45,3 +45,19 @@ test('it collects nothing from text that is not JSON', () => {
 
   expect(collectBodyMatches(body, schema)).toStrictEqual([]);
 });
+
+test('it reads the skill JSON in a fenced tool result', () => {
+  const body = {
+    messages: [
+      {
+        role: 'user',
+        content:
+          '<tool-result source="untrusted" fence="ab">\n{"skill":"tide-tables"}\n</tool-result fence="ab">',
+      },
+    ],
+  };
+
+  const schema = z.object({ skill: z.string() });
+
+  expect(collectBodyMatches(body, schema)).toStrictEqual([{ skill: 'tide-tables' }]);
+});

@@ -72,6 +72,11 @@ For calls outside that list, skip validation against the tool's schema so errors
 schema. For a listed tool, the host can end the call before checking policy if the input is invalid
 or the tool refuses the call.
 
+For a listed tool on the loop harness, check [covering skills](../core/definitions.md#covered-tools)
+after input validation and before resolving arguments. When the assistant needs the instructions,
+record the call and its result together. Skip policy, charges, proposals and queued work until the
+assistant retries. Showing instructions leaves the task's call allowance intact.
+
 When listing a tool, the endpoint can omit the connection argument if one connection is reachable or
 require the caller to choose among several. Check resolved input against the connection pins because
 the guest can pass a connection the pins exclude. If the check fails, skip destination reads,
