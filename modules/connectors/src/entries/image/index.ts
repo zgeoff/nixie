@@ -1,5 +1,6 @@
 export type { ImageToolOptions } from '../../image/types';
 export { buildImageTools } from '../../image/build-image-tools';
+export { collectImageProfiles } from '../../image/collect-image-profiles';
 export type { ImageProfile, ImagesConfig } from '../../image/images-config-schema';
 export { imagesConfigSchema } from '../../image/images-config-schema';
 export type { ImageSize } from '../../image/image-size';

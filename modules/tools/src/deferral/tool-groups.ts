@@ -95,6 +95,11 @@ const placed: readonly ToolGroup[] = [
     buildText: () => 'write notes for research, a long thought, or a page you work from.',
   },
   {
+    id: 'models',
+    names: ['model.list'],
+    buildText: () => 'choose a task model or an image profile.',
+  },
+  {
     id: 'tasks',
     names: ['task.'],
     buildText: () => 'start a task for work that should run on its own, and manage your tasks.',
