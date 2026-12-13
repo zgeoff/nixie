@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.165.0](https://github.com/zgeoff/nixie/compare/v0.164.0...v0.165.0) (2026-12-13)
+
+
+### Features
+
+* **skills:** show a skill before the loop calls a tool it covers ([#1984](https://github.com/zgeoff/nixie/issues/1984)) ([059a78f](https://github.com/zgeoff/nixie/commit/059a78f2ac0159fe7ea07bee01357076ab03c807))
+
 ## [0.164.0](https://github.com/zgeoff/nixie/compare/v0.163.2...v0.164.0) (2026-12-13)
 
 
