@@ -3,8 +3,8 @@ import { devicePagePaths } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
+import { PageFrame } from './page-frame';
 import { parseFrameMessage } from './parse-frame-message';
 import type { PageDataNotice, PageDelivery } from './types';
 import { useSendPageEvent } from './use-send-page-event';
@@ -28,8 +28,6 @@ export interface PageRegionProps {
   // called when the page's frame sees a touch or a pointer move, which never reaches this page
   readonly onTouch: (() => void) | undefined;
 }
-
-const frameStyle = css({ border: '0', display: 'block', height: '100%', width: '100%' });
 
 // A page in a sealed frame: `allow-scripts` and nothing else, so its origin is opaque. Each time the
 // frame loads it gets the retained message, then each message it has not seen. The device hears the
@@ -130,15 +128,7 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   }, [readyCount, props.notices, region, shown]);
 
   return (
-    <iframe
-      className={frameStyle}
-      data-testid={`page-${region}`}
-      ref={frame}
-      referrerPolicy="no-referrer"
-      sandbox="allow-scripts"
-      src={`${devicePagePaths.frames}${props.frame}`}
-      title={`Page ${region}`}
-    />
+    <PageFrame ref={frame} region={region} source={`${devicePagePaths.frames}${props.frame}`} />
   );
 }
 

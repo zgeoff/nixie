@@ -3,7 +3,6 @@ import type { NoticeSend } from '@heynixie/channels';
 import type { Connections, DatabaseHeldBackend } from '@heynixie/connections/runtime';
 import type { ComputerTools } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
-import type { RenderSandbox } from '@heynixie/connectors/web';
 import type { DefinitionsExportSweep, SeedResult } from '@heynixie/definitions';
 import type { DeviceStreams } from '@heynixie/devices';
 import type { Mcp } from '@heynixie/mcp';
@@ -31,6 +30,7 @@ import type { ServerInputs } from './server-inputs';
 import type { CallsPart } from './start-calls-part';
 import type { CodeRunPart } from './start-code-run-part';
 import type { GoogleToolsPart } from './start-google-tools-part';
+import type { RenderPart } from './start-render-part';
 import type { Tools } from './tools';
 
 export interface ServerPartValues {
@@ -50,7 +50,7 @@ export interface ServerPartValues {
   readonly vault_default_group: void;
   readonly vault_pending_sweep: void;
   readonly vault_tap_sweep: void;
-  readonly render: RenderSandbox | null;
+  readonly render: RenderPart | null;
   readonly code_run: CodeRunPart;
   readonly web_search: ConversationSearch;
   readonly image_tools: ConversationImages;

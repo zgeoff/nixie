@@ -64,6 +64,26 @@ shell so the browser can load the screen without reading conversation state. Whe
 share a channel, one tab normally keeps the device feed open and relays the device state. Without
 that channel, tabs connect individually.
 
+## Device screens and previews
+
+Use the same web components for the live screen and `device.preview`. Both choose a full-screen show
+first, then a layout with content or a background, then the idle scene. The live screen keeps a
+covered layout mounted so its pages keep their state. A preview draws only the visible content.
+
+When adding a region type, put its appearance in the shared grid. Supply live data, interactions and
+error reporting from the device view. Supply a fixed time, the device's time zone, its theme and
+local files from the preview. Older devices that omit the theme get a light preview. Both paths use
+the same Markdown, text fitting and image placement.
+
+The server build packages a standalone browser script and stylesheet beside the server. For each
+preview the server sends those files, the screen data and the files the screen needs to the render
+sandbox. A page gets its retained message and the last replies to its declared fetches. The browser
+waits for images, frames and fonts and fits the text before the sandbox takes the picture.
+
+A preview needs the connected device's dimensions and pixel ratio. It can differ from the live
+screen when fonts differ or when a page has changed since the last retained update. You can’t tell
+from a successful preview whether the device displayed the content.
+
 ## Conversation and activity
 
 The conversation and task views show messages beside the recorded activity of each step, so the user

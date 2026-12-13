@@ -35,7 +35,7 @@ export function useFitText(
 const minFontPx = 1;
 const searchSteps = 12;
 
-function fitText(container: HTMLElement | null, content: HTMLElement | null): void {
+export function fitText(container: HTMLElement | null, content: HTMLElement | null): void {
   if (container === null || content === null) {
     return;
   }

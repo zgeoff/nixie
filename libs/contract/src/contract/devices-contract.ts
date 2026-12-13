@@ -37,6 +37,7 @@ export const pixelsSchema = z.object({
   // the IANA time zone of the device's browser, which a clock region shows its time in; a page that
   // sends none gets the deployment's default zone in a preview
   timeZone: z.string().max(64).refine(isTimeZone, 'an IANA time zone').exactOptional(),
+  theme: z.enum(['light', 'dark']).exactOptional(),
 });
 
 const layoutRegionSchema = z.object({

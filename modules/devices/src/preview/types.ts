@@ -1,15 +1,12 @@
 import type { PageData, ScreenContent } from '@heynixie/contract';
 import type { PageFetchReply } from '@heynixie/wire/fetch';
-import type { RenderFile } from '@heynixie/wire/render';
+import type { DeviceSurface, RenderFile } from '@heynixie/wire/render';
 import type { LayoutView } from '../types';
 
-// What the screen draws, as the device page picks it: the blocks of a show or of the idle scene, or
-// the layout.
-export type PreviewSurface =
-  | { readonly kind: 'blocks'; readonly blocks: readonly ScreenContent[] }
-  | { readonly kind: 'layout'; readonly layout: LayoutView };
+export type PreviewSurface = DeviceSurface<ScreenContent, LayoutView>;
 
 export interface PreviewPageInput {
+  readonly assets: readonly RenderFile[];
   readonly surface: PreviewSurface;
 
   // the file of each image the surface shows, by the image's short ID; an image with no file draws
@@ -29,4 +26,5 @@ export interface PreviewPageInput {
 
   readonly nowMs: number;
   readonly timeZone: string;
+  readonly theme: 'light' | 'dark';
 }

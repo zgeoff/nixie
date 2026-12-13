@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
-import { css } from '../styled-system/css';
 import { useBlobURL } from '../utils/use-blob-url';
 import { useNixieClient } from '../utils/use-nixie-client';
+import { DevicePicture } from './device-picture';
 
 export interface DeviceImageProps {
   readonly image: string;
@@ -12,16 +12,6 @@ export interface DeviceImageProps {
   // called once for each image and reason when the picture cannot be read or drawn
   readonly onFail?: (message: string) => void;
 }
-
-const whole = css({ height: '100%', objectFit: 'contain', width: '100%' });
-
-// 'fill' scales the picture to cover the screen, centres it and crops the overflow evenly.
-const fill = css({
-  height: '100%',
-  objectFit: 'cover',
-  objectPosition: 'center',
-  width: '100%',
-});
 
 export function DeviceImage(props: DeviceImageProps): ReactNode {
   const nixie = useNixieClient();
@@ -62,14 +52,12 @@ export function DeviceImage(props: DeviceImageProps): ReactNode {
   }
 
   return (
-    <img
-      alt="Picture"
-      className={props.fit === 'fill' ? fill : whole}
-      data-fit={props.fit}
+    <DevicePicture
+      fit={props.fit}
       onError={() => {
         reportOnce('the picture could not be decoded');
       }}
-      src={url}
+      source={url}
     />
   );
 }

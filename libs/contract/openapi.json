@@ -25614,6 +25614,13 @@
                   "timeZone": {
                     "type": "string",
                     "maxLength": 64
+                  },
+                  "theme": {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark"
+                    ]
                   }
                 },
                 "required": [
@@ -33738,6 +33745,13 @@
                               "timeZone": {
                                 "type": "string",
                                 "maxLength": 64
+                              },
+                              "theme": {
+                                "type": "string",
+                                "enum": [
+                                  "light",
+                                  "dark"
+                                ]
                               }
                             },
                             "required": [

@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
+import { dirname, join } from 'node:path';
 import { nixieSchema } from '@heynixie/db/migration';
 import { readTestBundle } from '../test-utils/read-test-bundle';
 import { testBuildIDs } from '../test-utils/test-build-ids';
+import { readDevicePreviewBuild } from './read-device-preview-build';
 
 test('it builds a release bundle with no fault point, no test rule and no test sandbox', async () => {
   const bundle = await readTestBundle(false);
@@ -13,6 +15,24 @@ test('it builds a test bundle with every test-build ID the server reaches', asyn
   const bundle = await readTestBundle(true);
 
   expect(bundle.testBuildIDs).toStrictEqual(testBuildIDs);
+});
+
+test.each([
+  { kind: 'release', isTestBuild: false },
+  { kind: 'test', isTestBuild: true },
+])('it ships the offline screen and Panda styles beside the $kind server', async (row) => {
+  const bundle = await readTestBundle(row.isTestBuild);
+
+  const directory = dirname(bundle.entry);
+
+  const preview = await readDevicePreviewBuild();
+  const script = await Bun.file(join(directory, 'screen.js')).bytes();
+  const styles = await Bun.file(join(directory, 'screen.css')).bytes();
+  const originalScript = await Bun.file(join(preview, 'screen.js')).bytes();
+  const originalStyles = await Bun.file(join(preview, 'screen.css')).bytes();
+
+  expect(Buffer.from(script).equals(originalScript)).toBeTrue();
+  expect(Buffer.from(styles).equals(originalStyles)).toBeTrue();
 });
 
 test.each([

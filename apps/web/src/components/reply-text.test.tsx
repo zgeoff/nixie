@@ -2,6 +2,15 @@ import { expect, test } from 'bun:test';
 import { render } from '../test-utils/render';
 import { ReplyText } from './reply-text';
 
+test('it keeps an empty image label on a link in chat', () => {
+  const rendered = render(<ReplyText text="![](https://charts.test/rain.png)" />);
+
+  expect(rendered.getByRole('link', { name: 'image:' })).toHaveAttribute(
+    'href',
+    'https://charts.test/rain.png',
+  );
+});
+
 test('it renders bold, lists, links and code blocks', () => {
   const rendered = render(
     <ReplyText

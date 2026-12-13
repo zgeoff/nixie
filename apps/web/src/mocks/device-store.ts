@@ -9,6 +9,7 @@ const resizes = new Collection({
     height: z.int(),
     pixelRatio: z.number(),
     timeZone: z.string().nullable(),
+    theme: z.enum(['light', 'dark']).nullable(),
   }),
 });
 

@@ -64,6 +64,7 @@ export const mockDeviceProcedures = {
       height: options.input.height,
       pixelRatio: options.input.pixelRatio,
       timeZone: options.input.timeZone ?? null,
+      theme: options.input.theme ?? null,
     });
 
     return {};

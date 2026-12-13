@@ -1,7 +1,9 @@
+import { copyFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { sqliteWorkerEntry } from '@heynixie/db/database';
 import type { BunPlugin } from 'bun';
 import { testBuildIDs } from '../test-utils/test-build-ids';
+import { readDevicePreviewBuild } from './read-device-preview-build';
 
 export interface ReleaseBundle {
   readonly files: readonly string[];
@@ -39,7 +41,7 @@ export async function writeReleaseBundle(
 
     // a bundle cannot inline a native addon, so the image carries the package beside the bundle
     external: ['onnxruntime-node'],
-    define: { NIXIE_TEST_BUILD: String(isTestBuild) },
+    define: { NIXIE_TEST_BUILD: String(isTestBuild), NIXIE_SERVER_BUNDLE: 'true' },
     plugins: isTestBuild ? [sourceDirPlugin] : [],
   });
 
@@ -48,8 +50,17 @@ export async function writeReleaseBundle(
 
   const text = texts.join('\n');
 
+  const preview = await readDevicePreviewBuild();
+
+  const assets = ['screen.css', 'screen.js'];
+
+  await Promise.all(assets.map((file) => copyFile(join(preview, file), join(outdir, file))));
+
   return {
-    files: result.outputs.map((output) => output.path.slice(outdir.length + 1)).toSorted(),
+    files: [
+      ...assets,
+      ...result.outputs.map((output) => output.path.slice(outdir.length + 1)),
+    ].toSorted(),
     testBuildIDs: testBuildIDs.filter((id) => text.includes(id)),
   };
 }

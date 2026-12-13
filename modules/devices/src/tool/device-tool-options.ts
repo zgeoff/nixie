@@ -2,6 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { FetchBackoff, FetchSandbox, RenderSandbox } from '@heynixie/connectors/web';
 import type { AddressCheck } from '@heynixie/egress/address';
 import type { Definitions, Log } from '@heynixie/log/records';
+import type { RenderFile } from '@heynixie/wire/render';
 import type { DeviceStreams } from '../stream/create-device-streams';
 
 // The server wires it from the calls module, so neither module imports the other.
@@ -47,6 +48,7 @@ export interface DeviceFetching {
 }
 
 export interface DevicePreviewOptions {
+  readonly assets: readonly RenderFile[];
   readonly draw: RenderSandbox['draw'];
   readonly canSaveImages?: boolean;
 

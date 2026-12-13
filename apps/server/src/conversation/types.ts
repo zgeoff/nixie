@@ -2,7 +2,6 @@ import type { ErasureStuckPort } from '@heynixie/api';
 import type { ImageProvider, ImagesConfig } from '@heynixie/connectors/image';
 import type { AudioListener } from '@heynixie/connectors/listen';
 import type { SearchProvider } from '@heynixie/connectors/search';
-import type { RenderSandbox } from '@heynixie/connectors/web';
 import type { DefinitionsContext, DefinitionsInForce } from '@heynixie/definitions';
 import type { DeviceStreams } from '@heynixie/devices';
 import type { GuardedValue } from '@heynixie/egress/credential';
@@ -13,6 +12,7 @@ import type { PlaceContext } from '@heynixie/policy/place';
 import type { SkillVendorContext } from '@heynixie/skills';
 import type { ActionQueue, ToolDefinition, ToolSource } from '@heynixie/tools/definition';
 import type { ConnectionScope, WrittenAsk } from '@heynixie/tools/run';
+import type { RenderPart } from '../part/start-render-part';
 import type { buildMandateTool } from '../rule/build-mandate-tool';
 import type { BuildCodingStart } from '../types';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
@@ -40,7 +40,7 @@ export interface ConversationEndpointTools {
   readonly computer: readonly ToolDefinition[];
 
   // null when the sandbox manifest holds no render image, so a preview has no picture
-  readonly render: RenderSandbox | null;
+  readonly render: RenderPart | null;
 
   // the tools on coding sessions, none without a coding runner
   readonly coding: readonly ToolDefinition[];

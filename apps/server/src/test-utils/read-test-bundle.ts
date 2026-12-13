@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { readTestTemplate } from '@heynixie/testing';
 import { z } from 'zod';
+import { readDevicePreviewInputs } from '../release/read-device-preview-build';
 import type { ReleaseBundle } from '../release/write-release-bundle';
 import { writeReleaseBundle } from '../release/write-release-bundle';
 
@@ -64,7 +65,14 @@ function writeBundleTemplate(isTestBuild: boolean): Promise<string> {
     name,
     ...(isTestBuild ? { checkout: repoRoot } : {}),
     root: repoRoot,
-    inputs: ['{apps,modules,libs,adapters,guests}/*/src/**/*', '*/*/package.json', 'bun.lock'],
+    inputs: [
+      'apps/{server,backup-job,model-gateway}/src/**/*',
+      '{modules,libs,adapters,guests}/*/src/**/*',
+      ...readDevicePreviewInputs(),
+      '*/*/package.json',
+      'tsconfig.base.json',
+      'bun.lock',
+    ],
     write: async (building) => {
       const bundle = await writeReleaseBundle(join(building, 'out'), isTestBuild);
 

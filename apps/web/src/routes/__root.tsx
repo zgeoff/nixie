@@ -8,9 +8,9 @@ import {
 import type { ReactNode } from 'react';
 import { CallGate } from '../call/call-gate';
 import { AppShell } from '../components/app-shell';
+import { documentBody } from '../components/document-body';
 import { DeviceFeedProvider } from '../device/device-feed-provider';
 import { LiveProvider } from '../live/live-provider';
-import { css } from '../styled-system/css';
 import styles from '../styles.css?url';
 import { buildThemeScript } from '../theme/build-theme-script';
 import { themePalette } from '../theme/theme-palette';
@@ -44,7 +44,7 @@ function RootDocument(): ReactNode {
       <head>
         <HeadContent />
       </head>
-      <body className={css({ fontFamily: 'sans', lineHeight: 'relaxed' })}>
+      <body className={documentBody}>
         <NixieClientContext value={{ client: context.client, queryUtils: context.queryUtils }}>
           <LiveProvider>
             <DeviceFeedProvider>

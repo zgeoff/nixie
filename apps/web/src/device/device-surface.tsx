@@ -1,7 +1,7 @@
+import { pickDeviceSurface } from '@heynixie/wire/render';
 import type { ReactNode } from 'react';
 import { css } from '../styled-system/css';
 import { LayoutView } from './layout-view';
-import { pickSurface } from './pick-surface';
 import { ScreenView } from './screen-view';
 import type { DeviceEvents } from './types';
 
@@ -24,7 +24,7 @@ const covered = css({
 
 export function DeviceSurface(props: DeviceSurfaceProps): ReactNode {
   const events = props.events;
-  const surface = pickSurface(events.event, events.layout);
+  const surface = pickDeviceSurface(events.event, events.layout);
 
   return (
     <div className={area}>

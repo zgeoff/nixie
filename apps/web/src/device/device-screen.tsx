@@ -5,8 +5,8 @@ import { DeviceSurface } from './device-surface';
 import { FullscreenButton } from './fullscreen-button';
 import { useDeviceFeed } from './use-device-feed';
 import { useRevealOnTouch } from './use-reveal-on-touch';
+import { useViewPixels } from './use-view-pixels';
 import { useWakeLock } from './use-wake-lock';
-import { useWindowPixels } from './use-window-pixels';
 
 export interface DeviceScreenProps {
   readonly onClose: () => void;
@@ -41,7 +41,7 @@ export function DeviceScreen(props: DeviceScreenProps): ReactNode {
   const events = useSyncExternalStore(feed.subscribe, feed.getSnapshot, feed.getSnapshot);
 
   useWakeLock(events.connection === 'open');
-  useWindowPixels();
+  useViewPixels();
 
   const touch = useRevealOnTouch();
 
