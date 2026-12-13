@@ -35,9 +35,10 @@ await surroundings.set({ value: 'others_present', version: 3 });
 - Store one value across your clients. Start at Private. Only you can set it. Never infer who else
   can access a device from this setting.
 - Commit the value and the event together. Repeating the current value succeeds silently. On a
-  conflicting stale edit, show the latest choice before you try again. When offline, show that a
-  change has yet to reach nixie and leave the last confirmed choice visible. Ask for a new tap on
-  reconnect so an offline edit cannot overwrite a newer choice.
+  conflicting stale edit, show the latest choice before you try again. A lock or connection cover
+  hides the setting and any pending change. When the client reopens, show the last confirmed value
+  and ask for a new tap if the change never reached nixie. Never apply a pending offline edit
+  automatically.
 - On a change, give the conversation one factual notice, such as “Others are present.” or “The
   setting is now Private.” After a restart or compaction, render the current choice once with the
   conversation status. When opening a session, acknowledge pending changes through the version in

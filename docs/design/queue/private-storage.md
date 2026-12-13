@@ -47,6 +47,9 @@ await projects.list(saved, 'icons');
 await projects.read(saved, { file: 'j3ar697gxx' }); // → the original 312 bytes
 await projects.commit(saved, [{ move: 'icons/moon.svg', to: 'moon.svg' }], requestForMove);
 // → a new revision. Reading saved still resolves icons/moon.svg.
+const head = await projects.head(saved.project);
+await projects.restore(head, saved.revision, restoreRequest);
+// → a new working revision with the paths and file IDs from saved
 
 // The storage module owns these contracts. Request carries the caller's scope and operation ID.
 type Snapshot = { project: string; revision: string };
@@ -82,6 +85,9 @@ await withWriteTransaction(writer, async (tx) => {
   Derive directories from file paths. List an empty path as the root.
 - Apply changes in order to the expected revision. Reject a move onto an existing file. A put at an
   existing path keeps the file ID. Removing and recreating it gives the new file a new ID.
+- Restore a whole tree from a readable revision in the same project. Check the expected head at
+  commit and return the same stale error as an edit. Reuse historical file IDs, including deleted
+  files. Restoring never moves the published pin.
 - Use one writer transaction for revision metadata, the current pointer, the consuming feature's
   changes and the log entry. Allow a caller to pin a specific snapshot in the same transaction.
 - When the expected revision is stale, report the current revision and change nothing. A retry of a
