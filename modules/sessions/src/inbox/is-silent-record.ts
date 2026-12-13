@@ -10,6 +10,7 @@ export function isSilentRecord(record: Pick<LogRecord, 'kind' | 'thread' | 'payl
     isSilentFire(record) ||
     record.kind === 'call.spoke' ||
     isQueuedApproval(record) ||
+    (record.kind === 'action.outcome' && record.payload['isIntermediate'] === true) ||
     (record.kind === 'task.wake' && typeof record.payload['actionID'] === 'string')
   );
 }

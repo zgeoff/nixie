@@ -719,7 +719,7 @@ test('it yields a state event only when a session state changed, and ends a sess
 
   ctx.gateway.sessions.delete('cloud.3f9a1c2e.a');
 
-  const missing = await ctx.readPages('g0', 2, bound);
+  const missing = await ctx.readPages('g0', 1, bound);
 
   expect([
     changed
@@ -990,5 +990,18 @@ test('it pages the transcript from its start when it holds more rows than one pa
       }),
     },
     3,
+  ]);
+});
+
+test('it retries a missing session end when the source still has the binding', async () => {
+  const ctx = setupTest();
+  const bound: BoundSession[] = [{ id: 'cloud.3f9a1c2e.a', state: 'idle' }];
+
+  const [discarded] = await ctx.readPages('g0', 1, bound);
+  const [retried] = await ctx.readPages('g0', 1, bound);
+
+  expect([discarded?.events, retried?.events]).toMatchObject([
+    [{ kind: 'state', state: 'ended' }],
+    [{ kind: 'state', state: 'ended' }],
   ]);
 });

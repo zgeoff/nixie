@@ -514,6 +514,23 @@ test('it runs no call for an action when a hold begins after the batch was read'
   ]);
 });
 
+test.each([
+  { input: { repo: { url: 'https://example.org/repo.git', ref: 'main' } }, intermediate: true },
+  { input: { session: 'se5j3a2b4d' }, intermediate: false },
+])('it leaves only a queued spawn to report its own outcome for $input', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.seed.inStepAction({ step: ctx.step, tool: 'coding.start', arguments: row.input });
+
+  const [settled] = await ctx.runStep({
+    runCall: ctx.runCall({ status: 'done', resultSequence: 7, result: {}, images: [] }),
+  });
+
+  const outcome = await ctx.readOutcome(settled?.outcomeSequence ?? 0);
+
+  expect(outcome?.payload['isIntermediate'] ?? false).toBe(row.intermediate);
+});
+
 test('it runs no call and records no attempt when a hold begins between the last check and the commit', async () => {
   const ctx = await setupTest();
   const queued = await ctx.seed.inStepAction({ step: ctx.step });

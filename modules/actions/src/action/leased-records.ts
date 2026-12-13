@@ -24,6 +24,7 @@ export interface Settlement {
 
   // the result record of a call that ran inside the turn, which the outcome names and never copies
   readonly resultSequence?: number;
+  readonly isIntermediate?: true;
   readonly rule?: { readonly id: string; readonly revision: number } | null;
 }
 
@@ -48,6 +49,7 @@ export function buildOutcomeRecord(
       actionID: attempt.action.action_id,
       tool: attempt.action.tool,
       status: outcome.status,
+      ...(settlement.isIntermediate === true ? { isIntermediate: true } : {}),
       attempt: attempt.attempt,
       reason: outcome.status === 'done' ? null : outcome.reason,
       ...(settlement.ownerReason === undefined ? {} : { ownerReason: settlement.ownerReason }),

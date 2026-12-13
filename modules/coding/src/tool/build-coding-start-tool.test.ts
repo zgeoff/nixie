@@ -120,7 +120,7 @@ test('it describes the configured wake events separately for starts and joins', 
     properties: {
       wake: {
         description: expect.stringContaining(
-          `Defaults for a new session: ${JSON.stringify(ctx.coding.settings.wake.started)}. Defaults when joining: ${JSON.stringify(ctx.coding.settings.wake.joined)}.`,
+          'Defaults for a new session: ["waiting","idle","blocked","decision","ended","gone"]. Defaults when joining: ["waiting","ended","gone"].',
         ),
       },
     },

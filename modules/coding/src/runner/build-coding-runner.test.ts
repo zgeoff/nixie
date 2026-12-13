@@ -53,6 +53,8 @@ test('it starts a coding task that queues one spawn, sends the brief as the prom
 
   const messages = await ctx.readMessagesTo('conversation');
 
+  expect(messages.map((entry) => entry.payload['woke'])).toStrictEqual([true]);
+
   expect(messages.map((entry) => entry.erasable)).toStrictEqual([
     { status: 'readable', fields: { body: 'The coding session started.' } },
   ]);
@@ -119,7 +121,11 @@ test('it shows the same short approval ID in coding.read and task.list when a sp
       }),
   });
 
-  const fields = await ctx.definition.listFields?.(ctx.context, [taskID]);
+  const listed = await buildTasksListTool(ctx.context, { directory: [] }).run(
+    buildMockToolCall({ tool: 'task.list', input: { runner: 'atc' } }),
+    buildMockToolContext({ run: { thread: 'conversation' } }),
+  );
+
   const read = await ctx.callTool(claim, 'coding.read', { task: taskID });
 
   invariant(read.outcome.status === 'ok');
@@ -129,7 +135,11 @@ test('it shows the same short approval ID in coding.read and task.list when a sp
     proposalID: expect.stringMatching(/^[a-z0-9]{10}$/u),
   });
 
-  expect(fields?.get(taskID)).toStrictEqual({ session: read.outcome.result });
+  expect(listed).toMatchObject({
+    status: 'ok',
+    result: { tasks: [{ id: taskID, session: read.outcome.result }] },
+  });
+
   expect(ctx.adapter.calls).toStrictEqual([]);
 });
 
@@ -254,48 +264,51 @@ test('it refuses to join a short ID that names no session', async () => {
   });
 });
 
-test('it ends the task as done with a report when the system refuses the spawn', async () => {
-  const ctx = await setupTest();
-  const claim = await ctx.claimConversation();
+test.each(['bad_args', 'declined'])(
+  'it reports the provider refusal %s without attributing it to the user',
+  async (reason) => {
+    const ctx = await setupTest();
+    const claim = await ctx.claimConversation();
 
-  ctx.adapter.replyNext('start', { status: 'refused', canClear: false, reason: 'bad_args' });
+    ctx.adapter.replyNext('start', { status: 'refused', canClear: false, reason });
 
-  const taskID = await ctx.startTask(claim, {
-    name: 'Fix the flaky login test',
-    brief: 'Find why the login test fails.',
-    repo: { url: 'https://github.com/example/shop.git', ref: 'main' },
-  });
+    const taskID = await ctx.startTask(claim, {
+      name: 'Fix the flaky login test',
+      brief: 'Find why the login test fails.',
+      repo: { url: 'https://github.com/example/shop.git', ref: 'main' },
+    });
 
-  await ctx.runActions();
-  await ctx.runSteps();
+    await ctx.runActions();
+    await ctx.runSteps();
 
-  const messages = await ctx.readMessagesTo('conversation');
+    const messages = await ctx.readMessagesTo('conversation');
 
-  expect(messages.map((entry) => [entry.payload['kind'], entry.payload['woke']])).toStrictEqual([
-    ['report', true],
-  ]);
+    expect(messages.map((entry) => [entry.payload['kind'], entry.payload['woke']])).toStrictEqual([
+      ['report', true],
+    ]);
 
-  const ended = await readRecords(ctx.log, {
-    afterSequence: 0,
-    thread: taskID,
-    kinds: ['task.run_ended'],
-  });
+    const ended = await readRecords(ctx.log, {
+      afterSequence: 0,
+      thread: taskID,
+      kinds: ['task.run_ended'],
+    });
 
-  expect({
-    task: await ctx.readTask(taskID),
-    binding: await ctx.readBinding(taskID),
-    report: ended.map((entry) => entry.record.erasable),
-  }).toStrictEqual({
-    task: { state: 'done', started_by: 'conversation' },
-    binding: null,
-    report: [
-      {
-        status: 'readable',
-        fields: { body: 'report:\n  summary: "The coding session did not start: bad_args."' },
-      },
-    ],
-  });
-});
+    expect({
+      task: await ctx.readTask(taskID),
+      binding: await ctx.readBinding(taskID),
+      report: ended.map((entry) => entry.record.erasable),
+    }).toStrictEqual({
+      task: { state: 'done', started_by: 'conversation' },
+      binding: null,
+      report: [
+        {
+          status: 'readable',
+          fields: { body: `report:\n  summary: "The coding session did not start: ${reason}."` },
+        },
+      ],
+    });
+  },
+);
 
 test('it lists the session of each coding task for task.list, and no meters', async () => {
   const ctx = await setupTest();

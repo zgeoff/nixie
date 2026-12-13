@@ -56,7 +56,7 @@ export function buildCodingStartInput(settings: CodingSettings): z.ZodType<Codin
           's2k7m4p9qa. Joining sends it nothing. Give repo or session, never both.',
       ),
     wake: wake.describe(
-      `The session events that wake you. ${wakeEventsNote} Defaults for a new session: ${JSON.stringify(settings.wake.started)}. Defaults when joining: ${JSON.stringify(settings.wake.joined)}.`,
+      `The session events that wake you: ${wakeEventsNote} Defaults for a new session: ${JSON.stringify(settings.wake.started)}. Defaults when joining: ${JSON.stringify(settings.wake.joined)}.`,
     ),
   });
 }

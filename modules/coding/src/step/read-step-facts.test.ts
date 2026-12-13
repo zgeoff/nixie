@@ -92,6 +92,7 @@ test('it reads only the delivered note and the queued input that the inbox names
       status: 'done',
       result: { messageRef: 'note-2' },
       reason: 'done',
+      isDeclined: false,
     },
     {
       kind: 'event',

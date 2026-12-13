@@ -27,7 +27,7 @@ export async function readStartStates(
   const starts = new Map<string, JSONObject>();
 
   for (const wait of waits) {
-    if (wait.status === 'pending' && wait.proposalID !== null) {
+    if (wait.status !== 'cancelled' && wait.proposalID !== null) {
       starts.set(wait.taskID, { state: 'awaiting_approval', proposalID: wait.proposalID });
     } else {
       const state = wait.status === 'pending' || wait.status === 'done' ? 'starting' : wait.status;

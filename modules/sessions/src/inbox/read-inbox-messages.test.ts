@@ -740,3 +740,34 @@ test('it reads settlements around an owner message as one note and leaves the la
     records.slice(-1).map((record) => record.sequence),
   );
 });
+
+test('it takes the approval that queued a coding spawn without showing an intermediate result', async () => {
+  const ctx = await setupTest();
+
+  const records = await writeRecords(ctx.log, [
+    {
+      kind: 'action.outcome',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        actionID: 'a1',
+        tool: 'coding.start',
+        status: 'done',
+        attempt: 1,
+        reason: null,
+        resultSequence: 7,
+        isIntermediate: true,
+      },
+      erasable: {},
+    },
+  ]);
+
+  const read = await readInboxMessages(ctx.context, records, {
+    times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
+    view: buildMockTaskMessageView(),
+    imageBudget: { bytes: 1024, count: 100 },
+  });
+
+  expect(read.messages).toStrictEqual([]);
+  expect(read.silent).toStrictEqual(records);
+});

@@ -37,8 +37,6 @@ async function setupTest() {
       kinds: ['task_message'],
     });
 
-    expect(messages.map((entry) => entry.record.payload['woke'])).toStrictEqual([true]);
-
     afterStart = messages[0]?.record.sequence ?? 0;
 
     return taskID;
