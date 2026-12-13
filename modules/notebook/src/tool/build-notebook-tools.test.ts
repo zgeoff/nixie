@@ -78,3 +78,14 @@ test('it describes broken links without suggesting housekeeping', async () => {
   expect(check?.description).toInclude('forgotten');
   expect(check?.description).not.toMatch(/orphan|reminder|repeated reason/iu);
 });
+
+test.each(['notebook.read', 'notebook.write'])(
+  'it leaves placement advice out of %s',
+  async (name) => {
+    const ctx = await startTestNotebook();
+
+    const tool = buildNotebookTools(() => ctx.notebook).find((entry) => entry.name === name);
+
+    expect(tool?.description).not.toMatch(/too unsettled|short fact|memory\.remember/iu);
+  },
+);

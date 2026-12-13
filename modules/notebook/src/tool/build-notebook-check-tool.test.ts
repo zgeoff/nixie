@@ -16,6 +16,20 @@ async function setupTest() {
   return { ...ctx, write };
 }
 
+test('it leaves notes connected only by a body mention in the client orphan list', async () => {
+  const ctx = await setupTest();
+  const named = await ctx.write('Harbour');
+  const written = await ctx.call('notebook.write', { title: 'Map', body: `See note ${named}.` });
+
+  invariant(written.status === 'ok');
+
+  const check = await ctx.notebook.readClientCheck(true);
+
+  expect(check.orphans.map((entry) => entry.note).toSorted()).toStrictEqual(
+    [named, pickText(written.result['note'])].toSorted(),
+  );
+});
+
 test('it ignores standalone notes and repeated reasons while reporting a broken link', async () => {
   const ctx = await setupTest();
 
@@ -80,6 +94,14 @@ test('it returns the first 50 broken links in edit order and counts all of them'
     ctx.clock.advance(60_000);
   }
 
+  const edited = await ctx.call('notebook.edit', {
+    note: notes[0],
+    version: 1,
+    changes: [{ find: 'Body.', replace: 'Revised.' }],
+  });
+
+  expect(edited.status).toBe('ok');
+
   await ctx.forget({ note: to, version: 1 });
 
   const outcome = await ctx.call('notebook.check', {});
@@ -87,7 +109,7 @@ test('it returns the first 50 broken links in edit order and counts all of them'
   expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
-      dangling: notes.slice(0, 50).map((from) => ({ from, to: { note: to }, type: 'cites' })),
+      dangling: notes.slice(1).map((from) => ({ from, to: { note: to }, type: 'cites' })),
       danglingCount: 51,
     },
     record: { danglingCount: 51 },
