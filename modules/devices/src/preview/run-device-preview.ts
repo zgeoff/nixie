@@ -1,5 +1,6 @@
 import { imageLimits } from '@heynixie/contract';
 import type { ToolImage } from '@heynixie/tools/definition';
+import { pickDeviceSurface } from '@heynixie/wire/render';
 import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';
 import { readScreenState } from '../screen/read-screen-state';
@@ -11,7 +12,6 @@ import { buildFetchReplies } from './build-fetch-replies';
 import { buildPreviewPage } from './build-preview-page';
 import { collectPagePackages } from './collect-page-packages';
 import { collectSurfaceImages } from './collect-surface-images';
-import { pickPreviewSurface } from './pick-preview-surface';
 import { readPreviewImages } from './read-preview-images';
 import { readPreviewPackages } from './read-preview-packages';
 
@@ -69,7 +69,7 @@ async function drawPicture(
 ): Promise<PreviewPicture | null> {
   const state = await readScreenState(options.log, device, inputs.nowMs);
 
-  const surface = pickPreviewSurface(state, inputs.layout);
+  const surface = pickDeviceSurface(state, inputs.layout);
 
   const images = await readPreviewImages(options.log, collectSurfaceImages(surface));
 
@@ -97,6 +97,7 @@ async function drawPicture(
     height: inputs.pixels.height,
     pixelRatio: inputs.pixels.pixelRatio,
     files: buildPreviewPage({
+      assets: preview.assets,
       surface,
       images: images.files,
       retained,

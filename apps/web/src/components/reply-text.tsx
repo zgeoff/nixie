@@ -49,12 +49,22 @@ export function ReplyText(props: ReplyTextProps): ReactNode {
   );
 }
 
+// An offline device picture keeps the link's style without giving it a destination.
+export const ReplyLinksEnabled = createContext(true);
 const InsideLink = createContext(false);
 
 // react-markdown blanks a URL whose protocol it does not allow, such as javascript:.
 function ReplyLink(props: ComponentProps<'a'>): ReactNode {
   if (props.href === undefined || props.href === '') {
     return <span>{props.children}</span>;
+  }
+
+  if (!use(ReplyLinksEnabled)) {
+    return (
+      <a>
+        <InsideLink value>{props.children}</InsideLink>
+      </a>
+    );
   }
 
   if (props.href.startsWith('#')) {
@@ -94,7 +104,7 @@ const storedImagePrefix = 'image:';
 // stored image, which the caller draws, is no link.
 
 function ReplyImage(props: ComponentProps<'img'>): ReactNode {
-  const label = `image: ${props.alt ?? 'untitled'}`;
+  const label = `image: ${props.alt || 'untitled'}`;
   const renderStoredImage = use(StoredImageRenderer);
   const source = typeof props.src === 'string' ? props.src : '';
 

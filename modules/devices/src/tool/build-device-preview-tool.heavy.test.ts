@@ -50,7 +50,7 @@ async function setupTest() {
     ...api.context,
     streams: api.streams,
     readCallSession: () => Promise.resolve(null),
-    preview: { draw, timeZone: 'UTC', canSaveImages: true },
+    preview: { assets: [], draw, timeZone: 'UTC', canSaveImages: true },
   };
 
   await seedLayout(options, device);

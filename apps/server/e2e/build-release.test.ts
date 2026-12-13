@@ -11,7 +11,7 @@ async function setupTest() {
   return { outdir: join(directory, 'out') };
 }
 
-test('it exits 0 and writes the server and its SQLite worker', async () => {
+test('it exits 0 and writes the server, device preview and SQLite worker', async () => {
   const ctx = await setupTest();
 
   const build = Bun.spawnSync([
@@ -23,6 +23,6 @@ test('it exits 0 and writes the server and its SQLite worker', async () => {
   expect(build.exitCode).toBe(0);
 
   expect(build.stdout.toString()).toBe(
-    'the release bundle holds main.js, sqlite-worker.js, with no test-build ID\n',
+    'the release bundle holds main.js, screen.css, screen.js, sqlite-worker.js, with no test-build ID\n',
   );
 });

@@ -1,6 +1,7 @@
 import type { JSONObject } from '@heynixie/log/records';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { pickDeviceSurface } from '@heynixie/wire/render';
 import { z } from 'zod';
 import { readDeviceWake } from '../device/read-device-wake';
 import { readDevices } from '../device/read-devices';
@@ -81,11 +82,9 @@ async function readListedDevice(
 // content or has a background, then the idle scene.
 function toShowing(state: ScreenState, layout: LayoutView | null): JSONObject {
   if (state.kind === 'idle') {
-    const isLayoutVisible =
-      layout?.regions.some((region) => region.shown !== null || region.background !== null) ??
-      false;
+    const surface = pickDeviceSurface(state, layout);
 
-    return { kind: isLayoutVisible ? 'layout' : 'idle' };
+    return { kind: surface.kind === 'layout' ? 'layout' : 'idle' };
   }
 
   return state.content.kind === 'image'

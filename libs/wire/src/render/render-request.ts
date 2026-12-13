@@ -5,8 +5,8 @@ import { z } from 'zod';
 export const renderFrameLimitBytes = 64 * 1024 * 1024;
 export const renderEntryPath = 'index.html';
 
-// The most files one render holds: the entry, then for each of the 36 regions of a layout its page
-// and up to 20 images, which is 757 at most, then the files of the packages the pages name.
+// The most files one render holds: the entry, browser script and stylesheet, then for each of the 36 regions of a layout its page
+// and up to 20 images, which is 759 at most, then the files of the packages the pages name.
 const renderFilesLimit = 4096;
 
 // The page's own origin. Every request to it is answered from the request's files, and the render

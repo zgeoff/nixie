@@ -64,7 +64,12 @@ function writeBundleTemplate(isTestBuild: boolean): Promise<string> {
     name,
     ...(isTestBuild ? { checkout: repoRoot } : {}),
     root: repoRoot,
-    inputs: ['{apps,modules,libs,adapters,guests}/*/src/**/*', '*/*/package.json', 'bun.lock'],
+    inputs: [
+      '{apps,modules,libs,adapters,guests}/*/src/**/*',
+      'apps/web/*.{ts,js,json}',
+      '*/*/package.json',
+      'bun.lock',
+    ],
     write: async (building) => {
       const bundle = await writeReleaseBundle(join(building, 'out'), isTestBuild);
 

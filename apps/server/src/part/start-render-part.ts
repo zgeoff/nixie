@@ -3,8 +3,14 @@ import type { RenderSandbox } from '@heynixie/connectors/web';
 import { startRenderSandbox } from '@heynixie/connectors/web';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox, sandboxSizes } from '@heynixie/sandbox';
+import type { RenderFile } from '@heynixie/wire/render';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
 import type { ServerPartsOptions } from '../server/start-server';
+import { readDevicePreviewAssets } from './read-device-preview-assets';
+
+export interface RenderPart extends RenderSandbox {
+  readonly assets: readonly RenderFile[];
+}
 
 export interface RenderPartInputs {
   readonly options: Pick<ServerPartsOptions, 'images' | 'cleanup'>;
@@ -20,7 +26,7 @@ const testRenderArgv: readonly string[] = [
 
 // The render sandbox of the device preview: one new sandbox for each render, with no network. A
 // deployment whose sandbox manifest holds no render image gets none, and its previews draw nothing.
-export async function startRenderPart(inputs: RenderPartInputs): Promise<RenderSandbox | null> {
+export async function startRenderPart(inputs: RenderPartInputs): Promise<RenderPart | null> {
   if (inputs.options.images.render === undefined) {
     return null;
   }
@@ -34,5 +40,7 @@ export async function startRenderPart(inputs: RenderPartInputs): Promise<RenderS
 
   await inputs.options.cleanup.defer(() => render.stop());
 
-  return render;
+  const assets = await readDevicePreviewAssets();
+
+  return { ...render, assets };
 }

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { encodeTestImage } from '@heynixie/connectors/test-utils';
-import { readPreviewPage, startTestDevices } from '../test-utils';
+import { startTestDevices } from '../test-utils';
+import { readPreviewData } from '../test-utils/read-preview-data';
 import { buildDeviceTools } from './build-device-tools';
 import type { DevicePreviewOptions } from './device-tool-options';
 
@@ -15,7 +16,7 @@ async function setupTest(fetching?: TestFetching) {
   const draw = mock<Render>(() => Promise.resolve({ kind: 'failed' as const, reason: 'not set' }));
 
   const ctx = await startTestDevices({
-    preview: { draw, timeZone: 'UTC' },
+    preview: { assets: [], draw, timeZone: 'UTC' },
     ...(fetching === undefined ? {} : { fetching }),
   });
 
@@ -86,9 +87,9 @@ test('it shows a clock in the time zone that the device sent', async () => {
 
   await ctx.call('device.preview', { device: ctx.device.deviceID });
 
-  const page = readPreviewPage(ctx.draw.mock.calls[0]?.[0].files ?? []);
+  const data = readPreviewData(ctx.draw.mock.calls[0]?.[0].files ?? []);
 
-  expect(page).toContain('19:00');
+  expect(data).toMatchObject({ timeZone: 'Australia/Sydney', nowMs: ctx.clock.now() });
 });
 
 test('it sends no image that a show covers', async () => {
@@ -181,6 +182,7 @@ test('it keeps no picture for save when the render fails', async () => {
 test('it refuses to save when the images feature is off', async () => {
   const ctx = await startTestDevices({
     preview: {
+      assets: [],
       canSaveImages: false,
       timeZone: 'UTC',
       draw: () => Promise.reject(new Error('unexpected render')),
@@ -220,13 +222,24 @@ test('it draws the regions that hold content into the page it sends', async () =
 
   await ctx.call('device.preview', { device: ctx.device.deviceID });
 
-  const page = readPreviewPage(ctx.draw.mock.calls[0]?.[0].files ?? []);
+  const data = readPreviewData(ctx.draw.mock.calls[0]?.[0].files ?? []);
 
-  expect({
-    hasNote: page.includes('Bins go out &lt;script&gt;x&lt;/script&gt;'),
-    hasTime: page.includes('08:00'),
-    hasTeal: page.includes('background-color:teal'),
-  }).toStrictEqual({ hasNote: true, hasTime: true, hasTeal: true });
+  expect(data).toMatchObject({
+    surface: {
+      kind: 'layout',
+      layout: {
+        regions: [
+          {
+            name: 'note',
+            background: 'teal',
+            content: { kind: 'markdown', markdown: 'Bins go out <script>x</script>' },
+          },
+          { name: 'clock', content: { kind: 'live', live: 'clock', format: 'HH:mm' } },
+        ],
+      },
+    },
+    timeZone: 'UTC',
+  });
 });
 
 test('it returns no picture when no render sandbox is set up', async () => {

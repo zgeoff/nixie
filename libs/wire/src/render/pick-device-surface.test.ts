@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { pickPreviewSurface } from './pick-preview-surface';
+import { pickDeviceSurface } from './pick-device-surface';
 
-test('#pickPreviewSurface draws a show over the layout', () => {
+test('#pickDeviceSurface draws a show over the layout', () => {
   const layout = {
     layoutID: 'ly3k7m2q9x',
     columns: ['1fr'],
@@ -25,14 +25,11 @@ test('#pickPreviewSurface draws a show over the layout', () => {
   };
 
   expect(
-    pickPreviewSurface(
-      { kind: 'show', content: { kind: 'markdown', text: 'Visitors' }, until: null },
-      layout,
-    ),
+    pickDeviceSurface({ kind: 'show', content: { kind: 'markdown', text: 'Visitors' } }, layout),
   ).toStrictEqual({ kind: 'blocks', blocks: [{ kind: 'markdown', text: 'Visitors' }] });
 });
 
-test('#pickPreviewSurface draws the layout while a region shows content', () => {
+test('#pickDeviceSurface draws the layout while a region shows content', () => {
   const layout = {
     layoutID: 'ly3k7m2q9x',
     columns: ['1fr'],
@@ -55,13 +52,13 @@ test('#pickPreviewSurface draws the layout while a region shows content', () => 
     ],
   };
 
-  expect(pickPreviewSurface({ kind: 'idle', scene: [] }, layout)).toStrictEqual({
+  expect(pickDeviceSurface({ kind: 'idle', scene: [] }, layout)).toStrictEqual({
     kind: 'layout',
     layout,
   });
 });
 
-test('#pickPreviewSurface draws the idle scene while every region is blank', () => {
+test('#pickDeviceSurface draws the idle scene while every region is blank', () => {
   const layout = {
     layoutID: 'ly3k7m2q9x',
     columns: ['1fr'],
@@ -72,6 +69,6 @@ test('#pickPreviewSurface draws the idle scene while every region is blank', () 
   };
 
   expect(
-    pickPreviewSurface({ kind: 'idle', scene: [{ kind: 'markdown', text: 'Hello' }] }, layout),
+    pickDeviceSurface({ kind: 'idle', scene: [{ kind: 'markdown', text: 'Hello' }] }, layout),
   ).toStrictEqual({ kind: 'blocks', blocks: [{ kind: 'markdown', text: 'Hello' }] });
 });

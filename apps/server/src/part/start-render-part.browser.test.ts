@@ -34,7 +34,9 @@ async function setupTest() {
 
   invariant(render !== null);
 
-  const devices = await startTestDevices({ preview: { draw: render.draw, timeZone: 'UTC' } });
+  const devices = await startTestDevices({
+    preview: { assets: render.assets, draw: render.draw, timeZone: 'UTC' },
+  });
 
   const decoder = new Bun.WebView({ backend: 'chrome' });
 

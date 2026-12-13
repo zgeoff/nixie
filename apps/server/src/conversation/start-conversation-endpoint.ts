@@ -301,6 +301,7 @@ export async function startConversationEndpoint(
             : {
                 preview: {
                   draw: tools.render.draw,
+                  assets: tools.render.assets,
                   canSaveImages: tools.images !== null,
                   timeZone: options.config.time.default_zone,
                 },
