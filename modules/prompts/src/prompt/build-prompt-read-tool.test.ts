@@ -4,6 +4,17 @@ import invariant from 'tiny-invariant';
 import { buildPromptReadTool } from './build-prompt-read-tool';
 import { compactionPrompt } from './compaction-prompt';
 
+test('it refuses a persona read before the first definitions seed', async () => {
+  const tool = buildPromptReadTool({ readInForce: () => null });
+
+  const outcome = await tool.run(
+    buildMockToolCall({ tool: 'prompt.read', input: { id: 'persona' } }),
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({ status: 'error', message: 'no definitions are in force yet' });
+});
+
 test("it returns each part's built-in text and paths, and the default template, with no definitions in force", async () => {
   const instruction = compactionPrompt.parts['instruction'];
   const safety = compactionPrompt.parts['safety'];
