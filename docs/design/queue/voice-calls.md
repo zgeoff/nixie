@@ -15,12 +15,15 @@ approves the sharing rules and accepts a call on the device.
 
 ```mermaid
 flowchart LR
-  device[Calling device] <-->|Live audio| speech[Speech provider]
-  speech <-->|Session events| adapter[Speech adapter]
+  device[Calling device] <-->|Audio| media[Audio transport]
+  media <-->|Audio| speech[Speech provider]
+  device -->|Playback events| adapter[Speech adapter]
+  speech <-->|Session events| adapter
   adapter <-->|Context, tool requests and results| call[Call thread]
   text[Text conversation] -->|Optional briefing| call
   tools -->|Read recent messages on request| text
-  call -->|Closing report| text
+  call -->|Readable log at hang-up| report[Closing task on the loop]
+  report -->|Summary and thread ID| text
   call -->|Tool request| tools[Host tool runner]
   tools -->|Result or approval request| call
   tools -->|Start work| loop[Task on the loop harness]
@@ -43,6 +46,7 @@ configuration. The adapter translates the provider's connection setup, speech ev
 identifiers and interruption signals. The call thread sees the same events with a test double.
 
 ```ts
+// Current direct route. The device connection depends on the audio route under test.
 const opened = await speech.open({ sdpOffer, voice, instructions, context, tools });
 // → { sessionID: 's7', sdpAnswer: '…' }
 // During the call, the host receives a tool request and returns its recorded outcome.
@@ -58,6 +62,7 @@ interface SpeechLayer {
   readonly model: string;
   open(input: OpenSpeech): Promise<OpenedSpeech | SpeechRefused>;
   events(sessionID: string): AsyncIterable<SpeechEvent>;
+  playback(sessionID: string, event: Playback): void;
   send(sessionID: string, update: SpeechUpdate): Promise<'accepted' | 'unknown'>;
   close(sessionID: string): Promise<void>;
 }
@@ -77,34 +82,59 @@ type SpeechUpdate =
   | { kind: 'results'; responseID: string; results: { requestID: string; text: string }[] }
   | { kind: 'say'; turnID: string; text: string }; // host notice without a user utterance
 
+// Device to host. Count played audio from the start of this response.
+type Playback = {
+  kind: 'overlap' | 'quiet' | 'drained'; // Draining one response need not end its turn.
+  turnID: string;
+  responseID: string;
+  playedMs: number;
+};
+
 type SpeechEvent =
-  | { kind: 'heard' | 'spoke'; turnID: string; text: string }
+  | { kind: 'started'; turnID: string; startedAtMs: number }
+  | { kind: 'heard' | 'spoke'; turnID: string; startedAtMs: number; text: string | null }
   | { kind: 'requests'; turnID: string; responseID: string; requests: ToolRequest[] }
   | { kind: 'cut'; turnID: string; by: 'user' | 'provider'; heardChars: number | null }
   | { kind: 'played' | 'silent'; turnID: string }
+  | { kind: 'retry'; turnID: string; stage: 'cancel' | 'commit' }
   | { kind: 'session_ending' | 'dropped' };
 
 type ToolRequest = { requestID: string; name: string; input: unknown };
 ```
 
 - Bind each event stream to the authenticated carrying session and its current speech connection.
-- Give each user utterance and its answer one turn ID. Give each round of parallel tool requests a
-  separate response ID within that turn. Accept at most one final transcript per speaker per turn.
-  Attach late transcripts by ID without reopening the turn. Process a cut immediately.
+- Emit `started` at confirmed speech onset, before waiting for words. Order turns by that event.
+  Measure offsets from the first connection on the call clock. Preserve the original onset on late
+  transcripts. Use the supplied turn ID for a host notice.
+- Give each user utterance and its answer one turn ID. Give each response, including a tool round, a
+  session-unique ID. Accept at most one final transcript per speaker per turn. Attach late
+  transcripts by ID without reopening the turn. Process a cut immediately.
+- Forward speech without waiting for transcription. The adapter joins final segments in playback
+  order across tool rounds. Keep partial captions out of the log. Mark missing text unavailable if
+  the connection ends before the final arrives. Never invent words from a summary or an audio
+  duration.
+- Store the transcript on the host. Discard audio as it streams through playback and turn buffers.
+  Require final text for both speakers in the adapter tests. Test cuts separately from complete
+  replies because a provider can finish generating before the device finishes playing.
 - Collect the whole round before dispatch. Return one result per request in order, then continue the
   same turn. A model may acknowledge a request while waiting. Speak the answer after the final
   round. Apply the existing tool limits. Two rounds in the comparison are an example.
-- End a turn once with playback completion, silence with no more requests, or interruption. Queue
-  context in the adapter during speech. When idle, send queued updates one at a time. Wait for the
-  provider to accept them all before starting a response. With an empty queue, respond immediately.
-  Continue capturing audio throughout.
+- The adapter emits `played` only after the final reply drains and no tool round remains. Draining
+  an acknowledgement leaves the turn open. End each turn once on `played`, `silent`, `cut` or
+  `retry`. Queue context in the adapter during speech. When idle, send queued updates one at a time.
+  Wait for the provider to accept them all before starting a response. With an empty queue, respond
+  immediately. Continue capturing audio throughout.
 - Confirm the opening context and tools before returning success. If an update fails or applies only
   in part, return `unknown` and drop the connection. Emit `dropped` on unexpected context loss.
   Reject a provider that silently drops instructions.
 - Give each tool invocation a stable ID within its session, including on redelivery.
 - Allow audio in both directions while a request waits. Send only complete tool arguments to the
   host.
-- Keep tool execution and context updates on the server connection. The browser carries audio only.
+- Keep tools and context updates on the server. Bind each audio segment to its turn and response
+  before playback. The carrying device sends playback events to the host on that connection. Accept
+  one overlap and its matching quiet signal even if generation has ended. Ignore duplicate signals
+  and stale connections. A drain cannot undo a cut. Reject a transport that cannot bind playback to
+  the correct reply.
 - At configuration load, reject a provider without a tested adapter. Before starting or ringing,
   look up the minute price in voice definitions by provider, model and voice together. Pin the tuple
   and price in the call record. Refuse a missing or mismatched rate. If the pinned settings become
@@ -112,6 +142,31 @@ type ToolRequest = { requestID: string; name: string; input: unknown };
   the device offer. Never switch providers mid-call.
 - Keep provider names, voices, codecs and wire formats out of the call runner. Validate the selected
   voice and model in the adapter. Reject unsupported settings with the field to change.
+
+### Interruptions
+
+- On the device, request echo cancellation and noise suppression. Learn the room level while
+  connecting. Keep sending every microphone frame while live and unmuted, including quiet speech. On
+  mute, discard buffered input. Never use a playback threshold to filter the caller's words.
+- Lower playback locally after two 20 ms frames of speech over a reply. Restore it if speech stops.
+  After five speech frames, fade out and signal one interruption. Reset the count after four
+  consecutive gaps. Silence never advances it. Keep these values tunable.
+- On a confirmed interruption, stop the old reply immediately on the host. Cancel generation if
+  active, discard queued audio and ignore late packets for that reply. If generation already ended,
+  still cut any audio left on the device. Preserve the caller's first syllable.
+- While the device plays a reply, the adapter owns turn detection. After the caller pauses, allow a
+  short gap between syllables before submitting the buffered utterance once. Wait for the previous
+  response to end first. Treat an already inactive response as ended. Request one answer only after
+  confirmation. Restore automatic detection after confirmation or a normal drain with no
+  interruption. Never let both paths submit the same speech.
+- Start a five-second deadline when the caller finishes interrupting. On rejection or timeout while
+  waiting for cancellation or confirmation, clear pending input and return to automatic detection.
+  Emit `retry` for the new utterance so the device asks you to repeat on the same call. Ignore late
+  confirmations, audio and tool requests from that turn. If the adapter cannot restore context or
+  isolate the abandoned turn, reconnect. Never resend audio or repeat an action.
+- Let the caller mark a bad interruption and save a local timeline of levels, playback, and which
+  step failed. Exclude audio, transcripts and tool contents. Discard unsaved logs when the caller
+  leaves or starts another call.
 
 ### Context
 
@@ -136,11 +191,15 @@ type ToolRequest = { requestID: string; name: string; input: unknown };
   by `log.read`, and the sources of each brief, task input, outcome and report with the
   [erasure runner](../../architecture/core/forgetting.md). Include derived copies when erasing a
   source. At the start of a forget, stop affected sessions and discard queued context before
-  accepting more requests. Reconnect from readable records after erasure.
+  accepting more requests. Track generated copies against every record in the generating context.
+  Recheck sources when saving the copy. Discard a result that raced with a forget. Reconnect from
+  readable records after erasure.
 - After any connected call ends, let one ordinary loop task write an attributed report from the
   readable call log. Include decisions, pending actions and task references. Deliver it once to text
   with the call thread's short ID, even when the summary fails. Attribute decisions only to explicit
-  user statements or recorded actions. Never insert spoken replies as the text model's own turns.
+  user statements or recorded actions. Freeze the readable transcript at close, marking missing
+  finals unavailable. Include outcomes and task references even in the fallback report. Never insert
+  spoken replies as the text model's own turns.
 
 ### Reading a past call from text
 
@@ -159,14 +218,17 @@ log.read({ thread: 'k7p4x2bm93' });
   UTC. With `include: ['calls']`, list each connected call that overlapped the interval once, even
   if the report arrived later. Exclude calls that started at `to` or ended at `from`. Return the
   short thread ID, start and end times and any readable summary. If several calls still fit your
-  question, the assistant asks which one you meant.
+  question, the assistant asks which one you meant. List completed calls from the new runner by
+  first connection through hang-up. Use `calls` alone without a search. Keep older records readable
+  under their existing rules.
 - Accept a call thread's short ID alongside task IDs. Return the speakers' words in turn order with
   their roles and timestamps. Mark interrupted replies and include the estimated number of
   characters played, or null when unknown. Never infer that you heard a whole reply from its
   transcript. Keep playback status separate from `isCut`, which means the page clipped the text.
 - Keep the default conversation read unchanged. Page through the full readable transcript with
   `next` and `after`. Apply the same access and forgetting rules to listings, pages and individual
-  records. Treat past speech as history. Never act on a request just because it appears in a call.
+  records. Default to oldest first. Reverse whole turns for `order: 'newest'`. Treat past speech as
+  history. Never act on a request just because it appears in a call.
 
 ### Reading recent messages
 
@@ -199,9 +261,15 @@ type LogReadInput = {
 
 ### Tools and work that continues after the call
 
-- Offer direct execution only for tools the host can settle without a model step. Route tools that
-  need a task step after approval to a loop task from the start, so the task can wake after hang-up.
-  Keep delegated grants within the call's authority.
+- Build the tool list from registered definitions. Offer only tools the host can settle without a
+  later model step. For other work the model explicitly calls `task.start` with grants within the
+  call's authority. Never silently convert a direct request into a task.
+- Run each tool round in a leased step of the call task without a model guest. Follow the
+  [action queue](../../architecture/core/actions.md#action-queue) for queued tools. Release the
+  lease after recording results or pending work. End speech separately from the task. Keep the task
+  waiting until its accepted actions settle so stopping it cannot cancel them at hang-up.
+- For a tool that requires a previous result, check its prerequisite in the tool handler against
+  results delivered on this call. Refuse guessed references and dependencies in the same batch.
 - Give the voice model only tools the call can use. Run each request through the same host checks
   for listed tools, input, covered skills, policy, approvals and spending as a text request.
 - Key each request by call, connection and request ID. Pin the call thread's task identity,
@@ -211,7 +279,10 @@ type LogReadInput = {
 - Return a skill instruction as a tool result. A second call from the same model response cannot
   count those instructions as seen. Mark a full version seen only on acceptance of the batch. Clear
   the marks if the provider discards context. Reconnect if acceptance is unknown.
-- Keep approvals in the client. Spoken agreement cannot approve an action.
+- Keep approvals in the client. Spoken agreement cannot approve an action. Return a pending result
+  with the action ID in the current batch. Deliver the outcome silently when available. A cut
+  cancels unsubmitted requests. Once queued, the action follows its existing approval and
+  cancellation rules. Never describe a pending request as complete.
 - For extended work, start a normal task and return its ID immediately. The voice model can say what
   started. Only the task's report establishes what finished.
 - Address delegated reports to text from the start. Deliver each report once by ID. Offer a silent
@@ -228,10 +299,10 @@ type LogReadInput = {
   its task budget.
 - On interruption, stop playback, cancel undispatched requests and cancel any pending goodbye.
   Suppress late speech from the cut turn. Supply completed outcomes silently by action ID.
-- Emit `played` only when the device or provider confirms playback finished. Require a working
-  completion signal in trials. Mark uncertain audio as cut. Use playback timing to estimate how many
-  characters the device played. Return null if the count is unknown. Remove unplayed words from the
-  provider's context or reconnect if the adapter cannot do so.
+- Emit `played` only when the device confirms playback finished. Require a working completion signal
+  in trials. Mark uncertain audio as cut. Use playback timing to estimate how many characters the
+  device played. Return null if the count is unknown. Remove unplayed words from the provider's
+  context or reconnect if the adapter cannot do so.
 - Mark a cut reply as interrupted. If playback progress is unknown, omit that reply from renewed
   context. Never present an unheard instruction as a user decision.
 - On reconnect, rebuild from the call log and the allowed opening context. Discard old session
@@ -247,17 +318,20 @@ type LogReadInput = {
 
 ## How to compare providers
 
-Start with a few paired calls directly to the candidates. Reuse the same invented caller audio and
-scripted tool results. Compare viable adapters on the deployed network from the same device against
-their direct sessions. Leave the old hand-off path out of the trial. Alternate the order and keep
-the prompts, tool delays and audio conditions fixed. Include quiet speech and interruptions.
-
-Run the same scripted contract tests against a fake and each real adapter. Change only the adapter
-and its settings between providers. If the call runner needs a provider-specific branch, revise the
-contract before comparing speeds.
+Run these tests against a fake and each real adapter. Change only the adapter and settings. Compare
+the deployed route with direct sessions on the same device. Alternate the order. Reuse invented
+speech, prompts, scripted results and tool delays. Include quiet speech. Exclude the old hand-off
+path.
 
 | What you do                                                    | What to check                                                                  |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Make a cold outgoing call and speak as soon as it connects     | Hear the first answer without a second prompt, a reload or another call.       |
+| Answer a cold incoming call with a readable reason             | Hear why the assistant called without needing to speak first.                  |
+| Interrupt a goodbye while it plays                             | The call stays open. An explicit end from the device still closes it once.     |
+| Finish a call with a tool lookup and a cut reply               | Read both speakers in order. Distinguish missing text from unheard audio.      |
+| Play a brief noise followed by silence over a reply            | The volume may dip. The reply continues and no user turn starts.               |
+| Interrupt with a short word as playback ends                   | Capture the word once, including its start. Suppress the rest of the reply.    |
+| Withhold cancellation or confirmation, then deliver it late    | Repeat on the same call. Only the new request gets a reply.                    |
 | Call about a delivery after comparing two train routes in text | No history lookup runs and the reply leaves out trains.                        |
 | Refer to the second route before any briefing arrives          | One newest-first read identifies the route without waiting for the text model. |
 | Refer to a route the briefing already identifies               | The voice model answers without another lookup.                                |
@@ -270,15 +344,10 @@ contract before comparing speeds.
 | Ask by date after the report leaves context                    | Find a call across midnight. Later pages omit forgotten text.                  |
 | Ask whether you heard an interrupted reply                     | Distinguish the recorded words from what played, including unknown progress.   |
 
-Measure at the device. Report connection time, time from the end of speech to the first useful
-words, time to the requested result, longest silent gap and time to stop playback on interruption.
-An acknowledgement alone never counts as the answer. For a small sample, show individual times.
-Report the median and 90th percentile only for repeated trials with enough observations. Include
-sample counts, failures, premature cutoffs and missed speech. Separate network, model and tool
-timings where observable. Count model guest starts for each exchange. Record cost per completed call
-and ask listeners to rate how natural each call sounds. Keep the provider's name from listeners.
-Compare each candidate with the fastest correct direct session and report the added delay. Do not
-choose a winner from the median alone if callers still wait through long pauses.
+Measure connection time, delay from end of speech to useful words, time to result, longest gap and
+interruption delay at the device. Exclude acknowledgements. Show individual times for small samples.
+Count guest starts, missed speech and false interruptions. Report added delay against the fastest
+correct direct session, cost per completed call and blind listener ratings.
 
 Reject a candidate that loses a request, bypasses a rule or repeats an action in the contract tests.
 Compare speed only on correct answers and publish the failure rate alongside it. Keep the current
@@ -299,11 +368,11 @@ it. Keep the speech provider separate from the profiles used by the loop.
 
 ## Designer's calls and assumptions
 
-- **Check the audio path first.** The
-  [Grok WebRTC example](https://github.com/xai-org/xai-cookbook/tree/main/examples/voice-agent-webrtc)
-  relays audio through a server. Verify whether the device can send audio directly to Grok while
-  nixie controls tools from the server. If a relay is necessary, measure its added delay and
-  interruption time on the device before asking the owner to change the design.
+- **Measure the network path.** The desktop trial puts the relay beside the browser. Compare that
+  route with a relay on the deployed host using the same device and audio. A device-to-host echo
+  test measures only that leg. It cannot establish the full delay through the provider. Compare time
+  to useful speech on both routes before cutover. Require server control of tools, transcripts and
+  interruptions on either route.
 - **Keep long work on the loop.** A background task can finish after a call drops. A second model on
   every question would put its full response time back in the spoken exchange.
 
@@ -311,14 +380,12 @@ it. Keep the speech provider separate from the profiles used by the loop.
 
 - Internal names, file layout, adapter event translation and the timing instrumentation.
 
-## Out of scope
-
-- Migrating unrelated model profiles and deleting the Agent SDK across nixie. Removing the call
-  runner removes one dependency on it. The [harness swap](https://linear.app/zgeoff/issue/GEO-2985)
-  covers the remaining work.
-
 ## Open questions
 
+- The audio route still needs a decision. The offer and answer above describe the current direct
+  route. A WebSocket relay needs a device stream in their place. Keep production unchanged.
+- Confirm when the device should play a connecting or ringing sound and whether to extend the window
+  for interrupting a goodbye beyond playback. Until then, keep the existing lifecycle.
 - The owner decides which briefs and tool results the provider may receive. Until then, keep the
   [current speech prompt](../../architecture/channels/calls.md) and use invented histories in
   trials.
