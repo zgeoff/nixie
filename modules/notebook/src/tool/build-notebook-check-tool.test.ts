@@ -16,67 +16,34 @@ async function setupTest() {
   return { ...ctx, write };
 }
 
-test('it reports a note with no link and no link to it as an orphan', async () => {
+test('it ignores standalone notes and repeated reasons while reporting a broken link', async () => {
   const ctx = await setupTest();
-  const lonely = await ctx.write('Lonely');
-  const from = await ctx.write('From');
-  const to = await ctx.write('To');
 
-  await ctx.call('notebook.link', { from, to: { note: to }, type: 'cites' });
+  await ctx.write('Solo');
 
-  const outcome = await ctx.call('notebook.check', {});
+  const from = await ctx.write('Trail map');
+  const gone = await ctx.write('Old crossing');
 
-  expect(outcome).toMatchObject({
-    status: 'ok',
-    result: { orphans: [{ note: lonely, title: 'Lonely' }], orphanCount: 1 },
-  });
-});
+  const targets = [await ctx.write('Summit'), await ctx.write('Ridge'), await ctx.write('Gully')];
 
-test('it counts a note named only in the text of another note as an orphan', async () => {
-  const ctx = await setupTest();
-  const named = await ctx.write('Named');
+  for (const note of targets) {
+    await ctx.call('notebook.link', {
+      from,
+      to: { note },
+      type: 'related',
+      reason: 'Along the route',
+    });
+  }
 
-  await ctx.call('notebook.write', { title: 'Mentions', body: `See note ${named}.` });
-
-  const outcome = await ctx.call('notebook.check', {});
-
-  expect(outcome).toMatchObject({ result: { orphanCount: 2 } });
-});
-
-test('it reports a link whose target is gone as dangling', async () => {
-  const ctx = await setupTest();
-  const from = await ctx.write('From');
-  const to = await ctx.write('To');
-
-  await ctx.call('notebook.link', { from, to: { note: to }, type: 'cites' });
-  await ctx.forget({ note: to, version: 1 });
-
-  const outcome = await ctx.call('notebook.check', {});
-
-  expect(outcome).toMatchObject({
-    result: { dangling: [{ from, to: { note: to }, type: 'cites' }], danglingCount: 1 },
-  });
-});
-
-test('it reports no retired note with no link as an orphan', async () => {
-  const ctx = await setupTest();
-  const retired = await ctx.write('Retired');
-
-  await ctx.call('notebook.retire', { note: retired });
+  await ctx.call('notebook.link', { from, to: { note: gone }, type: 'cites' });
+  await ctx.forget({ note: gone, version: 1 });
 
   const outcome = await ctx.call('notebook.check', {});
 
   expect(outcome).toStrictEqual({
     status: 'ok',
-    result: {
-      orphans: [],
-      dangling: [],
-      repeatedReasons: [],
-      orphanCount: 0,
-      danglingCount: 0,
-      repeatedReasonCount: 0,
-    },
-    record: { orphanCount: 0, danglingCount: 0, repeatedReasonCount: 0 },
+    result: { dangling: [{ from, to: { note: gone }, type: 'cites' }], danglingCount: 1 },
+    record: { danglingCount: 1 },
   });
 });
 
@@ -92,81 +59,37 @@ test('it reports no link to a retired note as dangling', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'ok',
-    result: {
-      orphans: [],
-      dangling: [],
-      repeatedReasons: [],
-      orphanCount: 0,
-      danglingCount: 0,
-      repeatedReasonCount: 0,
-    },
-    record: { orphanCount: 0, danglingCount: 0, repeatedReasonCount: 0 },
+    result: { dangling: [], danglingCount: 0 },
+    record: { danglingCount: 0 },
   });
 });
 
-test('it reports a related reason on more links than check_reason_repeats, ignoring case and spacing', async () => {
+test('it returns the first 50 broken links in edit order and counts all of them', async () => {
   const ctx = await setupTest();
-  const from = await ctx.write('From');
+  const to = await ctx.write('Archive');
 
-  const targets = [await ctx.write('A'), await ctx.write('B'), await ctx.write('C')];
+  const notes: string[] = [];
 
-  for (const [index, target] of targets.entries()) {
-    await ctx.call('notebook.link', {
-      from,
-      to: { note: target },
-      type: 'related',
-      reason: index === 0 ? 'Same   reason' : 'same reason ',
-    });
+  for (let count = 0; count < 51; count += 1) {
+    const from = await ctx.write(`Page ${String(count)}`);
+
+    notes.push(from);
+
+    await ctx.call('notebook.link', { from, to: { note: to }, type: 'cites' });
+
+    ctx.clock.advance(60_000);
   }
 
+  await ctx.forget({ note: to, version: 1 });
+
   const outcome = await ctx.call('notebook.check', {});
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
+    status: 'ok',
     result: {
-      repeatedReasons: [
-        {
-          reason: expect.stringMatching(/same\s+reason/iu),
-          count: 3,
-          links: expect.toBeArrayOfSize(3),
-        },
-      ],
-      repeatedReasonCount: 1,
+      dangling: notes.slice(0, 50).map((from) => ({ from, to: { note: to }, type: 'cites' })),
+      danglingCount: 51,
     },
-  });
-});
-
-test('it cuts each list to 50 entries and gives the total in the count', async () => {
-  const ctx = await setupTest();
-
-  for (let count = 0; count < 55; count += 1) {
-    await ctx.write(`Orphan ${String(count)}`);
-  }
-
-  const outcome = await ctx.call('notebook.check', {});
-
-  invariant(outcome.status === 'ok');
-
-  expect([outcome.result['orphans'], outcome.result['orphanCount']]).toStrictEqual([
-    expect.toBeArrayOfSize(50),
-    55,
-  ]);
-});
-
-test('it lists orphans with the oldest edit first', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.write('First');
-
-  ctx.clock.advance(60_000);
-
-  const second = await ctx.write('Second');
-  const outcome = await ctx.call('notebook.check', {});
-
-  expect(outcome).toMatchObject({
-    result: {
-      orphans: [
-        { note: first, title: 'First' },
-        { note: second, title: 'Second' },
-      ],
-    },
+    record: { danglingCount: 51 },
   });
 });

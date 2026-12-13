@@ -96,8 +96,8 @@ test('it gives the conversation the notebook tools that link, walk and check', a
     linked?.['linked'],
     walked?.['isCut'],
     unlinked?.['unlinked'],
-    checked?.['orphanCount'],
-  ]).toStrictEqual([true, false, true, 2]);
+    checked?.['danglingCount'],
+  ]).toStrictEqual([true, false, true, 0]);
 });
 
 test('it lets the conversation forget a note, which the web client then lists as gone', async () => {

@@ -104,10 +104,5 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   + Recalls what you know about the topic, your self-notes included. Let it inform your answer and how you act.
   ```
 
-- Describe the notebook as the assistant's own workspace, which it opens on purpose. nixie never
-  puts a note in a turn, so the assistant sees a note only when it opens one:
-
-  ```diff
-  - Reads a notebook entry by ID.
-  + Opens a note from your notebook, where you keep thinking that is too long or too unsettled for memory.
-  ```
+- Explain how the assistant can open or find a note with `notebook.read` or `notebook.find`. Leave
+  advice on what belongs in a note or memory to the session prompt.
