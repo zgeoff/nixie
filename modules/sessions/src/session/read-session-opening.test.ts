@@ -125,7 +125,7 @@ test('it opens a rebuild with no summary with the status, the pinned memory and 
   ).toStrictEqual(['status', 'pinned-memory', 'recent-turns']);
 
   expect(opening.blocks.at(0)).toInclude(
-    '- Start: a rebuild, because the earlier session was lost. Earlier history is in the event log.\n',
+    '- Your context was rebuilt. Earlier history is in the event log.\n',
   );
 
   expect(opening.blocks.at(2)).toMatch(
@@ -193,7 +193,7 @@ test("it replays a task's message and the reply to it in a rebuilt session's rec
   );
 });
 
-test('it opens a rebuild after a forget erased the summary with the status that says so, and the turns back to the budget', async () => {
+test('it reports the rebuild without assuming which records a forget erased and restores recent turns', async () => {
   const ctx = await setupTest();
 
   const [, summarized] = await writeRecords(ctx.tasks.context.log, [
@@ -238,7 +238,7 @@ test('it opens a rebuild after a forget erased the summary with the status that 
   ).toStrictEqual(['status', 'pinned-memory', 'recent-turns']);
 
   expect(opening.blocks.at(0)).toInclude(
-    '- Start: a rebuild after a forget. The forget erased the summary of earlier sessions, so the gap is deliberate. Earlier history is in the event log.\n',
+    '- Your context was rebuilt after a forget. Earlier history is in the event log.\n',
   );
 
   expect(opening.blocks.at(2)).toInclude('] owner: Did the parcel come?\n</system-message');
@@ -767,10 +767,7 @@ test('it gives the same opening for two rebuilds from one log, with the clock, t
   );
 
   expect(first.record).toMatchObject({ kind: 'rebuild', reason: null, lostSessionID: null });
-
-  expect(first.blocks.at(0)).toInclude(
-    'Start: a rebuild, because the earlier session was not kept.',
-  );
+  expect(first.blocks.at(0)).toInclude('Your context was rebuilt.');
 });
 
 test('it rebuilds a session from a thread that holds a record of a kind no module registers, and leaves that record out', async () => {

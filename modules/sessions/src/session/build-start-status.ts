@@ -18,11 +18,10 @@ const historyLine = 'Earlier history is in the event log.';
 type RebuildReason = NonNullable<Extract<SessionStart, { kind: 'rebuild' }>['reason']>;
 
 const rebuildLines: Readonly<Record<RebuildReason, string>> = {
-  lost: 'Start: a rebuild, because the earlier session was lost.',
+  lost: 'Your context was rebuilt.',
   images: 'Start: a rebuild, because the earlier session held as many images as a session takes.',
   persona: 'Start: a rebuild, because the persona changed after the earlier session opened.',
-  forget:
-    'Start: a rebuild after a forget. The forget erased the summary of earlier sessions, so the gap is deliberate.',
+  forget: 'Your context was rebuilt after a forget.',
 };
 
 function renderStartLine(start: SessionStart): string {
@@ -31,13 +30,10 @@ function renderStartLine(start: SessionStart): string {
   }
 
   if (start.kind === 'compaction') {
-    return `Start: after a compaction. The summary below is yours, written as the earlier session closed, and it covers every turn of that session. ${historyLine}`;
+    return `You wrote the summary below before compaction. ${historyLine}`;
   }
 
-  const line =
-    start.reason === null
-      ? 'Start: a rebuild, because the earlier session was not kept.'
-      : rebuildLines[start.reason];
+  const line = rebuildLines[start.reason ?? 'lost'];
 
   return `${line} ${historyLine}`;
 }

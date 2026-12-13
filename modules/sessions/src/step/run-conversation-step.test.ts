@@ -217,7 +217,7 @@ test('it compacts a session whose turn ended past 0.8 of its window, and opens t
     (text: string) =>
       text.includes('<system-message type="summary"') &&
       text.includes('Open threads: none.') &&
-      text.includes('- Start: after a compaction.') &&
+      text.includes('- You wrote the summary below before compaction.') &&
       !text.includes('type="recent-turns"') &&
       !text.includes('The gauge reads 3.2 m.'),
   );
@@ -786,7 +786,7 @@ test('it erases every summary on a forget, and opens the next session with no su
   expect(ctx.sandboxes.turns.at(-1)?.input.at(0)?.text ?? '').toSatisfy(
     (text: string) =>
       !text.includes('type="summary"') &&
-      text.includes('- Start: a rebuild after a forget. The forget erased the summary'),
+      text.includes('- Your context was rebuilt after a forget.'),
   );
 });
 
@@ -1203,7 +1203,7 @@ test('it shows the interrupted step on a rebuild and omits it on the next ordina
     ?.input.map((message) => message.text)
     .join('\n');
 
-  expect(rebuilt).toInclude('Start: a rebuild');
+  expect(rebuilt).toInclude('Your context was rebuilt');
   expect(rebuilt).not.toInclude('type="task-state"');
 });
 

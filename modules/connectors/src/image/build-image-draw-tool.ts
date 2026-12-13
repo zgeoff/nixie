@@ -82,8 +82,8 @@ const drawOutput = buildImageOutput([
 ]);
 
 const drawDescription =
-  'Draws a new picture from a prompt, or edits a stored image one change at a time, and ' +
-  'returns the new image with its ID. The picture comes back to you alone. Use it when ' +
+  'Draws a new picture or edits a stored image, saves it and returns its ID. ' +
+  'Only you see the preview, if it fits. Use it when ' +
   '{{ owner.name }} asks for a picture, or a change to one. To edit, name the image in from, because each edit starts from the stored ' +
   "picture and never from your memory of it. To bring in a photo or a code run's picture " +
   'first, use image.import, and to show a picture in the chat, use file.send. ' +
