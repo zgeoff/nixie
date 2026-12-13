@@ -1,6 +1,8 @@
 import { buildFakeFileJSON } from './build-fake-file-json';
+import { buildFakeModifiedTime } from './build-fake-modified-time';
+import { canTrashFakeFile } from './can-trash-fake-file';
 import { isReachable, listFakeFiles } from './list-fake-files';
-import type { FakeDrive, FakeDriveCall, FakeDriveState } from './types';
+import type { FakeDrive, FakeDriveCall, FakeDriveState, StoredFile } from './types';
 import { uploadFakeFile } from './upload-fake-file';
 
 // Routes one Drive request to the fake: the file list, a file's metadata, content and export, and
@@ -31,10 +33,22 @@ export function answerFakeDrive(
     return listFakeFiles(drive, call.url);
   }
 
+  if (
+    id === 'root' &&
+    call.request.method === 'GET' &&
+    call.url.searchParams.get('fields') === 'id'
+  ) {
+    return Response.json({ id: 'my-drive-root' });
+  }
+
   const stored = drive.files.get(id);
 
   if (stored === undefined || !isReachable(drive, stored)) {
     return notFound();
+  }
+
+  if (call.request.method === 'PATCH') {
+    return trashFakeFile(call.request, stored, state);
   }
 
   if (action === 'export') {
@@ -50,4 +64,22 @@ export function answerFakeDrive(
 
 function notFound(): Response {
   return new Response('{"error":{"errors":[{"reason":"notFound"}]}}', { status: 404 });
+}
+
+async function trashFakeFile(
+  request: Request,
+  file: StoredFile,
+  state: FakeDriveState,
+): Promise<Response> {
+  const body: unknown = await request.json();
+
+  if (!canTrashFakeFile(body, file.canTrash)) {
+    return new Response(null, { status: 400 });
+  }
+
+  file.isTrashed = true;
+  file.modifiedTime = buildFakeModifiedTime(state);
+  file.version = String(state.counter);
+
+  return Response.json(buildFakeFileJSON(file));
 }

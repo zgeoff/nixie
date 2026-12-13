@@ -4,6 +4,7 @@ export const driveToolNames = {
   read: 'drive.read',
   create: 'drive.create',
   change: 'drive.change',
+  trash: 'drive.trash',
 } as const;
 
 // The read-only check that only the action queue calls.

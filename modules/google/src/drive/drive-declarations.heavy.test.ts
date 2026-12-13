@@ -8,6 +8,7 @@ test.each([
   { tool: 'drive.read', effects: ['read'], execution: 'direct' },
   { tool: 'drive.create', effects: ['write'], execution: 'queued' },
   { tool: 'drive.change', effects: ['write'], execution: 'queued' },
+  { tool: 'drive.trash', effects: ['delete'], execution: 'queued' },
 ])('it declares $tool with the effects $effects and runs it $execution', async (row) => {
   const ctx = await startGmailTools();
 
@@ -20,7 +21,7 @@ test.each([
   ]);
 });
 
-test('it needs the drive scope, and checks each write after 5 minutes with a retry', async () => {
+test('it needs the drive scope, and checks creates and content changes after 5 minutes with a retry', async () => {
   const ctx = await startGmailTools();
 
   const rows = ctx.driveActions.map((action) => [
@@ -36,6 +37,7 @@ test('it needs the drive scope, and checks each write after 5 minutes with a ret
     ['drive.read', ['drive'], null],
     ['drive.create', ['drive'], [300_000, 'retry']],
     ['drive.change', ['drive'], [300_000, 'retry']],
+    ['drive.trash', ['drive'], null],
   ]);
 });
 
@@ -55,5 +57,5 @@ test('it registers every Drive tool, each result field with a source', async () 
     testToolTextValues,
   );
 
-  expect(registry.toolNames).toHaveLength(4);
+  expect(registry.toolNames).toHaveLength(5);
 });

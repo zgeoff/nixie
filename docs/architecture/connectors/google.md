@@ -113,6 +113,19 @@ upload lacks a version precondition, so a share after that read can expose the r
 upload response shows sharing, report the possible exposure. Store any action marker with the upload
 so recovery can find the write.
 
+Use `drive.trash` to move one private file the connected account owns in My Drive to trash. Apply
+the user's rules for the `delete` effect. Under the starter rules, ask for approval. Show the file
+name, account, file ID, type and version on the card. Google
+[permanently deletes files left in trash](https://developers.google.com/workspace/drive/api/guides/delete).
+
+Check ownership, sharing and permission to trash the file when preparing the call and again before
+moving the file. Follow the parent folders to the connected account's My Drive root. Refuse folders,
+shared files, files in shared drives and files with incomplete metadata. Keep the card with the call
+even when the user's rules allow the move without approval. Stop if the version or any other detail
+on the card changed. Check each parent before the final file read. Someone can still move a folder
+after its check or edit or share the file after its check, before Drive applies the update. If the
+outcome is uncertain, ask the user to check whether the file moved to trash before trying again.
+
 ## Gmail poll and wake rules
 
 ```mermaid
