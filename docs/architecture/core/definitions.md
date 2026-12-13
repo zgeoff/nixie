@@ -162,6 +162,36 @@ request with the upstream files and lock entry. nixie refuses to overwrite a ski
 holds without a lock entry. The seed can put the vendored version in force after reading it from the
 source.
 
+### Covered tools
+
+In the frontmatter of `SKILL.md`, list up to 64 exact tool names under `covered-tools`. Use nixie
+names or the names the model sees. Keep the body within 24,000 characters so the instructions fit in
+a tool result. Review the tools in the vendor report.
+
+```yaml
+covered-tools:
+  - memory.remember
+  - mcp__nixie__memory_edit
+```
+
+In a conversation or task on the loop harness, the assistant must see the pinned version of each
+covering skill on its skill list before it can use the tool. If any are missing, nixie returns their
+instructions as untrusted text in an error and skips the call. If the instructions span several
+results, the assistant retries until it has seen them all. The assistant can also read the whole
+skill with `skill.read`. Reading a reference file alone does not count. When replacing sensitive
+values makes even one skill too long to show, nixie asks the assistant to read the whole skill and
+counts none of it as seen. If the skill covers `skill.read` itself, nixie asks for shorter
+instructions instead.
+
+Count only versions in tool results the model received before it wrote the message that requested
+the call. Two calls in one message therefore cannot use each other's results. Nixie saves each
+version with the result in the transcript, so a restart preserves what the model saw. After
+compaction or a reload that changes the skill, the assistant must see the instructions again.
+
+See [Skills](#skills) for which versions a task can read and
+[the call’s scope and result](../connectors/tool-calls.md#the-calls-scope-and-result) for the checks
+before a call runs.
+
 ## Prompts
 
 The built-in parts, layout and accepted template values are in the prompt registry. In the manifest,

@@ -848,6 +848,7 @@ test("it stores a skill's frontmatter fields with its version", async () => {
       license: null,
       compatibility: 'Needs Python 3.',
       allowedTools: null,
+      coveredTools: [],
       metadata: { team: 'harbour', version: '1.2' },
     },
   ]);

@@ -39,7 +39,12 @@ function collectMatches<Schema extends z.ZodType>(
 }
 
 function parseJSONText(text: string): unknown {
-  const trimmed = text.trim();
+  const fenced =
+    /^<tool-result source="untrusted" fence="(?<fence>[0-9a-f]+)">\n(?<body>[\s\S]*)\n<\/tool-result fence="\k<fence>">$/u.exec(
+      text,
+    );
+
+  const trimmed = (fenced?.groups?.['body'] ?? text).trim();
 
   if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
     return undefined;

@@ -26,6 +26,7 @@ export function buildTypedResult(
 
   return {
     outcome: 'result',
+    ...(typed.skillSighting === undefined ? {} : { skillsShown: [typed.skillSighting] }),
     actionID,
     sources: completeSources(registered.definition.declaration.results, result),
     content: buildResultFields(typed, result),

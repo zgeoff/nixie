@@ -1,4 +1,5 @@
 import type { JSONObject, WriteTransaction } from '@heynixie/log/records';
+import type { SkillSighting } from '../skill-gate/types';
 import type { ResultSources, ToolImage } from '../types';
 
 export type SettledOutcome =
@@ -11,6 +12,7 @@ export type SettledOutcome =
   | 'unknown';
 
 export interface Settled {
+  readonly skillsShown?: readonly SkillSighting[];
   readonly outcome: SettledOutcome;
   readonly actionID: string | null;
   readonly sources: ResultSources;

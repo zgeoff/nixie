@@ -22,6 +22,7 @@ import type { PaidCallCap } from './cap/types';
 import type { ConnectorFailure } from './failure/types';
 import type { StepToolSearch } from './search/types';
 import type { ToolRun, ToolSession } from './session/types';
+import type { SkillSighting } from './skill-gate/types';
 
 export type {
   ImageRoom,
@@ -96,6 +97,8 @@ interface TypedResult {
 }
 
 export interface DirectResult extends TypedResult {
+  readonly skillSighting?: SkillSighting;
+
   readonly images?: readonly ToolImage[];
 
   // Asks the model's loop to end its turn after this call, with no further model call. Only a tool
@@ -585,6 +588,7 @@ export interface StepCallHooks {
 
   // the transcript's deferred and loaded tools, for a step with tool search on
   readonly toolSearch?: StepToolSearch;
+  readonly skillsSeen?: readonly SkillSighting[];
 }
 
 interface StepToken {

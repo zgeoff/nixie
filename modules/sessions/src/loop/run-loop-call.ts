@@ -6,6 +6,7 @@ import type { KeyedResult } from '@heynixie/tools/run';
 import { toResultMessage } from '@heynixie/tools/run';
 import { pickResultLoads } from '@heynixie/tools/search';
 import { mintBlockID } from '@heynixie/wire/text';
+import { collectSkillsSeen } from './collect-skills-seen';
 import { collectToolLoads } from './collect-tool-loads';
 import { collectTranscript } from './collect-transcript';
 import { collectTurnStepKeys } from './collect-turn-step-keys';
@@ -36,13 +37,14 @@ export async function runLoopCall(
 // checks the step's cut, as each of the step's own writes does.
 export function buildCallHooks(loop: LoopStep, message?: number): StepCallHooks {
   // a call of the message at `message` gets the transcript's tool search as of that message
-  const toolSearch =
-    message === undefined ? null : collectToolLoads(collectTranscript(loop.records), message);
+  const transcript = collectTranscript(loop.records);
+  const toolSearch = message === undefined ? null : collectToolLoads(transcript, message);
 
   return {
     turnStepKeys: [...collectTurnStepKeys(loop.records), loop.step.input.stepKey],
     writeBesideResult: (tx, callKey, written) => writeToolInput(loop, tx, callKey, written),
     requireUncut: (tx) => requireStepUncut(tx, loop),
+    ...(message === undefined ? {} : { skillsSeen: collectSkillsSeen(transcript, message) }),
     ...(toolSearch === null ? {} : { toolSearch }),
   };
 }
@@ -61,6 +63,7 @@ async function writeToolInput(
 
   const run = loop.step.run;
   const rendered = toResultMessage(written.settled, Number(callKey.split(':')[1]), mintBlockID);
+  const skillsShown = written.settled.skillsShown?.map((skill) => ({ ...skill }));
   const loads = pickResultLoads(written.tool, written.settled);
   const message = loads === null ? rendered.message : { ...rendered.message, loads };
 
@@ -78,7 +81,7 @@ async function writeToolInput(
       definitions: run.context.definitions(),
       thread: loop.step.input.taskID,
       payload: modelInputAddedCodec.encode(payload),
-      erasable: { messages: [message] },
+      erasable: { messages: [message], ...(skillsShown === undefined ? {} : { skillsShown }) },
       attachments: rendered.images,
     },
   ]);

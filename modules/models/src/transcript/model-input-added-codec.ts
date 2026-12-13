@@ -68,7 +68,12 @@ export const inputAddedFieldsSchema = z.object({
   markers: shownMarkerSchema.array().default([]),
 });
 
-export const toolFieldsSchema = z.object({ messages: z.tuple([resultMessageSchema]) });
+const skillSightingSchema = z.object({ name: z.string(), skillHash: z.string() });
+
+export const toolFieldsSchema = z.object({
+  messages: z.tuple([resultMessageSchema]),
+  skillsShown: z.array(skillSightingSchema).exactOptional(),
+});
 
 // One marker for each image the record leaves out: the record that holds the image, and the
 // image's place among that record's images.

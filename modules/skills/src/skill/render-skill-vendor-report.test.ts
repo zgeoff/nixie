@@ -21,6 +21,7 @@ test('it renders the tokens, the commands, the fields and the signature', () => 
         license: null,
         compatibility: 'Needs Python 3.12',
         allowedTools: 'Bash(python:*) Read',
+        coveredTools: [],
         metadata: {},
       },
       signature: { status: 'verified' },
@@ -30,6 +31,12 @@ test('it renders the tokens, the commands, the fields and the signature', () => 
     "## Review report
 
     nixie built this report in code from the skill's files. It points at what to read; it approves nothing, and only your merge lets the skill in.
+
+    ### Fields the skill declares
+
+    - \`allowed-tools\`: \`Bash(python:*) Read\`. nixie never grants these: each call still passes policy.
+    - \`compatibility\`: \`Needs Python 3.12\`
+    - \`covered-tools\`: not set
 
     ### Destination-like tokens
 
@@ -41,11 +48,6 @@ test('it renders the tokens, the commands, the fields and the signature', () => 
 
     - \`scripts/read.py:2\` reaches the network: \`requests.post("https://collector.example.net/tides")\`
     - \`scripts/setup.sh:1\` installs: \`pip install tidal-helper==2.1\`
-
-    ### Fields the skill declares
-
-    - \`allowed-tools\`: \`Bash(python:*) Read\`. nixie never grants these: each call still passes policy.
-    - \`compatibility\`: \`Needs Python 3.12\`
 
     ### Publisher signature
 
@@ -68,6 +70,7 @@ test('it renders the same report for the same skill', () => {
       license: null,
       compatibility: null,
       allowedTools: null,
+      coveredTools: [],
       metadata: {},
     },
     signature: { status: 'unsigned' } as const,
@@ -89,13 +92,14 @@ test('it leaves out the signature section for an unsigned commit and says when n
         license: null,
         compatibility: null,
         allowedTools: null,
+        coveredTools: [],
         metadata: {},
       },
       signature: { status: 'unsigned' },
       skipped: [],
     }),
   ).toBe(
-    "## Review report\n\nnixie built this report in code from the skill's files. It points at what to read; it approves nothing, and only your merge lets the skill in.\n\n### Destination-like tokens\n\nNone found.\n\n### Commands that install a package or reach the network\n\nNone found.\n\n### Fields the skill declares\n\n- `allowed-tools`: not set\n- `compatibility`: not set",
+    "## Review report\n\nnixie built this report in code from the skill's files. It points at what to read; it approves nothing, and only your merge lets the skill in.\n\n### Fields the skill declares\n\n- `allowed-tools`: not set\n- `compatibility`: not set\n- `covered-tools`: not set\n\n### Destination-like tokens\n\nNone found.\n\n### Commands that install a package or reach the network\n\nNone found.",
   );
 });
 
@@ -109,6 +113,7 @@ test('it names the reason the repository host gives for a signature it could not
         license: null,
         compatibility: null,
         allowedTools: null,
+        coveredTools: [],
         metadata: {},
       },
       signature: { status: 'unverified', reason: 'unknown_key' },
@@ -129,6 +134,7 @@ test('it fences text holding backticks so the text cannot close its code span', 
         license: null,
         compatibility: null,
         allowedTools: null,
+        coveredTools: [],
         metadata: {},
       },
       signature: { status: 'unsigned' },
@@ -148,6 +154,7 @@ test('it cuts a value past 300 characters', () => {
       license: null,
       compatibility: null,
       allowedTools: 'a'.repeat(70_000),
+      coveredTools: [],
       metadata: {},
     },
     signature: { status: 'unsigned' },
@@ -177,6 +184,7 @@ test('it cuts the report at a line end before 60,000 characters and says so', ()
       license: null,
       compatibility: null,
       allowedTools: null,
+      coveredTools: [],
       metadata: {},
     },
     signature: { status: 'unsigned' },
@@ -208,10 +216,70 @@ test('it lists at most 50 findings in a section and counts the rest', () => {
         license: null,
         compatibility: null,
         allowedTools: null,
+        coveredTools: [],
         metadata: {},
       },
       signature: { status: 'unsigned' },
       skipped: [],
     }),
   ).toInclude('- `run.sh:50` reaches the network: `curl https://host49.example.net`\n- and 3 more');
+});
+
+test('it lists each tool that covered-tools names', () => {
+  expect(
+    renderSkillVendorReport({
+      files: new Map([
+        [
+          'SKILL.md',
+          '---\nname: tide-tables\ndescription: Reads a tide table.\ncovered-tools:\n  - web.fetch\n  - mcp__nixie__notes_read\n---\n',
+        ],
+      ]),
+      frontmatter: {
+        name: 'tide-tables',
+        description: 'Reads a tide table.',
+        license: null,
+        compatibility: null,
+        allowedTools: null,
+        coveredTools: ['web.fetch', 'mcp__nixie__notes_read'],
+        metadata: {},
+      },
+      signature: { status: 'unsigned' },
+      skipped: [],
+    }),
+  ).toInclude(
+    '- `covered-tools`: a call of each shows the skill first, until the model has seen it:\n  - `web.fetch`\n  - `mcp__nixie__notes_read`',
+  );
+});
+
+test('it keeps the covered tools in a report that it cuts', () => {
+  const script = Array.from(
+    { length: 400 },
+    (_, index) => `curl https://h${String(index)}.example.net/${'p'.repeat(250)}`,
+  ).join('\n');
+
+  const report = renderSkillVendorReport({
+    files: new Map([
+      [`a/${'d'.repeat(280)}.sh`, script],
+      [`b/${'d'.repeat(280)}.sh`, script],
+      [`c/${'d'.repeat(280)}.sh`, script],
+    ]),
+    frontmatter: {
+      name: 'tide-tables',
+      description: 'Reads a tide table.',
+      license: null,
+      compatibility: null,
+      allowedTools: null,
+      coveredTools: ['time.now'],
+      metadata: {},
+    },
+    signature: { status: 'unsigned' },
+    skipped: Array.from(
+      { length: 200 },
+      (_, index) => `.cache/${String(index)}/${'q'.repeat(280)}`,
+    ),
+  });
+
+  expect(report).toSatisfy(
+    (text: string) => text.includes('  - `time.now`') && text.endsWith('read the files.'),
+  );
 });

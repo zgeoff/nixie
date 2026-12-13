@@ -1,7 +1,12 @@
 // 2 skills and a job that lists one of them, which fires every 5 minutes
 export const jobSkillDefinitions = {
   skills: [
-    { name: 'tide-tables', description: 'Reads a tide table.', body: '# Tides\nRead the table.' },
+    {
+      name: 'tide-tables',
+      description: 'Reads a tide table.',
+      body: '# Tides\nRead the table.',
+      coveredTools: ['time.now'],
+    },
     { name: 'bird-log', description: 'Logs a bird sighting.', body: '# Birds\nLog the bird.' },
   ],
   taskDefinitions: [

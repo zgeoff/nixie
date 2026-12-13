@@ -5,6 +5,7 @@ import { imageMediaTypes } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import type { ToolImage } from '../types';
 import { isOutsideSources } from './is-outside-sources';
+import { renderOutsideResult } from './render-outside-result';
 import { renderResultText } from './render-result-text';
 import type { Settled } from './types';
 
@@ -30,7 +31,13 @@ export function toResultMessage(
   const shown = withUntrustedTextFenced(withoutRoomFields(settled));
   const reply = shown.reply;
   const images = reply.kind === 'typed' ? reply.images.flatMap((image) => toSentImage(image)) : [];
-  const rendered = renderResultText(shown, mint);
+
+  // A skill's trusted name and hash share a result with untrusted instructions and file names.
+  const rendered =
+    reply.kind === 'typed' && settled.skillsShown !== undefined
+      ? renderOutsideResult(reply.result, mint)
+      : renderResultText(shown, mint);
+
   const text = rendered ?? (reply.kind === 'typed' ? JSON.stringify(reply.result) : null);
 
   invariant(text !== null, 'only a typed result reaches the older harnesses as structured content');
