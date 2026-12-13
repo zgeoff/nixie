@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.167.0](https://github.com/zgeoff/nixie/compare/v0.166.0...v0.167.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **devices:** read region content and save previews on request ([#1994](https://github.com/zgeoff/nixie/issues/1994))
+
+### Features
+
+* **connections:** list accounts available to the assistant ([#1995](https://github.com/zgeoff/nixie/issues/1995)) ([e67427d](https://github.com/zgeoff/nixie/commit/e67427d975b92c590f4e65a5506bf67156981f61))
+* **conversation:** wake the loop after a quiet interval ([#1997](https://github.com/zgeoff/nixie/issues/1997)) ([99ba404](https://github.com/zgeoff/nixie/commit/99ba404fc50e84248fc91a1b2cbe4d1624b382ea))
+* **devices:** read region content and save previews on request ([#1994](https://github.com/zgeoff/nixie/issues/1994)) ([ad5305f](https://github.com/zgeoff/nixie/commit/ad5305f930f06e3e4764cc4a30181cd10046dd25))
+* **devices:** remove old devices from the web app ([#2004](https://github.com/zgeoff/nixie/issues/2004)) ([26d819f](https://github.com/zgeoff/nixie/commit/26d819fd304769079db1c638f8407155ce5845bf))
+* **drive:** move private files to trash under delete rules ([#2006](https://github.com/zgeoff/nixie/issues/2006)) ([f935fc3](https://github.com/zgeoff/nixie/commit/f935fc30867abcff5d6be1596b2e0920abfda274))
+* **mail:** distinguish owner and assistant addresses in rules ([#2001](https://github.com/zgeoff/nixie/issues/2001)) ([7967d36](https://github.com/zgeoff/nixie/commit/7967d366a6c41a39c36d4a9c173e378104c67b44))
+
+
+### Bug Fixes
+
+* **coding:** show pending starts and notify the caller of the outcome ([#2000](https://github.com/zgeoff/nixie/issues/2000)) ([4399666](https://github.com/zgeoff/nixie/commit/43996669daae20e334b932dd9e44438a9e1ea999))
+* **devices:** load html regions in the signed-in device view ([#2003](https://github.com/zgeoff/nixie/issues/2003)) ([1a0d3f9](https://github.com/zgeoff/nixie/commit/1a0d3f9c64ee0132a0264ec480f24ebf58f865f9))
+* **devices:** report unsupported content without blanking other regions ([#2007](https://github.com/zgeoff/nixie/issues/2007)) ([b489d46](https://github.com/zgeoff/nixie/commit/b489d460545622a791120e51f4e06cd1942489f9))
+* **images:** finish the turn when a drawing preview cannot fit ([#1999](https://github.com/zgeoff/nixie/issues/1999)) ([8d32298](https://github.com/zgeoff/nixie/commit/8d322987aa739681b8ca81ceedb5983a430e940a))
+* **sessions:** describe rebuilds and image previews accurately ([#2005](https://github.com/zgeoff/nixie/issues/2005)) ([c061bf4](https://github.com/zgeoff/nixie/commit/c061bf4ef6b2df58a435b3931823d2f262471e51))
+
 ## [0.166.0](https://github.com/zgeoff/nixie/compare/v0.165.0...v0.166.0) (2026-12-13)
 
 
