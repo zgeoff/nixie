@@ -39,12 +39,15 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
   return defineTool({
     name: 'skill.write',
     description:
-      'Writes a new skill, or a new version of one, with its complete set of files, and ' +
-      'returns applied with a message. Use it to keep a procedure for a job that ' +
-      'recurs, once you know the steps that work. Before replacing a skill, read it with ' +
-      'skill.read. To change just one file, use skill.edit. A ' +
-      'file holds text of up to 1 MiB, and the skill up to 10 MiB. related lists memory close ' +
-      'to the skill.',
+      'Creates or replaces a skill with all its files and returns applied with a message. ' +
+      'If present, related lists memories about the skill. Use it to save steps that work ' +
+      'for a recurring job. Read an existing skill with skill.read before replacing it. ' +
+      'To change one file, use skill.edit. In the SKILL.md frontmatter, you can list up to ' +
+      '64 exact tool names under covered-tools. On the loop harness, if the skill is on ' +
+      'your list and you have yet to see its instructions, the first valid call to a covered ' +
+      'tool stops before the tool runs. Read the instructions it returns or points you to ' +
+      'and decide whether to retry. When you list tools, keep the body within 24,000 UTF-16 ' +
+      'code units. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.',
     input: skillWriteInput,
     output: z.strictObject({
       status: z.literal('applied'),

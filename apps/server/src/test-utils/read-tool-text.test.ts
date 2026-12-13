@@ -69,6 +69,22 @@ test('it keeps the handoff between reminders and scheduled work brief', async ()
   );
 });
 
+test('it tells skill authors how to cover tools and what happens on the first call', async () => {
+  const ctx = await setupTest();
+
+  const description = ctx.tools.find((tool) => tool.name === 'skill.write')?.description;
+
+  expect(description).toContain('SKILL.md frontmatter');
+  expect(description).toContain('64 exact tool names under covered-tools');
+
+  expect(description).toContain(
+    'the first valid call to a covered tool stops before the tool runs',
+  );
+
+  expect(description).toContain('Read the instructions');
+  expect(description).toContain('24,000 UTF-16 code units');
+});
+
 test('it reads the tools that only a definitions export adds', async () => {
   const ctx = await setupTest();
 
