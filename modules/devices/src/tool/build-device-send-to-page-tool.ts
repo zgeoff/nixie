@@ -89,13 +89,11 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
         shown: region.shown.shownID,
         data: z.json().parse(args.data),
         retain,
+        ...(retain ? { callSequence: context.callSequence } : {}),
       };
 
       if (retain) {
-        options.streams.messages.retain(device.deviceID, {
-          ...message,
-          callSequence: context.callSequence,
-        });
+        options.streams.messages.retain(device.deviceID, message);
       }
 
       if (!options.streams.sendMessage(device.deviceID, message)) {

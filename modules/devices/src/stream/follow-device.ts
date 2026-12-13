@@ -17,7 +17,7 @@ import type {
 import type { DeviceStreams } from './create-device-streams';
 import type { IssuedTickets } from './create-page-tickets';
 import { pickWakeDelayMs } from './pick-wake-delay-ms';
-import { readRetainedMessages } from './read-retained-messages';
+import { probePageMessageForgotten } from './probe-page-message-forgotten';
 
 export interface FollowDeviceOptions {
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
@@ -101,15 +101,19 @@ export async function* followDevice(
         ? options.streams.messages.readRetained(device.deviceID, collectShownIDs(layout))
         : [];
 
-      const current = await readRetainedMessages(options.log, retained);
-
       const messages = sent.isFirst
-        ? [...current, ...queued.filter((message) => !message.retain)]
+        ? [...retained, ...queued.filter((message) => !message.retain)]
         : queued;
 
       sent.isFirst = false;
 
       for (const message of messages) {
+        const isForgotten = await probePageMessageForgotten(options.log, message);
+
+        if (isForgotten) {
+          continue;
+        }
+
         yield {
           kind: 'message',
           region: message.region,

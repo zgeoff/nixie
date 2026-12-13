@@ -4,7 +4,7 @@ import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';
 import { readScreenState } from '../screen/read-screen-state';
 import type { PageError } from '../stream/create-page-errors';
-import { readRetainedMessages } from '../stream/read-retained-messages';
+import { probePageMessageForgotten } from '../stream/probe-page-message-forgotten';
 import type { DevicePreviewOptions, DeviceToolOptions } from '../tool/device-tool-options';
 import type { Device, LayoutView, ScreenPixels } from '../types';
 import { buildFetchReplies } from './build-fetch-replies';
@@ -78,7 +78,11 @@ async function drawPicture(
     collectShownIDs(inputs.layout),
   );
 
-  const retainedMessages = await readRetainedMessages(options.log, messages);
+  const forgotten = await Promise.all(
+    messages.map((message) => probePageMessageForgotten(options.log, message)),
+  );
+
+  const retainedMessages = messages.filter((_message, index) => forgotten[index] === false);
 
   const retained = new Map(retainedMessages.map((message) => [message.region, message.data]));
 

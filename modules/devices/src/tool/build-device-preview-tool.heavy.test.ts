@@ -16,6 +16,7 @@ import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
+import { followDevice } from '../stream/follow-device';
 import { seedScreenOnDevice, startTestDevicesAPI } from '../test-utils';
 import { seedLayout } from '../test-utils/seed-layout';
 import { buildDeviceTools } from './build-device-tools';
@@ -135,6 +136,14 @@ test('it leaves a forgotten retained message out of later previews', async () =>
     content: { kind: 'html', html: '<p>Outlook</p>' },
   });
 
+  const events = followDevice({
+    ...ctx.options,
+    deviceID: ctx.device,
+    pixels: { width: 64, height: 48, pixelRatio: 1 },
+  });
+
+  await events.next();
+  await events.next();
   await ctx.call('device.send_to_page', { region: 'note', data: 'Windy', retain: true });
 
   const [message] = await readRecords(ctx.log, {
@@ -149,6 +158,11 @@ test('it leaves a forgotten retained message out of later previews', async () =>
   const original = await ctx.writePreview();
 
   await ctx.forget(message.record.sequence);
+  await ctx.call('device.send_to_page', { region: 'note', data: 'Clear' });
+
+  const next = await events.next();
+
+  await events.return();
 
   const erased = await readImageEntry(ctx.log, original);
   const saved = await ctx.writePreview();
@@ -158,6 +172,7 @@ test('it leaves a forgotten retained message out of later previews', async () =>
   const pages = files.map((file) => Buffer.from(file.base64, 'base64').toString('utf8')).join('');
 
   expect(pages).not.toContain('Windy');
+  expect(next.value).toMatchObject({ kind: 'message', data: 'Clear' });
   expect([erased.kind, fresh.kind]).toStrictEqual(['forgotten', 'ok']);
 });
 
