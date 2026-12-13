@@ -79,7 +79,8 @@ await client.unlock({ generation: 7, assertion }); // → { locked: false, gener
 
 ## Designer's calls and assumptions
 
-- **Start with five minutes of inactivity.** Let each client choose its own interval.
+- **Lock after five minutes of inactivity by default.** You can set a different interval on each
+  client.
 - **Keep a connected call going during automatic display lock.** Leave only mute and end-call
   controls for that specific call. Manual lock ends the local call after a clear warning. Review
   this exception and the default interval in the

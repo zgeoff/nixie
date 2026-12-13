@@ -27,15 +27,15 @@ flowchart LR
   screen -->|live events| author
 ```
 
-A definition owns the code. An instance pairs the definition with saved inputs. A region names an
-instance. Two placements of one instance share inputs but each draws its own view.
+A widget definition contains the code. An instance pairs the definition with saved inputs. When you
+place one instance in two regions, both regions share the inputs and render separate views.
 
 ## Contracts
 
 ### Author a project
 
 Use the [private project store](private-storage.md). The companion can start with one HTML file or
-edit several files together. These sketches use invented short IDs.
+edit several files together. The short IDs below are examples.
 
 ```js
 widget.write({
@@ -74,9 +74,10 @@ widget.publish({ widget: 'wp5rqaz3gc', revision: '7utcqr2vkc' });
   with a stored file ID the caller can read. Copy the bytes into the project. To restore a draft,
   pass `{ widget, revision, copyFrom }` to `widget.write` with the current working revision and a
   past revision of the same project.
-- Keep drafts out of live regions. Publishing the expected working revision checks the entry page,
-  file references, declarations and all unretired instances, including ones off screen. A refusal
-  names the affected instances and invalid fields. Keep the draft and the prior live revision.
+- Keep drafts out of live regions. Before publishing the expected working revision, check the entry
+  page, file references, declarations and all unretired instances, including those off screen. If
+  any check fails, list the affected instances and invalid fields. Keep the draft and the prior live
+  revision.
 - Check the instance inputs and published pointer together at commit. A concurrent input edit must
   be valid for the revision it commits against. Retry a stale publish only after reading the draft.
 - Deliver a successful publication as one snapshot. Each connected placement switches revisions
@@ -108,8 +109,8 @@ widget.retire({ instance: 'vp27cy4q7h', retired: false }); // → restored or in
 ```
 
 - Defer all ten tools. For a project read, allow a path and revision to fetch one file. Page large
-  reads and lists. Resolve names to short IDs before writing references. An optional name on
-  `widget.set_inputs` renames the instance and preserves its ID.
+  reads and lists. Resolve names to short IDs before writing references. To rename an instance
+  without changing its ID, pass a name to `widget.set_inputs`.
 - Instantiate only a published definition. Inputs are a JSON object. Merge top-level keys by
   default. Supply `replace: true` to discard omitted keys. Keep JSON null as a value. Validate the
   final object against the optional schema. A failed update leaves every screen unchanged.
@@ -170,8 +171,8 @@ nixie.send('refresh', {}, { wake: true });
 
 - Check new data destinations under the existing rules when publishing and applying placements. Bind
   the decision to the exact revision and declared destinations. Leave the previous publication in
-  place during approval. Check each live request against current policy. Preview uses retained data
-  only.
+  place during approval. Check each live request against current policy. Use sample or retained data
+  for preview. Never fetch live data from a preview.
 - After retiring the definition and detaching every placement, you can choose **Forget project** in
   the client. Show which retired instances will disappear. After confirmation, one transaction
   removes their inputs and all widget pins and starts project erasure. Include managed copies,

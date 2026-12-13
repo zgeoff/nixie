@@ -27,8 +27,8 @@ flowchart LR
 
 ### Projects
 
-A project is a directory with one current revision. A revision gives the caller a consistent view of
-the entire directory. A file keeps its identity across edits and moves within the project.
+A project is a directory with one current revision. Callers can read the entire directory as it
+stood at a single revision. A file keeps its identity across edits and moves within the project.
 
 ```ts
 const created = await projects.create('tide-board', request);
@@ -88,7 +88,7 @@ await withWriteTransaction(writer, async (tx) => {
   committed operation with the same ID and contents returns its first result even after later edits.
   Reject reuse of that ID for different contents.
 - Let a caller read a pinned revision while another caller edits the project. Never combine paths
-  from different revisions in one read. A failed read names the file and gives a failure code.
+  from different revisions in one read. If a read fails, return the file name and failure code.
 
 ### Blob adapter
 
@@ -124,10 +124,10 @@ interface BlobStore {
 
 - Keep file contents, paths, names and other personal metadata erasable. Record references and
   operation outcomes in the log without copying private text into permanent fields.
-- Removing a file leaves earlier revisions readable. Retiring a widget keeps its project. A
-  permanent project forget makes every revision unavailable, including exports still managed by
-  nixie, through the existing [erasure process](../../architecture/core/forgetting.md). Remove
-  active feature references before cleanup. A caller cannot pin an erased revision.
+- Removing a file leaves earlier revisions readable. Retiring a widget keeps its project. When you
+  [forget a project permanently](../../architecture/core/forgetting.md), nixie makes every revision
+  and every export it still manages unavailable. Remove active feature references before cleanup. A
+  caller cannot pin an erased revision.
 - Keep all revisions for the first release. Enforce configured project and total byte limits before
   commit, counting new bytes once and retained history towards the limit. Report what exceeded the
   limit. Never discard old revisions to make space.
@@ -150,11 +150,11 @@ interface BlobStore {
 
 ## Designer's calls and assumptions
 
-- **Keep history until explicit erasure.** This makes a bad edit recoverable. Review retention and
-  capacity before implementation in the
+- **Keep history until explicit erasure** so you can undo a bad edit. Review retention and capacity
+  before implementation in the
   [storage work item](https://linear.app/zgeoff/issue/GEO-3056/keep-private-project-files-and-their-revisions-on-the-host).
-- **Start with project boundaries.** Copying a file into another project creates an independent
-  copy. This keeps each project's erasure scope understandable.
+- **Keep copies in separate projects independent** so you can tell which files nixie erases when you
+  forget a project.
 
 ## Builder decides
 

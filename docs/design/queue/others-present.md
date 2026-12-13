@@ -6,8 +6,9 @@
 
 When friends come over, you can tell the companion that others are present with one tap. Switch back
 to **Private** when you have the room to yourself. The companion can take that context into account
-in conversation or when choosing what to show. Private describes your surroundings. It makes no
-promise about what a device will display or play. Only the main conversation gets the notice.
+in conversation or when choosing what to show. When you choose **Private**, you describe your
+surroundings without restricting what a device can display or play. Only the main conversation gets
+the notice.
 
 ## Shape
 
@@ -31,12 +32,12 @@ await surroundings.set({ value: 'others_present', version: 3 });
 // → { value: "others_present", version: 4 }
 ```
 
-- Store one value across your clients. Start at Private. Only you can set it. The value records your
-  choice and says nothing about who else can access a device.
+- Store one value across your clients. Start at Private. Only you can set it. Never infer who else
+  can access a device from this setting.
 - Commit the value and the event together. Repeating the current value succeeds silently. On a
   conflicting stale edit, show the latest choice before you try again. When offline, show that a
   change has yet to reach nixie and leave the last confirmed choice visible. Ask for a new tap on
-  reconnect so yesterday's choice cannot replace today's.
+  reconnect so an offline edit cannot overwrite a newer choice.
 - On a change, give the conversation one factual notice, such as “Others are present.” or “The
   setting is now Private.” After a restart or compaction, render the current choice once with the
   conversation status. When opening a session, acknowledge pending changes through the version in
@@ -52,7 +53,7 @@ await surroundings.set({ value: 'others_present', version: 3 });
   order and display the latest confirmed value on every client.
 - Leave permissions, layouts, notification settings and [client locking](client-lock.md) unchanged.
   Keep the control independent of the camera, microphone and device presence.
-- No device has to identify or count the people in the room. Keep the record to the choice, version
+- Devices need not identify or count the people in the room. Keep the record to the choice, version
   and ordinary event metadata.
 - Verify that two clients converge, that a retry creates no second notice and that a fresh
   conversation session sees the current setting without a new wake.
