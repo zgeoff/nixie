@@ -2,7 +2,7 @@ import { readImportedImageKeyIDs, readRecordImageUUIDs } from '@heynixie/connect
 import type { Erasable } from '@heynixie/log/erasure';
 import type { LogIndexErasure } from '@heynixie/memory';
 import { readPlaceIDOfForget } from '@heynixie/policy/place';
-import type { APIContext } from '../../types';
+import type { APIContext, APITables } from '../../types';
 import { buildTransactionContext } from '../../utils/build-transaction-context';
 import { readPlaceKeyIDs } from '../read-place-key-ids';
 import { readLegacyOpenRecordForgets } from './read-legacy-open-record-forgets';
@@ -20,7 +20,7 @@ export interface RecordErasureRequest {
 
 // The record's runner methods. A forget captures the key of the record, of its place's records, of
 // the start calls that hold its brief, and of what a screen click or an image offer shows. Its
-// children are the images whose bytes it holds. `removeFiles` deletes its files outside the log.
+// children include images it holds and device results that copy it.
 export function buildRecordErasable(
   context: APIContext,
   logIndex: LogIndexErasure,
@@ -36,7 +36,21 @@ export function buildRecordErasable(
     readChildren: async (tx, target) => {
       const images = await readRecordImageUUIDs(tx, Number(target.targetID));
 
-      return images.map((image) => ({ kind: 'image', targetID: image, version: null }));
+      const copies = await tx
+        .$extendTables<APITables>()
+        .selectFrom('device_content_copies')
+        .select('result_sequence')
+        .where('source_sequence', '=', Number(target.targetID))
+        .execute();
+
+      return [
+        ...images.map((image) => ({ kind: 'image' as const, targetID: image, version: null })),
+        ...copies.map((row) => ({
+          kind: 'record' as const,
+          targetID: String(row.result_sequence),
+          version: null,
+        })),
+      ];
     },
     readLateKeyIDs: async (tx, target, capture) => {
       const log = buildTransactionContext(context, tx).log;

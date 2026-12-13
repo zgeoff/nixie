@@ -9,6 +9,7 @@ export interface PageMessage {
 
   // true for a message that the page's state keeps
   readonly retain: boolean;
+  readonly callSequence?: number;
 }
 
 export interface PageMessages {

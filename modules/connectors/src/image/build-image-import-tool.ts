@@ -1,6 +1,5 @@
-import { createShortID } from '@heynixie/db/database';
 import { readOwnerImage } from '@heynixie/tasks/inbox';
-import { ToolResultRefusedError, defineTool, wholeNumber } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   DirectResult,
   ToolDefinition,
@@ -10,18 +9,15 @@ import type {
 import { z } from 'zod';
 import { readCodeFileBytes } from '../code/read-code-file';
 import { readCodeFileEntry } from '../code/read-code-file-entry';
-import { getPageSession } from '../utils/get-page-session';
-import { probeSessionEnded } from '../web/probe-session-ended';
 import { buildImageOutput } from './build-image-output';
+import { buildStoredImage } from './build-stored-image';
 import { convertToPng } from './convert-to-png';
 import { imageLimits } from './image-limits';
-import { formatImageSize } from './image-size';
 import { noteDeclaration } from './note-declaration';
 import { pickRoomLeft } from './pick-room-left';
 import { refuseImage } from './refuse-image';
 import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
-import { writeImageRow } from './write-image-row';
 
 const importInput = z.strictObject({
   file: z
@@ -146,17 +142,18 @@ async function writeImport(
     };
   }
 
-  const image = createShortID();
-  const uuid = crypto.randomUUID();
+  const stored = buildStoredImage(options.clock, run, {
+    png,
+    source: read.source,
+    sourceSequence: read.sourceSequence,
+  });
 
   const shown = await showImage(run, png.bytes, options.imageLongEdge);
 
-  const size = formatImageSize(png);
-
   const result = {
-    image,
+    image: stored.image,
     from: null,
-    size,
+    size: stored.size,
     isShown: shown.image !== null,
     roomLeft: pickRoomLeft(run.session?.readImageRoom?.()),
   };
@@ -166,33 +163,6 @@ async function writeImport(
     result,
     record: { ...result, source: read.source },
     images: shown.image === null ? [] : [shown.image],
-    attachments: [png.bytes],
-    hidden: { uuids: { [image]: uuid } },
-    writeBeside: async (tx, resultSequence) => {
-      const hasEnded = await probeSessionEnded(tx, getPageSession(run));
-
-      if (hasEnded) {
-        throw new ToolResultRefusedError(
-          'the session ended while the picture was imported, so the call keeps no image',
-        );
-      }
-
-      await writeImageRow(tx, {
-        image_id: image,
-        uuid,
-        sequence: resultSequence,
-        position: 0,
-        parent_id: null,
-        source: read.source,
-        source_seq: read.sourceSequence,
-        is_pinned: 0,
-        profile: null,
-        model: null,
-        media_type: 'image/png',
-        size,
-        byte_count: png.bytes.byteLength,
-        created_at: options.clock.now(),
-      });
-    },
+    ...stored.storage,
   };
 }

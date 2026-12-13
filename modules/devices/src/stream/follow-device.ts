@@ -106,7 +106,13 @@ export async function* followDevice(
       sent.isFirst = false;
 
       for (const message of messages) {
-        yield { kind: 'message', ...message };
+        yield {
+          kind: 'message',
+          region: message.region,
+          shown: message.shown,
+          data: message.data,
+          retain: message.retain,
+        };
       }
 
       for (const notice of notices) {

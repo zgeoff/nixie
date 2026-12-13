@@ -203,6 +203,10 @@ export interface NixieTables {
     readonly label: string;
     readonly created_at: number;
   };
+  readonly device_content_copies: {
+    readonly source_sequence: number;
+    readonly result_sequence: number;
+  };
   readonly device_layouts: {
     readonly device_id: string;
     readonly layout_sequence: number;

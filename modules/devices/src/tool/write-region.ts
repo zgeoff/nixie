@@ -1,6 +1,5 @@
 import type { RegionContent } from '@heynixie/contract';
 import { createShortID } from '@heynixie/db/database';
-import type { JSONObject } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readLayout } from '../layout/read-layout';
@@ -8,6 +7,7 @@ import { deviceRegionShownCodec } from '../record/device-region-shown-codec';
 import type { DeclaredFetch } from '../stream/create-page-fetches';
 import type { DeviceTables } from '../types';
 import type { DeviceToolOptions } from './device-tool-options';
+import { toStoredContent } from './to-stored-content';
 
 interface RegionWrite {
   readonly deviceID: string;
@@ -116,36 +116,4 @@ export async function writeRegion(
   }
 
   return outcome;
-}
-
-// The content as a JSON object, which leaves out a label or the images that the call left out.
-function toStoredContent(content: RegionContent): JSONObject {
-  if (content.kind === 'live' && content.live === 'countdown') {
-    const countdown = { kind: content.kind, live: content.live, to: content.to };
-
-    return content.label === undefined ? countdown : { ...countdown, label: content.label };
-  }
-
-  if (content.kind === 'html') {
-    return {
-      kind: content.kind,
-      html: content.html,
-      ...(content.images === undefined ? {} : { images: content.images }),
-      ...(content.packages === undefined ? {} : { packages: content.packages }),
-      ...(content.fetches === undefined ? {} : { fetches: toStoredFetches(content.fetches) }),
-    };
-  }
-
-  return content;
-}
-
-// A fetch as the stored JSON holds it, which leaves out a refresh that the call left out.
-function toStoredFetches(
-  fetches: NonNullable<Extract<RegionContent, { kind: 'html' }>['fetches']>,
-): JSONObject[] {
-  return fetches.map((fetch): JSONObject =>
-    fetch.refreshMinutes === undefined
-      ? { url: fetch.url }
-      : { url: fetch.url, refreshMinutes: fetch.refreshMinutes },
-  );
 }

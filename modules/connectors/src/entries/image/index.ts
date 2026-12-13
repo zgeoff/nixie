@@ -1,5 +1,7 @@
 export type { ImageToolOptions } from '../../image/types';
 export { buildImageTools } from '../../image/build-image-tools';
+export { buildStoredImage } from '../../image/build-stored-image';
+export { convertToPng } from '../../image/convert-to-png';
 export type { ImageProfile, ImagesConfig } from '../../image/images-config-schema';
 export { imagesConfigSchema } from '../../image/images-config-schema';
 export type { ImageSize } from '../../image/image-size';

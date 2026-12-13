@@ -14,13 +14,18 @@ import { pickPreviewSurface } from './pick-preview-surface';
 import { readPreviewImages } from './read-preview-images';
 import { readPreviewPackages } from './read-preview-packages';
 
+interface PreviewPicture extends ToolImage {
+  readonly sources: readonly number[];
+  readonly hasPhoto: boolean;
+}
+
 export interface DevicePreview {
   // null while the device is offline, which holds no size
   readonly pixels: ScreenPixels | null;
   readonly errors: readonly PageError[];
 
   // null when the preview has no picture, whatever the reason
-  readonly picture: ToolImage | null;
+  readonly picture: PreviewPicture | null;
 }
 
 // What the device's screen looks like now, and the errors its regions reported. The picture comes
@@ -59,7 +64,7 @@ async function drawPicture(
   preview: DevicePreviewOptions,
   device: Device,
   inputs: PictureInputs,
-): Promise<ToolImage | null> {
+): Promise<PreviewPicture | null> {
   const state = await readScreenState(options.log, device, inputs.nowMs);
 
   const surface = pickPreviewSurface(state, inputs.layout);
@@ -85,7 +90,7 @@ async function drawPicture(
     pixelRatio: inputs.pixels.pixelRatio,
     files: buildPreviewPage({
       surface,
-      images,
+      images: images.files,
       retained,
       packages,
       fetchReplies,
@@ -104,5 +109,31 @@ async function drawPicture(
     return null;
   }
 
-  return { mediaType: 'image/png', bytes: outcome.png };
+  const sources = images.sources;
+
+  if (surface.kind === 'layout') {
+    for (const region of surface.layout.regions) {
+      if (region.shown !== null) {
+        sources.push(region.shown.sequence);
+
+        if (region.shown.callSequence !== null && region.shown.callSequence !== undefined) {
+          sources.push(region.shown.callSequence);
+        }
+      }
+    }
+
+    for (const message of retainedMessages) {
+      if (message.callSequence !== undefined) {
+        sources.push(message.callSequence);
+      }
+    }
+  } else if (surface.blocks.length > 0) {
+    const sequence = state.kind === 'show' ? device.shownSequence : device.idleSequence;
+
+    if (sequence !== null) {
+      sources.push(sequence);
+    }
+  }
+
+  return { mediaType: 'image/png', bytes: outcome.png, sources, hasPhoto: images.hasPhoto };
 }

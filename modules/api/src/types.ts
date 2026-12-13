@@ -536,6 +536,7 @@ interface ThreadRow {
 export type APITables = CheckedTables<
   Readonly<{
     identities: IdentityRow;
+    device_content_copies: { readonly source_sequence: number; readonly result_sequence: number };
     enrolment_codes: EnrolmentCodeRow;
     client_actions: ClientActionRow;
     refusals: RefusalRow;
