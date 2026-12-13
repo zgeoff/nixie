@@ -71,6 +71,38 @@ test('it answers null for a connection that is forgotten', async () => {
   expect(context).toBeNull();
 });
 
+test('it explains how to restore access after a connection disappears', async () => {
+  const ctx = await setupTest();
+  const [live] = await ctx.connections.readLiveContexts();
+
+  await ctx.connections.forgetConnection(live?.connection ?? '');
+
+  const sending = live?.fetch(`${ctx.provider.apiOrigin}/gmail/v1/users/me/labels`);
+
+  const [outcome] = await Promise.allSettled([sending]);
+
+  expect(outcome).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringContaining('Ask the user to reconnect the account') },
+  });
+});
+
+test('it tells the caller to reconnect when consent expired before a read', async () => {
+  const ctx = await setupTest();
+  const [live] = await ctx.connections.readLiveContexts();
+
+  await seedConnectionStatus(ctx, ctx.connectionID, { status: 'needs_consent' });
+
+  const sending = live?.fetch(`${ctx.provider.apiOrigin}/gmail/v1/users/me/labels`);
+
+  const [outcome] = await Promise.allSettled([sending]);
+
+  expect(outcome).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringContaining('Ask the user to reconnect the account') },
+  });
+});
+
 test('it answers null for an ID that is no connection', async () => {
   const ctx = await setupTest();
   const context = await ctx.connections.readContext('no-such-connection');
