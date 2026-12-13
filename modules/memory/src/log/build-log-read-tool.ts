@@ -77,6 +77,7 @@ interface CallListing {
   readonly start: number;
   readonly end: number;
   readonly summary: string | null;
+  readonly summarySequence?: number | null;
 }
 
 export interface LogReadScanLimits {
@@ -195,7 +196,7 @@ export function buildLogReadTool(
 
         const entries = rows.slice(0, limit).map((row) => ({
           role: 'task',
-          eventID: String(row.sequence),
+          eventID: String(row.summarySequence ?? row.sequence),
           recordedAt: formatRecordedAt(row.end),
           thread: row.thread,
           connectedAt: formatRecordedAt(row.start),
@@ -204,7 +205,8 @@ export function buildLogReadTool(
           isCut: false,
         }));
 
-        const next = rows.length > limit ? (entries.at(-1)?.eventID ?? null) : null;
+        const cursor = rows.at(limit - 1);
+        const next = rows.length > limit && cursor ? String(cursor.sequence) : null;
 
         return {
           status: 'ok',

@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { useLiveConnection } from '../live/use-live-connection';
@@ -7,7 +6,6 @@ import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { formatCallEnd } from './format-call-end';
 import { isCallError } from './is-call-error';
-import { startCallTone } from './start-call-tone';
 
 export interface RingingCallProps {
   readonly callID: string;
@@ -49,43 +47,6 @@ export function RingingCall(props: RingingCallProps): ReactNode {
     mutationFn: () =>
       nixie.client.calls.hangUp({ callID: props.callID, clientActionID: crypto.randomUUID() }),
   });
-
-  const ringing =
-    view.data?.state === 'ringing' && !decline.isPending && !decline.data && !view.error;
-
-  useEffect(() => {
-    if (
-      !ringing ||
-      typeof Notification === 'undefined' ||
-      Notification.permission !== 'granted' ||
-      !navigator.serviceWorker
-    ) {
-      return;
-    }
-
-    let ended = false;
-    let stop: (() => void) | undefined;
-
-    const ring = async () => {
-      try {
-        const registration = await navigator.serviceWorker.getRegistration('/service-worker.js');
-        const subscription = await registration?.pushManager.getSubscription();
-
-        if (subscription && !ended) {
-          stop = startCallTone('incoming');
-        }
-      } catch {
-        // Leave a visual ring available if the browser blocks notification access.
-      }
-    };
-
-    void ring();
-
-    return () => {
-      ended = true;
-      stop?.();
-    };
-  }, [ringing]);
 
   if (decline.data !== undefined) {
     return (

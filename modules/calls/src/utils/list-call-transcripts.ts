@@ -49,7 +49,7 @@ export async function listCallTranscripts(
     )
     .execute();
 
-  const summaries = new Map<string, string>();
+  const summaries = new Map<string, { body: string; sequence: number }>();
 
   if (messages.length > 0) {
     const threads = new Map(messages.map((message) => [message.sent_sequence, message.from_task]));
@@ -68,7 +68,7 @@ export async function listCallTranscripts(
       const thread = threads.get(record.sequence);
 
       if (thread && typeof body === 'string') {
-        summaries.set(thread, body);
+        summaries.set(thread, { body, sequence: record.sequence });
       }
     }
   }
@@ -82,7 +82,8 @@ export async function listCallTranscripts(
             sequence: row.updated_sequence,
             start: row.connected_at,
             end: row.ended_at,
-            summary: summaries.get(row.task_id) ?? null,
+            summary: summaries.get(row.task_id)?.body ?? null,
+            summarySequence: summaries.get(row.task_id)?.sequence ?? null,
           },
         ],
   );

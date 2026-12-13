@@ -50,7 +50,9 @@ export function openGrokSession(
   let resultTimer: ReturnType<typeof setTimeout> | undefined;
   let clearing = false;
   let clearTimer: ReturnType<typeof setTimeout> | undefined;
+  let recovered = false;
 
+  const fresh = new Set<string>();
   const abandoned = new Set<string>();
 
   const settleResults = (accepted: boolean) => {
@@ -189,6 +191,10 @@ export function openGrokSession(
     pendingID = null;
     responseID = null;
     clearing = true;
+    recovered = true;
+
+    fresh.clear();
+
     clearTimer = setTimeout(() => close(true), 5000);
     device?.send(`retry:${stage}`);
   };
@@ -314,10 +320,18 @@ export function openGrokSession(
     if (event.type === 'input_audio_buffer.speech_started') {
       turns.speechStarted();
 
+      if (recovered && event.item_id && turns.acceptsTranscript()) {
+        fresh.add(event.item_id);
+      }
+
       return;
     }
 
     if (event.type === 'input_audio_buffer.committed') {
+      if (recovered && event.item_id && turns.acceptsTranscript()) {
+        fresh.add(event.item_id);
+      }
+
       if (!turns.acceptsTranscript() && event.item_id) {
         abandoned.add(event.item_id);
       }
@@ -331,6 +345,10 @@ export function openGrokSession(
 
     if (event.type === 'conversation.item.input_audio_transcription.completed') {
       if (!turns.acceptsTranscript() || (event.item_id && abandoned.has(event.item_id))) {
+        return;
+      }
+
+      if (recovered && (!event.item_id || !fresh.delete(event.item_id))) {
         return;
       }
 
@@ -452,7 +470,7 @@ export function openGrokSession(
     if (playing) {
       finished = true;
       device?.send(`finished:${String(playback)}`);
-    } else if (!pendingID) {
+    } else if (!pendingID && !receipt && !followup) {
       emit({ kind: 'silent' });
     }
   };

@@ -23,11 +23,12 @@ export async function readSpeechContext(context: CallsContext, callID: string) {
   for (const entry of recent) {
     const record = entry.record;
 
-    if (record.erasable.status !== 'readable' || record.payload['playbackUnknown'] === true) {
+    if (record.erasable.status === 'unreadable' || record.payload['playbackUnknown'] === true) {
       continue;
     }
 
-    const fields = record.erasable.fields;
+    const fields: Record<string, unknown> =
+      record.erasable.status === 'readable' ? record.erasable.fields : {};
 
     const text =
       record.kind === 'action.outcome'

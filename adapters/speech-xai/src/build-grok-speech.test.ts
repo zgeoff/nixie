@@ -90,6 +90,31 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
 
   device.receive('drained:1');
 
+  await emit({ type: 'response.created', response: { id: 'a2' } });
+  await emit({ type: 'response.output_audio.delta', response_id: 'a2', delta: 'AQI=' });
+
+  await emit({
+    type: 'response.output_audio_transcript.done',
+    response_id: 'a2',
+    transcript: 'Next.',
+  });
+
+  device.receive('overlap');
+
+  await emit({ type: 'error', error: { code: 'cancel_failed' } });
+  await emit({ type: 'input_audio_buffer.cleared' });
+  await emit({ type: 'input_audio_buffer.speech_started', item_id: 'fresh' });
+
+  for (const item of ['abandoned', 'fresh']) {
+    await emit({
+      type: 'conversation.item.input_audio_transcription.completed',
+      item_id: item,
+      transcript: item,
+    });
+  }
+
+  await emit({ type: 'input_audio_buffer.committed', item_id: 'fresh' });
+
   await speech.close(result.sessionID);
 
   await watching;
@@ -98,7 +123,7 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
     events
       .filter((event) => event.kind === 'heard' || event.kind === 'spoke')
       .map((event) => event.text),
-  ).toStrictEqual(['Which day follows Monday?', 'Tuesday.']);
+  ).toStrictEqual(['Which day follows Monday?', 'Tuesday.', 'Next.', 'fresh']);
 
   expect(events.some((event) => event.kind === 'hand_off')).toBeFalse();
   expect(sent.map((text) => JSON.parse(text).type)).toContain('input_audio_buffer.append');

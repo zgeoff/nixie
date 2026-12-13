@@ -1,37 +1,28 @@
 // The tone stays on the speaker. It is never mixed into the stream we send to speech.
-export function startCallTone(kind: 'incoming' | 'outgoing'): () => void {
+export function startCallTone(): () => void {
   if (typeof AudioContext === 'undefined') {
     return () => {};
   }
 
   const audio = new AudioContext();
 
-  const incoming = kind === 'incoming';
-
   const ring = () => {
     if (audio.state !== 'running') {
       return;
     }
 
-    const notes = incoming ? [523, 659, 784] : [392];
+    const start = audio.currentTime;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
 
-    for (const [index, frequency] of notes.entries()) {
-      const start = audio.currentTime + index * 0.17;
-      const oscillator = audio.createOscillator();
-      const gain = audio.createGain();
+    oscillator.frequency.value = 392;
 
-      oscillator.frequency.value = frequency;
-
-      gain.gain.setValueAtTime(0, start);
-
-      const volume = incoming ? 0.08 : 0.025;
-
-      gain.gain.linearRampToValueAtTime(volume, start + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.4);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.42);
-    }
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.025, start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.4);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.42);
   };
 
   ring();

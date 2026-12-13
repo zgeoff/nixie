@@ -299,7 +299,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       return Promise.resolve();
     }
 
-    stopTone = startCallTone('outgoing');
+    stopTone = startCallTone();
 
     const running = runStart(() =>
       dependencies.calls.start({ clientActionID: crypto.randomUUID() }),

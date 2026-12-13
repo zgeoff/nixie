@@ -60,8 +60,16 @@ export async function endCall(
 
     const terms = await readCallTerms(tx, callID);
 
-    const price =
-      terms?.pricePerMinuteMicros ?? context.readVoiceDefinitions().pricePerMinuteMicros;
+    const current = context.readVoiceDefinitions();
+
+    const available =
+      current.pricePerMinuteMicros !== null &&
+      (!terms ||
+        (terms.provider === context.voice?.provider &&
+          terms.model === context.speech?.model &&
+          terms.voice === current.voice));
+
+    const price = available ? (terms?.pricePerMinuteMicros ?? current.pricePerMinuteMicros) : null;
 
     const paid =
       endedBy === 'budget' || price === null
