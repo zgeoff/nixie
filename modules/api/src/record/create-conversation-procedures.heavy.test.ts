@@ -372,6 +372,35 @@ test('#conversation.forget refuses a queued action that has not run with ACTION_
   expect(refused).rejects.toMatchObject({ code: 'ACTION_NOT_FINISHED' });
 });
 
+test('#conversation.send keeps a photo without adding a caption or spans', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const tablet = await createDeviceSession(ctx.context, 'tablet');
+
+  const client = buildTestClient(ctx.url, tablet.token);
+
+  const photo = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'pier.jpg');
+
+  const sent = await client.conversation.send({
+    clientMessageId: '94b0e506-9f8b-4bba-8b8d-2f048afe83b8',
+    thread: 'conversation',
+    text: '',
+    spans: [],
+    images: [photo],
+  });
+
+  const page = await client.conversation.read({ thread: 'conversation' });
+
+  expect(page.records.find((record) => record.sequence === sent.sequence)?.message).toStrictEqual({
+    clientMessageId: '94b0e506-9f8b-4bba-8b8d-2f048afe83b8',
+    images: [{ mediaType: 'image/jpeg' }],
+    spans: [],
+    text: '',
+  });
+});
+
 test('#conversation.send stores an MP3 under the message, and the thread lists its type, length and name', async () => {
   const song = new File([buildMP3Bytes(214)], 'song.mp3', { type: 'audio/mpeg' });
 

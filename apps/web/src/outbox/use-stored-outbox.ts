@@ -71,14 +71,14 @@ export function useStoredOutbox(options: StoredOutboxOptions): void {
 
 const storageKey = 'nixie.outbox';
 
-// Device storage outlives a release, so a stored message that fails the current contract is
-// dropped rather than sent.
-const storedImageCount = z.object({
-  imageCount: z.int().positive().optional(),
-  audioRefusal: z.enum(audioRefusalReasons).optional(),
-});
-
-const storedMessagesSchema = z.array(z.intersection(sendInputSchema, storedImageCount));
+// The files live in IndexedDB. Only their count is available when checking the saved message.
+const storedMessagesSchema = z.array(
+  z.object({
+    ...sendInputSchema.shape,
+    imageCount: z.int().positive().optional(),
+    audioRefusal: z.enum(audioRefusalReasons).optional(),
+  }),
+);
 
 // A stored message with the reason the API refused its audio, which a reload keeps so the message
 // is never sent again.
@@ -92,7 +92,13 @@ function readStoredMessages(): readonly StoredRecord[] {
   const json = stored === null ? [] : parseJSON(stored);
   const parsed = storedMessagesSchema.safeParse(json);
 
-  return parsed.success ? parsed.data.map((item) => toStoredRecord(item)) : [];
+  if (!parsed.success) {
+    return [];
+  }
+
+  return parsed.data
+    .filter((item) => item.text.trim() !== '' || item.imageCount !== undefined)
+    .map((item) => toStoredRecord(item));
 }
 
 function parseJSON(text: string): unknown {

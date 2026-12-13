@@ -1,6 +1,17 @@
 import { expect, test } from 'bun:test';
 import { normalizeSpans } from './normalize-spans';
 
+test('it keeps the span list empty for an attachment without a caption', () => {
+  expect(normalizeSpans('', [])).toStrictEqual({ spans: [], labelled: 'as_sent' });
+});
+
+test('it drops invalid spans when there is no text to cover', () => {
+  expect(normalizeSpans('', [{ start: 0, end: 3, source: 'typed' }])).toStrictEqual({
+    spans: [],
+    labelled: 'unknown',
+  });
+});
+
 test('it keeps spans that cover the text in order', () => {
   expect(
     normalizeSpans('hello PASTED', [

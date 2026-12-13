@@ -5234,8 +5234,8 @@
                   },
                   "text": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100000
+                    "maxLength": 100000,
+                    "description": "Leave blank only when sending an image or audio file."
                   },
                   "thread": {
                     "type": "string",
@@ -5328,8 +5328,8 @@
                   },
                   "text": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100000
+                    "maxLength": 100000,
+                    "description": "Leave blank only when sending an image or audio file."
                   },
                   "thread": {
                     "type": "string",

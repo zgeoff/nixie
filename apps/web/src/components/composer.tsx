@@ -79,19 +79,27 @@ export function Composer(props: ComposerProps): ReactNode {
 
         // The browser submits on Enter even while the send button is disabled, so this check repeats
         // the button's wait for an image that still scales.
-        if (message.text.trim() !== '' && !attached.isPending) {
-          const files = [
-            ...attached.images.map((image) => image.file),
-            ...attachedAudio.audio.map((item) => item.file),
-          ];
-
-          props.onSend({ ...buildTrimmedMessage(message), ...pickFiles(files) });
-
-          setMessage(emptyMessage);
-
-          attached.clear();
-          attachedAudio.clear();
+        if (attached.isPending) {
+          return;
         }
+
+        const trimmed = buildTrimmedMessage(message);
+
+        const files = [
+          ...attached.images.map((image) => image.file),
+          ...attachedAudio.audio.map((item) => item.file),
+        ];
+
+        if (trimmed.text === '' && files.length === 0) {
+          return;
+        }
+
+        props.onSend({ ...trimmed, ...pickFiles(files) });
+
+        setMessage(emptyMessage);
+
+        attached.clear();
+        attachedAudio.clear();
       }}
     >
       <AttachedImages images={attached.images} onRemove={attached.remove} />
