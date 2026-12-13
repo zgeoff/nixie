@@ -6,6 +6,7 @@ export const reservedServerIDs: readonly string[] = [
   'code',
   'coding',
   'computer',
+  'connection',
   'contact',
   'contacts',
   'device',

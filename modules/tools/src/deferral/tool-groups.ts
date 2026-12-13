@@ -28,7 +28,7 @@ const leading: readonly ToolGroup[] = [
   },
   {
     id: 'google',
-    names: ['gmail.', 'calendar.', 'drive.'],
+    names: ['gmail.', 'calendar.', 'drive.', 'connection.list'],
     buildText: (ownerName) => `${ownerName}'s Gmail, Calendar and Drive.`,
   },
   {

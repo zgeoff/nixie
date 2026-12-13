@@ -75,6 +75,12 @@ test('it reads the tools that only a definitions export adds', async () => {
   expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.write', 'skill.vendor']);
 });
 
+test('it lets the assistant find connection.list on demand', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.tools.find((tool) => tool.name === 'connection.list')?.loaded).toBeFalse();
+});
+
 test('it reads no worker.run, because nixie has no workers', async () => {
   const ctx = await setupTest();
 
