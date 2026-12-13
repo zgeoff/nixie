@@ -2,6 +2,7 @@ import { parseJSONObject } from '@heynixie/log/records';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import { taskContextSchema } from '../../task/definition-only-schema';
 import { readDefinitionListings } from '../read-definition-listings';
 import type { ChatToolOptions } from './chat-tool-options';
 import { notReadyMessage } from './chat-tool-options';
@@ -9,6 +10,7 @@ import { notReadyMessage } from './chat-tool-options';
 const nestedItemSchema = z.strictObject({
   definitionID: z.string(),
   name: z.string().nullable(),
+  context: taskContextSchema.nullable(),
   enabled: z.boolean(),
   isInForce: z.boolean(),
   outOfForce: z
@@ -46,7 +48,7 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
     name: 'task.list_definitions',
     description:
       'Lists every task definition, removed ones included, each with its ID, name, trigger ' +
-      'in words, next fire, tools, whether it is in force, and origin: definitions for one ' +
+      'in words, next fire, tools, context (fresh or continuing), whether it is in force, and origin: definitions for one ' +
       'from the definitions repo, or nixie for one made here. Use it to see which tasks you ' +
       'have and when they fire, and before you change one with task.define or remove one ' +
       'with task.undefine. To check what a task did, use task.list_runs. held marks a ' +

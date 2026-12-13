@@ -5,11 +5,13 @@ import type { ReadZone } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { collectDefinitionTools } from '../task/collect-definition-tools';
+import { definitionOnlySchema } from '../task/definition-only-schema';
 import type { DefinitionsTables } from '../types';
 
 // What a view of a task definition reads from the body of one version
 export interface DefinitionForm {
   readonly name: string;
+  readonly context: 'fresh' | 'continuing';
   readonly enabled: boolean;
   readonly trigger: Trigger | null;
   readonly tools: readonly string[];
@@ -17,6 +19,7 @@ export interface DefinitionForm {
 
 const formSchema = z.looseObject({
   name: z.string(),
+  context: definitionOnlySchema.shape.context,
   enabled: z.boolean().default(true),
   trigger: triggerSchema.nullish(),
   tools: z.array(z.string()).optional(),
@@ -47,6 +50,7 @@ export async function readDefinitionForms(
     if (parsed.success) {
       forms.set(row.definition_hash, {
         name: parsed.data.name,
+        context: parsed.data.context,
         enabled: parsed.data.enabled,
         trigger: parsed.data.trigger ?? null,
         tools: collectDefinitionTools(parsed.data.tools),

@@ -15,9 +15,11 @@ export const definitionOnlyKeys = [
 
 const connectionsSchema = z.record(z.string(), z.array(z.string()));
 
+export const taskContextSchema = z.enum(['fresh', 'continuing']);
+
 export const definitionOnlySchema = z.object({
   enabled: z.boolean().default(true),
-  context: z.enum(['fresh', 'continuing']).default('fresh'),
+  context: taskContextSchema.default('fresh'),
   wakeable: z.boolean().default(false),
   step: z
     .strictObject({

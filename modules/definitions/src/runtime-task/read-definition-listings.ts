@@ -15,6 +15,7 @@ export interface DefinitionListing {
 
   // null when unreadable
   readonly name: string | null;
+  readonly context: 'fresh' | 'continuing' | null;
   readonly enabled: boolean;
 
   readonly isInForce: boolean;
@@ -92,6 +93,7 @@ export async function readDefinitionListings(
     listed.push({
       definitionID: definition.definitionID,
       name: form?.name ?? null,
+      context: form?.context ?? null,
       enabled: form?.enabled ?? false,
       isInForce,
       outOfForce,

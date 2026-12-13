@@ -877,3 +877,28 @@ test('it replaces the named connections of a call that lists no connector tool w
     input: parseJSONObject(JSON.stringify({ ...input, connections: {} })),
   });
 });
+
+test('it saves the continuing context chosen in a conversation', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed();
+
+  const outcome = await ctx.define(buildTestDefineInput({ context: 'continuing' }));
+  const hashes = await ctx.readHashes();
+  const version = await readDefinitionVersion(ctx.writer.db, hashes[0] ?? '');
+
+  expect([outcome.status, version?.context]).toStrictEqual(['ok', 'continuing']);
+});
+
+test('it replaces a continuing definition with fresh context when context is omitted', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRepoTask('water-the-tomatoes', `${buildTestTaskYaml()}context: continuing\n`);
+  await ctx.seed();
+
+  const outcome = await ctx.define(buildTestDefineInput({ definitionID: 'water-the-tomatoes' }));
+  const hashes = await ctx.readHashes();
+  const version = await readDefinitionVersion(ctx.writer.db, hashes[0] ?? '');
+
+  expect([outcome.status, version?.context]).toStrictEqual(['ok', 'fresh']);
+});
