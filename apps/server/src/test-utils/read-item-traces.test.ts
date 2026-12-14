@@ -1,13 +1,53 @@
 import { expect, test } from 'bun:test';
-import { createApprovedItems } from './create-approved-items';
+import { systemClock } from '@heynixie/clock';
+import invariant from 'tiny-invariant';
 import { createTestClient } from './create-test-client';
 import { readItemTraces } from './read-item-traces';
 import { sendClientMessage } from './send-client-message';
+import { startDataLog } from './start-data-log';
 import { startInProcessNixie } from './start-in-process-nixie';
+import { startSeedMemory } from './start-seed-memory';
 
-async function setupTest() {
+async function setupTest(texts: readonly string[] = []) {
+  const items: { itemID: string; text: string }[] = [];
+
   const nixie = await startInProcessNixie({
-    isLoopToolSearch: true,
+    beforeStart: async (files) => {
+      if (texts.length === 0) {
+        return;
+      }
+
+      const data = await startDataLog({
+        dataDir: files.dataDir,
+        deploymentKey: files.deploymentKey,
+        clock: systemClock,
+      });
+
+      try {
+        const memory = await startSeedMemory(data.context);
+
+        try {
+          for (const text of texts) {
+            const item = await memory.remember({
+              text,
+              provenance: {
+                origin: 'owner',
+                source: 'owner',
+                taskID: null,
+                proposalID: null,
+                checks: null,
+              },
+            });
+
+            items.push({ itemID: item.itemID, text });
+          }
+        } finally {
+          await memory.stop();
+        }
+      } finally {
+        await data.writer.stop();
+      }
+    },
     isGoogleOff: true,
     isDevicesOff: true,
     isMcpOff: true,
@@ -15,19 +55,22 @@ async function setupTest() {
     isCodeOff: true,
   });
 
-  return { nixie };
+  return { nixie, items };
 }
 
 test('it finds the key and match of a recalled item, which leaves no guest file', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx.nixie);
-
-  // BM25 ranks nothing in an index of 1 or 2 items, so recall needs 3 to place one.
-  const [item] = await createApprovedItems(ctx.nixie, api.client, [
+  // BM25 needs three items to rank the match.
+  const ctx = await setupTest([
     'The spare key sits under the blue flowerpot',
     'Allergic to hazelnuts',
     'Prefers window seats on trains',
   ]);
+
+  const api = await createTestClient(ctx.nixie);
+
+  const [item] = ctx.items;
+
+  invariant(item);
 
   ctx.nixie.guest.addReplies(
     { toolUse: { name: 'memory.recall', input: { query: 'spare key' } } },
