@@ -154,6 +154,8 @@ test.each([
 
     await first.ready;
 
+    // Both hosts must finish their startup writes before the log assigns the first message ID.
+    await ctx.nixie.waitForQueueCheck();
     await first.request('addLoopReplies', { replies: [ctx.replies.first] });
 
     void first.request('sendMessage', ctx.messages.first);
@@ -196,6 +198,7 @@ test.each([
 
     await unkilled.ready;
 
+    await ctx.control.waitForQueueCheck();
     await unkilled.request('addLoopReplies', { replies: [ctx.replies.first, ctx.replies.second] });
 
     void unkilled.request('sendMessage', ctx.messages.first);
