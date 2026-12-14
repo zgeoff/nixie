@@ -339,18 +339,6 @@ export const leakExceptions: LeakExceptions = {
         'the transcript record that leaves older images out of a loop step input, and the images of a message, and not the image tools',
     },
     {
-      where: 'modules/sessions/src/turn/run-resumed-turn.ts',
-      names: ['images'],
-      reason:
-        'a model session rebuilt because the images in its input filled it, and not the image tools',
-    },
-    {
-      where: 'modules/sessions/src/types.ts',
-      names: ['images'],
-      reason:
-        'a model session rebuilt because the images in its input filled it, and not the image tools',
-    },
-    {
       where: 'modules/sessions/src/utils/memory-recalled-codec.ts',
       names: ['search'],
       reason: 'the search mode of memory recall, and not the web search feature',
