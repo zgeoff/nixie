@@ -90,8 +90,9 @@ parts in the list. In both places, you can use any path in the prompt's row.
 | `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`                                                 | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
 
 If you override `placement`, include `{{ parts.placementReminder }}` where you want the reminder
-instruction. The built-in part starts on a new line. If you write the instruction directly in
-`placement`, the assistant still sees it when reminders are off.
+instruction. In a list, put it at the end of the preceding item because the built-in instruction
+starts with a line break. To change the wording, override `placementReminder`. If you write the
+instruction directly in `placement`, the assistant still sees it when reminders are off.
 
 Use `prompts.session.conversation` for guidance that belongs only in the text conversation. By
 default this part is empty. The built-in layout places it after the persona and before the skill
@@ -123,6 +124,7 @@ Even if you supply text for a part, nixie leaves the part empty in these cases.
 - `persona` when no persona is in force or the task runs without one.
 - `conversation` during a call.
 - `skillCatalog` when the conversation or the job run has no skills.
-- `placementReminder` when you turn off reminders with `reminders: null`.
+- `placementReminder` when
+  [reminders are off](../architecture/platform/feature-switches.md#reminders).
 - `placementTask` during a phone call, because the assistant lacks the tool to start a task.
 - `deferredTools` when the turn loads every tool in full or no group has a tool.
