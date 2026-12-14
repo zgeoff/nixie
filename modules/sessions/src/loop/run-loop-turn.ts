@@ -28,7 +28,7 @@ export async function runLoopTurn(loop: LoopStep): Promise<void> {
   const sent = await readOpeningDefinitions(loop);
   const start = await writeTranscriptOpening(loop, sent);
 
-  await runCompactedRequest(loop, { sent, start, compaction: null });
+  await runCompactedRequest(loop, { start, compaction: null });
 }
 
 async function readOpeningDefinitions(loop: LoopStep): Promise<OpeningDefinitions> {
@@ -43,8 +43,6 @@ async function readOpeningDefinitions(loop: LoopStep): Promise<OpeningDefinition
 type DueCompaction = { readonly kind: 'none' } | CompactionEnd;
 
 interface TurnState {
-  readonly sent: OpeningDefinitions;
-
   // how the step opened the transcript, or null when it opened none
   readonly start: SessionStart | null;
 
@@ -53,7 +51,7 @@ interface TurnState {
 }
 
 async function runCompactedRequest(loop: LoopStep, state: TurnState): Promise<void> {
-  const compacted = state.compaction === null ? await runDueCompaction(loop, state.sent) : null;
+  const compacted = state.compaction === null ? await runDueCompaction(loop) : null;
 
   if (compacted?.kind === 'stopped') {
     return;
@@ -85,12 +83,12 @@ async function runCompactedRequest(loop: LoopStep, state: TurnState): Promise<vo
     throw buildLoopStepError(loop, 'overflow', { isWaitingForOwner: false });
   }
 
-  await runCompactedRequest(loop, { sent: state.sent, start, compaction: null });
+  await runCompactedRequest(loop, { start, compaction: null });
 }
 
 // A threshold compaction that fails leaves the turn on the transcript it has, and one for an
 // overflow throws the failure's step error.
-async function runDueCompaction(loop: LoopStep, sent: OpeningDefinitions): Promise<DueCompaction> {
+async function runDueCompaction(loop: LoopStep): Promise<DueCompaction> {
   const need = pickCompaction(loop.records, pickCompactionFacts(loop));
 
   if (need === null) {
@@ -116,7 +114,6 @@ async function runDueCompaction(loop: LoopStep, sent: OpeningDefinitions): Promi
   const ended = await runCompaction(loop, {
     trigger: need.trigger,
     contextSize: need.contextSize,
-    sent,
   });
 
   if (ended.kind === 'overflowed') {

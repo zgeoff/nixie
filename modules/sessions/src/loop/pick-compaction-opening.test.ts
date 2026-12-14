@@ -4,7 +4,7 @@ import {
   buildMockTranscriptOpenedRecord,
 } from '@heynixie/models/test-utils';
 import type { ToolDeclaration } from '@heynixie/wire/loop';
-import { pickOpeningTools } from './pick-opening-tools';
+import { pickCompactionOpening } from './pick-compaction-opening';
 
 test.each<{ row: string; loads: string[]; expected: ToolDeclaration[] }>([
   {
@@ -44,6 +44,7 @@ test.each<{ row: string; loads: string[]; expected: ToolDeclaration[] }>([
   const transcript = [
     buildMockTranscriptOpenedRecord({
       sequence: 1,
+      system: 'Help plan the orchard.',
       tools: [
         {
           name: 'mcp__nixie__seeds_order',
@@ -75,5 +76,8 @@ test.each<{ row: string; loads: string[]; expected: ToolDeclaration[] }>([
     }),
   ];
 
-  expect(pickOpeningTools(transcript)).toStrictEqual(testCase.expected);
+  expect(pickCompactionOpening(transcript)).toStrictEqual({
+    system: 'Help plan the orchard.',
+    tools: testCase.expected,
+  });
 });
