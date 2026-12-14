@@ -19,21 +19,33 @@ async function setupTest() {
 
   const api = await createTestClient(nixie);
 
-  const callTool = async (name: string, input: Record<string, unknown>) => {
-    nixie.guest.addReplies({ toolUse: { name, input } }, { text: 'Done.' });
+  const callTools = async (...calls: [string, Record<string, unknown>][]) => {
+    const start = nixie.toolResults.length;
+    const replies = calls.map(([name, input]) => ({ toolUse: { name, input } }));
 
-    await sendClientMessage(api.client, { text: `Please run ${name}.` }, 'Done.');
+    nixie.guest.addReplies(...replies, { text: 'Done.' });
 
-    const result = nixie.toolResults.at(-1);
+    await sendClientMessage(api.client, { text: 'Run the notebook operations.' }, 'Done.');
 
-    invariant(result);
+    const results = nixie.toolResults.slice(start);
 
-    return z
-      .object({ structuredContent: z.record(z.string(), z.unknown()).optional() })
-      .parse(JSON.parse(result.result)).structuredContent;
+    invariant(results.length === calls.length);
+
+    return results.map(
+      (entry) =>
+        z
+          .object({ structuredContent: z.record(z.string(), z.unknown()).optional() })
+          .parse(JSON.parse(entry.result)).structuredContent,
+    );
   };
 
-  return { ...nixie, api, callTool };
+  const callTool = async (name: string, input: Record<string, unknown>) => {
+    const [result] = await callTools([name, input]);
+
+    return result;
+  };
+
+  return { ...nixie, api, callTool, callTools };
 }
 
 test('it lets the conversation write a note, which the web client then lists and reads', async () => {
@@ -60,10 +72,12 @@ test('it gives the conversation the notebook tools that edit, read and find', as
 
   const note = String(written?.['note']);
 
-  const edited = await ctx.callTool('notebook.edit', { note, append: ' More.' });
-  const read = await ctx.callTool('notebook.read', { note });
-  const history = await ctx.callTool('notebook.read_history', { note });
-  const found = await ctx.callTool('notebook.find', {});
+  const [edited, read, history, found] = await ctx.callTools(
+    ['notebook.edit', { note, append: ' More.' }],
+    ['notebook.read', { note }],
+    ['notebook.read_history', { note }],
+    ['notebook.find', {}],
+  );
 
   expect([
     edited?.['version'],
@@ -75,29 +89,21 @@ test('it gives the conversation the notebook tools that edit, read and find', as
 
 test('it gives the conversation the notebook tools that link, walk and check', async () => {
   const ctx = await setupTest();
-  const written = await ctx.callTool('notebook.write', { title: 'First', body: 'Body.' });
 
-  const note = String(written?.['note']);
+  const [first, second] = await ctx.callTools(
+    ['notebook.write', { title: 'First', body: 'Body.' }],
+    ['notebook.write', { title: 'Second', body: 'Body.' }],
+  );
 
-  const second = await ctx.callTool('notebook.write', { title: 'Second', body: 'Body.' });
+  const from = String(first?.['note']);
+  const to = { note: String(second?.['note']) };
 
-  const other = String(second?.['note']);
-
-  const linked = await ctx.callTool('notebook.link', {
-    from: note,
-    to: { note: other },
-    type: 'cites',
-  });
-
-  const walked = await ctx.callTool('notebook.walk', { from: note });
-
-  const unlinked = await ctx.callTool('notebook.unlink', {
-    from: note,
-    to: { note: other },
-    type: 'cites',
-  });
-
-  const checked = await ctx.callTool('notebook.check', {});
+  const [linked, walked, unlinked, checked] = await ctx.callTools(
+    ['notebook.link', { from, to, type: 'cites' }],
+    ['notebook.walk', { from }],
+    ['notebook.unlink', { from, to, type: 'cites' }],
+    ['notebook.check', {}],
+  );
 
   expect([
     linked?.['linked'],
@@ -185,8 +191,10 @@ test('it retires and unretires a note in a conversation with no approval', async
 
   const note = String(written?.['note']);
 
-  const retired = await ctx.callTool('notebook.retire', { note });
-  const unretired = await ctx.callTool('notebook.unretire', { note });
+  const [retired, unretired] = await ctx.callTools(
+    ['notebook.retire', { note }],
+    ['notebook.unretire', { note }],
+  );
 
   ctx.signalStop();
 
