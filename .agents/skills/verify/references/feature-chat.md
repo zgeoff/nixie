@@ -7,8 +7,8 @@ question and for a follow-up.
 
 ## Sub-features
 
-- Tap “I have company” to tell the companion when other people are around. Either change wakes only
-  the main conversation. The companion can finish silently.
+- Tap “I have company” to tell the companion when other people are around. When you turn the switch
+  on or off, nixie wakes only the main conversation. The companion can finish silently.
 - turn: the "Conversation" list shows the message after "You", a collapsed group with the turn's
   details, then the reply after "nixie". The spinner "nixie is working" shows while the turn runs.
 - turn-details: the collapsed group names the session, the tools the turn called, its token count
@@ -52,8 +52,8 @@ bun verify model received --text 'has company'
 bun verify db query "select payload from records where kind = 'conversation.surroundings' order by sequence desc limit 1"
 ```
 
-Reload the page and compare the switch with the saved choice. To check the other direction, use a
-different reply and search for “turned off ‘I have company’” instead.
+Reload the page and check that the switch matches the saved choice. To test turning the switch off,
+queue a different reply. Search for “turned off ‘I have company’” before and after the tap.
 
 On `local`, queue the reply first, then send the message the way a user does, and read the records
 the turn wrote. `data.records` holds your message, then the reply:
