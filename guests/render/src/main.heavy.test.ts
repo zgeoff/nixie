@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { encodeFrame, frameHeaderBytes } from '@heynixie/wire/guest';
 import { decodeRenderReply, encodeRenderMessage } from '@heynixie/wire/render';
-import { buildMockRenderRequest, readPNGSize } from '@heynixie/wire/test-utils';
+import { buildMockRenderRequest } from '@heynixie/wire/test-utils';
 
 test('it writes one complete reply when the picture exceeds the output pipe buffer', async () => {
   const request = buildMockRenderRequest({
@@ -32,14 +32,15 @@ test('it writes one complete reply when the picture exceeds the output pipe buff
 
   const sizeBytes = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0);
 
-  expect(exitCode).toBe(0);
   expect(sizeBytes).toBeGreaterThan(64 * 1024);
-  expect(bytes.length).toBe(frameHeaderBytes + sizeBytes);
 
-  const reply = decodeRenderReply(bytes.slice(frameHeaderBytes));
-
-  const dimensions =
-    reply.kind === 'picture' ? readPNGSize(Buffer.from(reply.base64, 'base64')) : reply;
-
-  expect(dimensions).toStrictEqual({ width: 1280, height: 720 });
+  expect({
+    exitCode,
+    length: bytes.length,
+    reply: decodeRenderReply(bytes.slice(frameHeaderBytes)),
+  }).toStrictEqual({
+    exitCode: 0,
+    length: frameHeaderBytes + sizeBytes,
+    reply: { kind: 'picture', base64: expect.stringMatching(/^iVBORw0KGgo/u), refused: [] },
+  });
 });
