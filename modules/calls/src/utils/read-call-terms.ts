@@ -10,7 +10,7 @@ export const callTermsSchema = z.object({
   pricePerMinuteMicros: z.int().positive(),
 });
 
-// Old calls have no pinned rate and keep the legacy definition lookup.
+// Calls without terms predate the relay. Never charge them at the replacement provider's rate.
 export async function readCallTerms(db: Kysely<unknown>, callID: string) {
   const row = await db
     .$extendTables<LogTables>()

@@ -87,11 +87,8 @@ const speechCallSchema = z.strictObject({ method: z.string(), text: z.string().n
 export const callStepSchema = z.enum([
   'start',
   'prepare',
-  'hand-off',
-  'hold',
-  'release',
+  'speak',
   'propose',
-  'show',
   'ring',
   'hang-up',
   'read',

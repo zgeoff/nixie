@@ -46,7 +46,7 @@ export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
     model,
     supportsVoice: (voice) => voices.has(voice),
     open: async (input) => {
-      if (input.sdpOffer !== 'relay' || !voices.has(input.voice)) {
+      if (!voices.has(input.voice)) {
         return { error: 'SPEECH_UNAVAILABLE' };
       }
 
@@ -65,7 +65,7 @@ export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
           return { error: 'SPEECH_UNAVAILABLE' };
         }
 
-        return { sessionID, sdpAnswer: 'relay' };
+        return { sessionID };
       } catch {
         sessions.get(sessionID)?.close();
 
@@ -81,7 +81,6 @@ export function buildGrokSpeech(options: GrokOptions): SpeechLayer {
     inform: (id, text) => sessions.get(id)?.inform(text),
     results: (id, responseID, results) =>
       sessions.get(id)?.results(responseID, results) ?? Promise.resolve(false),
-    answer: () => Promise.reject(new Error('Native calls do not accept hand-offs')),
     events: async function* events(id) {
       const session = sessions.get(id);
 

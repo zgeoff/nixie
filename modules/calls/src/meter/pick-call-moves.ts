@@ -6,7 +6,7 @@ import { countOwedMinutes } from '../utils/count-owed-minutes';
 
 const connectingLimitMs = 30_000;
 
-// how long a live call with no speech session waits for the device's new offer
+// how long a live call with no speech session waits for the device's reconnect request
 export const reconnectLimitMs = 30_000;
 
 export type CallMove =
@@ -23,13 +23,13 @@ export interface CallFacts {
   // the calls whose speech session this process holds
   readonly sessionCallIDs: ReadonlySet<string>;
 
-  // the calls that wait for a new offer, with the time each began to wait
+  // the calls that wait for a reconnect request, with the time each began to wait
   readonly reconnectSinceMs: ReadonlyMap<string, number>;
 }
 
 // An unanswered ring ends as missed at the ring limit, and a connecting call with no connect 30 s
 // after its answer as dropped. A live call that lost its session ends as dropped after 30 s with
-// no new offer, and one that holds its session charges each started minute it has not paid.
+// no reconnect request, and one that holds its session charges each started minute it has not paid.
 export function pickCallMoves(calls: readonly Call[], facts: CallFacts): readonly CallMove[] {
   return calls.flatMap((call): CallMove[] => {
     if (call.state === 'ringing') {

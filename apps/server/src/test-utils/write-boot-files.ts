@@ -107,11 +107,7 @@ export interface BootFileExtras {
   // a scripted call of a deferred tool runs with no search first
   readonly isLoopToolSearch?: boolean;
 
-  // the roles that run on an agent-sdk profile beside a loop conversation; left out, only the call
-  // role does, because the loop harness serves no call role
-  readonly agentSDKRoles?: readonly 'call'[];
-
-  readonly roleModelURLs?: Readonly<Partial<Record<'call' | 'task', string>>>;
+  readonly roleModelURLs?: Readonly<Partial<Record<'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
 }
@@ -317,8 +313,6 @@ interface TestProfile {
   readonly selectableName?: string;
 }
 
-// The conversation's profile, a profile for each role and selectable model a test names on the same
-// harness, and on the loop harness an agent-sdk profile for the call role.
 function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly string[] {
   const roleModels = Object.entries(extras.roleModelURLs ?? {});
   const selectableModels = Object.entries(extras.selectableModelURLs ?? {});
@@ -340,12 +334,6 @@ function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly st
       : buildLoopProfileLines(profile, extras, priceLines);
   };
 
-  const directRoles = isAgentSDK
-    ? []
-    : (extras.agentSDKRoles ?? ['call']).filter(
-        (role) => !roleModels.some(([named]) => named === role),
-      );
-
   return [
     'models:',
     '  profiles:',
@@ -363,10 +351,7 @@ function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly st
         isConversation: false,
       };
 
-      // the loop harness serves no call role
-      return role === 'call'
-        ? buildAgentSDKProfileLines(profile, priceLines)
-        : buildProfileLines(profile);
+      return buildProfileLines(profile);
     }),
     ...selectableModels.flatMap(([name, url]) =>
       buildProfileLines({
@@ -377,21 +362,9 @@ function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly st
         selectableName: name,
       }),
     ),
-    ...(directRoles.length === 0
-      ? []
-      : buildAgentSDKProfileLines(
-          {
-            id: 'scripted-direct',
-            url: modelURL,
-            credential: 'deployment:scripted',
-            isConversation: false,
-          },
-          priceLines,
-        )),
     '  roles:',
     '    conversation: scripted',
     ...roleModels.map(([role]) => `    ${role}: scripted-${role}`),
-    ...directRoles.map((role) => `    ${role}: scripted-direct`),
     ...(selectableModels.length === 0 ? [] : ['  selectable:']),
     ...selectableModels.map(
       ([name]) =>

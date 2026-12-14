@@ -2,10 +2,8 @@ import type { ContractClient } from '@heynixie/contract';
 import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildMemoryReplies } from './build-memory-replies';
 import { isConversationTurn } from './build-scripted-replies';
 import type { callStepSchema } from './control-routes';
-import { getOnCallDeviceID } from './get-on-call-device-id';
 
 export interface CallStepResult {
   readonly callID: string | null;
@@ -18,19 +16,23 @@ export interface CallStepDependencies {
     readonly addReplies: (...replies: ScriptedReply[]) => void;
     readonly requests: readonly ScriptedModelRequest[];
   };
-  readonly advanceClock: (durationMs: number) => Promise<unknown>;
+  readonly readRecords: () => Promise<
+    readonly {
+      kind: string;
+      sequence: number;
+      thread: string | null;
+      payload: Readonly<Record<string, unknown>>;
+    }[]
+  >;
   readonly startCall: () => Promise<unknown>;
   readonly emitSpeech: (
     event:
       | { kind: 'heard'; text: string; startedAtMs: number; endedAtMs: number }
       | { kind: 'spoke'; text: string; heardChars: number }
-      | { kind: 'hand_off'; handOffID: string; request: string }
       | {
-          kind: 'answer_played';
-          handOffID: string;
-          firstAudioMs: number;
-          isCutOffByLayer: boolean;
-          isInterruptedByYou: boolean;
+          kind: 'requests';
+          responseID: string;
+          requests: { id: string; name: string; arguments: string }[];
         },
   ) => Promise<unknown>;
   readonly readSpeechCalls: () => Promise<unknown>;
@@ -46,11 +48,8 @@ export interface CallStepDependencies {
 
 export interface CallState {
   callID: string | null;
-  gate: PromiseWithResolvers<void> | null;
 }
 
-// Plays the user and the speech provider of one call on the fake speech layer: the call starts, one
-// question is handed off with its model reply held, the reply is released, and the call hangs up.
 export async function runCallStep(
   deps: CallStepDependencies,
   state: CallState,
@@ -60,30 +59,17 @@ export async function runCallStep(
     await startCall(deps, state);
   } else if (step === 'prepare') {
     queueConversationReplies(deps);
-  } else if (step === 'hand-off') {
-    await handOff(deps, state);
-  } else if (step === 'hold') {
-    // past the 1.5 s default of hold_after_ms, and short of a lease's lifetime
-    await deps.advanceClock(2000);
-
-    await waitForSpeech(deps, 'say');
-  } else if (step === 'release') {
-    state.gate?.resolve();
-
-    await waitForSpeech(deps, 'answer');
-
-    // the speech layer plays the answer through, which times the turn
+  } else if (step === 'speak') {
     await deps.emitSpeech({
-      kind: 'answer_played',
-      handOffID: 'ask-1',
-      firstAudioMs: 600,
-      isCutOffByLayer: false,
-      isInterruptedByYou: false,
+      kind: 'heard',
+      text: 'What follows Tuesday?',
+      startedAtMs: 0,
+      endedAtMs: 900,
     });
+
+    await deps.emitSpeech({ kind: 'spoke', text: 'Wednesday.', heardChars: 10 });
   } else if (step === 'propose') {
     await propose(deps);
-  } else if (step === 'show') {
-    await showOnDevice(deps);
   } else if (step === 'ring') {
     await ring(deps, state);
   } else if (step === 'hang-up') {
@@ -139,43 +125,82 @@ async function waitFor(isDone: () => boolean): Promise<void> {
   }
 }
 
-async function handOff(deps: CallStepDependencies, state: CallState): Promise<void> {
-  state.gate = Promise.withResolvers<void>();
+async function propose(deps: CallStepDependencies): Promise<void> {
+  const past = await deps.readRecords();
 
-  deps.model.addReplies({
-    text: 'You have two things today.',
-    gate: state.gate.promise,
-    when: isCallTurn,
-  });
+  const before = past.at(-1)?.sequence ?? 0;
+  const started = past.findLast((entry) => entry.kind === 'call.started');
+  const thread = z.string().parse(started?.payload['taskID']);
 
-  await deps.emitSpeech({ kind: 'spoke', text: 'Hello, this is nixie.', heardChars: 21 });
-
+  // the user's words and the speech layer's own reach the call screen as captions
   await deps.emitSpeech({
-    kind: 'hand_off',
-    handOffID: 'ask-1',
-    request: 'What is on today?',
+    kind: 'heard',
+    text: 'Remember my bees',
+    startedAtMs: 0,
+    endedAtMs: 1200,
   });
-}
 
-type ScriptedModelBody = NonNullable<ScriptedModelRequest['body']>;
+  await deps.emitSpeech({ kind: 'spoke', text: 'Sure, one moment.', heardChars: 17 });
 
-// Only a request with tools and no task start tool belongs to a call's turn, because the SDK also
-// asks the model for small jobs with no tools.
-function isCallTurn(body: ScriptedModelBody): boolean {
-  return (body.tools?.length ?? 0) > 0 && !isConversationTurn(body);
-}
-
-async function waitForSpeech(deps: CallStepDependencies, method: string): Promise<void> {
   const deadline = performance.now() + waitLimitMs;
 
-  let calls = await readSpeech(deps);
+  for (;;) {
+    const entries = await deps.readRecords();
 
-  while (!calls.some((call) => call.method === method)) {
-    invariant(performance.now() < deadline, `the speech layer got no ${method}`);
+    const heard = entries.find(
+      (entry) =>
+        entry.kind === 'owner_message' && entry.thread === thread && entry.sequence > before,
+    );
+
+    if (heard) {
+      const text = await runSpeechTool(deps, 'memory.remember', {
+        text: 'The user keeps bees on the allotment.',
+        gist: 'keeps bees',
+        topic: 'allotment',
+        eventIDs: [String(heard.sequence)],
+      });
+
+      z.object({ status: z.literal('applied') }).parse(JSON.parse(text));
+
+      return;
+    }
+
+    invariant(performance.now() < deadline, 'the call has no caller message');
 
     await Bun.sleep(pollMs);
+  }
+}
 
-    calls = await readSpeech(deps);
+async function runSpeechTool(
+  deps: CallStepDependencies,
+  name: string,
+  input: object,
+): Promise<string> {
+  const past = await readSpeech(deps);
+
+  const before = past.filter((call) => call.method === 'results').length;
+  const id = crypto.randomUUID();
+
+  await deps.emitSpeech({
+    kind: 'requests',
+    responseID: id,
+    requests: [{ id, name, arguments: JSON.stringify(input) }],
+  });
+
+  const deadline = performance.now() + waitLimitMs;
+
+  for (;;) {
+    const calls = await readSpeech(deps);
+
+    const result = calls.filter((call) => call.method === 'results')[before];
+
+    if (result) {
+      return result.text ?? '';
+    }
+
+    invariant(performance.now() < deadline, 'the speech provider got no tool result');
+
+    await Bun.sleep(pollMs);
   }
 }
 
@@ -189,61 +214,6 @@ async function readSpeech(deps: CallStepDependencies): Promise<CallStepResult['s
   const calls = speechCallSchema.parse(read);
 
   return calls.map((call) => ({ method: call.method, text: call.text ?? null }));
-}
-
-// The call that the browser started holds the first speech session since the start. Its turn reads
-// the log, saves a memory item that cites the first message of the user, and the step waits for the
-// turn's answer.
-async function propose(deps: CallStepDependencies): Promise<void> {
-  deps.model.addReplies(
-    ...buildMemoryReplies('The user keeps bees on the allotment.', isCallTurn),
-    { text: 'I will remember that.', when: isCallTurn },
-  );
-
-  // the user's words and the speech layer's own reach the call screen as captions
-  await deps.emitSpeech({
-    kind: 'heard',
-    text: 'Remember my bees',
-    startedAtMs: 0,
-    endedAtMs: 1200,
-  });
-
-  await deps.emitSpeech({ kind: 'spoke', text: 'Sure, one moment.', heardChars: 17 });
-  await deps.emitSpeech({ kind: 'hand_off', handOffID: 'ask-2', request: 'Remember my bees' });
-
-  await waitForSpeech(deps, 'answer');
-}
-
-const planText = [
-  '# This week',
-  '',
-  '- Monday: dentist at 9, then the allotment',
-  '- Tuesday: write up the bee inspection',
-  '- Wednesday: pick up the parcel from the depot',
-  '- Thursday: lunch with Sam, then the library',
-  '- Friday: tidy the shed',
-].join('\n');
-
-async function showOnDevice(deps: CallStepDependencies): Promise<void> {
-  deps.model.addReplies(
-    { toolUse: { name: 'mcp__nixie__device_list', input: {} }, when: isCallTurn },
-    {
-      toolUse: {
-        name: 'mcp__nixie__device_show',
-        input: (body: ScriptedModelBody) => ({
-          device: getOnCallDeviceID(body),
-          content: { kind: 'markdown', text: planText },
-          minutes: 60,
-        }),
-      },
-      when: isCallTurn,
-    },
-    { text: "I've put that on your screen.", when: isCallTurn },
-  );
-
-  await deps.emitSpeech({ kind: 'hand_off', handOffID: 'ask-3', request: 'What are my plans?' });
-
-  await waitForSpeech(deps, 'answer');
 }
 
 // A browser subscribes, and the conversation's turn rings through call.ring. The step returns once
@@ -314,7 +284,7 @@ async function waitForPushes(deps: CallStepDependencies): Promise<z.output<typeo
 async function hangUp(deps: CallStepDependencies, state: CallState): Promise<void> {
   const callID = await readCallID(deps, state);
 
-  deps.model.addReplies({ text: 'The call is over.', when: isCallTurn });
+  deps.model.addReplies({ text: 'The call is over.', when: (body) => !isConversationTurn(body) });
 
   await deps.client.calls.hangUp({ callID, clientActionID: crypto.randomUUID() });
 }

@@ -47,9 +47,6 @@ export interface TestCallsContext {
   // each task that the seam created, in order
   readonly createdTasks: readonly (CreateCallTask & { readonly taskID: string })[];
 
-  // each task whose turn the module interrupted
-  readonly interrupted: readonly string[];
-
   // each event that the calls module logged
   readonly logged: readonly { readonly event: string; readonly fields: unknown }[];
 
@@ -91,7 +88,6 @@ export function buildTestCallsContext(
   const speech = buildFakeSpeechLayer();
   const createdTasks: (CreateCallTask & { readonly taskID: string })[] = [];
   const logged: { event: string; fields: unknown }[] = [];
-  const interrupted: string[] = [];
   const strandedReports: string[] = [];
   const closedTasks: string[] = [];
 
@@ -125,7 +121,7 @@ export function buildTestCallsContext(
       options.voice === 'off'
         ? null
         : {
-            provider: 'gpt-live',
+            provider: 'grok-voice',
             credential: 'deployment:speech_key',
             ring_in_quiet_hours: options.ringInQuietHours ?? false,
             ring_seconds: 45,
@@ -141,11 +137,6 @@ export function buildTestCallsContext(
       return Promise.resolve(taskID);
     },
     readInstructions: () => Promise.resolve('the voice-call prompt'),
-    interruptTurn: (taskID) => {
-      interrupted.push(taskID);
-
-      return Promise.resolve();
-    },
     writeStrandedReport: (_tx, call) => {
       if (!endedTasks.has(call.taskID) || strandedReports.includes(call.callID)) {
         return Promise.resolve(false);
@@ -188,7 +179,6 @@ export function buildTestCallsContext(
     speech,
     createdTasks,
     logged,
-    interrupted,
     strandedReports,
     closedTasks,
     endTask: (taskID) => {

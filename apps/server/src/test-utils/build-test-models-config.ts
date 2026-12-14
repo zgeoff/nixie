@@ -6,9 +6,6 @@ export interface TestModelsConfigOptions {
 
   readonly contextTokens?: number;
 
-  // puts the conversation on the Agent SDK harness, for a suite of the conversation guest; left
-  // out, the conversation and task roles run on the loop harness, and the call role on the Agent
-  // SDK
   readonly harness?: 'agent-sdk';
 }
 
@@ -52,8 +49,7 @@ export function buildTestModelsConfig(options: TestModelsConfigOptions): ModelsC
         context_window: options.contextTokens ?? loopWindowTokens,
         prices,
       },
-      'chat-direct': direct,
     },
-    roles: { conversation: 'chat-loop', call: 'chat-direct' },
+    roles: { conversation: 'chat-loop' },
   });
 }

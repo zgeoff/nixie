@@ -8,8 +8,6 @@ import type { CallsContext } from '../types';
 
 export const hangUpToolName = 'call.hang_up';
 
-// The tool that ends a call, once the speech layer has the turn's last line. Only a call's thread
-// holds it: the run's thread is the call's task.
 export function buildHangUpTool(
   readCalls: () => CallsContext | undefined,
   tasks: Pick<TasksContext, 'log'>,
@@ -18,9 +16,9 @@ export function buildHangUpTool(
     name: hangUpToolName,
     loaded: true,
     description:
-      'Ends the call after this turn, once {{ owner.name }} has heard what you say in it, so ' +
-      'say goodbye in the same turn. Use it when {{ owner.name }} says they are done, or ' +
-      'asks you to hang up. If {{ owner.name }} speaks over that turn, the call stays open.',
+      'Schedules the end of the call and returns a confirmation. Use it when {{ owner.name }} ' +
+      'asks you to hang up or says they are done. Say goodbye after the tool returns. ' +
+      'If {{ owner.name }} speaks during your goodbye or within two seconds afterward, the call stays open.',
     input: z.strictObject({}),
     output: z.strictObject({ note: z.string() }),
     declaration: {
@@ -44,7 +42,7 @@ export function buildHangUpTool(
 
       return {
         status: 'ok',
-        result: { note: 'The call ends once this turn has been heard.' },
+        result: { note: 'Say goodbye now. The call will end unless the caller interrupts.' },
       };
     },
   });

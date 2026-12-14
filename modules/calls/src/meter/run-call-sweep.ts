@@ -64,24 +64,18 @@ async function runMove(context: CallsContext, move: CallMove): Promise<void> {
   const current = context.readVoiceDefinitions();
 
   if (
-    terms &&
-    (terms.provider !== context.voice?.provider ||
-      terms.model !== context.speech?.model ||
-      terms.voice !== current.voice ||
-      current.pricePerMinuteMicros === null)
+    !terms ||
+    terms.provider !== context.voice?.provider ||
+    terms.model !== context.speech?.model ||
+    terms.voice !== current.voice ||
+    current.pricePerMinuteMicros === null
   ) {
     await endCall(context, move.callID, 'dropped');
 
     return;
   }
 
-  const price = terms?.pricePerMinuteMicros ?? current.pricePerMinuteMicros;
-
-  if (price === null) {
-    await endCall(context, move.callID, 'dropped');
-
-    return;
-  }
+  const price = terms.pricePerMinuteMicros;
 
   const paid = await withWriteTransaction(context.log.writer, (tx) =>
     chargeOwedMinutes(tx, context, { callID: move.callID, pricePerMinuteMicros: price }),

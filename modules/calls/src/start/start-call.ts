@@ -8,7 +8,6 @@ import { readRunningCall } from '../utils/read-call';
 import { pickStartRefusal } from './pick-start-refusal';
 import type { StartRefusal } from './pick-start-refusal';
 import { readCallBudgets } from './read-call-budgets';
-import { readHeadSequence } from './read-head-sequence';
 
 export type StartResult =
   | { readonly status: 'started'; readonly callID: string; readonly taskID: string }
@@ -39,13 +38,8 @@ export function startCall(context: CallsContext, input: StartCall): Promise<Star
     }
 
     const callID = createShortID();
-    const seedThrough = context.speech?.attach ? 0 : await readHeadSequence(tx);
 
-    const taskID = await context.createTask(tx, {
-      callID,
-      seedThrough,
-      ...(context.speech?.attach ? { native: true as const } : {}),
-    });
+    const taskID = await context.createTask(tx, { callID, native: true });
 
     await writeRecordsInTransaction(tx, context.log, [
       {
@@ -53,7 +47,7 @@ export function startCall(context: CallsContext, input: StartCall): Promise<Star
         definitions: context.definitions(),
         thread: conversationTaskID,
         payload: callStartedCodec.encode({
-          ...(context.voice && context.speech?.attach && voice.pricePerMinuteMicros !== null
+          ...(context.voice && context.speech && voice.pricePerMinuteMicros !== null
             ? {
                 terms: {
                   provider: context.voice.provider,

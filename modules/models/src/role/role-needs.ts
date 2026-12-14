@@ -14,5 +14,4 @@ export const roleNeeds: Readonly<Record<ModelRole, ReadonlySet<HarnessCapability
     'context-window',
   ]),
   task: new Set(['tools', 'fresh-session', 'interrupt', 'images', 'turn-limit', 'call-usage']),
-  call: new Set(['tools', 'resume', 'resume-at-entry', 'live-messages', 'interrupt', 'call-usage']),
 };

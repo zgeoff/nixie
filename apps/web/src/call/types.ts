@@ -40,9 +40,6 @@ export interface CallSnapshot {
   readonly reconnectedAtMs: number | null;
   readonly endedBy: CallEndedBy | null;
   readonly refusal: CallRefusal | null;
-
-  // the speech layer's voice, which the provider plays through its audio element
-  readonly remoteStream: MediaStream | null;
 }
 
 // what the carrying device reads of a call from the server

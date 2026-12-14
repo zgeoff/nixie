@@ -10,12 +10,12 @@ export interface CallView {
   readonly thread: string;
   readonly endedBy: CallEndedBy | null;
 
-  // set while a live call needs a new offer from the carrying device
+  // set while a live call needs a reconnect request from the carrying device
   readonly reconnect: ReconnectCause | null;
 }
 
 // What the carrying device reads of a call, or null for a call that does not exist. A live call
-// with no speech session in this process, as after a restart, waits for an offer as `restart`.
+// with no speech session in this process, as after a restart, waits for a reconnect request as `restart`.
 export async function readCallView(
   context: CallsContext,
   callID: string,

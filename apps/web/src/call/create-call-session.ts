@@ -9,7 +9,7 @@ import { pickStartRefusal } from './pick-start-refusal';
 import { startCallTone } from './start-call-tone';
 import type { CallSnapshot, CallView } from './types';
 
-// the pause before the device sends its new offer again, while the server still waits for one
+// the pause before the device sends its new connection again, while the server still waits for one
 const retryMs = 2000;
 
 // how long a lost connection may take to come back before the call is given up
@@ -49,7 +49,6 @@ export interface CallSession {
 
 // the call that a start or an answer opened on the server
 interface OpenedCall {
-  readonly relay?: boolean | undefined;
   readonly callID: string;
   readonly thread: string | null;
 }
@@ -64,7 +63,6 @@ const idleSnapshot: CallSnapshot = {
   reconnectedAtMs: null,
   endedBy: null,
   refusal: null,
-  remoteStream: null,
 };
 
 // One call of this device: its microphone, its peer connection to the speech layer, and its state.
@@ -76,11 +74,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   let microphone: CallMicrophone | null = null;
   let peer: CallPeer | null = null;
   let log: ReturnType<typeof createCallLog> | undefined;
-  let relay = false;
   let stopTone: (() => void) | undefined;
   let isReconnecting = false;
 
-  // true once the current reconnect's new offer has its answer in place
+  // true once the current reconnect's new connection has its answer in place
   let isRestartAnswered = false;
 
   // the start that is running, which a hang-up waits for once the server has the request
@@ -129,32 +126,22 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   const finish = (endedBy: CallSnapshot['endedBy']): void => {
     log?.record('ended');
     release();
-    change({ phase: 'ended', endedBy, connection: 'closed', remoteStream: null });
+    change({ phase: 'ended', endedBy, connection: 'closed' });
   };
 
   const openPeer = (): CallPeer => {
-    const opened = relay
-      ? dependencies.environment.createRelayPeer?.(
-          (retrySpeech) => {
-            change({ retrySpeech });
-          },
-          (event, levels) => log?.record(event, levels),
-        )
-      : dependencies.environment.createPeer();
-
-    if (!opened) {
-      throw new Error('No audio relay');
-    }
+    const opened = dependencies.environment.createRelayPeer(
+      (retrySpeech) => {
+        change({ retrySpeech });
+      },
+      (event, levels) => log?.record(event, levels),
+    );
 
     if (microphone !== null) {
       for (const track of microphone.getTracks()) {
         opened.addTrack(track, microphone);
       }
     }
-
-    opened.onSpeech((stream) => {
-      change({ remoteStream: stream });
-    });
 
     opened.onConnectionState((state) => {
       if (peer !== opened) {
@@ -177,24 +164,6 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     return opened;
   };
 
-  // A connection that failed or closed can no longer restart, so it gets a new peer.
-  const resolvePeerToRestart = (): CallPeer => {
-    if (peer === null) {
-      return openPeer();
-    }
-
-    const state = peer.readConnectionState();
-
-    if (!relay && state !== 'failed' && state !== 'closed') {
-      return peer;
-    }
-
-    peer.close();
-
-    return openPeer();
-  };
-
-  // The call is back once the new offer has its answer and the connection is up.
   const settleReconnect = (): void => {
     stopDeadline?.();
     stopDeadline = null;
@@ -214,8 +183,6 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     await hangUpQuietly(dependencies.calls, callID);
   };
 
-  // Sends a new offer on the open peer connection, so the microphone and the audio path stay. The
-  // call is given up when the connection is not back within the limit.
   const reconnect = async (): Promise<void> => {
     if (hasHungUp || isReconnecting || snapshot.callID === null || snapshot.phase === 'ended') {
       return;
@@ -237,26 +204,33 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       }
     }, reconnectLimitMs);
 
-    await retryOffers(callID, mine);
+    await retryConnection(callID, mine);
   };
 
-  const retryOffers = async (callID: string, mine: number): Promise<void> => {
+  const retryConnection = async (callID: string, mine: number): Promise<void> => {
     for (;;) {
       if (epoch !== mine) {
         return;
       }
 
-      const target = resolvePeerToRestart();
+      peer?.close();
 
       try {
-        const sdpOffer = await target.makeOffer({ isRestart: true });
-        const answer = await dependencies.calls.connect({ callID, sdpOffer });
+        const target = openPeer();
+
+        await target.prepare();
 
         if (epoch !== mine) {
           return;
         }
 
-        await target.applyAnswer(answer.relayTicket ?? answer.sdpAnswer);
+        const answer = await dependencies.calls.connect({ callID });
+
+        if (epoch !== mine) {
+          return;
+        }
+
+        await target.connect(answer.relayTicket);
 
         target.setMuted?.(snapshot.isMuted);
 
@@ -265,12 +239,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
         }
 
         isReconnecting = false;
-
-        // a same-peer restart can still report the connected state from before the loss, so only a
-        // state change that follows the answer settles the call
         isRestartAnswered = true;
 
-        if (relay && target.readConnectionState() === 'connected') {
+        if (target.readConnectionState() === 'connected') {
           settleReconnect();
         }
 
@@ -329,7 +300,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
       const answered = await dependencies.calls.answer(ring);
 
-      return { callID: answered.callID, thread: null, relay: answered.relay };
+      return { callID: answered.callID, thread: null };
     });
 
     pendingStart = running;
@@ -387,27 +358,28 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       return;
     }
 
-    relay = started.relay === true;
-
-    if (relay) {
-      stopTone?.();
-      stopTone = undefined;
-      log = createCallLog();
-    }
+    stopTone?.();
+    stopTone = undefined;
+    log = createCallLog();
 
     change({ phase: 'connecting', callID: started.callID, thread: started.thread });
 
     try {
       const target = openPeer();
 
-      const sdpOffer = await target.makeOffer({ isRestart: false });
-      const answer = await dependencies.calls.connect({ callID: started.callID, sdpOffer });
+      await target.prepare();
 
       if (epoch !== mine) {
         return;
       }
 
-      await target.applyAnswer(answer.relayTicket ?? answer.sdpAnswer);
+      const answer = await dependencies.calls.connect({ callID: started.callID });
+
+      if (epoch !== mine) {
+        return;
+      }
+
+      await target.connect(answer.relayTicket);
 
       target.setMuted?.(snapshot.isMuted);
     } catch (error) {
@@ -429,8 +401,6 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     }
 
     // a live call needs no second answer, and its end as `you` is a hang-up the person made
-    stopTone?.();
-    stopTone = undefined;
     answeredRing = null;
 
     change({

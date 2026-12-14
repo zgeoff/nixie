@@ -2,9 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { readBudgetLedger } from '@heynixie/budgets';
 import { seedBudgetInForce } from '@heynixie/budgets/test-utils';
 import { readRecords, subscribeToChanged } from '@heynixie/log/records';
-import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { sendTurnAnswer } from '../hand-off/send-turn-answer';
 import { hangUpCall } from '../hang-up/hang-up-call';
 import { startCall } from '../start/start-call';
 import { buildTestCallsContext, probeStubbedCaller, startTestCalls } from '../test-utils';
@@ -42,27 +40,26 @@ async function setupTest() {
   };
 }
 
-test('it opens the speech session from the offer and the voice definitions', async () => {
+test('it opens the speech session from the voice definitions', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startRingingCall();
 
   const result = await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
-  expect(result).toStrictEqual({ status: 'connected', sdpAnswer: 'fake-answer-1' });
+  expect(result).toStrictEqual({ status: 'connected' });
 
   expect(ctx.speech.calls).toStrictEqual([
     {
       method: 'open',
       sessionID: 'fake-session-1',
       input: {
-        sdpOffer: 'offer',
         instructions: 'the voice-call prompt',
-        voice: 'marin',
+        voice: 'eve',
       },
     },
   ]);
@@ -75,7 +72,7 @@ test('it charges the first minute against both call budgets with the call_minute
   await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -111,7 +108,7 @@ test('it moves the connected call to live with its first minute counted', async 
   await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -130,7 +127,7 @@ test('it refuses an ID that no call has', async () => {
   const result = await connectCall(ctx.context, {
     callID: 'nothing',
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -144,7 +141,7 @@ test('it refuses a session that does not carry the call, and opens no speech ses
   const result = await connectCall(ctx.context, {
     callID,
     session: 'identity-2',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -159,14 +156,14 @@ test('it refuses a connect of a call that is already live', async () => {
   await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
   const result = await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'again',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -182,7 +179,7 @@ test('it refuses a connect when the server wires no speech layer', async () => {
   const result = await connectCall(noSpeech, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -198,7 +195,7 @@ test('it ends the call as dropped when the provider refuses the credential', asy
   const result = await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -215,7 +212,7 @@ test('it ends the call as dropped when the provider refuses the credential', asy
     {
       method: 'open',
       sessionID: null,
-      input: { sdpOffer: 'offer', instructions: 'the voice-call prompt', voice: 'marin' },
+      input: { instructions: 'the voice-call prompt', voice: 'eve' },
     },
   ]);
 });
@@ -234,7 +231,7 @@ test('it ends the call as budget when the first minute has no room, after the bu
   const result = await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -264,7 +261,7 @@ test('it opens one speech session when 2 connects of one call overlap', async ()
     connectCall(ctx.context, {
       callID,
       session: 'identity-1',
-      sdpOffer: 'offer',
+
       probeCaller: probeStubbedCaller,
     });
 
@@ -293,7 +290,7 @@ test('it refuses a connect of a call that a hang-up ended while the provider ope
   const result = await connectCall(hangingUp, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -321,7 +318,7 @@ test('it closes the speech session when the charge transaction throws', async ()
   const connecting = connectCall(noDefinitions, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -343,7 +340,7 @@ test('it opens no speech session for a session that is no longer live', async ()
   const result = await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: () => Promise.resolve(false),
   });
 
@@ -369,7 +366,7 @@ test('it opens no speech session when the session is revoked while the instructi
     {
       callID,
       session: 'identity-1',
-      sdpOffer: 'offer',
+
       probeCaller: () => Promise.resolve(state.isLive),
     },
   );
@@ -392,7 +389,7 @@ test('it closes the speech session when the session is revoked while the provide
   const result = await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: () => Promise.resolve(answers.shift() ?? false),
   });
 
@@ -407,14 +404,14 @@ test('it closes the speech session when the session is revoked while the provide
   expect(ctx.speech.calls.map((entry) => entry.method)).toStrictEqual(['open', 'close']);
 });
 
-test('it moves a live call to a new session on a new offer after the speech session dropped, and charges nothing again', async () => {
+test('it moves a live call to a new session on a reconnect request after the speech session dropped, and charges nothing again', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startRingingCall();
 
   const request = {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   };
 
@@ -424,12 +421,12 @@ test('it moves a live call to a new session on a new offer after the speech sess
 
   ctx.speech.emit('fake-session-1', { kind: 'dropped' });
 
-  // the device reads the call on the signal, and sends its new offer only to a call that waits
+  // the device reads the call on the signal, and sends its reconnect request only to a call that waits
   const waiting = await signal.then(() => readCallView(ctx.context, callID));
 
   expect(waiting?.reconnect).toBe('dropped');
 
-  const result = await connectCall(ctx.context, { ...request, sdpOffer: 'offer-2' });
+  const result = await connectCall(ctx.context, { ...request });
   const ledger = await readBudgetLedger(ctx.writer.db, ctx.context.budgets, 'call-day');
   const view = await readCallView(ctx.context, callID);
 
@@ -439,21 +436,21 @@ test('it moves a live call to a new session on a new offer after the speech sess
     charges: ledger?.charges.length,
     reconnect: view?.reconnect,
   }).toStrictEqual({
-    result: { status: 'connected', sdpAnswer: 'fake-answer-2' },
+    result: { status: 'connected' },
     methods: ['open', 'open', 'say'],
     charges: 1,
     reconnect: null,
   });
 });
 
-test('it takes a new offer for a live call that this process holds no session for, as after a restart', async () => {
+test('it takes a reconnect request for a live call that this process holds no session for, as after a restart', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startRingingCall();
 
   const request = {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   };
 
@@ -480,7 +477,7 @@ test('it closes the old session once a session that is near its limit gets its n
   const request = {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   };
 
@@ -510,14 +507,14 @@ test('it closes the old session once a session that is near its limit gets its n
   ]);
 });
 
-test('it refuses a new offer for a live call that holds its session and waits for none', async () => {
+test('it refuses a reconnect request for a live call that holds its session and waits for none', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startRingingCall();
 
   const request = {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   };
 
@@ -526,110 +523,6 @@ test('it refuses a new offer for a live call that holds its session and waits fo
   const result = await connectCall(ctx.context, request);
 
   expect(result).toStrictEqual({ status: 'refused', error: 'CALL_CONNECTED' });
-});
-
-test('it sends no answer to the new session for a turn of the old session that ends while the sessions swap', async () => {
-  const ctx = await setupTest();
-  const callID = await ctx.startRingingCall();
-
-  const taskID = ctx.createdTasks[0]?.taskID;
-
-  invariant(taskID !== undefined, 'the call created its task');
-
-  const request = {
-    callID,
-    session: 'identity-1',
-    sdpOffer: 'offer',
-    probeCaller: probeStubbedCaller,
-  };
-
-  await connectCall(ctx.context, request);
-
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'what is on' });
-
-  await waitFor(async () => {
-    const thread = await readRecords(ctx.log, { afterSequence: 0, thread: taskID });
-
-    expect(thread).toHaveLength(1);
-  });
-
-  ctx.speech.emit('fake-session-1', { kind: 'session_ending' });
-
-  await waitFor(async () => {
-    const waiting = await readCallView(ctx.context, callID);
-
-    expect(waiting?.reconnect).toBe('session_limit');
-  });
-
-  const answering: Promise<void>[] = [];
-
-  // the record write of the swap reads the definitions after the new session is installed
-  const reconnected = await connectCall(
-    {
-      ...ctx.context,
-      definitions: () => {
-        answering.push(
-          sendTurnAnswer(ctx.context, {
-            callID,
-            taskID,
-            handOffID: 'h1',
-            replies: ['You have two things today.'],
-            replyRecordID: '12',
-            outcome: 'answered',
-          }),
-        );
-
-        return ctx.context.definitions();
-      },
-    },
-    request,
-  );
-
-  await Promise.all(answering);
-
-  expect({
-    status: reconnected.status,
-    answers: ctx.speech.calls.filter((entry) => entry.method === 'answer'),
-    dropped: ctx.logged
-      .map((entry) => entry.event)
-      .filter((event) => event === 'calls.answer_dropped'),
-  }).toStrictEqual({ status: 'connected', answers: [], dropped: ['calls.answer_dropped'] });
-});
-
-test('it sends no answer for a turn that ends after a restart, which no hand-off of this process holds', async () => {
-  const ctx = await setupTest();
-  const callID = await ctx.startRingingCall();
-
-  const taskID = ctx.createdTasks[0]?.taskID;
-
-  invariant(taskID !== undefined, 'the call created its task');
-
-  const request = {
-    callID,
-    session: 'identity-1',
-    sdpOffer: 'offer',
-    probeCaller: probeStubbedCaller,
-  };
-
-  await connectCall(ctx.context, request);
-
-  const restarted = buildTestCallsContext({ log: ctx.log, clock: ctx.clock });
-
-  await connectCall(restarted.context, request);
-
-  await sendTurnAnswer(restarted.context, {
-    callID,
-    taskID,
-    handOffID: 'h1',
-    replies: ['You have two things today.'],
-    replyRecordID: '12',
-    outcome: 'answered',
-  });
-
-  expect({
-    answers: restarted.speech.calls.filter((entry) => entry.method === 'answer'),
-    logged: restarted.logged.map((entry) => entry.event),
-  }).toStrictEqual({ answers: [], logged: ['calls.answer_dropped'] });
 });
 
 test('it refuses to change the speech provider on a call that already has a rate', async () => {
@@ -646,7 +539,7 @@ test('it refuses to change the speech provider on a call that already has a rate
   const result = await connectCall(changed, {
     callID: start.callID,
     session: 'reader',
-    sdpOffer: 'relay',
+
     probeCaller: probeStubbedCaller,
   });
 

@@ -47,7 +47,7 @@ test('it lets the session that answered connect the call', async () => {
   const connected = await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 

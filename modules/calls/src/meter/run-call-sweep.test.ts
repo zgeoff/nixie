@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { readBudgetLedger } from '@heynixie/budgets';
 import { seedBudgetInForce } from '@heynixie/budgets/test-utils';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { connectCall } from '../connect/connect-call';
 import { hangUpCall } from '../hang-up/hang-up-call';
+import { callStartedCodec } from '../record/call-started-codec';
 import { startCall } from '../start/start-call';
 import {
   buildTestCallsContext,
@@ -11,6 +13,7 @@ import {
   seedRingingCall,
   startTestCalls,
 } from '../test-utils';
+import { chargeCallMinute } from '../utils/charge-call-minute';
 import { readCall } from '../utils/read-call';
 import { runCallSweep } from './run-call-sweep';
 
@@ -29,7 +32,7 @@ async function setupTest() {
       connectCall(ctx.context, {
         callID,
         session: 'identity-1',
-        sdpOffer: 'offer',
+
         probeCaller: probeStubbedCaller,
       }),
   };
@@ -256,4 +259,45 @@ test('it writes no report for a declined ring, whose end closed its task', async
   await runCallSweep(ctx.context);
 
   expect(ctx.strandedReports).toStrictEqual([]);
+});
+
+test('it drops an old call after restart without charging downtime at a different provider rate', async () => {
+  const ctx = await startTestCalls();
+
+  const callID = 'legacy-call';
+
+  await writeRecords(ctx.log, [
+    {
+      kind: callStartedCodec.kind,
+      definitions: ctx.context.definitions(),
+      thread: 'conversation',
+      payload: callStartedCodec.encode({
+        callID,
+        taskID: 'orchard',
+        startedBy: 'you',
+        carryingSession: 'phone',
+      }),
+    },
+  ]);
+
+  await withWriteTransaction(ctx.writer, (tx) =>
+    chargeCallMinute(tx, ctx.context, { callID, pricePerMinuteMicros: 20_000 }),
+  );
+
+  ctx.clock.advance(600_000);
+
+  await runCallSweep(ctx.context);
+
+  ctx.clock.advance(31_000);
+
+  await runCallSweep(ctx.context);
+
+  const call = await readCall(ctx.writer.db, callID);
+  const [closing] = await readRecords(ctx.log, { kinds: ['call.closing'], afterSequence: 0 });
+
+  expect([call?.state, call?.minutes, closing?.record.payload]).toStrictEqual([
+    'ended',
+    1,
+    { callID },
+  ]);
 });

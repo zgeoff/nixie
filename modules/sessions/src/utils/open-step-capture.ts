@@ -8,7 +8,7 @@ interface StepCaptureStep {
 export interface StepCaptureInput {
   readonly step: StepCaptureStep;
   readonly profile: Pick<ModelProfile, 'id' | 'model' | 'harness' | 'baseURL'>;
-  readonly role: ModelRole;
+  readonly role: ModelRole | 'call';
   readonly isRewritten: boolean;
 }
 

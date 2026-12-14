@@ -107,7 +107,10 @@ test('it answers the ringing call and connects it when the user presses Answer',
       return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
     }),
     http.post('https://nixie.test/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
   );
 
@@ -122,8 +125,8 @@ test('it answers the ringing call and connects it when the user presses Answer',
 
   expect({
     answered: answered.length,
-    offers: ctx.peers[0]?.offers.length,
-  }).toStrictEqual({ answered: 1, offers: 1 });
+    tickets: ctx.peers[0]?.answers.length,
+  }).toStrictEqual({ answered: 1, tickets: 1 });
 });
 
 test('it shows the captions of a call that this device answered', async () => {
@@ -152,7 +155,10 @@ test('it shows the captions of a call that this device answered', async () => {
       return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
     }),
     http.post('https://nixie.test/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
   );
 
@@ -242,7 +248,10 @@ test('it answers again with the same action ID after the reply to an answer got 
         : HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
     }),
     http.post('https://nixie.test/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
   );
 
@@ -489,7 +498,10 @@ test('it says the budget ran out when the hang-up reply names the budget before 
       HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
     ),
     http.post('https://nixie.test/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
@@ -527,7 +539,10 @@ test('it shows the captions of both speakers as they arrive, and keeps them comi
       HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
     ),
     http.post('https://nixie.test/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
@@ -560,7 +575,7 @@ test('it shows the captions of both speakers as they arrive, and keeps them comi
   await rendered.findByText('Reconnecting');
 
   await waitFor(() => {
-    expect(ctx.peers[1]?.answers).toStrictEqual(['answer-1']);
+    expect(ctx.peers[1]?.answers).toStrictEqual(['c30c8541-00eb-4b82-a42a-ba81bf6a0cdb']);
   });
 
   ctx.peers[1]?.emitConnectionState('connected');
@@ -592,7 +607,10 @@ test('it shows the code block in the card of a code run proposal that the call m
       HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
     ),
     http.post('https://nixie.test/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({

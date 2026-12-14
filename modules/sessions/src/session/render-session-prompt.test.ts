@@ -82,10 +82,7 @@ test('it puts conversation guidance after the persona only in the conversation',
     values,
   );
 
-  const call = renderSessionPrompt(
-    { kind: 'call', callID: 'c2', seedThrough: 2, prompt: 'On a call.' },
-    values,
-  );
+  const call = renderSessionPrompt({ kind: 'call', callID: 'c2', prompt: 'On a call.' }, values);
 
   expect(conversation).toStartWith(
     'You are a guide.\n\nOffer Finch two choices.\n\nSkills: trekking.',
@@ -127,7 +124,7 @@ test('it leaves the line that starts a task out of the prompt of a call', () => 
   const ctx = setupTest();
 
   const prompt = renderSessionPrompt(
-    { kind: 'call', callID: 'c1', seedThrough: 4, prompt: 'You are on a call.' },
+    { kind: 'call', callID: 'c1', prompt: 'You are on a call.' },
     {
       conversationClockEnabled: true,
       taskID: 'conversation',

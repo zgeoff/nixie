@@ -40,8 +40,7 @@ export function createRelayPeer(
     onConnectionState: (listener) => {
       notify = listener;
     },
-    onSpeech: () => {},
-    makeOffer: async () => {
+    prepare: async () => {
       if (!source || context.sampleRate !== 24_000) {
         throw new Error('Microphone unavailable');
       }
@@ -72,10 +71,8 @@ export function createRelayPeer(
         .connect(filter)
         .connect(processor)
         .connect(context.destination);
-
-      return 'relay';
     },
-    applyAnswer: async (ticket) => {
+    connect: async (ticket) => {
       if (!ticket || !node || state === 'closed') {
         throw new Error('Missing relay connection');
       }

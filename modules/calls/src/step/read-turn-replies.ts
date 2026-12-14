@@ -6,9 +6,6 @@ import type { TasksContext } from '@heynixie/tasks/task';
 export interface TurnReplies {
   // the text of each reply the step wrote, oldest first
   readonly texts: readonly string[];
-
-  // the sequence of the newest reply, as the string that a cut names, or null for no reply
-  readonly lastReplyRecordID: string | null;
 }
 
 // The replies that the step run wrote live to the call's thread and no void took back.
@@ -36,7 +33,6 @@ export async function readTurnReplies(
 
   return {
     texts: kept.map((record) => readReplyText(record)),
-    lastReplyRecordID: kept.at(-1) === undefined ? null : String(kept.at(-1)?.sequence),
   };
 }
 

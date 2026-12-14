@@ -22,7 +22,7 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
       }),
   });
 
-  const opening = speech.open({ sdpOffer: 'relay', voice: 'eve', instructions: 'Speak briefly.' });
+  const opening = speech.open({ voice: 'eve', instructions: 'Speak briefly.' });
 
   await emit({ type: 'session.updated' });
 
@@ -43,7 +43,7 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
   const finished = Promise.withResolvers<void>();
   const audio: (string | Uint8Array)[] = [];
 
-  const device = speech.attach?.(result.sessionID, {
+  const device = speech.attach(result.sessionID, {
     send: (value) => {
       audio.push(value);
 
@@ -128,7 +128,7 @@ test('#buildGrokSpeech a direct spoken answer streams before the transcript with
       .map((event) => event.text),
   ).toStrictEqual(['Which day follows Monday?', 'Tuesday.', 'Next.', 'fresh']);
 
-  expect(events.some((event) => event.kind === 'hand_off')).toBeFalse();
+  expect(events.some((event) => event.kind === 'requests')).toBeFalse();
 
   expect(sent.map((text) => z.object({ type: z.string() }).parse(JSON.parse(text)).type)).toContain(
     'input_audio_buffer.append',

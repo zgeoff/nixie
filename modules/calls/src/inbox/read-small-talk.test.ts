@@ -17,7 +17,7 @@ async function setupTest() {
           callID: 'c1',
           lineID: 'l1',
           speaker: 'speech_layer',
-          model: 'gpt-live',
+          model: 'grok-voice',
           heardChars: text.length,
         },
         erasable: { text },
@@ -25,64 +25,31 @@ async function setupTest() {
     ]);
   };
 
-  const writeHandOff = async (handOffID: string) => {
-    const [record] = await writeRecords(tasks.context.log, [
+  return { context: tasks.context, writeSpoke };
+}
+
+test.each([true, false])(
+  'it includes speech in the closing context only for a native call (%s)',
+  async (native) => {
+    const ctx = await setupTest();
+
+    await ctx.writeSpoke('Hello.');
+
+    const [closing] = await writeRecords(ctx.context.log, [
       {
-        kind: 'call.handed_off',
+        kind: 'call.closing',
         definitions: { snapshotHash: 'sha256:test' },
         thread: 'call-task',
-        payload: { callID: 'c1', handOffID, shortID: `short-${handOffID}` },
-        erasable: { request: 'a request' },
+        payload: { callID: 'c1', ...(native ? { native: true } : {}) },
       },
     ]);
 
-    invariant(record, 'the hand-off was written');
+    invariant(closing, 'the closing was written');
 
-    return record;
-  };
+    const lines = await readSmallTalk(ctx.context, closing);
 
-  return { context: tasks.context, writeSpoke, writeHandOff };
-}
+    const expected = native ? ['Assistant: Hello.'] : [];
 
-test('it reads the small talk since the last hand-off, oldest first', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeSpoke('Before the first.');
-  await ctx.writeHandOff('h1');
-  await ctx.writeSpoke('Morning!');
-  await ctx.writeSpoke('One sec.');
-
-  const second = await ctx.writeHandOff('h2');
-  const lines = await readSmallTalk(ctx.context, second);
-
-  expect(lines).toStrictEqual(['Morning!', 'One sec.']);
-});
-
-test('it reads no small talk for a hand-off that follows none', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.writeHandOff('h1');
-  const lines = await readSmallTalk(ctx.context, first);
-
-  expect(lines).toStrictEqual([]);
-});
-
-test('it reads no small talk for a record that is no hand-off', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeSpoke('Hello.');
-
-  const [closing] = await writeRecords(ctx.context.log, [
-    {
-      kind: 'call.closing',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'call-task',
-      payload: { callID: 'c1' },
-    },
-  ]);
-
-  invariant(closing, 'the closing was written');
-
-  const lines = await readSmallTalk(ctx.context, closing);
-
-  expect(lines).toStrictEqual([]);
-});
+    expect(lines).toStrictEqual(expected);
+  },
+);

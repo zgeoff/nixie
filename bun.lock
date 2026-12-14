@@ -221,25 +221,6 @@
         "tiny-invariant": "catalog:",
       },
     },
-    "adapters/speech-gpt-live": {
-      "name": "@heynixie/speech-gpt-live",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/calls": "workspace:*",
-        "@heynixie/clock": "workspace:*",
-        "@heynixie/logger": "workspace:*",
-        "@heynixie/wire": "workspace:*",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/egress": "workspace:*",
-        "@heynixie/testing": "workspace:*",
-        "@zgeoff/testing": "catalog:",
-        "playwright-core": "catalog:",
-        "tiny-invariant": "catalog:",
-      },
-    },
     "adapters/speech-xai": {
       "name": "@heynixie/speech-xai",
       "version": "0.0.0",
@@ -355,7 +336,6 @@
         "@heynixie/sessions": "workspace:*",
         "@heynixie/skill-source-github": "workspace:*",
         "@heynixie/skills": "workspace:*",
-        "@heynixie/speech-gpt-live": "workspace:*",
         "@heynixie/speech-xai": "workspace:*",
         "@heynixie/spend": "workspace:*",
         "@heynixie/spend-model-gateway": "workspace:*",
@@ -767,7 +747,6 @@
       },
       "devDependencies": {
         "@heynixie/memory": "workspace:*",
-        "@heynixie/policy": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -2049,8 +2028,6 @@
     "@heynixie/skill-source-github": ["@heynixie/skill-source-github@workspace:adapters/skill-source-github"],
 
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
-
-    "@heynixie/speech-gpt-live": ["@heynixie/speech-gpt-live@workspace:adapters/speech-gpt-live"],
 
     "@heynixie/speech-xai": ["@heynixie/speech-xai@workspace:adapters/speech-xai"],
 

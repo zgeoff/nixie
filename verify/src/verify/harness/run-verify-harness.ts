@@ -327,7 +327,7 @@ export async function runVerifyHarness(): Promise<void> {
 
   stack.defer(checkout.stop);
 
-  const callState: CallState = { callID: null, gate: null };
+  const callState: CallState = { callID: null };
 
   const control = serveControl({
     isNixieRunning: () => running.isRunning,
@@ -378,7 +378,7 @@ export async function runVerifyHarness(): Promise<void> {
         {
           client: api.client,
           model: nixie.model,
-          advanceClock: (durationMs) => nixie.harness.advance(durationMs),
+          readRecords: () => nixie.readRecords(),
           startCall: () => server.request('placeHarnessCall', null),
           emitSpeech: (event) =>
             server.request('emitSpeech', { sessionID: 'fake-session-1', event }),

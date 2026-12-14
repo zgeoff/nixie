@@ -1,5 +1,4 @@
 import { readRecords } from '@heynixie/log/records';
-import { writeFixedLine } from '../hand-off/write-fixed-line';
 import type { Call, CallsContext, SpeechLayer } from '../types';
 
 // nixie speaks first on a call it rang: the speech layer says the ring's reason as soon as the call
@@ -34,11 +33,5 @@ export async function sayRingReason(
       callID: call.callID,
       error: error instanceof Error ? error.message : String(error),
     });
-
-    return;
-  }
-
-  if (!speech.attach) {
-    await writeFixedLine(context, call, reason);
   }
 }

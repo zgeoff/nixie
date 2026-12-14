@@ -1,70 +1,44 @@
 # Set up voice calls
 
-Choose GPT-Live for direct browser audio or Grok Voice for calls through your server. With Grok
-Voice the speech model answers directly and can ask nixie to use tools. For the two paths, read
-[how calls work](../architecture/channels/calls.md).
+Use Grok Voice to talk to your assistant through a browser. The speech model answers directly and
+can ask nixie to use tools. See [how calls work](../architecture/channels/calls.md).
 
 ## Before you start
 
-- Get an API key for the provider you choose. Check its retention terms before calling.
-- Your provider receives live microphone audio. With Grok Voice it also receives the persona, tool
-  descriptions, call briefs and tool results, including any text history it requests.
-- A checkout of your definitions repo whose `nixie.yaml` holds `format: 5`.
+- Get an xAI API key. Check the provider's retention terms before calling.
+- The provider receives live microphone audio, the persona, tool descriptions, call briefs and tool
+  results, including any text history it requests.
+- Check out your definitions repo. Make sure `nixie.yaml` holds `format: 5`.
 
 ## Add the key
 
-nixie holds the key in the secrets file and never sends it to a device or to the model. The key
-reaches the provider only from the host.
+Keep your xAI key on the server. Only the host sends it to xAI.
 
 1. Open your sops secrets file for editing.
-2. Add an entry under `connector_credentials`:
+2. Under `connector_credentials`, add `xai_voice` with your xAI API key. Use a separate entry so a
+   change of provider cannot send the previous key to xAI.
 
    ```yaml
    connector_credentials:
-     speech: <speech_api_key>
+     xai_voice: <speech_api_key>
    ```
-
-   `<speech_api_key>` is the key for the provider you chose.
-
-## Turn on GPT-Live
-
-1. Add the `voice` section to your deployment config:
-
-   ```yaml
-   voice:
-     provider: gpt-live
-     credential: deployment:speech
-   ```
-
-2. Add `voice/voice.yaml` to your definitions repo, with the price of a minute in dollars:
-
-   ```yaml
-   price_per_minute: 0.05
-   ```
-
-   nixie has no default price, and a call refuses to start until you set one. Take the figure from
-   OpenAI's [GPT-Live model page](https://developers.openai.com/api/docs/models/gpt-live-1).
-
-3. Merge the definitions change. Then restart nixie, which reads the deployment config and the
-   secrets file only at start.
-
-Expect: `calls.start` no longer answers `SPEECH_UNAVAILABLE`. When the secrets file has no `speech`
-entry, nixie starts anyway, logs `calls.speech_credential_missing`, and keeps answering
-`SPEECH_UNAVAILABLE`.
 
 ## Turn on Grok Voice
 
-1. Put your xAI key in the `speech` entry above. Set the following in the deployment config.
+1. Remove `models.roles.call` if present. The speech provider answers directly, and the conversation
+   profile writes the closing report. In the deployment config, add or replace the `voice` section.
 
    ```yaml
    voice:
      provider: grok-voice
-     credential: deployment:speech
+     credential: deployment:xai_voice
    ```
 
-2. In your definitions repo, set the following in `voice/voice.yaml`. Replace the example price with
-   your actual price per minute in US dollars. Set all four fields together so nixie can charge the
-   right rate for the selected voice.
+2. In your definitions repo, edit `voice/voice.yaml`. Replace the example price with your actual
+   price per minute in US dollars. Set all four fields together so nixie can charge the right rate
+   for the selected voice. The call budgets count started minutes. Check
+   [xAI pricing](https://docs.grok.com/developers/pricing) for separate text input charges. Those
+   charges can bring your invoice above the call budgets.
 
    ```yaml
    provider: grok-voice
@@ -81,9 +55,9 @@ Start a call and speak when the app connects. If the app asks you to repeat a mi
 speak again on the same call. When the assistant says goodbye you can keep talking for two seconds
 after it finishes. Press **Hang up** to disconnect immediately.
 
-If calls refuse to start, check the credential and price settings. If calls connect but lose audio,
-check WebSocket forwarding. To return to GPT-Live, restore its key, deployment config and voice file
-together and restart nixie.
+If calls refuse to start, check the xAI credential and price settings. If calls connect but lose
+audio, check WebSocket forwarding. A missing key leaves the server running with calls unavailable.
+Replace a revoked key in the secrets file and restart nixie.
 
 ## Let nixie ring you
 
@@ -98,25 +72,21 @@ To change how a ring behaves, set these keys in the `voice` section, then restar
 
 ```yaml
 voice:
-  provider: gpt-live
-  credential: deployment:speech
+  provider: grok-voice
+  credential: deployment:xai_voice
   ring_seconds: 45 # an unanswered ring ends as missed after this
   ring_in_quiet_hours: false # true lets a ring through quiet_hours
   rings_per_hour: 3 # the most rings in an hour, after which nixie sends a message instead
 ```
 
-Expect: when nixie rings, each browser with notices on shows "nixie is calling". Open that notice to
-reach the answer screen. An open app shows nothing for a ring by itself.
+When nixie rings, each browser with notices on shows "nixie is calling". Open that notice to reach
+the answer screen. An open app shows nothing for a ring by itself.
 
 To stop rings for a while, turn on the do not disturb switch on the call screen.
 
-## Change the GPT-Live voice or lines
+## Change the voice or notices
 
-In `voice/voice.yaml` in your definitions repo, set the `voice` key to one of OpenAI's voice names,
-such as `marin`. Set the holding line, the reconnect line and the other fixed lines in
-`voice/lines.yaml`. A changed voice or line applies from the next call.
-
-## When the GPT-Live key stops working
-
-OpenAI refuses a revoked or expired key at the next `calls.connect`, and the call ends as `dropped`.
-Replace the `speech` entry in the secrets file and restart nixie.
+Choose a supported xAI voice in `voice/voice.yaml`. In `voice/lines.yaml`, set `reconnect` and
+`budget` to the lines the assistant should say after reconnecting or when a budget runs out. Remove
+`hold_after_ms` from the voice file and remove `holding`, `couldnt_finish` and `needs_approval` from
+the lines file. Merge the changes before the next call.

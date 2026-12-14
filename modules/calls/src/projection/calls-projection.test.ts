@@ -29,7 +29,7 @@ test('it follows a call from connecting through live to ended', async () => {
   await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -55,7 +55,7 @@ test('it counts a minute once although each minute charges 2 budgets', async () 
   await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -70,7 +70,7 @@ test('it gives the same rows after a rebuild from the first record', async () =>
   await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 

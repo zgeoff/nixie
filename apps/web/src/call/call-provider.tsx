@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { use, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { use, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLiveConnection } from '../live/use-live-connection';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { startPlatformTimer } from '../utils/start-platform-timer';
@@ -61,7 +61,7 @@ export function CallProvider(props: CallProviderProps): ReactNode {
   const phase = snapshot.phase;
   const reconnectedAtMs = snapshot.reconnectedAtMs;
 
-  // a read of the call from before a reconnect still says it waits for an offer, so the read is made
+  // a read of the call from before a reconnect still says it waits for a reconnect request, so the read is made
   // again, and the old one is never taken
   useEffect(() => {
     if (reconnectedAtMs !== null) {
@@ -80,7 +80,6 @@ export function CallProvider(props: CallProviderProps): ReactNode {
       value={props.isOn ? { session, snapshot, seenProposals, setSeenProposals } : undefined}
     >
       {props.isOn && isFollowing ? <FollowedCall /> : null}
-      {props.isOn ? <Speaker stream={snapshot.remoteStream} /> : null}
       {props.isOn ? <CallBar /> : null}
       {props.children}
     </CallContext>
@@ -93,20 +92,4 @@ function FollowedCall(): ReactNode {
   useLiveConnection();
 
   return null;
-}
-
-interface SpeakerProps {
-  readonly stream: MediaStream | null;
-}
-
-function Speaker(props: SpeakerProps): ReactNode {
-  const element = useRef<HTMLAudioElement>(null);
-
-  useEffect(() => {
-    if (element.current !== null) {
-      element.current.srcObject = props.stream;
-    }
-  }, [props.stream]);
-
-  return <audio autoPlay ref={element} />;
 }

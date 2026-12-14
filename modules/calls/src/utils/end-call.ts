@@ -62,14 +62,14 @@ export async function endCall(
 
     const current = context.readVoiceDefinitions();
 
-    const available =
+    const price =
+      terms &&
       current.pricePerMinuteMicros !== null &&
-      (!terms ||
-        (terms.provider === context.voice?.provider &&
-          terms.model === context.speech?.model &&
-          terms.voice === current.voice));
-
-    const price = available ? (terms?.pricePerMinuteMicros ?? current.pricePerMinuteMicros) : null;
+      terms.provider === context.voice?.provider &&
+      terms.model === context.speech?.model &&
+      terms.voice === current.voice
+        ? terms.pricePerMinuteMicros
+        : null;
 
     const paid =
       endedBy === 'budget' || price === null
@@ -91,7 +91,7 @@ export async function endCall(
               thread: call.taskID,
               payload: callClosingCodec.encode({
                 callID,
-                ...(context.speech?.attach ? { native: true as const } : {}),
+                ...(terms ? { native: true as const } : {}),
               }),
             },
           ]),
@@ -135,7 +135,6 @@ function stopWatch(context: CallsContext, callID: string): void {
   context.runtime.rounds.delete(callID);
   context.runtime.watches.get(callID)?.abort();
   context.runtime.watches.delete(callID);
-  context.runtime.handOffs.delete(callID);
   context.runtime.hangUps.delete(callID);
   context.runtime.reconnects.delete(callID);
 }

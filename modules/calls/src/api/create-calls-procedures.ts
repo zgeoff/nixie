@@ -30,8 +30,6 @@ const endedBySchema = z.enum(['you', 'nixie', 'budget', 'missed', 'declined', 'd
 // call spends the deployment's money and speaks as the assistant. The same holds for the
 // do-not-disturb setting, which decides whether nixie may ring.
 export function createCallsProcedures(calls: CallsContext, context: APIContext) {
-  const transport = calls.speech?.attach ? { relay: true as const } : {};
-
   return {
     start: apiImplementer.calls.start.handler(async (options) => {
       const caller = await requireCaller(
@@ -86,7 +84,7 @@ export function createCallsProcedures(calls: CallsContext, context: APIContext) 
 
       invariant(thread !== undefined, 'a started call has a record');
 
-      return { callID, state: 'connecting' as const, thread, ...transport };
+      return { callID, state: 'connecting' as const, thread };
     }),
 
     get: apiImplementer.calls.get.handler(async (options) => {
@@ -123,33 +121,28 @@ export function createCallsProcedures(calls: CallsContext, context: APIContext) 
       const result = await connectCall(calls, {
         callID: options.input.callID,
         session: caller.identityID,
-        sdpOffer: options.input.sdpOffer,
         probeCaller: (db) => probeLiveIdentity(db, context, caller.identityID),
       });
 
       if (result.status === 'connected') {
-        if (calls.speech?.attach) {
-          const sessionID = calls.sessions.get(options.input.callID);
+        const sessionID = calls.sessions.get(options.input.callID);
 
-          if (sessionID === undefined) {
-            throw options.errors.CALL_NOT_FOUND();
-          }
-
-          const relayTicket = crypto.randomUUID();
-
-          calls.runtime.audioTickets.clear();
-
-          calls.runtime.audioTickets.set(relayTicket, {
-            sessionID,
-            identityID: caller.identityID,
-            callID: options.input.callID,
-            expiresAtMs: calls.clock.now() + 15_000,
-          });
-
-          return { sdpAnswer: result.sdpAnswer, relayTicket };
+        if (sessionID === undefined) {
+          throw options.errors.CALL_NOT_FOUND();
         }
 
-        return { sdpAnswer: result.sdpAnswer };
+        const relayTicket = crypto.randomUUID();
+
+        calls.runtime.audioTickets.clear();
+
+        calls.runtime.audioTickets.set(relayTicket, {
+          sessionID,
+          identityID: caller.identityID,
+          callID: options.input.callID,
+          expiresAtMs: calls.clock.now() + 15_000,
+        });
+
+        return { relayTicket };
       }
 
       throw match(result.error)
@@ -210,7 +203,7 @@ export function createCallsProcedures(calls: CallsContext, context: APIContext) 
           .exhaustive();
       }
 
-      return { callID: options.input.callID, state: 'connecting' as const, ...transport };
+      return { callID: options.input.callID, state: 'connecting' as const };
     }),
 
     getDoNotDisturb: apiImplementer.calls.getDoNotDisturb.handler(async (options) => {

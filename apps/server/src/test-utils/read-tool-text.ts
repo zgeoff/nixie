@@ -64,7 +64,7 @@ export async function readToolText() {
       '  api_url: https://search.example.test',
       'listen: { credential: "deployment:gemini-audio" }',
       'voice:',
-      '  provider: gpt-live',
+      '  provider: grok-voice',
       '  credential: deployment:speech',
       'phone:',
       '  number: deployment:phone_number',
@@ -101,7 +101,11 @@ export async function readToolText() {
 
       await mkdir(join(root, 'voice'));
       await writeFile(join(root, 'nixie.yaml'), 'format: 5\n');
-      await writeFile(join(root, 'voice', 'voice.yaml'), 'price_per_minute: 0.05\n');
+
+      await writeFile(
+        join(root, 'voice', 'voice.yaml'),
+        'provider: grok-voice\nmodel: grok-voice-3.0\nvoice: eve\nprice_per_minute: 0.05\n',
+      );
     },
   });
 
@@ -132,35 +136,12 @@ export async function readToolText() {
 
   await sent;
 
-  const callHeld = Promise.withResolvers<undefined>();
-
-  nixie.guest.addKindReplies('worker', { text: 'Hello.', gate: () => callHeld.promise });
-
   const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+  await api.client.calls.connect({ callID: started.callID });
 
-  speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'hello' });
-
-  await waitForCondition(() =>
-    nixie.guest.received.some(
-      (received) => received.owner !== 'conversation' && received.frame.type === 'turn',
-    ),
-  );
-
-  const callTurn = nixie.guest.received.findLast(
-    (received) => received.owner !== 'conversation' && received.frame.type === 'turn',
-  );
-
-  invariant(callTurn);
-
-  const callTools = await nixie.readTools(callTurn);
-
-  const callListed = z.array(listedToolSchema).parse(callTools);
-
-  callHeld.resolve(undefined);
-
-  await waitForCondition(() => speech.calls.some((call) => call.method === 'answer'));
+  const opened = speech.calls.find((entry) => entry.method === 'open');
+  const callListed = z.array(listedToolSchema).parse(opened?.input.tools);
 
   const tools = [
     ...listed,

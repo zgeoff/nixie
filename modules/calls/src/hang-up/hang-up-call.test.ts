@@ -28,7 +28,7 @@ test('it ends a live call as you, closes its session and keeps its minutes', asy
   await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -113,7 +113,7 @@ test('it charges the minute that has started and no sweep has charged before it 
   await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -144,7 +144,7 @@ test('it ends the call as budget when the day budget has no room for the minute 
   await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -175,7 +175,7 @@ test('it logs a session that fails to close, and forgets the session', async () 
   await connectCall(ctx.context, {
     callID: ctx.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 

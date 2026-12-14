@@ -93,7 +93,7 @@ test('it leaves a task of an unclaimed runner ready while it runs another task',
   const ctx = await setupTest();
 
   const callTaskID = await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    writeCallTask(tx, ctx.context, { callID: 'c7q2', seedThrough: 4 }),
+    writeCallTask(tx, ctx.context, { callID: 'c7q2' }),
   );
 
   const otherTaskID = await createTask(ctx.context, 'tidy the inbox');

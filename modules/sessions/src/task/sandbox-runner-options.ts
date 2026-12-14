@@ -75,17 +75,6 @@ export interface CallStepHooks {
   // the call's prompt, which follows the conversation's prompt in a call's session
   readonly prompt: string;
 
-  // the conversation's tool names, from which a call's tool list is built
-  readonly conversationToolNames: readonly string[];
-
-  // the tools that only a call's session holds
-  readonly addedToolNames: readonly string[];
-
-  // the conversation's tools of the calls feature that a call's session never holds
-  readonly excludedToolNames: readonly string[];
-
-  // Runs one step of a call's thread around the model turn, answers the speech layer when the turn
-  // ends and ends the call when the turn asked to hang up.
   readonly runStep: (step: CallStep) => Promise<StepResult>;
 }
 

@@ -301,7 +301,7 @@ function buildBootExtras(options: SpawnedNixieOptions) {
           ]),
       ...(voicePricePerMinute === undefined
         ? []
-        : ['voice:', '  provider: gpt-live', '  credential: deployment:speech']),
+        : ['voice:', '  provider: grok-voice', '  credential: deployment:speech']),
       ...(options.extraConfig ?? []),
     ],
     secrets: [
@@ -312,7 +312,9 @@ function buildBootExtras(options: SpawnedNixieOptions) {
     ],
     ...(voicePricePerMinute === undefined
       ? {}
-      : { voiceYaml: `price_per_minute: ${String(voicePricePerMinute)}\n` }),
+      : {
+          voiceYaml: `provider: grok-voice\nmodel: grok-voice-3.0\nvoice: eve\nprice_per_minute: ${String(voicePricePerMinute)}\n`,
+        }),
     definitions: [],
     hasStarterRules: true,
     ...(options.logLevel === undefined ? {} : { logLevel: options.logLevel }),
@@ -332,7 +334,6 @@ function buildBootExtras(options: SpawnedNixieOptions) {
     ...(options.isAgentSDKHarness === true ? { harness: 'agent-sdk' as const } : {}),
     ...(options.isLoopGuestScripted === true ? { isLoopGuestScripted: true } : {}),
     ...(options.isLoopToolSearch === true ? { isLoopToolSearch: true } : {}),
-    ...(options.agentSDKRoles === undefined ? {} : { agentSDKRoles: options.agentSDKRoles }),
     ...(options.impd === undefined ? {} : { impd: options.impd }),
   };
 }

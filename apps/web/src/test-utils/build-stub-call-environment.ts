@@ -1,7 +1,6 @@
-import type { CallEnvironment, CallPeer, CallTrack, OfferOptions } from '../call/call-environment';
+import type { CallEnvironment, CallPeer, CallTrack } from '../call/call-environment';
 
 interface StubCallPeer extends CallPeer {
-  readonly offers: readonly OfferOptions[];
   readonly answers: readonly string[];
   readonly emitConnectionState: (state: RTCPeerConnectionState) => void;
   readonly isClosed: () => boolean;
@@ -22,8 +21,6 @@ export interface StubCallEnvironmentOptions {
   readonly microphoneError: Error | null;
 }
 
-// A microphone with one track and peer connections that only record what a call does to them. A
-// peer's nth offer is `offer-<n>`, and its connection state follows `emitConnectionState`.
 export function buildStubCallEnvironment(options: StubCallEnvironmentOptions): StubCallEnvironment {
   const peers: StubCallPeer[] = [];
   const tracks: CallTrack[] = [];
@@ -48,7 +45,7 @@ export function buildStubCallEnvironment(options: StubCallEnvironmentOptions): S
 
       return Promise.resolve({ getTracks: () => [track] });
     },
-    createPeer: () => {
+    createRelayPeer: () => {
       const peer = buildStubPeer();
 
       peers.push(peer);
@@ -67,7 +64,6 @@ export function buildStubCallEnvironment(options: StubCallEnvironmentOptions): S
 }
 
 function buildStubPeer(): StubCallPeer {
-  const offers: OfferOptions[] = [];
   const answers: string[] = [];
   const listeners: ((state: RTCPeerConnectionState) => void)[] = [];
 
@@ -77,21 +73,15 @@ function buildStubPeer(): StubCallPeer {
   };
 
   return {
-    offers,
     answers,
     readConnectionState: () => state.connection,
     addTrack: () => {},
-    makeOffer: (offerOptions) => {
-      offers.push(offerOptions);
-
-      return Promise.resolve(`offer-${String(offers.length)}`);
-    },
-    applyAnswer: (sdp) => {
-      answers.push(sdp);
+    prepare: () => Promise.resolve(),
+    connect: (ticket) => {
+      answers.push(ticket);
 
       return Promise.resolve();
     },
-    onSpeech: () => {},
     onConnectionState: (listener) => {
       listeners.push(listener);
     },

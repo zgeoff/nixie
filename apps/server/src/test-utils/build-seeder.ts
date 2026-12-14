@@ -54,7 +54,7 @@ export function buildBootSeeder(files: BootSeederFiles) {
     callTask: () =>
       runInDataLog(files, (context) =>
         withWriteTransaction(context.log.writer, (tx) =>
-          writeCallTask(tx, context, { callID: 'plum-call-2', seedThrough: 0 }),
+          writeCallTask(tx, context, { callID: 'plum-call-2' }),
         ),
       ),
     openHandover: () => seedOpenHandover(files),

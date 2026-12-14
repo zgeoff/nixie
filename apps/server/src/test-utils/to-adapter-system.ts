@@ -1,7 +1,4 @@
-// Adapters whose last folder word names no outside service: `live` of OpenAI's GPT-Live, and
-// `gateway` of nixie's own model-gateway app, which is core.
 const systemOverrides: Readonly<Record<string, string>> = {
-  'speech-gpt-live': 'gpt-live',
   'spend-model-gateway': 'model-gateway',
 };
 

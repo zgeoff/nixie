@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 import { sessionCookieName } from '@heynixie/contract';
 import { buildGrokSpeech } from '@heynixie/speech-xai';
 import { waitFor } from '@zgeoff/testing';
-import invariant from 'tiny-invariant';
 import { createTestClient } from '../test-utils/create-test-client';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
@@ -54,9 +53,7 @@ async function setupTest() {
 
   const call = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  expect(call.relay).toBeTrue();
-
-  const connecting = api.client.calls.connect({ callID: call.callID, sdpOffer: 'relay' });
+  const connecting = api.client.calls.connect({ callID: call.callID });
 
   await waitFor(() => {
     expect(sent.length).toBeGreaterThan(0);
@@ -65,8 +62,6 @@ async function setupTest() {
   await emit({ type: 'session.updated' });
 
   const answer = await connecting;
-
-  invariant(answer.relayTicket !== undefined, 'the call needs a relay ticket');
 
   const url = new URL('/rpc/calls/audio', api.url);
 

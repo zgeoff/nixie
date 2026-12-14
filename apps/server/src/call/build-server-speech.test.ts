@@ -11,7 +11,7 @@ async function setupTest(secrets: Record<string, string>) {
   const build = (reference: string) =>
     buildServerSpeech({
       voice: {
-        provider: 'gpt-live',
+        provider: 'grok-voice',
         credential: reference,
         ring_in_quiet_hours: false,
         ring_seconds: 45,
@@ -27,10 +27,10 @@ async function setupTest(secrets: Record<string, string>) {
   return { build, logged };
 }
 
-test('it builds the GPT-Live layer when the voice credential is in the secrets file', async () => {
+test('it builds the Grok Voice layer when the voice credential is in the secrets file', async () => {
   const ctx = await setupTest({ speech: 'fake-key' });
 
-  expect(ctx.build('deployment:speech')?.model).toBe('gpt-live-1');
+  expect(ctx.build('deployment:speech')?.model).toBe('grok-voice-3.0');
 });
 
 test('it builds no speech layer, and logs why, when the voice credential is not in the secrets file', async () => {

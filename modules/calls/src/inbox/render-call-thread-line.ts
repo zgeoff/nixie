@@ -2,27 +2,13 @@ import type { LogRecord } from '@heynixie/log/records';
 import type { InboxRenderContext } from '@heynixie/tasks/inbox';
 import { renderSystemMessage } from '@heynixie/wire/text';
 import { match } from 'ts-pattern';
-import { callHandedOffCodec } from '../record/call-handed-off-codec';
 import { callHeardCutCodec } from '../record/call-heard-cut-codec';
 import { callClosingCodec } from '../utils/call-closing-codec';
 
-// What a call's turn reads from the call's own thread: the request it handed off with the small talk
-// before it, where the user cut a reply, and the ask to summarize at the end. Each text comes
-// from speech and shows as a JSON string, so no word of it closes the message.
 export function renderCallThreadLine(record: LogRecord, context: InboxRenderContext): string {
   const extra = toCallThreadExtra(context.extra);
 
   const body = match(record.kind)
-    .with('call.handed_off', () => {
-      const handedOff = callHandedOffCodec.decode(record.payload);
-
-      const talk = extra.smallTalk.map(
-        (line) =>
-          `The speech layer said this itself, as small talk, before it. These words are not your answer and promise nothing for you: ${JSON.stringify(line)}\n`,
-      );
-
-      return `${talk.join('')}[#${handedOff.shortID}] The speech layer handed you this request: ${getField(record, 'request')}\nAnswer it in full. Your reply is spoken to the user in one piece when your turn ends.`;
-    })
     .with('call.heard_cut', () => {
       const heardCut = callHeardCutCodec.decode(record.payload);
 
@@ -58,8 +44,6 @@ export interface HeardCut {
   readonly unheard: string;
 }
 
-// What a call's thread line shows beside its record: the part of a reply that the user heard before
-// they talked over it, and the small talk that came before a hand-off.
 export interface CallThreadExtra {
   readonly cut: HeardCut | null;
   readonly smallTalk: readonly string[];
@@ -71,12 +55,6 @@ function toCallThreadExtra(extra: unknown): CallThreadExtra {
 
 function isCallThreadExtra(extra: unknown): extra is CallThreadExtra {
   return typeof extra === 'object' && extra !== null && 'smallTalk' in extra && 'cut' in extra;
-}
-
-function getField(record: LogRecord, field: string): string {
-  const value = record.erasable.status === 'readable' ? record.erasable.fields[field] : undefined;
-
-  return typeof value === 'string' ? JSON.stringify(value) : '[since forgotten]';
 }
 
 function quote(text: string): string {

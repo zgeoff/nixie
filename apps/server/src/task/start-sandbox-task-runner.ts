@@ -28,9 +28,8 @@ export async function startSandboxTaskRunner(
 ): Promise<SandboxRunner> {
   const calls = uses.calls;
   const connections = uses.connections;
-  const toolNames = parts.tools.definitions.map((definition) => definition.name);
 
-  if (calls?.context.speech?.attach) {
+  if (calls?.context.speech) {
     const direct = parts.tools.definitions
       .filter(
         (tool) =>
@@ -95,7 +94,7 @@ export async function startSandboxTaskRunner(
     ...(calls === null
       ? {}
       : {
-          calls: buildCallStepHooks(calls.context, toolNames),
+          calls: buildCallStepHooks(calls.context),
         }),
   });
 

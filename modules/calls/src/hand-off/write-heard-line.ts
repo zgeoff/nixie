@@ -3,7 +3,7 @@ import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import type { Call, CallsContext } from '../types';
 
 // One slice of the user's speech becomes an owner_message on the call's thread, whose one span is
-// `dictated`. It waits for the next hand-off, because only a hand-off starts a turn.
+// `dictated`.
 export async function writeHeardLine(
   context: CallsContext,
   call: Pick<Call, 'taskID' | 'carryingSession'>,
