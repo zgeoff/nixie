@@ -28,7 +28,7 @@ export const remindersContract = {
   cancel: reminderProcedure
     .errors({
       NOT_FOUND: { message: 'No reminder has this ID' },
-      NOT_ACTIVE: { message: 'The reminder already fired or was cancelled' },
+      NOT_ACTIVE: { message: 'The reminder already fired, was skipped or was cancelled' },
     })
     .input(z.object({ reminder: z.string().min(1).max(64) }))
     .output(z.object({ reminder: z.string() })),
