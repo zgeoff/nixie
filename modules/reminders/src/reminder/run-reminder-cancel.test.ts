@@ -6,52 +6,68 @@ import { readReminderByShortID } from './read-reminder-by-short-id';
 import { runReminderCancel } from './run-reminder-cancel';
 import { writeReminderSet } from './write-reminder-set';
 
-test('it records just one outcome when cancellation races a one-time fire', async () => {
-  const ctx = await startTestReminders();
+test.each(['fire first', 'cancel first', 'concurrent'])(
+  'it records just one outcome for a one-time reminder (%s)',
+  async (order) => {
+    const ctx = await startTestReminders();
 
-  const at = '2027-04-10T08:00:00.000Z';
+    const at = '2027-04-10T08:00:00.000Z';
 
-  const reminder = await withWriteTransaction(ctx.writer, (tx) =>
-    writeReminderSet(tx, ctx.reminders, {
-      name: 'Seeds',
-      note: 'Check the seedlings.',
-      trigger: { at },
-      origin: 'conversation',
-    }),
-  );
+    const reminder = await withWriteTransaction(ctx.writer, (tx) =>
+      writeReminderSet(tx, ctx.reminders, {
+        name: 'Seeds',
+        note: 'Check the seedlings.',
+        trigger: { at },
+        origin: 'conversation',
+      }),
+    );
 
-  const rows = await readTestTriggerRows(ctx);
+    const rows = await readTestTriggerRows(ctx);
 
-  const [trigger] = rows.definitions;
+    const [trigger] = rows.definitions;
 
-  const fire = {
-    triggerID: trigger?.definition_id ?? '',
-    hash: trigger?.definition_hash ?? '',
-    kind: 'at',
-    scheduledFor: at,
-  } as const;
+    const fire = {
+      triggerID: trigger?.definition_id ?? '',
+      hash: trigger?.definition_hash ?? '',
+      kind: 'at',
+      scheduledFor: at,
+    } as const;
 
-  const [, result] = await Promise.all([
-    ctx.fire(fire),
-    runReminderCancel(ctx.reminders, reminder.shortID),
-  ]);
+    if (order === 'fire first') {
+      await ctx.fire(fire);
+    }
 
-  const stored = await readReminderByShortID(ctx.writer.db, reminder.shortID);
+    const [result] = await Promise.all([
+      runReminderCancel(ctx.reminders, reminder.shortID),
+      order === 'concurrent' ? ctx.fire(fire) : undefined,
+    ]);
 
-  const records = await readRecords(ctx.log, {
-    afterSequence: 0,
-    kinds: ['trigger.fired', 'reminder.cancelled'],
-  });
+    if (order === 'cancel first') {
+      await ctx.fire(fire);
+    }
 
-  const fired = records[0]?.record.kind === 'trigger.fired';
+    const stored = await readReminderByShortID(ctx.writer.db, reminder.shortID);
 
-  const expected = fired
-    ? ({ kind: 'inactive', state: 'fired' } as const)
-    : ({ kind: 'cancelled', shortID: reminder.shortID } as const);
+    const records = await readRecords(ctx.log, {
+      afterSequence: 0,
+      kinds: ['trigger.fired', 'reminder.cancelled'],
+    });
 
-  const state = fired ? 'fired' : 'cancelled';
+    const fired = records[0]?.record.kind === 'trigger.fired';
 
-  expect(records).toHaveLength(1);
-  expect(result).toStrictEqual(expected);
-  expect(stored?.state).toBe(state);
-});
+    const expected = fired
+      ? ({ kind: 'inactive', state: 'fired' } as const)
+      : ({ kind: 'cancelled', shortID: reminder.shortID } as const);
+
+    const state = fired ? 'fired' : 'cancelled';
+
+    expect(records).toHaveLength(1);
+
+    if (order !== 'concurrent') {
+      expect(fired).toBe(order === 'fire first');
+    }
+
+    expect(result).toStrictEqual(expected);
+    expect(stored?.state).toBe(state);
+  },
+);

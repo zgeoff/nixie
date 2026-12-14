@@ -52,17 +52,14 @@ test('#reminder.cancel cancels a reminder, and refuses a second cancel', async (
 
   const reminder = set.status === 'ok' ? (set.result['reminder'] ?? null) : null;
 
-  const [first, second] = await Promise.all([
-    ctx.runCancel({ reminder }),
-    ctx.runCancel({ reminder }),
-  ]);
-
+  const results = await Promise.all([ctx.runCancel({ reminder }), ctx.runCancel({ reminder })]);
   const listed = await ctx.readListed();
 
-  expect(first).toStrictEqual({ status: 'ok', result: { reminder } });
+  expect(results).toContainEqual({ status: 'ok', result: { reminder } });
 
-  expect(second).toMatchObject({
+  expect(results).toContainEqual({
     status: 'ok',
+    refusalCode: 'NOT_ACTIVE',
     result: {
       refused: {
         code: 'NOT_ACTIVE',

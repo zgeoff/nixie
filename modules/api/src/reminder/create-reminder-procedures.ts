@@ -1,5 +1,6 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { readReminderList, runReminderCancel } from '@heynixie/reminders';
+import { match } from 'ts-pattern';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
@@ -35,15 +36,15 @@ export function createReminderProcedures(context: APIContext) {
 
       const outcome = await runReminderCancel(context, options.input.reminder);
 
-      if (outcome.kind === 'not_found') {
-        throw options.errors.NOT_FOUND();
-      }
-
-      if (outcome.kind === 'inactive') {
-        throw options.errors.NOT_ACTIVE();
-      }
-
-      return { reminder: outcome.shortID };
+      return match(outcome)
+        .with({ kind: 'not_found' }, () => {
+          throw options.errors.NOT_FOUND();
+        })
+        .with({ kind: 'inactive' }, () => {
+          throw options.errors.NOT_ACTIVE();
+        })
+        .with({ kind: 'cancelled' }, (cancelled) => ({ reminder: cancelled.shortID }))
+        .exhaustive();
     }),
   };
 }
