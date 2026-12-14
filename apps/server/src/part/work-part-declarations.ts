@@ -183,10 +183,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const parts = reader.get('server_parts');
       const writer = parts.context.log.writer;
       const conversationClockMs = findConversationClockMs(parts.config);
+      const startedAtMs = parts.context.clock.now();
 
       const scheduleSource = buildScheduleSource({
         readConversationOffAt:
-          parts.config.reminders === null ? null : (dueMs) => readRemindersOffAt(writer, dueMs),
+          parts.config.reminders === null
+            ? null
+            : (dueMs) => readRemindersOffAt(writer, dueMs, startedAtMs),
         ...(conversationClockMs === undefined ? {} : { conversationClockMs }),
         db: writer.db,
         clock: parts.context.clock,

@@ -22,11 +22,12 @@ test('it refuses both reminder operations when the feature is off', async () => 
 });
 
 test.each([
-  ['reminders: null', 'skipped'],
-  ['reminders: {}', 'fired'],
+  ['reminders: null', 0, 'skipped'],
+  ['reminders: {}', 0, 'fired'],
+  ['reminders: null', 90, 'fired'],
 ] as const)(
-  'it records a one-time reminder due under %s as %s after restart',
-  async (setting, expected) => {
+  'it starts with %s after %i minutes and marks the one-time reminder as %s',
+  async (setting, minutesBeforeStart, expected) => {
     const clock = createFakeClock({ startMs: Date.parse('2027-05-08T10:00:00Z') });
 
     const ctx = await startInProcessNixie({ clock });
@@ -52,6 +53,9 @@ test.each([
     ctx.signalStop();
 
     await ctx.exited;
+
+    clock.advance(minutesBeforeStart * 60_000);
+
     await writeFile(ctx.configPath, `${config}\n${setting}\n`);
 
     const middle = ctx.startAgain();
@@ -62,7 +66,7 @@ test.each([
 
     await middle.exited;
 
-    clock.advance(2 * 60 * 60 * 1000);
+    clock.advance((120 - minutesBeforeStart) * 60_000);
 
     await writeFile(ctx.configPath, config);
 

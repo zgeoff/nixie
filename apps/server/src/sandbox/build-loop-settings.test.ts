@@ -9,6 +9,7 @@ import { buildLoopSettings } from './build-loop-settings';
 function setupTest() {
   return {
     config: {
+      reminders: { min_gap_minutes: 15 },
       models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
       erasure: { stuckAfterMs: 300_000, expireAfterMs: 86_400_000 },
     },
@@ -23,6 +24,7 @@ test('it starts the loop guest in the sandbox, with the limits of the config, wh
   expect(settings).toStrictEqual({
     startGuest: startLoopGuest,
     conversationClockEnabled: false,
+    canSetReminder: true,
     unansweredLimit: ctx.config.models.limits.unansweredRequests,
     expireAfterMs: 86_400_000,
   });

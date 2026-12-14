@@ -70,7 +70,8 @@ export interface TurnContext {
 type TurnContextRun = Pick<
   ConversationRun,
   'context' | 'frame' | 'memory' | 'memorySettings' | 'defaultZone' | 'messaging'
->;
+> &
+  Partial<Pick<ConversationRun, 'loop'>>;
 
 const noRetrieval: TurnRetrieval = { items: [], selfNotes: [] };
 
@@ -104,6 +105,7 @@ export async function readTurnContext(
 
   return {
     systemPrompt: renderSessionPrompt(frame, {
+      canSetReminder: run.loop?.canSetReminder !== false,
       taskID: query.taskID,
       persona: query.persona,
       skillCatalog: query.skillCatalog,

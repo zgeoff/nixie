@@ -996,6 +996,10 @@ test('it offers no reminder tools or directions to use them with reminders off',
 
   expect(text).toContain('"name":"task.define"');
   expect(text).not.toContain('reminder.');
+
+  invariant(received.frame.type === 'turn');
+
+  expect(received.frame.systemPrompt).not.toContain('Set a reminder for anything owed');
 });
 
 test('it offers no search tool when the configuration names no search credential', async () => {
