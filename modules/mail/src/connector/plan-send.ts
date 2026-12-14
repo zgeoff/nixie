@@ -105,6 +105,7 @@ export async function planSend(context: MailToolContext, request: SendRequest): 
       actionID: request.actionID,
       hostMessageID,
       messageIDHeader,
+      from: request.isReconcile ? null : draft.from,
       references: answer.references,
       threadShortID: answer.threadShortID,
       to,

@@ -18,6 +18,9 @@ export interface SentMailInput {
   readonly actionID: string;
   readonly hostMessageID: string;
 
+  // A check at the host returns only a message ID, so it cannot confirm the original sender.
+  readonly from: string | null;
+
   // the Message-ID of the send, without angle brackets
   readonly messageIDHeader: string;
 
@@ -107,6 +110,7 @@ export function writeSentMail(context: MailContext, input: SentMailInput): Promi
           replyRuleShortID: sent.replyRuleShortID,
         }),
         erasable: mailSentFieldsSchema.parse({
+          ...(input.from === null ? {} : { from: input.from }),
           to: input.to,
           subject: input.subject,
           text: input.text,

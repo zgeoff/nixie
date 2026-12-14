@@ -36,7 +36,7 @@ export async function readMailFields(
       const sent = mailSentFieldsSchema.parse(erasable.fields);
 
       fields.set(entry.record.sequence, {
-        from: context.settings.address,
+        from: sent.from ?? context.settings.address,
         to: sent.to,
         cc: [],
         subject: sent.subject,
