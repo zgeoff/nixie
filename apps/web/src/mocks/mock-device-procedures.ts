@@ -19,6 +19,48 @@ export const missingImage = 'missing-image';
 export const brokenImage = 'broken-image';
 
 export const mockDeviceProcedures = {
+  listWidgets: os.devices.listWidgets.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const names = new Map(
+      deviceStore.widgetVersions.map((row) => [row.detail.widget, row.detail.name]),
+    );
+
+    return { widgets: Array.from(names, ([widget, name]) => ({ widget, name })) };
+  }),
+  readWidget: os.devices.readWidget.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const version = deviceStore.widgetVersions.find(
+      (row) =>
+        row.detail.widget === options.input.widget &&
+        row.detail.revision ===
+          (options.input.revision ?? row.detail.published ?? row.detail.draft),
+    );
+
+    if (!version) {
+      throw options.errors.STALE();
+    }
+
+    return version.detail;
+  }),
+  readWidgetSource: os.devices.readWidgetSource.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const version = deviceStore.widgetVersions.find(
+      (row) =>
+        row.detail.widget === options.input.widget &&
+        row.detail.revision === options.input.revision,
+    );
+
+    const body = version?.source[options.input.path];
+
+    if (typeof body !== 'string') {
+      throw options.errors.STALE();
+    }
+
+    return { body };
+  }),
   listRetiredWidgets: os.devices.listRetiredWidgets.handler((options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 

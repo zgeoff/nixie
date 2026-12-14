@@ -112,7 +112,57 @@ const retiredWidget = z.object({
   instances: z.array(retiredInstance),
 });
 
+const widgetID = z.string().min(1);
+
+const widgetReadErrors = {
+  STALE: { message: 'The widget or file is no longer available. Refresh the widget list.' },
+};
+
+const widgetFile = z.object({
+  path: z.string(),
+  mediaType: z.string(),
+  size: z.int().nonnegative(),
+  text: z.boolean(),
+});
+
+const widgetPlacement = z.object({
+  device: z.string(),
+  region: z.string(),
+  layout: z.string().nullable(),
+});
+
+const widgetInstance = z.object({
+  instance: widgetID,
+  name: z.string(),
+  inputs: z.record(z.string(), pageDataSchema),
+  placements: z.array(widgetPlacement),
+});
+
+const widgetSummary = z.object({ widget: widgetID, name: z.string() });
+
+const widgetDetails = widgetSummary.extend({
+  description: z.string().nullable(),
+  draft: widgetID,
+  published: widgetID.nullable(),
+  revision: widgetID,
+  files: z.array(widgetFile),
+  instances: z.array(widgetInstance),
+});
+
 export const devicesContract = {
+  listWidgets: signedIn
+    .errors(featureOffErrors)
+    .output(z.object({ widgets: z.array(widgetSummary) })),
+  readWidget: signedIn
+    .errors(featureOffErrors)
+    .errors(widgetReadErrors)
+    .input(z.object({ widget: widgetID, revision: widgetID.exactOptional() }))
+    .output(widgetDetails),
+  readWidgetSource: signedIn
+    .errors(featureOffErrors)
+    .errors(widgetReadErrors)
+    .input(z.object({ widget: widgetID, revision: widgetID, path: z.string().min(1) }))
+    .output(z.object({ body: z.string() })),
   listRetiredWidgets: signedIn
     .errors(featureOffErrors)
     .output(z.object({ widgets: z.array(retiredWidget) })),

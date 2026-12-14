@@ -4,6 +4,7 @@ import type { DeviceStreams } from '../stream/create-device-streams';
 import { answerPageRequest } from './answer-page-request';
 import { createDeviceProcedures } from './create-device-procedures';
 import { createWidgetForgetProcedures } from './create-widget-forget-procedures';
+import { createWidgetInspectionProcedures } from './create-widget-inspection-procedures';
 import { requireDevice } from './require-device';
 import { streamLiveDevice } from './stream-live-device';
 
@@ -17,6 +18,7 @@ export function buildDevicesFeatureProcedures(
     devices: (context) => ({
       ...createDeviceProcedures(streams, context),
       ...createWidgetForgetProcedures(context, readProjects),
+      ...createWidgetInspectionProcedures(context, readProjects),
     }),
     devicePages: (context, request) =>
       answerPageRequest(streams, { log: context.log, clock: context.clock, readProjects }, request),

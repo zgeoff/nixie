@@ -4,6 +4,7 @@ import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { DeviceList } from './device-list';
 import { RetiredWidgets } from './retired-widgets';
+import { WidgetInspector } from './widget-inspector';
 
 const layout = css({
   display: 'flex',
@@ -50,6 +51,7 @@ export function AddDevicePage(): ReactNode {
         </p>
       )}
       {issue.isError ? <p role="alert">The code did not come. Try again.</p> : null}
+      <WidgetInspector />
       <RetiredWidgets />
     </main>
   );

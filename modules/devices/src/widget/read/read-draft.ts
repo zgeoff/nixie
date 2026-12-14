@@ -11,27 +11,15 @@ export interface FileData {
 }
 
 export async function readDraft(projects: ProjectStore, snapshot: Snapshot) {
-  const entries = await projects.list(snapshot, '');
+  const index = await readDraftIndex(projects, snapshot);
 
-  if ('error' in entries) {
-    return refuseProject(entries);
+  if ('refusalCode' in index) {
+    return index;
   }
 
   const files = new Map<string, FileData>();
 
-  const metadata = await projects.read(snapshot, { path: manifestPath });
-
-  if ('error' in metadata) {
-    return refuseProject(metadata);
-  }
-
-  const manifest = manifestSchema.parse(JSON.parse(new TextDecoder().decode(metadata)));
-
-  for (const item of entries) {
-    if (item.path === manifestPath) {
-      continue;
-    }
-
+  for (const item of index.entries) {
     const bytes = await projects.read(snapshot, { file: item.file });
 
     if ('error' in bytes) {
@@ -41,5 +29,23 @@ export async function readDraft(projects: ProjectStore, snapshot: Snapshot) {
     files.set(item.path, { bytes, mediaType: item.mediaType });
   }
 
-  return { manifest, files, entries: entries.filter((entry) => entry.path !== manifestPath) };
+  return { ...index, files };
+}
+
+export async function readDraftIndex(projects: ProjectStore, snapshot: Snapshot) {
+  const entries = await projects.list(snapshot, '');
+
+  if ('error' in entries) {
+    return refuseProject(entries);
+  }
+
+  const metadata = await projects.read(snapshot, { path: manifestPath });
+
+  if ('error' in metadata) {
+    return refuseProject(metadata);
+  }
+
+  const manifest = manifestSchema.parse(JSON.parse(new TextDecoder().decode(metadata)));
+
+  return { manifest, entries: entries.filter((entry) => entry.path !== manifestPath) };
 }

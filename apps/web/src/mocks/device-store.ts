@@ -1,4 +1,4 @@
-import type { DeviceEvent } from '@heynixie/contract';
+import type { ContractOutputs, DeviceEvent } from '@heynixie/contract';
 import { Collection } from '@msw/data';
 import { z } from 'zod';
 
@@ -64,7 +64,15 @@ const retiredWidgets = new Collection({
   }),
 });
 
+interface WidgetVersion {
+  readonly detail: ContractOutputs['devices']['readWidget'];
+  readonly source: Record<string, string>;
+}
+
+const widgetVersions: WidgetVersion[] = [];
+
 export const deviceStore = {
+  widgetVersions,
   retiredWidgets,
   resizes,
   pageErrors,
@@ -80,6 +88,8 @@ export const deviceStore = {
     screenSwitches.findFirst((query) => query.where({ sessionID }))?.isOn ??
     screenSessions.findFirst((query) => query.where({ sessionID })) === undefined,
   reset: (): void => {
+    widgetVersions.length = 0;
+
     retiredWidgets.clear();
     resizes.clear();
     pageErrors.clear();

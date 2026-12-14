@@ -5,6 +5,7 @@ import { readWidgetReferences } from '../../layout/read-widget-references';
 import { refuseWidget } from '../refuse-widget';
 import type { listSchema, readSchema } from '../schema/manifest-schema';
 import type { WidgetContext, WidgetResult, WidgetTables } from '../types';
+import { isWidgetText } from './is-widget-text';
 import { readDraft } from './read-draft';
 import { readInstance } from './read-instance';
 import { readWidget } from './read-widget';
@@ -92,9 +93,7 @@ export async function readWidgetResult(ctx: WidgetContext, input: Read): Promise
       return refuseWidget('MISSING_FILE', `Missing file ${input.path}.`);
     }
 
-    const text =
-      file.mediaType.startsWith('text/') ||
-      ['application/javascript', 'application/json', 'image/svg+xml'].includes(file.mediaType);
+    const text = isWidgetText(file.mediaType);
 
     const body = text
       ? new TextDecoder().decode(file.bytes)
