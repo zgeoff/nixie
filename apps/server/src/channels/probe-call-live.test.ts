@@ -20,7 +20,7 @@ async function setupTest() {
       connectCall(calls.context, {
         callID,
         session: 'identity-1',
-        sdpOffer: 'offer',
+
         probeCaller: probeStubbedCaller,
       }),
     hangUp: (callID: string) => hangUpCall(calls.context, callID),

@@ -167,7 +167,7 @@ test('it accepts a loop profile, which a release build gives the conversation ro
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
       },
-      roles: { conversation: 'main', call: 'voice' },
+      roles: { conversation: 'main' },
     },
     imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
     definitions: { source: { kind: 'path', path: '/definitions' } },
@@ -277,7 +277,7 @@ test.each([
           effort: 'medium',
         },
       },
-      roles: { conversation: 'main', call: 'voice' },
+      roles: { conversation: 'main' },
     },
     imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
     definitions: { source: { kind: 'path', path: '/definitions' } },
@@ -295,9 +295,9 @@ test.each([
 });
 
 test.each([
-  { name: 'that names it', roles: { conversation: 'main', call: 'main' } },
-  { name: "that takes the conversation's profile", roles: { conversation: 'main' } },
-])('it accepts a call role on a loop profile $name, which a release build refuses', (row) => {
+  { name: 'a removed call role', roles: { conversation: 'main', call: 'main' }, accepted: false },
+  { name: 'only the conversation role', roles: { conversation: 'main' }, accepted: true },
+])('it matches the release build for $name', (row) => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 
   onTestFinished(() => {
@@ -329,8 +329,7 @@ test.each([
   const isSchemaValid = ctx.validate(config).valid;
   const isNixieValid = deploymentConfigSchema.safeParse(config).success;
 
-  expect(isSchemaValid).toBeTrue();
-  expect(isNixieValid).toBeFalse();
+  expect([isSchemaValid, isNixieValid]).toStrictEqual([row.accepted, row.accepted]);
 });
 
 test('it accepts a ChatGPT plan login on a loop profile with no spendStop section, which a release build refuses', () => {
@@ -366,7 +365,7 @@ test('it accepts a ChatGPT plan login on a loop profile with no spendStop sectio
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
       },
-      roles: { conversation: 'main', call: 'voice' },
+      roles: { conversation: 'main' },
     },
     imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
     definitions: { source: { kind: 'path', path: '/definitions' } },

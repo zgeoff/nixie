@@ -8,7 +8,6 @@ import { readDoNotDisturb } from '../do-not-disturb/read-do-not-disturb';
 import { callRangCodec } from '../record/call-rang-codec';
 import { callStartedCodec } from '../record/call-started-codec';
 import { readCallBudgets } from '../start/read-call-budgets';
-import { readHeadSequence } from '../start/read-head-sequence';
 import type { CallsContext, RingSendCheck, RingSendResult } from '../types';
 import { endCall } from '../utils/end-call';
 import { countRingsAfter, readCall, readRunningCall } from '../utils/read-call';
@@ -59,13 +58,8 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
     }
 
     const callID = createShortID();
-    const seedThrough = context.speech?.attach ? 0 : await readHeadSequence(tx);
 
-    const taskID = await context.createTask(tx, {
-      callID,
-      seedThrough,
-      ...(context.speech?.attach ? { native: true as const } : {}),
-    });
+    const taskID = await context.createTask(tx, { callID, native: true });
 
     await writeRecordsInTransaction(tx, context.log, [
       {
@@ -75,7 +69,7 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
 
         // no device carries a ringing call, so the answer sets the carrying session
         payload: callStartedCodec.encode({
-          ...(context.voice && context.speech?.attach && voice.pricePerMinuteMicros !== null
+          ...(context.voice && context.speech && voice.pricePerMinuteMicros !== null
             ? {
                 terms: {
                   provider: context.voice.provider,

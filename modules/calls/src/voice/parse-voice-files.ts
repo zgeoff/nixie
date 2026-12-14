@@ -23,20 +23,16 @@ export interface ParsedVoiceFiles {
 const maxPricePerMinute = 1000;
 
 const voiceFileSchema = z.strictObject({
-  provider: z.enum(['grok-voice', 'gpt-live']).exactOptional(),
+  provider: z.literal('grok-voice').exactOptional(),
   model: z.string().min(1).exactOptional(),
   voice: z.string().min(1).optional(),
-  hold_after_ms: z.int().positive().optional(),
 
   // US dollars per open minute, at most the price whose micros still add up exactly
   price_per_minute: z.number().positive().max(maxPricePerMinute).optional(),
 });
 
 const linesFileSchema = z.strictObject({
-  holding: z.string().min(1).optional(),
   reconnect: z.string().min(1).optional(),
-  couldnt_finish: z.string().min(1).optional(),
-  needs_approval: z.string().min(1).optional(),
   budget: z.string().min(1).optional(),
 });
 
@@ -78,18 +74,15 @@ export function parseVoiceFiles(texts: ReadonlyMap<string, string>): ParsedVoice
       ...(voiceData?.provider ? { provider: voiceData.provider } : {}),
       ...(voiceData?.model === undefined ? {} : { model: voiceData.model }),
       voice: voiceData?.voice ?? defaults.voice,
-      holdAfterMs: voiceData?.hold_after_ms ?? defaults.holdAfterMs,
       pricePerMinuteMicros:
         voiceData?.price_per_minute === undefined ||
-        (voiceData.provider === 'grok-voice' &&
-          (voiceData.voice === undefined || voiceData.model === undefined))
+        voiceData.provider === undefined ||
+        voiceData.voice === undefined ||
+        voiceData.model === undefined
           ? defaults.pricePerMinuteMicros
           : Math.max(1, Math.round(voiceData.price_per_minute * 1_000_000)),
       lines: {
-        holding: linesData?.holding ?? defaults.lines.holding,
         reconnect: linesData?.reconnect ?? defaults.lines.reconnect,
-        couldntFinish: linesData?.couldnt_finish ?? defaults.lines.couldntFinish,
-        needsApproval: linesData?.needs_approval ?? defaults.lines.needsApproval,
         budget: linesData?.budget ?? defaults.lines.budget,
       },
     },

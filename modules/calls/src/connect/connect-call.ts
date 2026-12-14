@@ -22,7 +22,7 @@ export type ConnectRefusal =
   | 'SESSION_REVOKED';
 
 export type ConnectResult =
-  | { readonly status: 'connected'; readonly sdpAnswer: string }
+  | { readonly status: 'connected' }
   | { readonly status: 'refused'; readonly error: ConnectRefusal };
 
 export interface ConnectCall {
@@ -30,7 +30,6 @@ export interface ConnectCall {
 
   // the identity ID of the device session that asks
   readonly session: string;
-  readonly sdpOffer: string;
 
   // Says that the asking session is still live. It runs after the instructions are read and
   // before the speech session opens, and again in the transaction that moves the call to live, so a session revoked in between never
@@ -75,24 +74,23 @@ export async function connectCall(
     return { status: 'refused', error: 'SPEECH_UNAVAILABLE' };
   }
 
-  if (!pinned && context.speech.attach) {
+  if (!pinned) {
     return { status: 'refused', error: 'SPEECH_UNAVAILABLE' };
   }
 
   if (
-    pinned &&
-    (pinned.provider !== context.voice?.provider ||
-      pinned.model !== context.speech.model ||
-      pinned.voice !== voice.voice)
+    pinned.provider !== context.voice?.provider ||
+    pinned.model !== context.speech.model ||
+    pinned.voice !== voice.voice
   ) {
     await endCall(context, input.callID, 'dropped');
 
     return { status: 'refused', error: 'SPEECH_UNAVAILABLE' };
   }
 
-  const price = pinned?.pricePerMinuteMicros ?? voice.pricePerMinuteMicros;
+  const price = pinned.pricePerMinuteMicros;
 
-  if (price === null) {
+  if (voice.pricePerMinuteMicros === null) {
     return { status: 'refused', error: 'VOICE_PRICE_MISSING' };
   }
 
@@ -121,7 +119,7 @@ export async function connectCall(
         entry?.record.erasable.status === 'readable' ? entry.record.erasable.fields['body'] : null;
 
       if (typeof body === 'string') {
-        context.speech.inform?.(sessionID, `Background information only: ${JSON.stringify(body)}`);
+        context.speech.inform(sessionID, `Background information only: ${JSON.stringify(body)}`);
       }
     }
 
@@ -164,7 +162,7 @@ async function openAndCharge(
       await sayRingReason(context, speech, live, opened.sessionID);
     }
 
-    return { status: 'connected', sdpAnswer: opened.sdpAnswer };
+    return { status: 'connected' };
   }
 
   if (outcome === 'budget') {

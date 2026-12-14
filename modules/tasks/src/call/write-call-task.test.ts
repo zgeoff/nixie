@@ -8,12 +8,12 @@ test('it creates a task that its reader finds with the call it holds', async () 
   const ctx = await startTestTasks();
 
   const taskID = await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    writeCallTask(tx, ctx.context, { callID: 'c7q2', seedThrough: 9 }),
+    writeCallTask(tx, ctx.context, { callID: 'c7q2' }),
   );
 
   const task = await readCallTask(ctx.context, taskID);
 
-  expect(task).toStrictEqual({ callID: 'c7q2', seedThrough: 9 });
+  expect(task).toStrictEqual({ callID: 'c7q2' });
 });
 
 test('it reads no call from a task that is no call task', async () => {

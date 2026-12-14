@@ -7,7 +7,7 @@ async function setupTest() {
   return { nixie };
 }
 
-test('it reruns only the hand-off turn that a crash cut, and writes no small talk line twice', async () => {
+test('it recovers a call tool step without replaying speech or requesting the tool twice', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -27,7 +27,6 @@ test('it reruns only the hand-off turn that a crash cut, and writes no small tal
 
   const taskID = String(started.payload['taskID']);
 
-  // the call's first step has nothing to read: it only starts the call's sandbox
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'task.step_committed' && record.stepKey === `${taskID}:1`,
   );
@@ -41,7 +40,11 @@ test('it reruns only the hand-off turn that a crash cut, and writes no small tal
 
   await first.request('emitSpeech', {
     sessionID: 'fake-session-1',
-    event: { kind: 'hand_off', handOffID: 'h1', request: 'my day' },
+    event: {
+      kind: 'requests',
+      responseID: 'read-one',
+      requests: [{ id: 'read', name: 'log.read', arguments: '{"thread":"conversation"}' }],
+    },
   });
 
   await first.waitForArrival('step.commit.before');

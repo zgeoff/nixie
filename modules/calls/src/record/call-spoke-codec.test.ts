@@ -12,7 +12,7 @@ test('it round-trips its payload', () => {
     callID: 'c1',
     lineID: 'ln4k7m2xq9',
     speaker: 'speech_layer',
-    model: 'gpt-live-1',
+    model: 'grok-voice-3.0',
     heardChars: 12,
   } as const;
 
@@ -32,7 +32,7 @@ test('it keeps the line text in the erasable fields of its record', async () => 
           callID: 'c1',
           lineID: 'ln4k7m2xq9',
           speaker: 'speech_layer',
-          model: 'gpt-live-1',
+          model: 'grok-voice-3.0',
           heardChars: 5,
         }),
         erasable: { text: 'Hello there.' },

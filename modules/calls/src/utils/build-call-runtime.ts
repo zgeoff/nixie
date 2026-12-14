@@ -9,7 +9,6 @@ export function buildCallRuntime(): CallRuntime {
     skillsSeen: new Map(),
     rounds: new Map(),
     watches: new Map(),
-    handOffs: new Map(),
     hangUps: new Set(),
     reconnects: new Map(),
   };

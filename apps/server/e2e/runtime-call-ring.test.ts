@@ -111,7 +111,7 @@ test('it answers a ring, connects it for the answering device, and lets a new ca
     clientActionID: crypto.randomUUID(),
   });
 
-  const connected = await ctx.api.client.calls.connect({ callID, sdpOffer: 'offer' });
+  const connected = await ctx.api.client.calls.connect({ callID });
   const live = await ctx.api.client.calls.get({ callID });
 
   await ctx.api.client.calls.hangUp({ callID, clientActionID: crypto.randomUUID() });
@@ -120,7 +120,7 @@ test('it answers a ring, connects it for the answering device, and lets a new ca
 
   expect({ answered, connected, live, next: next.state }).toStrictEqual({
     answered: { callID, state: 'connecting' },
-    connected: { sdpAnswer: 'fake-answer-1' },
+    connected: { relayTicket: expect.any(String) },
     live: { callID, state: 'live', thread: expect.any(String), endedBy: null, reconnect: null },
     next: 'connecting',
   });

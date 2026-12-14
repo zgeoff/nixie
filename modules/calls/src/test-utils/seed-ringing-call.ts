@@ -2,7 +2,6 @@ import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import { callStartedCodec } from '../record/call-started-codec';
-import { readHeadSequence } from '../start/read-head-sequence';
 import type { CallsContext } from '../types';
 
 export interface SeededRingingCall {
@@ -16,8 +15,7 @@ export function seedRingingCall(context: CallsContext): Promise<SeededRingingCal
   return withWriteTransaction(context.log.writer, async (tx) => {
     const callID = createShortID();
 
-    const seedThrough = await readHeadSequence(tx);
-    const taskID = await context.createTask(tx, { callID, seedThrough });
+    const taskID = await context.createTask(tx, { callID, native: true });
 
     await writeRecordsInTransaction(tx, context.log, [
       {
@@ -27,6 +25,17 @@ export function seedRingingCall(context: CallsContext): Promise<SeededRingingCal
         payload: callStartedCodec.encode({
           callID,
           taskID,
+          ...(context.voice && context.speech
+            ? {
+                terms: {
+                  provider: context.voice.provider,
+                  model: context.speech.model,
+                  voice: context.readVoiceDefinitions().voice,
+                  pricePerMinuteMicros:
+                    context.readVoiceDefinitions().pricePerMinuteMicros ?? 50_000,
+                },
+              }
+            : {}),
           startedBy: 'nixie',
           carryingSession: '',
         }),

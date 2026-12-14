@@ -270,7 +270,10 @@ test('it ends a live call and stops its microphone before it signs the device ou
       HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
     ),
     http.post('*/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
     http.post('*/rpc/calls/get', () =>
       HttpResponse.json({
@@ -313,7 +316,10 @@ test('it signs the device out when the hang-up request of a live call fails', as
       HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
     ),
     http.post('*/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
     http.post('*/rpc/calls/get', () =>
       HttpResponse.json({

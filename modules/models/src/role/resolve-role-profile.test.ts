@@ -4,11 +4,11 @@ import { resolveRoleProfile } from './resolve-role-profile';
 
 test.each([
   ['the conversation has, for a role left unset,', 'task', 'chat'],
-  ['the role map names for a call', 'call', 'background'],
+  ['the role map names for a conversation', 'conversation', 'chat'],
 ] as const)('it picks the profile %s', (_label, role, expected) => {
   const config = buildMockModelsConfig({
-    profiles: { chat: {}, background: {} },
-    roles: { conversation: 'chat', call: 'background' },
+    profiles: { chat: {} },
+    roles: { conversation: 'chat' },
   });
 
   const profile = resolveRoleProfile(config, role);

@@ -91,7 +91,7 @@ export async function endCall(
               thread: call.taskID,
               payload: callClosingCodec.encode({
                 callID,
-                ...(context.speech?.attach ? { native: true as const } : {}),
+                native: true,
               }),
             },
           ]),
@@ -135,7 +135,6 @@ function stopWatch(context: CallsContext, callID: string): void {
   context.runtime.rounds.delete(callID);
   context.runtime.watches.get(callID)?.abort();
   context.runtime.watches.delete(callID);
-  context.runtime.handOffs.delete(callID);
   context.runtime.hangUps.delete(callID);
   context.runtime.reconnects.delete(callID);
 }

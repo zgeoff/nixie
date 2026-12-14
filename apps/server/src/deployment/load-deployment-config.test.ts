@@ -285,7 +285,7 @@ test("it loads the preview's configuration on the test sandbox, with its invente
 
   // the host's credential broker replaces only the authorization header
   expect(
-    (['conversation', 'call'] as const).map(
+    (['conversation', 'task'] as const).map(
       (role) => bindHarness(resolveRoleProfile(config.models, role)).secretHeader,
     ),
   ).toStrictEqual(['bearer', 'bearer']);
@@ -295,7 +295,7 @@ test.each([
   ['the compose recipe on the test sandbox', '../../../../deploy/compose/ci/config.yaml'],
   ['the preview', '../../../../preview/config.yaml'],
 ])(
-  'it runs the conversation and task roles on the loop harness, and the call role on the agent-sdk harness, in the config of %s',
+  'it runs the conversation and task roles on the loop harness, in the config of %s',
   async (_name, path) => {
     const config = await loadDeploymentConfig(join(import.meta.dir, path));
 
@@ -304,7 +304,6 @@ test.each([
     ).toStrictEqual([
       ['conversation', 'loop'],
       ['task', 'loop'],
-      ['call', 'agent-sdk'],
     ]);
   },
 );

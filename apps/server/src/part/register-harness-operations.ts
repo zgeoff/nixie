@@ -320,7 +320,7 @@ function registerCallOperations(link: HarnessLink, calls: CallsContext | undefin
     const connected = await connectCall(calls, {
       callID: started.callID,
       session: 'harness-session',
-      sdpOffer: 'offer',
+
       probeCaller: () => Promise.resolve(true),
     });
 

@@ -11,7 +11,7 @@ import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 test('it boots with a voice file that is not text and a voice credential that is missing, and answers SPEECH_UNAVAILABLE', async () => {
   const nixie = await startInProcessNixie({
-    extraConfig: ['voice:', '  provider: gpt-live', '  credential: deployment:speech'],
+    extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:speech'],
     beforeStart: async (files) => {
       const root = join(dirname(files.dataDir), 'definitions');
 
@@ -35,7 +35,7 @@ test('it boots with a voice file that is not text and a voice credential that is
 
 test('it answers a call start with VOICE_PRICE_MISSING naming the file, once a speech layer is wired and the price is missing', async () => {
   const nixie = await startInProcessNixie({
-    extraConfig: ['voice:', '  provider: gpt-live', '  credential: deployment:speech'],
+    extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:speech'],
     extraSecrets: ['connector_credentials:', '  speech: speech-key-a'],
     speech: buildFakeSpeechLayer(),
     beforeStart: async (files) => {
@@ -63,16 +63,20 @@ async function setupTest() {
   const speech = buildFakeSpeechLayer();
 
   const nixie = await startInProcessNixie({
-    extraConfig: ['voice:', '  provider: gpt-live', '  credential: deployment:speech'],
+    extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:speech'],
     extraSecrets: ['connector_credentials:', '  speech: speech-key-a'],
-    extraRulesText: 'ask-shell:\n  outcome: ask\n  tools: [computer.run]\n',
+    extraRulesText: 'ask-write:\n  outcome: ask\n  tools: [memory.remember]\n',
     speech,
     beforeStart: async (files) => {
       const root = join(dirname(files.dataDir), 'definitions');
 
       await mkdir(join(root, 'voice'));
       await writeFile(join(root, 'nixie.yaml'), 'format: 5\n');
-      await writeFile(join(root, 'voice', 'voice.yaml'), 'price_per_minute: 0.05\n');
+
+      await writeFile(
+        join(root, 'voice', 'voice.yaml'),
+        'provider: grok-voice\nmodel: grok-voice-3.0\nvoice: eve\nprice_per_minute: 0.05\n',
+      );
     },
   });
 
@@ -85,11 +89,10 @@ async function setupTest() {
     startLiveCall: async () => {
       const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-      await api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+      await api.client.calls.connect({ callID: started.callID });
 
       return started.callID;
     },
-    readAnswers: () => speech.calls.filter((call) => call.method === 'answer'),
     waitForConversationRecord: async (isWanted: (record: LogRecord) => boolean) => {
       const found: { record: LogRecord | null } = { record: null };
 
@@ -108,72 +111,20 @@ async function setupTest() {
   };
 }
 
-test('it runs a hand-off as one turn of the call thread and sends the reply to the speech layer', async () => {
-  const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies('worker', { text: 'You have two things today.' });
-
-  await ctx.startLiveCall();
-
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'my day' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 1);
-
-  expect(ctx.readAnswers()).toStrictEqual([
-    {
-      method: 'answer',
-      sessionID: 'fake-session-1',
-      handOffID: 'h1',
-      text: 'You have two things today.',
-      final: true,
-    },
-  ]);
-});
-
-test('it shows the next turn the reply up to the point where the user talked over it', async () => {
-  const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies(
-    'worker',
-    { text: 'You have two things today.' },
-    { text: 'Anything else?' },
-  );
-
-  await ctx.startLiveCall();
-
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'my day' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 1);
-
-  ctx.speech.emit('fake-session-1', { kind: 'cut', handOffID: 'h1', heardChars: 9 });
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h2', request: 'and then' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 2);
-
-  const turns = ctx.nixie.guest.received.filter(
-    (received) => received.frame.type === 'turn' && received.owner !== 'conversation',
-  );
-
-  const frame = turns.at(-1)?.frame;
-  const text = frame?.type === 'turn' ? frame.input.map((message) => message.text).join('\n') : '';
-
-  expect(text).toInclude('They heard: "You have " They did not hear: "two things today."');
-});
-
 test('it posts the summary of the call to the conversation as a report when the call ends', async () => {
   const ctx = await setupTest();
 
-  ctx.nixie.guest.addKindReplies(
-    'worker',
-    { text: 'You have two things today.' },
-    { text: 'The user asked about their day, and I listed two things.' },
-  );
+  ctx.nixie.guest.addKindReplies('worker', {
+    text: 'The caller asked about their day, and I listed two things.',
+  });
 
   const callID = await ctx.startLiveCall();
 
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'my day' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 1);
+  ctx.speech.emit('fake-session-1', {
+    kind: 'spoke',
+    text: 'You have two things today.',
+    heardChars: 26,
+  });
 
   await ctx.api.client.calls.hangUp({ callID, clientActionID: crypto.randomUUID() });
 
@@ -191,88 +142,6 @@ test('it posts the summary of the call to the conversation as a report when the 
   });
 
   expect(read.records.map((record) => record.kind)).toContain('task_message');
-});
-
-test('it gives the call thread the hang-up, which ends the call as nixie after the turn says its last line', async () => {
-  const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies(
-    'worker',
-    { toolUse: { name: 'call.hang_up', input: {} } },
-    { text: 'Goodbye.' },
-  );
-
-  await ctx.startLiveCall();
-
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'that is all' });
-
-  await ctx.waitForConversationRecord((record) => record.kind === 'call.ended');
-
-  await waitForCondition(() =>
-    ctx.nixie.guest.turns.some((turn) =>
-      turn.input.some((message) => message.text.includes('The call ended when you hung up')),
-    ),
-  );
-
-  const hangUp = ctx.nixie.toolResults.find((result) => result.name === 'call.hang_up');
-  const hangUpResult: unknown = JSON.parse(hangUp?.result ?? '{}');
-
-  expect({
-    hangUp: hangUpResult,
-    speech: ctx.speech.calls
-      .filter((call) => call.method === 'answer' || call.method === 'close')
-      .map((call) => (call.method === 'answer' ? call.text : call.method)),
-  }).toStrictEqual({
-    hangUp: expect.objectContaining({
-      structuredContent: { note: 'The call ends once this turn has been heard.' },
-    }),
-    speech: ['Goodbye.', 'close'],
-  });
-});
-
-test('it gives the call turn the rule to keep speech short and put long material on a device', async () => {
-  const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies('worker', { text: 'Two things.' });
-
-  await ctx.startLiveCall();
-
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'my plans' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 1);
-
-  const turn = ctx.nixie.guest.received.findLast(
-    (received) => received.frame.type === 'turn' && received.owner !== 'conversation',
-  )?.frame;
-
-  expect(turn).toMatchObject({
-    systemPrompt: expect.toInclude('Keep a spoken reply to about 3 sentences.'),
-  });
-});
-
-test('it marks the device of the carrying session onCall in the call turn device.list once the call is live', async () => {
-  const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies(
-    'worker',
-    { toolUse: { name: 'device.list', input: {} } },
-    { text: 'On your screen.' },
-  );
-
-  await ctx.startLiveCall();
-
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'my plans' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 1);
-
-  const listed = ctx.nixie.toolResults.find((result) => result.name === 'device.list');
-  const devices: unknown = JSON.parse(listed?.result ?? '{}');
-
-  expect(devices).toMatchObject({
-    structuredContent: {
-      devices: [expect.objectContaining({ name: 'laptop', deviceKind: 'client', onCall: true })],
-    },
-  });
 });
 
 test('it marks no device onCall in device.list while the call is still connecting', async () => {
@@ -327,39 +196,6 @@ test('it marks no device onCall in device.list once the call has ended', async (
   });
 });
 
-test('it runs no compaction on the call thread when a call turn ends past the threshold', async () => {
-  const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies('worker', { text: 'Two things.' }, { text: 'Nothing else.' });
-
-  await ctx.startLiveCall();
-
-  // the conversation's turn on the call's start takes the next context size, so it goes first
-  await waitForCondition(() =>
-    ctx.nixie.guest.received.some(
-      (received) => received.frame.type === 'turn' && received.owner === 'conversation',
-    ),
-  );
-
-  ctx.nixie.guest.setContextSize(190_000);
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'my day' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 1);
-
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h2', request: 'and then' });
-
-  await waitForCondition(() => ctx.readAnswers().length === 2);
-
-  const callSummaries = ctx.nixie.guest.received.filter(
-    (received) => received.frame.type === 'summarize' && received.owner !== 'conversation',
-  );
-
-  expect({ answers: ctx.readAnswers().length, callSummaries }).toStrictEqual({
-    answers: 2,
-    callSummaries: [],
-  });
-});
-
 test('it reports a call whose task was stopped when the call ends, with a wake and no summary', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startLiveCall();
@@ -381,9 +217,9 @@ test('it reports a call whose task was stopped when the call ends, with a wake a
   });
 });
 
-test('it wires the GPT-Live adapter when the voice credential is set, so a start reaches the price check', async () => {
+test('it wires the Grok Voice adapter when the voice credential is set, so a start reaches the price check', async () => {
   const nixie = await startInProcessNixie({
-    extraConfig: ['voice:', '  provider: gpt-live', '  credential: deployment:speech'],
+    extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:speech'],
     extraSecrets: ['connector_credentials:', '  speech: speech-key-a'],
   });
 
@@ -398,35 +234,61 @@ test('it wires the GPT-Live adapter when the voice credential is set, so a start
 
 test('it leaves the proposal of the call thread pending and queues no action when the user says yes on a call', async () => {
   const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies(
-    'worker',
-    {
-      toolUse: {
-        name: 'computer.run',
-        input: { command: 'touch plan.txt' },
-      },
-    },
-    { text: 'That needs your approval.' },
-    { text: 'Noted.' },
-  );
-
   const started = await ctx.api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await ctx.api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+  await ctx.api.client.calls.connect({ callID: started.callID });
 
   ctx.speech.emit('fake-session-1', {
-    kind: 'hand_off',
-    handOffID: 'h1',
-    request: 'make a plan file',
+    kind: 'heard',
+    text: 'I keep bees.',
+    startedAtMs: 0,
+    endedAtMs: 600,
   });
 
-  await waitForCondition(() => ctx.readAnswers().length === 1);
+  const read = () => ctx.api.client.conversation.read({ thread: started.thread });
+
+  await waitForCondition(async () => {
+    const page = await read();
+
+    return page.records.some((entry) => entry.kind === 'owner_message');
+  });
+
+  const page = await read();
+
+  const message = page.records.find((entry) => entry.kind === 'owner_message');
+
+  invariant(message);
+
+  ctx.speech.emit('fake-session-1', {
+    kind: 'requests',
+    responseID: 'query',
+    requests: [
+      {
+        id: 'remember',
+        name: 'memory.remember',
+        arguments: JSON.stringify({
+          text: 'The caller keeps bees.',
+          gist: 'keeps bees',
+          topic: 'allotment',
+          eventIDs: [String(message.sequence)],
+        }),
+      },
+    ],
+  });
+
+  await waitForCondition(() => ctx.speech.calls.some((entry) => entry.method === 'results'));
 
   ctx.speech.emit('fake-session-1', { kind: 'heard', text: 'yes', startedAtMs: 0, endedAtMs: 400 });
-  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h2', request: 'yes' });
 
-  await waitForCondition(() => ctx.readAnswers().length === 2);
+  ctx.speech.emit('fake-session-1', {
+    kind: 'requests',
+    responseID: 'check',
+    requests: [{ id: 'log', name: 'log.read', arguments: '{"thread":"conversation"}' }],
+  });
+
+  await waitForCondition(
+    () => ctx.speech.calls.filter((entry) => entry.method === 'results').length === 2,
+  );
 
   const listed = await ctx.api.client.approvals.listItems();
 

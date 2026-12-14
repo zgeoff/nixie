@@ -1,7 +1,6 @@
-import type { ModelRole } from '@heynixie/models';
 import type { HarnessID } from '@heynixie/wire/guest';
 import { harnessCapabilities } from '@heynixie/wire/guest';
-import type { TurnInputLogConfig } from '../turn-input-log-config-schema';
+import type { TurnInputLogConfig, TurnInputRole } from '../turn-input-log-config-schema';
 import { pickCaptureSource } from './pick-capture-source';
 
 export type CapturePlan =
@@ -12,7 +11,7 @@ export type CapturePlan =
 export interface CapturePlanInput {
   readonly config: TurnInputLogConfig | null;
   readonly isOn: boolean;
-  readonly role: ModelRole;
+  readonly role: TurnInputRole;
   readonly profile: { readonly harness: HarnessID; readonly baseURL: string };
   readonly answers: ReadonlyMap<string, boolean>;
 }

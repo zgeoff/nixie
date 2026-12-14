@@ -12,12 +12,18 @@ test('#parseVoiceFiles holds no voice settings for a snapshot with no voice file
 
 test('#parseVoiceFiles converts the price per minute to micros and keeps the default lines', () => {
   const parsed = parseVoiceFiles(
-    new Map([['voice/voice.yaml', 'voice: cedar\nhold_after_ms: 2000\nprice_per_minute: 0.05\n']]),
+    new Map([
+      [
+        'voice/voice.yaml',
+        'provider: grok-voice\nmodel: grok-voice-3.0\nvoice: eve\nprice_per_minute: 0.05\n',
+      ],
+    ]),
   );
 
   expect(parsed.voice).toStrictEqual({
-    voice: 'cedar',
-    holdAfterMs: 2000,
+    provider: 'grok-voice',
+    model: 'grok-voice-3.0',
+    voice: 'eve',
     pricePerMinuteMicros: 50_000,
     lines: defaultVoiceDefinitions.lines,
   });
@@ -25,19 +31,11 @@ test('#parseVoiceFiles converts the price per minute to micros and keeps the def
 
 test('#parseVoiceFiles reads the fixed lines from lines.yaml', () => {
   const parsed = parseVoiceFiles(
-    new Map([
-      [
-        'voice/lines.yaml',
-        'holding: Hang on.\nreconnect: Back.\ncouldnt_finish: Sorry.\nneeds_approval: Check your screen.\nbudget: Out of money.\n',
-      ],
-    ]),
+    new Map([['voice/lines.yaml', 'reconnect: Back.\nbudget: Out of money.\n']]),
   );
 
   expect(parsed.voice?.lines).toStrictEqual({
-    holding: 'Hang on.',
     reconnect: 'Back.',
-    couldntFinish: 'Sorry.',
-    needsApproval: 'Check your screen.',
     budget: 'Out of money.',
   });
 });
@@ -67,12 +65,12 @@ test('#parseVoiceFiles keeps a good lines file when voice.yaml is bad', () => {
   const parsed = parseVoiceFiles(
     new Map([
       ['voice/voice.yaml', 'price_per_minute: -1\n'],
-      ['voice/lines.yaml', 'holding: Hang on.\n'],
+      ['voice/lines.yaml', 'reconnect: Hang on.\n'],
     ]),
   );
 
   expect([
-    parsed.voice?.lines.holding,
+    parsed.voice?.lines.reconnect,
     parsed.voice?.pricePerMinuteMicros,
     parsed.problems.length,
   ]).toStrictEqual(['Hang on.', null, 1]);

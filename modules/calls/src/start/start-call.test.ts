@@ -42,6 +42,12 @@ test('it opens a call that the calling session carries', async () => {
         callID: expect.any(String),
         taskID: expect.any(String),
         startedBy: 'you',
+        terms: {
+          provider: 'grok-voice',
+          model: 'grok-voice-3.0',
+          voice: 'eve',
+          pricePerMinuteMicros: 50_000,
+        },
         carryingSession: 'identity-1',
       },
     },
@@ -79,13 +85,13 @@ test('it folds the started call into a connecting row that names its task', asyn
   });
 });
 
-test('it gives the call task the sequence of the log head to seed from', async () => {
+test('it starts a separate call thread with no seed from the conversation', async () => {
   const ctx = await setupTest();
 
   await startCall(ctx.context, { carryingSession: 'identity-1' });
 
   expect(ctx.createdTasks).toStrictEqual([
-    { callID: expect.any(String), seedThrough: 0, taskID: expect.any(String) },
+    { callID: expect.any(String), native: true, taskID: expect.any(String) },
   ]);
 });
 

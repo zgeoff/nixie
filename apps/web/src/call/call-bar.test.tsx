@@ -67,7 +67,10 @@ test('it keeps the call live on the device view and brings the user back to the 
       HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
     ),
     http.post('https://nixie.test/rpc/calls/connect', () =>
-      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
     ),
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({

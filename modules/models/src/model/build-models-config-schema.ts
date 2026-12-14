@@ -37,7 +37,12 @@ const rolesSchema = z.strictObject({
   conversation: profileIDSchema.optional(),
   task: profileIDSchema.optional(),
   worker: workerKeySchema,
-  call: profileIDSchema.optional(),
+  call: z
+    .never({
+      error:
+        'Calls use the speech provider and close on the conversation profile. Remove models.roles.call.',
+    })
+    .optional(),
 });
 
 const selectableSchema = z.strictObject({
@@ -264,23 +269,18 @@ function addMisfitIssue(issues: z.core.$RefinementCtx, check: MisfitCheck): void
   });
 }
 
-const callRoleReason =
-  'because a call answers and hangs up at the end of each task step, and a turn on it spans steps';
-
 function formatRoleFix(check: MisfitCheck): string {
   const fitting = check.ids.filter(
     (id) => checkHarnessFit({ harness: id }, check.role, check.capabilities).fits,
   );
 
-  const reason = check.role === 'call' ? `, ${callRoleReason}` : '';
-
   if (fitting.length === 0) {
-    return reason;
+    return '';
   }
 
   const choices = new Intl.ListFormat('en', { type: 'disjunction' }).format(
     fitting.map((id) => `harness: ${id}`),
   );
 
-  return `${reason}; set ${check.path.join('.')} to a profile with ${choices}`;
+  return `; set ${check.path.join('.')} to a profile with ${choices}`;
 }

@@ -19,7 +19,10 @@ interface SetupOptions {
   readonly connectErrors?: (string | null)[];
 
   // the answer to one connect, held until the test settles it
-  readonly heldConnect?: { readonly call: number; readonly result: Promise<{ sdpAnswer: string }> };
+  readonly heldConnect?: {
+    readonly call: number;
+    readonly result: Promise<{ relayTicket: string }>;
+  };
 
   // the answer to the start, held until the test settles it
   readonly heldStart?: Promise<void>;
@@ -58,7 +61,7 @@ function setupTest(options: SetupOptions = {}) {
       }));
     },
     connect: (input) => {
-      record.connects.push(input.sdpOffer);
+      record.connects.push(input.callID);
 
       if (record.connects.length === options.heldConnect?.call) {
         return options.heldConnect.result;
@@ -70,7 +73,7 @@ function setupTest(options: SetupOptions = {}) {
         return Promise.reject(Object.assign(new Error(code), { code }));
       }
 
-      return Promise.resolve({ sdpAnswer: `answer-${String(record.connects.length)}` });
+      return Promise.resolve({ relayTicket: `answer-${String(record.connects.length)}` });
     },
     hangUp: (input) => {
       record.hangUps.push(input.callID);
@@ -124,14 +127,14 @@ test('#start asks for the microphone, starts the call, connects it and goes live
     callID: ctx.session.getSnapshot().callID,
     thread: ctx.session.getSnapshot().thread,
     microphoneRequests: ctx.microphoneRequests(),
-    offers: ctx.readCalls().connects,
+    connections: ctx.readCalls().connects,
     answers: ctx.peers[0]?.answers,
   }).toStrictEqual({
     phase: 'live',
     callID: 'c1',
     thread: 't1',
     microphoneRequests: 1,
-    offers: ['offer-1'],
+    connections: ['c1'],
     answers: ['answer-1'],
   });
 });
@@ -148,7 +151,7 @@ test('#answer asks for the microphone, answers the ringing call, connects it and
     microphoneRequests: ctx.microphoneRequests(),
     answers: ctx.readCalls().answers,
     started: ctx.readCalls().started,
-    offers: ctx.readCalls().connects,
+    connections: ctx.readCalls().connects,
   }).toStrictEqual({
     phase: 'live',
     callID: 'ring-1',
@@ -156,7 +159,7 @@ test('#answer asks for the microphone, answers the ringing call, connects it and
     microphoneRequests: 1,
     answers: ['ring-1'],
     started: 0,
-    offers: ['offer-1'],
+    connections: ['ring-1'],
   });
 });
 
@@ -276,7 +279,7 @@ test('#toggleMute turns the microphone track off and on', async () => {
   ]);
 });
 
-test('#observe sends an ICE-restart offer on the open peer and a fresh connect when the server waits for one', async () => {
+test('#observe opens a fresh relay when the server waits for one', async () => {
   const ctx = setupTest();
 
   await ctx.session.start();
@@ -284,21 +287,20 @@ test('#observe sends an ICE-restart offer on the open peer and a fresh connect w
   ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
-    expect(ctx.peers[0]?.answers).toHaveLength(2);
+    expect(ctx.peers.at(-1)?.answers).toHaveLength(1);
+    expect(ctx.peers.length).toBeGreaterThan(1);
   });
 
-  ctx.peers[0]?.emitConnectionState('connected');
+  ctx.peers.at(-1)?.emitConnectionState('connected');
   expect(ctx.session.getSnapshot().phase).toBe('live');
 
   expect({
     peers: ctx.peers.length,
-    offers: ctx.peers[0]?.offers,
     connects: ctx.readCalls().connects,
-    answers: ctx.peers[0]?.answers,
+    answers: ctx.peers.flatMap((peer) => peer.answers),
   }).toStrictEqual({
-    peers: 1,
-    offers: [{ isRestart: false }, { isRestart: true }],
-    connects: ['offer-1', 'offer-2'],
+    peers: 2,
+    connects: ['c1', 'c1'],
     answers: ['answer-1', 'answer-2'],
   });
 });
@@ -319,16 +321,13 @@ test('#observe sends the new offer again after the timer when the server refuses
   ctx.timer.advance(2000);
 
   await waitFor(() => {
-    expect(ctx.peers[0]?.answers).toHaveLength(2);
+    expect(ctx.peers.at(-1)?.answers).toHaveLength(1);
+    expect(ctx.peers.length).toBeGreaterThan(1);
   });
 
-  ctx.peers[0]?.emitConnectionState('connected');
+  ctx.peers.at(-1)?.emitConnectionState('connected');
   expect(ctx.session.getSnapshot().phase).toBe('live');
-
-  expect([waiting, ctx.readCalls().connects]).toStrictEqual([
-    'reconnecting',
-    ['offer-1', 'offer-2', 'offer-3'],
-  ]);
+  expect([waiting, ctx.readCalls().connects]).toStrictEqual(['reconnecting', ['c1', 'c1', 'c1']]);
 });
 
 test('#observe keeps the call reconnecting while the server refuses the new offer as already connected', async () => {
@@ -344,7 +343,7 @@ test('#observe keeps the call reconnecting while the server refuses the new offe
 
   expect([ctx.session.getSnapshot().phase, ctx.readCalls().connects]).toStrictEqual([
     'reconnecting',
-    ['offer-1', 'offer-2'],
+    ['c1', 'c1'],
   ]);
 });
 
@@ -435,7 +434,7 @@ test('#hangUp while the call starts settles only after the call that opens is hu
 });
 
 test('#hangUp during a pending first connect keeps the call ended when the connect then fails', async () => {
-  const held = Promise.withResolvers<{ sdpAnswer: string }>();
+  const held = Promise.withResolvers<{ relayTicket: string }>();
   const ctx = setupTest({ heldConnect: { call: 1, result: held.promise } });
   const starting = ctx.session.start();
 
@@ -456,7 +455,7 @@ test('#hangUp during a pending first connect keeps the call ended when the conne
 });
 
 test('#hangUp during a pending first connect keeps the call ended when the connect then succeeds', async () => {
-  const held = Promise.withResolvers<{ sdpAnswer: string }>();
+  const held = Promise.withResolvers<{ relayTicket: string }>();
   const ctx = setupTest({ heldConnect: { call: 1, result: held.promise } });
   const starting = ctx.session.start();
 
@@ -466,7 +465,7 @@ test('#hangUp during a pending first connect keeps the call ended when the conne
 
   await ctx.session.hangUp();
 
-  held.resolve({ sdpAnswer: 'late-answer' });
+  held.resolve({ relayTicket: 'late-answer' });
 
   await starting;
 
@@ -474,7 +473,7 @@ test('#hangUp during a pending first connect keeps the call ended when the conne
 });
 
 test('#hangUp during a pending reconnect keeps the call ended when the reconnect then succeeds', async () => {
-  const held = Promise.withResolvers<{ sdpAnswer: string }>();
+  const held = Promise.withResolvers<{ relayTicket: string }>();
   const ctx = setupTest({ heldConnect: { call: 2, result: held.promise } });
 
   await ctx.session.start();
@@ -487,7 +486,7 @@ test('#hangUp during a pending reconnect keeps the call ended when the reconnect
 
   await ctx.session.hangUp();
 
-  held.resolve({ sdpAnswer: 'late-answer' });
+  held.resolve({ relayTicket: 'late-answer' });
 
   // the session awaited the connect first, so it has run on to its next wait when this resumes
   await held.promise;
@@ -500,7 +499,7 @@ test('#hangUp during a pending reconnect keeps the call ended when the reconnect
 });
 
 test('#hangUp keeps the call from refusing or going live while the hang-up request runs', async () => {
-  const held = Promise.withResolvers<{ sdpAnswer: string }>();
+  const held = Promise.withResolvers<{ relayTicket: string }>();
   const heldHangUp = Promise.withResolvers<void>();
 
   const ctx = setupTest({
@@ -589,7 +588,8 @@ test('#observe gives up a call whose new offer was answered but whose connection
   ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
-    expect(ctx.peers[0]?.answers).toHaveLength(2);
+    expect(ctx.peers.at(-1)?.answers).toHaveLength(1);
+    expect(ctx.peers.length).toBeGreaterThan(1);
   });
 
   const waiting = ctx.session.getSnapshot().phase;
@@ -619,10 +619,11 @@ test('#observe keeps a call that connected after its new offer live past 30 s', 
   ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
-    expect(ctx.peers[0]?.answers).toHaveLength(2);
+    expect(ctx.peers.at(-1)?.answers).toHaveLength(1);
+    expect(ctx.peers.length).toBeGreaterThan(1);
   });
 
-  ctx.peers[0]?.emitConnectionState('connected');
+  ctx.peers.at(-1)?.emitConnectionState('connected');
   ctx.timer.advance(30_000);
 
   expect([ctx.session.getSnapshot().phase, ctx.timer.countPending()]).toStrictEqual(['live', 0]);
@@ -693,10 +694,11 @@ test('#observe notes when the reconnect finished, so a read of the call from bef
   ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
-    expect(ctx.peers[0]?.answers).toHaveLength(2);
+    expect(ctx.peers.at(-1)?.answers).toHaveLength(1);
+    expect(ctx.peers.length).toBeGreaterThan(1);
   });
 
-  ctx.peers[0]?.emitConnectionState('connected');
+  ctx.peers.at(-1)?.emitConnectionState('connected');
   expect([before, ctx.session.getSnapshot().reconnectedAtMs]).toStrictEqual([null, 1000]);
 });
 
@@ -740,11 +742,9 @@ test('#hangUp starts no reconnect when the server reports a dropped session whil
 
   expect({
     connects: ctx.readCalls().connects,
-    offers: ctx.peers[0]?.offers,
     endedBy: ctx.session.getSnapshot().endedBy,
   }).toStrictEqual({
-    connects: ['offer-1'],
-    offers: [{ isRestart: false }],
+    connects: ['c1'],
     endedBy: 'you',
   });
 });
@@ -786,12 +786,13 @@ test('#observe keeps the call reconnecting when the peer still reports the conne
   ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
-    expect(ctx.peers[0]?.answers).toHaveLength(2);
+    expect(ctx.peers.at(-1)?.answers).toHaveLength(1);
+    expect(ctx.peers.length).toBeGreaterThan(1);
   });
 
   const afterAnswer = ctx.session.getSnapshot().phase;
 
-  ctx.peers[0]?.emitConnectionState('connected');
+  ctx.peers.at(-1)?.emitConnectionState('connected');
   expect([afterAnswer, ctx.session.getSnapshot().phase]).toStrictEqual(['reconnecting', 'live']);
 });
 
@@ -809,14 +810,15 @@ test('#observe gives up 30 s after the first loss, however many offers and losse
   ctx.timer.advance(2000);
 
   await waitFor(() => {
-    expect(ctx.peers[0]?.answers).toHaveLength(2);
+    expect(ctx.peers.at(-1)?.answers).toHaveLength(1);
+    expect(ctx.peers.length).toBeGreaterThan(1);
   });
 
   ctx.timer.advance(18_000);
-  ctx.peers[0]?.emitConnectionState('failed');
+  ctx.peers.at(-1)?.emitConnectionState('failed');
 
   await waitFor(() => {
-    expect(ctx.peers[1]?.answers).toHaveLength(1);
+    expect(ctx.peers[3]?.answers).toHaveLength(1);
   });
 
   const before = ctx.session.getSnapshot().phase;

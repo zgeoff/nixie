@@ -2,13 +2,15 @@ import { expect, test } from 'bun:test';
 import { startTestCalls } from '../test-utils';
 import { buildCallStepHooks } from './build-call-step-hooks';
 
-test("it gives a call's session the hang-up tool, and leaves out the ring, so a call never rings", async () => {
+test('it discards active speech sessions when the caller forgets a source', async () => {
   const calls = await startTestCalls();
 
-  const hooks = buildCallStepHooks(calls.context, ['call.ring', 'time.now']);
+  const hooks = buildCallStepHooks(calls.context);
 
-  expect({
-    added: hooks.addedToolNames,
-    excluded: hooks.excludedToolNames,
-  }).toStrictEqual({ added: ['call.hang_up'], excluded: ['call.ring'] });
+  calls.context.sessions.set('call-1', 'session-1');
+
+  await hooks.clearSpeech?.();
+
+  expect(calls.context.sessions.size).toBe(0);
+  expect(calls.speech.calls).toStrictEqual([{ method: 'close', sessionID: 'session-1' }]);
 });

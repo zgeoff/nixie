@@ -21,6 +21,6 @@ export function redeemAudioTicket(
       return null;
     }
 
-    return calls.speech?.attach?.(grant.sessionID, device) ?? null;
+    return calls.speech?.attach(grant.sessionID, device) ?? null;
   };
 }

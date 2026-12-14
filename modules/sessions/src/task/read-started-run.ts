@@ -19,7 +19,6 @@ import type { ToolRun, ToolRunModel } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { buildGuestCommand } from './build-guest-command';
 import type { SystemTaskSession } from './make-system-task-runner';
-import { pickCallTools } from './pick-call-tools';
 import { pickRunTools } from './pick-run-tools';
 import { pickSkillTools } from './pick-skill-tools';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
@@ -176,9 +175,6 @@ function pickSinceSequence(
   return context === 'fresh' && found.pieceStart !== null ? found.pieceStart - 1 : null;
 }
 
-// A call's turns use the call role, or the conversation's profile when the role is unset. The call
-// takes the conversation's persona, memory read and tool list, less the tools that start work or
-// end a task run and those the calls feature leaves out.
 async function readCallRun(
   runner: RunReader,
   taskID: string,
@@ -197,14 +193,10 @@ async function readCallRun(
     startedBy: setup.startedBy,
     options: {
       model: null,
-      profile: call.native ? roles.conversation : (roles.call ?? roles.conversation),
+      profile: roles.conversation,
       persona: 'default',
-      memory: 'read',
-      tools: pickCallTools(
-        calls.conversationToolNames,
-        calls.addedToolNames,
-        calls.excludedToolNames,
-      ),
+      memory: 'none',
+      tools: [],
       report: 'none',
       limits: buildTaskRunLimits(runner.options.models.limits.taskRun.default),
     },

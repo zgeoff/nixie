@@ -19,24 +19,12 @@ export function buildNixieOperationSchemas() {
     heardChars: z.number(),
   });
 
-  const handOffSchema = z.object({
-    kind: z.literal('hand_off'),
-    handOffID: z.string(),
-    request: z.string(),
-  });
+  const requestSchema = z.object({ id: z.string(), name: z.string(), arguments: z.string() });
 
-  const cutSchema = z.object({
-    kind: z.literal('cut'),
-    handOffID: z.string(),
-    heardChars: z.number(),
-  });
-
-  const answerPlayedSchema = z.object({
-    kind: z.literal('answer_played'),
-    handOffID: z.string(),
-    firstAudioMs: z.number(),
-    isCutOffByLayer: z.boolean(),
-    isInterruptedByYou: z.boolean(),
+  const requestsSchema = z.object({
+    kind: z.literal('requests'),
+    responseID: z.string(),
+    requests: z.array(requestSchema),
   });
 
   // an answer held for an abort goes out only when the host aborts its request, and one held for a
@@ -60,9 +48,7 @@ export function buildNixieOperationSchemas() {
   const speechEventSchema = z.discriminatedUnion('kind', [
     heardSchema,
     spokeSchema,
-    handOffSchema,
-    cutSchema,
-    answerPlayedSchema,
+    requestsSchema,
   ]);
 
   // the fake provider a credential test reaches, and the credentials it connects

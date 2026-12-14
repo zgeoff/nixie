@@ -120,16 +120,16 @@ test('#calls.start refuses a caller that has no session', async () => {
 test('#calls.connect answers the offer of the carrying session', async () => {
   const ctx = await setupTest();
   const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
-  const connected = await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+  const connected = await ctx.client.calls.connect({ callID: started.callID });
 
-  expect(connected).toStrictEqual({ sdpAnswer: 'fake-answer-1' });
+  expect(connected).toStrictEqual({ relayTicket: expect.any(String) });
 });
 
 test('#calls.get reads a live call as one that waits for no offer', async () => {
   const ctx = await setupTest();
   const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+  await ctx.client.calls.connect({ callID: started.callID });
 
   const connected = await ctx.client.calls.get({ callID: started.callID });
 
@@ -210,7 +210,6 @@ test('#calls.connect refuses a session that does not carry the call', async () =
 
   const refused = buildTestClient(ctx.url, other.token).calls.connect({
     callID: started.callID,
-    sdpOffer: 'offer',
   });
 
   await Promise.allSettled([refused]);
@@ -221,7 +220,7 @@ test('#calls.connect refuses a session that does not carry the call', async () =
 test('#calls.connect refuses a call that does not exist', async () => {
   const ctx = await setupTest();
 
-  const refused = ctx.client.calls.connect({ callID: 'nothing', sdpOffer: 'offer' });
+  const refused = ctx.client.calls.connect({ callID: 'nothing' });
 
   await Promise.allSettled([refused]);
 
@@ -246,7 +245,7 @@ test('it signals a dropped speech session on the live stream, and a new offer se
   const ctx = await setupTest();
   const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+  await ctx.client.calls.connect({ callID: started.callID });
 
   const stream = await ctx.client.live.follow({});
 
@@ -271,7 +270,7 @@ test('it signals a dropped speech session on the live stream, and a new offer se
   expect(signalled).toBe(true);
 
   const waiting = await ctx.client.calls.get({ callID: started.callID });
-  const answer = await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer-2' });
+  const answer = await ctx.client.calls.connect({ callID: started.callID });
   const after = await ctx.client.calls.get({ callID: started.callID });
 
   expect({
@@ -282,7 +281,7 @@ test('it signals a dropped speech session on the live stream, and a new offer se
   }).toStrictEqual({
     opened: { kind: 'opened' },
     waiting: 'dropped',
-    answer: { sdpAnswer: 'fake-answer-2' },
+    answer: { relayTicket: expect.any(String) },
     after: null,
   });
 });
@@ -291,7 +290,7 @@ test('#conversation.read carries the captions of a call that its first and its r
   const ctx = await setupTest();
   const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+  await ctx.client.calls.connect({ callID: started.callID });
 
   ctx.calls.speech.emit('fake-session-1', {
     kind: 'heard',
@@ -309,7 +308,7 @@ test('#conversation.read carries the captions of a call that its first and its r
     expect(waiting.reconnect).toBe('dropped');
   });
 
-  await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer-2' });
+  await ctx.client.calls.connect({ callID: started.callID });
 
   ctx.calls.speech.emit('fake-session-2', {
     kind: 'heard',
@@ -364,7 +363,7 @@ test('#calls.connect refuses a session that is revoked right after its check pas
     }),
   );
 
-  const refused = ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+  const refused = ctx.client.calls.connect({ callID: started.callID });
 
   await Promise.allSettled([refused]);
 
@@ -422,9 +421,9 @@ test('#calls.answer lets the answering session connect the call', async () => {
 
   await ctx.client.calls.answer({ callID: ringing.callID, clientActionID: crypto.randomUUID() });
 
-  const connected = await ctx.client.calls.connect({ callID: ringing.callID, sdpOffer: 'offer' });
+  const connected = await ctx.client.calls.connect({ callID: ringing.callID });
 
-  expect(connected).toStrictEqual({ sdpAnswer: 'fake-answer-1' });
+  expect(connected).toStrictEqual({ relayTicket: expect.any(String) });
 });
 
 test('#calls.answer answers a retry of one action ID with the first result', async () => {

@@ -6,14 +6,9 @@ import { endCall } from '../utils/end-call';
 import { startReconnectWait } from '../utils/start-reconnect-wait';
 import { writeCallCopies } from '../utils/write-call-copies';
 import { buildSpokeRecord } from './build-spoke-record';
-import { startHoldingLine } from './start-holding-line';
 import { writeHandOff } from './write-hand-off';
-import { writeHeardCut } from './write-heard-cut';
 import { writeHeardLine } from './write-heard-line';
-import { writeTurnTimed } from './write-turn-timed';
 
-// Takes one event of the call's speech session into the call's thread. Small talk is a `call.spoke`
-// line at once, a cut interrupts the turn or marks the reply, and a played answer times its turn.
 export function runSpeechEvent(
   context: CallsContext,
   call: Call,
@@ -55,7 +50,7 @@ export function runSpeechEvent(
     .with({ kind: 'heard' }, (heard) => writeHeardLine(context, call, heard.text))
     .with({ kind: 'spoke' }, async (spoke) => {
       await withWriteTransaction(context.log.writer, async (tx) => {
-        if (context.speech?.attach && origin.signal.aborted && context.sessions.has(call.callID)) {
+        if (origin.signal.aborted && context.sessions.has(call.callID)) {
           return;
         }
 
@@ -63,14 +58,11 @@ export function runSpeechEvent(
           buildSpokeRecord(context, call, spoke),
         ]);
 
-        if (line && context.speech?.attach) {
+        if (line) {
           await writeCallCopies(tx, context.log, { thread: call.taskID, result: line.sequence });
         }
       });
     })
-    .with({ kind: 'hand_off' }, (handOff) => runHandOff(context, call, handOff, origin))
-    .with({ kind: 'cut' }, (cut) => runCut(context, call, cut, origin))
-    .with({ kind: 'answer_played' }, (played) => writeTurnTimed(context, call, played, origin))
     .with({ kind: 'session_ending' }, () => {
       startReconnectWait(context, call.callID, 'session_limit');
 
@@ -92,65 +84,4 @@ export function runSpeechEvent(
       startReconnectWait(context, call.callID, 'dropped');
     })
     .exhaustive();
-}
-
-async function runHandOff(
-  context: CallsContext,
-  call: Call,
-  handOff: Extract<SpeechEvent, { kind: 'hand_off' }>,
-  origin: SpeechOrigin,
-): Promise<void> {
-  const holding = new AbortController();
-
-  origin.handOffs.set(handOff.handOffID, {
-    sessionID: origin.sessionID,
-    handedOffAtMs: context.clock.now(),
-    answeredAtMs: null,
-    isAnswered: false,
-    replyRecordID: null,
-    holding,
-  });
-
-  await writeHandOff(context, call, { handOffID: handOff.handOffID, request: handOff.request });
-
-  // the clock of the holding line runs beside the turn, so the next event never waits on it
-  void startHoldingLine(
-    context,
-    call,
-    handOff.handOffID,
-    AbortSignal.any([origin.signal, holding.signal]),
-  );
-}
-
-async function runCut(
-  context: CallsContext,
-  call: Call,
-  cut: Extract<SpeechEvent, { kind: 'cut' }>,
-  origin: SpeechOrigin,
-): Promise<void> {
-  const handOff = origin.handOffs.get(cut.handOffID);
-
-  if (handOff === undefined) {
-    return;
-  }
-
-  // The user talked before the answer, so the turn that runs it stops and says no holding line.
-  if (!handOff.isAnswered) {
-    handOff.holding.abort();
-
-    await context.interruptTurn(call.taskID);
-
-    return;
-  }
-
-  // A fixed line, or a hand-off a cut turn closed, holds no reply to mark, and its turn has ended.
-  if (handOff.replyRecordID === null) {
-    return;
-  }
-
-  await writeHeardCut(context, call, {
-    handOffID: cut.handOffID,
-    replyRecordID: handOff.replyRecordID,
-    heardChars: cut.heardChars,
-  });
 }

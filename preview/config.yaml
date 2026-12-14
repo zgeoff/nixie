@@ -37,30 +37,8 @@ models:
           cache_write_1h: 1
           cached_input: 0.05
           output: 2.5
-    # the call role's profile, because the loop harness serves no call
-    preview-call:
-      harness: agent-sdk
-      base_url: https://api.anthropic.com
-      credential: deployment:broker
-      auth_header: bearer
-      model: claude-haiku-5-5
-      effort: low
-      prices:
-        input: 0.1
-        cache_write: 0.125
-        cache_write_1h: 0.2
-        cached_input: 0.01
-        output: 0.5
-        long_prompt:
-          over_tokens: 100000
-          input: 0.5
-          cache_write: 0.625
-          cache_write_1h: 1
-          cached_input: 0.05
-          output: 2.5
   roles:
     conversation: preview
-    call: preview-call
 sandbox:
   adapter: test
 # the preview runs no backup job, so nixie stages no backup set

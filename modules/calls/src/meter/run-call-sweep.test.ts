@@ -29,7 +29,7 @@ async function setupTest() {
       connectCall(ctx.context, {
         callID,
         session: 'identity-1',
-        sdpOffer: 'offer',
+
         probeCaller: probeStubbedCaller,
       }),
   };

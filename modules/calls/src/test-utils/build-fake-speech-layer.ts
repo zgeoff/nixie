@@ -8,13 +8,7 @@ export type FakeSpeechCall =
       // null for an open that the layer refused
       readonly sessionID: string | null;
     }
-  | {
-      readonly method: 'answer';
-      readonly sessionID: string;
-      readonly handOffID: string;
-      readonly text: string;
-      readonly final: boolean;
-    }
+  | { readonly method: 'inform' | 'results'; readonly sessionID: string; readonly text: string }
   | { readonly method: 'say'; readonly sessionID: string; readonly text: string }
   | { readonly method: 'close'; readonly sessionID: string };
 
@@ -50,7 +44,9 @@ export function buildFakeSpeechLayer(): FakeSpeechLayer {
   const closeHolds: Promise<void>[] = [];
 
   return {
-    model: 'fake-speech-1',
+    model: 'grok-voice-3.0',
+    supportsVoice: () => true,
+    attach: (sessionID) => (sessions.has(sessionID) ? { receive: () => {}, end: () => {} } : null),
     calls,
     emit: (sessionID, event) => {
       const session = sessions.get(sessionID);
@@ -93,17 +89,19 @@ export function buildFakeSpeechLayer(): FakeSpeechLayer {
       sessions.set(sessionID, { queue: [], waiters: [], isClosed: false });
       calls.push({ method: 'open', input, sessionID });
 
-      return Promise.resolve({
-        sdpAnswer: input.sdpOffer.startsWith('v=0')
-          ? toMirroredAnswer(input.sdpOffer)
-          : `fake-answer-${sessions.size}`,
-        sessionID,
-      });
+      return Promise.resolve({ sessionID });
     },
-    answer: (sessionID, handOffID, text, final) => {
-      calls.push({ method: 'answer', sessionID, handOffID, text, final });
+    inform: (sessionID, text) => {
+      calls.push({ method: 'inform', sessionID, text });
+    },
+    results: (sessionID, _id, results) => {
+      calls.push({
+        method: 'results',
+        sessionID,
+        text: results.map((item) => item.text).join('\n'),
+      });
 
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
     say: (sessionID, text) => {
       calls.push({ method: 'say', sessionID, text });
@@ -132,12 +130,6 @@ export function buildFakeSpeechLayer(): FakeSpeechLayer {
     },
     events: (sessionID) => streamEvents(sessions.get(sessionID)),
   };
-}
-
-// A browser's offer, answered as the same peer in the active role. A browser applies it without
-// error, so a call screen under test can run a real peer connection, which never carries audio.
-function toMirroredAnswer(sdpOffer: string): string {
-  return sdpOffer.replaceAll('a=setup:actpass', 'a=setup:active');
 }
 
 async function* streamEvents(session: Session | undefined): AsyncGenerator<SpeechEvent> {

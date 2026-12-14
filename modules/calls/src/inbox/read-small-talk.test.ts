@@ -17,7 +17,7 @@ async function setupTest() {
           callID: 'c1',
           lineID: 'l1',
           speaker: 'speech_layer',
-          model: 'gpt-live',
+          model: 'grok-voice',
           heardChars: text.length,
         },
         erasable: { text },

@@ -69,12 +69,17 @@ function setupTest() {
         await mkdir(join(root, 'voice'));
         await mkdir(join(root, 'rules'), { recursive: true });
         await writeFile(join(root, 'nixie.yaml'), 'format: 5\n');
-        await writeFile(join(root, 'voice', 'voice.yaml'), 'price_per_minute: 0.05\n');
+
+        await writeFile(
+          join(root, 'voice', 'voice.yaml'),
+          'provider: grok-voice\nmodel: grok-voice-3.0\nvoice: eve\nprice_per_minute: 0.05\n',
+        );
+
         await writeFile(join(root, 'rules', 'ring.yaml'), options.rules);
       },
       extraConfig: [
         'voice:',
-        '  provider: gpt-live',
+        '  provider: grok-voice',
         '  credential: deployment:speech',
         ...options.extraConfig,
       ],

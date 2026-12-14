@@ -36,32 +36,19 @@ export interface SpeechRequest {
 }
 
 export interface SpeechLayer {
-  readonly supportsVoice?: (voice: string) => boolean;
-  readonly attach?: (sessionID: string, device: AudioDevice) => AudioLink | null;
-  readonly results?: (
+  readonly supportsVoice: (voice: string) => boolean;
+  readonly attach: (sessionID: string, device: AudioDevice) => AudioLink | null;
+  readonly results: (
     sessionID: string,
     responseID: string,
     results: readonly { id: string; text: string }[],
   ) => Promise<boolean>;
-  readonly inform?: (sessionID: string, text: string) => void;
+  readonly inform: (sessionID: string, text: string) => void;
 
   // the provider's model that speaks the call, which each `call.spoke` record names
   readonly model: string;
 
-  // Creates the session from the device's offer and opens the sideband. The session sets
-  // `store: false`, client delegation, an acknowledgement delay, and a device data channel that
-  // may receive and send no event.
   readonly open: (input: OpenSpeech) => Promise<OpenedSpeech | SpeechRefused>;
-
-  // Sends nixie's whole answer for a hand-off; the speech layer speaks it in its own words. The
-  // text is never empty. A hand-off never closes on the provider's side: `final` marks the end
-  // inside nixie, and the calls module always sends `true`.
-  readonly answer: (
-    sessionID: string,
-    handOffID: string,
-    text: string,
-    final: boolean,
-  ) => Promise<void>;
 
   // Sends a line for the speech layer to say now, such as the reconnect line.
   readonly say: (sessionID: string, text: string) => Promise<void>;
@@ -74,7 +61,6 @@ export interface SpeechLayer {
 
 export interface OpenSpeech {
   readonly tools?: readonly SpeechTool[];
-  readonly sdpOffer: string;
 
   // The voice-call prompt, then the call's recent lines. Never a memory block.
   readonly instructions: string;
@@ -84,7 +70,6 @@ export interface OpenSpeech {
 }
 
 export interface OpenedSpeech {
-  readonly sdpAnswer: string;
   readonly sessionID: string;
 }
 
@@ -92,9 +77,6 @@ export interface SpeechRefused {
   readonly error: 'VOICE_CREDENTIAL_REFUSED' | 'SPEECH_UNAVAILABLE';
 }
 
-// `heard` is the user's speech up to a hand-off's offset or 1 s of quiet, and `hand_off` the speech
-// since the last hand-off. `cut` marks a reply the user talked over, and `answer_played` says how
-// the speech layer spoke an answer once it went quiet.
 export type SpeechEvent =
   | {
       readonly kind: 'requests';
@@ -114,44 +96,19 @@ export type SpeechEvent =
       readonly text: string;
       readonly heardChars: number;
     }
-  | { readonly kind: 'hand_off'; readonly handOffID: string; readonly request: string }
-  | { readonly kind: 'cut'; readonly handOffID: string; readonly heardChars: number }
-  | {
-      readonly kind: 'answer_played';
-      readonly handOffID: string;
-
-      // from the answer's send to its first spoken words; an answer the layer spoke none of raises
-      // no event
-      readonly firstAudioMs: number;
-
-      // the provider itself reported that the answer stopped before its end, such as by refusing a
-      // part of it or ending the session while it played
-      readonly isCutOffByLayer: boolean;
-      readonly isInterruptedByYou: boolean;
-    }
   | { readonly kind: 'session_ending' }
   | { readonly kind: 'dropped' };
 
-// How a turn ended, as far as the answer to its hand-offs is concerned: `proposed` is a turn that
-// ended on a proposal that waits for the user's approval.
-export type TurnOutcome = 'answered' | 'failed' | 'proposed';
-
 export interface VoiceLines {
-  readonly holding: string;
   readonly reconnect: string;
-  readonly couldntFinish: string;
-  readonly needsApproval: string;
   readonly budget: string;
 }
 
 // What the `voice/` files of the definitions in force say.
 export interface VoiceDefinitions {
-  readonly provider?: 'grok-voice' | 'gpt-live';
+  readonly provider?: 'grok-voice';
   readonly model?: string;
   readonly voice: string;
-
-  // how long a hand-off waits for nixie's answer before the speech layer says the holding line
-  readonly holdAfterMs: number;
 
   // null when `voice/voice.yaml` sets no price, or no valid one
   readonly pricePerMinuteMicros: number | null;
@@ -161,9 +118,6 @@ export interface VoiceDefinitions {
 export interface CreateCallTask {
   readonly native?: true;
   readonly callID: string;
-
-  // the last conversation sequence that the call's session opens with
-  readonly seedThrough: number;
 }
 
 // What the calls module keeps in memory for the calls that run in this process.
@@ -185,10 +139,6 @@ export interface CallRuntime {
   // stops each call's watch of its speech session, by call ID
   readonly watches: Map<string, AbortController>;
 
-  // the hand-offs of each call's current speech session, by call ID and hand-off ID
-  readonly handOffs: Map<string, Map<string, HandOff>>;
-
-  // the calls whose turn asked to hang up, which end once the turn's answer is sent
   readonly hangUps: Set<string>;
 
   // the live calls that wait for a new offer from the carrying device, by call ID
@@ -202,31 +152,9 @@ interface ReconnectWait {
   readonly sinceMs: number;
 }
 
-// Where a speech event comes from: the session that made it, the signal that stops its watch, and
-// the session's hand-offs, which its watch keeps after it stops so a turn that played during the
-// session's close is still timed.
 export interface SpeechOrigin {
   readonly sessionID: string;
   readonly signal: AbortSignal;
-  readonly handOffs: Map<string, HandOff>;
-}
-
-export interface HandOff {
-  // the speech session that made the hand-off, which alone may take its answer
-  readonly sessionID: string;
-
-  // when the module took the hand-off, and when it sent the answer, on the module's clock
-  readonly handedOffAtMs: number;
-  answeredAtMs: number | null;
-
-  // set once the module has sent nixie's answer for the hand-off
-  isAnswered: boolean;
-
-  // the record that holds the answered reply, which a cut marks
-  replyRecordID: string | null;
-
-  // cancels the holding line's timer
-  readonly holding: AbortController;
 }
 
 export interface CallsContext {
@@ -249,10 +177,6 @@ export interface CallsContext {
 
   // the speech session's instructions at connect
   readonly readInstructions: (callID: string) => Promise<string>;
-
-  // Interrupts the turn that the call's task runs, so that the user talking over a reply cuts a
-  // model call in flight.
-  readonly interruptTurn: (taskID: string) => Promise<void>;
 
   // Writes the call's report to the conversation, with no summary, when the call's task can run no
   // closing turn and has sent no report, and returns whether it wrote one.

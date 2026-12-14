@@ -15,21 +15,28 @@ test('#buildStubCallEnvironment refuses the microphone with the error it is give
   expect(stub.environment.openMicrophone()).rejects.toThrow('blocked');
 });
 
-test('#buildStubCallEnvironment numbers the offers of a peer and records each answer', async () => {
+test('#buildStubCallEnvironment records the ticket supplied to a new relay', async () => {
   const stub = buildStubCallEnvironment({ microphoneError: null });
-  const peer = stub.environment.createPeer();
 
-  const first = await peer.makeOffer({ isRestart: false });
-  const second = await peer.makeOffer({ isRestart: true });
+  const peer = stub.environment.createRelayPeer(
+    () => {},
+    () => {},
+  );
 
-  await peer.applyAnswer('answer');
+  await peer.prepare();
+  await peer.connect('ticket');
 
-  expect([first, second, stub.peers[0]?.answers]).toStrictEqual(['offer-1', 'offer-2', ['answer']]);
+  expect(stub.peers[0]?.answers).toStrictEqual(['ticket']);
 });
 
 test('#buildStubCallEnvironment tells a peer connection listener of a new state', () => {
   const stub = buildStubCallEnvironment({ microphoneError: null });
-  const peer = stub.environment.createPeer();
+
+  const peer = stub.environment.createRelayPeer(
+    () => {},
+    () => {},
+  );
+
   const seen: string[] = [];
 
   peer.onConnectionState((state) => {

@@ -76,6 +76,12 @@ test('it rings with one push that lives as long as the ring, and opens a ringing
           callID: expect.any(String),
           taskID: ctx.createdTasks[0]?.taskID ?? '',
           startedBy: 'nixie',
+          terms: {
+            provider: 'grok-voice',
+            model: 'grok-voice-3.0',
+            voice: 'eve',
+            pricePerMinuteMicros: 50_000,
+          },
           carryingSession: '',
         },
         erasable: { status: 'none' },
@@ -200,7 +206,7 @@ test('it stops a ring past the most rings in an hour that the voice config sets'
   const context: CallsContext = {
     ...ctx.context,
     voice: {
-      provider: 'gpt-live',
+      provider: 'grok-voice',
       credential: 'deployment:speech_key',
       ring_in_quiet_hours: false,
       ring_seconds: 45,
@@ -500,7 +506,7 @@ test.each([
   await connectCall(ctx.context, {
     callID: rung.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -554,7 +560,7 @@ test('it leaves an unanswered ring ringing 1 s before ring_seconds', async () =>
   expect(ends).toStrictEqual([]);
 });
 
-test('it says the reason first once the answered ring connects, and keeps the line on the call thread', async () => {
+test('it asks speech to say the ring reason and waits for playback before recording the line', async () => {
   const ctx = await setupTest();
 
   const rung = await ringCall(ctx.context, {
@@ -569,7 +575,7 @@ test('it says the reason first once the answered ring connects, and keeps the li
   await connectCall(ctx.context, {
     callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 
@@ -580,11 +586,6 @@ test('it says the reason first once the answered ring connects, and keeps the li
     spoke: spoke.map((entry) => [entry.record.thread, entry.record.erasable]),
   }).toStrictEqual({
     said: [{ method: 'say', sessionID: expect.any(String), text: 'Frost tonight.' }],
-    spoke: [
-      [
-        ctx.createdTasks[0]?.taskID ?? '',
-        { status: 'readable', fields: { text: 'Frost tonight.' } },
-      ],
-    ],
+    spoke: [],
   });
 });

@@ -28,9 +28,8 @@ export async function startSandboxTaskRunner(
 ): Promise<SandboxRunner> {
   const calls = uses.calls;
   const connections = uses.connections;
-  const toolNames = parts.tools.definitions.map((definition) => definition.name);
 
-  if (calls?.context.speech?.attach) {
+  if (calls?.context.speech) {
     const direct = parts.tools.definitions
       .filter(
         (tool) =>
@@ -38,6 +37,8 @@ export async function startSandboxTaskRunner(
           tool.name !== 'call.ring' &&
           (tool.loaded === true ||
             tool.name === 'log.read' ||
+            tool.name === 'device.list' ||
+            tool.name === 'device.show' ||
             tool.name === 'task.start' ||
             tool.name.startsWith('calendar.') ||
             tool.name.startsWith('time.')),
@@ -95,7 +96,7 @@ export async function startSandboxTaskRunner(
     ...(calls === null
       ? {}
       : {
-          calls: buildCallStepHooks(calls.context, toolNames),
+          calls: buildCallStepHooks(calls.context),
         }),
   });
 

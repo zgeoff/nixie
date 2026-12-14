@@ -299,7 +299,7 @@ test('it claims a call task for the call tasks and for no other pool', async () 
   });
 
   const callTaskID = await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    writeCallTask(tx, ctx.context, { callID: 'c7q2', seedThrough: 4 }),
+    writeCallTask(tx, ctx.context, { callID: 'c7q2' }),
   );
 
   const asStarted = await claimTask(ctx.context, {
@@ -322,7 +322,7 @@ test('it claims no task that names an unclaimed runner, and claims it again once
   const ctx = await setupTest();
 
   const callTaskID = await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    writeCallTask(tx, ctx.context, { callID: 'c7q2', seedThrough: 4 }),
+    writeCallTask(tx, ctx.context, { callID: 'c7q2' }),
   );
 
   const skipped = await claimTask(ctx.context, {

@@ -3,7 +3,6 @@ import { createTestClient } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest } from '@heynixie/testing';
 import {
   buildFakeMicrophoneScript,
-  buildLoopbackPeerScript,
   clickPageButton,
   setupBrowserPush,
   setupSignedInBrowser,
@@ -21,7 +20,7 @@ type ScriptedBody = NonNullable<ScriptedModelRequest['body']>;
 async function setupTest(answer: 'allow' | 'block' = 'allow') {
   const journey = await startWebJourney({
     voicePricePerMinute: 0.05,
-    headScript: `${buildFakeMicrophoneScript({ answer })}\n${buildLoopbackPeerScript()}`,
+    headScript: buildFakeMicrophoneScript({ answer }),
     isPushOn: true,
 
     // memory writes apply at once under the starter rules, so this rule holds each one as a card
@@ -52,7 +51,6 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
 
     // the browser's notices, which only the test that rings the browser turns on
     setupPush: () => setupBrowserPush(journey.view, journey.appURL),
-    isCallTurn: (body: ScriptedBody) => !isConversationTurn(body) && (body.tools?.length ?? 0) > 0,
     startCall: async () => {
       await journey.view.navigate(`${journey.appURL}/call`);
 
@@ -111,7 +109,7 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
   };
 }
 
-test('it starts a call from the call screen, connects it over WebRTC with echo cancellation on, and hangs it up as the user', async () => {
+test('it starts a call from the call screen, connects it through the relay with echo cancellation on, and hangs it up as the user', async () => {
   const ctx = await setupTest();
 
   await ctx.startCall();
@@ -137,7 +135,7 @@ test('it starts a call from the call screen, connects it over WebRTC with echo c
     endedBy: ended.payload['endedBy'],
   }).toStrictEqual({
     requests: [
-      '{"audio":{"echoCancellation":true,"noiseSuppression":true,"autoGainControl":true}}',
+      '{"audio":{"echoCancellation":true,"noiseSuppression":true,"autoGainControl":false}}',
     ],
     speechMethods: ['open'],
     endedBy: 'you',
@@ -399,29 +397,28 @@ test('it shows the card of a proposal made during the call on the carrying devic
 
   const cited = await ctx.nixie.waitForRecord((record) => record.kind === 'owner_message');
 
-  ctx.nixie.model.addReplies(
-    {
-      toolUse: {
-        name: 'mcp__nixie__memory_remember',
-        input: {
-          text: 'The user keeps bees on the allotment.',
-          gist: 'keeps bees',
-          topic: 'allotment',
-          eventIDs: [String(cited.sequence)],
-        },
-      },
-      when: (body) => ctx.isCallTurn(body),
-    },
-    { text: 'I will ask you before I remember that.', when: (body) => ctx.isCallTurn(body) },
-  );
-
   await ctx.startCall();
   await ctx.waitForConnected();
   await ctx.openSecondDevice();
 
   await ctx.server.request('emitSpeech', {
     sessionID: 'fake-session-1',
-    event: { kind: 'hand_off', handOffID: 'h1', request: 'remember my bees' },
+    event: {
+      kind: 'requests',
+      responseID: 'save',
+      requests: [
+        {
+          id: 'entry',
+          name: 'memory.remember',
+          arguments: JSON.stringify({
+            text: 'The user keeps bees on the allotment.',
+            gist: 'keeps bees',
+            topic: 'allotment',
+            eventIDs: [String(cited.sequence)],
+          }),
+        },
+      ],
+    },
   });
 
   await waitForPage(
@@ -531,11 +528,11 @@ test('it keeps the call live on the device view, whose size leaves room for the 
   );
 
   expect(requests).toStrictEqual([
-    '{"audio":{"echoCancellation":true,"noiseSuppression":true,"autoGainControl":true}}',
+    '{"audio":{"echoCancellation":true,"noiseSuppression":true,"autoGainControl":false}}',
   ]);
 });
 
-test('it reconnects the call with an ICE-restart offer and a fresh connect within 30 s after a server restart', async () => {
+test('it reconnects the call over a fresh relay connection within 30 s after a server restart', async () => {
   const ctx = await setupTest();
 
   await ctx.startCall();

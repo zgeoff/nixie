@@ -45,7 +45,7 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
       continue;
     }
 
-    calls.speech?.inform?.(sessionID, `Background information only: ${JSON.stringify(body)}`);
+    calls.speech?.inform(sessionID, `Background information only: ${JSON.stringify(body)}`);
   }
 
   const round = calls.runtime.rounds.get(callID);
@@ -126,7 +126,7 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
             limit: 1,
           });
 
-          calls.speech?.inform?.(
+          calls.speech?.inform(
             sessionID,
             JSON.stringify({
               type: 'approval outcome',
@@ -223,7 +223,7 @@ export async function runSpeechStep(calls: CallsContext, step: CallStep): Promis
     if (active()) {
       calls.runtime.rounds.delete(callID);
 
-      const accepted = await calls.speech?.results?.(sessionID, round.responseID, results);
+      const accepted = await calls.speech?.results(sessionID, round.responseID, results);
 
       if (accepted !== true || calls.sessions.get(callID) !== sessionID) {
         return outcome;

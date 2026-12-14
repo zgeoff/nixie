@@ -20792,10 +20792,6 @@
                       "type": "string",
                       "const": "connecting"
                     },
-                    "relay": {
-                      "type": "boolean",
-                      "const": true
-                    },
                     "thread": {
                       "type": "string",
                       "minLength": 1,
@@ -21045,16 +21041,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
-                  },
-                  "sdpOffer": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 65536
                   }
                 },
                 "required": [
-                  "callID",
-                  "sdpOffer"
+                  "callID"
                 ]
               }
             }
@@ -21068,10 +21058,6 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "sdpAnswer": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "relayTicket": {
                       "type": "string",
                       "format": "uuid",
@@ -21079,7 +21065,7 @@
                     }
                   },
                   "required": [
-                    "sdpAnswer"
+                    "relayTicket"
                   ],
                   "additionalProperties": false
                 }
@@ -21245,10 +21231,6 @@
                     "state": {
                       "type": "string",
                       "const": "connecting"
-                    },
-                    "relay": {
-                      "type": "boolean",
-                      "const": true
                     }
                   },
                   "required": [

@@ -7,7 +7,6 @@ export const laneSuffixes = [
   'imp',
   'userns',
   'model-api',
-  'gpt-live',
   'docker',
   'host',
   'heavy',

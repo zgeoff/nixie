@@ -14,7 +14,7 @@ async function setupTest() {
   await connectCall(ctx.context, {
     callID: started.callID,
     session: 'identity-1',
-    sdpOffer: 'offer',
+
     probeCaller: probeStubbedCaller,
   });
 

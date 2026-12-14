@@ -478,8 +478,7 @@
               "not": {}
             },
             "call": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]*$"
+              "not": {}
             }
           },
           "additionalProperties": false,
@@ -2298,16 +2297,8 @@
       "type": "object",
       "properties": {
         "provider": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "gpt-live"
-            },
-            {
-              "type": "string",
-              "const": "grok-voice"
-            }
-          ]
+          "type": "string",
+          "const": "grok-voice"
         },
         "credential": {
           "type": "string",

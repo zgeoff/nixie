@@ -1,11 +1,7 @@
 # calls
 
-A call is a live voice conversation. The user starts one from the call screen, which asks for the
-microphone and connects the browser to the speech layer. The speech layer talks to the user, and
-hands each question that needs nixie to a turn on the call's own thread. The turn's reply goes back
-as one spoken answer. When no answer starts soon after a hand-off, the speech layer says a holding
-line. nixie can also ring the user, who answers on the answer screen. When the call ends, a last
-turn writes a summary, and nixie reports it to the conversation.
+The user can talk directly to the assistant or answer an incoming call. The server runs tools on the
+call thread and sends a written report to the conversation after hang-up.
 
 ## Sub-features
 
@@ -17,12 +13,10 @@ turn writes a summary, and nixie reports it to the conversation.
   so a reloaded page still shows it checked, and nixie records each change.
 - call-bar: on any other page during a call, the region "Call in progress" shows the state, the
   length, "Mute", "Hang up" and the link "Back to the call".
-- hand-off: a question goes to a turn, and its reply is spoken as one answer. A slow reply gets a
-  holding line first. A `call.turn_timed` record times the turn, and holds no text.
+- speech: the assistant answers on the call thread. The conversation gets the summary after hang-up.
 - proposals: the card of a proposal that the call's turn makes shows on the call screen, in the
   region "Proposals from this call", under "Waiting for you".
-- show-on-device: a long answer goes to the call's device. The spoken answer says so, and the
-  "Device view" page shows it.
+- show-on-device: a long answer opens in "Device view" on the carrying device.
 - ring: the conversation's `call.ring` pushes a ring to each of the user's browsers, with no reason
   in the push. Its link opens the answer screen, `/call?ring=<callID>`, with "Answer" and "Decline".
   Once answered, the speech layer says the reason first.
@@ -53,10 +47,8 @@ bun verify action call-step --step show
 bun verify browser click --role link --name 'Device view'
 ```
 
-Each step returns what the speech layer said in `data.speech`. After `propose`, the region
-"Captions" shows the user's line and the speech layer's, and the memory page holds the item that the
-call's turn saved. Queue the reply of the call's closing turn, hang up on the page, and read how the
-call ended:
+After `propose`, check the caller and assistant lines under "Captions". After `show`, check the
+weekly plan on the device. Queue the closing reply, hang up and read how the call ended.
 
 ```wringer
 bun verify action script-reply --text 'The call is over.'
@@ -76,14 +68,12 @@ bun verify db query "select is_on from call_do_not_disturb"
 bun verify browser click --role checkbox --name 'Do not disturb'
 ```
 
-For a hand-off with a holding line, play a call that the speech layer starts: `call-step` with
-`--step start`, then `hand-off`, `hold`, `release` and `hang-up`. Read the `call.turn_timed` record
-of the hand-off.
+For a direct reply without a browser, use `action call-step --step start`, then `--step speak` and
+`--step hang-up`. Check for `call.spoke` and `call.ended` on the log.
 
 For a ring, have nixie ring the browser with `action call-step --step ring --get callID`, and open
 the answer screen with `browser goto '/call?ring=<callID>'`, using the call ID that the ring
-printed. Answer the call, then read the `call.rang` record and the reason in `data.speech` and in
-the captions:
+printed. Answer the call, then read the `call.rang` record and the opening notice in `data.speech`.
 
 ```wringer
 bun verify browser click --role button --name Answer
@@ -103,8 +93,6 @@ bun verify action call-step --step hang-up
   with `action script-reply` before you press "Hang up", or the closing turn fails.
 - Replies stay queued after a browser call, and a later turn takes what is left. Run `up --restart`
   before a check that queues replies.
-- `data.speech` lists every utterance of the call so far, not only the step's own.
-- The speech of the `show` step can take a few seconds: read it with `--step read` before you judge
-  the device view.
+- `data.speech` lists the provider requests and tool results. Check spoken lines in the captions.
 - Leaving `/call` with `goto` drops the browser's call. Use the links of the call bar.
 - The fake speech layer and the silent microphone need the test build, so calls run on `local` only.

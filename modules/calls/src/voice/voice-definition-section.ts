@@ -26,13 +26,9 @@ export const voiceDefinitionSection: DefinitionSection = {
       ...(voice.provider ? { provider: voice.provider } : {}),
       ...(voice.model === undefined ? {} : { model: voice.model }),
       voice: voice.voice,
-      holdAfterMs: voice.holdAfterMs,
       pricePerMinuteMicros: voice.pricePerMinuteMicros,
       lines: {
-        holding: voice.lines.holding,
         reconnect: voice.lines.reconnect,
-        couldntFinish: voice.lines.couldntFinish,
-        needsApproval: voice.lines.needsApproval,
         budget: voice.lines.budget,
       },
     };
