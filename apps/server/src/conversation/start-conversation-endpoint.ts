@@ -27,14 +27,7 @@ import { buildNotebookTools } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
 import type { PromptTarget } from '@heynixie/prompts';
 import { buildPromptEditTool, buildPromptReadTool } from '@heynixie/prompts';
-import {
-  buildReminderCancelTool,
-  buildReminderSetTool,
-  buildReminderSkipTool,
-  buildReminderSnoozeTool,
-  buildReminderUpdateTool,
-  buildRemindersListTool,
-} from '@heynixie/reminders';
+import { buildReminderTools } from '@heynixie/reminders';
 import { buildSilentEndTool } from '@heynixie/sessions/turn';
 import { readCoveringSkills } from '@heynixie/skills';
 import { buildTaskStartTool } from '@heynixie/tasks/runner';
@@ -214,27 +207,20 @@ export async function startConversationEndpoint(
     ),
   };
 
-  const reminders = {
+  const reminders = buildReminderTools({
     log: options.context.log,
     definitions: options.context.definitions,
     readZone: definitionToolOptions.readZone,
     minGapMinutes: options.config.reminders.min_gap_minutes,
     relatedMemory,
-  };
+  });
 
   const definitionTools = [
     buildTasksDefinitionsTool(definitionToolOptions),
     buildTasksRunsTool(options.context, messaging),
     buildTaskDefineTool(definitionToolOptions),
     buildTaskUndefineTool(definitionToolOptions),
-    buildReminderSetTool(reminders),
-    buildReminderUpdateTool(reminders),
-    buildReminderCancelTool(reminders),
-    buildReminderSnoozeTool(reminders),
-    buildReminderSkipTool(reminders),
   ];
-
-  const remindersList = buildRemindersListTool(reminders);
 
   // A task gets the skill tools with the skills its start names, so a start may name none of them
   // as a tool. The tools that list or change the task definitions and the tools that change the
@@ -245,6 +231,7 @@ export async function startConversationEndpoint(
     [
       ...skills,
       ...definitionTools,
+      ...reminders.conversationOnly,
       ...tools.computer.filter((tool) => handoverToolNames.some((name) => name === tool.name)),
     ],
     options.context.runSettings.reportDefaults,
@@ -395,7 +382,8 @@ export async function startConversationEndpoint(
     ...devices,
     ...tools.ringTools,
     ...definitionTools,
-    remindersList,
+    ...reminders.conversationOnly,
+    ...reminders.availableToTasks,
     buildContactTool(requirePlaces),
     buildPlacesProposeTool(requirePlaces),
     buildPlacesNarrowTool(requirePlaces),
