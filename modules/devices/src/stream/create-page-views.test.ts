@@ -53,17 +53,14 @@ test('it keeps the last received inputs while a new value is in flight', () => {
       reportedAtMs: 1_000_000,
     },
   ]);
-
-  expect(ctx.views.record(ctx.report)).toBeFalse();
 });
 
-test('it drops the old view and rejects a late report after a new revision mounts', () => {
+test('it drops the old view after a new revision mounts', () => {
   const ctx = setupTest();
 
   ctx.views.record(ctx.report);
   ctx.views.track([{ ...ctx.initial, shown: 'lake.second', revision: 'second' }]);
 
-  expect(ctx.views.record(ctx.report)).toBeFalse();
   expect(ctx.views.read('lake')).toStrictEqual([]);
 });
 
@@ -71,7 +68,7 @@ test('it drops reports for a mirrored tab that closed without sending an unmount
   const ctx = setupTest();
 
   ctx.views.record(ctx.report);
-  ctx.clock.advance(120_001);
+  ctx.clock.advance(120_000);
 
   expect(ctx.views.read('lake')).toStrictEqual([]);
 });
@@ -84,5 +81,30 @@ test('it drops expired placements before the next layout arrives', () => {
   ctx.clock.advance(100);
 
   expect(ctx.views.read('lake')).toStrictEqual([]);
-  expect(ctx.views.record(ctx.report)).toBeFalse();
+});
+
+test.each([
+  ['new inputs', { inputs: { depth: 9 } }],
+  ['a new revision', { shown: 'lake.second', revision: 'second' }],
+  ['an expired placement', { untilMs: 1_000_000 }],
+])('it rejects a late report after %s', (_title, change) => {
+  const ctx = setupTest();
+
+  ctx.views.track([{ ...ctx.initial, ...change }]);
+
+  const accepted = ctx.views.record(ctx.report);
+
+  expect(accepted).toBeFalse();
+});
+
+test('it refuses a seventeenth view on one page', () => {
+  const ctx = setupTest();
+
+  for (let index = 0; index < 16; index += 1) {
+    ctx.views.record({ ...ctx.report, view: crypto.randomUUID() });
+  }
+
+  const accepted = ctx.views.record(ctx.report);
+
+  expect([accepted, ctx.views.read('lake').length]).toStrictEqual([false, 16]);
 });

@@ -108,7 +108,7 @@ export function PageRegion(props: PageRegionProps): ReactNode {
 
     const timer = setInterval(() => {
       frame.current?.contentWindow?.postMessage({ nixie: true, type: 'inspect' }, '*');
-    }, 60_000);
+    }, 40_000);
 
     return () => {
       clearInterval(timer);

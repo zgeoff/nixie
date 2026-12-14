@@ -83,17 +83,27 @@ test.each([
   expect(parseFrameMessage(raw)).toStrictEqual({ status: 'ignored' });
 });
 
-test('#parseFrameMessage accepts only the three bridge handlers and an input ID', () => {
+test('#parseFrameMessage reads a widget status', () => {
   const inputKey = crypto.randomUUID();
   const status = { nixie: true, type: 'status', inputKey, handlers: ['onInputsChanged'] };
 
-  expect([
-    parseFrameMessage(status),
-    parseFrameMessage({ ...status, handlers: ['onInputs'] }),
-    parseFrameMessage({ ...status, inputKey: 'not-an-id' }),
-  ]).toStrictEqual([
-    { status: 'message', message: { type: 'status', inputKey, handlers: ['onInputsChanged'] } },
-    { status: 'ignored' },
-    { status: 'ignored' },
-  ]);
+  expect(parseFrameMessage(status)).toStrictEqual({
+    status: 'message',
+    message: { type: 'status', inputKey, handlers: ['onInputsChanged'] },
+  });
+});
+
+test.each([
+  ['an unknown handler', { handlers: ['onInputs'] }],
+  ['a malformed input ID', { inputKey: 'not-an-id' }],
+])('#parseFrameMessage ignores a status with %s', (_title, invalid) => {
+  const status = {
+    nixie: true,
+    type: 'status',
+    inputKey: crypto.randomUUID(),
+    handlers: [],
+    ...invalid,
+  };
+
+  expect(parseFrameMessage(status)).toStrictEqual({ status: 'ignored' });
 });

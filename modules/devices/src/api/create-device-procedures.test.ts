@@ -1370,29 +1370,87 @@ test('it distinguishes the inputs a mounted page received from the ones just sav
     message: 'The label is missing',
   });
 
-  const saved = await ctx.call('widget.set_inputs', { instance, inputs: { count: 2 } });
+  await ctx.call('widget.set_inputs', { instance, inputs: { count: 2 } });
+
   const read = await ctx.call('widget.read', { instance });
 
   region.stop();
 
-  expect(saved).toMatchObject({
-    result: { instance, inputs: { count: 2 }, mounted: 1, listening: 0 },
+  invariant(read.status === 'ok');
+
+  const at = new Date(ctx.clock.now()).toISOString();
+
+  expect(read.result).toStrictEqual({
+    widget: expect.toBeString(),
+    name: expect.toBeString(),
+    instance,
+    placements: [{ device: region.deviceID, region: 'pond', layout: null }],
+    retired: false,
+    inputs: { count: 2 },
+    live: [
+      {
+        device: region.deviceID,
+        region: 'pond',
+        revision: region.shown.split('.')[1] ?? '',
+        inputs: { count: 1 },
+        handlers: ['onMessage'],
+        reportedAt: at,
+        errors: [{ message: 'The label is missing', at }],
+      },
+    ],
+  });
+});
+
+test.each([
+  { offset: 0, handlers: ['onMessage'], more: { next: 1 } },
+  { offset: 1, handlers: [], more: {} },
+])('it reads one reporting view at offset $offset', async (row) => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+
+  invariant(region.page);
+
+  await region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: ['onMessage'] },
   });
 
-  expect(read).toMatchObject({
-    result: {
-      inputs: { count: 2 },
-      live: [
-        {
-          device: region.deviceID,
-          region: 'pond',
-          revision: region.shown.split('.')[1],
-          inputs: { count: 1 },
-          handlers: ['onMessage'],
-          errors: [{ message: 'The label is missing' }],
-        },
-      ],
-    },
+  await region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  const read = await ctx.call('widget.read', {
+    instance: region.instance,
+    limit: 1,
+    offset: row.offset,
+  });
+
+  region.stop();
+
+  invariant(read.status === 'ok');
+
+  expect(read.result).toStrictEqual({
+    widget: expect.toBeString(),
+    name: expect.toBeString(),
+    instance: region.instance,
+    inputs: {},
+    retired: false,
+    placements: [{ device: region.deviceID, region: 'pond', layout: null }],
+    live: [
+      {
+        device: region.deviceID,
+        region: 'pond',
+        revision: region.shown.split('.')[1] ?? '',
+        inputs: {},
+        handlers: row.handlers,
+        reportedAt: new Date(ctx.clock.now()).toISOString(),
+        errors: [],
+      },
+    ],
+    ...row.more,
   });
 });
 
@@ -1424,37 +1482,41 @@ test('it counts only the mounted views that report an input handler and drops th
 
   region.stop();
 
-  expect(saved).toMatchObject({ result: { mounted: 1, listening: 1 } });
+  invariant(saved.status === 'ok');
+
+  expect(saved.result).toStrictEqual({
+    instance: region.instance,
+    inputs: { colour: 'green' },
+    mounted: 1,
+    listening: 1,
+  });
 });
 
-test('it rejects reports for another device and for inputs never sent to the frame', async () => {
+test.each(['wrong device', 'unknown inputs'])('it refuses reports with %s', async (reason) => {
   const ctx = await setupTest();
   const region = await ctx.startRegionDevice();
-  const other = await ctx.enrol('device', 'Kitchen display');
 
   invariant(region.page);
 
-  const report = { page: region.page.id, view: crypto.randomUUID() };
+  const other = await ctx.enrol('device', 'Kitchen display');
 
-  const wrongDevice = other.client.devices.pageStatus({
-    ...report,
-    status: { inputKey: region.page.inputKey, handlers: [] },
+  const client = reason === 'wrong device' ? other.client : region.client;
+  const inputKey = reason === 'wrong device' ? region.page.inputKey : crypto.randomUUID();
+
+  const result = client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey, handlers: [] },
   });
 
-  const wrongInputs = region.client.devices.pageStatus({
-    ...report,
-    status: { inputKey: crypto.randomUUID(), handlers: [] },
-  });
+  await Promise.allSettled([result]);
 
-  await Promise.allSettled([wrongDevice, wrongInputs]);
-
-  const read = await ctx.call('widget.read', { instance: region.instance });
+  const reports = ctx.streams.readViews(region.instance);
 
   region.stop();
 
-  expect(wrongDevice).rejects.toMatchObject({ code: 'STALE' });
-  expect(wrongInputs).rejects.toMatchObject({ code: 'STALE' });
-  expect(read).toMatchObject({ result: { live: [] } });
+  expect(result).rejects.toMatchObject({ code: 'STALE' });
+  expect(reports).toStrictEqual([]);
 });
 
 test('it keeps an error that a device reports for the content its region shows, for device.preview', async () => {

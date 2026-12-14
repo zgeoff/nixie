@@ -684,11 +684,21 @@ test('it reports the mounted widget’s inputs and the handlers it registers aft
 
   await waitForCondition(() => deviceStore.pageStatuses.at(-1)?.status?.inputKey === page.inputKey);
 
-  const observed = deviceStore.pageStatuses.at(-1);
+  const first = deviceStore.pageStatuses.at(-1);
 
-  expect(observed).toStrictEqual({
+  await ctx.view.evaluate(
+    `(document.querySelector('iframe[title="Page gauge"]').contentWindow.postMessage({ nixie: true, type: 'inspect' }, '*'), true)`,
+  );
+
+  await waitForCondition(() => deviceStore.pageStatuses.length === 2);
+
+  const repeated = deviceStore.pageStatuses.at(-1);
+
+  expect(first).toStrictEqual({
     page: page.id,
     view: expect.toBeString(),
     status: { inputKey: page.inputKey, handlers: ['onInputsChanged', 'onMessage', 'onData'] },
   });
+
+  expect(repeated).toStrictEqual(first);
 });
