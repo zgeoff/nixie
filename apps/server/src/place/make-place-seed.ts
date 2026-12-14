@@ -1,9 +1,8 @@
-import { readLiveAddressRefs } from '@heynixie/connections/runtime';
 import type { DefinitionsExportSweep } from '@heynixie/definitions';
 import { runInForceSeedInTransaction } from '@heynixie/definitions';
 import { queueCommitHook } from '@heynixie/log/records';
 import type { PlaceContext } from '@heynixie/policy/place';
-import { readArmedReminders } from '@heynixie/reminders';
+import { buildSeedContext } from '../seed/build-seed-context';
 import { recordSeedResult } from '../seed/record-seed-result';
 import type { SeedParts } from '../seed/run-queued-seed';
 
@@ -15,11 +14,8 @@ export function makePlaceSeed(
 ): PlaceContext['runInForce'] {
   return async (tx) => {
     const result = await runInForceSeedInTransaction(tx, {
-      log: parts.context.log,
-      buildPolicy: parts.buildPolicy,
+      ...buildSeedContext(parts),
       builtInBudgets: parts.context.budgets?.builtIn() ?? [],
-      readExtraArmed: readArmedReminders,
-      readSelfPlaces: readLiveAddressRefs,
     });
 
     if (result.status === 'refused') {

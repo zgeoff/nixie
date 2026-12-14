@@ -98,6 +98,7 @@ export async function startPlacesHarness() {
 
   return {
     log,
+    writer: started.writer,
     root,
     places,
     parts,
