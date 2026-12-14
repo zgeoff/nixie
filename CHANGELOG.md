@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.173.0](https://github.com/zgeoff/nixie/compare/v0.172.0...v0.173.0) (2026-12-14)
+
+
+### Features
+
+* **devices:** report live widget inputs and listeners ([#2059](https://github.com/zgeoff/nixie/issues/2059)) ([18b3d60](https://github.com/zgeoff/nixie/commit/18b3d60b2788a3d15f34c6c15e899c8fc72d64af))
+* **skills:** let modules supply read-only skills for selected runs ([#2055](https://github.com/zgeoff/nixie/issues/2055)) ([13e7954](https://github.com/zgeoff/nixie/commit/13e795445fa945bdf2f5669556307d6072a77863))
+
+
+### Bug Fixes
+
+* **actions:** show the full history of an uncertain action ([#2062](https://github.com/zgeoff/nixie/issues/2062)) ([ff98442](https://github.com/zgeoff/nixie/commit/ff98442c6ef06da272dbd48c572ab9019348da24))
+* **devices:** explain why a device preview has no picture ([#2053](https://github.com/zgeoff/nixie/issues/2053)) ([fb4f080](https://github.com/zgeoff/nixie/commit/fb4f08025584b4582003bd85562aad441d8584a5))
+* **mail:** remember the sender when reading sent messages ([#2064](https://github.com/zgeoff/nixie/issues/2064)) ([cb54b2d](https://github.com/zgeoff/nixie/commit/cb54b2d4ff679787dbd446d02ae0411376876a14))
+* **render:** flush large preview replies through one writer ([#2052](https://github.com/zgeoff/nixie/issues/2052)) ([3ad8759](https://github.com/zgeoff/nixie/commit/3ad8759c49fb4eaf6c2960157b840becd404402c))
+* **sessions:** keep the prompt and tools together across compaction ([#2066](https://github.com/zgeoff/nixie/issues/2066)) ([031b45f](https://github.com/zgeoff/nixie/commit/031b45f5321b5dee655c4e07e33abfbb3d8fc6ae))
+
+
+### Performance Improvements
+
+* **notebook:** reuse fixed tool schemas across registries ([#2050](https://github.com/zgeoff/nixie/issues/2050)) ([faaca0b](https://github.com/zgeoff/nixie/commit/faaca0b8b6e8292e37048f6226eb1027546c203b))
+* reuse compiler build info for repeat type checks ([#2054](https://github.com/zgeoff/nixie/issues/2054)) ([4c0d792](https://github.com/zgeoff/nixie/commit/4c0d79214b43176cd2073a8a295a232a38c86d6b))
+* **sessions:** render the system prompt once per loop step ([#2065](https://github.com/zgeoff/nixie/issues/2065)) ([ecd41ec](https://github.com/zgeoff/nixie/commit/ecd41ec7e6ed9b591a38c6a027f5de91c47ed785))
+
 ## [0.172.0](https://github.com/zgeoff/nixie/compare/v0.171.0...v0.172.0) (2026-12-14)
 
 
