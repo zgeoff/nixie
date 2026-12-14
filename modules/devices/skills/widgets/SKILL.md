@@ -14,14 +14,19 @@ You see a fresh page in preview, so you cannot tell whether a live page handled 
 function draw(inputs) {
   document.querySelector('output').textContent = inputs.title;
 }
+
 draw(nixie.inputs);
+
 nixie.onInputsChanged(draw); // widget.set_inputs
 
 nixie.onMessage((data) => flash(data.color)); // widget.send, once
+
 button.onclick = () => nixie.send('refresh', { day: 'today' }, { wake: true });
 
 nixie.data(url).then(show); // declared source
 nixie.onData((url) => nixie.data(url).then(show));
+
 const { width, height } = nixie.size();
+
 img.src = nixie.image(imageID); // declared image
 ```
