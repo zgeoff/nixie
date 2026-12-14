@@ -9,7 +9,6 @@ import { readTurnContext } from '../turn/read-turn-context';
 import type { SessionStart, SessionStep } from '../types';
 import { isTaskWorkCut } from '../utils/is-task-work-cut';
 import { pickBriefPlace } from './pick-brief-place';
-import { readDeferredTools } from './read-deferred-tools';
 import { readTurnTaskState } from './read-turn-task-state';
 
 // `start` is how the session that the turn opens starts, or null for a turn that resumes one.
@@ -44,13 +43,9 @@ export async function readSessionTurn(
 
   const context = await readTurnContext(step.run, {
     taskID: step.input.taskID,
-    persona: step.definitions.persona,
-    prompts: step.definitions.prompts,
-    skillCatalog: step.skillCatalog,
     batch: pickTurnInbox(step.input.inbox),
     brief,
     briefPlace,
-    report: step.input.run?.opened.report ?? null,
     runBlocks: isPinned ? null : runBlocks,
     previousCore: step.marks.previousCore,
     isNewSession,
@@ -59,7 +54,6 @@ export async function readSessionTurn(
     isFirstSession,
 
     isContinuation: step.input.inbox.length === 0 && isTaskWorkCut(step.run.frame, step.marks),
-    deferredTools: await readDeferredTools(step.run),
   });
 
   const taskState = await readTurnTaskState(step.run.context, {
