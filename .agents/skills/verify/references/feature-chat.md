@@ -7,8 +7,8 @@ question and for a follow-up.
 
 ## Sub-features
 
-- Tap “I have company” to tell the companion when other people are around. When you turn the switch
-  on or off, nixie wakes only the main conversation. The companion can finish silently.
+- Tap “I have company” to tell the assistant when other people are around. When you turn the switch
+  on or off, nixie wakes only the main conversation. The assistant can finish silently.
 - turn: the "Conversation" list shows the message after "You", a collapsed group with the turn's
   details, then the reply after "nixie". The spinner "nixie is working" shows while the turn runs.
 - turn-details: the collapsed group names the session, the tools the turn called, its token count

@@ -33,7 +33,7 @@ test('it shows the conversation the API holds', async () => {
   expect(list).toHaveTextContent('You Is it raining?Forgetnixie Not yet.');
 });
 
-test('it lets the owner share company in the main controls and names the companion', async () => {
+test('it lets the user share company in the main controls and names the assistant', async () => {
   const ctx = setupTest();
 
   await createDeviceSession();

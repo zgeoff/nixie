@@ -19,7 +19,7 @@ async function setupTest() {
   };
 }
 
-test('#surroundings.read starts off with the configured companion name', async () => {
+test('#surroundings.read starts off with the configured assistant name', async () => {
   const ctx = await setupTest();
   const choice = await ctx.first.read();
 
