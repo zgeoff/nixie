@@ -4,9 +4,9 @@
 - **Work item:**
   [Keep project files and revisions on the host](https://linear.app/zgeoff/issue/GEO-3056/keep-private-project-files-and-their-revisions-on-the-host)
 
-You can keep the companion's creations on your own hardware, restore them with the rest of nixie and
-choose when to share a copy. The companion can use a path to find a file and keep referring to the
-same file after a move. [Widgets](widgets.md) use this store first.
+You can keep the assistant's projects on your own hardware, restore them with the rest of nixie and
+choose when to share a copy. The assistant can find a file by path and use its ID after a move.
+[Widgets](widgets.md) use this store first.
 
 ## Shape
 
