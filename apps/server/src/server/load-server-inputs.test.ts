@@ -139,13 +139,7 @@ test('it starts with a manifest that holds no render image, and holds none for i
     log: mock<Logger>(),
   });
 
-  expect(Object.keys(inputs.images)).toStrictEqual([
-    'loop',
-    'conversation',
-    'fetch',
-    'computer',
-    'code',
-  ]);
+  expect(Object.keys(inputs.images)).toStrictEqual(['loop', 'fetch', 'computer', 'code']);
 });
 
 test('it gives the images that the profiles and the parts need', async () => {
@@ -163,14 +157,7 @@ test('it gives the images that the profiles and the parts need', async () => {
     log: mock<Logger>(),
   });
 
-  expect(Object.keys(inputs.images)).toStrictEqual([
-    'loop',
-    'conversation',
-    'fetch',
-    'computer',
-    'render',
-    'code',
-  ]);
+  expect(Object.keys(inputs.images)).toStrictEqual(['loop', 'fetch', 'computer', 'render', 'code']);
 });
 
 test('it logs a warning that names each config key it does not know', async () => {
