@@ -27,7 +27,12 @@ function setupTest() {
 
   return {
     clock,
-    startNixie: () => startInProcessNixie(),
+    startNixie: () =>
+      startInProcessNixie({
+        isGoogleOff: true,
+        isMcpOff: true,
+        isDevicesOff: true,
+      }),
 
     // a nixie whose writer, and each wait that reads it, runs on the clock that only the test moves
     startNixieOnClock: (options: Pick<InProcessNixieOptions, 'extraConfig' | 'extraSecrets'>) =>

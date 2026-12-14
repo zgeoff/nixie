@@ -173,7 +173,14 @@ test('it reads the names of the tools a turn frame offers while its turn runs', 
 });
 
 test('it keeps the result of each tool call the stub guest makes, in order', async () => {
-  const nixie = await startInProcessNixie();
+  const nixie = await startInProcessNixie({
+    isGoogleOff: true,
+    isMcpOff: true,
+    isComputerOff: true,
+    isDevicesOff: true,
+    isCodeOff: true,
+  });
+
   const api = await createTestClient(nixie);
 
   nixie.guest.addReplies(
