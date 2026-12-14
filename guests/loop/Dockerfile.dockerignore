@@ -2,6 +2,7 @@
 # out the docs, the spikes and the scratch folder too.
 **/node_modules
 **/dist
+**/*.tsbuildinfo
 .git
 .worktrees
 .claude
