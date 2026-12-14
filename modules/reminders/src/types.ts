@@ -3,7 +3,7 @@ import type { Definitions, Log } from '@heynixie/log/records';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { ReadZone } from '@heynixie/triggers/source';
 
-export type ReminderState = 'active' | 'fired' | 'cancelled';
+export type ReminderState = 'active' | 'fired' | 'cancelled' | 'skipped';
 
 export type ReminderOrigin = 'conversation' | 'migration';
 
@@ -18,7 +18,7 @@ interface ReminderTable {
   readonly origin: ReminderOrigin;
   readonly set_sequence: number;
 
-  // epoch milliseconds; null until a one-off fires
+  // epoch milliseconds when a one-off fired or was skipped
   readonly fired_at: number | null;
 
   // a JSON array of the newest 3 fire instants, ISO, oldest first

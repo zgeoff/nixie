@@ -3,6 +3,8 @@ import type { ReadZone } from '@heynixie/triggers/source';
 import type { DefinitionsContext } from '../types';
 
 export interface ChatToolOptions {
+  readonly remindersEnabled?: boolean;
+
   // null until the definitions are started
   readonly readDefinitions: () => DefinitionsContext | null;
 

@@ -28,10 +28,30 @@ what must stop and which stored records must remain usable when the feature is o
 ## The switch
 
 The server enables a feature when its section is present and non-null in the validated config, even
-if the section is empty. To turn a feature off, omit its section, turn off features that depend on
-it and restart. `images: null` turns images off too. The API reports `spend` for `spendStop`.
-Without `spendStop`, the server requires local prices for profiles used by tasks or selectable
-models, and refuses loop profiles that use a ChatGPT plan because the gateway holds the login.
+if the section is empty. To turn off [reminders](#reminders), set `reminders: null`. For other
+features, omit the section and turn off features that depend on it. You can also turn off images
+with `images: null`. Restart the server after changing a switch. The API reports `spend` for
+`spendStop`. Without `spendStop`, the server requires local prices for profiles used by tasks or
+selectable models, and refuses loop profiles that use a ChatGPT plan because the gateway holds the
+login.
+
+### Reminders
+
+If you omit the reminders section from the [deployment config](./deployment.md), nixie enables
+reminders by default so existing schedules keep working after an upgrade. To turn reminders back on,
+remove `reminders: null` or replace it with a reminders section. Restart the server after either
+change.
+
+While reminders are off, the assistant has no reminder tools and the user cannot list or cancel
+reminders. Scheduled tasks and the conversation clock keep running. The user can still read past
+reminder notices in the conversation.
+
+When you turn reminders back on, nixie skips reminders that fell due while the feature was off. A
+snoozed reminder falls due at the end of the snooze. The user sees missed one-time reminders marked
+as skipped in the recent list. A repeating reminder keeps its future schedule. If the server goes
+down while reminders are on, nixie follows the usual catch-up rules.
+
+### Startup dependencies
 
 The planner leaves out parts whose feature is off. Declare a hard dependency on another feature in
 `requires` and name the part in `needs`. The planner refuses a selected part if the dependency lacks
@@ -39,10 +59,9 @@ that declaration or the required feature is off. The config validator also enfor
 dependency on the computer and the wallet's dependency on both.
 
 In a core part, declare optional parts in `uses` and look them up when needed. The planner rejects a
-core part that lists an optional part in `needs`. A lookup returns `null` if the optional part is
-absent or has yet to start. With `uses`, the lookup is allowed before the optional part starts. For
-planned parts, the graph rejects undeclared reads, unknown dependency names and cycles in hard
-dependencies.
+core part that lists an optional part in `needs`. With `uses`, you can look up an optional part
+before it starts. The lookup returns `null` if the part is absent or has yet to start. For planned
+parts, the graph rejects undeclared reads, unknown dependency names and cycles in hard dependencies.
 
 ## Live work
 

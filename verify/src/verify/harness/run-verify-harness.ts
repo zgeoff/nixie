@@ -190,6 +190,7 @@ export async function runVerifyHarness(): Promise<void> {
           },
         }),
     extraConfig: [
+      ...(process.env['NIXIE_VERIFY_NO_REMINDERS'] === '1' ? ['reminders: null'] : []),
       ...(isImagesOff
         ? []
         : [

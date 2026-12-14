@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ReminderList } from '../components/reminder-list';
 import { SignedInPage } from '../components/signed-in-page';
 import { readRouteSession } from '../conversation/read-route-session';
+import { FeatureGate } from '../features/feature-gate';
 
 export const Route = createFileRoute('/reminders')({
   component: Reminders,
@@ -20,7 +21,9 @@ function Reminders(): ReactNode {
       }}
       session={data.session}
     >
-      <ReminderList />
+      <FeatureGate feature="reminders">
+        <ReminderList />
+      </FeatureGate>
     </SignedInPage>
   );
 }

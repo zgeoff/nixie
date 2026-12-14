@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const skipReasons = [
   'too_late',
   'catch_up_off',
+  'feature_off',
   'window_closed',
   'still_running',
   'task_held',

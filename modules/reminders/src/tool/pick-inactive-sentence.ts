@@ -3,6 +3,7 @@ import type { FoundReminder } from '../reminder/read-reminder-by-short-id';
 const inactiveSentences = {
   cancelled: 'That reminder was cancelled, so it cannot change.',
   fired: 'That one-time reminder already fired, so it cannot change.',
+  skipped: 'That one-time reminder was skipped, so it cannot change.',
 } as const;
 
 interface InactiveReminder {

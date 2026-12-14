@@ -12,7 +12,7 @@ const nestedItemSchema = z.strictObject({
   name: z.string(),
   note: z.string(),
   trigger: z.string().describe('the trigger in words'),
-  state: z.enum(['active', 'fired']),
+  state: z.enum(['active', 'fired', 'skipped']),
   next: z.string().nullable().describe('the next fire, ISO in UTC'),
   recentFires: z.array(z.string()),
 });
@@ -29,7 +29,7 @@ export function buildRemindersListTool(context: RemindersContext): ToolDefinitio
     name: 'reminder.list',
     loaded: true,
     description:
-      'Lists the reminders that wait, and the one-time reminders that fired in the last 24 ' +
+      'Lists the reminders that wait, and the one-time reminders that fired or were skipped in the last 24 ' +
       'hours, the newest first, each with its ID, name, note, trigger in words, state, next ' +
       'fire in UTC and last 3 fires. Use it to answer what reminders {{ owner.name }} has, ' +
       'or to find the ID to change one. Cancelled reminders are left out. When nextCursor ' +
@@ -127,7 +127,7 @@ function toJSON(reminder: ListedReminder): JSONObject {
     name: reminder.name,
     note: reminder.note,
     trigger: reminder.rendered,
-    state: reminder.state === 'fired' ? 'fired' : 'active',
+    state: reminder.state,
     next: reminder.next,
     recentFires: [...reminder.recentFires],
   };

@@ -41,7 +41,7 @@ export interface ScheduleTriggerEvent {
   readonly missedCount: number;
 
   // set when the source decides a skip
-  readonly skip?: 'too_late' | 'catch_up_off' | 'window_closed';
+  readonly skip?: 'too_late' | 'catch_up_off' | 'window_closed' | 'feature_off';
 
   // a poll source sets outside content here
   readonly payload: null;

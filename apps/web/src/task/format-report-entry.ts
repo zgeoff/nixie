@@ -6,6 +6,7 @@ export type ReportEntry = ContractOutputs['triggers']['report']['entries'][numbe
 const reasons: Readonly<Record<string, string>> = {
   too_late: 'it came too late to run',
   catch_up_off: 'catching up is off for it',
+  feature_off: 'the feature was off',
   window_closed: 'its window had closed',
   still_running: 'its last run was still going',
   task_held: 'its task was held',

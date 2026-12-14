@@ -197,6 +197,7 @@ export async function startConversationEndpoint(
   }, options.config.time.default_zone);
 
   const definitionToolOptions = {
+    remindersEnabled: options.config.reminders !== null,
     relatedMemory,
     readDefinitions: tools.readDefinitions,
     connections: { readUsable: tools.readToolConnections },
@@ -207,13 +208,16 @@ export async function startConversationEndpoint(
     ),
   };
 
-  const reminders = buildReminderTools({
-    log: options.context.log,
-    definitions: options.context.definitions,
-    readZone: definitionToolOptions.readZone,
-    minGapMinutes: options.config.reminders.min_gap_minutes,
-    relatedMemory,
-  });
+  const reminders =
+    options.config.reminders === null
+      ? null
+      : buildReminderTools({
+          log: options.context.log,
+          definitions: options.context.definitions,
+          readZone: definitionToolOptions.readZone,
+          minGapMinutes: options.config.reminders.min_gap_minutes,
+          relatedMemory,
+        });
 
   const definitionTools = [
     buildTasksDefinitionsTool(definitionToolOptions),
@@ -231,7 +235,7 @@ export async function startConversationEndpoint(
     [
       ...skills,
       ...definitionTools,
-      ...reminders.conversationOnly,
+      ...(reminders?.conversationOnly ?? []),
       ...tools.computer.filter((tool) => handoverToolNames.some((name) => name === tool.name)),
     ],
     options.context.runSettings.reportDefaults,
@@ -382,8 +386,8 @@ export async function startConversationEndpoint(
     ...devices,
     ...tools.ringTools,
     ...definitionTools,
-    ...reminders.conversationOnly,
-    ...reminders.availableToTasks,
+    ...(reminders?.conversationOnly ?? []),
+    ...(reminders?.availableToTasks ?? []),
     buildContactTool(requirePlaces),
     buildPlacesProposeTool(requirePlaces),
     buildPlacesNarrowTool(requirePlaces),

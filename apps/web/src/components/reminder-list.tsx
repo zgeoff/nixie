@@ -80,6 +80,7 @@ function ReminderRow(props: ReminderRowProps): ReactNode {
         {reminder.rendered}
         {reminder.next === null ? '' : ` · next: ${new Date(reminder.next).toLocaleString()}`}
         {reminder.state === 'fired' ? ' · fired' : ''}
+        {reminder.state === 'skipped' ? ' · skipped' : ''}
       </p>
       {reminder.recentFires.length === 0 ? null : (
         <p className={notice}>

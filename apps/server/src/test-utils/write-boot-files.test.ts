@@ -440,7 +440,7 @@ test.each([
     computer: { idle_hand_back_minutes: 30, handover_expiry_minutes: 60 },
     code: {},
     google: { gmail: { poll_interval: 120_000 }, break_notice: 172_800_000 },
-    features: ['computer', 'code', 'devices', 'google', 'mcp'],
+    features: ['computer', 'code', 'devices', 'google', 'mcp', 'reminders'],
   },
   {
     title: 'google off',
@@ -448,7 +448,7 @@ test.each([
     computer: { idle_hand_back_minutes: 30, handover_expiry_minutes: 60 },
     code: {},
     google: undefined,
-    features: ['computer', 'code', 'devices', 'mcp'],
+    features: ['computer', 'code', 'devices', 'mcp', 'reminders'],
   },
   {
     title: 'the computer off',
@@ -456,7 +456,7 @@ test.each([
     computer: undefined,
     code: {},
     google: { gmail: { poll_interval: 120_000 }, break_notice: 172_800_000 },
-    features: ['code', 'devices', 'google', 'mcp'],
+    features: ['code', 'devices', 'google', 'mcp', 'reminders'],
   },
   {
     title: 'the code tool off',
@@ -464,7 +464,7 @@ test.each([
     computer: { idle_hand_back_minutes: 30, handover_expiry_minutes: 60 },
     code: undefined,
     google: { gmail: { poll_interval: 120_000 }, break_notice: 172_800_000 },
-    features: ['computer', 'devices', 'google', 'mcp'],
+    features: ['computer', 'devices', 'google', 'mcp', 'reminders'],
   },
 ])('it writes a configuration with $title, and these features on: $features', async (row) => {
   const ctx = await setupTest();

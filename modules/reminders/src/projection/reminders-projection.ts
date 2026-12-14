@@ -153,7 +153,7 @@ async function foldSkipped(
   await db
     .updateTable('reminders')
     .set({
-      state: 'fired',
+      state: 'skipped',
       fired_at: Date.parse(skipped.recordedAt),
       updated_sequence: record.sequence,
     })
