@@ -47,6 +47,8 @@ export type { ChallengeFor } from './passkey/challenge-for';
 export { readPendingBinding } from './passkey/read-pending-binding';
 export { runComputerAction } from './computer/run-computer-action';
 export { verifySessionToken } from './session/verify-session-token';
+export { streamWhileOpen } from './client-lock/stream-while-open';
+export { readClientLock } from './utils/read-client-lock';
 export type { BodyFieldReader } from './utils/body-field-readers';
 export { bodyFieldReaders } from './utils/body-field-readers';
 export type { EntryChangeReader } from './utils/entry-change-readers';

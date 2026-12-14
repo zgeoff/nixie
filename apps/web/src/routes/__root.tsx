@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { CallGate } from '../call/call-gate';
+import { ClientCover } from '../client-lock/client-cover';
+import { ClientLockProvider } from '../client-lock/client-lock-provider';
 import { AppShell } from '../components/app-shell';
 import { documentBody } from '../components/document-body';
 import { DeviceFeedProvider } from '../device/device-feed-provider';
@@ -47,17 +49,21 @@ function RootDocument(): ReactNode {
       <body className={documentBody}>
         <NixieClientContext value={{ client: context.client, queryUtils: context.queryUtils }}>
           <LiveProvider>
-            <DeviceFeedProvider>
+            <ClientLockProvider>
               <CallGate>
-                {pathname === '/device' ? (
-                  <Outlet />
-                ) : (
-                  <AppShell>
-                    <Outlet />
-                  </AppShell>
-                )}
+                <ClientCover>
+                  <DeviceFeedProvider>
+                    {pathname === '/device' ? (
+                      <Outlet />
+                    ) : (
+                      <AppShell>
+                        <Outlet />
+                      </AppShell>
+                    )}
+                  </DeviceFeedProvider>
+                </ClientCover>
               </CallGate>
-            </DeviceFeedProvider>
+            </ClientLockProvider>
           </LiveProvider>
         </NixieClientContext>
         <Scripts />

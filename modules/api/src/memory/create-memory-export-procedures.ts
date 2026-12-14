@@ -1,6 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { withWriteTransaction } from '@heynixie/log/records';
 import { memoryExportSchemaVersion } from '@heynixie/memory';
+import { streamWhileOpen } from '../client-lock/stream-while-open';
 import type { APIContext, ReadViewMemory } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { requireViewMemory } from '../utils/require-view-memory';
@@ -39,7 +40,11 @@ export function createMemoryExportProcedures(context: APIContext, readMemory: Re
         throw options.errors.CLIENT_ACTION_ID_REUSED();
       }
 
-      return streamChunkEvents(store.view.readExport({ exportedAt }));
+      return streamWhileOpen(context, {
+        identityID: caller.identityID,
+        signal: options.signal,
+        open: () => streamChunkEvents(store.view.readExport({ exportedAt })),
+      });
     }),
   };
 }

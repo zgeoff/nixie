@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { writeBlobDownload } from '../utils/write-blob-download';
@@ -10,9 +10,16 @@ const section = css({ alignItems: 'baseline', display: 'flex', gap: '2', marginB
 export function MemoryExportButton(): ReactNode {
   const nixie = useNixieClient();
   const [actionID, setActionID] = useState(() => crypto.randomUUID());
+  const writing = useRef<AbortController | null>(null);
+
+  useEffect(() => () => writing.current?.abort(), []);
 
   const exported = useMutation({
-    mutationFn: () => writeExportFile(nixie.client, actionID),
+    mutationFn: () => {
+      writing.current = new AbortController();
+
+      return writeExportFile(nixie.client, actionID, writing.current.signal);
+    },
     onSuccess: (outcome) => {
       if (outcome === 'saved') {
         setActionID(crypto.randomUUID());
@@ -50,12 +57,16 @@ const jsonTypes: readonly FileType[] = [
   { description: 'JSON file', accept: { 'application/json': ['.json'] } },
 ];
 
-async function writeExportFile(client: NixieClient, actionID: string): Promise<ExportOutcome> {
+async function writeExportFile(
+  client: NixieClient,
+  actionID: string,
+  signal: AbortSignal,
+): Promise<ExportOutcome> {
   const fileName = `nixie-memory-${new Date().toISOString().slice(0, 10)}.json`;
   const showSaveFilePicker = findSaveFilePicker();
 
   if (showSaveFilePicker === null) {
-    await writeDownload(client, actionID, fileName);
+    await writeDownload(client, actionID, fileName, signal);
 
     return 'saved';
   }
@@ -74,7 +85,7 @@ async function writeExportFile(client: NixieClient, actionID: string): Promise<E
     return 'cancelled';
   }
 
-  await writePickedFile(handle, client, actionID);
+  await writePickedFile(handle, client, actionID, signal);
 
   return 'saved';
 }
@@ -90,20 +101,31 @@ async function writeDownload(
   client: NixieClient,
   actionID: string,
   fileName: string,
+  signal: AbortSignal,
 ): Promise<void> {
-  const blob = await readExportBlob(client, actionID);
+  const blob = await readExportBlob(client, actionID, signal);
+
+  signal.throwIfAborted();
 
   writeBlobDownload(blob, fileName);
 }
 
-async function readExportBlob(client: NixieClient, actionID: string): Promise<Blob> {
-  const chunks = await Array.fromAsync(readExportChunks(client, actionID));
+async function readExportBlob(
+  client: NixieClient,
+  actionID: string,
+  signal: AbortSignal,
+): Promise<Blob> {
+  const chunks = await Array.fromAsync(readExportChunks(client, actionID, signal));
 
   return new Blob(chunks, { type: 'application/json' });
 }
 
-async function* readExportChunks(client: NixieClient, actionID: string): AsyncGenerator<string> {
-  const events = await client.memory.export({ clientActionID: actionID });
+async function* readExportChunks(
+  client: NixieClient,
+  actionID: string,
+  signal: AbortSignal,
+): AsyncGenerator<string> {
+  const events = await client.memory.export({ clientActionID: actionID }, { signal });
 
   let isComplete = false;
 
@@ -124,13 +146,20 @@ async function writePickedFile(
   handle: Readonly<FileSystemFileHandle>,
   client: NixieClient,
   actionID: string,
+  signal: AbortSignal,
 ): Promise<void> {
+  signal.throwIfAborted();
+
   const file = await handle.createWritable();
 
   try {
-    for await (const chunk of readExportChunks(client, actionID)) {
+    for await (const chunk of readExportChunks(client, actionID, signal)) {
+      signal.throwIfAborted();
+
       await file.write(chunk);
     }
+
+    signal.throwIfAborted();
   } catch (error) {
     await file.abort();
 

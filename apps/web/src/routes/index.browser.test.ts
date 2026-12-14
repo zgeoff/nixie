@@ -134,8 +134,13 @@ test('it checks again in the browser when the server render gets no cookie that 
     { timeout: 10_000 },
   );
 
-  expect(ctx.api.requests.slice(0, 2)).toStrictEqual([
+  expect(ctx.api.requests.slice(0, 3)).toStrictEqual([
     { authorization: null, cookie: null, path: '/rpc/conversation/read' },
+    {
+      authorization: null,
+      cookie: `nixie_session=${session.token}`,
+      path: '/rpc/sessions/lockState',
+    },
     {
       authorization: null,
       cookie: `nixie_session=${session.token}`,
@@ -213,6 +218,7 @@ test('it shows the enrolment form once the browser finds that it holds no sessio
 
   expect(ctx.api.requests).toStrictEqual([
     { authorization: null, cookie: null, path: '/rpc/conversation/read' },
+    { authorization: null, cookie: null, path: '/rpc/sessions/lockState' },
     { authorization: null, cookie: null, path: '/rpc/conversation/read' },
   ]);
 });
@@ -278,6 +284,9 @@ test('it shows a reminder with its note and the time it was set for', async () =
   setupBrowserTimeZone('Europe/Lisbon');
 
   const ctx = await setupTest();
+
+  await ctx.view.cdp('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Lisbon' });
+
   const session = await store.sessions.create({});
 
   await store.records.create({

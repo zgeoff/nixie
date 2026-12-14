@@ -3,6 +3,15 @@ import type { ChallengeFor } from './challenge-for';
 
 // A binding as a log payload and as one canonical form: a fixed key order and no missing keys.
 export function toBindingPayload(binding: ChallengeFor): JSONObject {
+  if (binding.kind === 'client_lock') {
+    return {
+      kind: binding.kind,
+      generation: binding.generation,
+      operation: binding.operation,
+      idleMs: binding.idleMs,
+    };
+  }
+
   if (binding.kind === 'answer') {
     return {
       kind: binding.kind,

@@ -1,6 +1,13 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { APIContext } from '@heynixie/api';
-import { apiImplementer, probeLiveIdentity, requireCaller, runComputerAction } from '@heynixie/api';
+import {
+  apiImplementer,
+  probeLiveIdentity,
+  readClientLock,
+  requireCaller,
+  runComputerAction,
+  verifySessionToken,
+} from '@heynixie/api';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -258,14 +265,32 @@ export function createCallsProcedures(calls: CallsContext, context: APIContext) 
     }),
 
     hangUp: apiImplementer.calls.hangUp.handler(async (options) => {
-      const caller = await requireCaller(
-        context,
-        options.context.sessionToken,
-        options.errors.UNAUTHORIZED,
-      );
+      const caller = await verifySessionToken(context, options.context.sessionToken, 'lock');
 
-      if (caller.scope !== 'full') {
+      if (!caller || caller.scope !== 'full') {
         throw options.errors.UNAUTHORIZED();
+      }
+
+      const state = await readClientLock(context.log.writer.db, caller.identityID, context.clock);
+
+      if (state.locked) {
+        const call = await readCall(calls.log.writer.db, options.input.callID);
+
+        if (
+          state.idleUntilMs === null ||
+          call?.carryingSession !== caller.identityID ||
+          call.state !== 'live'
+        ) {
+          throw options.errors.UNAUTHORIZED();
+        }
+
+        const ended = await hangUpCall(calls, call.callID);
+
+        if (ended.status !== 'done') {
+          throw options.errors.CALL_NOT_FOUND();
+        }
+
+        return { callID: call.callID, state: ended.state, endedBy: ended.endedBy };
       }
 
       const run = await runComputerAction(

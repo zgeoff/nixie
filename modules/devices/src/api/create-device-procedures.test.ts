@@ -8,6 +8,7 @@ import {
   dropLiveStream,
   followTestDevice,
   readRecordEvents,
+  seedPasskey,
 } from '@heynixie/api/test-utils';
 import { seedImage } from '@heynixie/connectors/test-utils';
 import { clientHeaderName, contract, sessionCookieName } from '@heynixie/contract';
@@ -64,8 +65,11 @@ async function setupTest() {
     }).fetching,
   });
 
-  const startRegionDevice = async (content?: Parameters<typeof seedWidget>[1]) => {
-    const device = await enrol('device', 'desk panel');
+  const startRegionDevice = async (
+    content?: Parameters<typeof seedWidget>[1],
+    scope: 'device' | 'full' = 'device',
+  ) => {
+    const device = await enrol(scope, 'desk panel');
     const row = await readDeviceByIdentity(api.writer.db, device.sessionID);
 
     invariant(row, 'the enrolled device has its row');
@@ -128,6 +132,7 @@ async function setupTest() {
   return {
     ...api,
     ownerClient,
+    owner,
     enrol,
     call,
     startRegionDevice,
@@ -1486,6 +1491,39 @@ test('it wakes the conversation with an event that asks for it, when the convers
   page.stop();
 
   expect(event?.record.payload['wake']).toBe(true);
+});
+
+test('it stops serving a full session’s frame when the browser locks', async () => {
+  const ctx = await setupTest();
+
+  await seedPasskey(ctx.context, { caller: ctx.owner.caller });
+
+  const page = await ctx.startRegionDevice(
+    { html: '<p>Reeds</p>', files: [{ path: 'theme.css', body: 'p{color:green}' }] },
+    'full',
+  );
+
+  const base = `${ctx.url}/rpc/device/frames/${page.frame ?? ''}`;
+
+  const readStatuses = async () => {
+    const frame = await fetch(`${base}/index.html?entry`);
+    const asset = await fetch(`${base}/theme.css`);
+
+    await frame.body?.cancel();
+    await asset.body?.cancel();
+
+    return [frame.status, asset.status];
+  };
+
+  const before = await readStatuses();
+
+  await page.client.sessions.lock({});
+
+  const after = await readStatuses();
+
+  page.stop();
+
+  expect({ before, after }).toStrictEqual({ before: [200, 200], after: [404, 404] });
 });
 
 test('it serves a page by its frame ticket with no session and no client header', async () => {

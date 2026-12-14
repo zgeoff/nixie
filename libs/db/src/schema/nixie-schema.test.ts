@@ -100,8 +100,8 @@ test('it loads the released migrations from their files in released order, each 
   ).toStrictEqual(released.map(([fileName, name]) => [fileName, name, true]));
 });
 
-test('it requires a reader that understands widget placements', () => {
-  expect(nixieSchema.oldestReader).toStrictEqual(131);
+test('it requires a reader that enforces browser locks', () => {
+  expect(nixieSchema.oldestReader).toStrictEqual(132);
 });
 
 test('it lists each numbered migration file of the folder', async () => {

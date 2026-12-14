@@ -1,3 +1,4 @@
+import { streamWhileOpen } from '@heynixie/api';
 import type { FeatureProcedures } from '@heynixie/api';
 import type { Projects } from '@heynixie/projects';
 import type { DeviceStreams } from '../stream/create-device-streams';
@@ -28,13 +29,22 @@ export function buildDevicesFeatureProcedures(
         buildNotADevice: request.buildNotADevice,
       });
 
-      return streamLiveDevice(streams, context, {
-        device: caller.device,
-        token: request.sessionToken,
-        isKeptActive: caller.caller.scope === 'device',
-        pixels: request.pixels,
-        signal: request.signal,
-      });
+      const open = (signal: AbortSignal | undefined) =>
+        streamLiveDevice(streams, context, {
+          device: caller.device,
+          token: request.sessionToken,
+          isKeptActive: caller.caller.scope === 'device',
+          pixels: request.pixels,
+          signal,
+        });
+
+      return caller.caller.scope === 'device'
+        ? open(request.signal)
+        : streamWhileOpen(context, {
+            identityID: caller.caller.identityID,
+            signal: request.signal,
+            open,
+          });
     },
   };
 }

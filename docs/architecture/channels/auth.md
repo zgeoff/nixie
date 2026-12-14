@@ -63,6 +63,23 @@ session is still live so a revocation that commits after authentication can stil
 The server watches the log for revocation of the caller's session while a client feed is open. The
 server ends an open screen feed when a revocation removes its screen.
 
+## Browser lock
+
+The user can lock a full session from any tab. Every tab in that session shares the lock, while
+other sessions and enrolled screens keep working. If the user locks the browser while offline, the
+browser covers the page and retries the lock on reconnect. Another disconnected tab can enforce only
+its last known deadline.
+
+The user can turn on automatic locking with a passkey. Only keyboard, pointer or touch input extends
+the server's deadline. Keep notifications generic even while the user works, because a preview can
+stay on screen after the browser locks.
+
+When the browser locks, the server closes private streams and refuses private requests. The user can
+still check the lock, sign out or unlock with a fresh passkey check. Bind the check to the session
+and lock generation so a later lock cancels a pending unlock. After an automatic lock, the user can
+still mute or end a connected call. If the user locks the browser manually, the browser warns the
+user before ending the call.
+
 ## Passkey registration
 
 Register passkeys only from an HTTPS origin with a domain name. While any credentials are live,
@@ -95,22 +112,24 @@ the stored origin and its hostname, the relying party ID. If either the stored o
 counter is nonzero, the reported counter must exceed the stored one.
 
 Record a verified assertion in the write transaction and open a short window for that session only
-after commit, so a rollback leaves neither the record nor a new window. Reuse the window only for
-eligible requests that omit an assertion and only while the passkey that opened it remains live.
-Reusing the window leaves its expiry in place and records no new tap. Require a fresh assertion for
-passkey-authorized registration, client passkey revocation and the vault's `locked_answer` checks.
+after commit, so a rollback leaves neither the record nor a new window. A browser lock check opens
+no window for other operations. Reuse the window only for eligible requests that omit an assertion
+and only while the passkey that opened it remains live. Reusing the window leaves its expiry in
+place and records no new tap. Require a fresh assertion for passkey-authorized registration, client
+passkey revocation, browser unlock, changes to automatic locking and the vault's `locked_answer`
+checks.
 
 ### What takes a tap
 
-A tap checks that the user is at the device. Ask for one only for a change that a stolen session
-could take or turn against the user: a reveal, a forget that destroys a secret, widening what nixie
-may do, turning a connection on, and passkey management. Everything else runs with no tap.
+Ask for a tap to confirm that the user is at the device when someone with a stolen session could
+reveal or destroy a secret, widen what nixie may do, turn on a connection, unlock the browser,
+change automatic locking or manage passkeys. Everything else runs with no tap.
 
-| Takes               | Changes                                                                                                                                                                                                                                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A tap or the window | Approving an always-ask proposal, a widened rule or a raised budget; trusting, unblocking or marking a place known; turning a connection on; finishing the sign-in of a new connection; setting a model key; forgetting an unlocked vault entry; moving a vault entry to a widened group                |
-| A fresh tap         | Revealing a secret; unlocking an entry; a new secret on a locked entry; forgetting a locked entry; setting up the vault lock key or replacing its recovery code; registering a passkey with a passkey, or revoking one from the browser; the host registers with its code and revokes with no assertion |
-| No tap              | Adding a password or a card; a new secret on an unlocked entry; adding or removing a vault group; setting the default group; moving an entry to any other group; turning a connection off; blocking a place                                                                                             |
+| Takes               | Changes                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A tap or the window | Approving an always-ask proposal, a widened rule or a raised budget; trusting, unblocking or marking a place known; turning a connection on; finishing the sign-in of a new connection; setting a model key; forgetting an unlocked vault entry; moving a vault entry to a widened group                                                                     |
+| A fresh tap         | Unlocking the browser or changing automatic locking, revealing a secret; unlocking an entry; a new secret on a locked entry; forgetting a locked entry; setting up the vault lock key or replacing its recovery code; registering a passkey with a passkey, or revoking one from the browser; the host registers with its code and revokes with no assertion |
+| No tap              | Adding a password or a card; a new secret on an unlocked entry; adding or removing a vault group; setting the default group; moving an entry to any other group; turning a connection off; blocking a place                                                                                                                                                  |
 
 A move widens an entry's group when an in-force allow rule covers some call on the entry in the new
 group that it misses in the current group. That holds when the rule names the new group and not the

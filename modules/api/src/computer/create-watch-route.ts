@@ -1,4 +1,5 @@
 import type { WatchConnection } from '@heynixie/connectors/computer';
+import { watchClientLock } from '../client-lock/watch-client-lock';
 import { findSessionToken } from '../session/find-session-token';
 import { readSessionIdentity } from '../session/read-session-identity';
 import type { APIContext } from '../types';
@@ -214,6 +215,24 @@ async function openWatch(
   if (!openWatchOnComputer) {
     return;
   }
+
+  const stopLock = await watchClientLock(context, socket.data.identityID, () => {
+    closeWatch(socket.data);
+
+    socket.close(1008, 'client locked');
+    void context.computerWatch?.readTakeover()?.end('idle', socket.data.identityID);
+  });
+
+  if (socket.data.isClosed) {
+    stopLock();
+
+    return;
+  }
+
+  socket.data.stopWatching = () => {
+    stopLock();
+    stopWatching();
+  };
 
   socket.data.connection = openWatchOnComputer(
     {

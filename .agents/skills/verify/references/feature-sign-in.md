@@ -11,7 +11,8 @@ Enrol. The page then shows the conversation, and nixie keeps the browser signed 
   asks for a new code.
 - session: after Enrol, the page shows the textbox "Message", and `nixie sessions` on the host lists
   a session with the device name the user typed.
-- kept-session: a reload or a later visit opens the conversation, with no form.
+- kept-session: when the user reloads the page or returns later, nixie opens the conversation unless
+  the [browser is locked](feature-client-lock.md).
 
 ## How a user reaches it
 

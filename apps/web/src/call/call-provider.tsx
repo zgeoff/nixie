@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { use, useEffect, useState, useSyncExternalStore } from 'react';
+import { ClientLockContext } from '../client-lock/client-lock-context';
 import { useLiveConnection } from '../live/use-live-connection';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { startPlatformTimer } from '../utils/start-platform-timer';
@@ -25,11 +26,18 @@ export interface CallProviderProps {
 // children in the same place whether voice is on or off, so the answer never remounts the page.
 export function CallProvider(props: CallProviderProps): ReactNode {
   const nixie = useNixieClient();
+  const lock = use(ClientLockContext);
   const environment = use(CallEnvironmentContext);
   const startTimer = props.startTimer ?? startPlatformTimer;
 
   const [session] = useState(() =>
-    createCallSession({ calls: nixie.client.calls, environment, startTimer, now: Date.now }),
+    createCallSession({
+      calls: nixie.client.calls,
+      environment,
+      startTimer,
+      now: Date.now,
+      isCovered: lock?.isCovered,
+    }),
   );
 
   const [seenProposals, setSeenProposals] = useState<SeenProposals>({ thread: null, ids: [] });
@@ -42,7 +50,63 @@ export function CallProvider(props: CallProviderProps): ReactNode {
     session.getSnapshot,
   );
 
+  const covered = lock !== undefined && lock.phase !== 'open';
+
+  useEffect(() => {
+    const endCall = async () => {
+      try {
+        await session.hangUp();
+      } catch {
+        session.dispose();
+      }
+    };
+
+    if (
+      lock?.pending === true ||
+      (lock?.phase === 'locked' &&
+        (snapshot.phase === 'reconnecting' ||
+          snapshot.phase === 'connecting' ||
+          snapshot.phase === 'starting' ||
+          snapshot.phase === 'asking'))
+    ) {
+      void endCall();
+    }
+  }, [session, lock?.phase, lock?.pending, snapshot.phase]);
+
+  const sessionID = lock?.state?.sessionID;
+
+  const carriesCall = ['asking', 'starting', 'connecting', 'live', 'reconnecting'].includes(
+    snapshot.phase,
+  );
+
+  useEffect(() => {
+    if (sessionID === undefined || !carriesCall) {
+      return () => {};
+    }
+
+    const lifetime = Promise.withResolvers<void>();
+
+    const hold = async () => {
+      try {
+        await globalThis.navigator.locks.request(
+          `nixie-call-${sessionID}`,
+          { mode: 'shared' },
+          () => lifetime.promise,
+        );
+      } catch {
+        lifetime.resolve();
+      }
+    };
+
+    void hold();
+
+    return () => {
+      lifetime.resolve();
+    };
+  }, [sessionID, carriesCall]);
+
   const isFollowing =
+    !covered &&
     snapshot.callID !== null &&
     (snapshot.phase === 'connecting' ||
       snapshot.phase === 'live' ||
@@ -77,10 +141,14 @@ export function CallProvider(props: CallProviderProps): ReactNode {
 
   return (
     <CallContext
-      value={props.isOn ? { session, snapshot, seenProposals, setSeenProposals } : undefined}
+      value={
+        props.isOn || snapshot.phase === 'live'
+          ? { session, snapshot, seenProposals, setSeenProposals }
+          : undefined
+      }
     >
       {props.isOn && isFollowing ? <FollowedCall /> : null}
-      {props.isOn ? <CallBar /> : null}
+      {props.isOn && !covered ? <CallBar /> : null}
       {props.children}
     </CallContext>
   );

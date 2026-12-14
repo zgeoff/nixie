@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { renderNoticeText } from './render-notice-text';
 
 test.each([
+  { count: 4, sentence: 'private', text: 'Open nixie for an update.' },
   { count: 3, sentence: 'items', text: 'nixie has 3 things for you.' },
   { count: 1, sentence: 'items', text: 'nixie has 1 thing for you.' },
   { count: 0, sentence: 'nothing', text: 'Nothing waits for you now.' },

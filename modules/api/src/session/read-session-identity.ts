@@ -1,5 +1,6 @@
 import type { APIContext, APITables } from '../types';
 import { deriveSecretHash } from '../utils/derive-secret-hash';
+import { readClientLock } from '../utils/read-client-lock';
 import { isSessionLive } from './is-session-live';
 
 // The ID of the live full-scope session that a token belongs to, or null. It reads only, and a
@@ -19,7 +20,11 @@ export async function readSessionIdentity(
     .where('token_hash', '=', deriveSecretHash(token))
     .executeTakeFirst();
 
-  return row !== undefined && row.scope === 'full' && isSessionLive(context, row)
-    ? row.identity_id
-    : null;
+  if (!row || row.scope !== 'full' || !isSessionLive(context, row)) {
+    return null;
+  }
+
+  const state = await readClientLock(context.log.writer.db, row.identity_id, context.clock);
+
+  return state.locked ? null : row.identity_id;
 }

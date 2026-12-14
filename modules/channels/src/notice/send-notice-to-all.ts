@@ -41,7 +41,12 @@ async function sendOne(
   notice: PushNotice,
 ): Promise<PushResult> {
   try {
-    return await send.sender.send(target, notice);
+    const message: PushNotice =
+      target.isPrivate === true && notice.sentence !== 'nothing' && notice.sentence !== 'ring'
+        ? { ...notice, sentence: 'private', count: 0 }
+        : notice;
+
+    return await send.sender.send(target, message);
   } catch (error) {
     send.log('channels.send_failed', toErrorFields(error), 'error');
 

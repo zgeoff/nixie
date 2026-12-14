@@ -2,6 +2,7 @@ import type { FeatureID } from '@heynixie/contract';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { LockNow } from '../client-lock/lock-now';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { isFeatureOn } from '../features/is-feature-on';
 import { useFeatures } from '../features/use-features';
@@ -179,6 +180,7 @@ export function AppShell(props: AppShellProps): ReactNode {
             </Link>
           ))}
         </nav>
+        <LockNow className={menuButton} />
         <button
           aria-expanded={isOpen}
           aria-haspopup="dialog"

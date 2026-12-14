@@ -60,6 +60,7 @@ async function setupTest() {
 
   return {
     api,
+    session,
     appURL,
     view,
     countCredentials: async () => {
@@ -95,6 +96,156 @@ test('it registers a passkey with a host code, lists it, and the authenticator h
     store.passkeyRows.all().map((row) => row.label),
     await ctx.countCredentials(),
   ]).toStrictEqual([['Phone'], 1]);
+});
+
+test('it keeps the client covered across a reload until the registered passkey opens it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.view.navigate(`${ctx.appURL}/passkeys`);
+
+  await ctx.waitForPage(
+    `document.querySelector('form[aria-label="Add a passkey"] fieldset')?.disabled===false`,
+  );
+
+  await ctx.view.click('form[aria-label="Add a passkey"] label:nth-of-type(2) input');
+  await ctx.view.type(mockPasskeyCode);
+  await ctx.view.click('form[aria-label="Add a passkey"] button[type=submit]');
+  await ctx.waitForPage(`document.querySelector('button[name="lock-now"]')!==null`);
+  await ctx.view.click('button[name="lock-now"]');
+  await ctx.waitForPage(`document.querySelector('button[name="unlock"]')!==null`);
+  await ctx.view.navigate(`${ctx.appURL}/passkeys`);
+
+  await ctx.waitForPage(
+    `document.querySelector('button[name="unlock"]')!==null && !document.querySelector('form[aria-label="Add a passkey"]')`,
+  );
+
+  await ctx.view.click('button[name="unlock"]');
+  await ctx.waitForPage(`document.querySelector('button[name="lock-now"]')!==null`);
+
+  const minutes = await ctx.view.evaluate(
+    `document.querySelector('input[name="idle-minutes"]').value`,
+  );
+
+  expect(minutes).toBe('5');
+});
+
+test('it covers an offline tab and sends its manual lock when connectivity returns', async () => {
+  const ctx = await setupTest();
+
+  await store.passkeyRows.create({ label: 'Laptop' });
+  await ctx.view.navigate(`${ctx.appURL}/passkeys`);
+  await ctx.waitForPage(`document.querySelector('button[name="lock-now"]')!==null`);
+  await ctx.view.cdp('Network.enable');
+
+  await ctx.view.cdp('Network.emulateNetworkConditions', {
+    offline: true,
+    latency: 0,
+    downloadThroughput: 0,
+    uploadThroughput: 0,
+  });
+
+  await ctx.waitForPage(`document.querySelector('button[name="lock-now"]')!==null`);
+  await ctx.view.click('button[name="lock-now"]');
+
+  await ctx.waitForPage(
+    `document.body.innerText.includes('Another offline tab')&&!document.querySelector('nav')`,
+  );
+
+  await ctx.view.cdp('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  });
+
+  await ctx.waitForPage(`document.querySelector('button[name="unlock"]')!==null`);
+
+  expect(store.sessions.all().map((row) => row.locked)).toStrictEqual([true]);
+});
+
+test('it keeps form input when the user switches back before the deadline', async () => {
+  const ctx = await setupTest();
+
+  await store.passkeyRows.create({ label: 'Desk' });
+
+  await store.sessions.update(ctx.session, {
+    data(draft) {
+      draft.idleMs = 300_000;
+      draft.idleUntilMs = Date.now() + 300_000;
+    },
+  });
+
+  await ctx.view.navigate(`${ctx.appURL}/passkeys`);
+  await ctx.waitForPage(`document.querySelector('input[name="idle-minutes"]')!==null`);
+  await ctx.view.click('form[aria-label="Add a passkey"] input');
+  await ctx.view.type('Guest laptop');
+  await ctx.view.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await ctx.waitForPage(`document.querySelector('input[name="idle-minutes"]')!==null`);
+
+  const label = await ctx.view.evaluate(
+    `document.querySelector('form[aria-label="Add a passkey"] input').value`,
+  );
+
+  expect(label).toBe('Guest laptop');
+});
+
+test('it offers sign-out if the last passkey is revoked just before a lock', async () => {
+  const ctx = await setupTest();
+  const key = await store.passkeyRows.create({ label: 'Visitor' });
+
+  await ctx.view.navigate(`${ctx.appURL}/passkeys`);
+  await ctx.waitForPage(`document.querySelector('button[name="lock-now"]')!==null`);
+
+  await store.passkeyRows.update(key, {
+    data(draft) {
+      draft.revokedAt = new Date();
+    },
+  });
+
+  await ctx.view.click('button[name="lock-now"]');
+  await ctx.waitForPage(`document.querySelector('button[name="sign-out"]')!==null`);
+
+  const visible = await ctx.view.evaluate(`document.body.innerText`);
+
+  expect(visible).toInclude('No registered passkey remains');
+
+  await ctx.view.click('button[name="sign-out"]');
+  await ctx.waitForPage(`document.body.innerText.includes('Enrol this browser')`);
+
+  const pending = await ctx.view.evaluate(`localStorage.getItem('nixie-pending-lock')`);
+
+  expect(pending).toBeNull();
+});
+
+test('it rechecks a suspended tab on resume and keeps the cover on a history visit', async () => {
+  const ctx = await setupTest();
+
+  await store.passkeyRows.create({ label: 'Study' });
+  await ctx.view.navigate(`${ctx.appURL}/passkeys`);
+  await ctx.waitForPage(`document.querySelector('button[name="lock-now"]')!==null`);
+  await ctx.view.navigate(`${ctx.appURL}/notices`);
+  await ctx.waitForPage(`document.querySelector('button[name="lock-now"]')!==null`);
+
+  await store.sessions.update(ctx.session, {
+    data(draft) {
+      draft.locked = true;
+      draft.lockGeneration += 1;
+    },
+  });
+
+  await ctx.view.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await ctx.waitForPage(`document.querySelector('button[name="unlock"]')!==null`);
+  await ctx.view.evaluate('history.back()');
+
+  await ctx.waitForPage(
+    `location.pathname==='/passkeys'&&document.querySelector('button[name="unlock"]')!==null`,
+  );
+
+  const visible = await ctx.view.evaluate(
+    `document.querySelector('form[aria-label="Add a passkey"]')===null`,
+  );
+
+  expect(visible).toBeTrue();
 });
 
 test('it says that a host code is wrong and adds no passkey', async () => {
