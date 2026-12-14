@@ -99,6 +99,31 @@ test('it sends the mail from the assistant and writes the sent mail with its rep
   ]);
 });
 
+test('it shows the original sender when the assistant reads sent mail after changing address', async () => {
+  const ctx = await setupTest();
+
+  const original = 'dispatch@nixie.example.org';
+
+  const connectors = buildMailConnectors(
+    { ...ctx.context, settings: { ...ctx.context.settings, address: original } },
+    ctx.host,
+  );
+
+  const attempt = await ctx.queueSend('mail.send', {
+    to: ['inbox@workshop.example.org'],
+    subject: 'Print order',
+    text: 'Please use blue paper.',
+  });
+
+  const sent = await connectors.get('mail.send')?.run(attempt);
+
+  invariant(sent?.kind === 'success');
+
+  const opened = await ctx.callTool('mail.read', { message: sent.result['message'] });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { from: original } });
+});
+
 test('it registers no reply rule for a send with the reply wake off', async () => {
   const ctx = await setupTest();
 
@@ -247,6 +272,29 @@ test('it finds a send at the host by its Message-ID, and writes its record and r
   expect(first).toMatchObject({ kind: 'found' });
   expect(second).toStrictEqual(first);
   expect(rules).toHaveLength(1);
+});
+
+test('it reads a recovered message without recording the checking address as the sender', async () => {
+  const ctx = await setupTest();
+
+  const attempt = await ctx.queueSend('mail.send', {
+    to: ['desk@archive.example.org'],
+    subject: 'Catalogue',
+    text: 'Please send a copy.',
+  });
+
+  const connectors = buildMailConnectors(
+    { ...ctx.context, settings: { ...ctx.context.settings, address: 'lookup@nixie.example.org' } },
+    { ...ctx.host, readSentTexts: () => Promise.resolve({ hostMessageID: 'stored-mail' }) },
+  );
+
+  const found = await connectors.get('mail.send')?.check?.(attempt);
+
+  invariant(found?.kind === 'found');
+
+  const opened = await ctx.callTool('mail.read', { message: found.result['message'] });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { from: ctx.context.settings.address } });
 });
 
 test('it finds nothing at the host for a send that never went out', async () => {
