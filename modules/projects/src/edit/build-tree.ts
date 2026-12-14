@@ -37,7 +37,7 @@ export function buildTree(
       const existing = known.get(digest);
       const blob = existing ?? crypto.randomUUID();
 
-      if (!existing) {
+      if (existing === undefined) {
         pending.push({ blob, digest, bytes: new Uint8Array(change.bytes) });
         known.set(digest, blob);
       }

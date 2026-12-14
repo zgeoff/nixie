@@ -104,10 +104,6 @@ export async function stageEdit(
     const record = source.key ? source : await createRecordKey(context.log, source.keyID);
     const key = record.key;
 
-    if (!key) {
-      throw new Error('missing key');
-    }
-
     for (const version of tree.pending) {
       const sealed = await encodeAttachment(key, version.blob, {
         position: 1,

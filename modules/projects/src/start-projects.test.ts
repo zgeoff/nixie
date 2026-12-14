@@ -53,7 +53,10 @@ async function setupTest(overrides?: ProjectContext['limits']) {
 test('it refuses an ID collision without changing a project or its revisions', async () => {
   const ctx = await setupTest();
 
-  onTestFinished(() => setShortIDDrawer(null));
+  onTestFinished(() => {
+    setShortIDDrawer(null);
+  });
+
   setShortIDDrawer(() => ctx.saved.project);
 
   const collision = await ctx.projects.create('elsewhere', 'collision');

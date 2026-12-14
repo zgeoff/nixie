@@ -71,16 +71,16 @@ export async function applyEdit(
 
   const sizes = db
     .selectFrom('project_versions')
-    .select((eb) => eb.fn.sum<number>('size').as('used'));
+    .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('size'), eb.val(0)).as('used'));
 
   const project = await sizes.where('project_id', '=', snapshot.project).executeTakeFirstOrThrow();
   const total = await sizes.executeTakeFirstOrThrow();
 
-  if (Number(project.used) + added > context.limits.projectBytes) {
+  if (project.used + added > context.limits.projectBytes) {
     throw new ProjectError({ error: 'too_large', limit: 'project' });
   }
 
-  if (Number(total.used) + added > context.limits.totalBytes) {
+  if (total.used + added > context.limits.totalBytes) {
     throw new ProjectError({ error: 'too_large', limit: 'total' });
   }
 
