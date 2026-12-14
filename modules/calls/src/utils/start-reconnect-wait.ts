@@ -1,7 +1,7 @@
 import { publishChanged } from '@heynixie/log/records';
 import type { CallsContext, ReconnectCause } from '../types';
 
-// Marks a live call as waiting for a new offer from the carrying device, and tells the device's
+// Marks a live call as waiting for a reconnect request from the carrying device, and tells the device's
 // stream. A call that already waits keeps its first cause and time, so the 30 s limit counts from
 // the first loss.
 export function startReconnectWait(

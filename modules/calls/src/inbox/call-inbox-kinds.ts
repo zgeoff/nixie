@@ -8,9 +8,6 @@ import { renderCallNotice } from './render-call-notice';
 import type { CallThreadExtra } from './render-call-thread-line';
 import { renderCallThreadLine } from './render-call-thread-line';
 
-// The inbox records of a call, which the server adds when the voice section is set. The notices go
-// to the conversation and to a started task that rang. The hand-off, the cut and the closing marker
-// go to the call's own thread, and a cut wakes nothing: the next hand-off reads it.
 export const callInboxKinds: readonly InboxKind[] = [
   // A ring wakes no thread while it rings: its answer or its end does. A call the user starts writes
   // its answer beside its start, so that one wake covers both.
@@ -29,11 +26,9 @@ export const callInboxKinds: readonly InboxKind[] = [
   {
     kind: 'call.handed_off',
     wakes: () => true,
-    read: readCallThreadExtra,
-    render: renderCallThreadLine,
+    render: renderNoLine,
   },
 
-  // what the speech layer said: read with the next hand-off, which alone starts a turn
   { kind: 'call.spoke', wakes: () => false, render: renderNoLine },
   {
     kind: 'call.heard_cut',
@@ -49,6 +44,11 @@ export const callInboxKinds: readonly InboxKind[] = [
   },
 ];
 
+// A turn takes a spoken record and shows no text for it, so the line is empty.
+function renderNoLine(): string {
+  return '';
+}
+
 async function readCallThreadExtra(
   context: Pick<TasksContext, 'log'>,
   record: LogRecord,
@@ -57,9 +57,4 @@ async function readCallThreadExtra(
     cut: await readHeardCut(context, record),
     smallTalk: await readSmallTalk(context, record),
   };
-}
-
-// A turn takes a spoken record and shows no text for it, so the line is empty.
-function renderNoLine(): string {
-  return '';
 }

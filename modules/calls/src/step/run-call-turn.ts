@@ -45,7 +45,11 @@ export interface CallTurn {
 }
 
 export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
-  const result = await turn.runTurn().catch(() => null);
+  const native = turn.input.inbox.some(
+    (record) => record.kind === 'call.closing' && record.payload['native'] === true,
+  );
+
+  const result = native ? await turn.runTurn().catch(() => null) : null;
 
   const replies =
     result === null
@@ -55,7 +59,7 @@ export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
   const summary = replies?.texts.join('\n\n').trim() ?? '';
 
   const fallback =
-    summary === '' ? await readCallOutcomes(turn.context.log, turn.input.taskID) : [];
+    native && summary === '' ? await readCallOutcomes(turn.context.log, turn.input.taskID) : [];
 
   const body =
     summary === ''

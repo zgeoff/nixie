@@ -28,7 +28,6 @@ export default defineRig({
     restic: { limit: '40s', start: 'scripts/test-utils/prepare-restic-lane.ts', testMemory: '1G' },
     'agent-sdk': { start: 'scripts/test-utils/prepare-agent-sdk-lane.ts', testMemory: '1G' },
 
-    // GPT-Live speaks about 18 characters a second, so its eval of a long answer runs past 2 minutes
     bundle: { limit: '15s', start: 'scripts/test-utils/prepare-bundle-lane.ts', testMemory: '1G' },
     docker: { testMemory: '1G' },
     host: { testMemory: '1G' },

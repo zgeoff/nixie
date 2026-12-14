@@ -141,7 +141,7 @@ export interface CallRuntime {
 
   readonly hangUps: Set<string>;
 
-  // the live calls that wait for a new offer from the carrying device, by call ID
+  // the live calls that wait for a reconnect request from the carrying device, by call ID
   readonly reconnects: Map<string, ReconnectWait>;
 }
 

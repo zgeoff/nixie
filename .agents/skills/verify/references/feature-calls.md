@@ -16,7 +16,7 @@ call thread and sends a written report to the conversation after hang-up.
 - speech: the assistant answers on the call thread. The caller sees each reply in the captions.
 - proposals: the card of a proposal that the call's turn makes shows on the call screen, in the
   region "Proposals from this call", under "Waiting for you".
-- show-on-device: a long answer opens in "Device view" on the carrying device.
+- device-view: the call stays connected when the user opens "Device view".
 - ring: the conversation's `call.ring` pushes a ring to each of the user's browsers, with no reason
   in the push. Its link opens the answer screen, `/call?ring=<callID>`, with "Answer" and "Decline".
   When the call connects, nixie asks the provider to say the reason if it is still readable.
@@ -43,12 +43,12 @@ bun verify browser goto /call
 bun verify browser click --role button --name 'Start a call'
 bun verify browser snapshot --until-text 'button "Hang up"'
 bun verify action call-step --step propose
-bun verify action call-step --step show
 bun verify browser click --role link --name 'Device view'
 ```
 
-After `propose`, check the caller and assistant lines under "Captions". After `show`, check the
-weekly plan on the device. Queue the closing reply, hang up and read how the call ended.
+After `propose`, check both captions and the memory tool's `applied` result in `data.speech`. The
+starter rules allow the memory write. Check that the call bar stays connected in Device view. Queue
+the closing reply, return to the call and hang up.
 
 ```wringer
 bun verify action script-reply --text 'The call is over.'

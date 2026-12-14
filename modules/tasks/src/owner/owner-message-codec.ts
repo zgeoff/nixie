@@ -28,7 +28,7 @@ export const ownerMessageCodec = defineRecordCodec(
     images: imageSchema.array().exactOptional(),
     audio: audioSchema.array().exactOptional(),
 
-    // set on a line of a voice call that the speech layer heard: it waits for the hand-off
+    // set on a line of a voice call that the speech layer heard
     isDictated: z.boolean().exactOptional(),
   }),
 );

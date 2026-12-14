@@ -37,7 +37,7 @@ export interface ConnectCall {
   readonly probeCaller: (db: Kysely<unknown>) => Promise<boolean>;
 }
 
-// Opens the call's speech session from the device's offer, and charges the call's first minute in
+// Opens the call's speech session from the device's request, and charges the call's first minute in
 // the transaction that moves the call to live. A session the provider refuses ends the call as
 // dropped, and a first minute that no budget has room for ends it as budget.
 export async function connectCall(
@@ -57,7 +57,7 @@ export async function connectCall(
     return { status: 'refused', error: 'NOT_CARRYING_SESSION' };
   }
 
-  // a live call whose session ended, or is about to, takes a new offer in place of the old session
+  // a live call whose session ended, or is about to, takes a reconnect request in place of the old session
   const isReconnect =
     call.state === 'live' &&
     (!context.sessions.has(input.callID) || context.runtime.reconnects.has(input.callID));

@@ -16,7 +16,14 @@ export interface CallStepDependencies {
     readonly addReplies: (...replies: ScriptedReply[]) => void;
     readonly requests: readonly ScriptedModelRequest[];
   };
-  readonly readRecords: () => Promise<readonly { kind: string; sequence: number }[]>;
+  readonly readRecords: () => Promise<
+    readonly {
+      kind: string;
+      sequence: number;
+      thread: string | null;
+      payload: Readonly<Record<string, unknown>>;
+    }[]
+  >;
   readonly startCall: () => Promise<unknown>;
   readonly emitSpeech: (
     event:
@@ -63,8 +70,6 @@ export async function runCallStep(
     await deps.emitSpeech({ kind: 'spoke', text: 'Wednesday.', heardChars: 10 });
   } else if (step === 'propose') {
     await propose(deps);
-  } else if (step === 'show') {
-    await showOnDevice(deps);
   } else if (step === 'ring') {
     await ring(deps, state);
   } else if (step === 'hang-up') {
@@ -124,6 +129,8 @@ async function propose(deps: CallStepDependencies): Promise<void> {
   const past = await deps.readRecords();
 
   const before = past.at(-1)?.sequence ?? 0;
+  const started = past.findLast((entry) => entry.kind === 'call.started');
+  const thread = z.string().parse(started?.payload['taskID']);
 
   // the user's words and the speech layer's own reach the call screen as captions
   await deps.emitSpeech({
@@ -141,16 +148,19 @@ async function propose(deps: CallStepDependencies): Promise<void> {
     const entries = await deps.readRecords();
 
     const heard = entries.find(
-      (entry) => entry.kind === 'owner_message' && entry.sequence > before,
+      (entry) =>
+        entry.kind === 'owner_message' && entry.thread === thread && entry.sequence > before,
     );
 
     if (heard) {
-      await runSpeechTool(deps, 'memory.remember', {
+      const text = await runSpeechTool(deps, 'memory.remember', {
         text: 'The user keeps bees on the allotment.',
         gist: 'keeps bees',
         topic: 'allotment',
         eventIDs: [String(heard.sequence)],
       });
+
+      z.object({ status: z.literal('applied') }).parse(JSON.parse(text));
 
       return;
     }
@@ -204,32 +214,6 @@ async function readSpeech(deps: CallStepDependencies): Promise<CallStepResult['s
   const calls = speechCallSchema.parse(read);
 
   return calls.map((call) => ({ method: call.method, text: call.text ?? null }));
-}
-
-const planText = [
-  '# This week',
-  '',
-  '- Monday: dentist at 9, then the allotment',
-  '- Tuesday: write up the bee inspection',
-  '- Wednesday: pick up the parcel from the depot',
-  '- Thursday: lunch with Sam, then the library',
-  '- Friday: tidy the shed',
-].join('\n');
-
-async function showOnDevice(deps: CallStepDependencies): Promise<void> {
-  const text = await runSpeechTool(deps, 'device.list', {});
-
-  const schema = z.object({ shortID: z.string(), onCall: z.boolean().optional() });
-  const listed = z.object({ devices: z.array(schema) }).parse(JSON.parse(text));
-  const device = listed.devices.find((item) => item.onCall === true);
-
-  invariant(device, 'a browser must be on the call');
-
-  await runSpeechTool(deps, 'device.show', {
-    device: device.shortID,
-    content: { kind: 'markdown', text: planText },
-    minutes: 60,
-  });
 }
 
 // A browser subscribes, and the conversation's turn rings through call.ring. The step returns once

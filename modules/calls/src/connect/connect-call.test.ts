@@ -404,7 +404,7 @@ test('it closes the speech session when the session is revoked while the provide
   expect(ctx.speech.calls.map((entry) => entry.method)).toStrictEqual(['open', 'close']);
 });
 
-test('it moves a live call to a new session on a new offer after the speech session dropped, and charges nothing again', async () => {
+test('it moves a live call to a new session on a reconnect request after the speech session dropped, and charges nothing again', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startRingingCall();
 
@@ -421,7 +421,7 @@ test('it moves a live call to a new session on a new offer after the speech sess
 
   ctx.speech.emit('fake-session-1', { kind: 'dropped' });
 
-  // the device reads the call on the signal, and sends its new offer only to a call that waits
+  // the device reads the call on the signal, and sends its reconnect request only to a call that waits
   const waiting = await signal.then(() => readCallView(ctx.context, callID));
 
   expect(waiting?.reconnect).toBe('dropped');
@@ -443,7 +443,7 @@ test('it moves a live call to a new session on a new offer after the speech sess
   });
 });
 
-test('it takes a new offer for a live call that this process holds no session for, as after a restart', async () => {
+test('it takes a reconnect request for a live call that this process holds no session for, as after a restart', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startRingingCall();
 
@@ -507,7 +507,7 @@ test('it closes the old session once a session that is near its limit gets its n
   ]);
 });
 
-test('it refuses a new offer for a live call that holds its session and waits for none', async () => {
+test('it refuses a reconnect request for a live call that holds its session and waits for none', async () => {
   const ctx = await setupTest();
   const callID = await ctx.startRingingCall();
 

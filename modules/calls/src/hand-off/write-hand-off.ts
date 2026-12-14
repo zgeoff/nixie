@@ -3,17 +3,11 @@ import { writeRecords } from '@heynixie/log/records';
 import { callHandedOffCodec } from '../record/call-handed-off-codec';
 import type { Call, CallsContext } from '../types';
 
-export interface HandOffWrite {
-  readonly handOffID: string;
-  readonly request: string;
-}
-
-// Writes the hand-off on the call's thread. The small talk before it is already there, so the turn
-// that the hand-off starts reads the call so far.
+// The task needs a durable wake. Only the live provider session holds the tool arguments.
 export async function writeHandOff(
   context: CallsContext,
   call: Pick<Call, 'callID' | 'taskID'>,
-  handOff: HandOffWrite,
+  responseID: string,
 ): Promise<void> {
   await writeRecords(context.log, [
     {
@@ -22,10 +16,9 @@ export async function writeHandOff(
       thread: call.taskID,
       payload: callHandedOffCodec.encode({
         callID: call.callID,
-        handOffID: handOff.handOffID,
+        handOffID: responseID,
         shortID: createShortID(),
       }),
-      erasable: { request: handOff.request },
     },
   ]);
 }

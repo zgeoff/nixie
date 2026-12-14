@@ -62,14 +62,14 @@ export async function endCall(
 
     const current = context.readVoiceDefinitions();
 
-    const available =
+    const price =
+      terms &&
       current.pricePerMinuteMicros !== null &&
-      (!terms ||
-        (terms.provider === context.voice?.provider &&
-          terms.model === context.speech?.model &&
-          terms.voice === current.voice));
-
-    const price = available ? (terms?.pricePerMinuteMicros ?? current.pricePerMinuteMicros) : null;
+      terms.provider === context.voice?.provider &&
+      terms.model === context.speech?.model &&
+      terms.voice === current.voice
+        ? terms.pricePerMinuteMicros
+        : null;
 
     const paid =
       endedBy === 'budget' || price === null
@@ -91,7 +91,7 @@ export async function endCall(
               thread: call.taskID,
               payload: callClosingCodec.encode({
                 callID,
-                native: true,
+                ...(terms ? { native: true as const } : {}),
               }),
             },
           ]),

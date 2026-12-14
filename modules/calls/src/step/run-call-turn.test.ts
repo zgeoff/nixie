@@ -69,13 +69,13 @@ async function setupTest() {
     interrupt: new AbortController().signal,
   });
 
-  const writeClosing = async () => {
+  const writeClosing = async (native = true) => {
     const [record] = await writeRecords(tasks.context.log, [
       {
         kind: 'call.closing',
         definitions: { snapshotHash: 'sha256:test' },
         thread: 'call-task',
-        payload: { callID: 'c1' },
+        payload: { callID: 'c1', ...(native ? { native: true } : {}) },
       },
     ]);
 
@@ -169,3 +169,19 @@ test.each([
     });
   },
 );
+
+test('it closes a legacy call without sending its transcript to the conversation model', async () => {
+  const ctx = await setupTest();
+  const closing = await ctx.writeClosing(false);
+
+  const turns: string[] = [];
+
+  const result = await ctx.runTurn(ctx.buildInput([closing]), () => {
+    turns.push('started');
+
+    return Promise.resolve({ next: 'done', records: [], acknowledged: [] });
+  });
+
+  expect(turns).toStrictEqual([]);
+  expect(result.messages?.[0]?.body).toContain('no summary');
+});

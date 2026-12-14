@@ -21,7 +21,7 @@ async function setupTest() {
   return { ...ctx, callID: started.callID, taskID: started.taskID };
 }
 
-test('it reads a live call that holds its speech session as one that waits for no offer', async () => {
+test('it reads a live call that holds its speech session as one that waits for no reconnect request', async () => {
   const ctx = await setupTest();
   const view = await readCallView(ctx.context, ctx.callID);
 
@@ -34,7 +34,7 @@ test('it reads a live call that holds its speech session as one that waits for n
   });
 });
 
-test('it reads a live call that a restarted process holds no session for as one that waits for a restart offer', async () => {
+test('it reads a live call that a restarted process holds no session for as one that waits for a restart request', async () => {
   const ctx = await setupTest();
 
   const restarted = buildTestCallsContext({ log: ctx.log, clock: ctx.clock });

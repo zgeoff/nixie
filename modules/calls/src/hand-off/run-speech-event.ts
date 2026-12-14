@@ -42,10 +42,7 @@ export function runSpeechEvent(
         requests: batch.requests,
       });
 
-      await writeHandOff(context, call, {
-        handOffID: batch.responseID,
-        request: 'Run the requested voice tools.',
-      });
+      await writeHandOff(context, call, batch.responseID);
     })
     .with({ kind: 'heard' }, (heard) => writeHeardLine(context, call, heard.text))
     .with({ kind: 'spoke' }, async (spoke) => {
@@ -78,7 +75,7 @@ export function runSpeechEvent(
       context.runtime.rounds.delete(call.callID);
       context.runtime.skillsSeen.delete(origin.sessionID);
 
-      // the carrying device gets 30 s to send a new offer before the sweep ends the call
+      // the carrying device gets 30 s to reconnect before the sweep ends the call
       context.sessions.delete(call.callID);
 
       startReconnectWait(context, call.callID, 'dropped');

@@ -15,11 +15,12 @@ can ask nixie to use tools. See [how calls work](../architecture/channels/calls.
 Keep your xAI key on the server. Only the host sends it to xAI.
 
 1. Open your sops secrets file for editing.
-2. Under `connector_credentials`, set `speech` to your xAI API key.
+2. Under `connector_credentials`, add `xai_voice` with your xAI API key. Use a separate entry so a
+   change of provider cannot send the previous key to xAI.
 
    ```yaml
    connector_credentials:
-     speech: <speech_api_key>
+     xai_voice: <speech_api_key>
    ```
 
 ## Turn on Grok Voice
@@ -30,7 +31,7 @@ Keep your xAI key on the server. Only the host sends it to xAI.
    ```yaml
    voice:
      provider: grok-voice
-     credential: deployment:speech
+     credential: deployment:xai_voice
    ```
 
 2. In your definitions repo, edit `voice/voice.yaml`. Replace the example price with your actual
@@ -54,9 +55,9 @@ Start a call and speak when the app connects. If the app asks you to repeat a mi
 speak again on the same call. When the assistant says goodbye you can keep talking for two seconds
 after it finishes. Press **Hang up** to disconnect immediately.
 
-If calls refuse to start, check the credential and price settings. If calls connect but lose audio,
-check WebSocket forwarding. A missing key leaves the server running with calls unavailable. Replace
-a revoked key in the secrets file and restart nixie.
+If calls refuse to start, check the xAI credential and price settings. If calls connect but lose
+audio, check WebSocket forwarding. A missing key leaves the server running with calls unavailable.
+Replace a revoked key in the secrets file and restart nixie.
 
 ## Let nixie ring you
 
@@ -72,7 +73,7 @@ To change how a ring behaves, set these keys in the `voice` section, then restar
 ```yaml
 voice:
   provider: grok-voice
-  credential: deployment:speech
+  credential: deployment:xai_voice
   ring_seconds: 45 # an unanswered ring ends as missed after this
   ring_in_quiet_hours: false # true lets a ring through quiet_hours
   rings_per_hour: 3 # the most rings in an hour, after which nixie sends a message instead

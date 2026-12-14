@@ -37,8 +37,6 @@ export async function startSandboxTaskRunner(
           tool.name !== 'call.ring' &&
           (tool.loaded === true ||
             tool.name === 'log.read' ||
-            tool.name === 'device.list' ||
-            tool.name === 'device.show' ||
             tool.name === 'task.start' ||
             tool.name.startsWith('calendar.') ||
             tool.name.startsWith('time.')),

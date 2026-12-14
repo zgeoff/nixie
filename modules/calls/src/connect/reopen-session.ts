@@ -15,7 +15,7 @@ interface ReopenTerms {
   readonly voice: string;
 }
 
-// Moves a live call to a new speech session from the device's new offer, and charges nothing. A
+// Moves a live call to a new speech session from the device's reconnect request, and charges nothing. A
 // refused or failed open leaves the call as it was, so the device may try again until the call's
 // wait runs out. The old session closes once the new one is in place.
 export async function reopenSession(

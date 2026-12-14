@@ -117,7 +117,7 @@ test('#calls.start refuses a caller that has no session', async () => {
   expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
-test('#calls.connect answers the offer of the carrying session', async () => {
+test('#calls.connect answers a connection request from the carrying session', async () => {
   const ctx = await setupTest();
   const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
   const connected = await ctx.client.calls.connect({ callID: started.callID });
@@ -125,7 +125,7 @@ test('#calls.connect answers the offer of the carrying session', async () => {
   expect(connected).toStrictEqual({ relayTicket: expect.any(String) });
 });
 
-test('#calls.get reads a live call as one that waits for no offer', async () => {
+test('#calls.get reads a live call as one that waits for no reconnect request', async () => {
   const ctx = await setupTest();
   const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
 
@@ -241,7 +241,7 @@ test('#calls.hangUp ends the call, and answers a retry the same way', async () =
   expect(again).toStrictEqual({ callID: started.callID, state: 'ended', endedBy: 'you' });
 });
 
-test('it signals a dropped speech session on the live stream, and a new offer sent after the signal reconnects the call', async () => {
+test('it signals a dropped speech session on the live stream, and a reconnect request sent after the signal reconnects the call', async () => {
   const ctx = await setupTest();
   const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
 

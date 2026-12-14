@@ -56,14 +56,12 @@ export const callsContract = {
         thread: z.string().min(1).max(200),
         endedBy: endedBySchema.nullable(),
 
-        // set while a live call needs a new offer from the carrying device, with the reason
+        // set while a live call needs a new connection from the carrying device, with the reason
         reconnect: reconnectCauseSchema.nullable(),
       }),
     ),
 
-  // Opens the call's speech session from the device's WebRTC offer, from the carrying session
-  // alone. The first minute of the call charges here. On a live call that waits for a new offer,
-  // it moves the call to the new session and charges nothing.
+  // The carrying session gets a fresh audio ticket on each connection. Only the first charges a minute.
   connect: callsProcedure
     .errors({
       ...speechUnavailable,

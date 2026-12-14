@@ -61,7 +61,7 @@ export function CallProvider(props: CallProviderProps): ReactNode {
   const phase = snapshot.phase;
   const reconnectedAtMs = snapshot.reconnectedAtMs;
 
-  // a read of the call from before a reconnect still says it waits for an offer, so the read is made
+  // a read of the call from before a reconnect still says it waits for a reconnect request, so the read is made
   // again, and the old one is never taken
   useEffect(() => {
     if (reconnectedAtMs !== null) {

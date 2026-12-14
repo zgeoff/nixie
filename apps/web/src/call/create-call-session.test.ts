@@ -305,7 +305,7 @@ test('#observe opens a fresh relay when the server waits for one', async () => {
   });
 });
 
-test('#observe sends the new offer again after the timer when the server refuses it, until the server takes it', async () => {
+test('#observe sends the reconnect request again after the timer when the server refuses it, until the server takes it', async () => {
   const ctx = setupTest({ connectErrors: [null, 'SPEECH_UNAVAILABLE'] });
 
   await ctx.session.start();
@@ -330,7 +330,7 @@ test('#observe sends the new offer again after the timer when the server refuses
   expect([waiting, ctx.readCalls().connects]).toStrictEqual(['reconnecting', ['c1', 'c1', 'c1']]);
 });
 
-test('#observe keeps the call reconnecting while the server refuses the new offer as already connected', async () => {
+test('#observe keeps the call reconnecting while the server refuses the reconnect request as already connected', async () => {
   const ctx = setupTest({ connectErrors: [null, 'CALL_CONNECTED'] });
 
   await ctx.session.start();
@@ -557,7 +557,7 @@ test('#hangUp sends one request when the user hangs up twice', async () => {
 });
 
 test.each([['CALL_NOT_FOUND'], ['NOT_CARRYING_SESSION']])(
-  '#observe ends the call, and stops the microphone and the peer, when the server refuses the new offer as %s',
+  '#observe ends the call, and stops the microphone and the peer, when the server refuses the reconnect request as %s',
   async (code) => {
     const ctx = setupTest({ connectErrors: [null, code] });
 
@@ -580,7 +580,7 @@ test.each([['CALL_NOT_FOUND'], ['NOT_CARRYING_SESSION']])(
   },
 );
 
-test('#observe gives up a call whose new offer was answered but whose connection did not come back within 30 s', async () => {
+test('#observe gives up a call whose reconnect request was answered but whose connection did not come back within 30 s', async () => {
   const ctx = setupTest();
 
   await ctx.session.start();
@@ -611,7 +611,7 @@ test('#observe gives up a call whose new offer was answered but whose connection
   });
 });
 
-test('#observe keeps a call that connected after its new offer live past 30 s', async () => {
+test('#observe keeps a call that connected after its reconnect request live past 30 s', async () => {
   const ctx = setupTest();
 
   await ctx.session.start();
@@ -796,7 +796,7 @@ test('#observe keeps the call reconnecting when the peer still reports the conne
   expect([afterAnswer, ctx.session.getSnapshot().phase]).toStrictEqual(['reconnecting', 'live']);
 });
 
-test('#observe gives up 30 s after the first loss, however many offers and losses came between', async () => {
+test('#observe gives up 30 s after the first loss, however many retries and losses came between', async () => {
   const ctx = setupTest({ connectErrors: [null, 'SPEECH_UNAVAILABLE', null] });
 
   await ctx.session.start();

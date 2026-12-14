@@ -139,7 +139,7 @@ test('it writes nothing for a speech event after the call ended', async () => {
   expect(thread.map((record) => record.kind)).toStrictEqual(['call.closing']);
 });
 
-test('it waits 30 s for a new offer when the speech session drops, then ends the call as dropped with no more charges', async () => {
+test('it waits 30 s for a reconnect request when the speech session drops, then ends the call as dropped with no more charges', async () => {
   const ctx = await setupTest();
 
   ctx.speech.emit(ctx.sessionID, { kind: 'dropped' });
