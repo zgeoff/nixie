@@ -101,7 +101,7 @@ test('it loads the released migrations from their files in released order, each 
 });
 
 test('it requires a reader that can resume an interrupted project erasure', () => {
-  expect(nixieSchema.oldestReader).toStrictEqual(129);
+  expect(nixieSchema.oldestReader).toStrictEqual(130);
 });
 
 test('it lists each numbered migration file of the folder', async () => {

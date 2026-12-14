@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
 import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
-import { projectsMigration } from './0129-projects-migration';
+import { projectsMigration } from './0130-projects-migration';
 
 test('it keeps a pending project write when replaying the migration', async () => {
   const testDB = await createMigrationTestDB({ before: projectsMigration });
@@ -22,5 +22,5 @@ test('it keeps a pending project write when replaying the migration', async () =
   const pending = await sql`select stage_id from project_pending`.execute(testDB.db);
 
   expect(pending.rows).toStrictEqual([{ stage_id: 'edit' }]);
-  expect(nixieSchema.migrations.indexOf(projectsMigration) + 1).toBe(129);
+  expect(nixieSchema.migrations.indexOf(projectsMigration) + 1).toBe(130);
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.170.1](https://github.com/zgeoff/nixie/compare/v0.170.0...v0.170.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **test-utils:** read the tools sent to the active loop step ([#2041](https://github.com/zgeoff/nixie/issues/2041)) ([3518fca](https://github.com/zgeoff/nixie/commit/3518fcaeaad8aea156adecf6aae38bfec03c6883))
+
 ## [0.170.0](https://github.com/zgeoff/nixie/compare/v0.169.0...v0.170.0) (2026-12-14)
 
 
