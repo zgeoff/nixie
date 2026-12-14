@@ -71,9 +71,6 @@ async function runCLI(): Promise<void> {
   });
 
   appendFileSync(bodyPath, `\n## Images\n\n${images.map((ref) => `- \`${ref}\`\n`).join('')}`);
-
-  await $`gh release edit ${tag} --notes-file ${bodyPath}`;
-
   appendFileSync(getStepEnv(process.env, 'GITHUB_STEP_SUMMARY'), readFileSync(bodyPath, 'utf8'));
 }
 
