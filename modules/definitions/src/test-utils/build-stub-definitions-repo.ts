@@ -57,6 +57,9 @@ export function buildStubDefinitionsRepo(directory: string): StubDefinitionsRepo
     return { number: pullRequestNumber, url };
   };
 
+  const findOpen = (branch: string) =>
+    pullRequests.find((request) => request.change.branch === branch && request.state === 'open');
+
   const requireRevision = async (revision: string) => {
     const newest = await readRevision(directory);
 
@@ -69,7 +72,13 @@ export function buildStubDefinitionsRepo(directory: string): StubDefinitionsRepo
     readBaseRevision: () => readRevision(directory),
 
     readFile: async (path, revision) => {
-      await requireRevision(revision);
+      const open = findOpen(revision);
+
+      if (open?.change.files.has(path)) {
+        return open.change.files.get(path) ?? null;
+      }
+
+      await requireRevision(open?.revision ?? revision);
 
       const file = Bun.file(join(directory, path));
 
@@ -85,11 +94,23 @@ export function buildStubDefinitionsRepo(directory: string): StubDefinitionsRepo
     },
 
     readFileSizes: async (revision) => {
-      await requireRevision(revision);
+      const open = findOpen(revision);
+
+      await requireRevision(open?.revision ?? revision);
 
       const paths = await readFilePaths(directory);
 
-      return new Map(paths.map((path) => [path, Bun.file(join(directory, path)).size]));
+      const sizes = new Map(paths.map((path) => [path, Bun.file(join(directory, path)).size]));
+
+      for (const [path, text] of open?.change.files ?? []) {
+        if (text === null) {
+          sizes.delete(path);
+        } else {
+          sizes.set(path, Buffer.byteLength(text));
+        }
+      }
+
+      return sizes;
     },
 
     writePullRequest: async (change, revision) => {
@@ -119,9 +140,7 @@ export function buildStubDefinitionsRepo(directory: string): StubDefinitionsRepo
     },
 
     readOpenPullRequest: (branch) => {
-      const open = pullRequests.find(
-        (request) => request.change.branch === branch && request.state === 'open',
-      );
+      const open = findOpen(branch);
 
       const found =
         open === undefined

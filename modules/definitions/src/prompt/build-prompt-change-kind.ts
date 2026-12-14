@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Log } from '@heynixie/log/records';
 import type { PromptApproval, PromptsTables } from '@heynixie/prompts';
 import { promptTargets, readPromptApproval, writePromptExportRecord } from '@heynixie/prompts';
@@ -29,7 +30,7 @@ import { writePromptExportState } from './write-prompt-export-state';
 
 export function buildPromptChangeKind(log: Log, text: PromptExportText): DefinitionsChangeKind {
   return {
-    readDue: (db) => readDuePrompts(db, text),
+    readDue: (db) => readDuePrompts(db, text, log),
     readClosing: readClosingPrompts,
     probeInForce: probePromptInForce,
     probePullRequestHeld: probePromptPullRequestHeld,
@@ -42,6 +43,7 @@ const promptIDSchema = z.enum(promptTargets);
 async function readDuePrompts(
   db: Kysely<unknown>,
   text: PromptExportText,
+  log: Log,
 ): Promise<readonly DueDefinitionsExport[]> {
   const due = await db
     .$extendTables<PromptsTables & DefinitionsTables>()
@@ -64,7 +66,8 @@ async function readDuePrompts(
       const approval = await readPromptApproval(database, row.approval_id);
 
       return {
-        readChange: (repo, revision) => readPromptChange(repo, revision, { ...approval, text }),
+        readChange: (repo, revision) =>
+          readPromptChange(repo, revision, { ...approval, text }, log),
       };
     },
   }));
@@ -76,7 +79,8 @@ async function readPromptChange(
   repo: DefinitionsRepo,
   baseRevision: string,
   input: PromptChangeInput,
-): Promise<DefinitionsChange> {
+  log: Log,
+): Promise<DefinitionsChange | null> {
   const source =
     input.source === undefined ? null : await readRepoPrompt(repo, input.promptID, baseRevision);
 
@@ -92,10 +96,31 @@ async function readPromptChange(
 
   const applied = stale && source?.pullRequest ? await probeApplied(repo, revision, input) : false;
 
-  if (stale && !applied) {
-    throw new Error(
-      'The prompt changed in the definitions repository. Read it again before editing.',
-    );
+  if ((stale && !applied) || input.files.some((file) => source?.sharedPaths?.includes(file.path))) {
+    await withWriteTransaction(log.writer, async (tx) => {
+      if (!(await probePromptInForce(tx, input.approvalID))) {
+        return;
+      }
+
+      const live = await readDefinitionsInForce(tx);
+
+      invariant(live);
+
+      await writePromptExportState(tx, {
+        approvalID: input.approvalID,
+        to: 'closed',
+        pullRequest: null,
+        at: log.writer.clock.now(),
+      });
+
+      await writePromptExportRecord(tx, log, {
+        approvalID: input.approvalID,
+        pullRequestURL: null,
+        definitions: { snapshotHash: live.snapshotHash, personaVersion: live.personaVersion },
+      });
+    });
+
+    return null;
   }
 
   const manifest = await repo.readFile(manifestPath, revision);
@@ -155,6 +180,17 @@ async function probeApplied(
   }
 
   return true;
+}
+
+async function probePromptInForce(db: Kysely<unknown>, approvalID: string): Promise<boolean> {
+  const approval = await db
+    .$extendTables<PromptsTables>()
+    .selectFrom('prompt_approvals')
+    .select('state')
+    .where('approval_id', '=', approvalID)
+    .executeTakeFirstOrThrow();
+
+  return approval.state === 'current';
 }
 
 async function readPersonaChange(
@@ -226,17 +262,6 @@ async function readClosingPrompts(
     recordedPullRequest: null,
     isBranchRead: false,
   }));
-}
-
-async function probePromptInForce(db: Kysely<unknown>, approvalID: string): Promise<boolean> {
-  const approval = await db
-    .$extendTables<PromptsTables>()
-    .selectFrom('prompt_approvals')
-    .select('state')
-    .where('approval_id', '=', approvalID)
-    .executeTakeFirstOrThrow();
-
-  return approval.state === 'current';
 }
 
 async function probePromptPullRequestHeld(

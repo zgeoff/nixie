@@ -103,6 +103,7 @@ export interface PromptProposalProblem {
 export type CheckPromptProposal = (draft: PromptProposalDraft) => readonly PromptProposalProblem[];
 
 export interface PromptSource {
+  readonly sharedPaths?: readonly string[];
   readonly queued?: boolean;
   readonly approvalID: string | null;
   readonly hash: string | null;
@@ -116,7 +117,7 @@ export interface PromptSource {
 }
 
 export interface PromptToolsContext {
-  readonly readSource?: (id: PromptTarget) => Promise<PromptSource>;
+  readonly readSource: (id: PromptTarget) => Promise<PromptSource>;
   readonly log: Log;
   readonly clock: Pick<Clock, 'now'>;
 
@@ -180,7 +181,7 @@ export type PromptProposalAnswerResult =
   | { readonly status: 'rejected'; readonly proposalID: string }
   | PromptAnswerRefusal;
 
-export type PromptProposalStep = 'exported';
+export type PromptProposalStep = 'exported' | 'export_failed';
 
 export interface PromptProposalAnswerEvent {
   readonly proposalID: string;

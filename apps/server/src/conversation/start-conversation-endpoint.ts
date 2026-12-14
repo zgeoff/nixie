@@ -132,12 +132,6 @@ export async function startConversationEndpoint(
   const repo = tools.vendor?.repo;
 
   const promptContext = {
-    ...(repo === undefined
-      ? {}
-      : {
-          readSource: (id: PromptTarget) =>
-            readPromptSource(options.context.log.writer.db, repo, id),
-        }),
     log: options.context.log,
     clock: options.context.clock,
     readInForce: tools.readInForce,
@@ -147,10 +141,31 @@ export async function startConversationEndpoint(
 
   // An approved override reaches the definitions only through the export's pull request, so
   // without the export the model gets no tool to propose one.
+  const readSource = async (id: PromptTarget) => {
+    invariant(repo);
+
+    const start = performance.now();
+
+    try {
+      return await readPromptSource(options.context.log.writer.db, repo, id);
+    } catch (error) {
+      options.log('prompts.read_failed', { id, ...toErrorFields(error) }, 'error');
+      throw error;
+    } finally {
+      const durationMs = performance.now() - start;
+
+      if (durationMs > 1000) {
+        options.log('prompts.read_slow', { id, durationMs }, 'warn');
+      }
+    }
+  };
+
+  const editable = { ...promptContext, readSource };
+
   const prompts =
     repo === undefined
       ? [buildPromptReadTool(promptContext)]
-      : [buildPromptReadTool(promptContext), buildPromptEditTool(promptContext)];
+      : [buildPromptReadTool(editable), buildPromptEditTool(editable)];
 
   const messaging = buildTaskMessaging(options.config);
 

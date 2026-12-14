@@ -59,6 +59,14 @@ export function buildGitHubDefinitionsRepo(options: GitHubDefinitionsOptions): D
     },
 
     writePullRequest: async (change, revision) => {
+      if (change.parentRevision !== undefined) {
+        const open = await readBranchPullRequest(send, options, change.branch);
+
+        if (open?.revision !== change.parentRevision) {
+          throw new Error('The pull request changed. Read the prompt again before editing.');
+        }
+      }
+
       const commit = await writeChangeCommit(send, change.parentRevision ?? revision, change);
 
       await writeBranch(send, change.branch, commit, change.parentRevision);
@@ -177,6 +185,23 @@ async function readWholeTree(
   return tree.tree;
 }
 
+async function readBranchPullRequest(
+  send: GitHubSender,
+  options: GitHubDefinitionsOptions,
+  branch: string,
+): Promise<(PullRequestRef & { readonly revision: string }) | null> {
+  const [owner] = options.repository.split('/');
+
+  const [found] = await send(githubContract.listPulls, {
+    params: {},
+    query: { state: 'open', head: `${owner}:${branch}`, base: options.base },
+  });
+
+  return found === undefined
+    ? null
+    : { number: found.number, url: found.html_url, revision: found.head.sha };
+}
+
 async function writeChangeCommit(
   send: GitHubSender,
   revision: string,
@@ -237,6 +262,10 @@ async function writeOpenPullRequest(
 ): Promise<PullRequestRef> {
   const found = await readBranchPullRequest(send, options, change.branch);
 
+  if (found === null && change.parentRevision !== undefined) {
+    throw new Error('The pull request closed while the prompt was being edited.');
+  }
+
   const pull =
     found === null
       ? await send(githubContract.createPull, {
@@ -249,21 +278,4 @@ async function writeOpenPullRequest(
         });
 
   return { number: pull.number, url: pull.html_url };
-}
-
-async function readBranchPullRequest(
-  send: GitHubSender,
-  options: GitHubDefinitionsOptions,
-  branch: string,
-): Promise<(PullRequestRef & { readonly revision: string }) | null> {
-  const [owner] = options.repository.split('/');
-
-  const [found] = await send(githubContract.listPulls, {
-    params: {},
-    query: { state: 'open', head: `${owner}:${branch}`, base: options.base },
-  });
-
-  return found === undefined
-    ? null
-    : { number: found.number, url: found.html_url, revision: found.head.sha };
 }

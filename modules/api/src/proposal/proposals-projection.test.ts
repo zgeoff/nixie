@@ -28,6 +28,14 @@ async function setupTest() {
   const log = { writer, deploymentKey, projections: [proposalsProjection] };
 
   const tool = buildPromptEditTool({
+    readSource: () =>
+      Promise.resolve({
+        approvalID: null,
+        hash: null,
+        pullRequest: null,
+        override: undefined,
+        persona: undefined,
+      }),
     log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({

@@ -42,10 +42,20 @@ export async function readRepoPrompt(
     .object({ format: z.number(), prompts: z.unknown().optional() })
     .parse(Bun.YAML.parse(manifest));
 
-  const entry =
+  const prompts =
     parsed.format >= definitionsFormats.prompts
-      ? manifestPromptsSchema.optional().parse(parsed.prompts)?.[id]
+      ? manifestPromptsSchema.optional().parse(parsed.prompts)
       : undefined;
+
+  const entry = prompts?.[id];
+
+  const sharedPaths = Object.entries(prompts ?? {}).flatMap(([name, parts]) =>
+    name === id
+      ? []
+      : Object.entries(parts ?? {}).flatMap(([part, path]) =>
+          part !== '_template' && typeof path === 'string' ? [path] : [],
+        ),
+  );
 
   const texts = new Map<string, string>();
 
@@ -68,5 +78,11 @@ export async function readRepoPrompt(
   const selected = entry === undefined ? undefined : { [id]: entry };
   const override = parsePromptOverrides(selected, texts).prompts[id];
 
-  return { pullRequest, override, persona: undefined, hash: buildPromptOverrideHash(override) };
+  return {
+    sharedPaths,
+    pullRequest,
+    override,
+    persona: undefined,
+    hash: buildPromptOverrideHash(override),
+  };
 }

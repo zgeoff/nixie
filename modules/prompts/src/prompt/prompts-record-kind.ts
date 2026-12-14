@@ -3,6 +3,7 @@ export type PromptsRecordKind =
   | 'prompts.override_approved'
   | 'prompts.override_rejected'
   | 'prompts.override_lapsed'
+  | 'prompts.override_export_failed'
   | 'prompts.override_exported';
 
 type PromptsErasableRecordKind = 'prompts.override_rejected';

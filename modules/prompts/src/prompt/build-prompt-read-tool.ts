@@ -7,7 +7,7 @@ import { promptIDInput } from './prompt-id-input';
 import { promptRegistry } from './prompt-registry';
 import { readPromptEditBase } from './read-prompt-edit-base';
 
-export interface PromptReadContext extends Pick<PromptToolsContext, 'readSource'> {
+export interface PromptReadContext extends Partial<Pick<PromptToolsContext, 'readSource'>> {
   readonly readInForce: () =>
     | (Pick<PromptsInForce, 'prompts' | 'personaVersion'> & { readonly persona: string })
     | null;

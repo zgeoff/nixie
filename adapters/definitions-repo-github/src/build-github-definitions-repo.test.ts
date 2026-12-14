@@ -570,3 +570,81 @@ test('it redacts the token that GitHub echoes in a refusal, and drops the rest o
       !raised.message.includes('docs.example.test'),
   );
 });
+
+test('it refuses an update when someone pushed to the open branch after the read', async () => {
+  const repository = 'harbour/definitions';
+
+  await createMockGitHubRepo({ repository, base: 'main', token: 'token-a' });
+
+  const repo = buildGitHubDefinitionsRepo({
+    repository,
+    base: 'main',
+    readToken: () => Promise.resolve('token-a'),
+    apiURL: githubAPIURL,
+  });
+
+  const branch = 'nixie/prompt/persona';
+
+  const revision = await repo.readBaseRevision();
+
+  const change = {
+    branch,
+    title: 'Edit persona',
+    message: 'Edit persona',
+    body: 'Keep names.',
+    files: new Map([['persona.md', 'Keep names.']]),
+  };
+
+  await repo.writePullRequest(change, revision);
+
+  const pull = await repo.readOpenPullRequest(branch);
+
+  invariant(pull);
+
+  await writeMockBranchFile({ repository, branch, path: 'persona.md', text: 'Keep dates.' });
+
+  expect(
+    repo.writePullRequest({ ...change, parentRevision: pull.revision }, revision),
+  ).rejects.toThrow('The pull request changed');
+
+  expect(readMockFiles(repository, branch)?.['persona.md']).toBe('Keep dates.');
+});
+
+test('it does not reopen a closed prompt change on a late update', async () => {
+  const repository = 'harbour/definitions';
+
+  await createMockGitHubRepo({ repository, base: 'main', token: 'token-a' });
+
+  const repo = buildGitHubDefinitionsRepo({
+    repository,
+    base: 'main',
+    readToken: () => Promise.resolve('token-a'),
+    apiURL: githubAPIURL,
+  });
+
+  const branch = 'nixie/prompt/persona';
+
+  const revision = await repo.readBaseRevision();
+
+  const change = {
+    branch,
+    title: 'Edit persona',
+    message: 'Edit persona',
+    body: 'Keep names.',
+    files: new Map([['persona.md', 'Keep names.']]),
+  };
+
+  await repo.writePullRequest(change, revision);
+
+  const pull = await repo.readOpenPullRequest(branch);
+
+  invariant(pull);
+
+  await repo.closePullRequest(pull.number);
+
+  expect(
+    repo.writePullRequest({ ...change, parentRevision: pull.revision }, revision),
+  ).rejects.toThrow('The pull request changed');
+
+  expect(githubStore.pulls.all()).toHaveLength(1);
+});

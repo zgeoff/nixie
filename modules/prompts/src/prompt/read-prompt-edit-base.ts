@@ -5,7 +5,7 @@ import { buildPromptVersion } from './build-prompt-version';
 type LivePrompt = Pick<PromptsInForce, 'personaVersion' | 'prompts'> & { readonly persona: string };
 
 export async function readPromptEditBase(
-  context: Pick<PromptToolsContext, 'readSource'>,
+  context: Partial<Pick<PromptToolsContext, 'readSource'>>,
   id: PromptTarget,
   live: LivePrompt | null,
 ) {

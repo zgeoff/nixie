@@ -99,15 +99,14 @@ async function runPromptEdit(
 
   const base = await readPromptEditBase(context, input.id, inForce);
 
-  if (base.pending?.status === 'unavailable') {
+  const source = base.source;
+
+  if (!source) {
     return {
       status: 'error',
       message: 'Could not check for pending edits. Try prompt.read again before editing.',
     };
   }
-
-  const live = input.id === 'persona' ? undefined : inForce.prompts[input.id];
-  const override = base.source ? base.source.override : live;
 
   if (input.version !== (base.pending?.version ?? base.version)) {
     return {
@@ -117,10 +116,18 @@ async function runPromptEdit(
     };
   }
 
-  const draft = buildPromptEdit(input, override, base.source?.persona ?? inForce.persona);
+  const draft = buildPromptEdit(input, source.override, source.persona ?? inForce.persona);
 
   if ('status' in draft) {
     return draft;
+  }
+
+  if (draft.files.some((file) => source.sharedPaths?.includes(file.path))) {
+    return {
+      status: 'error',
+      message:
+        'Another prompt uses a file this edit needs. Separate the shared files in the definitions repository before editing.',
+    };
   }
 
   const problems = context.checkProposal(draft);
@@ -153,15 +160,11 @@ async function runPromptEdit(
     proposalID: createShortID(),
     promptID: input.id,
     proposalHash,
-    ...(base.source
-      ? {
-          source: {
-            hash: base.source.hash,
-            revision: base.source.pullRequest?.revision ?? null,
-            number: base.source.pullRequest?.number ?? null,
-          },
-        }
-      : {}),
+    source: {
+      hash: source.hash,
+      revision: source.pullRequest?.revision ?? null,
+      number: source.pullRequest?.number ?? null,
+    },
     baseHash: readPromptBaseHash(inForce, input.id),
     entry: draft.entry,
     files: draft.files,
@@ -174,21 +177,19 @@ async function runPromptEdit(
   // The record keeps the reason that the pull request of the export reads. A write that the rules
   // allowed opens no proposal row, and one that you approved closes the row your answer opened.
   const saved = await withWriteTransaction(context.log.writer, async (tx) => {
-    if (base.source) {
-      const current = await tx
-        .$extendTables<PromptsTables>()
-        .selectFrom('prompt_approvals')
-        .select('approval_id')
-        .where('prompt_id', '=', input.id)
-        .where('state', '=', 'current')
-        .executeTakeFirst();
+    const current = await tx
+      .$extendTables<PromptsTables>()
+      .selectFrom('prompt_approvals')
+      .select('approval_id')
+      .where('prompt_id', '=', input.id)
+      .where('state', '=', 'current')
+      .executeTakeFirst();
 
-      if (
-        (current?.approval_id ?? null) !== base.source.approvalID ||
-        readPromptBaseHash(context.readInForce(), input.id) !== proposal.baseHash
-      ) {
-        return false;
-      }
+    if (
+      (current?.approval_id ?? null) !== source.approvalID ||
+      readPromptBaseHash(context.readInForce(), input.id) !== proposal.baseHash
+    ) {
+      return false;
     }
 
     await run.requireUncut?.(tx);
@@ -240,7 +241,7 @@ async function runPromptEdit(
     status: 'ok',
     result: {
       status: 'submitted',
-      message: `${base.source?.pullRequest ? `nixie updates ${base.source.pullRequest.url} with the edit to ${input.id}. ` : `nixie opens a pull request on the definitions repo with the override of ${input.id}. `}It applies after that pull request merges and the new definitions go live.`,
+      message: `${source.pullRequest ? `nixie updates ${source.pullRequest.url} with the edit to ${input.id}. ` : `nixie opens a pull request on the definitions repo with the override of ${input.id}. `}It applies after that pull request merges and the new definitions go live.`,
     },
   };
 }

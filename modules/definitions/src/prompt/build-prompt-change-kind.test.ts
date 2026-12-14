@@ -8,6 +8,7 @@ import {
   buildPromptEditTool,
   buildPromptReadTool,
   promptsOverrideProposedCodec,
+  readPromptProposalAnswers,
   readPromptProposals,
   writePromptApproval,
 } from '@heynixie/prompts';
@@ -116,7 +117,11 @@ test('it proposes only the persona file and keeps the old persona until a seed a
 
   const initial = await readDefinitionsInForce(ctx.writer.db);
 
-  const tools = { ...ctx.answerContext, readInForce: () => initial };
+  const tools = {
+    ...ctx.answerContext,
+    readInForce: () => initial,
+    readSource: () => readPromptSource(ctx.writer.db, ctx.repo, 'persona'),
+  };
 
   const reading = await buildPromptReadTool(tools).run(
     buildMockToolCall({ tool: 'prompt.read', input: { id: 'persona' } }),
@@ -196,7 +201,11 @@ test('it leaves a newer persona on the base branch alone', async () => {
 
   invariant(original);
 
-  const tool = buildPromptEditTool({ ...ctx.answerContext, readInForce: () => original });
+  const tool = buildPromptEditTool({
+    ...ctx.answerContext,
+    readInForce: () => original,
+    readSource: () => readPromptSource(ctx.writer.db, ctx.repo, 'persona'),
+  });
 
   await tool.run(
     buildMockToolCall({
@@ -224,7 +233,18 @@ test('it leaves a newer persona on the base branch alone', async () => {
     },
   });
 
-  expect(errors).toMatchObject([{ message: expect.stringContaining('The persona changed') }]);
+  const answers = await readPromptProposalAnswers(ctx.log, 'conversation', {
+    after: 0,
+    through: 1000,
+  });
+
+  const due = await buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'Alex' }).readDue(
+    ctx.writer.db,
+  );
+
+  expect(answers.map((answer) => answer.detail.step)).toStrictEqual(['export_failed']);
+  expect(due).toStrictEqual([]);
+  expect(errors).toStrictEqual([]);
   expect(ctx.repo.readPullRequests()).toStrictEqual([]);
 });
 
@@ -1067,6 +1087,10 @@ test('it reads the queued edit and drops it when the user closes its pull reques
       throw error;
     },
   });
+
+  const open = await readPromptSource(ctx.writer.db, ctx.repo, 'compaction');
+
+  expect(open.override?.parts['instruction']).toBe('Keep links.');
 
   await ctx.repo.closePullRequest(1);
 

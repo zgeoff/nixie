@@ -8,6 +8,7 @@ import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-ut
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { CheckPromptProposal, PromptsTables } from '../types';
 import { buildPromptEditTool } from './build-prompt-edit-tool';
+import { buildPromptOverrideHash } from './build-prompt-override-hash';
 import { buildPromptVersion } from './build-prompt-version';
 import { readPendingPromptProposals } from './read-pending-prompt-proposals';
 import { readPromptApproval } from './read-prompt-approval';
@@ -30,13 +31,24 @@ async function setupTest() {
     'unwrapKey',
   ]);
 
-  return { log: { writer, deploymentKey, projections: [] } };
+  return {
+    readSource: () =>
+      Promise.resolve({
+        approvalID: null,
+        hash: null,
+        pullRequest: null,
+        override: undefined,
+        persona: undefined,
+      }),
+    log: { writer, deploymentKey, projections: [] },
+  };
 }
 
 test("it records no proposal when the calling step's own check refuses", async () => {
   const ctx = await setupTest();
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -82,6 +94,7 @@ test("it records the override on the caller's thread, queues its export at once,
   const wakeExports = mock(() => {});
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -158,6 +171,7 @@ test('it leaves no pending proposal for an override that the rules allowed', asy
   const ctx = await setupTest();
 
   const context = {
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -193,6 +207,7 @@ test('it keeps the reason of an override that the rules allowed for its export',
   const ctx = await setupTest();
 
   await buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -232,6 +247,7 @@ test('it records the owner as the approver of a call that the owner approved', a
   const ctx = await setupTest();
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -270,6 +286,17 @@ test('it records the hash of the override in force as the base of the override',
   const ctx = await setupTest();
 
   const tool = buildPromptEditTool({
+    readSource: () => {
+      const override = { parts: { safety: 'Answer in one line.' }, template: null };
+
+      return Promise.resolve({
+        approvalID: null,
+        hash: buildPromptOverrideHash(override),
+        override,
+        persona: undefined,
+        pullRequest: null,
+      });
+    },
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -321,6 +348,7 @@ test('it passes the entry and the files to the definitions check, and refuses wi
   ]);
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -371,6 +399,7 @@ test('it refuses an override with no reason', async () => {
   const ctx = await setupTest();
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -407,6 +436,7 @@ test('it refuses an override before any definitions are in force', async () => {
   const ctx = await setupTest();
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => null,
@@ -435,6 +465,7 @@ test('it declares the reason as content, so a rule condition never reads it', as
   const ctx = await setupTest();
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => null,
@@ -448,6 +479,7 @@ test('it refuses a stale version before recording an edit', async () => {
   const ctx = await setupTest();
 
   const tool = buildPromptEditTool({
+    readSource: ctx.readSource,
     log: ctx.log,
     clock: createFakeClock({ startMs: 0 }),
     readInForce: () => ({
@@ -517,6 +549,50 @@ test('it refuses the live version when a pull request holds a later edit', async
   expect(result).toMatchObject({
     status: 'error',
     message: expect.stringContaining('pending.version'),
+  });
+
+  const records = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(records).toStrictEqual([]);
+});
+
+test('it refuses to queue an edit when another prompt uses its fixed file', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildPromptEditTool({
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({
+      snapshotHash: 'snapshot-a',
+      personaVersion: 'a',
+      persona: 'Keep dates.',
+      prompts: {},
+    }),
+    readSource: async () => {
+      const source = await ctx.readSource();
+
+      return { ...source, sharedPaths: ['prompts/compaction/instruction.md'] };
+    },
+    checkProposal: () => [],
+  });
+
+  const outcome = await tool.run(
+    buildMockToolCall({
+      tool: 'prompt.edit',
+      input: {
+        id: 'compaction',
+        part: 'instruction',
+        version: buildPromptVersion('compaction', undefined),
+        body: 'Keep links.',
+        reason: 'Retain sources.',
+      },
+    }),
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'error',
+    message: expect.stringContaining('shared files'),
   });
 
   const records = await readRecords(ctx.log, { afterSequence: 0 });

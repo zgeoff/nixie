@@ -98,6 +98,14 @@ async function setupTest() {
       }));
     },
     promptEditTool: buildPromptEditTool({
+      readSource: () =>
+        Promise.resolve({
+          approvalID: null,
+          hash: null,
+          pullRequest: null,
+          override: undefined,
+          persona: undefined,
+        }),
       log: api.context.log,
       clock: api.context.clock,
       readInForce: () => ({
