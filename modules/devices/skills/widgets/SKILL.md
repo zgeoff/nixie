@@ -8,7 +8,7 @@ covered-tools:
 ---
 
 Use `window.nixie` inside a widget page. Draw once from saved inputs and subscribe to later changes.
-Preview starts a fresh page, so it cannot confirm that a live page handled an update.
+You see a fresh page in preview, so you cannot tell whether a live page handled an update.
 
 ```js
 function draw(inputs) {

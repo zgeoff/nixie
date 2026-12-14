@@ -4,8 +4,6 @@ import { checkSkillFiles } from './check-skill-files';
 import { moduleSkills } from './module-skills';
 
 function setupTest() {
-  onTestFinished(() => moduleSkills.set([]));
-
   return {
     module: 'maps',
     name: 'route',
@@ -40,4 +38,14 @@ test('it refuses a module skill whose frontmatter names a different skill', () =
     Error,
     /the name route differs from its folder name path/u,
   );
+});
+
+test('it drops registered module names between tests', () => {
+  const ctx = setupTest();
+
+  moduleSkills.set([ctx]);
+
+  onTestFinished(() => {
+    expect(moduleSkills.names()).toStrictEqual([]);
+  });
 });
