@@ -259,7 +259,7 @@ test('it shows a file that a step sent after the reply of that step', async () =
   ]);
 });
 
-test('it shows a reply of a failed step muted with the cause of the failure', () => {
+test('it shows a saved reply after the step fails', () => {
   const rendered = render(
     <ConversationList
       entries={[]}
@@ -288,7 +288,6 @@ test('it shows a reply of a failed step muted with the cause of the failure', ()
     />,
   );
 
-  expect(
-    rendered.getByText('Not sent: this attempt failed, and Nix tried again (Claude is overloaded)'),
-  ).toBeVisible();
+  expect(rendered.getByText('A draft.')).toBeVisible();
+  expect(rendered.queryByText(/Not sent/u)).toBeNull();
 });
