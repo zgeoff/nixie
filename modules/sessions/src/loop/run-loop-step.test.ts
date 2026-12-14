@@ -1545,16 +1545,15 @@ test('it stops a guest that starts after a session cleanup aborted the step, and
   ]);
 
   const stops = { count: 0 };
-  const cleanups: Promise<void>[] = [];
+  const starting = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const stopped = Promise.withResolvers<void>();
 
   const started = await ctx.startRunner([], {
     startGuest: async () => {
-      cleanups.push(started.runner.cleanupSessions({ itemID: 'item-kale' }));
+      starting.resolve();
 
-      // the cleanup aborts the step once its read of the held sandbox resolves, a microtask later
-      await new Promise((resolve) => {
-        setImmediate(resolve);
-      });
+      await resume.promise;
 
       const guest = await scripted.startGuest();
 
@@ -1563,14 +1562,25 @@ test('it stops a guest that starts after a session cleanup aborted the step, and
         stop: () => {
           stops.count += 1;
 
+          stopped.resolve();
+
           return Promise.reject(new Error('the sandbox is gone'));
         },
       };
     },
   });
 
-  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
-  await Promise.all(cleanups);
+  const sending = ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  await starting.promise;
+
+  await started.runner.cleanupSessions({ itemID: 'item-kale' });
+
+  await sending;
+
+  resume.resolve();
+
+  await stopped.promise;
 
   const records = await ctx.readKinds(['task.step_errored', 'task.step_interrupted']);
 
