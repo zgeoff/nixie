@@ -284,21 +284,16 @@ test.each(['computer.run', 'account.sign_in', 'wallet.pay'])(
 );
 
 test.each([
-  { order: 'computer first', state: 'held' },
-  { order: 'computer first', state: 'released' },
-  { order: 'Google first', state: 'held' },
-  { order: 'Google first', state: 'released' },
+  { state: 'held', expected: ['gmail.', 'calendar.', 'drive.', 'computer.'] },
+  { state: 'released', expected: ['gmail.', 'calendar.', 'drive.'] },
 ])(
-  'it keeps disabled Google tools on hold with $order and the computer $state',
+  'it holds the same tools in either registration order with the computer $state and Google off',
   async (scenario) => {
     const ctx = await setupTest();
 
     const actions = { connectors: new Map() };
-
-    const added =
-      scenario.order === 'computer first'
-        ? addGoogleConnectors(addComputerConnector(actions, ctx.tools), null)
-        : addComputerConnector(addGoogleConnectors(actions, null), ctx.tools);
+    const computerFirst = addGoogleConnectors(addComputerConnector(actions, ctx.tools), null);
+    const googleFirst = addComputerConnector(addGoogleConnectors(actions, null), ctx.tools);
 
     await ctx.computer.takeover.start('laptop');
 
@@ -306,11 +301,13 @@ test.each([
       await ctx.computer.takeover.end('user', 'laptop');
     }
 
-    const held = added.readHeldToolPrefixes?.();
-    const google = ['gmail.', 'calendar.', 'drive.'];
-    const expected = scenario.state === 'held' ? [...google, 'computer.'] : google;
+    const held = [computerFirst, googleFirst].map(
+      (queue) => new Set(queue.readHeldToolPrefixes?.()),
+    );
 
-    expect(new Set(held)).toStrictEqual(new Set(expected));
+    const expected = new Set(scenario.expected);
+
+    expect(held).toStrictEqual([expected, expected]);
   },
 );
 
