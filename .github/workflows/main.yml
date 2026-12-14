@@ -797,9 +797,9 @@ jobs:
   release-images:
     needs: [release, images, release-assets]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
-      needs.images.result == 'success' && needs.release-assets.result == 'success' &&
-      needs.release-assets.outputs.tag != '' }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.release-assets.result == 'success' &&
+      needs.release-assets.outputs.tag != '' && needs.images.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     environment: release
     concurrency:
       group: release
