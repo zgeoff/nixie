@@ -1115,10 +1115,8 @@ test.each([['task.step_errored'], ['task.step_interrupted']])(
     const items = buildActivity([started, kept, ended]);
 
     expect(
-      items.flatMap((item) =>
-        item.kind === 'message' ? [{ message: item.record.message, cause: item.cause }] : [],
-      ),
-    ).toStrictEqual([{ message: { text: 'I have watered the tomatoes.' }, cause: undefined }]);
+      items.flatMap((item) => (item.kind === 'message' ? [item.record.message] : [])),
+    ).toStrictEqual([{ text: 'I have watered the tomatoes.' }]);
   },
 );
 
