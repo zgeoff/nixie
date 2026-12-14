@@ -5,13 +5,14 @@ test('it reads a direct profile with its context tokens, cache lifetime and pric
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-sonnet-5-5',
         effort: 'medium',
-        context_tokens: 400_000,
+
         cache_ttl: '1h',
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
       },
@@ -23,15 +24,18 @@ test('it reads a direct profile with its context tokens, cache lifetime and pric
     profiles: {
       'chat-direct': {
         id: 'chat-direct',
-        harness: 'agent-sdk',
+
+        api: 'anthropic-messages',
         baseURL: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        authHeader: 'x-api-key',
+
         model: 'claude-sonnet-5-5',
         effort: 'medium',
-        outsideClaude: null,
-        providerPin: null,
-        contextTokens: 400_000,
+
+        contextWindow: 400_000,
+        images: { count: 100, bytes: 25_165_824 },
+        planLogin: false,
+        toolSearch: true,
         cacheTTL: '1h',
         prices: { input: 3, cacheWrite: 3.75, cacheWrite1h: 6, cachedInput: 0.3, output: 15 },
       },
@@ -48,168 +52,15 @@ test('it reads a direct profile with its context tokens, cache lifetime and pric
   });
 });
 
-test('it reads an aggregator profile with its provider pin and the role map into their typed shape', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      'background-aggregator': {
-        harness: 'agent-sdk',
-        base_url: 'https://gateway.example/anthropic',
-        credential: 'deployment:gateway',
-        auth_header: 'bearer',
-        model: 'glm-5.3',
-        effort: 'low',
-        outside_claude: true,
-        provider_pin: 'z-ai',
-        prices: { input: 1, cache_write: 1.25, cache_write_1h: 2, cached_input: 0.1, output: 4 },
-      },
-      'task-claude': {
-        harness: 'agent-sdk',
-        base_url: 'https://gateway.example/anthropic',
-        credential: 'deployment:gateway',
-        auth_header: 'bearer',
-        model: 'claude-test-1',
-        effort: 'low',
-        prices: { input: 1, cache_write: 1.25, cache_write_1h: 2, cached_input: 0.1, output: 4 },
-      },
-    },
-    roles: {
-      conversation: 'background-aggregator',
-      task: 'task-claude',
-    },
-  });
-
-  expect(result.data).toStrictEqual({
-    profiles: {
-      'background-aggregator': {
-        id: 'background-aggregator',
-        harness: 'agent-sdk',
-        baseURL: 'https://gateway.example/anthropic',
-        credential: 'deployment:gateway',
-        authHeader: 'bearer',
-        model: 'glm-5.3',
-        effort: 'low',
-        outsideClaude: true,
-        providerPin: 'z-ai',
-        contextTokens: null,
-        cacheTTL: '5m',
-        prices: { input: 1, cacheWrite: 1.25, cacheWrite1h: 2, cachedInput: 0.1, output: 4 },
-      },
-      'task-claude': {
-        id: 'task-claude',
-        harness: 'agent-sdk',
-        baseURL: 'https://gateway.example/anthropic',
-        credential: 'deployment:gateway',
-        authHeader: 'bearer',
-        model: 'claude-test-1',
-        effort: 'low',
-        outsideClaude: null,
-        providerPin: null,
-        contextTokens: null,
-        cacheTTL: '5m',
-        prices: { input: 1, cacheWrite: 1.25, cacheWrite1h: 2, cachedInput: 0.1, output: 4 },
-      },
-    },
-    roles: {
-      conversation: 'background-aggregator',
-      task: 'task-claude',
-    },
-    selectable: [],
-    limits: {
-      taskRun: { default: {}, max: {} },
-      day: { turns: 1000, turnCap: 2000 },
-      month: { turns: 20_000 },
-      unansweredRequests: 3,
-      modelCallsPerTurn: 100,
-    },
-  });
-});
-
-test.each([
-  ['zero', 0],
-  ['a negative count', -400_000],
-  ['a fraction', 400_000.5],
-  ['a string', '400000'],
-  ['a count below the CLI minimum', 99_999],
-  ['a count above the CLI maximum', 1_000_001],
-])('it refuses %s as the context tokens', (_label, contextTokens) => {
+test('it refuses a cache lifetime outside the supported range', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-test-1',
-        effort: 'medium',
-        context_tokens: contextTokens,
-      },
-    },
-    roles: { conversation: 'chat-direct' },
-  });
 
-  expect(result.error?.issues).toPartiallyContain({
-    path: ['profiles', 'chat-direct', 'context_tokens'],
-  });
-});
-
-test.each([
-  ['claude-haiku-4-5', 200_000],
-  ['claude-sonnet-5-5', 1_000_000],
-  ['claude-fable-5-2', 400_000],
-  ['claude-haiku-5-5[1m]', 1_000_000],
-  ['anthropic/claude-sonnet-5-5', 400_000],
-  ['claude-mythos-preview', 1_000_000],
-])('it reads %s with a context cap of %d, within the window the CLI assumes', (model, cap) => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      'chat-direct': {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model,
-        effort: 'medium',
-        context_tokens: cap,
-        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-      },
-    },
-    roles: { conversation: 'chat-direct' },
-  });
-
-  expect(result.data?.profiles['chat-direct']).toMatchObject({ model, contextTokens: cap });
-});
-
-test('it refuses a context cap larger than the window the CLI assumes for the model', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      'chat-direct': {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-haiku-4-5',
-        effort: 'medium',
-        context_tokens: 200_001,
-      },
-    },
-    roles: { conversation: 'chat-direct' },
-  });
-
-  expect(result.error?.issues).toPartiallyContain({
-    path: ['profiles', 'chat-direct', 'context_tokens'],
-    message:
-      'the context cap of 200001 tokens is larger than the 200000-token window the Claude CLI assumes for claude-haiku-4-5',
-  });
-});
-
-test('it refuses a cache lifetime the CLI does not take', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      'chat-direct': {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+        context_window: 400_000,
         model: 'claude-sonnet-5-5',
         effort: 'medium',
         cache_ttl: '30m',
@@ -227,10 +78,11 @@ test('it refuses a config with the conversation role unset', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
       },
@@ -248,10 +100,11 @@ test('it refuses a role that names no profile', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
       },
@@ -266,10 +119,11 @@ test('it refuses a credential reference outside the secrets file', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'vault:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
       },
@@ -286,10 +140,11 @@ test('it refuses a price table without the 1-hour cache write price', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
         prices: { input: 3, cache_write: 3.75, cached_input: 0.3, output: 15 },
@@ -307,21 +162,23 @@ test('it reads the selectable models and the task run limits that the config set
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
       },
       'router-b': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://router.example/anthropic',
         credential: 'deployment:router',
-        auth_header: 'bearer',
+
+        context_window: 400_000,
         model: 'other-family-test-3',
-        outside_claude: false,
+
         effort: 'low',
         prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
       },
@@ -358,10 +215,11 @@ test('it refuses a selectable model that names an undefined profile', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
       },
@@ -383,10 +241,11 @@ test.each([
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
       },
@@ -404,10 +263,11 @@ test('it defaults the turn cap of the day to twice its turns', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -426,10 +286,11 @@ test.each(['day', 'month'])(
     const result = modelsConfigSchema.safeParse({
       profiles: {
         'chat-direct': {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://api.anthropic.com',
           credential: 'deployment:anthropic',
-          auth_header: 'x-api-key',
+
+          context_window: 400_000,
           model: 'claude-test-1',
           effort: 'medium',
           prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -447,10 +308,11 @@ test('it reads the day and month limits that the config sets', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -473,10 +335,11 @@ test('it reads the count of unanswered requests that the config sets', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
       },
@@ -491,10 +354,11 @@ test('it reads the count of unanswered requests that the config sets', () => {
 test('it reads the most model requests of a task turn that the config sets, and defaults to 100', () => {
   const profiles = {
     'chat-direct': {
-      harness: 'agent-sdk',
+      api: 'anthropic-messages',
       base_url: 'https://api.anthropic.com',
       credential: 'deployment:anthropic',
-      auth_header: 'x-api-key',
+
+      context_window: 400_000,
       model: 'claude-test-1',
       effort: 'medium',
     },
@@ -517,10 +381,11 @@ test('it refuses a day turn cap below the day turns', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -540,10 +405,11 @@ test.each([
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         effort: 'medium',
         prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -560,10 +426,11 @@ test('it refuses an unknown key, so a typo never passes as a default', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-test-1',
         efort: 'medium',
       },
@@ -574,184 +441,15 @@ test('it refuses an unknown key, so a typo never passes as a default', () => {
   expect(result.error?.issues).toPartiallyContain({ path: ['profiles', 'chat-direct'] });
 });
 
-test('it refuses a profile that names no harness, and names the profile and the fix', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      'chat-direct': {
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-test-1',
-        effort: 'medium',
-      },
-    },
-    roles: { conversation: 'chat-direct' },
-  });
-
-  expect(result.error?.issues).toStrictEqual([
-    expect.objectContaining({
-      path: ['profiles', 'chat-direct', 'harness'],
-      message: 'the profile chat-direct names no harness; add harness: agent-sdk or harness: loop',
-    }),
-  ]);
-});
-
-test('it refuses a profile on a harness that has no record', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      'chat-direct': {
-        harness: 'gemini',
-        base_url: 'https://api.gemini.example.test',
-        credential: 'deployment:gemini',
-        model: 'gem-test-1',
-        effort: 'medium',
-      },
-    },
-    roles: { conversation: 'chat-direct' },
-  });
-
-  expect(result.error?.issues).toStrictEqual([
-    expect.objectContaining({
-      path: ['profiles', 'chat-direct', 'harness'],
-      message:
-        'the profile chat-direct names the harness gemini, which nixie does not run; use harness: agent-sdk or harness: loop',
-    }),
-  ]);
-});
-
-test('it explains how to move a codex task profile to loop', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      chat: {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.example.test',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-test-1',
-        effort: 'medium',
-      },
-      'work-codex': {
-        harness: 'codex',
-        base_url: 'https://api.openai.example.test',
-        credential: 'deployment:openai',
-        model: 'gpt-test-1',
-        effort: 'medium',
-        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 1, output: 1 },
-      },
-    },
-    roles: { conversation: 'chat', task: 'work-codex' },
-  });
-
-  expect(result.error?.issues).toStrictEqual([
-    expect.objectContaining({
-      path: ['profiles', 'work-codex', 'harness'],
-      message:
-        'the profile work-codex uses the removed codex harness. Set harness: loop, api: openai-responses and context_window. Replace chatgpt_login with plan_login for a ChatGPT plan',
-    }),
-  ]);
-});
-
-test('it refuses a profile with no outside_claude and a model ID without claude', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      router: {
-        harness: 'agent-sdk',
-        base_url: 'https://gateway.example/anthropic',
-        credential: 'deployment:gateway',
-        auth_header: 'bearer',
-        model: 'glm-5.3',
-        effort: 'low',
-        prices: { input: 1, cache_write: 1.25, cache_write_1h: 2, cached_input: 0.1, output: 4 },
-      },
-    },
-    roles: { conversation: 'router' },
-  });
-
-  expect(result.error?.issues).toPartiallyContain({
-    path: ['profiles', 'router', 'outside_claude'],
-    message:
-      'the model glm-5.3 names no Claude model, so the profile must state outside_claude: true or false',
-  });
-});
-
-test.each([true, false])(
-  'it loads a model ID without claude when the profile states outside_claude: %p',
-  (outsideClaude) => {
-    const result = modelsConfigSchema.safeParse({
-      profiles: {
-        router: {
-          harness: 'agent-sdk',
-          base_url: 'https://gateway.example/anthropic',
-          credential: 'deployment:gateway',
-          auth_header: 'bearer',
-          model: 'glm-5.3',
-          outside_claude: outsideClaude,
-          effort: 'low',
-          prices: { input: 1, cache_write: 1.25, cache_write_1h: 2, cached_input: 0.1, output: 4 },
-        },
-      },
-      roles: { conversation: 'router' },
-    });
-
-    expect(result.data?.profiles['router']).toMatchObject({ outsideClaude });
-  },
-);
-
-test('it loads a Claude model ID with no outside_claude and reads the mark as null', () => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      chat: {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-sonnet-5-5',
-        effort: 'low',
-        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-      },
-    },
-    roles: { conversation: 'chat' },
-  });
-
-  expect(result.data?.profiles['chat']).toMatchObject({ outsideClaude: null });
-});
-
-test.each([
-  ['no outside_claude', undefined],
-  ['outside_claude: false', false],
-])('it refuses a provider pin on a profile with %s', (_label, outsideClaude) => {
-  const result = modelsConfigSchema.safeParse({
-    profiles: {
-      chat: {
-        harness: 'agent-sdk',
-        base_url: 'https://api.anthropic.com',
-        credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
-        model: 'claude-sonnet-5-5',
-        effort: 'low',
-        provider_pin: 'z-ai',
-        ...(outsideClaude === undefined ? {} : { outside_claude: outsideClaude }),
-        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
-      },
-    },
-    roles: { conversation: 'chat' },
-  });
-
-  expect(result.error?.issues).toPartiallyContain({
-    path: ['profiles', 'chat', 'provider_pin'],
-    message:
-      'a provider pin changes the request body, which nixie does only for a profile outside Claude',
-  });
-});
-
 test('it reads a profile that names a stored credential beside the deployment form', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       'chat-stored': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://api.anthropic.com',
         credential: 'stored:work-key',
-        auth_header: 'x-api-key',
+
+        context_window: 400_000,
         model: 'claude-sonnet-5-5',
         effort: 'medium',
       },
@@ -768,10 +466,11 @@ test.each(['stored:', 'stored:Work Key', 'vault:work-key'])(
     const result = modelsConfigSchema.safeParse({
       profiles: {
         chat: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://api.anthropic.com',
           credential,
-          auth_header: 'x-api-key',
+
+          context_window: 400_000,
           model: 'claude-sonnet-5-5',
           effort: 'medium',
         },
@@ -780,5 +479,30 @@ test.each(['stored:', 'stored:Work Key', 'vault:work-key'])(
     });
 
     expect(result.success).toBe(false);
+  },
+);
+
+test.each(['loop', 'retired'])(
+  'it explains how to remove harness: %s from a profile',
+  (harness) => {
+    const result = modelsConfigSchema.safeParse({
+      profiles: {
+        direct: {
+          harness,
+          api: 'anthropic-messages',
+          base_url: 'https://models.example.test',
+          credential: 'deployment:models',
+          model: 'sample',
+          effort: 'medium',
+          context_window: 120_000,
+        },
+      },
+      roles: { conversation: 'direct' },
+    });
+
+    expect(result.error?.issues).toPartiallyContain({
+      path: ['profiles', 'direct', 'harness'],
+      message: 'remove harness from the profile and set api and context_window',
+    });
   },
 );

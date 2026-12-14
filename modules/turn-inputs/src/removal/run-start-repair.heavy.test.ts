@@ -117,7 +117,7 @@ test('it removes a row left in writing and its stray file', async () => {
       role: 'task',
       profile: 'main',
       model: 'm',
-      harness: 'agent-sdk',
+      harness: 'loop',
       api: 'anthropic-messages',
       endpoint: 'messages',
       route: 'claude',

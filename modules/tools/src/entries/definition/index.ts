@@ -31,7 +31,6 @@ export type {
   DeadlineResolution,
   InputResolution,
   DestinationResolution,
-  GuestToolRun,
   JsonSchema,
   JsonToolDefinition,
   KeyedCallRequest,

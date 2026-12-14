@@ -52,12 +52,10 @@ derives the advertised JSON Schema from the Zod schema.
 ## Deferred tools
 
 Mark listed tools for deferral at the endpoint if they are outside nixie's preloaded set, including
-tools from connected MCP servers. For Agent SDK profiles without request rewriting, the conversation
-can list groups with deferred tools in scope. For deferred tools, the endpoint can use group text or
-an MCP server description as a search hint. Claude Code's `ToolSearch` loads selected schemas in the
-guest for later model requests. For profiles outside Claude that use the request rewriter, the guest
-strips Claude's placeholder and deferral field from the model requests it forwards. Apply the same
-call checks on the host regardless of how the assistant found the tool.
+tools from connected MCP servers. When a profile enables tool search, the assistant calls
+`tool.search` to load a tool's schema. The host records the load in the transcript so a later
+request can use the same schema. With tool search off, the assistant receives the available schemas
+at the start. The host checks each call against the current scope and policy.
 
 ## The call's scope and result
 

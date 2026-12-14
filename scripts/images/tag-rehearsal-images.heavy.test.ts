@@ -19,7 +19,7 @@ function setupTest() {
 
   writeFileSync(
     join(directory, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   return {
@@ -55,7 +55,7 @@ test('it tags every image twice, sandbox images first and nixie last', async () 
       argv: [
         '.github/scripts/tag-images.sh',
         '0.0.0-rehearsal',
-        'r/nixie-conversation@sha256:aa11',
+        'r/nixie-loop@sha256:aa11',
         'r/nixie-fetch@sha256:bb22',
         'r/nixie-backup@sha256:ab12',
         'r/nixie-web@sha256:cc33',
@@ -67,7 +67,7 @@ test('it tags every image twice, sandbox images first and nixie last', async () 
       argv: [
         '.github/scripts/tag-images.sh',
         '0.0.0-rehearsal',
-        'r/nixie-conversation@sha256:aa11',
+        'r/nixie-loop@sha256:aa11',
         'r/nixie-fetch@sha256:bb22',
         'r/nixie-backup@sha256:ab12',
         'r/nixie-web@sha256:cc33',
@@ -97,7 +97,7 @@ test('it lists each image and its digest in the summary', async () => {
     [
       '| Image | Digest |',
       '| ----- | ------ |',
-      '| `r/nixie-conversation` | `sha256:aa11` |',
+      '| `r/nixie-loop` | `sha256:aa11` |',
       '| `r/nixie-fetch` | `sha256:bb22` |',
       '| `r/nixie-backup` | `sha256:ab12` |',
       '| `r/nixie-web` | `sha256:cc33` |',
@@ -116,7 +116,7 @@ test('it stops, and writes no summary, when the first tag run fails', async () =
         args: [
           '.github/scripts/tag-images.sh',
           '0.0.0-rehearsal',
-          'r/nixie-conversation@sha256:aa11',
+          'r/nixie-loop@sha256:aa11',
           'r/nixie-fetch@sha256:bb22',
           'r/nixie-backup@sha256:ab12',
           'r/nixie-web@sha256:cc33',

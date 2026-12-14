@@ -54,7 +54,6 @@ export async function readListedTools(
   onTestFinished(() => endpoint.stop());
 
   const run = await endpoint.startRun({
-    toolUseMetaKey: null,
     runID: crypto.randomUUID(),
     thread: 'thread-1',
     tools: [...tools],

@@ -81,14 +81,11 @@ Turbo keeps the memory package from depending on the notebook package.
 Keep module specifiers visible to Oxlint. In files Oxlint checks, the `zgeoff/import-zones` rule
 rejects imports of the listed libraries outside their zones and import expressions whose module name
 it cannot determine. Call a restricted library from product code only in the package listed below.
-Keep product calls to the Claude Agent SDK inside the conversation guest so the loop that runs the
-assistant stays on the sandbox side. Keep calls to the provider package `@earendil-works/pi-ai`
-inside the loop guest, so the code that sends a model request for the loop harness stays on the
-sandbox side too.
+Import `@earendil-works/pi-ai` only in the loop guest. The guest sends one request and parses the
+provider response inside the sandbox.
 
 | Library                        | Import zone             |
 | ------------------------------ | ----------------------- |
-| Claude Agent SDK               | `guests/conversation`   |
 | imp client                     | `adapters/sandbox-imp`  |
 | atc client                     | `adapters/coding-atc`   |
 | `bun:sqlite`                   | `libs/db`               |

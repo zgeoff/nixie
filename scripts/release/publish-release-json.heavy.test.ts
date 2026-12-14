@@ -43,7 +43,7 @@ test('it builds release.json from the notes summaries and publishes it', async (
       VERSION: '0.59.0',
       SHA: 'a1b2c3',
       SANDBOX_MANIFEST:
-        '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
+        '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
       BACKUP: 'ghcr.io/heynixie/nixie-backup@sha256:ab12',
       NIXIE: 'ghcr.io/heynixie/nixie@sha256:cc33',
       WEB: 'ghcr.io/heynixie/nixie-web@sha256:dd44',
@@ -61,7 +61,7 @@ test('it builds release.json from the notes summaries and publishes it', async (
   );
 
   expect(readFileSync(join(ctx.runnerTemp, 'sandbox-manifest.json'), 'utf8')).toBe(
-    '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}\n',
   );
 
   expect(readStubCalls(ctx.binPath)).toMatchObject([
@@ -147,7 +147,7 @@ test('it fails, and publishes nothing, when release.json cannot be built', async
       VERSION: '0.59.0',
       SHA: 'a1b2c3',
       SANDBOX_MANIFEST:
-        '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
+        '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
       BACKUP: 'ghcr.io/heynixie/nixie-backup@sha256:ab12',
       NIXIE: 'ghcr.io/heynixie/nixie@sha256:cc33',
       WEB: 'ghcr.io/heynixie/nixie-web@sha256:dd44',

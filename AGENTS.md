@@ -111,7 +111,6 @@ Boundaries:
 
 The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
 
-- The Agent SDK: `guests/conversation`.
 - imp's client: `adapters/sandbox-imp`.
 - atc's client: `adapters/coding-atc`.
 - `bun:sqlite`: `libs/db`. Keep the Kysely dialect in `libs/db` yourself, because the rule has no
@@ -129,16 +128,6 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
   user agreed. Run spikes, close questions that evidence or an existing decision settles, and set
   configurable defaults for tuning values without asking.
 - **Repo-sync PRs.** A sync PR that repo-sync opens merges without asking, once CI is green.
-- **Agent SDK bump PRs.** Never merge a PR that changes the `@anthropic-ai/claude-agent-sdk` version
-  until 2 runs of the `test:model-api` lane have passed. One is the `sdk-contract` check of the PR's
-  latest push, whose job ran the lane on GitHub's merge of the PR into its base. The other is a
-  by-hand run of the whole lane at the PR's head commit in an [imp](docs/glossary.md), whose output
-  an agent posts as a comment, following the
-  [SDK contract suite runbook](docs/runbooks/sdk-contract-suite.md). The job in
-  `.github/workflows/sdk-contract.yml` runs the lane through OpenRouter on such a PR, and the 5
-  tests in the 3 files that need an imp broker skip there. On a fork's PR, which gets no secret, the
-  job passes with a warning and runs nothing, so only the by-hand run counts. The check is optional:
-  never add it to the required checks. Renovate labels such a PR `agent-sdk` and never merges it.
 - **Plans.** Put a plan for work about to be built in its Linear issue or its PR, never in `docs/`.
   Keep planned work, open choices and later stages in the nixie project in Linear.
 
@@ -185,7 +174,7 @@ a secret value, and never write one to a file in the repo.
   `bun run test:related` by hand first.
 - Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
   Outside CI, rig and the test preload refuse a wide test run and say why. Run a whole lane only
-  when a runbook's command sets `RIG_ALLOW_WIDE_RUN=1`, such as the SDK contract suite's.
+  when a runbook's command sets `RIG_ALLOW_WIDE_RUN=1`.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and

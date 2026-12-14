@@ -18,6 +18,9 @@
 - [Actions](architecture/core/actions.md)
 - [Definitions](architecture/core/definitions.md)
 - [Conversation turns](architecture/core/conversation-turns.md)
+- [Loop steps](architecture/core/loop-steps.md)
+- [Transcript records](architecture/core/loop-records.md)
+- [The loop guest](architecture/core/loop-guest.md)
 - [Memory](architecture/core/memory.md)
 - [Triggers, wake-ups and schedules](architecture/core/triggers.md)
 
@@ -68,7 +71,7 @@
 - [Connect an MCP server](guides/mcp-servers.md)
 - [Lock a vault entry](guides/vault.md)
 - [Set up voice calls](guides/voice-calls.md)
-- [Move a role to the loop harness](guides/loop-harness.md)
+- [Configure model profiles](guides/loop-harness.md)
 
 ### Task examples
 
@@ -81,7 +84,6 @@
 - [Release nixie](runbooks/releasing.md)
 - [Upgrade and roll back](runbooks/upgrades.md)
 - [Run a preview](runbooks/preview.md)
-- [Run the Agent SDK contract suite](runbooks/sdk-contract-suite.md)
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md)
 - [Choose a verification check](runbooks/evidence-lanes.md)
 - [Declare an erasable kind](runbooks/declare-an-erasable-kind.md)
@@ -98,13 +100,6 @@
 - [Camera, speaker and microphone](design/queue/devices.md)
 - [Forget a vault entry from a record](design/queue/erasure.md)
 - [The offsite replica](design/queue/offsite-replica.md)
-
-### Loop harness
-
-- [Remaining harness work](design/queue/loop-harness/README.md)
-- [The harness guest](design/queue/loop-harness/guest.md)
-- [Remaining transcript work](design/queue/loop-harness/records.md)
-- [Harness steps](design/queue/loop-harness/steps.md)
 
 ## Decisions
 

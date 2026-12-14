@@ -4,7 +4,6 @@ import type { GuestCommand, Sandbox, SandboxAdapter, SandboxLimits } from '@heyn
 import { buildSandboxSpec, findKeptSandbox, removeSandboxes } from '@heynixie/sandbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
-import { writeReplacedSession } from './write-replaced-session';
 
 export interface ConversationSandboxSpec {
   readonly context: TasksContext;
@@ -42,13 +41,6 @@ export async function setupConversationSandbox(
   const replaced = existing.filter((sandbox) => sandbox !== kept);
 
   const target = await (kept ?? options.sandboxes.create(spec));
-
-  await writeReplacedSession({
-    ...options,
-    listSessionFiles: options.harness.session?.listFiles ?? null,
-    replaced,
-    target,
-  });
 
   await removeSandboxes(replaced, options.log);
 

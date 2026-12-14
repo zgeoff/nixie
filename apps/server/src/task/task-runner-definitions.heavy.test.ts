@@ -8,10 +8,11 @@ import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildReminderSetTool, remindersProjections } from '@heynixie/reminders';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
-import { buildStubGuestSandboxes, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
+import { buildStubGuestSandboxes } from '@heynixie/sandbox/test-utils';
 import {
   buildRunSettings,
   startConversationRunner,
+  startLoopGuest,
   startSandboxRunner,
 } from '@heynixie/sessions/runner';
 import {
@@ -46,7 +47,6 @@ import {
   buildMockToolCall,
   buildMockToolContext,
   buildMockToolDefinition,
-  sendTestToolCall,
   testToolTextValues,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
@@ -67,21 +67,22 @@ async function setupTest() {
   const models = modelsConfigSchema.parse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://models.example.test',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+        context_window: 200_000,
+        tool_search: false,
         model: 'claude-test-1',
         effort: 'low',
       },
       errands: {
-        harness: 'agent-sdk',
+        api: 'anthropic-messages',
         base_url: 'https://models.example.test',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
+        context_window: 200_000,
+        tool_search: false,
         model: 'claude-test-errands',
         effort: 'low',
-        context_tokens: 200_000,
         prices: {
           input: 0,
           cache_write: 0,
@@ -224,11 +225,12 @@ async function setupTest() {
     steps: tools.steps,
     startTaskRunner: (route?: TaskRunnerRoute) =>
       startSandboxRunner({
+        loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
         context: host.context,
         models,
         credentials,
         sandboxes: route?.sandboxes ?? host.sandboxes,
-        images: { conversation: 'nixie-conversation-0123456789ab' },
+        images: { loop: 'nixie-loop-0123456789ab' },
         tools: route?.tools ?? tools.endpoint,
         memory: () => memory,
         getDefinitions: () => definitions,
@@ -252,8 +254,9 @@ async function setupTest() {
         clearFetchPauses: () => {},
         log: () => {},
       }),
-    startConversation: (sandboxes: ReturnType<typeof buildStubSandboxes>) =>
+    startConversation: (sandboxes: ReturnType<typeof buildStubGuestSandboxes>) =>
       startConversationRunner({
+        loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
         context: host.context,
         profile: {
           profile: resolveRoleProfile(models, 'conversation'),
@@ -263,10 +266,10 @@ async function setupTest() {
         sandboxes: sandboxes.adapter,
         tools: tools.endpoint,
         toolNames: [],
-        image: 'conversation',
+        image: 'loop',
         limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
         command: {
-          argv: ['bun', '/opt/nixie/conversation/src/main.ts'],
+          argv: ['bun', '/opt/nixie/loop/src/main.ts'],
           env: {},
         },
         getDefinitions: () => definitions,
@@ -283,28 +286,19 @@ async function setupTest() {
         clearFetchPauses: () => {},
         log: () => {},
       }),
-    startToolGuest: (endpoint: Pick<ToolEndpoint, 'getToolTarget'>) =>
+    startToolGuest: () =>
       buildStubGuestSandboxes({
         recorder: buildSandboxRecorder({
           log: host.context.log,
           definitions: host.context.definitions,
         }),
-        callTool: (call) =>
-          sendTestToolCall({
-            target: endpoint.getToolTarget({
-              id: call.sandboxID,
-              owner: call.owner,
-            }),
-            token: call.token,
-            name: call.name,
-            input: call.input,
-          }),
         countTokens: (text) => text.length,
       }),
     startToolEndpoint: async (extraTools: readonly ToolDefinition[] = []) => {
       const registry = buildToolRegistry([...mockTools, ...extraTools], testToolTextValues);
 
       const endpoint = await startToolEndpoint({
+        requireStepHeld: () => Promise.resolve(),
         logger: () => {},
         socketDir: join(host.dataDir, 'run-tools'),
         registry,
@@ -368,7 +362,9 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
 
   ctx.defer(() => runner.stop());
 
-  await runNextStep(ctx.context, runner.runStep);
+  const error = await runNextStep(ctx.context, runner.runStep);
+
+  expect(error).toBeNull();
 
   const [fire] = await readRecords(ctx.context.log, {
     afterSequence: fireSequence - 1,
@@ -385,7 +381,6 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
 
   const run = await endpoint.startRun({
     runID: 'run-fire',
-    toolUseMetaKey: null,
     thread: taskID,
     tools: offered,
     model: { model: 'claude-test-errands', profile: 'errands' },
@@ -478,7 +473,7 @@ test.each([
   async (_name, trigger) => {
     const ctx = await setupTest();
 
-    const sandboxes = buildStubSandboxes();
+    const sandboxes = ctx.startToolGuest();
 
     await createConversationTask(ctx.context);
 
@@ -491,33 +486,7 @@ test.each([
     const runner = await ctx.startConversation(sandboxes);
 
     ctx.defer(() => runner.stop());
-
-    sandboxes.setGuestScript((turn) => [
-      { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-      {
-        type: 'assistant',
-        messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
-        text: 'I will remind you to call.',
-        toolUses: [],
-      },
-      {
-        type: 'ended',
-        boundary: {
-          harness: 'agent-sdk',
-          sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
-          messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
-        },
-        outcome: 'finished',
-        stopReason: 'end_turn',
-        turns: 1,
-        usage: {
-          inputTokens: 10,
-          outputTokens: 5,
-          cacheReadTokens: 0,
-          cacheWriteTokens: 0,
-        },
-      },
-    ]);
+    sandboxes.addReplies({ text: 'I will remind you to call.' });
 
     await ctx.runFiresUntil(20_760_000);
 
@@ -591,7 +560,7 @@ test('it starts a task run of a wakeable definition task on a question from the 
 
   const endpoint = await ctx.startToolEndpoint([buildTaskMessageTool(ctx.context, messaging)]);
 
-  const taskGuest = ctx.startToolGuest(endpoint);
+  const taskGuest = ctx.startToolGuest();
 
   const taskRunner = await ctx.startTaskRunner({
     sandboxes: taskGuest.adapter,
@@ -616,7 +585,9 @@ test('it starts a task run of a wakeable definition task on a question from the 
     { text: 'Replied.' },
   );
 
-  await runNextStep(ctx.context, taskRunner.runStep);
+  const error = await runNextStep(ctx.context, taskRunner.runStep);
+
+  expect(error).toBeNull();
 
   const run = await readOpenRun(ctx.context.log.writer.db, taskID);
 
@@ -624,38 +595,12 @@ test('it starts a task run of a wakeable definition task on a question from the 
     turn.input.map((message) => message.text).join('\n'),
   );
 
-  const sandboxes = buildStubSandboxes();
+  const sandboxes = ctx.startToolGuest();
 
   const conversationRunner = await ctx.startConversation(sandboxes);
 
   ctx.defer(() => conversationRunner.stop());
-
-  sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    {
-      type: 'assistant',
-      messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d012',
-      text: 'The tomatoes were watered at 06:30.',
-      toolUses: [],
-    },
-    {
-      type: 'ended',
-      boundary: {
-        harness: 'agent-sdk',
-        sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d011',
-        messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d012',
-      },
-      outcome: 'finished',
-      stopReason: 'end_turn',
-      turns: 1,
-      usage: {
-        inputTokens: 10,
-        outputTokens: 5,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      },
-    },
-  ]);
+  sandboxes.addReplies({ text: 'The tomatoes were watered at 06:30.' });
 
   await runNextStep(ctx.context, conversationRunner.runStep);
 
@@ -746,33 +691,12 @@ test.each([
 
     await row.leaveForce(ctx);
 
-    const sandboxes = buildStubSandboxes();
+    const sandboxes = ctx.startToolGuest();
 
     const runner = await ctx.startConversation(sandboxes);
 
     ctx.defer(() => runner.stop());
-
-    sandboxes.setGuestScript((turn) => [
-      { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-      {
-        type: 'assistant',
-        messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d022',
-        text: 'The tomatoes were watered.',
-        toolUses: [],
-      },
-      {
-        type: 'ended',
-        boundary: {
-          harness: 'agent-sdk',
-          sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d021',
-          messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d022',
-        },
-        outcome: 'finished',
-        stopReason: 'end_turn',
-        turns: 1,
-        usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      },
-    ]);
+    sandboxes.addReplies({ text: 'The tomatoes were watered.' });
 
     const claim = await claimTask(ctx.context, {
       holder: 'runner-a',

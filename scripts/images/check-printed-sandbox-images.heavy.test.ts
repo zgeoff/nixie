@@ -30,7 +30,7 @@ test('it passes when nixie prints the manifest refs, each under its key name', a
 
   writeFileSync(
     join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   createStubBin(ctx.binPath, 'docker', {
@@ -48,9 +48,9 @@ test('it passes when nixie prints the manifest refs, each under its key name', a
           'sandbox-manifest',
         ],
         stdout: JSON.stringify({
-          conversation: {
-            ref: 'r/nixie-conversation@sha256:aa11',
-            name: 'nixie-conversation-0123456789ab',
+          loop: {
+            ref: 'r/nixie-loop@sha256:aa11',
+            name: 'nixie-loop-0123456789ab',
           },
           fetch: { ref: 'r/nixie-fetch@sha256:bb22', name: 'nixie-fetch-ba9876543210' },
         }),
@@ -72,7 +72,7 @@ test('it fails when nixie prints another ref than the manifest', async () => {
 
   writeFileSync(
     join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   createStubBin(ctx.binPath, 'docker', {
@@ -90,9 +90,9 @@ test('it fails when nixie prints another ref than the manifest', async () => {
           'sandbox-manifest',
         ],
         stdout: JSON.stringify({
-          conversation: {
-            ref: 'r/nixie-conversation@sha256:aa11',
-            name: 'nixie-conversation-0123456789ab',
+          loop: {
+            ref: 'r/nixie-loop@sha256:aa11',
+            name: 'nixie-loop-0123456789ab',
           },
           fetch: { ref: 'r/nixie-fetch@sha256:ee55', name: 'nixie-fetch-ba9876543210' },
         }),
@@ -118,7 +118,7 @@ test('it fails when nixie prints an image without its name', async () => {
 
   writeFileSync(
     join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   createStubBin(ctx.binPath, 'docker', {
@@ -136,7 +136,7 @@ test('it fails when nixie prints an image without its name', async () => {
           'sandbox-manifest',
         ],
         stdout: JSON.stringify({
-          conversation: { ref: 'r/nixie-conversation@sha256:aa11' },
+          loop: { ref: 'r/nixie-loop@sha256:aa11' },
           fetch: { ref: 'r/nixie-fetch@sha256:bb22', name: 'nixie-fetch-ba9876543210' },
         }),
       },
@@ -150,7 +150,7 @@ test('it fails when nixie prints an image without its name', async () => {
     .quiet();
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toInclude('"conversation"');
+  expect(result.stderr.toString()).toInclude('"loop"');
 });
 
 test('it fails when a sandbox image name does not follow its key', async () => {
@@ -158,7 +158,7 @@ test('it fails when a sandbox image name does not follow its key', async () => {
 
   writeFileSync(
     join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   createStubBin(ctx.binPath, 'docker', {
@@ -176,8 +176,8 @@ test('it fails when a sandbox image name does not follow its key', async () => {
           'sandbox-manifest',
         ],
         stdout: JSON.stringify({
-          conversation: {
-            ref: 'r/nixie-conversation@sha256:aa11',
+          loop: {
+            ref: 'r/nixie-loop@sha256:aa11',
             name: 'nixie-fetch-0123456789ab',
           },
           fetch: { ref: 'r/nixie-fetch@sha256:bb22', name: 'nixie-fetch-ba9876543210' },

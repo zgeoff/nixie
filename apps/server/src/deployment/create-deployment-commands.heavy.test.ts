@@ -35,10 +35,6 @@ test('it prints each sandbox image with the name nixie gives it in impd', async 
   expect(ctx.io.print.mock.calls).toStrictEqual([
     [
       JSON.stringify({
-        conversation: {
-          name: 'nixie-conversation-cccccccccccc',
-          ref: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}`,
-        },
         fetch: {
           name: 'nixie-fetch-ffffffffffff',
           ref: `ghcr.io/example/nixie-fetch@sha256:${'f'.repeat(64)}`,
@@ -110,10 +106,6 @@ test('it prints only the needed images from sandbox-manifest --needed', async ()
   expect(ctx.io.print.mock.calls).toStrictEqual([
     [
       JSON.stringify({
-        conversation: {
-          name: 'nixie-conversation-cccccccccccc',
-          ref: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}`,
-        },
         fetch: {
           name: 'nixie-fetch-ffffffffffff',
           ref: `ghcr.io/example/nixie-fetch@sha256:${'f'.repeat(64)}`,
@@ -149,7 +141,7 @@ test('it exits 1 from sandbox-manifest --needed on a manifest that lacks the fet
 
   await writeFile(
     files.manifestPath,
-    JSON.stringify({ conversation: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}` }),
+    JSON.stringify({ loop: `ghcr.io/example/nixie-loop@sha256:${'9'.repeat(64)}` }),
   );
 
   const exitCode = await runCLI(
@@ -171,7 +163,7 @@ test('it exits 1 from sandbox-manifest --needed on a manifest that lacks the fet
     command: 'sandbox-manifest',
     error: 'Error',
     message:
-      'nixie refuses to start: the profile scripted on the loop harness needs the loop image; the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds conversation',
+      'nixie refuses to start: the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds loop',
   });
 });
 
@@ -185,7 +177,7 @@ test('it prints every image from sandbox-manifest on a manifest that lacks the f
 
   await writeFile(
     files.manifestPath,
-    JSON.stringify({ conversation: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}` }),
+    JSON.stringify({ loop: `ghcr.io/example/nixie-loop@sha256:${'9'.repeat(64)}` }),
   );
 
   const exitCode = await runCLI(['sandbox-manifest', '--manifest', files.manifestPath], ctx.io);

@@ -101,7 +101,7 @@ test('it carries the model reply with its text', () => {
   });
 });
 
-test('it marks a model reply that stands whatever becomes of its step as kept', () => {
+test('it reads older replies without exposing their retention flag', () => {
   const ctx = setupTest();
 
   const record = buildMockLogRecord({
@@ -115,7 +115,7 @@ test('it marks a model reply that stands whatever becomes of its step as kept', 
 
   expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
     kind: 'model.reply',
-    message: { isKept: true, text: 'The beans go in the east bed.' },
+    message: { text: 'The beans go in the east bed.' },
     recordedAt: new Date('2026-10-10T12:00:01Z'),
     sequence: 9,
     thread: 'conversation',

@@ -1,6 +1,7 @@
 import type { WriteTransaction } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { modelInputAddedCodec } from '@heynixie/models';
+import { testStepObservers } from '@heynixie/sandbox';
 import type { StepCallHooks } from '@heynixie/tools/definition';
 import type { KeyedResult } from '@heynixie/tools/run';
 import { toResultMessage } from '@heynixie/tools/run';
@@ -25,9 +26,15 @@ export async function runLoopCall(
 ): Promise<void> {
   const request = { tool: call.name, input: call.input, callKey: `${message}:${place}` };
 
-  await loop.step.run.endpoint.runCall(loop.token, request, buildCallHooks(loop, message));
+  const result = await loop.step.run.endpoint.runCall(
+    loop.token,
+    request,
+    buildCallHooks(loop, message),
+  );
 
   if (NIXIE_TEST_BUILD) {
+    testStepObservers.get(loop.step.run.sandbox.spec)?.onResult(call.name, JSON.stringify(result));
+
     await waitAtLoopPoint(loop, 'loop.result.stored');
   }
 }
@@ -41,6 +48,7 @@ export function buildCallHooks(loop: LoopStep, message?: number): StepCallHooks 
   const toolSearch = message === undefined ? null : collectToolLoads(transcript, message);
 
   return {
+    signal: loop.step.signal,
     turnStepKeys: [...collectTurnStepKeys(loop.records), loop.step.input.stepKey],
     writeBesideResult: (tx, callKey, written) => writeToolInput(loop, tx, callKey, written),
     requireUncut: (tx) => requireStepUncut(tx, loop),

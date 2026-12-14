@@ -1,5 +1,6 @@
 import type { RecordInput } from '@heynixie/log/records';
 import { modelTranscriptOpenedCodec } from '@heynixie/models';
+import type { RuleSource } from '@heynixie/policy/rules';
 import type { InputMessage, ToolDeclaration } from '@heynixie/wire/loop';
 import { hashText } from './hash-text';
 import { hashTools } from './hash-tools';
@@ -17,6 +18,7 @@ export interface TranscriptOpening {
 
   // the sequence of the summary record the opening holds, or null for none
   readonly summary: number | null;
+  readonly sources: readonly RuleSource[];
   readonly sent: OpeningDefinitions;
   readonly messages: readonly InputMessage[];
 }
@@ -40,6 +42,7 @@ export function buildTranscriptOpened(loop: LoopStep, opening: TranscriptOpening
     definitions: run.context.definitions(),
     payload: modelTranscriptOpenedCodec.encode(payload),
     erasable: {
+      ...(opening.sources.length === 0 ? {} : { policySources: [...opening.sources] }),
       system: opening.sent.system,
       tools: opening.sent.tools,
       messages: pickOpeningMessages(opening.messages, opening.sent.tools),

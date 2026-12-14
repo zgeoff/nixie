@@ -6,15 +6,14 @@ function setupTest() {
 
   const profiles = {
     'chat-direct': {
-      harness: 'agent-sdk',
+      api: 'anthropic-messages',
       base_url: 'https://api.anthropic.com',
       credential: 'deployment:anthropic',
-      auth_header: 'x-api-key',
+      context_window: 200_000,
       model: 'claude-test-1',
       effort: 'medium',
     },
     'loop-plan': {
-      harness: 'loop',
       api: 'openai-responses',
       context_window: 200_000,
       base_url: 'https://chatgpt.com',

@@ -68,7 +68,6 @@
       "error",
       {
         "zones": {
-          "agent-sdk": ["guests/conversation/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
           "atc-client": ["adapters/coding-atc/**"],
           "db": ["libs/db/**"],
@@ -92,12 +91,6 @@
           }
         ],
         "modules": [
-          {
-            "name": "agent-sdk",
-            "modules": ["@anthropic-ai/claude-agent-sdk"],
-            "allow": ["agent-sdk"],
-            "reason": "only guests/conversation imports the Agent SDK"
-          },
           {
             "name": "imp-client",
             "modules": ["@impz/client"],

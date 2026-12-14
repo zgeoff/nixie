@@ -288,3 +288,41 @@ test("it notes a template that never reads the prompt's safety part", () => {
     "The override's template never reads `{{ parts.safety }}`, so the `compaction` prompt runs without its built-in safety rules.\n",
   );
 });
+
+test('it refuses to overwrite a fixed path shared with another prompt', () => {
+  expect(() =>
+    buildPromptExportChange({
+      approvalID: 'a',
+      proposalID: 'p',
+      promptID: 'compaction',
+      reason: 'Shorter text.',
+      text: { agentName: null, ownerName: 'Alex' },
+      entry: { instruction: 'prompts/compaction/instruction.md' },
+      files: [{ path: 'prompts/compaction/instruction.md', text: 'Write briefly.' }],
+      manifest:
+        'format: 3\nprompts:\n  task:\n    instructions: prompts/compaction/instruction.md\n',
+      sizes: new Map(),
+    }),
+  ).toThrow('Another prompt reads prompts/compaction/instruction.md');
+});
+
+test('it removes the last file and leaves an empty mapping on reset', () => {
+  const change = buildPromptExportChange({
+    approvalID: 'a',
+    proposalID: 'p',
+    promptID: 'compaction',
+    reason: 'Restore the default.',
+    text: { agentName: null, ownerName: 'Alex' },
+    entry: {},
+    files: [],
+    manifest: 'format: 3\nprompts:\n  compaction:\n    instruction: prompts/old.md\n',
+    sizes: new Map(),
+  });
+
+  expect(change.files).toStrictEqual(
+    new Map([
+      ['prompts/old.md', null],
+      ['nixie.yaml', 'format: 3\nprompts:\n  compaction: {}\n'],
+    ]),
+  );
+});

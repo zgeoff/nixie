@@ -2,7 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bindHarness, modelRoles, resolveRoleProfile } from '@heynixie/models';
+import { imagesConfigSchema } from '@heynixie/connectors/image';
+import { bindHarness, resolveRoleProfile } from '@heynixie/models';
 import { z } from 'zod';
 import { loadDeploymentConfig } from './load-deployment-config';
 import { readDeploymentConfig } from './read-deployment-config';
@@ -23,8 +24,8 @@ test('it reads every section, with the default of each setting the file leaves o
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -121,8 +122,8 @@ test('it reads the retry settings of the tools section as the config sets them',
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -147,10 +148,10 @@ test('it reads a model profile, with the default of each setting it leaves out',
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -168,15 +169,15 @@ test('it reads a model profile, with the default of each setting it leaves out',
   expect(config.models.profiles).toStrictEqual({
     'chat-direct': {
       id: 'chat-direct',
-      harness: 'agent-sdk',
+      api: 'anthropic-messages',
       baseURL: 'https://api.anthropic.com',
       credential: 'deployment:anthropic',
-      authHeader: 'x-api-key',
+      images: { count: 100, bytes: 25_165_824 },
       model: 'claude-test-1',
       effort: 'medium',
-      outsideClaude: null,
-      providerPin: null,
-      contextTokens: null,
+      planLogin: false,
+      toolSearch: true,
+      contextWindow: 200_000,
       cacheTTL: '5m',
       prices: { input: 1, cacheWrite: 1, cacheWrite1h: 1, cachedInput: 0.1, output: 4 },
     },
@@ -192,10 +193,10 @@ test('it refuses to start with the conversation role unset', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -231,8 +232,8 @@ test.each([
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       ...lines,
       'imp: { url: http://127.0.0.1:7070 }',
@@ -254,10 +255,10 @@ test('it reads the test sandbox with no imp section', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -295,19 +296,19 @@ test("it loads the preview's configuration on the test sandbox, with its invente
 test.each([
   ['the compose recipe on the test sandbox', '../../../../deploy/compose/ci/config.yaml'],
   ['the preview', '../../../../preview/config.yaml'],
-])(
-  'it runs the conversation and task roles on the loop harness, in the config of %s',
-  async (_name, path) => {
-    const config = await loadDeploymentConfig(join(import.meta.dir, path));
+])('it uses the Messages API for the model roles of %s', async (_name, path) => {
+  const config = await loadDeploymentConfig(join(import.meta.dir, path));
 
-    expect(
-      modelRoles.map((role) => [role, resolveRoleProfile(config.models, role).harness]),
-    ).toStrictEqual([
-      ['conversation', 'loop'],
-      ['task', 'loop'],
-    ]);
-  },
-);
+  expect(
+    (['conversation', 'task'] as const).map((role) => [
+      role,
+      resolveRoleProfile(config.models, role).api,
+    ]),
+  ).toStrictEqual([
+    ['conversation', 'anthropic-messages'],
+    ['task', 'anthropic-messages'],
+  ]);
+});
 
 test("it reads the list prices of the preview's model, with the long-prompt set above 100,000 tokens", async () => {
   const config = await loadDeploymentConfig(
@@ -342,10 +343,10 @@ test('it refuses to start the imp adapter with the imp section unset', async () 
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -372,10 +373,10 @@ test('it reads the log level the server section sets', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -405,10 +406,10 @@ test('it reads the quiet hours and the defer settings the file sets', async () =
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -440,10 +441,10 @@ test('it reads the passkey window the file sets, in minutes', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -472,10 +473,10 @@ test('it refuses a log level nixie has no name for', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -504,10 +505,10 @@ test('it refuses a file that holds an unknown key and a bad value, and names onl
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -535,10 +536,10 @@ test('it refuses an export title template that holds an unknown placeholder, and
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -574,24 +575,26 @@ test.each([
   ['the compose recipe on the test sandbox', '../../../../deploy/compose/ci/config.yaml'],
   ['the preview', '../../../../preview/config.yaml'],
 ])('it draws on an OpenAI profile by default in the config of %s', async (_name, path) => {
-  const config = await loadDeploymentConfig(join(import.meta.dir, path));
+  const source = await Bun.file(join(import.meta.dir, path)).text();
 
-  expect(config.images?.profiles[config.images.default]?.provider).toBe('openai');
+  const config = z.object({ images: imagesConfigSchema }).parse(Bun.YAML.parse(source));
+
+  expect(config.images.profiles[config.images.default]?.provider).toBe('openai');
 });
 
 test('it keeps a Google profile beside the default in the compose recipe', async () => {
-  const config = await loadDeploymentConfig(
+  const source = await Bun.file(
     join(import.meta.dir, '../../../../deploy/compose/config.yaml'),
-  );
+  ).text();
 
-  expect(Object.values(config.images?.profiles ?? {}).map((profile) => profile.provider)).toContain(
+  const config = z.object({ images: imagesConfigSchema }).parse(Bun.YAML.parse(source));
+
+  expect(Object.values(config.images.profiles).map((profile) => profile.provider)).toContain(
     'gemini',
   );
 });
 
 test("it draws on an OpenAI profile by default in the Kubernetes manifest's config", async () => {
-  const ctx = await setupTest();
-
   const manifest = await Bun.file(
     join(import.meta.dir, '../../../../deploy/kubernetes/config.yaml'),
   ).text();
@@ -605,11 +608,11 @@ test("it draws on an OpenAI profile by default in the Kubernetes manifest's conf
   const documents = z.array(configMapSchema).parse(parsedManifest);
   const configMap = documents.find((document) => document.metadata.name === 'nixie-config');
 
-  await writeFile(ctx.path, configMap?.data?.['config.yaml'] ?? '');
+  const config = z
+    .object({ images: imagesConfigSchema })
+    .parse(Bun.YAML.parse(configMap?.data?.['config.yaml'] ?? ''));
 
-  const config = await loadDeploymentConfig(ctx.path);
-
-  expect(config.images?.profiles[config.images.default]?.provider).toBe('openai');
+  expect(config.images.profiles[config.images.default]?.provider).toBe('openai');
 });
 
 test.each([
@@ -633,8 +636,8 @@ test.each([
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -680,8 +683,8 @@ test.each([
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -706,8 +709,8 @@ test('it refuses a gmail section outside the google section, and says where it m
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -727,8 +730,8 @@ test('it refuses a search section with no credential', async () => {
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -748,8 +751,8 @@ test('it reads a search section with its credential, and fills no URL or price t
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -771,8 +774,8 @@ test('it refuses a listen section with no credential', async () => {
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -792,8 +795,8 @@ test('it reads a listen section with its credential, and fills no model, URL or 
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -815,8 +818,8 @@ test('it refuses a listen call price below what the adapter reserves for a call'
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -836,8 +839,8 @@ test('it leaves the listen section out of a config that has none', async () => {
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -858,8 +861,8 @@ test('it refuses an image profile whose provider no image adapter has, and names
     [
       'models:',
       '  profiles:',
-      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
-      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '    chat-direct: { api: anthropic-messages, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      context_window: 200000, model: claude-test-1, effort: medium,',
       '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
       '  roles: { conversation: chat-direct }',
       'imp: { url: http://127.0.0.1:7070, host_addresses: [192.0.2.10/32] }',
@@ -886,10 +889,10 @@ test('it leaves the mcp section out of a config that has none', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -916,10 +919,10 @@ test('it reads an mcp section with no server as on, with the default listing tim
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -947,10 +950,10 @@ test('it leaves the coding section out of a config that has none', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -977,10 +980,10 @@ test('it reads a coding section of the atc block a deployment already holds', as
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -1023,10 +1026,10 @@ test('it refuses a coding section with no atc block', async () => {
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -1052,10 +1055,10 @@ test('it reports a key under approvals.lapse_days that names no family, and keep
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
@@ -1087,10 +1090,10 @@ test('it reads the days of an mcp proposal under approvals.lapse_days', async ()
       'models:',
       '  profiles:',
       '    chat-direct:',
-      '      harness: agent-sdk',
+      '      api: anthropic-messages',
       '      base_url: https://api.anthropic.com',
       '      credential: deployment:anthropic',
-      '      auth_header: x-api-key',
+      '      context_window: 200000',
       '      model: claude-test-1',
       '      effort: medium',
       '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',

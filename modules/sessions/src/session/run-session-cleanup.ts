@@ -3,7 +3,6 @@ import { modelSessionCleanupCompletedCodec } from '@heynixie/models';
 import { conversationTaskID, readRunningStep, waitForStepEnd } from '@heynixie/tasks/task';
 import type { ConversationRun, SessionCleanupCause } from '../types';
 import { removeSessionCopies } from '../utils/remove-session-copies';
-import { runGuestPurge } from '../utils/run-guest-purge';
 import { writeSessionInvalidated } from './write-session-invalidated';
 
 // A null sandbox is a runner that holds no key yet, so no guest holds a session to purge.
@@ -37,11 +36,7 @@ export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): 
     // A loop guest keeps no session state, but one that outside text took over can leave files in
     // its sandbox, and an older sandbox whose removal failed still lists, so each sandbox retires
     // with no wait for its removal.
-    if (run.harness.roles !== null) {
-      await run.retireSandboxes();
-    } else if (run.sandbox !== null) {
-      await runGuestPurge({ harness: run.harness, sandbox: run.sandbox, command: run.command });
-    }
+    await run.retireSandboxes();
 
     await writeRecords(run.context.log, [
       {

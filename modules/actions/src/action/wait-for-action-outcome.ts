@@ -8,6 +8,7 @@ import { buildModelView } from './build-model-view';
 import { readOutcomeImages } from './read-outcome-images';
 
 export interface WaitForActionOutcomeOptions {
+  readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly ownerName: string;
 }
@@ -22,11 +23,17 @@ export async function waitForActionOutcome(
   const deadline = context.clock.now() + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   const wake = startRecordWake({
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
     subscribeToChanges: (onChange) => subscribeToCommits(context.log.writer, onChange),
   });
 
   try {
-    const row = await waitForSettledRow(context, { actionID, deadline, wake });
+    const row = await waitForSettledRow(context, {
+      actionID,
+      deadline,
+      wake,
+      signal: options.signal,
+    });
 
     return await readModelView(context, row, options.ownerName);
   } finally {
@@ -39,6 +46,7 @@ type SettledRow = Pick<ActionRow, 'action_id' | 'outcome_sequence' | 'reason' | 
 };
 
 interface SettledWait {
+  readonly signal: AbortSignal | undefined;
   readonly actionID: string;
   readonly deadline: number;
   readonly wake: RecordWake;
@@ -61,7 +69,12 @@ async function waitForSettledRow(context: TasksContext, wait: SettledWait): Prom
     const remainingMs = wait.deadline - context.clock.now();
     const isReconciling = row.status === 'unknown' && row.outcome_sequence === null;
 
-    if ((row.status !== 'pending' && !isReconciling) || row.isCancelled || remainingMs <= 0) {
+    if (
+      (row.status !== 'pending' && !isReconciling) ||
+      row.isCancelled ||
+      remainingMs <= 0 ||
+      wait.signal?.aborted === true
+    ) {
       return row;
     }
 

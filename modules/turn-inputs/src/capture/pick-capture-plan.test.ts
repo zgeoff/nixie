@@ -14,7 +14,7 @@ function setupTest() {
     config,
     isOn: true,
     role: 'task',
-    profile: { harness: 'agent-sdk', baseURL: 'https://gw.example.test/claude' },
+    profile: { baseURL: 'https://gw.example.test/claude' },
     answers: new Map([['gateway', true]]),
   };
 
@@ -53,7 +53,7 @@ test('it takes no capture and no miss for a role outside the roles', () => {
 
 test('it misses when no source matches the profile', () => {
   const ctx = setupTest();
-  const profile = { harness: 'agent-sdk', baseURL: 'https://gw.example.test.evil.test' } as const;
+  const profile = { baseURL: 'https://gw.example.test.evil.test' } as const;
 
   expect(pickCapturePlan({ ...ctx.input, profile })).toStrictEqual({ kind: 'miss' });
 });
@@ -64,11 +64,4 @@ test('it misses when the gateway answered no', () => {
   const answers = new Map([['gateway', false]]);
 
   expect(pickCapturePlan({ ...ctx.input, answers })).toStrictEqual({ kind: 'miss' });
-});
-
-test('it misses for a loop profile', () => {
-  const ctx = setupTest();
-  const profile = { harness: 'loop', baseURL: 'https://gw.example.test/loop' } as const;
-
-  expect(pickCapturePlan({ ...ctx.input, profile })).toStrictEqual({ kind: 'miss' });
 });

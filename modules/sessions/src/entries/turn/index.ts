@@ -3,7 +3,6 @@ export type { RetriedTurn } from '../../turn/build-retried-turn-kind';
 export { buildRetriedTurnKind } from '../../turn/build-retried-turn-kind';
 export { buildCompactionHeadsUpKind } from '../../compaction/build-compaction-heads-up-kind';
 export { ModelAPIError } from '../../turn/model-api-error';
-export { ModelAuthError } from '../../step/model-auth-error';
 export { PlanLoginError } from '../../turn/plan-login-error';
 export { decodeInboxUUID } from '../../inbox/decode-inbox-uuid';
 export { encodeInboxUUID } from '../../inbox/encode-inbox-uuid';

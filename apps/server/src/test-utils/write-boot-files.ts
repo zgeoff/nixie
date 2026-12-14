@@ -91,11 +91,6 @@ export interface BootFileExtras {
   // the context window of the conversation's profile, which sets where a compaction starts
   readonly conversationContextTokens?: number;
 
-  // puts every profile on the Agent SDK harness, for a suite whose stand-in guest answers the turn
-  // frames of the conversation guest; left out, the conversation and task roles run on the loop
-  // harness
-  readonly harness?: 'agent-sdk';
-
   // the crash harness's scripted guest answers each loop step's requests; left out, the loop guest
   // runs in each step's sandbox and sends its requests to the model URL
   readonly isLoopGuestScripted?: boolean;
@@ -252,7 +247,6 @@ async function writeManifest(path: string, extras: BootFileExtras): Promise<void
   }
 
   const manifest = {
-    conversation: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}`,
     fetch: `ghcr.io/example/nixie-fetch@sha256:${'f'.repeat(64)}`,
     ...(extras.isCodeOff === true
       ? {}
@@ -308,15 +302,11 @@ interface TestProfile {
 
   // the conversation's profile takes the context window and the image limit a test names
   readonly isConversation: boolean;
-
-  // a selectable model's name, which an agent-sdk profile puts in its model ID
-  readonly selectableName?: string;
 }
 
 function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly string[] {
   const roleModels = Object.entries(extras.roleModelURLs ?? {});
   const selectableModels = Object.entries(extras.selectableModelURLs ?? {});
-  const isAgentSDK = extras.harness === 'agent-sdk';
 
   // A gateway prices each reply, so a profile behind one sets no prices.
   const priceLines =
@@ -326,13 +316,8 @@ function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly st
           '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
         ];
 
-  const buildProfileLines = (profile: TestProfile): readonly string[] => {
-    const contextTokens = profile.isConversation ? extras.conversationContextTokens : undefined;
-
-    return isAgentSDK
-      ? buildAgentSDKProfileLines(profile, priceLines, contextTokens)
-      : buildLoopProfileLines(profile, extras, priceLines);
-  };
+  const buildProfileLines = (profile: TestProfile) =>
+    buildLoopProfileLines(profile, extras, priceLines);
 
   return [
     'models:',
@@ -359,7 +344,6 @@ function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly st
         url,
         credential: 'deployment:scripted',
         isConversation: false,
-        selectableName: name,
       }),
     ),
     '  roles:',
@@ -370,24 +354,6 @@ function buildModelsLines(modelURL: string, extras: BootFileExtras): readonly st
       ([name]) =>
         `    ${name}: { profile: selectable-${name}, description: "The ${name} test model" }`,
     ),
-  ];
-}
-
-function buildAgentSDKProfileLines(
-  profile: TestProfile,
-  priceLines: readonly string[],
-  contextTokens?: number,
-): readonly string[] {
-  return [
-    `    ${profile.id}:`,
-    '      harness: agent-sdk',
-    `      base_url: ${profile.url}`,
-    `      credential: ${profile.credential}`,
-    `      auth_header: ${profile.selectableName === undefined ? 'x-api-key' : 'bearer'}`,
-    `      model: ${profile.selectableName === undefined ? 'claude-test-1' : `claude-${profile.selectableName}-test-model`}`,
-    '      effort: low',
-    ...(contextTokens === undefined ? [] : [`      context_tokens: ${String(contextTokens)}`]),
-    ...priceLines,
   ];
 }
 
@@ -406,7 +372,6 @@ function buildLoopProfileLines(
 
   return [
     `    ${profile.id}:`,
-    '      harness: loop',
     '      api: anthropic-messages',
     `      base_url: ${profile.url}`,
     `      credential: ${profile.credential}`,

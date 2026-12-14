@@ -1,6 +1,4 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { store } from '../mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
@@ -35,7 +33,7 @@ async function setupTest() {
   return { view, open };
 }
 
-test('it shows the reply of a failed attempt muted, with its label and cause, and keeps the rerun reply', async () => {
+test('it keeps the saved reply and the rerun reply after a step fails', async () => {
   const ctx = await setupTest();
 
   await store.records.create({
@@ -82,19 +80,10 @@ test('it shows the reply of a failed attempt muted, with its label and cause, an
   await store.records.create({ kind: 'task.step_committed', sequence: 7 });
   await ctx.open();
 
-  const label = 'Not sent: this attempt failed, and Nix tried again (Claude is overloaded)';
-
-  await waitForPage(ctx.view, `document.body.innerText.includes('${label}')`);
-
-  const shot = await ctx.view.screenshot({ format: 'png' });
-
-  const directory = process.env['VOIDED_REPLY_SHOT_DIR'];
-
-  if (directory !== undefined) {
-    await mkdir(directory, { recursive: true });
-
-    await Bun.write(join(directory, 'voided-reply.png'), shot);
-  }
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('The north bed and the herb bed need water today.')",
+  );
 
   const replies: unknown = await ctx.view.evaluate(
     "[...document.querySelectorAll('ol[aria-label=Conversation] > li')].map((item) => item.textContent)",
@@ -103,7 +92,7 @@ test('it shows the reply of a failed attempt muted, with its label and cause, an
   expect(replies).toStrictEqual([
     'You Which beds need water today?Forget',
     'conversation · failed: Claude is overloaded · no tools · 0.0sSteptask conversation · step step-1 · events: started, erroredTools 0ErrorClaude is overloaded',
-    `nixie ${label}The north bed and the herb bed.Forget`,
+    'nixie The north bed and the herb bed.Forget',
     'conversation · no tools · 0.0sSteptask conversation · step step-2 · events: started, committedTools 0',
     'nixie The north bed and the herb bed need water today.Forget',
   ]);

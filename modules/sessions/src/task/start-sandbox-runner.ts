@@ -35,7 +35,6 @@ import type { ModelGrantHolder } from '../utils/resolve-model-grant';
 import { buildLimitResult } from './build-limit-result';
 import { buildReachedLimit } from './build-reached-limit';
 import { buildTaskRun } from './build-task-run';
-import { cleanTaskSandboxes } from './clean-task-sandboxes';
 import { cleanTaskSession } from './clean-task-session';
 import { collectEndpointTools } from './collect-endpoint-tools';
 import { getHarnessImage } from './get-harness-image';
@@ -56,7 +55,6 @@ import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeForgottenThreadSummaries } from './remove-forgotten-thread-summaries';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
 import { runOpenRound } from './run-open-round';
-import { runReportRerun } from './run-report-rerun';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 import { stopTaskImps } from './stop-task-imps';
 
@@ -267,7 +265,6 @@ function buildTaskImpParts(
         ...(run.hasSelfNoteGrant
           ? { hasSelfNoteGrant: true, selfNoteOnlyTools: run.selfNoteOnlyTools }
           : {}),
-        toolUseMetaKey: run.harness.toolUseMetaKey,
       });
     },
     readSandbox: (id) => readCurrentSandbox(runner, taskID, id),
@@ -354,19 +351,7 @@ async function runGuardedStep(
 
   const run = await readStartedRun(runner, input.taskID);
 
-  // the loop step runs every step of a task run on a harness record with roles
-  const isLoop = run.harness.roles !== null;
-
-  // a loop step that ends before its turn, the report's rerun included, ends held after a forget
-  if (isLoop) {
-    input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
-  }
-
-  const rerun = taskRun.reportID === null ? null : await runReportRerun({ context, run }, input);
-
-  if (rerun !== null) {
-    return rerun;
-  }
+  input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
 
   const usage = await readRunUsage(context, taskRun);
 
@@ -384,7 +369,8 @@ async function runGuardedStep(
   if (plan.kind === 'pause') {
     const reached = buildReachedLimit(plan.meter, usage.used, limits);
     const limit = buildLimitResult(input, reached, 'none');
-    const isRoundOpen = isLoop ? await probeOpenLoopRound(context.log, input.taskID, run) : false;
+
+    const isRoundOpen = await probeOpenLoopRound(context.log, input.taskID, run);
 
     if (isRoundOpen) {
       return runTaskTurn(runner, input, parts, limit);
@@ -464,10 +450,7 @@ async function runTaskTurn(
     const limit = buildLimitResult(input, buildReachedLimit('dollars', begun.used, limits), 'none');
 
     try {
-      const isRoundOpen =
-        parts.run.harness.roles === null
-          ? false
-          : await probeOpenLoopRound(context.log, input.taskID, parts.run);
+      const isRoundOpen = await probeOpenLoopRound(context.log, input.taskID, parts.run);
 
       return isRoundOpen
         ? await runOpenRound(runner.options, input, { ...parts, ...held }, limit)
@@ -592,13 +575,12 @@ async function runTaskSessionCleanup(
         await cleanTaskSession(runner.options, {
           taskID,
           cause,
-          cleanSandboxes: async (sandboxes) => {
-            await cleanTaskSandboxes({
-              run: await readStartedRun(runner, taskID),
-              sandboxes,
-              abandoned: runner.abandoned,
-              resolveImp: () => resolveTaskImp(runner, taskID),
-            });
+          cleanSandboxes: (sandboxes) => {
+            for (const sandbox of sandboxes) {
+              runner.abandoned.remove(sandbox);
+            }
+
+            return Promise.resolve();
           },
         });
       });

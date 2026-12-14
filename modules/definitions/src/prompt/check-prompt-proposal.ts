@@ -66,11 +66,9 @@ export function checkPromptProposal(proposal: PromptProposalInput): readonly Par
   const texts = new Map(proposal.files.map((file) => [file.path, file.text]));
 
   try {
-    const parsed = parsePromptOverrides(manifest.data.prompts, texts);
+    parsePromptOverrides(manifest.data.prompts, texts);
 
-    return Object.keys(parsed.prompts).length === 0
-      ? [{ path: manifestPath, reason: `prompts.${proposal.id} overrides no part and no template` }]
-      : [];
+    return [];
   } catch (error) {
     if (error instanceof DefinitionsParseError) {
       return error.problems;

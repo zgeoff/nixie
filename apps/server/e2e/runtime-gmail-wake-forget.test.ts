@@ -1,26 +1,19 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { join } from 'node:path';
-import { startTestModelGateway } from '@heynixie/model-gateway/test-utils';
 import {
   connectTestGoogle,
   createTestClient,
   makeHasTool,
-  runHostCommand,
   startE2ENixie,
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
 import { waitFor } from '@zgeoff/testing';
-import { z } from 'zod';
 
 async function setupTest() {
   const google = await startFakeGoogleSite();
 
   onTestFinished(() => google.stop());
 
-  // the suite tests the Agent SDK harness, whose guest keeps a session transcript that a forget
-  // purges; the loop harness's forget suite holds the loop harness's case
   const nixie = await startE2ENixie({
-    isAgentSDKHarness: true,
     googleURL: google.url,
     googleAPI: google.api,
     extraRulesText: [
@@ -30,57 +23,12 @@ async function setupTest() {
       '',
     ].join('\n'),
     extraConfig: ['google:', '  gmail:', '    poll_interval: 1m'],
-    routeModel: async (upstreamURL) => {
-      const gateway = await startTestModelGateway({ upstreamURL });
-
-      return {
-        baseURL: gateway.baseURL,
-        config: [
-          'turn_input_log:',
-          '  default: always',
-          '  close_wait: 500ms',
-          '  sources:',
-          '    gateway:',
-          `      base_url: ${gateway.url}`,
-          `      dir: ${gateway.spoolDir}`,
-        ],
-      };
-    },
   });
 
   const server = nixie.harness.start();
 
   const api = await createTestClient(server);
   const connected = await connectTestGoogle(api, nixie);
-
-  const inputSchema = z.object({ inputID: z.string() });
-  const listedSchema = z.object({ inputs: z.array(inputSchema) });
-
-  // Each logged request as the bytes the model received, through the host commands an operator runs.
-  const readLoggedInputs = async (): Promise<readonly string[]> => {
-    const listed = await runHostCommand(nixie.configPath, ['turn-input', 'list']);
-
-    const parsed: unknown = JSON.parse(listed.stdout);
-    const inputs = listedSchema.parse(parsed).inputs;
-
-    const opened = await Promise.all(
-      inputs.map((input) =>
-        runHostCommand(nixie.configPath, ['turn-input', 'open', input.inputID]),
-      ),
-    );
-
-    return opened.map((open) => open.stdout);
-  };
-
-  // The text of each file the guests keep under their homes' .claude folders, where the SDK keeps
-  // the transcript that a session resumes from.
-  const readTranscripts = async (): Promise<readonly string[]> => {
-    const glob = new Bun.Glob('sandboxes/**/.claude/**/*.jsonl');
-
-    const paths = await Array.fromAsync(glob.scan({ cwd: nixie.dataDir, dot: true }));
-
-    return Promise.all(paths.map((path) => Bun.file(join(nixie.dataDir, path)).text()));
-  };
 
   const readModelBodies = () =>
     nixie.model.requests
@@ -112,7 +60,7 @@ async function setupTest() {
   const waitForTurns = async (count: number) => {
     await waitFor(
       async () => {
-        const committed = await countRecords('task.step_committed');
+        const committed = await countRecords('model.turn_ended');
 
         expect(committed).toBe(count);
       },
@@ -127,15 +75,13 @@ async function setupTest() {
     server,
     api,
     connected,
-    readLoggedInputs,
-    readTranscripts,
     readModelBodies,
     advancePoll,
     waitForTurns,
   };
 }
 
-test('it takes the subject of a Gmail mail that woke the conversation out of the session and the logged requests, when the account is forgotten, on the Agent SDK harness', async () => {
+test('it removes the subject of a Gmail wake from the transcript and later requests when the account is forgotten', async () => {
   const ctx = await setupTest();
 
   const subject = 'Heron-ledger-7Q2X';
@@ -176,20 +122,13 @@ test('it takes the subject of a Gmail mail that woke the conversation out of the
   await ctx.advancePoll();
   await ctx.waitForTurns(2);
 
-  await waitFor(
-    async () => {
-      const logged = await ctx.readLoggedInputs();
+  const before = ctx.readModelBodies();
 
-      expect(logged).toSatisfyAny((text: string) => text.includes(subject));
-    },
-    { intervalMs: 1000 },
+  const records = await ctx.nixie.readRecords();
+
+  const priorInputs = records.filter(
+    (record) => record.thread === 'conversation' && record.kind === 'model.input_added',
   );
-
-  const before = {
-    model: ctx.readModelBodies(),
-    logged: await ctx.readLoggedInputs(),
-    transcripts: await ctx.readTranscripts(),
-  };
 
   await ctx.api.client.connections.forget({
     clientActionID: crypto.randomUUID(),
@@ -198,24 +137,24 @@ test('it takes the subject of a Gmail mail that woke the conversation out of the
 
   await ctx.nixie.waitForRecord((record) => record.kind === 'erasure.finished');
 
-  // a new session removes stale transcripts itself, which would hide a purge that never ran
-  const transcriptsAfter = await ctx.readTranscripts();
-
   ctx.nixie.model.addReplies({ when: ctx.isConversationTurn, text: 'Nothing new.' });
   void ctx.server.request('sendMessage', { thread: 'conversation', text: 'Anything new?' });
 
   await ctx.waitForTurns(3);
 
-  const after = {
-    model: ctx.readModelBodies().find((text) => text.includes('Anything new?')),
-    logged: await ctx.readLoggedInputs(),
-  };
+  const after = ctx.readModelBodies().find((text) => text.includes('Anything new?'));
 
-  expect(before.model).toSatisfyAny((text: string) => text.includes(subject));
-  expect(before.logged).toSatisfyAny((text: string) => text.includes(subject));
-  expect(before.transcripts).toSatisfyAny((text: string) => text.includes(subject));
-  expect(after.model).toBeString();
-  expect(after.model).not.toInclude(subject);
-  expect(after.logged).toSatisfyAll((text: string) => !text.includes(subject));
-  expect(transcriptsAfter).toSatisfyAll((text: string) => !text.includes(subject));
+  await ctx.server.kill();
+
+  const exit = await ctx.server.waitForExit();
+
+  const earlier = exit.records.filter((record) =>
+    priorInputs.some((input) => input.sequence === record.sequence),
+  );
+
+  expect(before).toSatisfyAny((text: string) => text.includes(subject));
+  expect(after).toBeString();
+  expect(after).not.toInclude(subject);
+  expect(earlier.length).toBeGreaterThan(0);
+  expect(earlier.every((record) => record.erasable.status !== 'readable')).toBeTrue();
 });

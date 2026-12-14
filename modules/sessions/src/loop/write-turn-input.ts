@@ -27,7 +27,7 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
     return;
   }
 
-  const rendered = await readLoopTurnInput(loop.step, unread, { start, isOpening: false });
+  const rendered = await readLoopTurnInput(loop.step, unread, start);
 
   const read = new Set(rendered.read);
 
@@ -36,6 +36,10 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
       loop.silence.take(record);
     }
   }
+
+  const owner = unread.findLast(
+    (record) => record.kind === 'owner_message' && read.has(record.sequence),
+  );
 
   const payload = modelInputAddedCodec.parse({
     ...run.model,
@@ -50,7 +54,12 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
       kind: modelInputAddedCodec.kind,
       definitions: run.context.definitions(),
       payload: modelInputAddedCodec.encode(payload),
-      erasable: { messages: rendered.messages, markers: rendered.markers },
+      erasable: {
+        messages: rendered.messages,
+        markers: rendered.markers,
+        ...(rendered.sources.length === 0 ? {} : { policySources: [...rendered.sources] }),
+        ...(owner === undefined ? {} : { ownerSequence: owner.sequence }),
+      },
       attachments: rendered.images,
     },
   ]);

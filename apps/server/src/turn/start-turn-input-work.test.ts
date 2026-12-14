@@ -7,6 +7,11 @@ import { createTestClient, sendClientMessage, startInProcessNixie } from '../tes
 
 async function setupTest() {
   const nixie = await startInProcessNixie({
+    isGoogleOff: true,
+    isMcpOff: true,
+    isDevicesOff: true,
+    isComputerOff: true,
+    isCodeOff: true,
     hasStarterRules: false,
     beforeStart: async (files) => {
       const definitions = join(dirname(files.configPath), 'definitions');

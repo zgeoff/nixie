@@ -8,7 +8,7 @@ test('it keeps the output of each entry named by a key', () => {
         resolve: { outputs: { ref: 'not-a-key' } },
         fetch: { outputs: { ref: 'registry.test/nixie-fetch@sha256:bb22' } },
       }),
-      ['conversation', 'fetch'],
+      ['loop', 'fetch'],
       'ref',
     ),
   ).toStrictEqual({ fetch: 'registry.test/nixie-fetch@sha256:bb22' });

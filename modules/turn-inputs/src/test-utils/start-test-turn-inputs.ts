@@ -46,7 +46,7 @@ export interface TestTurnInputsOptions {
   readonly keyStoreBusyTimeoutMs?: number;
 }
 
-type TestProfile = Pick<ModelProfile, 'id' | 'model' | 'harness' | 'baseURL'>;
+type TestProfile = Pick<ModelProfile, 'id' | 'model' | 'baseURL'>;
 
 export async function startTestTurnInputs(options: TestTurnInputsOptions = {}) {
   const stack = new AsyncDisposableStack();
@@ -114,7 +114,6 @@ export async function startTestTurnInputs(options: TestTurnInputsOptions = {}) {
   const profile: TestProfile = {
     id: 'main',
     model: 'claude-test-1',
-    harness: 'agent-sdk',
     baseURL: `${gatewayURL}/claude`,
   };
 

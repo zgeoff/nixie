@@ -223,7 +223,12 @@ test("it reads a branch's open pull request, and null once it closes", async () 
 
   const closed = await ctx.repo.readOpenPullRequest('nixie/skill/tide-tables');
 
-  expect(open).toStrictEqual({ number: 1, url: 'https://definitions.test/pull/1' });
+  expect(open).toStrictEqual({
+    number: 1,
+    url: 'https://definitions.test/pull/1',
+    revision: 'nixie/skill/tide-tables',
+  });
+
   expect(closed).toBeNull();
 });
 
@@ -286,4 +291,30 @@ test('it refuses to close a pull request it never opened', () => {
     Error,
     'no pull request is numbered 4',
   );
+});
+
+test('it reads the sizes on an open branch after a rename', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'old.md'), 'Notes');
+
+  const revision = await ctx.repo.readBaseRevision();
+
+  await ctx.repo.writePullRequest(
+    {
+      branch: 'move-notes',
+      title: 'Move notes',
+      message: 'Move notes',
+      body: 'Group the notes.',
+      files: new Map([
+        ['old.md', null],
+        ['notes.md', 'Notes'],
+      ]),
+    },
+    revision,
+  );
+
+  const sizes = await ctx.repo.readFileSizes('move-notes');
+
+  expect(sizes).toStrictEqual(new Map([['notes.md', 5]]));
 });

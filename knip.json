@@ -2,7 +2,7 @@
   "$schema": "./node_modules/knip/schema.json",
   // repo-sync delivers .claude/ verbatim, and the CLI loads the SDK contract probes' mods by their
   // paths, so no import reaches their files
-  "ignore": [".claude/**", "guests/conversation/src/sdk-contract/mods/**"],
+  "ignore": [".claude/**"],
   "ignoreWorkspaces": ["research/**"],
   // the Bun plugin takes its test files from a `bun test` script, and rig runs the root's tests
   // and runs each benchmark by its path
@@ -54,11 +54,6 @@
         "src/run-schema-report.ts",
         "src/migrations/[0-9][0-9][0-9][0-9]-*.ts"
       ]
-    },
-    // the image build bundles the guest's entry and runs the bundle script by its path, and the
-    // Agent SDK lane's start hook runs the test bundle script, so no import reaches them
-    "guests/conversation": {
-      "entry": ["src/main.ts", "src/write-guest-bundles.ts", "src/test-utils/read-guest-bundles.ts"]
     },
     // the test build runs these in place of main.ts, so no import reaches them
     "guests/computer": { "entry": ["src/main.ts", "src/test-main.ts", "src/shell/bridge-main.ts"] },

@@ -3,7 +3,10 @@ import type { StaleSandboxesOptions } from '@heynixie/sandbox';
 import { removeStaleSandboxes } from '@heynixie/sandbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 
-type SweptSandboxesOptions = Omit<StaleSandboxesOptions, 'log' | 'keptOwners'>;
+type SweptSandboxesOptions = Omit<
+  StaleSandboxesOptions,
+  'log' | 'keptOwners' | 'imageExemptOwners'
+>;
 
 // The computer's next call copies each desktop disk into a sandbox on the current image, and only
 // then destroys the old sandbox, so an old image is no reason to remove one here.
@@ -18,7 +21,7 @@ export async function removeSweptSandboxes(
   await removeStaleSandboxes({
     ...options,
     log: context.log,
-    imageExemptOwners: [...options.imageExemptOwners, ...legacyOwners, computerOwner],
+    imageExemptOwners: [...legacyOwners, computerOwner],
     keptOwners: [computerOwner, ...legacyOwners, ...kept],
   });
 }

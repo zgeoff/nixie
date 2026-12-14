@@ -168,6 +168,12 @@ function collectSharedPaths(
         return [];
       }
 
+      if (file.path.startsWith(`${promptsFolder}${promptID}/`)) {
+        throw new Error(
+          `Another prompt reads ${file.path}. Give it a separate file before editing ${promptID}.`,
+        );
+      }
+
       const to = `${promptsFolder}${promptID}/${file.path.slice(promptsFolder.length)}`;
 
       if (readers.has(to) || proposed.has(to)) {

@@ -17,11 +17,7 @@ test('it builds bounds with no selectable model, the default limits, a set of me
 test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockTaskStartBounds({
-      models: [
-        { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-      ],
+      models: [{ name: 'second-look', profile: 'router-b', description: 'Another family' }],
     }).models,
-  ).toStrictEqual([
-    { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-  ]);
+  ).toStrictEqual([{ name: 'second-look', profile: 'router-b', description: 'Another family' }]);
 });

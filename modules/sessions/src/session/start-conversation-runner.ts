@@ -113,7 +113,6 @@ export async function startConversationRunner(
     thread: conversationTaskID,
     tools: options.toolNames,
     model,
-    toolUseMetaKey: harness.toolUseMetaKey,
   });
 
   const shutdown = new AbortController();
@@ -141,7 +140,7 @@ export async function startConversationRunner(
     abandoned.remove(sandbox);
   };
 
-  const loop = buildLoopHarness(harness, options.profile.profile, options, {
+  const loop = buildLoopHarness(options.profile.profile, options, {
     remove: retireSandbox,
     isAbandoned: abandoned.isAbandoned,
   });
@@ -164,9 +163,7 @@ export async function startConversationRunner(
 
       // a loop step that ends before its turn, a failed spend check included, ends held after a
       // forget finished; the loop step's own check replaces this one
-      if (loop !== undefined) {
-        input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
-      }
+      input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
 
       const run = await hold.read();
 
@@ -215,7 +212,7 @@ interface RunInput {
   readonly endpoint: ConversationRun['endpoint'];
   readonly model: ToolRunModel;
   readonly session: ConversationRun['session'];
-  readonly loop: LoopHarness | undefined;
+  readonly loop: LoopHarness;
   readonly abandoned: AbandonedSandboxes;
 }
 
@@ -263,6 +260,6 @@ async function createRun(input: RunInput): Promise<ConversationRun> {
     defaultZone: options.defaultZone ?? 'UTC',
     messaging: options.messaging,
     session: input.session,
-    ...(input.loop === undefined ? {} : { loop: input.loop }),
+    loop: input.loop,
   };
 }

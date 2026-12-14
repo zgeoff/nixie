@@ -5,7 +5,7 @@ import { buildHostHeldName } from '@heynixie/credentials';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { LogRecord } from '@heynixie/log/records';
 import { bindHarness, grantModelSecret } from '@heynixie/models';
-import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import type { SecretSpec } from '@heynixie/sandbox';
 import { z } from 'zod';
 import { createTestClient } from '../test-utils/create-test-client';
@@ -17,9 +17,9 @@ import { buildModelKeysPort } from './build-model-keys-port';
 async function setupTest() {
   const credentials = await createTestCredentials({});
 
-  const chat = buildMockModelProfile({ id: 'chat', credential: 'stored:work-key' });
-  const worker = buildMockModelProfile({ id: 'worker', credential: 'stored:work-key' });
-  const other = buildMockModelProfile({ id: 'other', credential: 'deployment:anthropic' });
+  const chat = buildMockLoopProfile({ id: 'chat', credential: 'stored:work-key' });
+  const worker = buildMockLoopProfile({ id: 'worker', credential: 'stored:work-key' });
+  const other = buildMockLoopProfile({ id: 'other', credential: 'deployment:anthropic' });
 
   const port = buildModelKeysPort({
     models: { profiles: { chat, worker, other } },

@@ -26,9 +26,7 @@ test('it offers each selectable model that does not ask, with what its harness l
   );
 
   expect(bounds).toStrictEqual({
-    models: [
-      { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-    ],
+    models: [{ name: 'second-look', profile: 'router-b', description: 'Another family' }],
     limits: { default: { turns: 25, dollars: 2 }, max: { turns: 100, dollars: 10 } },
     memoryTools: { read: [], write: [] },
     conversationTools: [],

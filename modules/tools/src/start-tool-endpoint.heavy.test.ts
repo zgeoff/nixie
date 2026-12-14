@@ -90,7 +90,6 @@ async function setupTest(config: SetupConfig) {
       readToolDeclarations(run, { registry, readConnectionScope }),
     startServerRun: (tools: readonly string[]) =>
       endpoint.startRun({
-        toolUseMetaKey: null,
         runID: 'run-1',
         thread: 'task-1',
         tools,
@@ -105,7 +104,6 @@ test('it lists and runs a tool that the run names by its SDK name under the regi
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['mcp__nixie__notes_read'],
@@ -144,7 +142,6 @@ test('it lets a source ready the tools a run names before it reads the run its t
   const ctx = await setupTest({ tools: [], sources: [source] });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes.read'],
@@ -170,7 +167,6 @@ test('it leaves out of a run the tools that are held back, and lists the others'
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['mcp__nixie__notes_read', 'mcp__nixie__stub_read_mail'],
@@ -190,7 +186,6 @@ test('it lists a tool again once its scope returns, in a run that started while 
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['mcp__nixie__stub_read_mail'],
@@ -220,7 +215,6 @@ test('it lists no tool whose pins all name forgotten connections', async () => {
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes.read', 'stub.read_mail'],
@@ -260,7 +254,6 @@ test('it denies at stage 2 a call of a job-defining tool that pins a connection 
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['stub.read_mail', 'stub.define'],
@@ -305,7 +298,6 @@ test('it lists a tool pinned to one live connection without the connection argum
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['stub.read_mail'],
@@ -331,7 +323,6 @@ test('it lists the pinned connections with their labels and requires the argumen
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['stub.read_mail'],
@@ -373,7 +364,6 @@ test('it gives a tool the connections its run pins it to when the call resolves 
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['mcp__nixie__stub_read_mail'],
@@ -400,7 +390,6 @@ test('it lists the pinned connections of a tool with their labels, and never a l
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['stub.read_mail'],
@@ -431,7 +420,6 @@ test('it lists a tool without the connection argument once only one of its pinne
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['stub.read_mail'],
@@ -470,7 +458,6 @@ test('it denies at stage 2 a call that names a connection outside the pins of it
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['stub.read_mail'],
@@ -518,7 +505,6 @@ test('it leaves a call alone whose connections input belongs to a tool that save
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['stub.read_mail', 'stub.settings'],
@@ -542,7 +528,6 @@ test('it refuses a call to a tool that is held back when the call arrives', asyn
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['mcp__nixie__stub_read_mail'],
@@ -562,7 +547,6 @@ test('it warns once for each tool of a run that no registered tool answers', asy
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes.read' })] });
 
   await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes.read', 'mcp__nixie__pond_drain', 'kettle.boil'],
@@ -583,7 +567,7 @@ test('it warns once for each tool of a run that no registered tool answers', asy
   ]);
 });
 
-test("it lists only the run's tools, each with its name, description, input schema and deferral alone", async () => {
+test("it lists only the run's tools, each with its name, description, input schema alone", async () => {
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({ name: 'notes_read', description: 'Read one of your notes.' }),
@@ -592,7 +576,6 @@ test("it lists only the run's tools, each with its name, description, input sche
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -612,7 +595,6 @@ test("it lists only the run's tools, each with its name, description, input sche
         required: ['query'],
         additionalProperties: false,
       },
-      _meta: { 'anthropic/alwaysLoad': false },
     },
   ]);
 });
@@ -626,7 +608,6 @@ test('it denies a registered tool missing from the run list at the scope stage w
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -647,69 +628,10 @@ test('it denies a registered tool missing from the run list at the scope stage w
   expect(entries[0]?.record.decision).toMatchObject({ outcome: 'deny', stage: 2, rule: null });
 });
 
-test("it records the tool-use ID that the call carries under the run's _meta key", async () => {
-  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
-
-  const run = await ctx.endpoint.startRun({
-    runID: 'run-1',
-    toolUseMetaKey: 'example/toolUseId',
-    thread: 'task-1',
-    tools: ['notes_read'],
-    model: { model: 'model-a', profile: 'chat-direct' },
-  });
-
-  const client = await startRunClient(run);
-
-  await client.callTool({
-    name: 'notes_read',
-    arguments: { query: 'milk' },
-    _meta: { 'example/toolUseId': 'toolu_b44b20cd', 'claudecode/toolUseId': 'toolu_c55c31de' },
-  });
-
-  const entries = await readRecords(ctx.log, { afterSequence: 0 });
-
-  expect(
-    entries.map((entry) => [entry.record.kind, entry.record.payload['toolUseID']]),
-  ).toStrictEqual([
-    ['tool_called', 'toolu_b44b20cd'],
-    ['tool_result', 'toolu_b44b20cd'],
-  ]);
-});
-
-test('it records no tool-use ID for a run whose guest sends none', async () => {
-  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
-
-  const run = await ctx.endpoint.startRun({
-    runID: 'run-1',
-    toolUseMetaKey: null,
-    thread: 'task-1',
-    tools: ['notes_read'],
-    model: { model: 'model-a', profile: 'chat-direct' },
-  });
-
-  const client = await startRunClient(run);
-
-  await client.callTool({
-    name: 'notes_read',
-    arguments: { query: 'milk' },
-    _meta: { 'example/toolUseId': 'toolu_b44b20cd', 'claudecode/toolUseId': 'toolu_c55c31de' },
-  });
-
-  const entries = await readRecords(ctx.log, { afterSequence: 0 });
-
-  expect(
-    entries.map((entry) => [entry.record.kind, entry.record.payload['toolUseID']]),
-  ).toStrictEqual([
-    ['tool_called', null],
-    ['tool_result', null],
-  ]);
-});
-
 test('it returns a typed result to the client as structured content with no text block', async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -726,7 +648,6 @@ test('it refuses a request with no bearer token', async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -747,7 +668,6 @@ test("it refuses another run's token on this run's socket", async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const runA = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-a',
     thread: 'task-a',
     tools: ['notes_read'],
@@ -755,7 +675,6 @@ test("it refuses another run's token on this run's socket", async () => {
   });
 
   const runB = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-b',
     thread: 'task-b',
     tools: ['notes_read'],
@@ -776,7 +695,6 @@ test('it revokes the run token when the run ends, so a restarted run refuses the
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const ended = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -786,7 +704,6 @@ test('it revokes the run token when the run ends, so a restarted run refuses the
   await ended.stop();
 
   const restarted = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -812,7 +729,6 @@ test('it hands each call the run identity of the step whose token the call carri
   });
 
   const endpoint = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -846,7 +762,6 @@ test('it hands each call the session its step token names', async () => {
   });
 
   const endpoint = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -881,7 +796,6 @@ test('it hands a call under the run token no step run identity', async () => {
   });
 
   const endpoint = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -910,7 +824,6 @@ test('it refuses a step token once its step stops', async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const endpoint = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -935,7 +848,6 @@ test('it keeps the run token when a step stops', async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const endpoint = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -956,7 +868,6 @@ test("it keeps another step's token when one step stops", async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const endpoint = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -978,7 +889,6 @@ test('it stops listening on the run socket when the run ends', async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -1000,7 +910,6 @@ test('it refuses a second endpoint for a run that has one', async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -1009,7 +918,6 @@ test('it refuses a second endpoint for a run that has one', async () => {
 
   expect(
     ctx.endpoint.startRun({
-      toolUseMetaKey: null,
       runID: 'run-1',
       thread: 'task-1',
       tools: ['notes_read'],
@@ -1048,7 +956,6 @@ test("it leaves a later writer's socket for the same run in place when its run s
   onTestFinished(() => other.stop());
 
   const stale = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'conversation',
     thread: 'conversation',
     tools: ['notes_read'],
@@ -1056,7 +963,6 @@ test("it leaves a later writer's socket for the same run in place when its run s
   });
 
   const live = await other.startRun({
-    toolUseMetaKey: null,
     runID: 'conversation',
     thread: 'conversation',
     tools: ['notes_read'],
@@ -1079,7 +985,6 @@ test('it gives a sandbox the socket of the run that owns it', async () => {
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -1121,7 +1026,6 @@ test('it gives a sandbox the socket of a run that another endpoint of the same w
   onTestFinished(() => other.stop());
 
   const run = await other.startRun({
-    toolUseMetaKey: null,
     runID: 'sweeper',
     thread: 'sweeper',
     tools: ['notes_read'],
@@ -1137,7 +1041,6 @@ test('it sends the listen acknowledgement while the listen stream stays open', a
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_read'],
@@ -1193,7 +1096,6 @@ test("it runs an approved call under the session and the step run of the token's
   });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_wipe'],
@@ -1231,7 +1133,6 @@ test('it refuses an approved call under the token of a step that stopped', async
   const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_wipe' })] });
 
   const run = await ctx.endpoint.startRun({
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes_wipe'],
@@ -1303,102 +1204,6 @@ test('it refuses a call to a tool of a server that the run does not name', async
   expect(result.isError).toBe(true);
 });
 
-test('it marks each tool whose definition is not loaded as deferred, with its group as the search hint', async () => {
-  const ctx = await setupTest({
-    tools: [
-      buildMockJsonToolDefinition({ name: 'memory.recall', loaded: true }),
-      buildMockJsonToolDefinition({ name: 'phone.send' }),
-      buildMockJsonToolDefinition({ name: 'moment.keep' }),
-    ],
-    toolGroups: { ownerName: 'Robin', serverDescriptions: {} },
-  });
-
-  const run = await ctx.startServerRun(['memory.recall', 'phone.send', 'moment.keep']);
-  const client = await startRunClient(run);
-  const listed = await client.listTools();
-
-  expect(
-    listed.tools.map((tool) => [
-      tool.name,
-      // oxlint-disable-next-line no-underscore-dangle -- _meta is the MCP field's name
-      tool._meta,
-    ]),
-  ).toStrictEqual([
-    ['memory.recall', undefined],
-    [
-      'phone.send',
-      {
-        'anthropic/alwaysLoad': false,
-        'anthropic/searchHint': 'your own number, to read and send texts.',
-      },
-    ],
-    [
-      'moment.keep',
-      {
-        'anthropic/alwaysLoad': false,
-        'anthropic/searchHint':
-          'keep a stretch of the conversation as a moment, to read its exact words later.',
-      },
-    ],
-  ]);
-});
-
-test('it defers a tool that an MCP server exposes under the name of a loaded tool of its own', async () => {
-  const ctx = await setupTest({
-    tools: [],
-    toolGroups: { ownerName: 'Robin', serverDescriptions: {} },
-  });
-
-  const run = await ctx.startServerRun(['call.*']);
-  const client = await startRunClient(run);
-
-  ctx.server.expose(['call.hang_up']);
-
-  const listed = await client.listTools();
-
-  expect(
-    listed.tools.map((tool) => [
-      tool.name,
-      // oxlint-disable-next-line no-underscore-dangle -- _meta is the MCP field's name
-      tool._meta,
-    ]),
-  ).toStrictEqual([['call.hang_up', { 'anthropic/alwaysLoad': false }]]);
-});
-
-test('it defers a tool that an MCP server exposes and hints it with the description of its server', async () => {
-  const ctx = await setupTest({
-    tools: [],
-    toolGroups: {
-      ownerName: 'Robin',
-      serverDescriptions: { boxxy: 'issues and releases for the harbor project' },
-    },
-  });
-
-  const run = await ctx.startServerRun(['boxxy.*', 'boxxy2.*']);
-  const client = await startRunClient(run);
-
-  ctx.server.expose(['boxxy.item_get', 'boxxy2.other']);
-
-  const listed = await client.listTools();
-
-  expect(
-    listed.tools.map((tool) => [
-      tool.name,
-      // oxlint-disable-next-line no-underscore-dangle -- _meta is the MCP field's name
-      tool._meta,
-    ]),
-  ).toStrictEqual([
-    [
-      'boxxy.item_get',
-      {
-        'anthropic/alwaysLoad': false,
-        'anthropic/searchHint': 'issues and releases for the harbor project',
-      },
-    ],
-    ['boxxy2.other', { 'anthropic/alwaysLoad': false }],
-  ]);
-});
-
 test('it lists in a tools/list the declarations that a step reads for the same run', async () => {
   const ctx = await setupTest({
     tools: [
@@ -1414,7 +1219,6 @@ test('it lists in a tools/list the declarations that a step reads for the same r
   });
 
   const guestRun = {
-    toolUseMetaKey: null,
     runID: 'run-1',
     thread: 'task-1',
     tools: ['notes.read', 'stub.read_mail', 'stub.held'],

@@ -80,3 +80,4 @@ export type {
 
 export type { SandboxRecordKind } from './sandbox/sandbox-record-kind';
 export { sandboxRecordTopics } from './sandbox/sandbox-record-topics';
+export { testStepObservers } from './sandbox/test-step-observers';

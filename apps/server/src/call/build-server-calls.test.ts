@@ -6,7 +6,6 @@ import type { LogRecord } from '@heynixie/contract';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { createTestClient } from '../test-utils/create-test-client';
-import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 test('it boots with a voice file that is not text and a voice credential that is missing, and answers SPEECH_UNAVAILABLE', async () => {
@@ -93,6 +92,26 @@ async function setupTest() {
 
       return started.callID;
     },
+    queueDeviceList: () => {
+      nixie.guest.addKindReplies(
+        'conversation',
+        { toolUse: { name: 'device.list', input: {} } },
+        { text: 'Listed.' },
+      );
+    },
+    readDeviceList: async () => {
+      await waitForCondition(() =>
+        nixie.toolResults.some((result) => result.name === 'device.list'),
+      );
+
+      const listed = nixie.toolResults.findLast((result) => result.name === 'device.list');
+
+      invariant(listed);
+
+      const devices: unknown = JSON.parse(listed.result);
+
+      return devices;
+    },
     waitForConversationRecord: async (isWanted: (record: LogRecord) => boolean) => {
       const found: { record: LogRecord | null } = { record: null };
 
@@ -147,20 +166,11 @@ test('it posts the summary of the call to the conversation as a report when the 
 test('it marks no device onCall in device.list while the call is still connecting', async () => {
   const ctx = await setupTest();
 
+  ctx.queueDeviceList();
+
   await ctx.api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  await waitForCondition(() =>
-    ctx.nixie.guest.received.some(
-      (received) => received.frame.type === 'turn' && received.owner === 'conversation',
-    ),
-  );
-
-  ctx.nixie.guest.addReplies({ toolUse: { name: 'device.list', input: {} } }, { text: 'Listed.' });
-
-  await sendClientMessage(ctx.api.client, { text: 'Which devices do I have?' }, 'Listed.');
-
-  const listed = ctx.nixie.toolResults.findLast((result) => result.name === 'device.list');
-  const devices: unknown = JSON.parse(listed?.result ?? '{}');
+  const devices = await ctx.readDeviceList();
 
   expect(devices).toMatchObject({
     structuredContent: {
@@ -179,15 +189,11 @@ test('it marks no device onCall in device.list once the call has ended', async (
     ),
   );
 
+  ctx.queueDeviceList();
+
   await ctx.api.client.calls.hangUp({ callID, clientActionID: crypto.randomUUID() });
-  await ctx.waitForConversationRecord((record) => record.kind === 'call.ended');
 
-  ctx.nixie.guest.addReplies({ toolUse: { name: 'device.list', input: {} } }, { text: 'Listed.' });
-
-  await sendClientMessage(ctx.api.client, { text: 'Which devices do I have?' }, 'Listed.');
-
-  const listed = ctx.nixie.toolResults.findLast((result) => result.name === 'device.list');
-  const devices: unknown = JSON.parse(listed?.result ?? '{}');
+  const devices = await ctx.readDeviceList();
 
   expect(devices).toMatchObject({
     structuredContent: {

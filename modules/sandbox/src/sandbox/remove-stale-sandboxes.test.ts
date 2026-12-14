@@ -127,7 +127,7 @@ test('it destroys a kept owner’s sandbox on an image the release does not hold
       adapter: 'imp',
       spec: buildMockSandboxSpec({
         owner: 'task-garden',
-        image: 'nixie-conversation-0123456789ab',
+        image: 'nixie-loop-0123456789ab',
       }),
     },
     {
@@ -136,7 +136,7 @@ test('it destroys a kept owner’s sandbox on an image the release does not hold
       adapter: 'imp',
       spec: buildMockSandboxSpec({
         owner: 'task-garden',
-        image: 'nixie-conversation-ba9876543210',
+        image: 'nixie-loop-ba9876543210',
       }),
     },
   ]);
@@ -146,7 +146,7 @@ test('it destroys a kept owner’s sandbox on an image the release does not hold
     logger: ctx.logger,
     adapter: ctx.adapter,
     keptOwners: ['task-garden'],
-    currentImages: ['nixie-conversation-ba9876543210'],
+    currentImages: ['nixie-loop-ba9876543210'],
     imageExemptOwners: [],
   });
 
@@ -160,11 +160,11 @@ test('it leaves an exempt owner’s old-image sandbox', async () => {
   await ctx.writeEvents([
     {
       event: 'created',
-      sandboxID: 'nixie-conversation',
+      sandboxID: 'nixie-loop',
       adapter: 'imp',
       spec: buildMockSandboxSpec({
         owner: 'conversation',
-        image: 'nixie-conversation-0123456789ab',
+        image: 'nixie-loop-0123456789ab',
       }),
     },
   ]);
@@ -174,7 +174,7 @@ test('it leaves an exempt owner’s old-image sandbox', async () => {
     logger: ctx.logger,
     adapter: ctx.adapter,
     keptOwners: ['conversation'],
-    currentImages: ['nixie-conversation-ba9876543210'],
+    currentImages: ['nixie-loop-ba9876543210'],
     imageExemptOwners: ['conversation'],
   });
 
@@ -191,7 +191,7 @@ test('it destroys nothing by image when the release holds no image', async () =>
       adapter: 'imp',
       spec: buildMockSandboxSpec({
         owner: 'task-garden',
-        image: 'nixie-conversation-0123456789ab',
+        image: 'nixie-loop-0123456789ab',
       }),
     },
   ]);
@@ -218,7 +218,7 @@ test('it leaves another adapter’s old-image sandbox', async () => {
       adapter: 'process',
       spec: buildMockSandboxSpec({
         owner: 'task-garden',
-        image: 'nixie-conversation-0123456789ab',
+        image: 'nixie-loop-0123456789ab',
       }),
     },
   ]);
@@ -228,7 +228,7 @@ test('it leaves another adapter’s old-image sandbox', async () => {
     logger: ctx.logger,
     adapter: ctx.adapter,
     keptOwners: ['task-garden'],
-    currentImages: ['nixie-conversation-ba9876543210'],
+    currentImages: ['nixie-loop-ba9876543210'],
     imageExemptOwners: [],
   });
 
@@ -245,7 +245,7 @@ test('it logs a failed destroy, resolves, and lists the sandbox again for the ne
       adapter: 'imp',
       spec: buildMockSandboxSpec({
         owner: 'task-garden',
-        image: 'nixie-conversation-0123456789ab',
+        image: 'nixie-loop-0123456789ab',
       }),
     },
   ]);
@@ -255,7 +255,7 @@ test('it logs a failed destroy, resolves, and lists the sandbox again for the ne
     logger: ctx.logger,
     adapter: ctx.adapter,
     keptOwners: ['task-garden'],
-    currentImages: ['nixie-conversation-ba9876543210'],
+    currentImages: ['nixie-loop-ba9876543210'],
     imageExemptOwners: [],
   });
 

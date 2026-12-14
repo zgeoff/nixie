@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildHostHeldName } from '@heynixie/credentials';
-import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
 import { collectHostHeldNames } from './collect-host-held-names';
 
@@ -67,8 +67,8 @@ test('it holds a define that sets self notes for a passkey, and applies nothing 
 });
 
 test('#collectHostHeldNames names the secret of a profile the secrets file lacks, and none for a stored key', () => {
-  const held = buildMockModelProfile({ id: 'held', credential: 'deployment:missing' });
-  const stored = buildMockModelProfile({ id: 'stored', credential: 'stored:work-key' });
+  const held = buildMockLoopProfile({ id: 'held', credential: 'deployment:missing' });
+  const stored = buildMockLoopProfile({ id: 'stored', credential: 'stored:work-key' });
 
   const names = collectHostHeldNames(
     { profiles: { held, stored } },

@@ -1,8 +1,14 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
+import {
+  createMockGitHubRepo,
+  githubAPIURL,
+  writeMockBranchFile,
+} from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
+import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { kagiAPIURL, kagiStore } from '@heynixie/search-kagi/mocks';
 import { waitForCondition } from '@heynixie/testing';
+import { toSDKToolName } from '@heynixie/tools/names';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
@@ -86,16 +92,13 @@ test("it refuses the conversation's silent end on a turn that holds your message
   expect({ name: refused?.name, result }).toStrictEqual({
     name: 'turn.end_silently',
     result: {
-      _meta: {
-        'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
-      },
       content: [{ type: 'text', text: 'this turn has a message from your human, so reply' }],
       isError: true,
     },
   });
 
   expect(ended).toStrictEqual({
-    context: { size: expect.any(Number), window: 200_000 },
+    context: { size: expect.any(Number), window: 10_000_000 },
     kind: 'model.turn_ended',
     recordedAt: expect.any(Date),
     sequence: expect.any(Number),
@@ -144,7 +147,16 @@ test.each([
   );
 });
 
-test('it refuses a prompt.write proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
+test('it refuses a prompt.edit proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
+  await createMockGitHubRepo({ repository: 'harbour/definitions', base: 'main', token: 'token-a' });
+
+  await writeMockBranchFile({
+    repository: 'harbour/definitions',
+    branch: 'main',
+    path: 'nixie.yaml',
+    text: 'format: 3\n',
+  });
+
   const nixie = await startInProcessNixie({
     extraDefinitions: [
       'export:',
@@ -159,11 +171,12 @@ test('it refuses a prompt.write proposal whose template reads a path the prompt 
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt.write',
+        name: 'prompt.edit',
         input: {
           id: 'compaction',
-          entry: { _template: '{{ parts.instruction }}\n{{ owner.birthday }}' },
-          files: [],
+          version: buildPromptVersion('compaction', undefined),
+          part: '_template',
+          body: '{{ parts.instruction }}\n{{ owner.birthday }}',
           reason: 'Greet the owner on the day.',
         },
       },
@@ -181,7 +194,7 @@ test('it refuses a prompt.write proposal whose template reads a path the prompt 
 
   const pending = await runHostCommand(nixie.configPath, ['prompt-pending']);
 
-  expect(written.name).toBe('prompt.write');
+  expect(written.name).toBe('prompt.edit');
 
   expect(answer).toMatchObject({
     isError: true,
@@ -263,9 +276,6 @@ test('it refuses a task start from the conversation that gives the task task.lis
   expect({ name: refused?.name, result }).toStrictEqual({
     name: 'task.start',
     result: {
-      _meta: {
-        'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
-      },
       content: [
         {
           type: 'text',
@@ -294,13 +304,10 @@ test('it rejects impossible dates in one-off and repeating reminder calls', asyn
 
   ctx.guest.addReplies(
     {
-      toolUse: {
-        name: 'reminder.set',
-        input: { ...reminder, trigger: { at: '2027-02-29T08:00:00' } },
-      },
-    },
-    {
-      toolUse: { name: 'reminder.set', input: { ...reminder, trigger: { schedule: { repeat } } } },
+      toolUses: [
+        { name: 'reminder.set', input: { ...reminder, trigger: { at: '2027-02-29T08:00:00' } } },
+        { name: 'reminder.set', input: { ...reminder, trigger: { schedule: { repeat } } } },
+      ],
     },
     { text: 'Invalid dates.' },
   );
@@ -481,34 +488,20 @@ test('it closes a started task from the conversation with task.close, and shows 
     return page.records.some((record) => record.kind === 'task.step_committed');
   });
 
+  const tools: { readonly name: string }[] = [];
+
   ctx.guest.addKindReplies(
     'conversation',
-    { toolUse: { name: 'task.close', input: { taskID: garden.taskID } } },
-    { text: 'Closed it.', gate: () => held.promise },
+    {
+      toolUse: { name: 'task.close', input: { taskID: garden.taskID } },
+      onTools: (declarations) => {
+        tools.push(...declarations);
+      },
+    },
+    { text: 'Closed it.' },
   );
 
-  const held = Promise.withResolvers<undefined>();
-
-  const sent = sendClientMessage(
-    api.client,
-    { text: 'You can drop the garden plan.' },
-    'Closed it.',
-  );
-
-  // The turn's token lists its tools only while the turn runs, so the reply holds it open.
-  await waitForCondition(() => ctx.toolResults.some((result) => result.name === 'task.close'));
-
-  const lastTurn = ctx.guest.received.findLast(
-    (received) => received.owner === 'conversation' && received.frame.type === 'turn',
-  );
-
-  invariant(lastTurn);
-
-  const tools = await ctx.readTools(lastTurn);
-
-  held.resolve(undefined);
-
-  await sent;
+  await sendClientMessage(api.client, { text: 'You can drop the garden plan.' }, 'Closed it.');
 
   const closeResult = ctx.toolResults.at(-1);
 
@@ -565,10 +558,7 @@ test('it closes a started task from the conversation with task.close, and shows 
     ]),
   ];
 
-  expect(tools.map((tool) => z.object({ name: z.string() }).parse(tool).name)).toContain(
-    'task.close',
-  );
-
+  expect(tools.map((tool) => tool.name)).toContain(toSDKToolName('task.close'));
   expect(sandboxIDs.length).toBeGreaterThan(1);
   expect(sandboxIDs.filter((sandboxID) => shown.includes(sandboxID))).toStrictEqual([]);
 });
@@ -657,7 +647,6 @@ test("it serves search to the conversation with the key from the secrets file, s
   ];
 
   expect(answer).toStrictEqual({
-    _meta: expect.any(Object),
     content: [
       {
         type: 'text',
@@ -828,9 +817,6 @@ test('it refuses the second search of a day under the cap of 1 the configuration
   expect({ name: refused?.name, result }).toStrictEqual({
     name: 'web.search',
     result: {
-      _meta: {
-        'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
-      },
       content: [
         {
           type: 'text',
@@ -1234,7 +1220,6 @@ test('it tries a search again after a server error, up to the attempts that the 
   expect({ requestsAtMs, result }).toStrictEqual({
     requestsAtMs: [0, 750],
     result: {
-      _meta: expect.any(Object),
       content: [
         {
           type: 'text',
@@ -1457,7 +1442,6 @@ test('it returns a rate limit at once with its retry time when the Retry-After o
   expect({ requestsAtMs, result }).toStrictEqual({
     requestsAtMs: [0],
     result: {
-      _meta: expect.any(Object),
       content: [
         {
           type: 'text',
@@ -1510,7 +1494,6 @@ test('it stops trying a search again when the wait would pass the time budget th
   expect({ requests: kagiStore.requests.findMany().length, result }).toStrictEqual({
     requests: 1,
     result: {
-      _meta: expect.any(Object),
       content: [
         {
           type: 'text',

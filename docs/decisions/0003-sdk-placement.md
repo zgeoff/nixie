@@ -1,7 +1,7 @@
 # 0003: Parse model provider responses in a sandbox
 
 - Date: 2026-10-07
-- Updated: 2026-12-08
+- Updated: 2026-12-14
 - Decided by: the user
 - Status: decided
 
@@ -12,10 +12,8 @@ credential and keep the real credential behind the broker. Accept a model reply 
 its frame passes schema validation. Run nixie's tools on the host and check each call under
 [nixie's tool policy](0059-the-rules-are-the-consent.md).
 
-Run the Agent SDK and Codex model loops in sandboxes. When the
-[thin model harness](0060-one-harness-a-thin-loop-on-the-event-log.md) first serves a role, run its
-loop on the host and keep the transcript in the event log. Use a sandbox guest to send each model
-request and return the answer. The guest keeps no turn state between requests.
+Run the [model loop](0060-one-harness-a-thin-loop-on-the-event-log.md) on the host. Keep the
+transcript in the event log. The guest sends one model request and keeps no state between requests.
 
 ## Why
 

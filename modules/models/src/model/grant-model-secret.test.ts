@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildHostHeldName } from '@heynixie/credentials';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { SecretSpec } from '@heynixie/sandbox';
-import { buildMockModelProfile } from '../test-utils/build-mock-model-profile';
+import { buildMockLoopProfile } from '../test-utils/build-mock-loop-profile';
 import { bindHarness } from './bind-harness';
 import { grantModelSecret } from './grant-model-secret';
 
@@ -13,10 +13,10 @@ async function setupTest() {
 
   const added: SecretSpec[] = [];
 
-  const profile = buildMockModelProfile({
+  const profile = buildMockLoopProfile({
     id: 'opus',
     baseURL: 'https://api.anthropic.com',
-    authHeader: 'bearer',
+    api: 'openai-responses',
   });
 
   return {

@@ -47,9 +47,7 @@ test('it plans a stranger on a selectable model with the tools asked for and the
         skills: [],
       },
       buildMockTaskStartBounds({
-        models: [
-          { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-        ],
+        models: [{ name: 'second-look', profile: 'router-b', description: 'Another family' }],
       }),
     ),
   ).toStrictEqual({
@@ -124,9 +122,7 @@ test('it refuses a model that is not selectable', () => {
         skills: [],
       },
       buildMockTaskStartBounds({
-        models: [
-          { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-        ],
+        models: [{ name: 'second-look', profile: 'router-b', description: 'Another family' }],
       }),
     ),
   ).toStrictEqual({ status: 'refused', refusal: { reason: 'unknown_model', model: 'opus-high' } });

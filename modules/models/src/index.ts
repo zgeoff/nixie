@@ -3,13 +3,11 @@ export type { TokenCounts } from './session/build-tokens-cost';
 export { buildTokensCost } from './session/build-tokens-cost';
 export type { ModelRecordSource } from './model/build-model-record';
 export { buildModelEventRecord, buildModelRecord } from './model/build-model-record';
-export type { HarnessFit } from './model/check-harness-fit';
-export { checkHarnessFit } from './model/check-harness-fit';
 export type { ModelGrantSecret } from './model/grant-model-secret';
 export { grantModelSecret } from './model/grant-model-secret';
 export { probeStoredKeyMissing } from './model/probe-stored-key-missing';
 export { readStoredFingerprint } from './model/read-stored-fingerprint';
-export { modelPricesSchema } from './agent/model-prices-schema';
+export { modelPricesSchema } from './loop/model-prices-schema';
 export { memoryRefsSchema } from './session/memory-refs-schema';
 export { modelCompactedCodec } from './session/model-compacted-codec';
 export { modelCompactionFailedCodec } from './session/model-compaction-failed-codec';
@@ -63,11 +61,9 @@ export {
 
 export { modelsConfigSchema } from './model/models-config-schema';
 export { resolveModelCredentials } from './model/resolve-model-credentials';
-export { getCLIContextWindow } from './agent/get-cli-context-window';
-export type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
 export { planLogin } from './loop/plan-login';
-export { bindHarness, harnesses } from './model/bind-harness';
-export type { Harness, HarnessGuest, HarnessSession } from './model/harness';
+export { bindHarness } from './model/bind-harness';
+export type { Harness, HarnessGuest } from './model/harness';
 export { modelRoles } from './role/model-roles';
 export { resolveRoleProfile } from './role/resolve-role-profile';
 

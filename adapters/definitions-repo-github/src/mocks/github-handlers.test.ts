@@ -359,7 +359,11 @@ test('it lists the open pull request from a head, and closes it on an update', a
   });
 
   expect(listed).toStrictEqual([
-    { number: 1, html_url: 'https://github.test/harbour/definitions/pull/1' },
+    {
+      number: 1,
+      head: { sha: 'missing' },
+      html_url: 'https://github.test/harbour/definitions/pull/1',
+    },
   ]);
 
   expect(githubStore.pulls.all()).toMatchObject([

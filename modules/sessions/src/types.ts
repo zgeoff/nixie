@@ -1,11 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import type { CompactionSettings } from '@heynixie/compaction';
-import type {
-  ContentSource,
-  LogRecord,
-  RecordInput,
-  WriteTransaction,
-} from '@heynixie/log/records';
+import type { ContentSource, LogRecord, WriteTransaction } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { Harness, PlanLoginsHolder, ResolvedProfile } from '@heynixie/models';
 import type { RuleSource } from '@heynixie/policy/rules';
@@ -15,7 +10,7 @@ import type { StepInput, TaskMessaging, TaskReport, TasksContext } from '@heynix
 import type { RunEndpoint, ToolRunModel } from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
-import type { InboxMessage, SessionPoint, TurnProfile } from '@heynixie/wire/guest';
+import type { TurnProfile } from '@heynixie/wire/guest';
 import type { StartLoopGuest } from './loop/types';
 import type { StatusRegistry } from './session/build-status-registry';
 import type { SessionGuard } from './utils/make-session-guard';
@@ -310,8 +305,7 @@ export interface ConversationRun {
     'startStep' | 'runApproved' | 'readTools' | 'runCall' | 'settleCall'
   >;
 
-  // Set exactly when the harness record has roles: the step runs on the transcript records.
-  readonly loop?: LoopHarness;
+  readonly loop: LoopHarness;
 
   // The approved calls of the tools that run inside the turn, which the step runs before its turn.
   // Absent, no step runs one.
@@ -359,38 +353,6 @@ export interface ConversationRun {
   readonly log: Logger;
 }
 
-export type SessionState =
-  | 'fresh'
-  | 'summarized'
-  | 'resumable'
-  | 'compaction-due'
-  | 'invalidated'
-  | 'lost'
-  | 'unkept';
-
-type LiveSessionState = Extract<SessionState, 'resumable' | 'compaction-due'>;
-
-export type SessionEvent = 'open' | 'resume' | 'compact';
-
-export interface LiveSessionPosition {
-  readonly state: LiveSessionState;
-  readonly boundary: SessionPoint;
-}
-
-type InvalidationCause = 'forget' | 'persona';
-
-export type SessionPosition =
-  | LiveSessionPosition
-  | {
-      readonly state: 'invalidated';
-      readonly boundary: SessionPoint | null;
-      readonly cause: InvalidationCause;
-    }
-  | {
-      readonly state: Exclude<SessionState, LiveSessionState | 'invalidated'>;
-      readonly boundary: SessionPoint | null;
-    };
-
 export interface SessionStep {
   readonly run: ConversationRun;
   readonly input: StepInput;
@@ -399,15 +361,9 @@ export interface SessionStep {
   readonly skillCatalog: string | null;
   readonly signal: AbortSignal;
   readonly marks: SessionMarks;
-  readonly position: SessionPosition;
 
   // the wait notices in the inbox that an earlier turn's opening told
   readonly toldWaitNotices: ReadonlySet<number>;
-}
-
-export interface InboxPlan {
-  readonly canCompact: boolean;
-  readonly before: readonly RecordInput[];
 }
 
 export interface TurnNote {
@@ -427,7 +383,7 @@ export type SessionStart =
       readonly kind: 'rebuild';
 
       // null: a step from unkept
-      readonly reason: 'lost' | InvalidationCause | null;
+      readonly reason: 'lost' | 'forget' | 'persona' | null;
       readonly lostSessionID: string | null;
     };
 
@@ -494,9 +450,3 @@ export type EventRegistry = readonly {
   readonly isLiveOnly: boolean;
   readonly source: RuleSource | null;
 }[];
-
-// A message for the running turn. cutsCall is true when it cuts the model call in flight.
-export interface LiveInboxMessage {
-  readonly message: InboxMessage;
-  readonly cutsCall: boolean;
-}

@@ -1,13 +1,10 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
-import { bindHarness } from '@heynixie/models';
-import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { modelTurnEndedCodec } from '@heynixie/models';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
-import type { StepTurn } from '../step/build-step-result';
-import { buildStepResult } from '../step/build-step-result';
 import { runNextStep } from './run-next-step';
 
 // Leaves the record that a finished turn of the conversation writes, through the step commit that
@@ -24,44 +21,33 @@ export async function seedTurnEnded(context: TasksContext): Promise<LogRecord> {
     },
   ]);
 
-  const source = {
-    definitions: context.definitions,
-    model: { model: 'claude-test-1', profile: 'chat-direct' },
-  };
-
-  const turn: StepTurn = {
-    turn: {
-      assistants: [],
-      read: [],
-      ended: [
+  await runNextStep(context, () =>
+    Promise.resolve({
+      next: 'wait' as const,
+      acknowledged: [],
+      sessionBoundary: null,
+      records: [
         {
-          type: 'ended',
-          boundary: { harness: 'agent-sdk', sessionID: 'session-1', messageID: 'message-1' },
-          outcome: 'finished',
-          stopReason: 'end_turn',
-          turns: 1,
-          usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          kind: modelTurnEndedCodec.kind,
+          definitions: context.definitions(),
+          payload: modelTurnEndedCodec.encode({
+            model: 'sample',
+            profile: 'direct',
+            outcome: 'finished',
+            stopReason: 'end_turn',
+            turns: 1,
+            inputTokens: 0,
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            pinnedCore: [],
+            retrieved: [],
+            invalidatedThrough: 0,
+          }),
         },
       ],
-      failure: null,
-      written: [],
-      settledWritten: 0,
-    },
-    sent: new Set<number>(),
-    silent: new Set<number>(),
-    hasMore: false,
-    notedThrough: null,
-    waitTelling: null,
-    isSilent: false,
-    runID: 'seed-step@1',
-    harness: bindHarness(buildMockModelProfile()),
-    prices: null,
-    memory: { pinnedCore: [], retrieved: [], invalidatedThrough: 0 },
-  };
-
-  const result = buildStepResult(source, turn, []);
-
-  await runNextStep(context, () => Promise.resolve(result));
+    }),
+  );
 
   const entries = await readRecords(context.log, { afterSequence: 0, kinds: ['model.turn_ended'] });
 

@@ -206,9 +206,8 @@ test.each([
 
     void unkilled.request('sendMessage', ctx.messages.second);
 
-    await ctx.control.advanceUntilRecord(
-      10_000,
-      6,
+    // Keep the control clock at the send time until the step has built its input.
+    await ctx.control.waitForRecord(
       (record) =>
         record.kind === 'model.turn_ended' &&
         record.thread === 'conversation' &&

@@ -165,6 +165,7 @@ function startTestToolEndpoint(
 
   return startToolEndpoint({
     logger: () => {},
+    requireStepHeld: () => Promise.resolve(),
     socketDir,
     registry: buildToolRegistry(tools?.definitions ?? [], testToolTextValues),
     decide:

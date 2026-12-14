@@ -40,7 +40,6 @@ test('it refuses to start a release bundle with a role on a loop profile and no 
   });
 
   const release = nixie.harness.startRelease(join(ctx.outdir, 'main.js'), [
-    'conversation',
     'fetch',
     'code',
     'computer',

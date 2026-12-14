@@ -36,7 +36,6 @@ test('it writes the manifest of the digests that the build steps gave, under the
         computer: { outputs: { digest: 'sha256:ab99' } },
         render: { outputs: { digest: 'sha256:ba88' } },
         loop: { outputs: { digest: 'sha256:fe77' } },
-        conversation: { outputs: { digest: 'sha256:aa11' } },
         web: { outputs: { digest: 'sha256:cc33' } },
       }),
     })
@@ -46,11 +45,11 @@ test('it writes the manifest of the digests that the build steps gave, under the
   expect(result.exitCode).toBe(0);
 
   expect(readFileSync(join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'), 'utf8')).toBe(
-    '{"conversation":"localhost:5000/nixie-conversation@sha256:aa11","fetch":"localhost:5000/nixie-fetch@sha256:bb22","code":"localhost:5000/nixie-code@sha256:dd44","computer":"localhost:5000/nixie-computer@sha256:ab99","render":"localhost:5000/nixie-render@sha256:ba88","loop":"localhost:5000/nixie-loop@sha256:fe77"}\n',
+    '{"fetch":"localhost:5000/nixie-fetch@sha256:bb22","code":"localhost:5000/nixie-code@sha256:dd44","computer":"localhost:5000/nixie-computer@sha256:ab99","render":"localhost:5000/nixie-render@sha256:ba88","loop":"localhost:5000/nixie-loop@sha256:fe77"}\n',
   );
 
   expect(readFileSync(ctx.outputPath, 'utf8')).toBe(
-    'json={"conversation":"localhost:5000/nixie-conversation@sha256:aa11","fetch":"localhost:5000/nixie-fetch@sha256:bb22","code":"localhost:5000/nixie-code@sha256:dd44","computer":"localhost:5000/nixie-computer@sha256:ab99","render":"localhost:5000/nixie-render@sha256:ba88","loop":"localhost:5000/nixie-loop@sha256:fe77"}\n',
+    'json={"fetch":"localhost:5000/nixie-fetch@sha256:bb22","code":"localhost:5000/nixie-code@sha256:dd44","computer":"localhost:5000/nixie-computer@sha256:ab99","render":"localhost:5000/nixie-render@sha256:ba88","loop":"localhost:5000/nixie-loop@sha256:fe77"}\n',
   );
 });
 
@@ -63,7 +62,7 @@ test('it fails when no build step gave the digest of a key', async () => {
       PATH: process.env['PATH'] ?? '',
       REGISTRY: 'localhost:5000',
       GITHUB_OUTPUT: ctx.outputPath,
-      STEPS: JSON.stringify({ conversation: { outputs: { digest: 'sha256:aa11' } } }),
+      STEPS: JSON.stringify({ loop: { outputs: { digest: 'sha256:aa11' } } }),
     })
     .nothrow()
     .quiet();
