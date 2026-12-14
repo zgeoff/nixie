@@ -122,7 +122,7 @@ async function runPromptEdit(
     return draft;
   }
 
-  if (draft.files.some((file) => source.sharedPaths?.includes(file.path))) {
+  if (draft.files.some((file) => source.sharedPaths?.includes(file.path) === true)) {
     return {
       status: 'error',
       message:

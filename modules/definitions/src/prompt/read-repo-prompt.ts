@@ -17,8 +17,9 @@ export async function readRepoPrompt(
 ): Promise<Omit<PromptSource, 'approvalID'>> {
   const pullRequest = await repo.readOpenPullRequest(toPromptExportBranch(id));
 
-  const known = pullRequest?.revision ?? base;
-  const revision = known === undefined ? await repo.readBaseRevision() : known;
+  let revision = pullRequest?.revision ?? base;
+
+  revision ??= await repo.readBaseRevision();
 
   if (id === 'persona') {
     const text = await repo.readFile('persona.md', revision);

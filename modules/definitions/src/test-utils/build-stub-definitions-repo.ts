@@ -74,7 +74,7 @@ export function buildStubDefinitionsRepo(directory: string): StubDefinitionsRepo
     readFile: async (path, revision) => {
       const open = findOpen(revision);
 
-      if (open?.change.files.has(path)) {
+      if (open?.change.files.has(path) === true) {
         return open.change.files.get(path) ?? null;
       }
 

@@ -27,7 +27,7 @@ export function buildPromptEdit(
   const part = edit.part;
 
   if (id === 'persona') {
-    if (part !== undefined || edit.reset) {
+    if (part !== undefined || edit.reset === true) {
       return {
         status: 'error',
         message: 'The persona has no parts or built-in text. Leave out part and reset.',
@@ -59,7 +59,7 @@ export function buildPromptEdit(
   const parts = { ...override?.parts };
   let template = override?.template ?? null;
   const current = part === '_template' ? template : parts[part];
-  const text = edit.reset ? null : buildText(edit, current ?? original);
+  const text = edit.reset === true ? null : buildText(edit, current ?? original);
 
   if (text !== null && typeof text !== 'string') {
     return text;

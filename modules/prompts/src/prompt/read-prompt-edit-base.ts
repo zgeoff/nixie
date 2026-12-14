@@ -23,14 +23,14 @@ export async function readPromptEditBase(
     return { version, pending: { status: 'unavailable' as const }, source: undefined };
   }
 
-  if (!source || (!source.queued && !source.pullRequest && source.hash === hash)) {
+  if (!source || (source.queued !== true && !source.pullRequest && source.hash === hash)) {
     return { version, pending: null, source };
   }
 
   const status = source.pullRequest ? ('open' as const) : ('awaiting_promotion' as const);
 
   const pending = {
-    status: source.queued ? ('queued' as const) : status,
+    status: source.queued === true ? ('queued' as const) : status,
     pullRequest: source.pullRequest?.url ?? null,
     version: new Bun.CryptoHasher('sha256')
       .update(
@@ -38,7 +38,7 @@ export async function readPromptEditBase(
           version,
           source.hash,
           source.pullRequest,
-          source.queued ? source.approvalID : null,
+          source.queued === true ? source.approvalID : null,
         ]),
       )
       .digest('hex'),

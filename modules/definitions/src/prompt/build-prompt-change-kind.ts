@@ -88,15 +88,18 @@ async function readPromptChange(
   const revision = parent ?? baseRevision;
 
   const stale =
-    input.source &&
-    source &&
+    input.source !== undefined &&
+    source !== null &&
     (source.hash !== input.source.hash ||
       (parent ?? null) !== input.source.revision ||
       (source.pullRequest?.number ?? null) !== input.source.number);
 
   const applied = stale && source?.pullRequest ? await probeApplied(repo, revision, input) : false;
 
-  if ((stale && !applied) || input.files.some((file) => source?.sharedPaths?.includes(file.path))) {
+  if (
+    (stale && !applied) ||
+    input.files.some((file) => source?.sharedPaths?.includes(file.path) === true)
+  ) {
     await withWriteTransaction(log.writer, async (tx) => {
       if (!(await probePromptInForce(tx, input.approvalID))) {
         return;
