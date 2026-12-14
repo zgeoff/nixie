@@ -6,6 +6,18 @@ import type { NotebookToolStore } from './notebook-tool-store';
 import { noteIDInput, ownerData, refusalOutput } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
 
+const inputSchema = z.strictObject({
+  note: noteIDInput,
+  after: z
+    .string()
+    .regex(/^[0-9]{1,9}$/u)
+    .exactOptional()
+    .describe(
+      "The page before's next value, such as 51, to list the versions older than it. " +
+        'Leave it out for the newest page.',
+    ),
+});
+
 const outputSchema = z.strictObject({
   note: z.string().exactOptional(),
   versions: z.array(z.unknown()).exactOptional(),
@@ -21,17 +33,7 @@ export function buildNotebookHistoryTool(readStore: () => NotebookToolStore): To
       'it, the model that wrote it and its length in characters. Use it to see how a note ' +
       'changed, or to find the version to read with notebook.read. When next is not null, ' +
       'older versions are left.',
-    input: z.strictObject({
-      note: noteIDInput,
-      after: z
-        .string()
-        .regex(/^[0-9]{1,9}$/u)
-        .exactOptional()
-        .describe(
-          "The page before's next value, such as 51, to list the versions older than it. " +
-            'Leave it out for the newest page.',
-        ),
-    }),
+    input: inputSchema,
     output: outputSchema,
     declaration: {
       effects: ['read'],

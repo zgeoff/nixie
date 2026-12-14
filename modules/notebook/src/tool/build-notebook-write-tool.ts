@@ -10,6 +10,41 @@ import { ownerData, refusalOutput, tagsInput, titleInput } from './one-line-patt
 import { refuseNote } from './refuse-note';
 import { parseRetireAt, retireAtDescription, retireAtInput } from './retire-at-input';
 
+const inputSchema = z.strictObject({
+  title: titleInput,
+  body: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'The text of the note, in markdown, up to 50,000 characters unless the deployment ' +
+        'sets another limit. Split a longer text into notes linked part-of.',
+    ),
+  checklist: z
+    .array(checklistEntry)
+    .exactOptional()
+    .describe(
+      'Initial items in order, numbered from 1. Pass [] for an empty checklist. Use notebook.edit_checklist to change items.',
+    ),
+  retireAt: retireAtInput
+    .exactOptional()
+    .describe(`${retireAtDescription} Leave it out to keep the note active.`),
+  tags: tagsInput.exactOptional(),
+  isPrivate: z
+    .boolean()
+    .exactOptional()
+    .describe(
+      "true asks {{ owner.name }} not to read the note in nixie's app. It changes " +
+        'nothing for you. Leave it out for false.',
+    ),
+});
+
+const outputSchema = z.strictObject({
+  note: z.string().exactOptional(),
+  version: wholeNumber().exactOptional(),
+  ...refusalOutput,
+});
+
 export function buildNotebookWriteTool(
   readStore: () => NotebookToolStore,
   zone = 'UTC',
@@ -22,39 +57,8 @@ export function buildNotebookWriteTool(
       'open it with notebook.read or find it with notebook.find, so give it a descriptive ' +
       'title and tags. Use notebook.link to connect related notes and memories. When the ' +
       'notebook is full, the call is refused.',
-    input: z.strictObject({
-      title: titleInput,
-      body: z
-        .string()
-        .min(1)
-        .exactOptional()
-        .describe(
-          'The text of the note, in markdown, up to 50,000 characters unless the deployment ' +
-            'sets another limit. Split a longer text into notes linked part-of.',
-        ),
-      checklist: z
-        .array(checklistEntry)
-        .exactOptional()
-        .describe(
-          'Initial items in order, numbered from 1. Pass [] for an empty checklist. Use notebook.edit_checklist to change items.',
-        ),
-      retireAt: retireAtInput
-        .exactOptional()
-        .describe(`${retireAtDescription} Leave it out to keep the note active.`),
-      tags: tagsInput.exactOptional(),
-      isPrivate: z
-        .boolean()
-        .exactOptional()
-        .describe(
-          "true asks {{ owner.name }} not to read the note in nixie's app. It changes " +
-            'nothing for you. Leave it out for false.',
-        ),
-    }),
-    output: z.strictObject({
-      note: z.string().exactOptional(),
-      version: wholeNumber().exactOptional(),
-      ...refusalOutput,
-    }),
+    input: inputSchema,
+    output: outputSchema,
     declaration: {
       effects: ['note'],
       destinations: [],

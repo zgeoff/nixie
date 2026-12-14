@@ -6,10 +6,12 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestClient } from '../test-utils/create-test-client';
 import { sendClientMessage } from '../test-utils/send-client-message';
+import type { InProcessNixieOptions } from '../test-utils/start-in-process-nixie';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
+import { withSeededNote } from '../test-utils/with-seeded-note';
 
-async function setupTest() {
-  const nixie = await startInProcessNixie();
+async function setupTest(options: Pick<InProcessNixieOptions, 'beforeStart'> = {}) {
+  const nixie = await startInProcessNixie(options);
   const api = await createTestClient(nixie);
 
   const callTools = async (...calls: [string, Record<string, unknown>][]) => {
@@ -181,10 +183,16 @@ test.each(['notebook.forget', 'notebook.retire', 'notebook.unretire'])(
 );
 
 test('it retires and unretires a note in a conversation with no approval', async () => {
-  const ctx = await setupTest();
-  const written = await ctx.callTool('notebook.write', { title: 'Boiler', body: 'Body.' });
+  const seeded = Promise.withResolvers<string>();
 
-  const note = String(written?.['note']);
+  const ctx = await setupTest({
+    beforeStart: (files) =>
+      withSeededNote(files, { title: 'Boiler', body: 'Body.' }, (_notebook, id) => {
+        seeded.resolve(id);
+      }),
+  });
+
+  const note = await seeded.promise;
 
   const [retired, unretired] = await ctx.callTools(
     ['notebook.retire', { note }],

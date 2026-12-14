@@ -9,6 +9,52 @@ import { makeInputRecorder } from './make-input-recorder';
 import type { NotebookToolStore } from './notebook-tool-store';
 import { ownerData, tagsInput, untrusted } from './one-line-pattern';
 
+const inputSchema = z.strictObject({
+  query: z
+    .string()
+    .min(1)
+    .max(500)
+    .exactOptional()
+    .describe(
+      'What to look for, in words or in your own description, such as "flat deposit". A ' +
+        'note matches on any of the words. Leave it out to list notes by their last edit.',
+    ),
+  tags: tagsInput
+    .exactOptional()
+    .describe(
+      'Tags a note must all hold, in any case, such as ["research"]. Leave it out for ' +
+        'notes with any tags.',
+    ),
+  by: z
+    .enum(['words', 'meaning', 'both'])
+    .exactOptional()
+    .describe(
+      'How a query matches: words, the words it holds; meaning, what it is about; or ' +
+        'both. Leave it out for both.',
+    ),
+  order: z
+    .enum(['newest', 'oldest'])
+    .exactOptional()
+    .describe(
+      'The order of a list without a query, by last edit. oldest finds old notes to ' +
+        'tidy. Leave it out for newest, and always with a query.',
+    ),
+  after: z
+    .string()
+    .regex(/^[0-9A-Za-z.]{1,40}$/u)
+    .exactOptional()
+    .describe(
+      "The page before's next value, to read the page after it, with the same other " +
+        'fields. Leave it out for the first page.',
+    ),
+  includeRetired: z
+    .boolean()
+    .exactOptional()
+    .describe(
+      'true lists retired notes too, each marked isRetired. Leave it out to leave them out.',
+    ),
+});
+
 const outputSchema = z.strictObject({
   notes: z.array(z.unknown()),
   next: z.string().nullable(),
@@ -26,51 +72,7 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
       'find a note before you read or edit it, and before you write one that may exist. A ' +
       'note written or edited a few seconds ago matches by words only until isMeaningPartial ' +
       'turns false. When next is not null, more notes are left.',
-    input: z.strictObject({
-      query: z
-        .string()
-        .min(1)
-        .max(500)
-        .exactOptional()
-        .describe(
-          'What to look for, in words or in your own description, such as "flat deposit". A ' +
-            'note matches on any of the words. Leave it out to list notes by their last edit.',
-        ),
-      tags: tagsInput
-        .exactOptional()
-        .describe(
-          'Tags a note must all hold, in any case, such as ["research"]. Leave it out for ' +
-            'notes with any tags.',
-        ),
-      by: z
-        .enum(['words', 'meaning', 'both'])
-        .exactOptional()
-        .describe(
-          'How a query matches: words, the words it holds; meaning, what it is about; or ' +
-            'both. Leave it out for both.',
-        ),
-      order: z
-        .enum(['newest', 'oldest'])
-        .exactOptional()
-        .describe(
-          'The order of a list without a query, by last edit. oldest finds old notes to ' +
-            'tidy. Leave it out for newest, and always with a query.',
-        ),
-      after: z
-        .string()
-        .regex(/^[0-9A-Za-z.]{1,40}$/u)
-        .exactOptional()
-        .describe(
-          "The page before's next value, to read the page after it, with the same other " +
-            'fields. Leave it out for the first page.',
-        ),
-      includeRetired: z
-        .boolean()
-        .exactOptional()
-        .describe(
-          'true lists retired notes too, each marked isRetired. Leave it out to leave them out.',
-        ),
-    }),
+    input: inputSchema,
     output: outputSchema,
     declaration: {
       effects: ['read'],

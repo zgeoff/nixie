@@ -17,6 +17,24 @@ import { refuseNote } from './refuse-note';
 
 const oneLineRegex = new RegExp(oneLinePattern, 'u');
 
+const inputSchema = z.strictObject({
+  from: linkSourceInput,
+  to: linkTargetInput,
+  type: linkTypeInput,
+  reason: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(oneLineRegex)
+    .exactOptional()
+    .describe(
+      'Why the note relates, one line of up to 200 characters, such as "same landlord". ' +
+        'A related link needs one. Leave it out for no reason.',
+    ),
+});
+
+const outputSchema = z.strictObject({ linked: z.boolean().exactOptional(), ...refusalOutput });
+
 export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolDefinition {
   return defineTool({
     name: 'notebook.link',
@@ -25,22 +43,8 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
       'Use it to record what an item rests on, replaces or disputes. With notebook.read, ' +
       'memory.recall shows notes that link to a memory. An ID in the text makes no link. ' +
       'Repeating a link of the same type between the same endpoints replaces its reason.',
-    input: z.strictObject({
-      from: linkSourceInput,
-      to: linkTargetInput,
-      type: linkTypeInput,
-      reason: z
-        .string()
-        .min(1)
-        .max(200)
-        .regex(oneLineRegex)
-        .exactOptional()
-        .describe(
-          'Why the note relates, one line of up to 200 characters, such as "same landlord". ' +
-            'A related link needs one. Leave it out for no reason.',
-        ),
-    }),
-    output: z.strictObject({ linked: z.boolean().exactOptional(), ...refusalOutput }),
+    input: inputSchema,
+    output: outputSchema,
     declaration: {
       effects: ['note'],
       destinations: [],
