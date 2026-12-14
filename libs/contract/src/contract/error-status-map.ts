@@ -32,6 +32,7 @@ const declaredStatuses = {
   TEXT_TOO_LONG: 400,
 
   UNAUTHORIZED: 401,
+  LOCK_CHANGED: 409,
 
   BROWSER_ACT: 403,
   CODE_INVALID: 403,

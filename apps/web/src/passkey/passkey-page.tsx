@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { ClientLockSettings } from '../client-lock/client-lock-settings';
 import { routeDataStaleTimeMs } from '../conversation/read-route-session';
 import { RecoveryCodeAction } from '../lock/recovery-code-action';
 import { css } from '../styled-system/css';
@@ -57,6 +58,7 @@ export function PasskeyPage(props: PasskeyPageProps): ReactNode {
       ) : null}
       <h2 className={heading}>Add a passkey</h2>
       <PasskeyAddForm hasLivePasskey={hasLivePasskey} />
+      {hasLivePasskey && <ClientLockSettings />}
     </main>
   );
 }

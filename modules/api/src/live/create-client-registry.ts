@@ -11,6 +11,8 @@ export interface ClientRegistry {
 
   // notes that a session shows nixie on screen now
   readonly recordShown: (sessionID: string) => void;
+  readonly locks: Map<string, Set<(deadlineMs: number | null) => void>>;
+  readonly updateLock: (sessionID: string, deadlineMs: number | null) => void;
 }
 
 export interface ClientRegistryOptions {
@@ -21,8 +23,19 @@ export interface ClientRegistryOptions {
 // counts as presence, and only a sessions.shown beat does.
 export function createClientRegistry(options: ClientRegistryOptions): ClientRegistry {
   const shownAtMs = new Map<string, number>();
+  const locks: ClientRegistry['locks'] = new Map();
 
   return {
+    locks,
+    updateLock: (sessionID, deadlineMs) => {
+      if (deadlineMs !== null && deadlineMs <= options.clock.now()) {
+        shownAtMs.delete(sessionID);
+      }
+
+      for (const listener of locks.get(sessionID) ?? []) {
+        listener(deadlineMs);
+      }
+    },
     presence: {
       isPresent: (withinMs) =>
         shownAtMs.values().some((atMs) => options.clock.now() - atMs <= withinMs),

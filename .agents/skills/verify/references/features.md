@@ -3,6 +3,7 @@
 ## Access
 
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
+- [client-lock](feature-client-lock.md): Lock a signed-in browser and check recovery
 - [admin](feature-admin.md): Read health and keys on the admin page
 - [notices](feature-notices.md): Turn notices on for a browser
 

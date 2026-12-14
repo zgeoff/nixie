@@ -24,6 +24,9 @@ export function useRevokePasskey(): PasskeyRevoker {
         passkey,
       });
     },
+    onSuccess: () => {
+      globalThis.dispatchEvent(new Event('nixie-session-changed'));
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.passkeys.key() }),
   });
 

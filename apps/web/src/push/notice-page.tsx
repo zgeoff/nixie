@@ -52,7 +52,8 @@ export function NoticePage(props: NoticePageProps): ReactNode {
       </header>
       <p>
         When something waits for you and no client shows nixie, nixie sends this browser a notice
-        with a count. Tap it to open the proposals.
+        with a count. Automatic locking hides the count even when the browser is open. Tap the
+        notice to open the proposals.
       </p>
       {renderControl({
         publicKey: key.data?.publicKey,

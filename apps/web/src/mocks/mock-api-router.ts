@@ -5,6 +5,7 @@ import { isForgettableKind } from './is-forgettable-kind';
 import { mockAdminProcedures } from './mock-admin-procedures';
 import { mockApprovalProcedures } from './mock-approval-procedures';
 import { mockCallsProcedures } from './mock-calls-procedures';
+import { mockClientLockProcedures } from './mock-client-lock-procedures';
 import { mockComputerProcedures } from './mock-computer-procedures';
 import { mockConnectionProcedures } from './mock-connection-procedures';
 import { mockDefinitionProcedures } from './mock-definition-procedures';
@@ -267,6 +268,7 @@ export const mockAPIRouter = os.router({
   records: { readPayload: mockReadPayloadProcedure },
   rules: { ...mockRuleProcedures, ...mockMandateProcedures },
   sessions: {
+    ...mockClientLockProcedures,
     enrol: os.sessions.enrol.handler(async (options) => {
       const input = options.input;
       const code = findUsableCode(input.code, input.clientActionID);

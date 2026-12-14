@@ -7,13 +7,13 @@ import { readRunningCall } from '../utils/read-call';
 // arrived must not leave the call running after its session is gone, where it could block the next
 // call until it times out.
 export function buildCallSessionHook(calls: CallsContext): SessionHook {
-  return {
-    onSigningOut: async (_context, identityID) => {
-      const running = await readRunningCall(calls.log.writer.db);
+  const endCall: NonNullable<SessionHook['onSigningOut']> = async (_context, identityID) => {
+    const running = await readRunningCall(calls.log.writer.db);
 
-      if (running?.carryingSession === identityID) {
-        await hangUpCall(calls, running.callID);
-      }
-    },
+    if (running?.carryingSession === identityID) {
+      await hangUpCall(calls, running.callID);
+    }
   };
+
+  return { onSigningOut: endCall, onManualLock: endCall };
 }

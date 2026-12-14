@@ -545,6 +545,13 @@ interface ThreadRow {
 export type APITables = CheckedTables<
   Readonly<{
     identities: IdentityRow;
+    client_locks: {
+      readonly identity_id: string;
+      readonly generation: number;
+      readonly is_manual: number;
+      readonly idle_ms: number | null;
+      readonly idle_until_ms: number | null;
+    };
     device_content_copies: { readonly source_sequence: number; readonly result_sequence: number };
     enrolment_codes: EnrolmentCodeRow;
     client_actions: ClientActionRow;

@@ -49,7 +49,12 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
   const lastAttempt = useRef<Attempt | undefined>(undefined);
 
   const enrol = useMutation(
-    nixie.queryUtils.sessions.enrol.mutationOptions({ onSuccess: props.onEnrolled }),
+    nixie.queryUtils.sessions.enrol.mutationOptions({
+      onSuccess: () => {
+        globalThis.dispatchEvent(new Event('nixie-session-changed'));
+        props.onEnrolled();
+      },
+    }),
   );
 
   return (

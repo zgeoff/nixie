@@ -93,6 +93,13 @@ export interface NixieTables {
     readonly result: string;
     readonly recorded_at: number;
   };
+  readonly client_locks: {
+    readonly identity_id: string;
+    readonly generation: number;
+    readonly is_manual: number;
+    readonly idle_ms: number | null;
+    readonly idle_until_ms: number | null;
+  };
   readonly closed_rule_proposals: {
     readonly proposal_hash: string;
   };

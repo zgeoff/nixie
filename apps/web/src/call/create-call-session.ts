@@ -20,6 +20,7 @@ export interface CallSessionDependencies {
   readonly environment: CallEnvironment;
   readonly startTimer: StartTimer;
   readonly now: () => number;
+  readonly isCovered?: (() => boolean) | undefined;
 }
 
 export interface CallSession {
@@ -185,6 +186,12 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
   const reconnect = async (): Promise<void> => {
     if (hasHungUp || isReconnecting || snapshot.callID === null || snapshot.phase === 'ended') {
+      return;
+    }
+
+    if (dependencies.isCovered?.() === true) {
+      await giveUp(snapshot.callID);
+
       return;
     }
 

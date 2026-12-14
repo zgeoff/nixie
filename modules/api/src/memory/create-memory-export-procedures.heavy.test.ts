@@ -2,11 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { memoryExportSchema, startMemoryStore } from '@heynixie/memory';
 import { seedSharedKeyVersion } from '@heynixie/memory/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
+import { call } from '@orpc/server';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { buildTestErasureRunner } from '../test-utils/build-test-erasure-runner';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { seedPasskey } from '../test-utils/seed-passkey';
 import { startTestAPI } from '../test-utils/start-test-api';
 import type { APITables } from '../types';
+import { createMemoryExportProcedures } from './create-memory-export-procedures';
 
 async function setupTest() {
   const api = await startTestAPI();
@@ -140,6 +143,29 @@ test('#memory.export streams one export file of every item, which the schema acc
       { itemID: forgotten.itemID, forgottenAt: expect.toBeDateString() },
     ],
   });
+});
+
+test('it stops a running export when the browser locks', async () => {
+  const ctx = await setupTest();
+  const laptop = await createDeviceSession(ctx.context, 'Laptop');
+
+  await seedPasskey(ctx.context, { caller: laptop.caller });
+
+  const client = buildTestClient(ctx.url, laptop.token);
+  const procedures = createMemoryExportProcedures(ctx.context, () => ctx.memory);
+
+  const stream = await call(
+    procedures.export,
+    { clientActionID: crypto.randomUUID() },
+    { context: { sessionToken: laptop.token, tokenSource: 'bearer' } },
+  );
+
+  await stream.next();
+  await client.sessions.lock({});
+
+  const result = await stream.next();
+
+  expect(result.done).toBe(true);
 });
 
 test('#memory.export ends the stream with the event that marks the file complete', async () => {

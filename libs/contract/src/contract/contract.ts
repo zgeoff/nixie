@@ -6,6 +6,7 @@ import { adminContract } from './admin-contract';
 import { approvalContract } from './approval-contract';
 import { audioRefusedError } from './audio-refused-error';
 import { callsContract } from './calls-contract';
+import { clientLockContract } from './client-lock-contract';
 import { computerContract } from './computer-contract';
 import { connectionsContract } from './connections-contract';
 import { definitionsContract } from './definitions-contract';
@@ -373,6 +374,7 @@ export const contract = {
   live: { follow: followLive },
   records: { readPayload: readPayloadContract },
   sessions: {
+    ...clientLockContract,
     enrol: oc
       .errors(reusedIDErrors)
       .errors({
