@@ -5,21 +5,18 @@ import {
   legacyComputerToolNames,
   takeoverGuardedTools,
 } from '@heynixie/connectors/computer';
-import type { ActionsWithForget } from '../forget/add-log-forget';
-
-type ComputerActionsTarget = Pick<ActionsWithForget, 'connectors'>;
-
-type ComputerHold = Pick<ActionsWithForget, 'readHeldToolPrefixes' | 'admitTool'>;
+import { buildHeldToolReader } from '../action/build-held-tool-reader';
+import type { ActionConnectors } from '../types';
 
 const noAdmission: Admission = { run: (work) => work(), release: () => {} };
 
 // The queued computer tools need the browser and the shell, which the other actions' tests have no
 // use for, so the part adds their connector after the queue is built. An action queued under an old
 // tool name still waits in the queue, so the connector answers to those names too.
-export function addComputerConnector<Actions extends ComputerActionsTarget>(
+export function addComputerConnector<Actions extends ActionConnectors>(
   actions: Actions,
   computer: ComputerTools | null,
-): Actions & ComputerHold {
+): Actions & ActionConnectors {
   if (computer === null) {
     return actions;
   }
@@ -30,7 +27,9 @@ export function addComputerConnector<Actions extends ComputerActionsTarget>(
 
   return {
     ...actions,
-    readHeldToolPrefixes: () => (computer.takeover.isHeld() ? collectGuardedPrefixes() : []),
+    readHeldToolPrefixes: buildHeldToolReader(actions.readHeldToolPrefixes, () =>
+      computer.takeover.isHeld() ? collectGuardedPrefixes() : [],
+    ),
     admitTool: (tool) =>
       collectGuardedPrefixes().some((prefix) => tool.startsWith(prefix))
         ? computer.takeover.admit()

@@ -1,7 +1,9 @@
+import type { ActionAttemptOptions } from '@heynixie/actions';
 import type { APIContext } from '@heynixie/api';
 import type { SpeechLayer } from '@heynixie/calls';
 import type { Clock } from '@heynixie/clock';
 import type { CodingStartParts } from '@heynixie/coding';
+import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { FeatureID, HostContractClient } from '@heynixie/contract';
 import type { DefinitionsInForce, DefinitionsSource } from '@heynixie/definitions';
 import type { Logger } from '@heynixie/logger';
@@ -24,6 +26,13 @@ import type { SpendInputs } from './spend/create-spend-inputs';
 import type { StartState } from './utils/build-start-state';
 import type { DecisionPointFactory } from './utils/make-server-decisions';
 import type { VaultSlot } from './vault/create-vault-slot';
+
+export interface ActionConnectors extends Pick<
+  ActionAttemptOptions,
+  'readHeldToolPrefixes' | 'admitTool'
+> {
+  readonly connectors: ReadonlyMap<string, ActionConnector>;
+}
 
 export interface Cleanup {
   readonly signal: AbortSignal;

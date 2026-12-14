@@ -20,6 +20,7 @@ import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { runComputerGuest } from '@heynixie/wire/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { addGoogleConnectors } from '../google/add-google-connectors';
 import { addComputerConnector } from './add-computer-connector';
 
 async function setupTest() {
@@ -279,6 +280,37 @@ test.each(['computer.run', 'account.sign_in', 'wallet.pay'])(
       ['computer.', 'account.', 'wallet.pay'],
       null,
     ]);
+  },
+);
+
+test.each([
+  { order: 'computer first', state: 'held' },
+  { order: 'computer first', state: 'released' },
+  { order: 'Google first', state: 'held' },
+  { order: 'Google first', state: 'released' },
+])(
+  'it keeps disabled Google tools on hold with $order and the computer $state',
+  async (scenario) => {
+    const ctx = await setupTest();
+
+    const actions = { connectors: new Map() };
+
+    const added =
+      scenario.order === 'computer first'
+        ? addGoogleConnectors(addComputerConnector(actions, ctx.tools), null)
+        : addComputerConnector(addGoogleConnectors(actions, null), ctx.tools);
+
+    await ctx.computer.takeover.start('laptop');
+
+    if (scenario.state === 'released') {
+      await ctx.computer.takeover.end('user', 'laptop');
+    }
+
+    const held = added.readHeldToolPrefixes?.();
+    const google = ['gmail.', 'calendar.', 'drive.'];
+    const expected = scenario.state === 'held' ? [...google, 'computer.'] : google;
+
+    expect(new Set(held)).toStrictEqual(new Set(expected));
   },
 );
 
