@@ -89,7 +89,7 @@ async function runScheduleTick(input: ScheduleSourceInput, context: TriggerConte
     const slotMs = Date.parse(event.scheduledFor);
     const dueMs = row.hold?.slot === slotMs ? row.hold.until : slotMs;
     const skip = row.target === 'conversation' ? await input.readConversationOffAt?.(dueMs) : false;
-    const delivery = skip ? { ...event, skip: 'feature_off' as const } : event;
+    const delivery = skip === true ? { ...event, skip: 'feature_off' as const } : event;
 
     events.push(delivery);
   }

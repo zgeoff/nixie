@@ -69,7 +69,7 @@ export function writeStartRecord(
         payload: {
           version,
           previousVersion: parsed.data?.version ?? null,
-          ...(given.remindersOff ? { remindersOff: true } : {}),
+          ...(given.remindersOff === true ? { remindersOff: true } : {}),
           given: { tools, personaVersion: given.personaVersion },
           changes:
             previousGiven === undefined
