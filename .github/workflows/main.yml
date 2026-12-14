@@ -733,8 +733,8 @@ jobs:
   # - after a releasable commit lands on main, release-please opens or updates the release PR, and
   #   the shared job's sync command repairs its lockfile and formatting. The job then merges the PR
   #   once its checks pass.
-  # - the first passed run after that merge tags the release, and the jobs below ship the images this
-  #   run stored and the npm packages.
+  # - the first passed run after that merge tags the release. Only the run for the tagged commit
+  #   can ship its images.
   # chex-allow release-shape: publish needs release, so release cannot need publish
   release:
     needs:
@@ -792,17 +792,14 @@ jobs:
       sums-sha256: ${{ needs.model-gateway.outputs.sums-sha256 }}
       tag-match: v[0-9]*.[0-9]*.[0-9]*
 
-  # Tags the images that the images job of this run stored, by their digests, and publishes
-  # release.json. It builds nothing: the tag names the release PR's merge commit, and the images are
-  # the ones the tested commit built. It runs only in the run that tagged the release, after
-  # `release-assets`, so release.json goes up after the model gateway binary. A rerun of that run
-  # finishes a release that failed halfway. pack ran before release, so a packaging failure stopped
-  # the run before any tag.
+  # Use the tag that release-assets matched to this commit. On a retry the release can already
+  # exist, even when the earlier attempt stopped before publishing the images and release.json.
   release-images:
     needs: [release, images, release-assets]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.release.outputs.releases_created ==
-      'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.release-assets.result == 'success' &&
+      needs.release-assets.outputs.tag != '' && needs.images.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     environment: release
     concurrency:
       group: release
@@ -814,8 +811,8 @@ jobs:
       contents: write
       packages: write
     env:
-      TAG: ${{ needs.release.outputs.tag }}
-      VERSION: ${{ needs.release.outputs.version }}
+      TAG: ${{ needs.release-assets.outputs.tag }}
+      VERSION: ${{ needs.release-assets.outputs.version }}
       SANDBOX_MANIFEST: ${{ needs.images.outputs.sandbox-manifest }}
       BACKUP: ${{ needs.images.outputs.backup }}
       NIXIE: ${{ needs.images.outputs.nixie }}
@@ -848,7 +845,7 @@ jobs:
       - name: Pull each sandbox image with no credentials
         run: bun run --silent ci:images:check-public-pulls
 
-      - name: Append the migrations, the config schema and the images to the release notes
+      - name: Prepare release notes with the migrations, config schema and images
         id: notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -859,6 +856,13 @@ jobs:
       # images are untagged
       - name: Tag every image with the version
         run: bun run --silent ci:release:tag-images
+
+      # A rebuild can produce different digests. Keep the published notes intact if tagging fails.
+      - name: Publish the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
 
       # last, so a reader that finds release.json finds every image under its version tag and the
       # model gateway binary that release-assets attached
