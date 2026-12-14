@@ -125,7 +125,8 @@ async function drawPicture(
   if (outcome.png.byteLength > imageLimits.bytes) {
     return {
       picture: null,
-      message: 'The preview exceeds the image limit. Try a lower display resolution.',
+      message:
+        'The preview exceeds the image limit. Ask the owner to lower the display resolution.',
     };
   }
 

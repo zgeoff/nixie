@@ -344,7 +344,8 @@ test('it explains why a picture over the image limit cannot be saved', async () 
   expect(outcome).toMatchObject({
     result: {
       picture: 'unavailable',
-      message: 'The preview exceeds the image limit. Try a lower display resolution.',
+      message:
+        'The preview exceeds the image limit. Ask the owner to lower the display resolution.',
       errors: [],
     },
     images: [],
