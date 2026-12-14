@@ -101,7 +101,7 @@ test.each([
   ['libs/contract', '@heynixie/contract', 'heynixie-contract-1.2.3.tgz'],
   ['deploy/pulumi-k8s', '@heynixie/pulumi-k8s', 'heynixie-pulumi-k8s-1.2.3.tgz'],
 ])(
-  'it packs %s at the release version and leaves its package.json as it was',
+  'it packs %s twice with declarations at the release version and restores package.json',
   async (packageDir, name, tarball) => {
     const ctx = setupTest(packageDir, name);
 
@@ -116,8 +116,20 @@ test.each([
     });
 
     const packed = await ctx.readPacked(tarball, 'package/package.json');
+    const declarations = await ctx.readPacked(tarball, 'package/dist/index.d.ts');
 
     expect(JSON.parse(packed)).toStrictEqual(expect.objectContaining({ version: '1.2.3' }));
+    expect(declarations).toInclude('export ');
+
+    // The pack script removes dist. A cached declaration build can then report success
+    // without writing the types back on the next pack.
+    const repeated = await ctx.runPack({});
+
+    expect(repeated).toStrictEqual(result);
+
+    const rebuilt = await ctx.readPacked(tarball, 'package/dist/index.d.ts');
+
+    expect(rebuilt).toBe(declarations);
   },
 );
 
