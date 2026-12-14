@@ -216,8 +216,15 @@ test('it updates the full inputs without replacing the frame', async () => {
 
   invariant(next.value?.kind === 'layout');
 
-  expect(next.value.layout?.regions.at(0)?.content).toStrictEqual({
+  const updated = next.value.layout?.regions.at(0)?.content;
+
+  invariant(initial.page && updated?.kind === 'html' && updated.page);
+
+  expect(updated.page.inputKey).not.toBe(initial.page.inputKey);
+
+  expect(updated).toStrictEqual({
     ...initial,
+    page: { id: initial.page.id, inputKey: updated.page.inputKey },
     inputs: { day: 'Monday', tide: 'high' },
   });
 });
