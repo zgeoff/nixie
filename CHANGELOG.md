@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.172.0](https://github.com/zgeoff/nixie/compare/v0.171.0...v0.172.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **reminders:** turn reminders off with an explicit null ([#2060](https://github.com/zgeoff/nixie/issues/2060))
+
+### Features
+
+* **reminders:** turn reminders off with an explicit null ([#2060](https://github.com/zgeoff/nixie/issues/2060)) ([d2619cc](https://github.com/zgeoff/nixie/commit/d2619cc8bb2240b0b1d6e45f66cc0803a578b0a8))
+
 ## [0.171.0](https://github.com/zgeoff/nixie/compare/v0.170.1...v0.171.0) (2026-12-14)
 
 
