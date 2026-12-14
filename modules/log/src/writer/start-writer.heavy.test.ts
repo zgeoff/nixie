@@ -23,12 +23,12 @@ async function setupTest() {
   return { dataDir, stubServer: join(import.meta.dir, '..', 'test-utils', 'run-stub-server.ts') };
 }
 
-test('it keeps a local backup pair before replacing old device layouts', async () => {
+test('it makes only the usual schema copy when upgrading to widgets', async () => {
   const ctx = await setupTest();
 
   const earlier = await startWriter({
     dataDir: ctx.dataDir,
-    schema: { migrations: nixieSchema.migrations.slice(0, 129), oldestReader: 129 },
+    schema: { migrations: nixieSchema.migrations.slice(0, 130), oldestReader: 130 },
   });
 
   try {
@@ -41,19 +41,11 @@ test('it keeps a local backup pair before replacing old device layouts', async (
 
   onTestFinished(() => writer.stop());
 
-  const entries = await readdir(ctx.dataDir);
+  const entries = await readdir(ctx.dataDir, { withFileTypes: true });
 
-  const directory = entries.find((entry) => entry.startsWith('before-widgets-'));
+  expect(entries.filter((entry) => entry.isDirectory())).toStrictEqual([]);
 
-  expect(directory).toBeDefined();
-
-  const folder = join(ctx.dataDir, directory ?? '');
-
-  const files = await readdir(folder);
-
-  expect(files.toSorted()).toStrictEqual(['keys.db', 'nixie.db']);
-
-  const copy = startDatabase(join(folder, 'nixie.db'), { readonly: true });
+  const copy = startDatabase(join(ctx.dataDir, 'nixie-schema-130.db'), { readonly: true });
 
   onTestFinished(() => copy.destroy());
 

@@ -30,5 +30,8 @@ export const widgetsMigration: Migration = {
       sequence integer not null references records (sequence),
       primary key (project_id, sequence)
     ) strict`.execute(tx);
+
+    await sql`delete from device_regions`.execute(tx);
+    await sql`delete from device_saved_layouts`.execute(tx);
   },
 };

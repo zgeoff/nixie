@@ -14,12 +14,6 @@ older release's compatibility with the database, configuration and shared format
    contents and saved layouts once. It keeps the grids, enrolled devices, settings and independent
    files and images. Upgrade the web client too, then reload each screen.
 
-   Before clearing any region contents or saved layouts, the server backs up both databases under
-   `before-widgets-<id>` in the data directory. If the backup fails, the upgrade stops. To roll
-   back, [restore both files](restore.md) from that backup with the previous release. Protect the
-   backup because it contains keys that can recover data you forget later. Remove the folder once
-   you accept the upgrade.
-
    If you use `model` as an MCP server ID, rename the server under `mcp.servers` before you upgrade.
    Starting with the release that adds `model.list`, nixie reserves `model` and refuses to start
    with that server ID. Use the new ID in tool names in your rules and tasks. After you deploy,

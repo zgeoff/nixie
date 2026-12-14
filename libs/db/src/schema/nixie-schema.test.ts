@@ -101,7 +101,7 @@ test('it loads the released migrations from their files in released order, each 
 });
 
 test('it requires a reader that understands widget placements', () => {
-  expect(nixieSchema.oldestReader).toStrictEqual(132);
+  expect(nixieSchema.oldestReader).toStrictEqual(131);
 });
 
 test('it lists each numbered migration file of the folder', async () => {

@@ -17,7 +17,6 @@ import { claimWriterLock } from './claim-writer-lock';
 import { localDataStorage } from './local-data-storage';
 import { requireLocalFilesystem } from './require-local-filesystem';
 import { requireWriterEpoch } from './require-writer-epoch';
-import { writeLayoutBackup } from './write-layout-backup';
 
 export interface StartWriterOptions {
   readonly dataDir: string;
@@ -55,11 +54,8 @@ export async function startWriter(options: StartWriterOptions): Promise<Writer> 
   try {
     const epoch = await claimWriterEpoch(db);
 
-    const schema = options.schema ?? nixieSchema;
-
     const migration = await runMigrations(db, {
-      schema,
-      beforeUpgrade: (from) => writeLayoutBackup(db, options.dataDir, schema, from),
+      schema: options.schema ?? nixieSchema,
       copyDir: options.dataDir,
       requireWriter: (tx) => requireWriterEpoch(tx, epoch),
     });

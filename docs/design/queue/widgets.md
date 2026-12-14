@@ -181,7 +181,7 @@ nixie.send('refresh', {}, { wake: true });
 
 - At upgrade, clear existing region content and saved layouts, including retained page messages.
   Preserve device enrolment, device settings, independent files, stored images and unrelated data.
-  Explain the reset before upgrade and require a restorable pre-upgrade backup for rollback.
+  Explain the reset in the upgrade guide.
 - Keep old layout payloads out of rebuilt projections after upgrade. Show a clear upgrade notice on
   an incompatible client. An unrenderable region leaves other regions usable.
 - Verify with two displays sharing one instance and a third placement with its own inputs. Change an
@@ -189,8 +189,8 @@ nixie.send('refresh', {}, { wake: true });
 
 ## Decisions
 
-- Start fresh with empty regions and no saved layouts. A local pre-upgrade backup pair works even
-  without scheduled backups. Never run this reset during an ordinary widget update.
+- Start fresh with empty regions and no saved layouts. Never run this reset during an ordinary
+  widget update.
 
 - A widget occupies one region. The assistant authors widgets, including clocks. Ship no catalogue.
 - Reference instances independently of a layout so one edit can update several displays.
