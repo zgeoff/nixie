@@ -49,18 +49,21 @@ test('it edits, retires, restores and pins an item through the memory commands',
   ]);
 });
 
-test('it forgets an item through the memory view, which leaves no key, match or session copy of it', async () => {
+test('it forgets an item through the memory view, which leaves no key, match or transcript copy of it', async () => {
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
-  // BM25 ranks nothing in an index of 1 or 2 items, so per-turn retrieval needs 3 to place one
+  // BM25 ranks nothing in an index of 1 or 2 items, so recall needs 3 to place one
   const [key] = await createApprovedItems(ctx, api.client, [
     'The spare key sits under the blue flowerpot',
     'Allergic to hazelnuts',
     'Prefers window seats on trains',
   ]);
 
-  ctx.guest.addReplies({ text: 'Under the flowerpot.' });
+  ctx.guest.addReplies(
+    { toolUse: { name: 'memory.recall', input: { query: 'spare key' } } },
+    { text: 'Under the flowerpot.' },
+  );
 
   await sendClientMessage(api.client, { text: 'Where is the spare key?' }, 'Under the flowerpot.');
 
@@ -75,15 +78,24 @@ test('it forgets an item through the memory view, which leaves no key, match or 
 
   const after = await readItemTraces(ctx, api.client, key);
 
+  expect(ctx.toolResults.at(-1)?.result).toContain(key.text);
+
+  ctx.signalStop();
+
+  const run = await ctx.waitForExit();
+
+  const inputs = run.records.filter((record) => record.kind === 'model.input_added');
+
+  expect(inputs.length).toBeGreaterThan(0);
+  expect(JSON.stringify(inputs.map((record) => record.erasable))).not.toContain(key.text);
+
   expect(before).toStrictEqual({
     hasKey: true,
     isMatched: true,
-    sessionFiles: expect.toSatisfy((paths: readonly string[]) =>
-      paths.some((path) => path.includes('/.claude/')),
-    ),
+    guestFiles: [],
   });
 
-  expect(after).toStrictEqual({ hasKey: false, isMatched: false, sessionFiles: [] });
+  expect(after).toStrictEqual({ hasKey: false, isMatched: false, guestFiles: [] });
 });
 
 test('it runs the turn after a forget through the memory view on a rebuilt session without the item', async () => {
@@ -115,7 +127,6 @@ test('it runs the turn after a forget through the memory view on a rebuilt sessi
   expect(
     run.records.filter((record) => /^erasure\.|^model\.session_/u.test(record.kind)),
   ).toMatchObject([
-    { kind: 'model.session_opened', payload: { kind: 'first' } },
     {
       kind: 'erasure.started',
       payload: { kind: 'memory_item', targetID: key.itemID, version: 1 },
@@ -127,7 +138,7 @@ test('it runs the turn after a forget through the memory view on a rebuilt sessi
   ]);
 });
 
-test('it forgets an item through memory-forget, which leaves no key, match or session copy of it', async () => {
+test('it forgets an item through memory-forget, which leaves no key, match or transcript copy of it', async () => {
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
@@ -137,13 +148,27 @@ test('it forgets an item through memory-forget, which leaves no key, match or se
     'Prefers window seats on trains',
   ]);
 
-  ctx.guest.addReplies({ text: 'It is 6082.' });
+  ctx.guest.addReplies(
+    { toolUse: { name: 'memory.recall', input: { query: 'bike lock' } } },
+    { text: 'It is 6082.' },
+  );
 
   await sendClientMessage(api.client, { text: 'What is the bike lock code?' }, 'It is 6082.');
 
   const before = await readItemTraces(ctx, api.client, lock);
   const forgotten = await runHostCommand(ctx.configPath, ['memory-forget', `${lock.itemID}@1`]);
   const after = await readItemTraces(ctx, api.client, lock);
+
+  expect(ctx.toolResults.at(-1)?.result).toContain(lock.text);
+
+  ctx.signalStop();
+
+  const run = await ctx.waitForExit();
+
+  const inputs = run.records.filter((record) => record.kind === 'model.input_added');
+
+  expect(inputs.length).toBeGreaterThan(0);
+  expect(JSON.stringify(inputs.map((record) => record.erasable))).not.toContain(lock.text);
 
   expect(JSON.parse(forgotten.stdout)).toStrictEqual({
     itemID: lock.itemID,
@@ -153,12 +178,10 @@ test('it forgets an item through memory-forget, which leaves no key, match or se
   expect(before).toStrictEqual({
     hasKey: true,
     isMatched: true,
-    sessionFiles: expect.toSatisfy((paths: readonly string[]) =>
-      paths.some((path) => path.includes('/.claude/')),
-    ),
+    guestFiles: [],
   });
 
-  expect(after).toStrictEqual({ hasKey: false, isMatched: false, sessionFiles: [] });
+  expect(after).toStrictEqual({ hasKey: false, isMatched: false, guestFiles: [] });
 });
 
 test('it runs the turn after memory-forget on a rebuilt session without the item', async () => {
@@ -188,7 +211,6 @@ test('it runs the turn after memory-forget on a rebuilt session without the item
   expect(
     run.records.filter((record) => /^erasure\.|^model\.session_/u.test(record.kind)),
   ).toMatchObject([
-    { kind: 'model.session_opened', payload: { kind: 'first' } },
     {
       kind: 'erasure.started',
       payload: { kind: 'memory_item', targetID: lock.itemID, version: 1 },

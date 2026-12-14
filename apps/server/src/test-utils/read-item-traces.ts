@@ -7,7 +7,7 @@ export interface ItemTraces {
 
   readonly isMatched: boolean;
 
-  readonly sessionFiles: readonly string[];
+  readonly guestFiles: readonly string[];
 }
 
 export async function readItemTraces(
@@ -25,6 +25,6 @@ export async function readItemTraces(
       (file) => file.name.startsWith('keys.db') && file.text.includes(item.itemID),
     ),
     isMatched: found.items.some((match) => match.itemID === item.itemID),
-    sessionFiles: nixie.guest.collectFilesWithText(item.text),
+    guestFiles: nixie.guest.collectFilesWithText(item.text),
   };
 }

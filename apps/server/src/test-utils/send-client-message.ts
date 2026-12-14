@@ -26,7 +26,25 @@ export async function sendClientMessage(
     thread: 'conversation',
   });
 
+  // A tool round commits a step too. Read the whole thread once per new commit so
+  // each poll while the guest works decrypts only the latest record and step end.
+  let checked = sent.sequence;
+
   await waitForCondition(async () => {
+    const latest = await client.conversation.read({ thread: 'conversation', limit: 1 });
+
+    const lastStepEnd = latest.lastStepEnd;
+
+    if (
+      !lastStepEnd ||
+      lastStepEnd.kind !== 'task.step_committed' ||
+      lastStepEnd.sequence <= checked
+    ) {
+      return false;
+    }
+
+    checked = lastStepEnd.sequence;
+
     const read = await client.conversation.read({ thread: 'conversation' });
 
     page.records = read.records;

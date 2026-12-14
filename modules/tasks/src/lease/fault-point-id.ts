@@ -22,7 +22,6 @@ export type FaultPointID =
   | 'lapse.commit.before'
   | 'inbox.write.after'
   | 'task_list.read.after'
-  | 'turn.reply.after'
   | 'time.now.running'
   | 'restart_sweep.step.1'
   | 'restart_sweep.step.2'

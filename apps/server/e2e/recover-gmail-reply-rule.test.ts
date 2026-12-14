@@ -95,6 +95,14 @@ test('it keeps one reply rule and settles the send as done when nixie dies after
     return true;
   });
 
+  // Seeing the request at the provider precedes the commit that acknowledges the outcome.
+  await ctx.nixie.waitForRecord(
+    (record) =>
+      record.kind === 'model.turn_ended' &&
+      record.thread === 'conversation' &&
+      record.sequence > outcome.sequence,
+  );
+
   await second.kill();
 
   const oracle = await runOracle(ctx.nixie);
