@@ -16,7 +16,7 @@ export function writeLoopAnswer(
   );
 
   const text = texts.join('');
-  const reply = text === '' ? [] : [buildKeptReply(loop, answer.request, text)];
+  const reply = text === '' ? [] : [buildKeptReply(loop, answer, text)];
 
   return writeStepRecords(loop, [buildMessageRecord(loop, answer), ...reply], {
     openRequest: answer.request,

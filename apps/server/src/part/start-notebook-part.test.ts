@@ -21,15 +21,17 @@ async function setupTest() {
 
   const callTools = async (...calls: [string, Record<string, unknown>][]) => {
     const start = nixie.toolResults.length;
-    const replies = calls.map(([name, input]) => ({ toolUse: { name, input } }));
+    const [first, ...rest] = calls.map(([name, input]) => ({ name, input }));
 
-    nixie.guest.addReplies(...replies, { text: 'Done.' });
+    invariant(first);
+
+    nixie.guest.addReplies({ toolUses: [first, ...rest] }, { text: 'Done.' });
 
     await sendClientMessage(api.client, { text: 'Run the notebook operations.' }, 'Done.');
 
     const results = nixie.toolResults.slice(start);
 
-    invariant(results.length === calls.length);
+    expect(results.map((entry) => entry.name)).toStrictEqual(calls.map(([name]) => name));
 
     return results.map(
       (entry) =>

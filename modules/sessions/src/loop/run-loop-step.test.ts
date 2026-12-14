@@ -402,12 +402,44 @@ test('it answers a message and stores the transcript, a kept reply and a finishe
     ['model.input_added', { source: 'inbox' }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.message', { stop: 'end', calls: 0 }],
-    ['model.reply', { messageID: expect.any(String) }],
+    ['model.reply', { messageID: expect.any(String), readSequences: [expect.any(Number)] }],
     [
       'model.turn_ended',
       { outcome: 'finished', stopReason: 'end', turns: 1, inputTokens: 300, outputTokens: 20 },
     ],
   ]);
+});
+
+test('it keeps progress text beside a tool call without marking the message answered', async () => {
+  const ctx = await setupTest();
+
+  const answer = buildMockLoopAnswer('I will check the clock.');
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: {
+        ...answer,
+        stop: 'calls',
+        message: {
+          ...answer.message,
+          content: [
+            ...answer.message.content,
+            { type: 'call', id: 'clock', name: 'time.now', input: {} },
+          ],
+        },
+      },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'When does the next hour start?');
+
+  const [reply] = await ctx.readKinds(['model.reply']);
+
+  invariant(reply !== undefined && reply.erasable.status === 'readable');
+
+  expect(reply.erasable.fields).toMatchObject({ text: 'I will check the clock.' });
+  expect(reply.payload).not.toHaveProperty('readSequences');
 });
 
 test('it removes the sandbox of a guest whose stop never ends, and the next turn starts its guest in a new one', async () => {
