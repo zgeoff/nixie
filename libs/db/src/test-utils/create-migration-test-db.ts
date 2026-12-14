@@ -30,7 +30,8 @@ export async function createMigrationTestDB(
   }
 
   const templateDir = await readMigrationTemplate(count);
-  const directory = await createMigrationDirectory();
+  const prefix = await readRunPrefix();
+  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-migration-`));
 
   try {
     await cp(templateDir, directory, { recursive: true });
@@ -75,31 +76,13 @@ function readMigrationTemplate(count: number): Promise<string> {
     name: `nixie-db-${String(count)}-migrations`,
     root: repoRoot,
     inputs: ['libs/db/src/**/*', 'bun.lock'],
-    write: (building) => writeMigrationTemplate(building, count),
+    writeInTempDir: true,
+    write: (building) => writeMigratedDB(building, count),
   });
 
   templates.set(count, template);
 
   return template;
-}
-
-// Each migration commits separately. Run those writes in the test temp directory, which the
-// preload puts in memory when available, then copy the closed database to the shared cache once.
-async function writeMigrationTemplate(building: string, count: number): Promise<void> {
-  const directory = await createMigrationDirectory();
-
-  try {
-    await writeMigratedDB(directory, count);
-    await cp(directory, building, { recursive: true });
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
-
-async function createMigrationDirectory(): Promise<string> {
-  const prefix = await readRunPrefix();
-
-  return mkdtemp(join(tmpdir(), `${prefix}nixie-migration-`));
 }
 
 async function writeMigratedDB(directory: string, count: number): Promise<void> {

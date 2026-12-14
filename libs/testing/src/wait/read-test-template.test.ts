@@ -1,7 +1,7 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readTestTemplate } from './read-test-template';
 
 async function setupTest() {
@@ -16,6 +16,7 @@ async function setupTest() {
       ...templates.flatMap((template) => [
         rm(template, { recursive: true, force: true }),
         rm(`${template}.used`, { force: true }),
+        rm(`${template}.lock`, { recursive: true, force: true }),
       ]),
     ]);
   });
@@ -27,6 +28,19 @@ async function setupTest() {
   return {
     directory,
     write,
+    readDatabase: async (build: (building: string) => Promise<void>) => {
+      const template = await readTestTemplate({
+        name,
+        root: directory,
+        inputs: ['*.ts'],
+        writeInTempDir: true,
+        write: build,
+      });
+
+      templates.push(template);
+
+      return template;
+    },
     read: async (checkout: string) => {
       const template = await readTestTemplate({
         name,
@@ -58,6 +72,54 @@ async function setupTest() {
     },
   };
 }
+
+test('it copies the completed database from temporary storage and removes the working folder', async () => {
+  const ctx = await setupTest();
+
+  let working = '';
+
+  const template = await ctx.readDatabase(async (directory) => {
+    working = directory;
+
+    await writeFile(join(directory, 'orchard.db'), 'pear');
+  });
+
+  const cached = await ctx.readDatabase(ctx.write);
+  const contents = await Bun.file(join(cached, 'orchard.db')).text();
+
+  expect(cached).toBe(template);
+  expect(ctx.write).not.toHaveBeenCalled();
+  expect(contents).toBe('pear');
+  expect(dirname(working)).toBe(tmpdir());
+
+  await expect(stat(working)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+test('it removes the temporary database when the build fails', async () => {
+  const ctx = await setupTest();
+
+  let working = '';
+
+  const failed = ctx.readDatabase(async (directory) => {
+    working = directory;
+
+    await writeFile(join(directory, 'orchard.db'), 'partial');
+
+    throw new Error('migration failed');
+  });
+
+  await expect(failed).rejects.toThrow('migration failed');
+
+  expect(dirname(working)).toBe(tmpdir());
+
+  await expect(stat(working)).rejects.toMatchObject({ code: 'ENOENT' });
+
+  const retried = await ctx.readDatabase(ctx.write);
+  const partial = await Bun.file(join(retried, 'orchard.db')).exists();
+
+  expect(ctx.write).toHaveBeenCalledOnce();
+  expect(partial).toBeFalse();
+});
 
 test('it builds a template once for a checkout, and hands the same folder to a later caller', async () => {
   const ctx = await setupTest();

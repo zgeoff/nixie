@@ -25,13 +25,17 @@ export function createMigratedTemplate(io: MigratedTemplateIO): Promise<string> 
     root: repoRoot,
 
     inputs: ['libs/db/src/**/*', 'modules/log/src/**/*', 'bun.lock'],
+    writeInTempDir: true,
     write: async (building) => {
       const writer = await io.startWriter({ dataDir: building });
 
       // The writer that migrates the template claims an epoch, and a copy must start at the epoch
       // that an empty data directory starts at.
-      await sql`drop table writer_epoch`.execute(writer.db);
-      await writer.stop();
+      try {
+        await sql`drop table writer_epoch`.execute(writer.db);
+      } finally {
+        await writer.stop();
+      }
     },
   });
 }
