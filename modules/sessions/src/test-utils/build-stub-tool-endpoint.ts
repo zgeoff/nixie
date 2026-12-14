@@ -1,9 +1,4 @@
-import type {
-  GuestToolRun,
-  StepCallHooks,
-  ToolEndpoint,
-  ToolSession,
-} from '@heynixie/tools/definition';
+import type { StepCallHooks, ToolEndpoint, ToolRun, ToolSession } from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedRun } from '@heynixie/tools/run';
 
 interface StubStepToken {
@@ -16,7 +11,7 @@ interface StubStepToken {
 export interface StubToolEndpoint {
   readonly endpoint: Pick<ToolEndpoint, 'startRun'>;
 
-  readonly runs: readonly GuestToolRun[];
+  readonly runs: readonly ToolRun[];
 
   readonly steps: readonly StubStepToken[];
 
@@ -36,7 +31,7 @@ export interface StubToolEndpointOptions {
 }
 
 export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): StubToolEndpoint {
-  const runs: GuestToolRun[] = [];
+  const runs: ToolRun[] = [];
   const steps: StubStepToken[] = [];
   const approved: { token: string; request: ApprovedCallRequest }[] = [];
 

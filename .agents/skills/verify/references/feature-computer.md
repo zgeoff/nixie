@@ -15,8 +15,8 @@ computer page shows the desktop live, and the user can take it over and hand it 
   once on a site that no place names, and nixie stores each page it loads.
 - screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits on a
   card that names the site and shows the screen with the click point, with a button that runs the
-  click and buttons that trust the place. When the desktop takes a screenshot after an approved
-  click, the model receives it with the result.
+  click and buttons that trust the place. Expect a screenshot with the result when it fits and the
+  next request still includes it.
 - turn-details: the conversation names each call in the turn's details. Expanded, the group "Tools"
   holds a region per call, with its input, its result and "Forget this result".
 - watch: `/computer` shows the desktop as an image, and a status that says whether the computer is

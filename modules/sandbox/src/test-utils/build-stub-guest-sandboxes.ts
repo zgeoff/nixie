@@ -44,6 +44,7 @@ export interface ReceivedFrame {
   readonly sandboxID: string;
   readonly owner: string;
   readonly frame: StubTurn;
+  readonly deferred: readonly string[];
 }
 
 export interface StubGuestSandboxes {
@@ -244,7 +245,15 @@ function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: Sand
             tools: { token },
           };
 
-          state.received.push({ owner: spec.owner, sandboxID: id, frame });
+          state.received.push({
+            owner: spec.owner,
+            sandboxID: id,
+            frame,
+            deferred: request.input.tools
+              .filter((tool) => tool.isDeferred === true)
+              .map((tool) => tool.name),
+          });
+
           state.turns.push(frame);
         }
 

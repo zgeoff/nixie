@@ -86,6 +86,16 @@ const releaseRules: readonly ReleaseRule[] = [
   {
     path: loopProfilePath,
     keywords: () => ({
+      not: {
+        required: ['provider_pin'],
+        not: {
+          properties: {
+            api: { const: 'anthropic-messages' },
+            plan_login: { const: false },
+            tool_search: { const: false },
+          },
+        },
+      },
       anyOf: [
         {
           not: {

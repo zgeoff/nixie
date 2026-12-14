@@ -20,9 +20,9 @@ flowchart TD
 ```
 
 A round consists of the calls in one assistant message and their results.
-[Transcript records](./loop-records.md) preserve what the model saw. The [guest](./loop-guest.md)
-handles a single request. [Conversation turns](./conversation-turns.md) explains when a step can
-also ask for a summary.
+[Transcript records](./loop-records.md) preserve the input the host prepared. The
+[guest](./loop-guest.md) handles a single request. [Conversation turns](./conversation-turns.md)
+explains when a step can also ask for a summary.
 
 ## Recovery after a crash
 
@@ -32,15 +32,15 @@ current step would let the model exceed its call limit by asking for tools on ea
 
 Before sending a request, the host records its purpose and the hash of the input. If a crash leaves
 that request open, the next holder of the lease marks it interrupted before trying again. The
-provider can bill both attempts. When storing an answer or failure, check the lease and confirm that
-the request is still open in the same transaction. A late answer cannot replace the outcome another
-step stored.
+provider can bill both attempts. When storing an answer or failure, the host checks both the lease
+and the open request in the same transaction. A late answer cannot replace the outcome another step
+stored.
 
 ## Tool calls
 
 The host identifies a call by the sequence of the assistant message and the call's position in it.
-Two calls with identical arguments can have different purposes. Settle each call in order, using the
-evidence for that position.
+Two calls with identical arguments can have different purposes. The host settles calls in order,
+using the evidence for that position.
 
 | What the host finds                              | What it does                                            | Why                                                      |
 | ------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------- |
@@ -62,11 +62,13 @@ A user interrupt leaves the lease in place so the host can abort an open request
 round and commit the turn as interrupted. A stored answer that already ended the turn keeps its
 outcome. Stopping the task revokes the lease, so the step can no longer commit.
 
-A forget can finish while a guest is starting or a tool is working. Before sending input and in each
-write transaction, the host checks for a completed forget since the claim and for loss of the
-opening key it read. A step that fails this check stops writing and ends held. The next step reads
-the remaining records and [rebuilds from readable sources](./loop-records.md#lifetime-of-a-copy). A
-held interruption does not count as a crash.
+A forget can finish while a guest or tool runs. Expiry follows a separate
+[age check](./loop-records.md#lifetime-of-a-copy). Before sending input and in each write
+transaction, the host checks for a completed forget other than expiry since the claim and for loss
+of the opening key it read. A step that fails this check stops writing and ends held. The next step
+reads the remaining records and
+[rebuilds from readable sources](./loop-records.md#lifetime-of-a-copy). A held interruption does not
+count as a crash.
 
 ## Requests and limits
 
@@ -75,6 +77,7 @@ that never returned usage. [Spending](../policy/spending.md) uses the reported u
 fails, the host accounts for the usage so far and excludes it from the turn's later total.
 
 The first crash interruption of a step gets a retry. Repeated interruptions count against the task's
-error limit. The conversation cannot fail permanently like a task, so a streak of unanswered
-requests pauses it for the user. An invalid request has a separate guard. If the next input matches
-the hash of the last input the provider refused as invalid, the host stops before sending it again.
+error limit. The conversation cannot fail permanently like a task, so a streak of open or
+interrupted requests or guest failures pauses it for the user. Other provider errors do not count
+toward that streak. An invalid request has a separate guard. If the next input matches the hash of
+the last input the provider refused as invalid, the host stops before sending it again.

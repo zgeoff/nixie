@@ -6,12 +6,14 @@ separately.
 
 ## Before you start
 
-- When upgrading to the loop-only release, remove `harness`, `auth_header` and `outside_claude` from
-  every profile. Replace `context_tokens` with `context_window` and choose the API below. Replace
-  `chatgpt_login` with `plan_login` for a ChatGPT plan.
-- Remove `models.roles.call` and the `conversation` and `codex` sandbox images. Include the `loop`
-  image from the same release as the server.
-- Find the model's context window in tokens, in the provider's model list.
+- Remove `harness`, `auth_header`, `outside_claude` and `context_tokens` from every profile. Set
+  `context_window` in tokens even if the profile had no cap. Use the provider's window or a smaller
+  value to compact earlier.
+- For a Claude or ChatGPT plan, set `plan_login: true`. Remove `chatgpt_login`.
+- Remove `models.roles.call` and any profile only that role used. Replace the old voice section when
+  you [set up voice calls](voice-calls.md).
+- Replace the `conversation` and `codex` sandbox images with the `loop` image from the server
+  release.
 - Set a spending limit on the API key or the plan itself. nixie stops a task once a model call takes
   it past its dollar limit
   ([task run allowance](../architecture/policy/spending.md#task-run-allowance)), so the last call
@@ -19,9 +21,7 @@ separately.
   conversation spends. The provider's limit covers conversations. A
   [gateway limit](../architecture/policy/model-gateway.md#spending-counters) can stop later requests
   once the gateway records the spend.
-- The loop harness has run in a real sandbox on a Claude plan login and a ChatGPT plan login, and on
-  neither an Anthropic nor an OpenAI API key ([Linear](https://linear.app/zgeoff/issue/GEO-2979)).
-  When a model on a key calls tools wrongly, set `tool_search: false` on the profile, which loads
+- When a model on a key calls tools wrongly, set `tool_search: false` on the profile, which loads
   every tool and offers no search.
 
 ## Move a role
@@ -49,15 +49,26 @@ separately.
 
    Set `prices` to the model's API prices in US dollars per million tokens, because a task counts
    each model call against its dollar limit by them. Leave them out when `config.yaml` has a
-   `spendStop` section, because the model gateway then prices each request. For a pinned OpenRouter
-   endpoint, choose `anthropic-messages`, set `provider_pin` to its endpoint and leave `plan_login`
-   off. The broker sends a bearer credential. The guest disables provider fallback. Set
-   `tool_search: false` when the endpoint needs all schemas up front.
+   `spendStop` section, because the model gateway then prices each request.
+
+   For an OpenAI key, use `openai-responses`, `https://api.openai.com/v1` and the reference to that
+   key. For an OpenRouter key, use `anthropic-messages`, `https://openrouter.ai/api` and the
+   reference to the OpenRouter key. When using a gateway, put any API path on its upstream and use
+   only the origin in the profile.
+
+   Set `provider_pin` to the OpenRouter endpoint identifier, not its URL. The
+   [Messages adapter](../architecture/core/loop-guest.md#credentials-and-adapters) uses a bearer
+   credential and disables provider fallback. Leave `plan_login` off. Pinned profiles require
+   `tool_search` to be unset or false so every tool schema goes in the first request.
 
 2. Point the role at the new profile under `models.roles`, such as `conversation: chat-loop`.
 
-3. Restart nixie and check that it accepts the profile. If it refuses to start, check the setting
-   named in the error against the profile and sandbox manifest.
+3. Restart nixie. Expect the server to become ready. Send a message or start a task on the changed
+   role and expect a reply. If startup fails, check the profile and sandbox manifest against the
+   error. If the first request fails, check the model ID, API and credential.
+
+To inspect a turn in the conversation, use **Show what the model was sent**. The transcript shows
+the input nixie prepared. Check the request outcome before assuming the model received it.
 
 ## Run a role on a Claude plan login
 
@@ -89,17 +100,16 @@ separately.
            output: 20
    ```
 
-   The plan bills no tokens. Without a `spendStop` section, set `prices` all the same, because a
-   task counts each model call against its dollar limit by them. With a `spendStop` section, set
-   none.
+   Without `spendStop`, enter each rate in `prices` so nixie can count the request against the
+   task's dollar limit even on a plan. With `spendStop`, omit `prices`.
 
-3. Point a role at the profile and restart, following steps 2 to 4 of [Move a role](#move-a-role).
+3. Point a role at the profile and restart, following steps 2 and 3 of [Move a role](#move-a-role).
 
 ## Run a role on a ChatGPT plan login
 
 Follow the [ChatGPT plan login runbook](../runbooks/chatgpt-plan-login.md) to configure the gateway
 route, add the loop profile and sign in. Once the gateway reports the route as `active`, follow
-steps 2 to 4 of [Move a role](#move-a-role).
+steps 2 and 3 of [Move a role](#move-a-role).
 
 ## Wake the conversation after a quiet spell
 

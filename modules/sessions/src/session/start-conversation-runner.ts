@@ -113,7 +113,6 @@ export async function startConversationRunner(
     thread: conversationTaskID,
     tools: options.toolNames,
     model,
-    toolUseMetaKey: null,
   });
 
   const shutdown = new AbortController();

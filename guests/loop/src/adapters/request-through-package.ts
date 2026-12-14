@@ -61,10 +61,12 @@ export async function requestThroughPackage(
 
   models.setProvider(route.provider);
 
+  const known = models.getModel(route.provider.id, request.profile.model);
+  const pin = request.profile.providerPin;
+
   const listed =
-    request.profile.providerPin === undefined
-      ? models.getModel(route.provider.id, request.profile.model)
-      : definePinnedModel(request.profile, request.profile.providerPin.contextWindow);
+    known ??
+    (pin === undefined ? undefined : definePinnedModel(request.profile, pin.contextWindow));
 
   if (listed === undefined) {
     return {

@@ -26,6 +26,15 @@ export const loopProfileSchema = z
     harness: z
       .never({ error: 'remove harness from the profile and set api and context_window' })
       .optional(),
+    auth_header: z
+      .never({
+        error: 'remove auth_header. The API, provider pin and plan login select the header',
+      })
+      .optional(),
+    context_tokens: z.never({ error: 'replace context_tokens with context_window' }).optional(),
+    outside_claude: z
+      .never({ error: 'remove outside_claude and select the provider API with api' })
+      .optional(),
     api: z.enum(['anthropic-messages', 'openai-responses']),
     base_url: z.url({ protocol: /^https?$/u }).superRefine((baseURL, ctx) => {
       const problem = pickBaseURLProblem(baseURL);
@@ -52,7 +61,7 @@ export const loopProfileSchema = z
     chatgpt_login: z.never({ error: 'replace chatgpt_login with plan_login' }).optional(),
 
     // false for a model that cannot load a tool inside a conversation
-    tool_search: z.boolean().default(true),
+    tool_search: z.boolean().optional(),
   })
   .superRefine((input, ctx) => {
     if (
@@ -63,6 +72,14 @@ export const loopProfileSchema = z
         code: 'custom',
         path: ['provider_pin'],
         message: 'use provider_pin only with an API key on anthropic-messages',
+      });
+    }
+
+    if (input.provider_pin !== undefined && input.tool_search === true) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tool_search'],
+        message: 'set tool_search to false for a pinned endpoint',
       });
     }
 
@@ -86,7 +103,7 @@ export const loopProfileSchema = z
     images: input.images,
     cacheTTL: input.cache_ttl,
     planLogin: input.plan_login,
-    toolSearch: input.tool_search,
+    toolSearch: input.tool_search ?? input.provider_pin === undefined,
   }));
 
 // The base path becomes the broker's path globs, where a `*` matches any segment, and the guest

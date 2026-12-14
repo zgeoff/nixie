@@ -349,7 +349,6 @@ function setupTest() {
         return endpoint
           .startRun({
             runID: `handed-${crypto.randomUUID()}`,
-            toolUseMetaKey: null,
             thread: handed.thread,
             tools: [...handed.tools],
             ...(handed.connectionPins === undefined

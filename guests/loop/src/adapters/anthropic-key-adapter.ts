@@ -32,6 +32,19 @@ export const anthropicKeyAdapter: ModelAdapter = {
             throw new TypeError('expected a Messages request object');
           }
 
+          // The package adds a deferred placeholder even if every real tool is loaded.
+          // The pinned route accepts only ordinary tool declarations.
+          const tools = body['tools'];
+
+          if (Array.isArray(tools)) {
+            body['tools'] = tools.filter(
+              (tool: unknown) =>
+                !isRecord(tool) ||
+                tool['name'] !== '__pi_deferred_placeholder__' ||
+                tool['defer_loading'] !== true,
+            );
+          }
+
           const headers = new Headers(init.headers);
 
           headers.delete('x-api-key');

@@ -90,8 +90,8 @@ how it fills `modelCallUsageSchema`.
 
 `thread/tokenUsage/updated` arrives once for each model call, and its `tokenUsage.last` equals the
 usage that the model API's `response.completed` event held for that call [measured]. Each turn
-except the compaction saw as many of these notifications for its own `turnId` as the proxy saw model
-requests [measured]. The websocket turn counts 2 proxy requests for 1 model call, because 1 of them
+except the compaction and the websocket turn saw one notification for its own `turnId` per proxy
+request [measured]. The websocket turn counts 2 proxy requests for 1 model call, because 1 of them
 is the refused upgrade [measured].
 
 Codex also sends the notification when no model call happened: once after `thread/resume`, once

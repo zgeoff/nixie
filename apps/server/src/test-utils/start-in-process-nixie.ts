@@ -62,6 +62,7 @@ export interface InProcessNixieOptions {
   // Leave the section of the computer or the code tool out of the config, and its image out of the
   // manifest.
   readonly isComputerOff?: boolean;
+  readonly isLoopToolSearch?: boolean;
   readonly isCodeOff?: boolean;
   readonly isGoogleOff?: boolean;
   readonly isDevicesOff?: boolean;
@@ -201,6 +202,7 @@ async function startFirstRun(
 
   const files = await writeBootFiles(directory, model.url, {
     isLoopGuestScripted: true,
+    isLoopToolSearch: options.isLoopToolSearch === true,
     config: options.extraConfig ?? [],
     secrets: options.extraSecrets ?? [],
     definitions: options.extraDefinitions ?? [],

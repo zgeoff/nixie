@@ -23,9 +23,9 @@ claim and commit under one lease. The [transcript](./loop-records.md) can span m
 ## The inbox and the turn
 
 The API commits a message and the result for its client message ID together. After a lost response,
-the device can retry and get the original sequence. For the same identity and operation, compare the
-thread, attachment counts and any text and bytes still readable. Keeping a fingerprint of the
-original message would leave a way to recognise it after a forget.
+the device can retry and get the original sequence. For the same identity and operation, the API
+compares the thread, attachment counts and any text and bytes still readable. Keeping a fingerprint
+of the original message would leave a way to recognise it after a forget.
 
 When opening a transcript, the host combines readable history with the current prompt and
 [memory](./memory.md). It leaves the pending inbox out of that history because the turn supplies
@@ -44,10 +44,10 @@ tool failure or interruption cannot withdraw a reply the user could already have
 forces a new transcript, the host can use the inbox sequences on a stored reply to avoid answering
 the same message again.
 
-The host ends the turn when the model finishes without calls or a tool ends it. A background wake
-can end silently. Once the turn takes a user message, the host refuses a silent end, even if an
-earlier step already advanced the cursor. A turn can also end at a model call limit or on an
-interrupt.
+The host ends a turn when the model finishes without calls, refuses the request or reaches its
+output limit. A tool, an interrupt or the model call limit can also end the turn. The host refuses
+`turn.end_silently` once a turn takes a user message, even if an earlier step advanced the cursor. A
+normal reply can still end without visible text.
 
 A model API error fails the step without turning the provider's error text into a reply. Nixie backs
 off after a retryable error and can wait for the user after a refusal. An explicit retry clears the
@@ -72,7 +72,7 @@ summary would have no more history to compress.
 
 ## Turn input capture
 
-The transcript records what the host gave the guest. To inspect the bytes a provider would receive,
+The transcript records the input the host prepared. To inspect the bytes a provider would receive,
 the optional turn input log captures request bodies at the
 [model gateway](../policy/model-gateway.md). One capture covers the requests of one step. If the
 host cannot open it, the step can still send its requests.

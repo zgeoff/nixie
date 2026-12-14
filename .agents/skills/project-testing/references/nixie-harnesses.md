@@ -54,9 +54,9 @@ first start. To run one file, run `bun x rig e2e <path>`.
 - The test process holds a scripted model, and a provider double that answers in place of the
   outside service that a connector's tool reaches.
 - Queue one reply for each model request. A request that finds no reply left fails its step at once.
-  On the loop harness, a step sends one request at most, so a turn of 2 requests takes 2 steps. Find
-  a record's step in its `stepKey`, such as `conversation:2`, the second step on the `conversation`
-  thread.
+  Expect one turn request per step unless compaction adds a summary or a retry. A tool result
+  reaches the model in a later step. Find a record's step in its `stepKey`, such as
+  `conversation:2`, the second step on the `conversation` thread.
 - Pass `isLoopToolSearch: true` to turn tool search on. Before a queued reply calls a deferred tool,
   the scripted model then answers the request with a search of its own, and keeps that reply for the
   next request. Queue no reply for the search.

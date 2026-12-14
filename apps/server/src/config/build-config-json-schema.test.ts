@@ -144,6 +144,44 @@ test('it accepts a loop profile, which a release build gives the conversation ro
 
 test.each([
   {
+    name: 'a provider pin on a Responses profile',
+    profile: {
+      api: 'openai-responses',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+    },
+    isAccepted: false,
+  },
+  {
+    name: 'a provider pin on a Messages plan',
+    profile: {
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+      plan_login: true,
+    },
+    isAccepted: false,
+  },
+  {
+    name: 'tool search on a pinned Messages route',
+    profile: {
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+      tool_search: true,
+    },
+    isAccepted: false,
+  },
+  {
+    name: 'a provider pin on a Messages API key',
+    profile: {
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+    },
+    isAccepted: true,
+  },
+  {
     name: 'an ftp base_url',
     profile: { api: 'anthropic-messages', base_url: 'ftp://models.example.com' },
     isAccepted: false,
@@ -837,7 +875,7 @@ test.each([
     false,
   ],
   [
-    'a context cap below the CLI range',
+    'the removed context tokens setting',
     {
       models: {
         profiles: {

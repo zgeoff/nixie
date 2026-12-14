@@ -23,8 +23,7 @@ The [guest](./loop-guest.md) translates the input for one provider. The host use
 
 ## Reading the log
 
-In the conversation, **Show what the model was sent** reveals five kinds of transcript record. A
-request starts before the host knows whether the guest can send it, so the start alone proves
+A request starts before the host knows whether the guest can send it, so the start alone proves
 neither delivery nor spend.
 
 | Record                    | What the host keeps                                                       | What depends on it                                  |
@@ -40,9 +39,9 @@ sequence. It stores usage when the provider reports it, even for an unsuccessful
 
 ## Order and identity
 
-Append the results of a message's calls immediately after that message, in call order. An inbox
-message can arrive between two results in the log. Putting it there in the request would split a
-round. The host refuses to build an input while any call lacks its matching result.
+The host appends the results of a message's calls immediately after that message, in call order. An
+inbox message can arrive between two results in the log. Putting it there in the request would split
+a round. The host refuses to build an input while any call lacks its matching result.
 
 The host hashes the input with object keys sorted in a fixed order and arrays left in place. An
 image block identifies the media type, digest and byte count. The host substitutes the attachment's
@@ -52,9 +51,10 @@ by itself establish what a provider received.
 ## Images
 
 The host limits both the number of images and their size in base64 per request. It stops an inbox
-batch before the next message would take it over either limit. If one record would exceed a limit on
-its own, the host records a step error naming it. A later attempt can leave those images out and
-tell the model what it missed.
+batch before the next message would take it over either limit. If a new unread or unanswered record
+alone exceeds a limit, the host names it in a step error. Older records can instead lose their
+images from the request. A later attempt can leave those images out and tell the model what it
+missed.
 
 When a transcript outgrows a request, the host replaces older images with text markers in batches.
 The host keeps the most recent images that fit half of both limits, taking whole records at a time.
@@ -69,9 +69,10 @@ source remains readable.
 ## Lifetime of a copy
 
 A [forget](./forgetting.md) can reach another thread through a tool result. Nixie therefore
-invalidates live transcripts across threads when a forget finishes. The host also checks the
-opening's key because key removal can succeed before the transaction that records the invalidation
-commits. [Step writes](./loop-steps.md#interruptions-and-forgetting) must observe both checks.
+invalidates live transcripts across threads when a forget other than expiry finishes. The host also
+checks the opening's key because key removal can succeed before the transaction that records the
+invalidation commits. [Step writes](./loop-steps.md#interruptions-and-forgetting) must observe both
+checks.
 
 An opening older than the result retention period can still contain a copy of an expired result. The
 host replaces that opening even in the middle of a turn. At the start of a turn it also checks for

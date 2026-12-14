@@ -106,8 +106,9 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
   outside CI rig refuses `bun run test:e2e`. Name each file, because rig refuses a folder. rig runs
   only files that git tracks, so `git add` a new test file first.
 - Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
-  preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
-  suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
+  preload refuses a bare `bun test` that names no test file. Each refusal says why. Use the table
+  above to check which suites CI runs. Run the imp tests separately. Set `RIG_ALLOW_WIDE_RUN=1` only
+  where a runbook's command sets it.
 - Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
   it as friction.
 - `bun run test:related`, `bun run test <file>` and `bun run test:heavy <file>` first run

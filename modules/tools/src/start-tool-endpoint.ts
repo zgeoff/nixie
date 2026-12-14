@@ -18,7 +18,7 @@ import { readToolDeclarations } from './tool-list/read-tool-declarations';
 import { collectHeldToolNames } from './tool-name/collect-held-tool-names';
 import { findHeldToolName } from './tool-name/find-held-tool-name';
 import { toSDKToolName } from './tool-name/to-sdk-tool-name';
-import type { GuestToolRun, RunEndpoint, StepCallHooks, ToolEndpoint, ToolRun } from './types';
+import type { RunEndpoint, StepCallHooks, ToolEndpoint, ToolRun } from './types';
 
 export interface ToolEndpointOptions extends Omit<ToolCallOptions, 'queuedWaitMs'> {
   readonly socketDir: string;
@@ -95,7 +95,7 @@ function buildSocketName(key: string): string {
 }
 
 interface RunEndpointSpec {
-  readonly run: GuestToolRun;
+  readonly run: ToolRun;
   readonly socketPath: string;
   readonly options: ToolCallOptions;
   readonly onStop: () => void;
@@ -107,7 +107,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
   const token = randomBytes(32).toString('base64url');
   const state = { isRevoked: false };
 
-  const stepRuns = new Map<string, GuestToolRun>();
+  const stepRuns = new Map<string, ToolRun>();
 
   const handlers = new Map<string, EndpointHandler>([
     [token, createMcpHandler(() => createRunServer(spec.run, spec.options))],
@@ -136,7 +136,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
         return Promise.reject(new Error('the step of this token has stopped, so it runs no call'));
       }
 
-      const { toolUseMetaKey: _key, ...run } = stepRun;
+      const run = stepRun;
 
       const names = collectHeldToolNames(
         run.tools,
@@ -254,14 +254,14 @@ function isRunToken(authorization: string | null, token: string): boolean {
 
 interface StepTokens {
   readonly handlers: Map<string, EndpointHandler>;
-  readonly stepRuns: Map<string, GuestToolRun>;
+  readonly stepRuns: Map<string, ToolRun>;
 }
 
 function makeStepStarter(spec: RunEndpointSpec, tokens: StepTokens): RunEndpoint['startStep'] {
   return (stepRunID, session, taskRun) => {
     const token = randomBytes(32).toString('base64url');
 
-    const stepRun: GuestToolRun = {
+    const stepRun: ToolRun = {
       ...spec.run,
       stepRunID,
       ...(session === undefined ? {} : { session }),
@@ -288,7 +288,7 @@ function makeStepStarter(spec: RunEndpointSpec, tokens: StepTokens): RunEndpoint
 
 // A token of a step that has stopped, or of a run whose endpoint stopped, runs no call.
 function readStepRun(
-  stepRuns: ReadonlyMap<string, GuestToolRun>,
+  stepRuns: ReadonlyMap<string, ToolRun>,
   stepToken: string,
   isRevoked: boolean,
 ): ToolRun {
@@ -298,9 +298,7 @@ function readStepRun(
     throw new Error('the step of this token has stopped, so it runs no call');
   }
 
-  const { toolUseMetaKey: _key, ...run } = stepRun;
-
-  return run;
+  return stepRun;
 }
 
 // A step's call writes its result's input beside the result, and checks the step's own cut after the

@@ -4,6 +4,7 @@ import { buildFakeSpeechLayer } from '@heynixie/calls/test-utils';
 import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
+import { toSDKToolName } from '@heynixie/tools/names';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -11,18 +12,11 @@ import { createTestClient } from './create-test-client';
 import { sendClientMessage } from './send-client-message';
 import { startInProcessNixie } from './start-in-process-nixie';
 
-const listedToolSchema = z
-  .object({
-    name: z.string(),
-    description: z.string(),
-    inputSchema: z.record(z.string(), z.json()),
-    _meta: z.object({ 'anthropic/alwaysLoad': z.boolean().optional() }).optional(),
-  })
-  .transform((listed) => {
-    const { _meta: meta, ...tool } = listed;
-
-    return { ...tool, loaded: meta?.['anthropic/alwaysLoad'] !== false };
-  });
+const listedToolSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  inputSchema: z.record(z.string(), z.json()),
+});
 
 // Starts nixie with every feature that adds a tool, and reads the tools that a conversation turn
 // lists, filled as the registry fills them, with whether the session loads each one. The tools that
@@ -38,6 +32,7 @@ export async function readToolText() {
   );
 
   const nixie = await startInProcessNixie({
+    isLoopToolSearch: true,
     extraConfig: [
       'coding:',
       '  atc:',
@@ -150,7 +145,7 @@ export async function readToolText() {
     name: tool.name,
     description: tool.description,
     input: tool.inputSchema,
-    loaded: tool.loaded,
+    loaded: !turn.deferred.includes(toSDKToolName(tool.name)),
   }));
 
   const status = await api.client.nixie.read();

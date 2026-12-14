@@ -10,6 +10,3 @@ export type { FrameDecoder } from '../../frame/make-frame-decoder';
 export { makeFrameDecoder } from '../../frame/make-frame-decoder';
 export { turnFrameLimitBytes } from '../../turn/turn-frame-limit-bytes';
 export { brokerPlaceholder } from '../../host/broker-placeholder';
-export { buildGrantEnv } from '../../host/build-grant-env';
-export type { AuthHeader } from '../../host/credential-variables';
-export { credentialVariables } from '../../host/credential-variables';

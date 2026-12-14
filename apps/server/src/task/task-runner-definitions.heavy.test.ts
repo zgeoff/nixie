@@ -381,7 +381,6 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
 
   const run = await endpoint.startRun({
     runID: 'run-fire',
-    toolUseMetaKey: null,
     thread: taskID,
     tools: offered,
     model: { model: 'claude-test-errands', profile: 'errands' },

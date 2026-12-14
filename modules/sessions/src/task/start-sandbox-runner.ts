@@ -265,7 +265,6 @@ function buildTaskImpParts(
         ...(run.hasSelfNoteGrant
           ? { hasSelfNoteGrant: true, selfNoteOnlyTools: run.selfNoteOnlyTools }
           : {}),
-        toolUseMetaKey: null,
       });
     },
     readSandbox: (id) => readCurrentSandbox(runner, taskID, id),

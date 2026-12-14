@@ -8,7 +8,7 @@
 ## Decision
 
 The host decides when to compact the transcript and asks the model for a summary. nixie keeps
-compaction summaries in the event log and uses them to open later sessions.
+compaction summaries in the event log and uses them to open a fresh transcript.
 
 See [when and how nixie compacts](../architecture/core/conversation-turns.md#compaction).
 

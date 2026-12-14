@@ -569,7 +569,6 @@ test("it runs a started task's tool run on its own ID with the tools it is given
 
   expect(ctx.runs).toStrictEqual([
     {
-      toolUseMetaKey: null,
       runID: taskID,
       thread: taskID,
       tools: ['task.list', 'task.message', 'task.report', 'time.now', 'turn.end_silently'],
@@ -981,7 +980,6 @@ test("it runs a task on its chosen model's profile, through that profile's host,
 
   expect(ctx.runs).toStrictEqual([
     {
-      toolUseMetaKey: null,
       runID: taskID,
       thread: taskID,
       tools: ['task.list', 'task.message', 'web.fetch', 'turn.end_silently', 'task.report'],

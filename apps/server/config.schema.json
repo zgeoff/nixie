@@ -99,6 +99,15 @@
               "harness": {
                 "not": {}
               },
+              "auth_header": {
+                "not": {}
+              },
+              "context_tokens": {
+                "not": {}
+              },
+              "outside_claude": {
+                "not": {}
+              },
               "api": {
                 "type": "string",
                 "enum": [
@@ -271,7 +280,6 @@
                 "not": {}
               },
               "tool_search": {
-                "default": true,
                 "type": "boolean"
               }
             },
@@ -284,6 +292,24 @@
               "context_window"
             ],
             "additionalProperties": false,
+            "not": {
+              "required": [
+                "provider_pin"
+              ],
+              "not": {
+                "properties": {
+                  "api": {
+                    "const": "anthropic-messages"
+                  },
+                  "plan_login": {
+                    "const": false
+                  },
+                  "tool_search": {
+                    "const": false
+                  }
+                }
+              }
+            },
             "anyOf": [
               {
                 "not": {
