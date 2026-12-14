@@ -50,9 +50,8 @@ const layoutHolder: { layout: Extract<DeviceEvent, { kind: 'layout' }>['layout']
   layout: null,
 };
 
-// the messages the stream sends to a device right after its layout, which a test sets
-const messageHolder: { messages: readonly Extract<DeviceEvent, { kind: 'message' }>[] } = {
-  messages: [],
+const messageHolder: { next: Promise<Extract<DeviceEvent, { kind: 'message' }> | null> | null } = {
+  next: null,
 };
 
 const retiredInstance = z.object({ instance: z.string(), name: z.string() });
@@ -90,6 +89,6 @@ export const deviceStore = {
     screenSwitches.clear();
 
     layoutHolder.layout = null;
-    messageHolder.messages = [];
+    messageHolder.next = null;
   },
 };

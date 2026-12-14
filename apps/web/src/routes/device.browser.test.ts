@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import type { DeviceEvent } from '@heynixie/contract';
 import { waitForCondition } from '@heynixie/testing';
 import { deviceStore } from '../mocks/device-store';
 import { brokenImage } from '../mocks/mock-device-procedures';
@@ -553,14 +554,11 @@ test('it delivers only the transient message sent on each connection', async () 
 
   ctx.serveFrame('f1', `<script>nixie.onMessage((data) => nixie.send('echo', data));</script>`);
 
-  deviceStore.messageHolder.messages = [
-    {
-      kind: 'message',
-      region: 'pond',
-      shown: 'sh1',
-      data: { text: 'hello' },
-    },
-  ];
+  const first = Promise.withResolvers<Extract<DeviceEvent, { kind: 'message' }> | null>();
+
+  onTestFinished(() => first.resolve(null));
+
+  deviceStore.messageHolder.next = first.promise;
 
   deviceStore.layoutHolder.layout = {
     columns: ['1fr'],
@@ -582,20 +580,26 @@ test('it delivers only the transient message sent on each connection', async () 
 
   await ctx.switchScreenOn();
 
-  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 1, {
-    timeoutMs: 8000,
-  });
+  await waitForPage(ctx.view, `document.querySelector('iframe[title="Page pond"]') !== null`);
 
-  deviceStore.messageHolder.messages = [
-    { kind: 'message', region: 'pond', shown: 'sh1', data: { text: 'goodbye' } },
-  ];
+  first.resolve({ kind: 'message', region: 'pond', shown: 'sh1', data: { text: 'hello' } });
+
+  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 1);
+
+  const second = Promise.withResolvers<Extract<DeviceEvent, { kind: 'message' }> | null>();
+
+  onTestFinished(() => second.resolve(null));
+
+  deviceStore.messageHolder.next = second.promise;
 
   // The screen stays on across a reload, so the page's frame loads again at once.
   await ctx.view.navigate(`${ctx.appURL}/device`);
 
-  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 2, {
-    timeoutMs: 8000,
-  });
+  await waitForPage(ctx.view, `document.querySelector('iframe[title="Page pond"]') !== null`);
+
+  second.resolve({ kind: 'message', region: 'pond', shown: 'sh1', data: { text: 'goodbye' } });
+
+  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 2);
 
   expect(deviceStore.pageEvents.findMany().map((event) => event.data)).toStrictEqual([
     { text: 'hello' },

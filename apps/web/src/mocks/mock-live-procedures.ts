@@ -43,7 +43,9 @@ export const mockLiveProcedures = {
           };
         }
 
-        for (const message of deviceStore.messageHolder.messages) {
+        const message = await deviceStore.messageHolder.next;
+
+        if (message !== null) {
           yield { kind: 'device' as const, event: message };
         }
 
