@@ -7,7 +7,7 @@ import { isInOpeningStatus } from '../inbox/is-in-opening-status';
 // it reads a message that landed behind it, and the next turn renders the rest.
 export function pickTurnInbox(
   inbox: readonly LogRecord[],
-  surroundingsVersion?: number | string,
+  surroundingsVersion?: number,
 ): readonly LogRecord[] {
   let count = 0;
   const batch: LogRecord[] = [];

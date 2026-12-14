@@ -40,7 +40,7 @@ export interface InboxRead {
 
   // the wait notices that a turn's opening told, which the read takes with no text
   readonly toldWaitNotices?: ReadonlySet<number>;
-  readonly surroundingsVersion?: string | number;
+  readonly surroundingsVersion?: number;
 }
 
 const noneTold: ReadonlySet<number> = new Set();

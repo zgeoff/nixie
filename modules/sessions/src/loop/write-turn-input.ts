@@ -38,7 +38,7 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
   const rendered = await readLoopTurnInput(loop.step, unread, {
     start,
     isOpening: false,
-    surroundingsVersion: surroundingsVersion ?? 0,
+    surroundingsVersion,
   });
 
   const read = new Set(rendered.read);

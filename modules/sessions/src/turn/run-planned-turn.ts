@@ -80,7 +80,6 @@ export async function runPlannedTurn(
     view: { messaging: turn.run.messaging, wake: turn.input.wake },
     session: { key: turn.sessionKey, invalidatedThrough: turn.invalidatedThrough },
     toldWaitNotices: turn.toldWaitNotices,
-    surroundingsVersion: opening?.record.status['surroundings'] ?? 0,
     openingSources: opening?.sources ?? [],
   });
 
@@ -119,7 +118,7 @@ export async function readOpening(
     inbox: turn.input.inbox,
     model: turn.run.profile.profile.model,
     status:
-      turn.run.frame.kind === 'conversation'
+      turn.run.frame.kind === 'conversation' && turn.run.loop !== undefined
         ? [...turn.run.status, buildSurroundingsStatus(turn)]
         : turn.run.status,
     ...(turn.run.readTurnNote === undefined ? {} : { readTurnNote: turn.run.readTurnNote }),

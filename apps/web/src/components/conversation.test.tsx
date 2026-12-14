@@ -113,6 +113,33 @@ test('it asks for another tap when the conversation reopens after an unconfirmed
   expect(surroundingsRows.all()).toHaveLength(0);
 });
 
+test('it lets the user dismiss an unconfirmed change without sending another one', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const control = await rendered.findByRole('switch', { name: 'I have company' });
+
+  server.use(http.post('*/rpc/surroundings/set', () => HttpResponse.error(), { once: true }));
+
+  await ctx.user.click(control);
+
+  const alert = await rendered.findByRole('alert');
+
+  await ctx.user.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+
+  rendered.rerender(<div />);
+  rendered.rerender(<Conversation thread="conversation" />);
+
+  const reopened = await rendered.findByRole('switch', { name: 'I have company' });
+
+  expect(reopened).not.toBeChecked();
+  expect(rendered.queryByRole('alert')).toBeNull();
+  expect(surroundingsRows.all()).toHaveLength(0);
+});
+
 test('it keeps the confirmed company choice after a failed tap', async () => {
   const ctx = setupTest();
 

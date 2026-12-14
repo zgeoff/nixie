@@ -29,7 +29,7 @@ export interface TurnInputPlan {
 
   // true to read the opening record's blocks too
   readonly isOpening: boolean;
-  readonly surroundingsVersion?: number;
+  readonly surroundingsVersion?: number | undefined;
 
   // the text of a compaction's summary, which the opening holds in place of recent turns
   readonly summary?: string;

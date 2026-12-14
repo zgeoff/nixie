@@ -46,7 +46,6 @@ export interface LiveTurnPlan {
 
   // the wait notices in the inbox that an earlier turn's opening told
   readonly toldWaitNotices: ReadonlySet<number>;
-  readonly surroundingsVersion?: string | number;
 
   // where the content of the events that a new session's opening replays came from
   readonly openingSources: readonly RuleSource[];
