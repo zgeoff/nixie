@@ -1,6 +1,7 @@
 import { toErrorFields } from '@heynixie/logger';
 import { withHostLock } from '../host/with-host-lock';
 import { writeSentMail } from '../store/write-sent-mail';
+import type { SentMailInput } from '../store/write-sent-mail';
 import type {
   MailActionAttempt,
   MailActionConnector,
@@ -52,9 +53,14 @@ async function runSend(
   }
 
   return withHostLock<MailProviderResponse>(host, async () => {
+    let acknowledged: SentMailInput | undefined;
+
     try {
       const sent = await host.send(outgoing);
-      const written = await writeSentMail(context, plan.toSentInput(sent.hostMessageID));
+
+      acknowledged = plan.toSentInput(sent.hostMessageID);
+
+      const written = await writeSentMail(context, acknowledged);
 
       return {
         kind: 'success',
@@ -67,7 +73,7 @@ async function runSend(
     } catch (error) {
       // A host that took the mail and then failed already holds it, and a reply to it may be in the
       // inbox: write its record and rule before the lock lets the source read.
-      await writeFoundSend(context, host, attempt).catch((writeError: unknown) => {
+      await writeFoundSend(context, host, attempt, acknowledged).catch((writeError: unknown) => {
         context.logEvent('mail.send_record_failed', {
           actionID: attempt.actionID,
           ...toErrorFields(writeError),
@@ -110,6 +116,7 @@ async function writeFoundSend(
   context: MailToolContext,
   host: MailHost,
   attempt: MailActionAttempt,
+  acknowledged?: SentMailInput,
 ): Promise<MailCheckResponse> {
   const messageIDHeader = buildSendMessageID(context.settings, attempt.actionID);
 
@@ -125,7 +132,10 @@ async function writeFoundSend(
     return { kind: 'inconclusive' };
   }
 
-  const written = await writeSentMail(context, plan.toSentInput(found.hostMessageID));
+  const input = plan.toSentInput(found.hostMessageID);
+  const from = acknowledged?.hostMessageID === found.hostMessageID ? acknowledged.from : null;
+
+  const written = await writeSentMail(context, { ...input, from });
 
   return {
     kind: 'found',

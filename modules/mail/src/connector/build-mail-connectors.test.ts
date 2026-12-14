@@ -124,6 +124,52 @@ test('it shows the original sender when the assistant reads sent mail after chan
   expect(opened).toMatchObject({ status: 'ok', record: { from: original } });
 });
 
+test('it keeps the acknowledged sender when the first local write fails', async () => {
+  const ctx = await setupTest();
+
+  const original = 'press@nixie.example.org';
+  const failure = { pending: true };
+
+  const connectors = buildMailConnectors(
+    {
+      ...ctx.context,
+      settings: { ...ctx.context.settings, address: original },
+      definitions: () => {
+        if (failure.pending) {
+          failure.pending = false;
+          throw new Error('write interrupted');
+        }
+
+        return ctx.context.definitions();
+      },
+    },
+    ctx.host,
+  );
+
+  const attempt = await ctx.queueSend('mail.send', {
+    to: ['inbox@workshop.example.org'],
+    subject: 'Proof',
+    text: 'Use the second draft.',
+    replyWake: 'off',
+  });
+
+  const connector = connectors.get('mail.send');
+
+  invariant(connector);
+
+  const failed = await connector.run(attempt).catch((error: unknown) => error);
+
+  invariant(failed instanceof Error && failed.message === 'write interrupted');
+
+  const found = await ctx.connectors.get('mail.send')?.check?.(attempt);
+
+  invariant(found?.kind === 'found');
+
+  const opened = await ctx.callTool('mail.read', { message: found.result['message'] });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { from: original } });
+});
+
 test('it registers no reply rule for a send with the reply wake off', async () => {
   const ctx = await setupTest();
 
