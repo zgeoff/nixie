@@ -31,6 +31,7 @@ export async function readToolText() {
   );
 
   const nixie = await startInProcessNixie({
+    features: ['code', 'computer', 'devices', 'google', 'mcp'],
     isLoopToolSearch: true,
 
     // Listing tools runs no action that needs the starter rules.

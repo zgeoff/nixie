@@ -8,7 +8,7 @@ import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 async function setupTest(extraConfig: readonly string[]) {
   const origin = 'https://nixie.example.org';
 
-  const nixie = await startInProcessNixie({ extraConfig });
+  const nixie = await startInProcessNixie({ features: ['computer'], extraConfig });
   const api = await createTestClient(nixie);
 
   const client = buildTestClient(api.url, api.token, origin);

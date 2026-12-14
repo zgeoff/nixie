@@ -35,7 +35,6 @@ function setupTest() {
       } = { files: null, call: null };
 
       const nixie = await startInProcessNixie({
-        isCodeOff: true,
         beforeStart: async (files, seed) => {
           seeded.files = files;
 

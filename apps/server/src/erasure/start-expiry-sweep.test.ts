@@ -89,11 +89,6 @@ function setupTest() {
       const nixie = await startInProcessNixie({
         hasStarterRules: false,
         isLoopToolSearch: true,
-        isGoogleOff: true,
-        isDevicesOff: true,
-        isMcpOff: true,
-        isComputerOff: true,
-        isCodeOff: true,
         beforeStart: async (files) => {
           const definitions = join(dirname(files.configPath), 'definitions');
 

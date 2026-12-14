@@ -14,7 +14,7 @@ import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 async function setupTest(extraConfig: readonly string[]) {
   const origin = 'https://nixie.example.org';
 
-  const first = await startInProcessNixie({ extraConfig });
+  const first = await startInProcessNixie({ features: ['computer'], extraConfig });
   const api = await createTestClient(first);
 
   // the nixie that serves the tool calls, which a restart replaces

@@ -14,6 +14,26 @@ test('it starts nixie in the test process and reaches ready', async () => {
   expect(ready).toMatchObject({ event: 'ready', level: 'info' });
 });
 
+test('it starts with no optional features by default', async () => {
+  const nixie = await startInProcessNixie();
+  const api = await createTestClient(nixie);
+  const status = await api.client.nixie.read();
+
+  expect(status.features).toStrictEqual([]);
+});
+
+test('it enables only the requested features and those configured explicitly', async () => {
+  const nixie = await startInProcessNixie({
+    features: ['code', 'devices', 'mcp'],
+    extraConfig: ['computer: {}', 'mcp: {}'],
+  });
+
+  const api = await createTestClient(nixie);
+  const status = await api.client.nixie.read();
+
+  expect(status.features.toSorted()).toStrictEqual(['code', 'computer', 'devices', 'mcp']);
+});
+
 test('it seeds the migrated data before nixie first starts', async () => {
   const seeded: string[] = [];
 
@@ -173,14 +193,7 @@ test('it reads the names of the tools a turn frame offers while its turn runs', 
 });
 
 test('it keeps the result of each tool call the stub guest makes, in order', async () => {
-  const nixie = await startInProcessNixie({
-    isGoogleOff: true,
-    isMcpOff: true,
-    isComputerOff: true,
-    isDevicesOff: true,
-    isCodeOff: true,
-  });
-
+  const nixie = await startInProcessNixie();
   const api = await createTestClient(nixie);
 
   nixie.guest.addReplies(
