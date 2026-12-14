@@ -1,10 +1,9 @@
-import { readLiveAddressRefs } from '@heynixie/connections/runtime';
 import type { SeedResult } from '@heynixie/definitions';
 import { runInForceSeed, runSeed } from '@heynixie/definitions';
 import { writeOwnPlaces, writePersonalRemovals } from '@heynixie/policy/place';
-import { readArmedReminders } from '@heynixie/reminders';
 import { match } from 'ts-pattern';
 import { listOwnPlaceSources } from '../place/list-own-place-sources';
+import { buildSeedContext } from '../seed/build-seed-context';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { runQueuedSeed } from '../seed/run-queued-seed';
 
@@ -13,7 +12,7 @@ export function runDefinitionsSeed(parts: SeedParts): Promise<SeedResult> {
     await writePersonalRemovals(parts.context.log);
 
     const result = await runSeed({
-      log: parts.context.log,
+      ...buildSeedContext(parts),
       onRuleWarning: (warning) => {
         parts.log('definitions.rule_field_unknown', { ...warning }, 'warn');
       },
@@ -72,10 +71,7 @@ export function runDefinitionsSeed(parts: SeedParts): Promise<SeedResult> {
       },
       source: parts.source,
       tasks: parts.tasks,
-      buildPolicy: parts.buildPolicy,
       builtInBudgets: parts.context.budgets?.builtIn() ?? [],
-      readExtraArmed: readArmedReminders,
-      readSelfPlaces: readLiveAddressRefs,
     });
 
     const final = result.status === 'refused' ? result : await runOwnPlacesSeed(parts, result);
@@ -111,10 +107,7 @@ async function runOwnPlacesSeed(parts: SeedParts, result: SeedResult): Promise<S
   }
 
   return runInForceSeed({
-    log: parts.context.log,
-    buildPolicy: parts.buildPolicy,
+    ...buildSeedContext(parts),
     builtInBudgets: parts.context.budgets?.builtIn() ?? [],
-    readExtraArmed: readArmedReminders,
-    readSelfPlaces: readLiveAddressRefs,
   });
 }

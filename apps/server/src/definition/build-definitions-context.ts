@@ -1,8 +1,7 @@
 import type { Connections } from '@heynixie/connections/runtime';
-import { readLiveAddressRefs } from '@heynixie/connections/runtime';
 import type { DefinitionsContext, DefinitionsExportSweep } from '@heynixie/definitions';
-import { readArmedReminders } from '@heynixie/reminders';
 import { pickRunTools } from '@heynixie/sessions/runner';
+import { buildSeedContext } from '../seed/build-seed-context';
 import { recordSeedResult } from '../seed/record-seed-result';
 import { buildRunToolOptions } from '../task/build-run-tool-options';
 import type { ServerParts } from '../types';
@@ -23,12 +22,7 @@ export function buildDefinitionsContext(
     checkTaskStart: parts.tasks.checkTaskStart,
     toolNames: parts.tasks.toolNames,
     runSeed: () => runDefinitionsSeed(parts),
-    inForceSeed: {
-      log: parts.context.log,
-      buildPolicy: parts.buildPolicy,
-      readExtraArmed: readArmedReminders,
-      readSelfPlaces: readLiveAddressRefs,
-    },
+    inForceSeed: buildSeedContext(parts),
     onSeeded: (result) => {
       recordSeedResult(parts, result);
     },
