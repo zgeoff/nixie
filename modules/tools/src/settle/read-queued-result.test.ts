@@ -42,3 +42,33 @@ test('it returns the pictures of a finished action beside its result', async () 
     reply: { kind: 'typed', result: { text: 'a note' }, images: [ctx.picture] },
   });
 });
+
+test('it still checks saved fields against their declared types after a restart', async () => {
+  const ctx = setupTest();
+
+  const settled = await readQueuedResult(
+    ctx.registered,
+    {
+      waitForOutcome: () =>
+        Promise.resolve({ outcome: 'done', result: { text: false, previous: true } }),
+    },
+    { actionID: 'action-2', timeoutMs: 0, isRecovery: true },
+  );
+
+  expect(settled.outcome).toBe('error');
+});
+
+test('it rejects undeclared fields of a fresh action', async () => {
+  const ctx = setupTest();
+
+  const settled = await readQueuedResult(
+    ctx.registered,
+    {
+      waitForOutcome: () =>
+        Promise.resolve({ outcome: 'done', result: { text: 'Stored', extra: 1 } }),
+    },
+    { actionID: 'action-3', timeoutMs: 0 },
+  );
+
+  expect(settled.outcome).toBe('error');
+});

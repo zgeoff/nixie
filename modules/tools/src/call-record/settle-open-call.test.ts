@@ -115,6 +115,40 @@ test('it stores the status of the action that the queue holds for the call', asy
   ]);
 });
 
+test('it recovers a finished action and its picture after a result field was removed', async () => {
+  const ctx = await setupTest([
+    buildMockJsonToolDefinition({
+      name: 'test.send',
+      execution: 'queued',
+      declaration: { effects: ['send'] },
+    }),
+  ]);
+
+  const called = await ctx.callUntilResult('test.send');
+
+  const [action] = ctx.queue.actions;
+
+  invariant(action, 'the call queued an action');
+
+  const picture = { mediaType: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]) };
+
+  ctx.queue.writeOutcome(action.actionID, {
+    outcome: 'done',
+    result: { text: 'Saved the layout.', isShown: true },
+    images: [picture],
+  });
+
+  await ctx.settle(called);
+
+  expect(ctx.queue.actions).toHaveLength(1);
+
+  expect(ctx.written[0]?.settled.reply).toStrictEqual({
+    kind: 'typed',
+    result: { text: 'Saved the layout.' },
+    images: [picture],
+  });
+});
+
 test('it stores the ask that names the open proposal of the call', async () => {
   const ctx = await setupTest([
     buildMockJsonToolDefinition({
