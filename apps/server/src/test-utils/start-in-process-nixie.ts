@@ -59,14 +59,10 @@ export interface InProcessNixieOptions {
   // Rules written beside the starter rules, in a file of their own
   readonly extraRulesText?: string;
 
-  // Leave the section of the computer or the code tool out of the config, and its image out of the
-  // manifest.
-  readonly isComputerOff?: boolean;
+  // Add empty config sections for these features and the images their tools need.
+  // Use extraConfig for features that need settings.
+  readonly features?: readonly ('code' | 'computer' | 'devices' | 'google' | 'mcp')[];
   readonly isLoopToolSearch?: boolean;
-  readonly isCodeOff?: boolean;
-  readonly isGoogleOff?: boolean;
-  readonly isDevicesOff?: boolean;
-  readonly isMcpOff?: boolean;
 
   // Pages that web.fetch serves, because the fetch guest refuses every address a test can serve.
   // With none, a fetch sandbox goes to the stub guest like any other.
@@ -200,6 +196,8 @@ async function startFirstRun(
 
   stack.defer(() => model.stop());
 
+  const features = options.features ?? [];
+
   const files = await writeBootFiles(directory, model.url, {
     isLoopGuestScripted: true,
     isLoopToolSearch: options.isLoopToolSearch === true,
@@ -210,11 +208,11 @@ async function startFirstRun(
     ...(options.extraRulesText === undefined ? {} : { extraRulesText: options.extraRulesText }),
     ...(options.taskDefinitions === undefined ? {} : { taskDefinitions: options.taskDefinitions }),
     ...(options.skills === undefined ? {} : { skills: options.skills }),
-    ...(options.isComputerOff === true ? { isComputerOff: true } : {}),
-    ...(options.isCodeOff === true ? { isCodeOff: true } : {}),
-    ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),
-    ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
-    ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
+    isComputerOff: !features.includes('computer'),
+    isCodeOff: !features.includes('code'),
+    isGoogleOff: !features.includes('google'),
+    isDevicesOff: !features.includes('devices'),
+    isMcpOff: !features.includes('mcp'),
     ...(options.logLevel === undefined ? {} : { logLevel: options.logLevel }),
     ...(options.roleModelURLs === undefined ? {} : { roleModelURLs: options.roleModelURLs }),
     ...(options.selectableModelURLs === undefined

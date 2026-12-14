@@ -497,6 +497,11 @@ test.each([
     has: { computer: false, code: false },
   },
   { title: 'the computer', extras: { isComputerOff: true }, has: { computer: false, code: true } },
+  {
+    title: 'the computer with an explicit code section',
+    extras: { isComputerOff: true, isCodeOff: true, config: ['code: {}'] },
+    has: { computer: false, code: true },
+  },
   { title: 'every feature', extras: {}, has: { computer: true, code: true } },
 ])('it leaves out the sandbox image of a feature that is off: $title', async (row) => {
   const ctx = await setupTest();

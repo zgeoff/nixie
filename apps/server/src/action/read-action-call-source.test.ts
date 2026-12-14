@@ -5,11 +5,6 @@ import type { InProcessNixieOptions } from '../test-utils/start-in-process-nixie
 
 async function setupTest(options: Pick<InProcessNixieOptions, 'taskDefinitions'> = {}) {
   const nixie = await startInProcessNixie({
-    isGoogleOff: true,
-    isMcpOff: true,
-    isDevicesOff: true,
-    isComputerOff: true,
-    isCodeOff: true,
     hasStarterRules: false,
     ...options,
   });

@@ -3,6 +3,7 @@ import { startInProcessNixie } from './start-in-process-nixie';
 
 test('it leaves an ask open, which a nixie that starts on the data closes as expired', async () => {
   const nixie = await startInProcessNixie({
+    features: ['computer'],
     beforeStart: async (_files, seed) => {
       await seed.openHandover();
     },

@@ -44,6 +44,7 @@ async function setupTest() {
   );
 
   const nixie = await startInProcessNixie({
+    features: ['computer'],
     clock,
     speech: buildFakeSpeechLayer(),
     extraRulesText: ['ask-remembering:', '  outcome: ask', '  tools: [memory.remember]'].join('\n'),

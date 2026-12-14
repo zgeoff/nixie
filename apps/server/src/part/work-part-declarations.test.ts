@@ -11,6 +11,7 @@ function setupTest() {
   return {
     startOpenTakeover: () =>
       startInProcessNixie({
+        features: ['computer'],
         beforeStart: async (_files, seed) => {
           await seed.openTakeover();
         },

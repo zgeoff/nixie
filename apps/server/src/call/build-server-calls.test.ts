@@ -62,6 +62,7 @@ async function setupTest() {
   const speech = buildFakeSpeechLayer();
 
   const nixie = await startInProcessNixie({
+    features: ['devices'],
     extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:speech'],
     extraSecrets: ['connector_credentials:', '  speech: speech-key-a'],
     extraRulesText: 'ask-write:\n  outcome: ask\n  tools: [memory.remember]\n',

@@ -7,11 +7,6 @@ import { collectHostHeldNames } from './collect-host-held-names';
 async function setupTest() {
   const nixie = await startInProcessNixie({
     hasStarterRules: false,
-    isGoogleOff: true,
-    isMcpOff: true,
-    isComputerOff: true,
-    isDevicesOff: true,
-    isCodeOff: true,
   });
 
   await nixie.waitForLogEvent('ready');

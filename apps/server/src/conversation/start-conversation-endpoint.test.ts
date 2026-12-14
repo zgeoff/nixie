@@ -27,12 +27,7 @@ function setupTest() {
 
   return {
     clock,
-    startNixie: () =>
-      startInProcessNixie({
-        isGoogleOff: true,
-        isMcpOff: true,
-        isDevicesOff: true,
-      }),
+    startNixie: startInProcessNixie,
 
     // a nixie whose writer, and each wait that reads it, runs on the clock that only the test moves
     startNixieOnClock: (options: Pick<InProcessNixieOptions, 'extraConfig' | 'extraSecrets'>) =>
@@ -465,7 +460,7 @@ test('it holds a started task waiting with its message unread, and never fails i
 test('it closes a started task from the conversation with task.close, and shows the model no sandbox', async () => {
   const base = setupTest();
 
-  const ctx = await base.startNixie();
+  const ctx = await base.startNixie({ features: ['code', 'computer'] });
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -1001,7 +996,11 @@ test('it offers no search tool when the configuration names no search credential
 });
 
 test('it lets no registered tool run a call that no rule in force allows', async () => {
-  const ctx = await startInProcessNixie({ hasStarterRules: false });
+  const ctx = await startInProcessNixie({
+    features: ['code', 'computer', 'devices', 'google', 'mcp'],
+    hasStarterRules: false,
+  });
+
   const api = await createTestClient(ctx);
 
   const gate = Promise.withResolvers<void>();

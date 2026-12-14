@@ -13,11 +13,6 @@ function setupTest() {
       const answerSchema = z.object({ content: z.array(textBlock) });
 
       const nixie = await startInProcessNixie({
-        isGoogleOff: true,
-        isDevicesOff: true,
-        isMcpOff: true,
-        isComputerOff: true,
-        isCodeOff: true,
         extraRulesText: 'ask-memory-writes:\n  outcome: ask\n  effects: [memory_write]\n',
       });
 

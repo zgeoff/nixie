@@ -9,14 +9,7 @@ import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 async function setupTest() {
-  const nixie = await startInProcessNixie({
-    isGoogleOff: true,
-    isDevicesOff: true,
-    isMcpOff: true,
-    isComputerOff: true,
-    isCodeOff: true,
-  });
-
+  const nixie = await startInProcessNixie();
   const api = await createTestClient(nixie);
 
   const callTools = async (...calls: [string, Record<string, unknown>][]) => {
