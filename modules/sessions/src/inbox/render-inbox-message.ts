@@ -1,7 +1,7 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { inboxKinds } from '@heynixie/tasks/inbox';
+import { inboxKinds, surroundingsCodec } from '@heynixie/tasks/inbox';
 import type { SystemMessageType } from '@heynixie/wire/text';
-import { mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
+import { capitalizeFirst, mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import { formatMessageWhen } from '../message/format-message-when';
 import { pickMessageZone } from '../message/pick-message-zone';
@@ -43,6 +43,17 @@ export function renderInboxMessage(
   extras: RenderedExtras = {},
 ): string {
   const reminder = extras.reminder ?? null;
+
+  if (record.kind === surroundingsCodec.kind) {
+    const choice = surroundingsCodec.decode(record.payload);
+    const owner = capitalizeFirst(view.messaging.ownerName);
+
+    return renderSystemMessage({
+      type: 'events',
+      at: formatMessageTime(record.recordedAt, null, times),
+      body: choice.hasCompany ? `${owner} has company.` : `${owner} turned off ‘I have company’.`,
+    });
+  }
 
   if (record.kind === 'conversation.clock') {
     const zone = pickMessageZone(record.payload['zone'], times.defaultZone);

@@ -17,6 +17,7 @@ export const defaultPolicySettings = {
 } as const;
 
 export const defaultAPISettings: APISettings = {
+  agentName: 'nixie',
   enrolmentCodeLifetimeMs: 15 * 60 * 1000,
   sessionIdleMs: 30 * 24 * 60 * 60 * 1000,
   refusalIntervalMs: 60 * 60 * 1000,

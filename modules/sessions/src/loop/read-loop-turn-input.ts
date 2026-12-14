@@ -52,6 +52,7 @@ export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
   start: SessionStart | null,
+  surroundingsVersion: number | undefined,
 ): Promise<LoopTurnInput> {
   const run = step.run;
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
@@ -70,6 +71,7 @@ export async function readLoopTurnInput(
     ...(run.frame.kind === 'conversation' ? { gaps: makeGapReader(run.context) } : {}),
     isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,
+    surroundingsVersion: surroundingsVersion ?? 0,
     ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });
 

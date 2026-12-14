@@ -23,6 +23,8 @@ export type {
 
 export { readOwnerAudio, readOwnerAudioLength } from '../../owner/read-owner-audio';
 export { readInbox } from '../../inbox/read-inbox';
+export { readSurroundings } from '../../inbox/read-surroundings';
+export { surroundingsCodec } from '../../inbox/surroundings-codec';
 export { toolChangedCodec } from '../../inbox/tool-changed-codec';
 export { waitNoticeCodec } from '../../inbox/wait-notice-codec';
 export { writeInboxRecordsInTransaction } from '../../inbox/write-inbox-records-in-transaction';

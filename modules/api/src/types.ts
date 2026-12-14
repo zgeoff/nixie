@@ -39,6 +39,7 @@ import type { RecordErasureRequest } from './record/erasure/build-record-erasabl
 import type { FeatureProcedures } from './session/feature-procedures';
 
 export interface APISettings {
+  readonly agentName: string;
   readonly enrolmentCodeLifetimeMs: number;
 
   readonly sessionIdleMs: number;

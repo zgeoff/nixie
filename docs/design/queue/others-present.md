@@ -1,10 +1,9 @@
 # I have company
 
 - **Status:** Draft for owner review
-- **Work item:**
-  [Share a change of surroundings](https://linear.app/zgeoff/issue/GEO-3059/tell-the-companion-when-others-are-present)
+- **Work item:** [Share a change of surroundings](https://linear.app/zgeoff/issue/GEO-3059)
 
-Let your companion know when other people are around.
+Let your assistant know when other people are around.
 
 ## Shape
 
@@ -20,7 +19,7 @@ flowchart LR
 ## Contracts
 
 Show one toggle labelled **I have company** in the signed-in client's main controls. Use the
-companion's configured name in the hint, as in “Let Robin know when other people are around.”
+assistant's configured name in the hint, as in “Let Robin know when other people are around.”
 
 ```ts
 await surroundings.read(); // → { hasCompany: false, version: 3 }
@@ -34,14 +33,14 @@ await surroundings.set({ hasCompany: true, version: 3 });
   hides the setting and any pending change. When the client reopens, show the last confirmed value
   and ask for a new tap if the change never reached nixie. Never apply a pending offline edit
   automatically.
-- When you turn it on, tell the companion “Avery has company.” When you turn it off, say “Avery
+- When you turn it on, tell the assistant “Avery has company.” When you turn it off, say “Avery
   turned off ‘I have company’.” Use your configured name in both notices. After a restart or
   compaction, render the current choice once with the conversation status. When opening a session,
   acknowledge pending changes through the version in that status without inserting a second notice.
   Multiple pending changes at session opening collapse into that single current value. During an
   active turn, deliver changes at the next ordinary inbox read. Never replay an older value as the
   current one.
-- Keep the wording brief. Leave tone and judgement to the companion. A change requires no spoken or
+- Keep the wording brief. Leave tone and judgement to the assistant. A change requires no spoken or
   written acknowledgement.
 
 ## Constraints
@@ -57,13 +56,13 @@ await surroundings.set({ hasCompany: true, version: 3 });
 
 ## Decisions
 
-- Share the setting explicitly. The companion decides how to adapt, as in any conversation.
+- Share the setting explicitly. The assistant decides how to adapt, as in any conversation.
 
 ## Designer's calls and assumptions
 
 - **Wake the main conversation on a change.** A change may matter before a scheduled update is shown
-  or spoken. Let the companion finish silently. Review the wake in the
-  [work item](https://linear.app/zgeoff/issue/GEO-3059/tell-the-companion-when-others-are-present).
+  or spoken. Let the assistant finish silently. Review the wake in the
+  [work item](https://linear.app/zgeoff/issue/GEO-3059).
 - **Keep the first version in the main conversation.** A separate call thread or background task
   receives no new automatic context.
 

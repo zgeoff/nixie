@@ -21,7 +21,7 @@ export function readTurnBatch(
   inbox: readonly LogRecord[],
   read: InboxRead,
 ): Promise<TurnBatch> {
-  const picked = pickTurnInbox(inbox);
+  const picked = pickTurnInbox(inbox, read.surroundingsVersion);
 
   return readInboxMessages(context, picked, read);
 }
