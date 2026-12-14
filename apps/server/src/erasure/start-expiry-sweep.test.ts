@@ -89,6 +89,11 @@ function setupTest() {
     startNixieRun: async () => {
       const nixie = await startInProcessNixie({
         hasStarterRules: false,
+        isGoogleOff: true,
+        isDevicesOff: true,
+        isMcpOff: true,
+        isComputerOff: true,
+        isCodeOff: true,
         extraConfig: ['erasure:', '  expire_after_days: 0.00000001'],
         beforeStart: async (files) => {
           const definitions = join(dirname(files.configPath), 'definitions');
