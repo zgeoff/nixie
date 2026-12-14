@@ -27,6 +27,7 @@ test('it acknowledges every change covered by the opening even beyond the messag
   const batch = await readTurnBatch(ctx.context, records, {
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
     view: buildMockTaskMessageView(),
+    imageBudget: { bytes: 24 * 1024, count: 100 },
     surroundingsVersion: 65,
   });
 
