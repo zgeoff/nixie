@@ -12,6 +12,7 @@ import {
 } from '@heynixie/memory';
 import { noteErasableDescriptor } from '@heynixie/notebook';
 import { phoneTextErasableDescriptor } from '@heynixie/phone';
+import { projectErasableDescriptor } from '@heynixie/projects';
 import { vaultEntryErasableDescriptor } from '@heynixie/vault';
 import { walletRecordErasableDescriptor } from '@heynixie/wallet';
 
@@ -27,6 +28,7 @@ export const erasableDescriptors: readonly ErasableDescriptor[] = [
   conversationErasableDescriptor,
   connectionErasableDescriptor,
   phoneTextErasableDescriptor,
+  projectErasableDescriptor,
   expiryErasableDescriptor,
   vaultEntryErasableDescriptor,
 ];

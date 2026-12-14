@@ -633,11 +633,45 @@ export interface NixieTables {
     readonly name_sequence: number | null;
     readonly last_used_at: number | null;
   };
+  readonly project_blobs: {
+    readonly blob_id: string;
+    readonly sealed: Uint8Array<ArrayBuffer>;
+  };
+  readonly project_pending: {
+    readonly stage_id: string;
+    readonly key_id: string | null;
+    readonly blob_ids: string;
+  };
+  readonly project_pins: {
+    readonly project_id: string;
+    readonly reference: string;
+    readonly revision: string;
+  };
+  readonly project_revisions: {
+    readonly revision: string;
+    readonly project_id: string;
+    readonly operation: string;
+    readonly sequence: number;
+    readonly manifest: Uint8Array<ArrayBuffer>;
+  };
+  readonly project_versions: {
+    readonly blob_id: string;
+    readonly project_id: string;
+    readonly digest: string;
+    readonly size: number;
+  };
   readonly projection_changes: {
     readonly sequence: number;
     readonly projection: string;
     readonly row_key: string;
     readonly row: string | null;
+  };
+  readonly projects: {
+    readonly project_id: string;
+    readonly scope: string;
+    readonly key_id: string;
+    readonly head: string;
+    readonly state: string;
   };
   readonly prompt_approvals: {
     readonly approval_id: string;

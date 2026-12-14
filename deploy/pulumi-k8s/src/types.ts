@@ -48,9 +48,9 @@ export interface NixieBackupArgs {
   readonly schedule?: Input<string>;
   readonly timeZone?: Input<string>;
 
-  // the job's environment: each repo and its password, as NIXIE_BACKUP_DATA_REPOSITORY,
-  // NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD, and the
-  // backend's credentials
+  // Check both destinations before enabling backups. NIXIE_BACKUP_DATA_REPOSITORY receives all
+  // private project revisions. NIXIE_BACKUP_KEY_REPOSITORY receives their keys. Supply the backend
+  // credentials and NIXIE_BACKUP_DATA_PASSWORD and NIXIE_BACKUP_KEY_PASSWORD here too.
   readonly environment: Record<string, Input<string>>;
 }
 

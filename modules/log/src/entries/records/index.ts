@@ -2,6 +2,8 @@ export { defineRecordCodec } from '../../utils/define-record-codec';
 export { decisionContexts } from '../../record/decision-contexts';
 export type { RecordKey } from '../../record/create-record-key';
 export { createRecordKey } from '../../record/create-record-key';
+export { encodeAttachment } from '../../record/encode-attachment';
+export { decodeAttachment } from '../../record/decode-attachment';
 export { JSON_OBJECT_SCHEMA } from '../../utils/json-object-schema';
 export { logProjections } from '../../record/log-projections';
 export { parseJSONObject } from '../../record/parse-json-object';

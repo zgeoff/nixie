@@ -4,6 +4,7 @@ export const erasableKindSchema = z.enum([
   'memory_item',
   'moment',
   'note',
+  'project',
   'record',
   'image',
   'conversation',

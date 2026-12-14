@@ -83,6 +83,8 @@ services:
     command: ['loop']
     environment:
       HOME: /tmp
+      # Check both destinations before starting the job. Data includes all private project
+      # revisions. The key repository holds the keys needed to restore them.
       NIXIE_BACKUP_DATA_REPOSITORY:
       NIXIE_BACKUP_DATA_PASSWORD:
       NIXIE_BACKUP_KEY_REPOSITORY:

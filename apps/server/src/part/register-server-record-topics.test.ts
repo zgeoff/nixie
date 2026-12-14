@@ -12,6 +12,7 @@ import { startTestLog } from '@heynixie/log/test-utils';
 import { mailRecordTopics } from '@heynixie/mail';
 import { mcpRecordTopics } from '@heynixie/mcp';
 import { phoneRecordTopics } from '@heynixie/phone';
+import { projectRecordTopics } from '@heynixie/projects';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
 import { spendRecordTopics } from '@heynixie/spend';
 import { vaultRecordTopics } from '@heynixie/vault';
@@ -37,6 +38,7 @@ async function setupTest() {
       walletRecordTopics,
       spendRecordTopics,
       connectionRecordTopics,
+      projectRecordTopics,
       credentialRecordTopics,
       sandboxRecordTopics,
       serverRecordTopics,

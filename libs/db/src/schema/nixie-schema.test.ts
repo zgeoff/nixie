@@ -100,8 +100,8 @@ test('it loads the released migrations from their files in released order, each 
   ).toStrictEqual(released.map(([fileName, name]) => [fileName, name, true]));
 });
 
-test('it requires a reader that understands checklist bodies and item links', () => {
-  expect(nixieSchema.oldestReader).toStrictEqual(128);
+test('it requires a reader that can resume an interrupted project erasure', () => {
+  expect(nixieSchema.oldestReader).toStrictEqual(129);
 });
 
 test('it lists each numbered migration file of the folder', async () => {

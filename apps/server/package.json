@@ -53,6 +53,7 @@
     "@heynixie/phone": "workspace:*",
     "@heynixie/phone-twilio": "workspace:*",
     "@heynixie/policy": "workspace:*",
+    "@heynixie/projects": "workspace:*",
     "@heynixie/prompts": "workspace:*",
     "@heynixie/proposals": "workspace:*",
     "@heynixie/push-webpush": "workspace:*",
