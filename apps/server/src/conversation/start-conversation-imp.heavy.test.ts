@@ -2,8 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import { createPlanLoginsHolder, modelsConfigSchema, resolveRoleProfile } from '@heynixie/models';
 import { buildStubModelMeter, buildTrippedGatewayStatus } from '@heynixie/models/test-utils';
-import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { startConversationRunner } from '@heynixie/sessions/runner';
+import { buildSandboxRecorder } from '@heynixie/sandbox';
+import { buildStubGuestSandboxes } from '@heynixie/sandbox/test-utils';
+import { startConversationRunner, startLoopGuest } from '@heynixie/sessions/runner';
 import {
   buildStubMemory,
   buildStubToolEndpoint,
@@ -39,10 +40,11 @@ function setupTest() {
       const models = modelsConfigSchema.parse({
         profiles: {
           plan: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.test',
             credential: 'deployment:anthropic',
-            auth_header: 'x-api-key',
+            context_window: 200_000,
+            tool_search: false,
             model: 'claude-test-1',
             effort: 'low',
           },
@@ -56,7 +58,14 @@ function setupTest() {
 
       const host = await startTestSessionHost({ clock, projections: spendProjections });
 
-      const sandboxes = buildStubSandboxes();
+      const sandboxes = buildStubGuestSandboxes({
+        recorder: buildSandboxRecorder({
+          log: host.context.log,
+          definitions: host.context.definitions,
+        }),
+        countTokens: (text) => text.length,
+      });
+
       const tools = buildStubToolEndpoint();
 
       const memory = buildStubMemory({
@@ -83,6 +92,7 @@ function setupTest() {
         stop,
         startRunner: () =>
           startConversationRunner({
+            loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
             context: host.context,
             profile: {
               profile: resolveRoleProfile(models, 'conversation'),
@@ -92,9 +102,9 @@ function setupTest() {
             sandboxes: sandboxes.adapter,
             tools: tools.endpoint,
             toolNames: [],
-            image: 'conversation',
+            image: 'loop',
             limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
-            command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
+            command: { argv: ['bun', '/opt/nixie/loop/src/main.ts'], env: {} },
             getDefinitions: () => ({
               persona: 'You are nixie.',
               prompts: {},
@@ -151,7 +161,7 @@ test('it tells a new session how many moments were kept this week, and who kept 
   );
 });
 
-test('it creates the conversation sandbox from the conversation image of the needed images', async () => {
+test('it creates the conversation sandbox from the loop image', async () => {
   const base = setupTest();
 
   const ctx = await base.startNixie();
@@ -164,7 +174,7 @@ test('it creates the conversation sandbox from the conversation image of the nee
   const sandboxes = await ctx.guest.adapter.list('conversation');
 
   expect(sandboxes.map((sandbox) => [sandbox.spec.kind, sandbox.spec.image])).toStrictEqual([
-    ['conversation', 'nixie-conversation-cccccccccccc'],
+    ['conversation', 'nixie-loop-999999999999'],
   ]);
 });
 
@@ -222,27 +232,7 @@ test('it holds a step on a route whose stop the spend module wrote, and runs no 
     startedAtMs: 0,
   });
 
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    {
-      type: 'assistant',
-      messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
-      text: 'The gauge reads 3.2 m.',
-      toolUses: [],
-    },
-    {
-      type: 'ended',
-      boundary: {
-        harness: 'agent-sdk',
-        sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
-        messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
-      },
-      outcome: 'finished',
-      stopReason: 'end_turn',
-      turns: 1,
-      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    },
-  ]);
+  ctx.sandboxes.addReplies({ text: 'The gauge reads 3.2 m.' });
 
   const runner = await ctx.startRunner();
 

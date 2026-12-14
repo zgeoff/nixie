@@ -513,7 +513,11 @@ export interface ActionQueue {
   // It reads in the transaction that would write a second proposal.
   readonly readOpenAsk: (tx: WriteTransaction, query: RepeatQuery) => Promise<OpenAsk | null>;
 
-  readonly waitForOutcome: (actionID: string, timeoutMs: number) => Promise<ActionOutcome | null>;
+  readonly waitForOutcome: (
+    actionID: string,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ) => Promise<ActionOutcome | null>;
 }
 
 export interface RunEndpoint {
@@ -562,6 +566,9 @@ export interface KeyedCallRequest {
 }
 
 export interface StepCallHooks {
+  // Erasure waits for the step to stop. Its own queued action may be the one erasing.
+  readonly signal?: AbortSignal;
+
   // the key of each step of the turn so far, the running one included
   readonly turnStepKeys: readonly string[];
 
@@ -587,16 +594,9 @@ interface StepToken {
   readonly stop: () => Promise<void>;
 }
 
-// A run whose calls a guest's MCP client sends.
-export interface GuestToolRun extends ToolRun {
-  // the MCP _meta key that carries the model's tool-use ID on each call, or null when the guest
-  // sends none
-  readonly toolUseMetaKey: string | null;
-}
-
 export interface ToolEndpoint {
   readonly readDeclarations?: (tools: readonly string[]) => Promise<readonly ToolDeclaration[]>;
-  readonly startRun: (run: GuestToolRun) => Promise<RunEndpoint>;
+  readonly startRun: (run: ToolRun) => Promise<RunEndpoint>;
 
   readonly getToolTarget: (sandbox: SandboxRef) => ToolTarget;
   readonly stop: () => Promise<void>;

@@ -61,7 +61,20 @@ export async function requestThroughPackage(
 
   models.setProvider(route.provider);
 
-  const listed = models.getModel(route.provider.id, request.profile.model);
+  const pin = request.profile.providerPin;
+  const model = request.profile.model;
+
+  // OpenRouter names Claude models with the provider prefix and a dotted version.
+  const catalogueID =
+    pin !== undefined && model.startsWith('anthropic/claude-')
+      ? model.slice('anthropic/'.length).replaceAll('.', '-')
+      : model;
+
+  const known = models.getModel(route.provider.id, catalogueID);
+
+  const listed =
+    known ??
+    (pin === undefined ? undefined : definePinnedModel(request.profile, pin.contextWindow));
 
   if (listed === undefined) {
     return {
@@ -171,6 +184,26 @@ export async function requestThroughPackage(
     events,
     errorResponse: errorResponses.at(-1) ?? null,
   });
+}
+
+// A pinned endpoint speaks Messages for a model outside Anthropic's catalogue. The host
+// accounts for usage at the route's prices and enforces the configured context window.
+function definePinnedModel(
+  profile: LoopTurnProfile,
+  contextWindow: number,
+): Model<'anthropic-messages'> {
+  return {
+    id: profile.model,
+    name: profile.model,
+    provider: 'anthropic',
+    api: 'anthropic-messages',
+    baseUrl: profile.baseURL,
+    reasoning: false,
+    input: ['text', 'image'],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow,
+    maxTokens: 16_384,
+  };
 }
 
 // The session ID is the opening record's cache key. Every option that would keep state between

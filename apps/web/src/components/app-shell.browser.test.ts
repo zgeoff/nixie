@@ -75,8 +75,6 @@ async function setupTest() {
         undefined,
         z.array(z.string()),
       ),
-    readAudioCount: () =>
-      runInPage(view, () => document.querySelectorAll('audio').length, undefined, z.number()),
     readPageText: () =>
       runInPage(view, () => document.body.textContent ?? '', undefined, z.string()),
     readMarks: () =>
@@ -433,30 +431,23 @@ test('it says a feature is off on a direct visit to its route', async () => {
   );
 });
 
-test.each([
-  { voice: 'off', featuresOff: ['voice' as const], audioCount: 0, hasCall: false },
-  { voice: 'on', featuresOff: [], audioCount: 1, hasCall: true },
-])('it renders the call provider only while voice is $voice', async (row) => {
+test('it shows the enabled call controls on a direct visit when voice is on', async () => {
   const ctx = await setupTest();
 
-  await Promise.all(row.featuresOff.map((feature) => featureStore.featuresOff.create({ feature })));
   await ctx.setViewport(1280, 800);
   await ctx.signIn();
+  await ctx.view.navigate(`${ctx.appURL}/call`);
 
   await waitFor(
     async () => {
-      const labels = await ctx.readNavLabels();
-      const audioCount = await ctx.readAudioCount();
+      const ready = await runInPage(
+        ctx.view,
+        () => document.querySelector('button[name="start-call"]:enabled') !== null,
+        undefined,
+        z.boolean(),
+      );
 
-      expect({
-        hasMemory: labels.includes('Memory'),
-        hasCall: labels.includes('Call'),
-        audioCount,
-      }).toStrictEqual({
-        hasMemory: true,
-        hasCall: row.hasCall,
-        audioCount: row.audioCount,
-      });
+      expect(ready).toBeTrue();
     },
     { timeout: 10_000 },
   );

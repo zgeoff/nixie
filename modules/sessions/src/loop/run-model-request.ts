@@ -1,13 +1,6 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { TurnProfile } from '@heynixie/wire/guest';
 import { hostFrameLimitBytes } from '@heynixie/wire/guest';
-import type {
-  FrameBlock,
-  FrameInput,
-  LoopHostFrame,
-  LoopTurnProfile,
-  ModelInput,
-} from '@heynixie/wire/loop';
+import type { FrameBlock, FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
 import { buildLoopStepError } from './build-loop-step-error';
@@ -58,7 +51,7 @@ export async function runModelRequest(
   const run = loop.step.run;
 
   const body = {
-    profile: pickLoopTurnProfile(run.turnProfile),
+    profile: run.turnProfile,
     input: toFrameInput(model.input, model.images),
   };
 
@@ -103,17 +96,6 @@ export async function runModelRequest(
   });
 
   return { request, end };
-}
-
-// The run's turn profile, after the model gateway's route and a plan's login filled it. Only a
-// harness with roles runs the loop step, and its turn profile is a loop profile.
-function pickLoopTurnProfile(turnProfile: TurnProfile): LoopTurnProfile {
-  invariant(
-    turnProfile.harness === 'loop',
-    `the loop step runs on a ${turnProfile.harness} profile`,
-  );
-
-  return turnProfile;
 }
 
 // The frame carries each image's bytes, in base64, in place of its digest.

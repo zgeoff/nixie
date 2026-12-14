@@ -48,6 +48,7 @@ export async function writeCompactionRecords(
           summary: getSummarySequence(records),
           sent: { ...answer.sent, tools },
           messages: opening.messages,
+          sources: opening.sources,
         }),
       ],
     },

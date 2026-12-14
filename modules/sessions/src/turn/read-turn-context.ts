@@ -45,6 +45,7 @@ export interface TurnContextQuery {
   readonly previousCore: readonly MemoryRef[] | null;
 
   readonly isNewSession: boolean;
+  readonly isOpeningOnly?: boolean;
 
   readonly isFirstSession: boolean;
 
@@ -93,7 +94,7 @@ export async function readTurnContext(
   const core = memory === null ? [] : await memory.readPinnedCore();
 
   const retrieval =
-    readMemory === undefined || isClockOnly(query.batch)
+    query.isOpeningOnly === true || readMemory === undefined || isClockOnly(query.batch)
       ? noRetrieval
       : await readTurnMemory({ ...run, memory: readMemory }, query);
 

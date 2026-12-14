@@ -127,7 +127,6 @@ export const recordSchema = z.object({
       audio: z.array(audioSchema).optional(),
 
       // set on a model reply that stands whatever becomes of its step, which no void names
-      isKept: z.literal(true).optional(),
 
       // set on a model reply that a void record names, with the reason it names
       isVoided: z.literal(true).optional(),

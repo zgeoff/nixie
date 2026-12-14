@@ -176,12 +176,12 @@ stand-in takes the impd token from nixie's environment.
 
    ```bash
    docker run --rm --network none --read-only --entrypoint nixie <nixie_image> sandbox-manifest |
-     jq '{loop, conversation, fetch} | map_values(.ref)' > loop-manifest.json
+     jq '{loop, fetch} | map_values(.ref)' > loop-manifest.json
    ```
 
-   Expect a JSON object with a `loop`, a `conversation` and a `fetch` key, each a reference pinned
-   by `@sha256`. Export `NIXIE_IMP_TEST_LOOP_MANIFEST` with the file's path. The first test pulls
-   each image into impd, which can take a minute.
+   Expect a JSON object with a `loop` and a `fetch` key, each a reference pinned by `@sha256`.
+   Export `NIXIE_IMP_TEST_LOOP_MANIFEST` with the file's path. The first test pulls each image into
+   impd, which can take a minute.
 
 2. Pick a free local TCP port for the scripted model, such as `18091`. Export it as
    `NIXIE_IMP_TEST_LOOP_MODEL_PORT`. [Start a relay](#start-a-relay) with `local_port` set to the

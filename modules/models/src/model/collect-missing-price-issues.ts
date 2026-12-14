@@ -1,4 +1,4 @@
-import type { ProfileFields } from '../types';
+import type { ModelProfile } from '../types';
 
 export interface PriceIssue {
   readonly path: readonly string[];
@@ -6,7 +6,7 @@ export interface PriceIssue {
 }
 
 export interface PricedModelsConfig {
-  readonly profiles: Readonly<Record<string, Pick<ProfileFields, 'prices'>>>;
+  readonly profiles: Readonly<Record<string, Pick<ModelProfile, 'prices'>>>;
   readonly roles: {
     readonly conversation?: string | undefined;
     readonly task?: string | undefined;
@@ -53,7 +53,7 @@ export function collectMissingPriceIssues(config: PricedModelsConfig): PriceIssu
 // With a gateway, the gateway prices each reply on its route, so a profile sets no prices. A table
 // here would price the same reply a second time and drift from the route's.
 export function collectGatewayPriceIssues(
-  profiles: Readonly<Record<string, Pick<ProfileFields, 'prices'>>>,
+  profiles: Readonly<Record<string, Pick<ModelProfile, 'prices'>>>,
 ): PriceIssue[] {
   return Object.entries(profiles)
     .filter(([, profile]) => profile.prices !== null)

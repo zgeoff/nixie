@@ -16,7 +16,7 @@ function setupTest() {
 
   writeFileSync(
     join(directory, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   return {
@@ -44,7 +44,7 @@ test('it pulls each image of the committed manifest when the step passes no mani
       name: 'bash',
       argv: [
         '.github/scripts/check-public-pulls.sh',
-        'r/nixie-conversation@sha256:aa11',
+        'r/nixie-loop@sha256:aa11',
         'r/nixie-fetch@sha256:bb22',
       ],
     },
@@ -60,7 +60,7 @@ test('it pulls each image of the manifest that the step passes in its env', asyn
     .cwd(ctx.repoPath)
     .env({
       PATH: ctx.binPath,
-      SANDBOX_MANIFEST: '{"conversation":"r/nixie-conversation@sha256:cc33"}',
+      SANDBOX_MANIFEST: '{"loop":"r/nixie-loop@sha256:cc33"}',
     })
     .nothrow()
     .quiet();
@@ -70,7 +70,7 @@ test('it pulls each image of the manifest that the step passes in its env', asyn
   expect(readStubCalls(ctx.binPath)).toMatchObject([
     {
       name: 'bash',
-      argv: ['.github/scripts/check-public-pulls.sh', 'r/nixie-conversation@sha256:cc33'],
+      argv: ['.github/scripts/check-public-pulls.sh', 'r/nixie-loop@sha256:cc33'],
     },
   ]);
 });
@@ -83,7 +83,7 @@ test('it exits with the exit code of a failing pull script', async () => {
       {
         args: [
           '.github/scripts/check-public-pulls.sh',
-          'r/nixie-conversation@sha256:aa11',
+          'r/nixie-loop@sha256:aa11',
           'r/nixie-fetch@sha256:bb22',
         ],
         exitCode: 42,

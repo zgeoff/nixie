@@ -5,7 +5,13 @@ import { runHostCommand } from './run-host-command';
 import { startInProcessNixie } from './start-in-process-nixie';
 
 async function setupTest() {
-  const nixie = await startInProcessNixie();
+  const nixie = await startInProcessNixie({
+    isGoogleOff: true,
+    isDevicesOff: true,
+    isMcpOff: true,
+    isComputerOff: true,
+    isCodeOff: true,
+  });
 
   return { nixie };
 }

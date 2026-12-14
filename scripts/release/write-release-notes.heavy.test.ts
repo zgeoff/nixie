@@ -66,7 +66,7 @@ test('it checks both against the last release and appends the images to the note
       TAG: 'v0.59.0',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
-        '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
+        '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
       BACKUP: 'ghcr.io/heynixie/nixie-backup@sha256:ab12',
       NIXIE: 'ghcr.io/heynixie/nixie@sha256:cc33',
       WEB: 'ghcr.io/heynixie/nixie-web@sha256:dd44',
@@ -145,7 +145,7 @@ test('it outputs both summaries as one-line JSON', async () => {
       TAG: 'v0.59.0',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
-        '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
+        '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
       BACKUP: 'ghcr.io/heynixie/nixie-backup@sha256:ab12',
       NIXIE: 'ghcr.io/heynixie/nixie@sha256:cc33',
       WEB: 'ghcr.io/heynixie/nixie-web@sha256:dd44',
@@ -185,7 +185,7 @@ test('it appends each image to the release notes and the summary', async () => {
       TAG: 'v0.59.0',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
-        '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
+        '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
       BACKUP: 'ghcr.io/heynixie/nixie-backup@sha256:ab12',
       NIXIE: 'ghcr.io/heynixie/nixie@sha256:cc33',
       WEB: 'ghcr.io/heynixie/nixie-web@sha256:dd44',
@@ -201,7 +201,7 @@ test('it appends each image to the release notes and the summary', async () => {
     '',
     '## Images',
     '',
-    '- `ghcr.io/heynixie/nixie-conversation@sha256:aa11`',
+    '- `ghcr.io/heynixie/nixie-loop@sha256:aa11`',
     '- `ghcr.io/heynixie/nixie-fetch@sha256:bb22`',
     '- `ghcr.io/heynixie/nixie-backup@sha256:ab12`',
     '- `ghcr.io/heynixie/nixie@sha256:cc33`',
@@ -236,7 +236,7 @@ test('it runs both checks with nothing to compare before the first release', asy
       TAG: 'v0.1.0',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
-        '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
+        '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
       BACKUP: 'ghcr.io/heynixie/nixie-backup@sha256:ab12',
       NIXIE: 'ghcr.io/heynixie/nixie@sha256:cc33',
       WEB: 'ghcr.io/heynixie/nixie-web@sha256:dd44',
@@ -305,7 +305,7 @@ test('it checks the config schema with nothing to compare when the last release 
       TAG: 'v0.21.0',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
-        '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
+        '{"loop":"ghcr.io/heynixie/nixie-loop@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
       BACKUP: 'ghcr.io/heynixie/nixie-backup@sha256:ab12',
       NIXIE: 'ghcr.io/heynixie/nixie@sha256:cc33',
       WEB: 'ghcr.io/heynixie/nixie-web@sha256:dd44',

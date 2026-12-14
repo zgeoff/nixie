@@ -151,7 +151,6 @@ answer holds no token and no email.
    models:
      profiles:
        <route>:
-         harness: loop
          api: openai-responses
          base_url: https://chatgpt.com
          credential: deployment:<route>

@@ -21,19 +21,19 @@ test('it starts the task on its role profile, in a sandbox with the shared limit
     models: modelsConfigSchema.parse({
       profiles: {
         'chat-direct': {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'http://127.0.0.1:1',
           credential: 'deployment:anthropic',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-test-1',
           effort: 'low',
           prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
         },
         'task-direct': {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'http://127.0.0.1:1',
           credential: 'deployment:anthropic',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-test-writer',
           effort: 'low',
           prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -45,7 +45,7 @@ test('it starts the task on its role profile, in a sandbox with the shared limit
       model_credentials: { anthropic: 'not-a-real-key' },
     }),
     sandboxes: buildStubSandboxes().adapter,
-    images: { conversation: 'nixie-conversation-0123456789ab' },
+    images: { loop: 'nixie-loop-0123456789ab' },
   });
 
   expect(runner.name).toBe('writer');
@@ -53,9 +53,9 @@ test('it starts the task on its role profile, in a sandbox with the shared limit
   expect(sessions).toMatchObject([
     {
       profile: { profile: { id: 'task-direct', model: 'claude-test-writer' } },
-      image: 'nixie-conversation-0123456789ab',
+      image: 'nixie-loop-0123456789ab',
       limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 },
-      command: { argv: ['bun', '--no-install', '/app/conversation/main.js'] },
+      command: { argv: ['bun', '--no-install', '/app/loop/main.js'] },
     },
   ]);
 });
@@ -86,10 +86,10 @@ test('it stops the parts the start registered, the last registered first, when t
     models: modelsConfigSchema.parse({
       profiles: {
         'chat-direct': {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'http://127.0.0.1:1',
           credential: 'deployment:anthropic',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-test-1',
           effort: 'low',
           prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -101,7 +101,7 @@ test('it stops the parts the start registered, the last registered first, when t
       model_credentials: { anthropic: 'not-a-real-key' },
     }),
     sandboxes: buildStubSandboxes().adapter,
-    images: { conversation: 'nixie-conversation-0123456789ab' },
+    images: { loop: 'nixie-loop-0123456789ab' },
   });
 
   await runner.stop();
@@ -129,10 +129,10 @@ test('it stops the parts a failed start registered, then rethrows its error', as
     models: modelsConfigSchema.parse({
       profiles: {
         'chat-direct': {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'http://127.0.0.1:1',
           credential: 'deployment:anthropic',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-test-1',
           effort: 'low',
           prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -144,7 +144,7 @@ test('it stops the parts a failed start registered, then rethrows its error', as
       model_credentials: { anthropic: 'not-a-real-key' },
     }),
     sandboxes: buildStubSandboxes().adapter,
-    images: { conversation: 'nixie-conversation-0123456789ab' },
+    images: { loop: 'nixie-loop-0123456789ab' },
   });
 
   await start.catch(() => {});

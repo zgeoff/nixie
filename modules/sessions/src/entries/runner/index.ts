@@ -12,15 +12,6 @@ export type {
 } from '../../session/start-conversation-runner';
 
 export { startConversationRunner } from '../../session/start-conversation-runner';
-
-export type {
-  SessionInput,
-  SessionRunner,
-  SessionRunnerOptions,
-  SessionUsage,
-} from '../../session/start-session-runner';
-
-export { startSessionRunner } from '../../session/start-session-runner';
 export { agentConfigSchema } from '../../session/agent-config-schema';
 export { buildRunSettings } from '../../task/build-run-settings';
 export { buildGuestCommand } from '../../task/build-guest-command';

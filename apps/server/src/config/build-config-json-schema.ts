@@ -13,16 +13,7 @@ const httpURLPattern = '^[Hh][Tt][Tt][Pp][Ss]?://';
 
 // z.url refuses a port above 65535, and reads leading zeros as part of the number
 const outOfRangePortPattern = String.raw`^[^:]*://(?:[^/\\]*@)?(?:\[[^\]/\\]*\]|[^/\\:@\[\]]*):0*(?:[1-9]\d{5,}|6553[6-9]|655[4-9]\d|65[6-9]\d{2}|6[6-9]\d{3}|[7-9]\d{4})`;
-
-const loopProfilePath = [
-  'properties',
-  'models',
-  'properties',
-  'profiles',
-  'additionalProperties',
-  'oneOf',
-  '1',
-];
+const loopProfilePath = ['properties', 'models', 'properties', 'profiles', 'additionalProperties'];
 
 // z.toJSONSchema drops every rule that zod checks in code, such as a refinement, so these rules
 // add each one back to the published schema.
@@ -75,20 +66,6 @@ const releaseRules: readonly ReleaseRule[] = [
     path: ['properties', 'models', 'properties', 'roles'],
     keywords: () => ({ required: ['conversation'] }),
   },
-  {
-    path: [
-      'properties',
-      'models',
-      'properties',
-      'profiles',
-      'additionalProperties',
-      'oneOf',
-      '0',
-      'properties',
-      'base_url',
-    ],
-    keywords: () => ({ pattern: httpURLPattern }),
-  },
 
   // A loop profile's base_url takes an origin and a path only, with no * that the broker reads as a
   // wildcard, and a ChatGPT plan login on openai-responses sends to chatgpt.com. An empty user name
@@ -109,6 +86,16 @@ const releaseRules: readonly ReleaseRule[] = [
   {
     path: loopProfilePath,
     keywords: () => ({
+      not: {
+        required: ['provider_pin'],
+        not: {
+          properties: {
+            api: { const: 'anthropic-messages' },
+            plan_login: { const: false },
+            tool_search: { const: false },
+          },
+        },
+      },
       anyOf: [
         {
           not: {

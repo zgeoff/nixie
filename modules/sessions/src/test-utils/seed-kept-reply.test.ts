@@ -32,7 +32,6 @@ test("it leaves a kept reply with its text after its answer's request and messag
       sequence: reply.sequence,
       kind: 'model.reply',
       thread: 'conversation',
-      payload: { isKept: true },
       erasable: { status: 'readable', fields: { text: 'The beans go in the east bed.' } },
     },
   ]);

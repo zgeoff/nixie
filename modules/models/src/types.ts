@@ -4,9 +4,7 @@ import type {
   ResolveCredential,
   StoredCredentialRef,
 } from '@heynixie/credentials';
-import type { HarnessID } from '@heynixie/wire/guest';
-import type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
-import type { LoopProfile } from './loop/loop-harness-definition';
+import type { LoopProfile } from './loop/loop-profile';
 import type { modelRoles } from './role/model-roles';
 
 export type ModelRole = (typeof modelRoles)[number];
@@ -30,18 +28,15 @@ export interface ModelPrices extends PriceRates {
   readonly longPrompt?: LongPromptPrices;
 }
 
-// The 6 fields every harness's profile has, with one meaning on each.
 export interface ModelProfile {
   readonly id: string;
-  readonly harness: HarnessID;
   readonly baseURL: string;
   readonly credential: string;
   readonly model: string;
   readonly prices: ModelPrices | null;
 }
 
-// The union of each definition's profile type.
-export type HarnessProfile = AgentSDKProfile | LoopProfile;
+export type HarnessProfile = LoopProfile;
 
 export interface SelectableModel {
   readonly name: string;
@@ -65,11 +60,6 @@ export interface TaskRunLimits {
   readonly turns?: number | undefined;
   readonly dollars?: number | undefined;
 }
-
-// A profile as its schema parses it, before the config key gives it an ID. It distributes over the
-// union, because Omit alone drops the members' own fields.
-export type ProfileFields<Profile extends ModelProfile = HarnessProfile> =
-  Profile extends ModelProfile ? Omit<Profile, 'id'> : never;
 
 export interface ModelsConfig {
   readonly profiles: Readonly<Record<string, HarnessProfile>>;

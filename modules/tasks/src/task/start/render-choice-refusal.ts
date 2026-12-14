@@ -10,11 +10,6 @@ export function renderChoiceRefusal(refusal: TaskStartChoiceRefusal): string {
       (unknown) => `${unknown.model} is not a model a task can run on, so nixie started nothing`,
     )
     .with(
-      { reason: 'harness_misfit' },
-      (misfit) =>
-        `${misfit.model} runs on a harness that lacks ${misfit.missing.join(', ')}, which a task needs, so nixie started nothing`,
-    )
-    .with(
       { reason: 'wider_memory' },
       () => 'you do not read memory, so a task you start cannot either, and nixie started nothing',
     )

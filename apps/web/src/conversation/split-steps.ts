@@ -4,11 +4,8 @@ import { isTranscriptRecord } from './is-transcript-record';
 import type { LiveRecord } from './use-live-records';
 
 // A message inside a step splits it into one segment per run of records between messages. The header
-// stays on the first segment, and the status, duration, error and the notices of places on the last. A step that ended in
-// an error or an interruption voids the replies inside it, which covers a crash with no void record.
-export function splitSteps(whole: readonly ActivityItem[]): readonly ActivityItem[] {
-  const items = voidRepliesOfPartialSteps(whole);
-
+// stays on the first segment, and the status, duration, error and the notices of places on the last.
+export function splitSteps(items: readonly ActivityItem[]): readonly ActivityItem[] {
   const moved = new Set<number>();
 
   const result: ActivityItem[] = [];
@@ -33,7 +30,7 @@ export function splitSteps(whole: readonly ActivityItem[]): readonly ActivityIte
     result.push(
       ...splitStep(
         item,
-        inside.map((found) => markVoidedReply(found.item, item)),
+        inside.map((found) => found.item),
       ),
     );
   });
@@ -41,62 +38,7 @@ export function splitSteps(whole: readonly ActivityItem[]): readonly ActivityIte
   return result;
 }
 
-// A page that starts mid-step holds the step's replies before the item its end record makes, so
-// they sit ahead of it with no step_started record to place them.
-function voidRepliesOfPartialSteps(items: readonly ActivityItem[]): readonly ActivityItem[] {
-  const result = [...items];
-  let from = 0;
-
-  items.forEach((item, index) => {
-    if (item.kind !== 'step') {
-      return;
-    }
-
-    if (!item.records.some((record) => record.kind === 'task.step_started')) {
-      for (let at = from; at < index; at++) {
-        const earlier = result[at];
-
-        if (earlier?.kind === 'message') {
-          result[at] = markVoidedReply(earlier, item);
-        }
-      }
-    }
-
-    from = index + 1;
-  });
-
-  return result;
-}
-
-const voidReasons: Readonly<Record<string, 'attempt_failed' | 'attempt_lost'>> = {
-  failed: 'attempt_failed',
-  interrupted: 'attempt_lost',
-};
-
 type MessageItem = Extract<ActivityItem, { readonly kind: 'message' }>;
-
-function markVoidedReply(item: MessageItem, step: StepActivity): MessageItem {
-  const voidReason = voidReasons[step.status];
-  const message = item.record.message;
-
-  if (
-    voidReason === undefined ||
-    item.record.kind !== 'model.reply' ||
-    message === undefined ||
-    message.isKept === true
-  ) {
-    return item;
-  }
-
-  return {
-    kind: 'message',
-    record: {
-      ...item.record,
-      message: { ...message, isVoided: true, voidReason: message.voidReason ?? voidReason },
-    },
-    ...(step.cause === undefined ? {} : { cause: step.cause }),
-  };
-}
 
 function collectMessagesInside(
   items: readonly ActivityItem[],

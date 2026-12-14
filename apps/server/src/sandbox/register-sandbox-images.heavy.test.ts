@@ -75,9 +75,9 @@ test('it marks the images added when impd holds each one and refuses every add',
 
   ctx.imp.refuseImageAdd = true;
 
-  ctx.imp.images.set('nixie-conversation-bbbbbbbbbbbb', {
+  ctx.imp.images.set('nixie-loop-bbbbbbbbbbbb', {
     digest: `sha256:${'b'.repeat(64)}`,
-    ref: `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
+    ref: `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`,
   });
 
   ctx.imp.images.set('nixie-fetch-cccccccccccc', {
@@ -88,9 +88,9 @@ test('it marks the images added when impd holds each one and refuses every add',
   await registerSandboxImages({
     ...ctx,
     images: {
-      conversation: {
-        name: 'nixie-conversation-bbbbbbbbbbbb',
-        ref: `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
+      loop: {
+        name: 'nixie-loop-bbbbbbbbbbbb',
+        ref: `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`,
       },
       fetch: {
         name: 'nixie-fetch-cccccccccccc',
@@ -103,7 +103,7 @@ test('it marks the images added when impd holds each one and refuses every add',
   expect(ctx.imp.imageAdds).toStrictEqual([]);
 
   expect(ctx.lines).toStrictEqual([
-    { event: 'image.added', name: 'nixie-conversation-bbbbbbbbbbbb' },
+    { event: 'image.added', name: 'nixie-loop-bbbbbbbbbbbb' },
     { event: 'image.added', name: 'nixie-fetch-cccccccccccc' },
   ]);
 });
@@ -113,17 +113,17 @@ test('it leaves the images unadded, naming the image, when impd refuses the add 
 
   ctx.imp.refuseImageAdd = true;
 
-  ctx.imp.images.set('nixie-conversation-bbbbbbbbbbbb', {
+  ctx.imp.images.set('nixie-loop-bbbbbbbbbbbb', {
     digest: `sha256:${'b'.repeat(64)}`,
-    ref: `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
+    ref: `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`,
   });
 
   const refusal = registerSandboxImages({
     ...ctx,
     images: {
-      conversation: {
-        name: 'nixie-conversation-bbbbbbbbbbbb',
-        ref: `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
+      loop: {
+        name: 'nixie-loop-bbbbbbbbbbbb',
+        ref: `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`,
       },
       fetch: {
         name: 'nixie-fetch-cccccccccccc',
@@ -163,9 +163,9 @@ test('it adds each manifest image to an impd that holds none, and reports the im
       registerSandboxImages({
         ...ctx,
         images: {
-          conversation: {
-            name: 'nixie-conversation-bbbbbbbbbbbb',
-            ref: `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
+          loop: {
+            name: 'nixie-loop-bbbbbbbbbbbb',
+            ref: `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`,
           },
           fetch: {
             name: 'nixie-fetch-cccccccccccc',
@@ -183,19 +183,16 @@ test('it adds each manifest image to an impd that holds none, and reports the im
   });
 
   expect(ctx.imp.imageAdds.map((add) => [add.name, add.ref])).toStrictEqual([
-    [
-      'nixie-conversation-bbbbbbbbbbbb',
-      `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
-    ],
+    ['nixie-loop-bbbbbbbbbbbb', `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`],
     ['nixie-fetch-cccccccccccc', `ghcr.io/example/nixie-fetch@sha256:${'c'.repeat(64)}`],
   ]);
 
   expect([...ctx.imp.images]).toStrictEqual([
     [
-      'nixie-conversation-bbbbbbbbbbbb',
+      'nixie-loop-bbbbbbbbbbbb',
       {
         digest: `sha256:${'b'.repeat(64)}`,
-        ref: `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
+        ref: `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`,
       },
     ],
     [
@@ -222,9 +219,9 @@ test('it reports the imp host unready, naming the image impd refused to add, and
       registerSandboxImages({
         ...ctx,
         images: {
-          conversation: {
-            name: 'nixie-conversation-bbbbbbbbbbbb',
-            ref: `ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}`,
+          loop: {
+            name: 'nixie-loop-bbbbbbbbbbbb',
+            ref: `ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}`,
           },
           fetch: {
             name: 'nixie-fetch-cccccccccccc',
@@ -263,7 +260,7 @@ test('it reports the imp host unready, naming the image impd refused to add, and
     dependencies: {
       imp_host: {
         isReady: false,
-        reason: 'impd did not add the image nixie-conversation-bbbbbbbbbbbb',
+        reason: 'impd did not add the image nixie-loop-bbbbbbbbbbbb',
       },
     },
   });
@@ -271,7 +268,7 @@ test('it reports the imp host unready, naming the image impd refused to add, and
   expect(ctx.lines).toPartiallyContain({
     event: 'start.retry',
     step: 'add_images',
-    message: `impd did not add the image nixie-conversation-bbbbbbbbbbbb from ghcr.io/example/nixie-conversation@sha256:${'b'.repeat(64)}: token nixie-test is limited to some imps; this call is host-wide`,
+    message: `impd did not add the image nixie-loop-bbbbbbbbbbbb from ghcr.io/example/nixie-loop@sha256:${'b'.repeat(64)}: token nixie-test is limited to some imps; this call is host-wide`,
   });
 
   expect(ctx.readReadiness()).resolves.toMatchObject({

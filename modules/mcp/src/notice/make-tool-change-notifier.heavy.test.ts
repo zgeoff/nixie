@@ -8,6 +8,7 @@ import type { ReceivedFrame } from '@heynixie/sandbox/test-utils';
 import {
   buildRunSettings,
   startConversationRunner,
+  startLoopGuest,
   startSandboxRunner,
 } from '@heynixie/sessions/runner';
 import {
@@ -113,10 +114,11 @@ async function setupTest() {
       const models = modelsConfigSchema.parse({
         profiles: {
           'chat-direct': {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
+            tool_search: false,
             base_url: 'https://models.example.test',
             credential: 'deployment:anthropic',
-            auth_header: 'x-api-key',
+            context_window: 200_000,
             model: 'claude-test-1',
             effort: 'low',
             prices,
@@ -143,11 +145,12 @@ async function setupTest() {
       notifier.notify = makeToolChangeNotifier(host.context);
 
       const runner = await startSandboxRunner({
+        loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
         context: host.context,
         models,
         credentials,
         sandboxes: host.sandboxes,
-        images: { conversation: 'nixie-conversation-0123456789ab' },
+        images: { loop: 'nixie-loop-0123456789ab' },
         tools: host.endpoint,
         memory: () =>
           buildStubMemory({ pinned: [], pinnedUse: { items: 0, tokens: 0, budget: 2000 } }),
@@ -203,6 +206,7 @@ async function setupTest() {
           runNextStep(host.context, conversation.runStep),
         startConversation: async () => {
           const conversation = await startConversationRunner({
+            loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
             context: host.context,
             profile: {
               profile: resolveRoleProfile(models, 'conversation'),
@@ -215,7 +219,7 @@ async function setupTest() {
             image: 'conversation',
             limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
             command: {
-              argv: ['bun', '/opt/nixie/conversation/src/main.ts'],
+              argv: ['bun', '/opt/nixie/loop/src/main.ts'],
               env: { HOME: '/home/nixie' },
             },
             getDefinitions: () => ({
@@ -290,7 +294,7 @@ async function setupTest() {
         readOpenings: async () => {
           const entries = await readRecords(host.context.log, {
             afterSequence: 0,
-            kinds: ['model.session_opened'],
+            kinds: ['model.transcript_opened'],
           });
 
           return entries.map((entry) => entry.record.payload);
@@ -607,9 +611,7 @@ test('it tells the next step of a task about a changed tool that you allowed, an
   );
 });
 
-// The stub guest stands in for the SDK. The agent-sdk lane drives the real SDK through a resume
-// across a tool change, and through the form it holds mid-turn.
-test('it keeps the session of the conversation across a tool change, and gives its next turn the new form with the change note', async () => {
+test('it opens a new transcript after a tool change, and gives its next turn the new form with the change note', async () => {
   const ctx = await setupTest();
   const sessions = await ctx.startSessions();
 
@@ -642,20 +644,10 @@ test('it keeps the session of the conversation across a tool change, and gives i
   await sessions.writeMessage('conversation', 'Look up the tide tables.');
   await sessions.runConversationStep(conversation);
   await sessions.changeTool();
-
-  const [firstSession] = sessions.host.guest
-    .collectFilesWithText('Look up the tide tables.')
-    .map((path) =>
-      path
-        .split('/')
-        .at(-1)
-        ?.replace(/\.jsonl$/u, ''),
-    );
-
   await sessions.writeMessage('conversation', 'And the sunrise?');
   await sessions.runConversationStep(conversation);
 
-  const [first, second] = sessions.host.guest.turns;
+  const [, second] = sessions.host.guest.turns;
 
   const openings = await sessions.readOpenings();
 
@@ -680,9 +672,7 @@ test('it keeps the session of the conversation across a tool change, and gives i
     ],
   ]);
 
-  expect(openings).toHaveLength(1);
-  expect(first?.resume ?? null).toBeNull();
-  expect(second?.resume?.sessionID).toBe(firstSession);
+  expect(openings).toMatchObject([{ reason: 'first' }, { reason: 'definitions' }]);
 
   expect(second?.input.map((message) => message.text).join('\n')).toMatch(
     /tracker\.item_get changed on its server \([0-9a-f]{12} to [0-9a-f]{12}\)\. The tool list holds the new form\./u,

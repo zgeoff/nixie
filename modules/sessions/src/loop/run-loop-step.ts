@@ -1,13 +1,15 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
+import { testStepObservers } from '@heynixie/sandbox';
 import { buildStepRunID, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
-import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
+import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-on-token';
 import type { LoopHarness, SessionStep } from '../types';
 import type { TurnSilence } from '../utils/build-turn-silence';
 import { buildTurnSilence } from '../utils/build-turn-silence';
 import { SessionInvalidatedError } from '../utils/session-invalidated-error';
 import { buildLinkSession } from './build-link-session';
+import { buildLoopPolicyFrame } from './build-loop-policy-frame';
 import { buildLoopResult, collectNamedInbox } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
@@ -72,6 +74,7 @@ export async function runLoopStep(
   const token = step.run.endpoint.startStep(
     stepRunID,
     buildLinkSession({
+      policy: () => buildLoopPolicyFrame(step, records),
       records,
       fallbackKey: stepRunID,
       drawPreviewBytes: loop.images.bytes,
@@ -80,6 +83,10 @@ export async function runLoopStep(
     }),
     buildTaskRun(step.input),
   );
+
+  if (NIXIE_TEST_BUILD) {
+    testStepObservers.get(step.run.sandbox.spec)?.onStep(token.token);
+  }
 
   const loopStep: LoopStep = { step, loop, token: token.token, records, silence };
 

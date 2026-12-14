@@ -13,14 +13,3 @@ test('it leaves the clock off when the conversation section is absent', () => {
 
   expect(findConversationClockMs({ models })).toBeUndefined();
 });
-
-test('it ignores the clock interval for an Agent SDK conversation', () => {
-  const models = buildTestModelsConfig({
-    modelURL: 'https://models.example.test',
-    harness: 'agent-sdk',
-  });
-
-  expect(
-    findConversationClockMs({ models, conversation: { wake_after: 900_000 } }),
-  ).toBeUndefined();
-});

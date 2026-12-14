@@ -1,8 +1,7 @@
 import { readThreadNewestFirst } from '@heynixie/log/records';
+import { modelSessionSummarizedCodec } from '@heynixie/models';
 import { z } from 'zod';
 import type { LogContext } from '../types';
-
-const sessionSummarizedKind = 'model.session_summarized';
 
 export interface SessionSummary {
   readonly sequence: number;
@@ -24,7 +23,9 @@ export async function readSessionSummary(
   context: LogContext,
   taskID: string,
 ): Promise<SessionSummary | null> {
-  for await (const record of readThreadNewestFirst(context, taskID, [sessionSummarizedKind])) {
+  for await (const record of readThreadNewestFirst(context, taskID, [
+    modelSessionSummarizedCodec.kind,
+  ])) {
     const parsed = summarySchema.safeParse(record);
 
     if (parsed.success) {

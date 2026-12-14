@@ -1,5 +1,6 @@
 import { SandboxHostError } from '@heynixie/sandbox';
-import { ModelAPIError, ModelAuthError } from '@heynixie/sessions/turn';
+import { ModelAPIError } from '@heynixie/sessions/turn';
+import { StepFailedError } from '@heynixie/tasks/runner';
 import type { StepErrored } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { StartState } from '../utils/build-start-state';
@@ -15,7 +16,7 @@ export function makeConversationFailureMarker(
 
     if (
       errored.errors >= errored.errorLimit ||
-      errored.error instanceof ModelAuthError ||
+      (errored.error instanceof StepFailedError && errored.error.reason === 'model_auth') ||
       errored.nextState === 'waiting'
     ) {
       state.update({
@@ -31,7 +32,7 @@ export function makeConversationFailureMarker(
 function formatFailureReason(errored: StepErrored): string {
   const count = formatFailedTurns(errored.errors);
 
-  if (errored.error instanceof ModelAuthError) {
+  if (errored.error instanceof StepFailedError && errored.error.reason === 'model_auth') {
     return `${count}, the last because the model API refused the credential`;
   }
 

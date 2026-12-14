@@ -6,7 +6,6 @@ test('it builds a loop profile that its schema reads back unchanged', () => {
   const profile = buildMockLoopProfile({ id: 'loop-main', model: 'claude-test-1' });
 
   const parsed = loopProfileSchema.parse({
-    harness: 'loop',
     api: profile.api,
     base_url: profile.baseURL,
     credential: profile.credential,

@@ -2,9 +2,9 @@
 
 nixie forgets sealed content by destroying the keys that open it. The event log keeps the record and
 its open fields, so it still shows that something happened after its text and attachments become
-unreadable. When nixie forgets content, it can also remove copies in search entries, session files
-and saved requests to the assistant. With backups on, nixie can finish local erasure while an older
-key snapshot still holds the keys to the content.
+unreadable. When nixie forgets content, it can also remove copies in search entries, transcripts and
+saved requests to the assistant. With backups on, nixie can finish local erasure while an older key
+snapshot still holds the keys to the content.
 
 ```mermaid
 flowchart LR
@@ -91,14 +91,13 @@ every definition's task, because any task can read any thread with `log.read`.
 - When nixie forgets a memory item, it deletes the whole family of keys to erase past versions. An
   evidence purge can keep the current text readable. Use the note or moment forget for a note or
   moment because a single record in its history cannot cover all its sealed content.
-- When resetting a conversation, stop its work and destroy its sandbox before erasure begins,
-  because nixie can resume the transcript from the sandbox disk. The reset removes the thread's
+- When resetting the conversation, nixie closes the API, stops all tasks and destroys the
+  conversation sandbox before erasure begins so no step can send the old context again. Before
+  stopping the tasks, nixie cleans each open task's session as it would when forgetting the thread's
+  last record. It starts no task turns between cleanup and the stop. Nixie removes the thread's
   record keys, code sandboxes and saved web links, and purges memory evidence from that thread.
-  Before it stops the work, the reset cleans the session of every open task, as a forget of the
-  thread's last record does, and then starts no task turn until the stop, because any task can read
-  the conversation with `log.read`. The reset also removes every saved request, on any thread, that
-  nixie took in at or after the conversation's first record since the last reset, because any task
-  can read the conversation with `log.read`.
+  Because any task can read the conversation with `log.read`, nixie also removes saved requests
+  across all threads from the conversation's first record since the last reset onward.
 - When forgetting a text, remove the text and its copies in arrivals and task wakes. Keep the
   provider message ID so polling cannot import the text again. When forgetting a connection, stop
   using the credential and record the revocation outcome, which can be unknown, before deleting the

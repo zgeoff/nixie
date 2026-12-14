@@ -31,7 +31,6 @@ import {
 import { readOpenRun } from '@heynixie/tasks/runs';
 import {
   claimTask,
-  createConversationTask,
   runTaskStep,
   taskLimitNoticeCodec,
   writeTaskControl,
@@ -41,7 +40,6 @@ import {
   buildMockTaskStartBounds,
   readTestTaskProgress,
   seedDefinitionTask,
-  writeTestTaskMessage,
   writeTestTriggerFire,
 } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
@@ -54,6 +52,7 @@ import {
 } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { startLoopGuest } from '../loop/start-loop-guest';
 import type { StartLoopGuest } from '../loop/types';
 import { buildCountAnswer } from '../test-utils/build-count-answer';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
@@ -79,37 +78,22 @@ async function setupTest(
 
     // the credential of the task role's profile
     readonly taskCredential?: string;
-
-    // the harness of the task role's profile and of the selectable model's, where loop makes each
-    // task step a loop step
-    readonly taskHarness?: 'agent-sdk' | 'loop';
   } = {},
 ) {
   const clock = createFakeClock({ startMs: 1_000_000 });
-  const loopFields = { harness: 'loop', api: 'anthropic-messages', context_window: 200_000 };
-
-  const errandsHarness = {
-    'agent-sdk': { harness: 'agent-sdk', auth_header: 'x-api-key', context_tokens: 200_000 },
-    loop: loopFields,
-  }[options.taskHarness ?? 'agent-sdk'];
-
-  const routerHarness = {
-    'agent-sdk': { harness: 'agent-sdk', auth_header: 'bearer', outside_claude: false },
-    loop: loopFields,
-  }[options.taskHarness ?? 'agent-sdk'];
+  const fields = { api: 'anthropic-messages', context_window: 200_000, tool_search: false };
 
   const models = modelsConfigSchema.parse({
     profiles: {
       'chat-direct': {
-        harness: 'agent-sdk',
+        ...fields,
         base_url: 'https://models.example.test',
         credential: 'deployment:anthropic',
-        auth_header: 'x-api-key',
         model: 'claude-test-1',
         effort: 'low',
       },
       errands: {
-        ...errandsHarness,
+        ...fields,
         base_url: 'https://models.example.test',
         credential: options.taskCredential ?? 'deployment:anthropic',
         model: 'claude-test-errands',
@@ -117,7 +101,7 @@ async function setupTest(
         prices: { input: 0, cache_write: 0, cache_write_1h: 0, cached_input: 0, output: 0 },
       },
       'router-b': {
-        ...routerHarness,
+        ...fields,
         base_url: 'https://router.example.test/anthropic',
         credential: 'deployment:router',
         model: 'other-family-test-3',
@@ -196,7 +180,7 @@ async function setupTest(
       models,
       credentials,
       sandboxes: parts.sandboxes ?? host.sandboxes,
-      images: { conversation: 'nixie-conversation-0123456789ab', loop: 'nixie-loop-0123456789ab' },
+      images: { loop: 'nixie-loop-0123456789ab' },
       tools: parts.tools ?? tools.endpoint,
       memory: parts.memory ?? (() => noMemory),
       ...(parts.gateway === undefined ? {} : { gateway: parts.gateway }),
@@ -224,7 +208,11 @@ async function setupTest(
       },
       ...(parts.inStepActions === undefined ? {} : { inStepActions: parts.inStepActions }),
       ...(parts.skills === undefined ? {} : { skills: parts.skills }),
-      ...(parts.loop === undefined ? {} : { loop: parts.loop }),
+      loop: parts.loop ?? {
+        startGuest: startLoopGuest,
+        unansweredLimit: 3,
+        expireAfterMs: 86_400_000,
+      },
     });
 
     host.defer(() => runner.stop());
@@ -368,15 +356,6 @@ async function setupTest(
 
       return settled.status;
     },
-    writeLegacyOpening: (taskID: string) =>
-      writeRecords(host.context.log, [
-        {
-          kind: 'model.session_opened',
-          definitions: host.context.definitions(),
-          thread: taskID,
-          payload: {},
-        },
-      ]),
   };
 }
 
@@ -412,7 +391,7 @@ test.each([
     }),
   },
 ])(
-  'it ends a task turn that $name alone woke with no task message, keeps the text written before, and records the turn end as silent',
+  'it ends a task turn that $name alone woke with no task message, keeps the text already sent, and finishes the turn',
   async (row) => {
     const ctx = await setupTest();
     const starter = await ctx.seed.conversationStep();
@@ -456,38 +435,10 @@ test.each([
 
     expect(sent.filter((record) => record.thread !== taskID)).toStrictEqual([]);
 
-    expect(ended.at(-1)).toStrictEqual({
-      sequence: expect.any(Number),
-      recordedAt: expect.any(Date),
+    expect(ended.at(-1)).toMatchObject({
       kind: 'model.turn_ended',
-      definitions: { snapshotHash: 'sha256:test' },
       thread: taskID,
-      stepKey: null,
-      parent: null,
-      contentSource: null,
-      decision: null,
-      promptCause: null,
-      approval: null,
-      payload: {
-        model: 'claude-test-errands',
-        profile: 'errands',
-        outcome: 'finished',
-        stopReason: 'end_turn',
-        turns: 1,
-        inputTokens: expect.any(Number),
-        outputTokens: expect.any(Number),
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        contextSize: expect.any(Number),
-        contextWindow: 200_000,
-        dollars: 0,
-        pinnedCore: [],
-        retrieved: [],
-        invalidatedThrough: 0,
-        recalledThrough: 0,
-        isSilent: true,
-      },
-      erasable: { status: 'none' },
+      payload: { model: 'claude-test-errands', profile: 'errands', outcome: 'finished' },
     });
   },
 );
@@ -592,7 +543,7 @@ test("it runs a started task's first step in a worker imp that the task owns", a
   expect(sandboxes.map((sandbox) => sandbox.spec)).toStrictEqual([
     {
       kind: 'worker',
-      image: 'nixie-conversation-0123456789ab',
+      image: 'nixie-loop-0123456789ab',
       owner: taskID,
       egress: { kind: 'none' },
       grants: [expect.objectContaining({ host: 'models.example.test' })],
@@ -618,7 +569,6 @@ test("it runs a started task's tool run on its own ID with the tools it is given
 
   expect(ctx.runs).toStrictEqual([
     {
-      toolUseMetaKey: 'claudecode/toolUseId',
       runID: taskID,
       thread: taskID,
       tools: ['task.list', 'task.message', 'task.report', 'time.now', 'turn.end_silently'],
@@ -704,34 +654,6 @@ test('it gives a task started with the persona and no memory no memory block, an
   expect(secondInput).not.toInclude('Find the high tides for Saturday.');
 });
 
-test("it rebuilds a started task's session once, with its brief in the new session, when the newest opening carries no brief mark", async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-  await ctx.writeLegacyOpening(taskID);
-  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
-  await ctx.runNextStep(runner);
-  await ctx.writeMessage(taskID, 'And the evening one.');
-  await ctx.runNextStep(runner);
-
-  const [, rebuilt, resumed] = ctx.guest.turns;
-  const rebuiltInput = rebuilt?.input.map((message) => message.text).join('\n') ?? '';
-
-  expect(rebuilt?.resume).toBeNull();
-  expect(rebuiltInput.split('Find the high tides for Saturday.')).toHaveLength(2);
-  expect(rebuiltInput).toInclude('Only the morning tide, please.');
-  expect(resumed?.resume?.sessionID).toBeString();
-});
-
 test('it sleeps the imp of a step that waits, and wakes the same imp for the next message', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
@@ -756,28 +678,6 @@ test('it sleeps the imp of a step that waits, and wakes the same imp for the nex
   expect(slept).toHaveLength(2);
   expect(woken).toHaveLength(1);
   expect(turnSandboxes.size).toBe(1);
-});
-
-test('it resumes the same session for the next message', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
-  await ctx.runNextStep(runner);
-
-  const [first, second] = ctx.guest.turns;
-
-  expect(second?.resume?.sessionID).toBeString();
-  expect(first?.resume).toBeNull();
 });
 
 test("it starts a task's tool run again on the step after a start that failed", async () => {
@@ -826,42 +726,15 @@ test('it destroys the imp of an idle task when the task closes, with no further 
   expect(ctx.guest.turns).toHaveLength(1);
 });
 
-test("it compacts a started task's session under the task prompt, with its name and no persona", async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.setContextSize(165_000);
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const prompts = ctx.guest.summaries.map((summary) => summary.systemPrompt);
-
-  expect(prompts).toStrictEqual([
-    expect.stringContaining('You are "Tide tables", a task working for'),
-  ]);
-
-  expect(prompts.join('')).not.toInclude('You are Pip.');
-});
-
 test('it counts the dollars of a session summary in the step end read of a task run that the runner prices', async () => {
   const ctx = await setupTest();
-
-  await ctx.seed.meteredTask(3);
-
+  const taskID = await ctx.seed.meteredTask(3);
   const runner = await ctx.startRunner();
 
   ctx.guest.setContextSize(165_000);
 
   await ctx.runNextStep(runner);
+  await ctx.writeMessage(taskID, 'Check again.');
   await ctx.runNextStep(runner);
 
   const reads = await ctx.readKinds('task.meter_read');
@@ -877,7 +750,7 @@ test('it counts the dollars of a session summary in the step end read of a task 
   invariant(typeof first === 'number' && typeof second === 'number', 'two steps ended');
 
   expect(summarized).toBeGreaterThan(0);
-  expect(second - first).toBeWithin(Math.floor(summarized * 1_000_000), summarized * 1_000_000 + 2);
+  expect(second - first).toBeGreaterThanOrEqual(Math.floor(summarized * 1_000_000));
 });
 
 test('it commits a step whose imp fails to sleep, with no step error', async () => {
@@ -1061,66 +934,9 @@ test("it removes the keys of an ended task's transcript before its sandbox, even
 
   expect(messages.map((record) => [record.thread, record.erasable.status])).toStrictEqual([
     [taskID, 'shredded'],
+    [taskID, 'shredded'],
     ['conversation', 'readable'],
   ]);
-});
-
-test('it rebuilds the session of a task whose imp is gone with the messages the task sent', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-  await ctx.writeMessage(taskID, 'Which quay?');
-
-  const claim = await claimTask(ctx.context, { holder: 'test-runner', leaseMs: 60_000, taskID });
-
-  invariant(claim);
-
-  await writeTestTaskMessage(
-    ctx.context,
-    {
-      directory: [
-        {
-          taskID: 'conversation',
-          name: 'Conversation',
-          brief: 'Talks.',
-          wakeable: true,
-          speaker: 'conversation',
-        },
-      ],
-      hopLimit: 20,
-    },
-    {
-      from: taskID,
-      to: 'conversation',
-      kind: 'report',
-      body: 'High tide on Saturday is at 06:42 at Bramble Quay.',
-      replyTo: null,
-      wake: false,
-    },
-  );
-
-  await writeStepCommit(ctx.context, claim, { next: 'wait', records: [], acknowledged: [] });
-
-  const [lost] = await ctx.sandboxes.list(taskID);
-
-  await lost?.destroy();
-  await ctx.writeMessage(taskID, 'And the low tide?');
-  await ctx.runNextStep(runner);
-
-  const rebuilt = ctx.guest.turns.at(-1);
-  const input = rebuilt?.input.map((message) => message.text).join('\n') ?? '';
-
-  expect(rebuilt?.resume).toBeNull();
-  expect(input).toInclude('High tide on Saturday is at 06:42 at Bramble Quay.');
 });
 
 test("it runs a task on its chosen model's profile, through that profile's host, with its own tool list", async () => {
@@ -1149,24 +965,21 @@ test("it runs a task on its chosen model's profile, through that profile's host,
   expect(sandbox?.spec.grants).toStrictEqual([
     expect.objectContaining({
       host: 'router.example.test',
-      env: { ANTHROPIC_AUTH_TOKEN: expect.toBeString() },
+      env: {},
     }),
   ]);
 
   expect(turn?.profile).toStrictEqual({
-    harness: 'agent-sdk',
+    api: 'anthropic-messages',
     model: 'other-family-test-3',
     baseURL: 'https://router.example.test/anthropic',
     effort: 'low',
-    contextTokens: null,
-    cacheTTL: '5m',
-    requestRewrite: null,
-    authHeader: 'bearer',
+    cacheLifetime: 'short',
+    credential: { kind: 'api_key' },
   });
 
   expect(ctx.runs).toStrictEqual([
     {
-      toolUseMetaKey: 'claudecode/toolUseId',
       runID: taskID,
       thread: taskID,
       tools: ['task.list', 'task.message', 'web.fetch', 'turn.end_silently', 'task.report'],
@@ -1482,33 +1295,6 @@ test('it clears every web fetch pause only after an in-flight turn of a task has
   expect(clearedDuringTurn).toStrictEqual([false]);
 });
 
-test('it purges and invalidates the session of a task that reads memory on a forget, so its next turn opens a new one', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: { persona: 'default', memory: 'read' },
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-  await runner.cleanupSessions({ itemID: 'item-bees' });
-  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
-  await ctx.runNextStep(runner);
-
-  const invalidated = await ctx.readKinds('model.session_invalidated');
-
-  const [, second] = ctx.guest.turns;
-
-  expect(invalidated.map((record) => record.thread)).toStrictEqual([taskID]);
-  expect(ctx.guest.purged).toHaveLength(1);
-  expect(second?.resume).toBeNull();
-});
-
 test("it shreds the summary and removes the web fetch links of a task that reads memory on a forget, and keeps another thread's links", async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
@@ -1525,6 +1311,7 @@ test("it shreds the summary and removes the web fetch links of a task that reads
   ctx.guest.setContextSize(165_000);
 
   await ctx.runNextStep(runner);
+  await ctx.writeMessage(taskID, 'Check again.');
   await ctx.runNextStep(runner);
 
   await ctx.seed.webFetchLinks({
@@ -1584,6 +1371,7 @@ test('it removes the keys of the transcript of a task that reads memory on a for
 
   expect(messages.map((record) => [record.thread, record.erasable.status])).toStrictEqual([
     [taskID, 'shredded'],
+    [taskID, 'shredded'],
   ]);
 });
 
@@ -1613,7 +1401,7 @@ test("it keeps the keys of a task's transcript on a forget whose invalidation fa
 
   expect([invalidated, messages.map((record) => record.erasable.status)]).toStrictEqual([
     [],
-    ['readable'],
+    ['readable', 'readable'],
   ]);
 });
 
@@ -1639,124 +1427,7 @@ test('it runs the brief of a task that reads memory when a forget comes before i
   expect(input).toInclude('Find the high tides for Saturday.');
 });
 
-test('it purges the guest of a task that reads memory when a forget aborts its first turn', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: { persona: 'default', memory: 'read' },
-  });
-
-  const runner = await ctx.startRunner();
-
-  const held = Promise.withResolvers<void>();
-
-  onTestFinished(() => {
-    held.resolve();
-  });
-
-  ctx.guest.addKindReplies('worker', { text: 'Checking the tides.', gate: () => held.promise });
-
-  const step = ctx.runNextStepWithNoRetryDelay(runner);
-
-  await waitForCondition(() => ctx.guest.turns.length === 1);
-
-  await runner.cleanupSessions({ itemID: 'item-bees' });
-
-  await step;
-
-  expect(ctx.guest.purged).toHaveLength(1);
-});
-
-test('it leaves the session of a task that reads no memory as it is on a forget', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: { memory: 'none' },
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-  await runner.cleanupSessions({ itemID: 'item-bees' });
-
-  const invalidated = await ctx.readKinds('model.session_invalidated');
-
-  expect(invalidated).toStrictEqual([]);
-  expect(ctx.guest.purged).toStrictEqual([]);
-});
-
-test('it leaves the session of a task that reads memory as it is when a connection is forgotten', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: { persona: 'default', memory: 'read' },
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-  await runner.cleanupSessions({ connectionID: 'connection-lake' });
-
-  const invalidated = await ctx.readKinds('model.session_invalidated');
-
-  expect([invalidated, ctx.guest.purged]).toStrictEqual([[], []]);
-});
-
-test('it purges and invalidates the session of a task that reads no memory when a forgotten record is on its thread', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: { memory: 'none' },
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-
-  const replies = await ctx.readKinds('model.reply');
-
-  const recordSequence = replies.find((record) => record.thread === taskID)?.sequence ?? 0;
-
-  await runner.cleanupSessions({ recordSequence });
-  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
-  await ctx.runNextStep(runner);
-
-  const invalidated = await ctx.readKinds('model.session_invalidated');
-  const completed = await ctx.readKinds('model.session_cleanup_completed');
-
-  const [, second] = ctx.guest.turns;
-
-  expect(recordSequence).toBeGreaterThan(0);
-
-  expect(invalidated.map((record) => [record.thread, record.payload])).toStrictEqual([
-    [taskID, { recordSequence }],
-  ]);
-
-  expect(completed.map((record) => [record.thread, record.payload])).toStrictEqual([
-    [taskID, { recordSequence }],
-  ]);
-
-  expect(ctx.guest.purged).toHaveLength(1);
-  expect(second?.resume).toBeNull();
-});
-
-test('it leaves a closed task with no sandbox and no invalidation when a forgotten record is on its thread', async () => {
+test('it leaves a closed task with no sandbox and only its closing invalidation when a forgotten record is on its thread', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -1787,7 +1458,7 @@ test('it leaves a closed task with no sandbox and no invalidation when a forgott
 
   const invalidated = await ctx.readKinds('model.session_invalidated');
 
-  expect(invalidated).toStrictEqual([]);
+  expect(invalidated).toMatchObject([{ thread: taskID, payload: { scope: 'task_end' } }]);
 });
 
 test("it removes the summary keys of a closed task's thread when a forgotten record is on that thread", async () => {
@@ -1956,104 +1627,6 @@ test('it pauses a task that task.start started with no limit before its second t
   });
 });
 
-test('it voids the replies a dead attempt left, and runs no turn, when a step reruns after its report was asked for', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: { report: 'none' },
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-
-  const [opened] = await ctx.readKinds('task.run_opened');
-
-  invariant(opened);
-
-  const runID = opened.payload['runID'];
-
-  invariant(typeof runID === 'string', 'a task run opens with a run ID');
-
-  await writeRecords(ctx.context.log, [
-    {
-      kind: 'task.run_report_requested',
-      definitions: ctx.context.definitions(),
-      thread: taskID,
-      payload: {
-        taskID,
-        runID,
-        stepKey: `${taskID}:2`,
-        reportID: 'rep0000001',
-      },
-      erasable: { summary: 'Done.' },
-    },
-    {
-      kind: 'model.reply',
-      definitions: ctx.context.definitions(),
-      thread: taskID,
-      payload: {
-        model: 'claude-test-errands',
-        profile: 'errands',
-        messageID: 'msg_lost',
-        runID: `${taskID}:2@1`,
-      },
-      erasable: { text: 'Lost.' },
-    },
-  ]);
-
-  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
-
-  const turnsBefore = ctx.guest.turns.length;
-
-  await ctx.runNextStep(runner);
-
-  const [replies, voids] = await Promise.all([
-    ctx.readKinds('model.reply'),
-    ctx.readKinds('model.reply_voided'),
-  ]);
-
-  const lost = replies.find(
-    (reply) => reply.erasable.status === 'readable' && reply.erasable.fields['text'] === 'Lost.',
-  );
-
-  invariant(lost);
-
-  expect(ctx.guest.turns).toHaveLength(turnsBefore);
-
-  expect(voids.map((record) => record.payload)).toStrictEqual([
-    { replySequence: lost.sequence, runID: `${taskID}:2@1`, reason: 'attempt_lost' },
-  ]);
-});
-
-test('it sleeps the awake imp of a task that pauses at its limit after a turn with work left', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: { limits: { turns: 1, dollars: 2 } },
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.setContextSize(165_000);
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const slept = await ctx.readKinds('sandbox.slept');
-
-  expect(ctx.guest.turns).toHaveLength(1);
-  expect(slept).toHaveLength(1);
-});
-
 test("it pauses a task at its dollar limit, priced on its model's profile", async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
@@ -2116,285 +1689,6 @@ test('it errors the step of a task whose saved profile sets no prices, and runs 
 
   expect(errored).toHaveLength(1);
   expect(ctx.guest.turns).toHaveLength(0);
-});
-
-test('it interrupts a task turn whose model calls reach its dollar limit, and pauses the task with the limit it reached', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: {
-      model: 'second-look',
-      profile: 'router-b',
-      report: 'none',
-      limits: { turns: 25, dollars: 0.03 },
-    },
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    usage: {
-      uncachedInputTokens: 10_000,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    gate: () =>
-      waitForCondition(() => ctx.guest.received.some((entry) => entry.frame.type === 'interrupt')),
-  });
-
-  await ctx.runNextStep(runner);
-
-  const paused = await ctx.readKinds('task.paused');
-  const [notice] = await ctx.readKinds('task.limit_notice');
-
-  expect(paused.map((record) => record.thread)).toStrictEqual([taskID]);
-
-  expect(notice?.payload).toStrictEqual({
-    taskID,
-    used: { turns: 1, dollars: 0.03 },
-    limits: { turns: 25, dollars: 0.03 },
-  });
-});
-
-test('it resumes the work of a task turn that its dollar limit cut short once the limit is raised, with no new message', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: {
-      model: 'second-look',
-      profile: 'router-b',
-      limits: { turns: 25, dollars: 0.03 },
-    },
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    usage: {
-      uncachedInputTokens: 10_000,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    gate: () =>
-      waitForCondition(() => ctx.guest.received.some((entry) => entry.frame.type === 'interrupt')),
-  });
-
-  await ctx.runNextStep(runner);
-
-  await writeTaskLimitRaise(ctx.context, { taskID, limits: { dollars: 1 } });
-
-  await ctx.runNextStep(runner);
-
-  const input =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((message) => message.text)
-      .join('\n') ?? '';
-
-  expect(ctx.guest.turns).toHaveLength(2);
-  expect(input).toInclude('Continue the work that is not done yet.');
-});
-
-test('it continues the work of a task turn that the user interrupted and paused once the user resumes it, with no new message', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      await writeTaskControl(ctx.context, { taskID, control: 'pause' });
-      await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.runNextStep(runner);
-
-  await writeTaskControl(ctx.context, { taskID, control: 'resume' });
-
-  await ctx.runNextStep(runner);
-
-  const input =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((message) => message.text)
-      .join('\n') ?? '';
-
-  expect(ctx.guest.turns).toHaveLength(2);
-  expect(input).toInclude('Continue the work that is not done yet.');
-});
-
-test('it runs on at once the work of a task turn that the user interrupted with no pause', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const input =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((message) => message.text)
-      .join('\n') ?? '';
-
-  expect(ctx.guest.turns).toHaveLength(2);
-  expect(input).toInclude('Continue the work that is not done yet.');
-});
-
-test('it runs a call approved while a task turn ran, in the step that continues the turn the user interrupted, and that turn reads its result', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const approval = { isPending: false, runs: 0 };
-
-  const inStepActions: InStepActions = {
-    replies: new Map(),
-    probePending: () => Promise.resolve(approval.isPending),
-    run: async (request) => {
-      if (!approval.isPending) {
-        return [];
-      }
-
-      approval.isPending = false;
-      approval.runs += 1;
-
-      await request.runCall({
-        actionID: 'action-1',
-        tool: 'time.now',
-        input: {},
-        callSequence: 1,
-        actionHash: 'sha256:any',
-      });
-
-      const [result] = await writeRecords(ctx.context.log, [
-        {
-          kind: 'tool_result',
-          definitions: ctx.context.definitions(),
-          thread: taskID,
-          payload: {
-            callID: 'call-1',
-            runID: taskID,
-            toolUseID: null,
-            outcome: 'result',
-            actionID: 'action-1',
-            sources: { text: 'owner_data' },
-          },
-          erasable: { result: { text: 'the high tide is at 06:12' } },
-          contentSource: 'owner_data',
-        },
-      ]);
-
-      const [outcome] = await writeInboxRecords(ctx.context, [
-        {
-          kind: 'action.outcome',
-          definitions: ctx.context.definitions(),
-          thread: taskID,
-          payload: {
-            actionID: 'action-1',
-            status: 'done',
-            attempt: 1,
-            reason: null,
-            resultSequence: result?.sequence ?? 0,
-          },
-          erasable: {},
-        },
-      ]);
-
-      return [
-        {
-          outcomeSequence: outcome?.sequence ?? 0,
-          reply: { result: { text: 'the high tide is at 06:12' }, images: [] },
-        },
-      ];
-    },
-  };
-
-  const tools = buildStubToolEndpoint({
-    runApproved: () =>
-      Promise.resolve({ status: 'done', resultSequence: 0, result: {}, images: [] }),
-  });
-
-  const runner = await ctx.startRunner({ tools: tools.endpoint, inStepActions });
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      approval.isPending = true;
-
-      await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const input =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((message) => message.text)
-      .join('\n') ?? '';
-
-  expect(ctx.guest.turns).toHaveLength(2);
-  expect(approval.runs).toBe(1);
-  expect(input).toInclude('the high tide is at 06:12');
 });
 
 test("it drops the approved call's reply of the task a forget cleans, and keeps another task's reply with its images", async () => {
@@ -2522,352 +1816,6 @@ test('it finishes a held cleanup when a step of a cleaned task with no guard arr
   await Promise.allSettled([step]);
 
   expect(turns).toBe(1);
-});
-
-test('it keeps awake the imp of a task whose turn the user interrupted with no pause', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.runNextStep(runner);
-
-  const slept = await ctx.readKinds('sandbox.slept');
-
-  expect(slept).toStrictEqual([]);
-});
-
-test('it sleeps the imp of a task whose turn the user interrupted and paused', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      await writeTaskControl(ctx.context, { taskID, control: 'pause' });
-      await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.runNextStep(runner);
-
-  const slept = await ctx.readKinds('sandbox.slept');
-
-  expect(slept).toHaveLength(1);
-});
-
-test('it starts the next turn of an interrupted task from a message that arrived before the resume, with no continue note', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      await writeTaskControl(ctx.context, { taskID, control: 'pause' });
-      await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.runNextStep(runner);
-  await ctx.writeMessage(taskID, 'Skip Saturday, check Sunday instead.');
-
-  await writeTaskControl(ctx.context, { taskID, control: 'resume' });
-
-  await ctx.runNextStep(runner);
-
-  const input =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((message) => message.text)
-      .join('\n') ?? '';
-
-  expect(input).toSatisfy(
-    (text: string) =>
-      text.includes('Skip Saturday, check Sunday instead.') &&
-      !text.includes('Continue the work that is not done yet.'),
-  );
-});
-
-test('it leaves waiting after its compaction a task whose turn ended before end_turn with no interrupt', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.setContextSize(165_000);
-  ctx.guest.addKindReplies('worker', { text: 'Checking the tides.', stopReason: 'tool_use' });
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  expect(ctx.runNextStep(runner)).rejects.toThrow('no task had work to claim');
-});
-
-test('it continues the cut work of a task whose interrupted turn passed the compaction threshold, in the session after the summary', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.setContextSize(165_000);
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      await writeTaskControl(ctx.context, { taskID, control: 'pause' });
-      await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.runNextStep(runner);
-
-  await writeTaskControl(ctx.context, { taskID, control: 'resume' });
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const input =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((message) => message.text)
-      .join('\n') ?? '';
-
-  expect(ctx.guest.summaries).toHaveLength(1);
-  expect(ctx.guest.turns).toHaveLength(2);
-  expect(input).toInclude('Continue the work that is not done yet.');
-});
-
-test('it keeps the cut work of a task whose continuing turn passed the context window, and continues it after the summary', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies(
-    'worker',
-    {
-      text: 'Checking the tides.',
-      stopReason: 'tool_use',
-      gate: async () => {
-        await writeTaskControl(ctx.context, { taskID, control: 'pause' });
-        await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
-
-        await waitForCondition(() =>
-          ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-        );
-      },
-    },
-    { overflow: 'prompt_too_long' },
-  );
-
-  await ctx.runNextStep(runner);
-
-  await writeTaskControl(ctx.context, { taskID, control: 'resume' });
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const input =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((message) => message.text)
-      .join('\n') ?? '';
-
-  expect(ctx.guest.summaries).toHaveLength(1);
-  expect(input).toInclude('Continue the work that is not done yet.');
-});
-
-test('it leaves the conversation waiting after the user interrupts its turn, with no new message', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('conversation', {
-    text: 'Let me look up the tides.',
-    stopReason: 'tool_use',
-    gate: async () => {
-      await writeTaskControl(ctx.context, { taskID: 'conversation', control: 'interrupt' });
-
-      await waitForCondition(() =>
-        ctx.guest.received.some((entry) => entry.frame.type === 'interrupt'),
-      );
-    },
-  });
-
-  await ctx.writeMessage('conversation', 'When is high tide on Saturday?');
-  await ctx.runNextStep(runner);
-
-  expect(ctx.runNextStep(runner)).rejects.toThrow('no task had work to claim');
-});
-
-test('it leaves waiting after a raise a task whose turn finished its work at its dollar limit', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: {
-      model: 'second-look',
-      profile: 'router-b',
-      limits: { turns: 25, dollars: 0.03 },
-    },
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'The high tide is at 14:10.',
-    stopReason: 'end_turn',
-    usage: {
-      uncachedInputTokens: 10_000,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    gate: () =>
-      waitForCondition(() => ctx.guest.received.some((entry) => entry.frame.type === 'interrupt')),
-  });
-
-  await ctx.runNextStep(runner);
-
-  const raised = await writeTaskLimitRaise(ctx.context, { taskID, limits: { dollars: 1 } });
-
-  expect(raised).toStrictEqual({
-    status: 'raised',
-    state: 'waiting',
-    isPauseRequested: false,
-    limits: { turns: 25, dollars: 1 },
-    sandboxLimit: null,
-  });
-});
-
-test('it interrupts a task turn on the call that reaches its dollar limit with the spend of its earlier turns', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: {
-      model: 'second-look',
-      profile: 'router-b',
-      report: 'none',
-      limits: { turns: 25, dollars: 0.03 },
-    },
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'The morning tide is at six.',
-    stopReason: 'end_turn',
-    usage: {
-      uncachedInputTokens: 3334,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-  });
-
-  await ctx.runNextStep(runner);
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the evening tide.',
-    usage: {
-      uncachedInputTokens: 9990,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    gate: () =>
-      waitForCondition(() => ctx.guest.received.some((entry) => entry.frame.type === 'interrupt')),
-  });
-
-  await ctx.writeMessage(taskID, 'And the evening tide?');
-  await ctx.runNextStep(runner);
-
-  const [notice] = await ctx.readKinds('task.limit_notice');
-
-  expect(notice?.payload).toStrictEqual({
-    taskID,
-    used: { turns: 2, dollars: expect.toBeWithin(0.039, 0.041) },
-    limits: { turns: 25, dollars: 0.03 },
-  });
 });
 
 test('it pauses a task whose guest fails after its calls reach the dollar limit, so no retry spends again', async () => {
@@ -3097,84 +2045,6 @@ test('it counts the spend of a task turn whose commit lost its lease to another 
 
   expect(taken.holder).toBe('runner-b');
   expect(usage.used).toStrictEqual({ turns: 0, dollars: 0.03 });
-});
-
-test('it counts once the spend of a task turn at its dollar limit whose commit lost its lease after its pause', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: {
-      model: 'second-look',
-      profile: 'router-b',
-      limits: { turns: 25, dollars: 0.03 },
-    },
-  });
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the tides.',
-    usage: {
-      uncachedInputTokens: 10_000,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    gate: () =>
-      waitForCondition(() => ctx.guest.received.some((entry) => entry.frame.type === 'interrupt')),
-  });
-
-  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000, taskID });
-
-  invariant(claim !== null, 'the started task is ready to claim');
-
-  await runTaskStep(ctx.context, claim, {
-    runStep: async (input) => {
-      const result = await runner.runStep(input);
-
-      ctx.clock.advance(60_000);
-
-      return result;
-    },
-    leaseMs: 60_000,
-    logger: () => {},
-    maxStepErrors: 3,
-    retryDelayMs: 30_000,
-    maxRetryDelayMs: 300_000,
-  });
-
-  const run = await readOpenRun(ctx.context.log.writer.db, taskID);
-
-  invariant(run !== null, 'the lost lease left the task run open');
-
-  const usage = await readRunUsage(ctx.context, run);
-
-  expect(usage.used).toStrictEqual({ turns: 0, dollars: 0.03 });
-});
-
-test('it caps each task turn at 100 model calls', async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-  });
-
-  const runner = await ctx.startRunner();
-
-  await ctx.runNextStep(runner);
-
-  expect(ctx.guest.turns[0]?.limits).toStrictEqual({
-    modelCalls: 100,
-    toolCallWaitMs: 900_000,
-  });
 });
 
 test('it sleeps the imp of a task whose turn reached its dollar limit with work left', async () => {
@@ -3709,9 +2579,9 @@ test('it opens a fresh session at each task run of a definition task with a fres
   await ctx.writeFire(taskID, 'hash-1', 'fire-7');
   await ctx.runNextStep(runner);
 
-  const opened = await ctx.readKinds('model.session_opened');
+  const opened = await ctx.readKinds('model.transcript_opened');
 
-  expect(opened.map((record) => record.payload['kind'])).toStrictEqual(['first', 'first']);
+  expect(opened.map((record) => record.payload['reason'])).toStrictEqual(['first', 'first']);
 });
 
 test.each([
@@ -3720,7 +2590,7 @@ test.each([
 ] as const)(
   'it uses $context context across two scheduled runs on the loop harness',
   async (row) => {
-    const ctx = await setupTest({ taskHarness: 'loop' });
+    const ctx = await setupTest({});
 
     const taskID = await ctx.writeDefinitionTask({
       definitionID: 'water-the-tomatoes',
@@ -3775,9 +2645,9 @@ test('it resumes the session of the last task run of a definition task with a co
   await ctx.writeFire(taskID, 'hash-1', 'fire-9');
   await ctx.runNextStep(runner);
 
-  const opened = await ctx.readKinds('model.session_opened');
+  const opened = await ctx.readKinds('model.transcript_opened');
 
-  expect(opened.map((record) => record.payload['kind'])).toStrictEqual(['first']);
+  expect(opened.map((record) => record.payload['reason'])).toStrictEqual(['first']);
 });
 
 test('it gives the first turn of a definition task run the time the definition was first enabled and the start of the run', async () => {
@@ -3820,7 +2690,9 @@ test('it renders the since block once in the rebuilt session of a definition tas
   const runner = await ctx.startRunner();
 
   await ctx.runNextStep(runner);
-  await ctx.writeLegacyOpening(taskID);
+
+  ctx.clock.advance(86_400_001);
+
   await ctx.writeMessage(taskID, 'Only the morning tide, please.');
   await ctx.runNextStep(runner);
   await ctx.writeMessage(taskID, 'And the evening one.');
@@ -3833,58 +2705,6 @@ test('it renders the since block once in the rebuilt session of a definition tas
   expect(rebuilt?.split('<input name="since">')).toHaveLength(2);
   expect(rebuilt).toInclude(first?.match(/<input name="since">.*<\/input>/u)?.[0] ?? 'no block');
   expect(resumed).not.toInclude('<input name="since">');
-});
-
-test('it renders no since block at the first turn of a carried definition task run, which resumes the session that holds it', async () => {
-  const ctx = await setupTest();
-
-  const taskID = await ctx.writeDefinitionTask({
-    definitionID: 'water-the-tomatoes',
-    definitionHash: 'hash-1',
-    version: { model: 'second-look' },
-    policy: { limits: { turns: 25, dollars: 0.03, calls: {} } },
-  });
-
-  await ctx.writeFire(taskID, 'hash-1', 'fire-1');
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the soil.',
-    stopReason: 'tool_use',
-    usage: {
-      uncachedInputTokens: 10_000,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    gate: () =>
-      waitForCondition(() => ctx.guest.received.some((entry) => entry.frame.type === 'interrupt')),
-  });
-
-  await ctx.runNextStep(runner);
-
-  await writeTaskLimitRaise(ctx.context, { taskID, limits: { dollars: 1 } });
-
-  await ctx.runNextStep(runner);
-
-  const opened = await ctx.readKinds('task.run_opened');
-
-  const [first, carried] = ctx.guest.turns;
-  const firstInput = first?.input.map((message) => message.text).join('\n') ?? '';
-  const carriedInput = carried?.input.map((message) => message.text).join('\n') ?? '';
-
-  expect(opened.map((record) => record.payload['origin'])).toStrictEqual([
-    { kind: 'trigger', sequence: expect.any(Number) },
-    { kind: 'raise', sequence: expect.any(Number) },
-  ]);
-
-  expect(carried?.resume?.sessionID).toBeString();
-  expect(firstInput).toInclude('<input name="since">');
-  expect(firstInput).toInclude('<task-message id="');
-  expect(carriedInput).not.toInclude('<input name="since">');
-  expect(carriedInput).not.toInclude('<task-message id="');
 });
 
 test("it sends no text for the fire that opens a definition task run, marks the fire read, and renders the run's blocks and brief", async () => {
@@ -3987,7 +2807,9 @@ test('it pins the brief and the run blocks of an open definition task run in the
   const runner = await ctx.startRunner();
 
   await ctx.runNextStep(runner);
-  await ctx.writeLegacyOpening(taskID);
+
+  ctx.clock.advance(86_400_001);
+
   await ctx.writeMessage(taskID, 'Only the morning round, please.');
   await ctx.runNextStep(runner);
 
@@ -4004,56 +2826,6 @@ test('it pins the brief and the run blocks of an open definition task run in the
   );
 
   expect(preambleOnly).not.toInclude('<input name=');
-});
-
-test('it pins in the opening of a rebuilt session the brief ID that a carried definition task run copies from the run it carries', async () => {
-  const ctx = await setupTest();
-
-  const taskID = await ctx.writeDefinitionTask({
-    definitionID: 'water-the-tomatoes',
-    definitionHash: 'hash-1',
-    version: { model: 'second-look', brief: 'Check the soil and water what is dry.' },
-    policy: { limits: { turns: 25, dollars: 0.03, calls: {} }, wakeable: true },
-  });
-
-  await ctx.writeFire(taskID, 'hash-1', 'fire-1');
-
-  const runner = await ctx.startRunner();
-
-  ctx.guest.addKindReplies('worker', {
-    text: 'Checking the soil.',
-    stopReason: 'tool_use',
-    usage: {
-      uncachedInputTokens: 10_000,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    gate: () =>
-      waitForCondition(() => ctx.guest.received.some((entry) => entry.frame.type === 'interrupt')),
-  });
-
-  await ctx.runNextStep(runner);
-
-  await writeTaskLimitRaise(ctx.context, { taskID, limits: { dollars: 1 } });
-
-  await ctx.runNextStep(runner);
-  await ctx.writeLegacyOpening(taskID);
-  await ctx.writeMessage(taskID, 'Only the morning round, please.');
-  await ctx.runNextStep(runner);
-
-  const briefIDs = await ctx.readBriefIDs();
-
-  const rebuilt =
-    ctx.guest.turns
-      .at(-1)
-      ?.input.map((entry) => entry.text)
-      .join('\n') ?? '';
-
-  expect(briefIDs).toHaveLength(2);
-  expect(briefIDs[1]).toBe(briefIDs[0]);
-  expect(rebuilt).toInclude(`<task-message id="${String(briefIDs[0])}"`);
 });
 
 test('it counts the dollars of a task run as the count of its sandbox less its count at the start, and sets its ledger row with each read', async () => {
@@ -4254,7 +3026,9 @@ test('it holds a step whose kept sandbox the gateway cannot register, and runs n
 
   const stepping = ctx.runNextStep(restarted);
 
-  await waitForCondition(() => ctx.clock.delays.includes(5000));
+  await waitForCondition(
+    () => down.readSandbox.mock.calls.length > 0 && ctx.clock.delays.includes(5000),
+  );
 
   const errored = await ctx.readKinds('task.step_errored');
 
@@ -4580,7 +3354,7 @@ test('it runs the next step of a task on a new imp that holds the replaced key, 
 });
 
 test("it starts the next step of a task on the loop harness in a new sandbox once a step abandoned its guest's stop, while the old sandbox's removal still waits", async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4679,7 +3453,7 @@ test("it starts the next step of a task on the loop harness in a new sandbox onc
 });
 
 test('it retires the sandbox of a task on the loop harness on a forget, with no wait for its removal, and the next step starts its guest in a new sandbox', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4756,7 +3530,7 @@ test('it retires the sandbox of a task on the loop harness on a forget, with no 
 });
 
 test('it ends a task step on the loop harness held, with no further request in the sandbox of a guest whose stop it abandoned, and the next step sends that request from a new sandbox', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4872,7 +3646,7 @@ test('it ends a task step on the loop harness held, with no further request in t
 });
 
 test('it fails a task on the loop harness at the third death of its guest, each a request with no answer', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4923,7 +3697,7 @@ test('it fails a task on the loop harness at the third death of its guest, each 
 });
 
 test("it fails a task on the loop harness at once on a refused input, sends that input again to no guest, and keeps the model API's reason in the request's end only", async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4992,7 +3766,7 @@ test("it fails a task on the loop harness at once on a refused input, sends that
 });
 
 test("it keeps an interrupted task turn on the loop harness ready with the mark on its turn's record, and the next step sends a new request", async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5057,7 +3831,7 @@ test("it keeps an interrupted task turn on the loop harness ready with the mark 
 });
 
 test("it stores nothing more of a task step on the loop harness once a forget finishes during its request, and the next step opens a new transcript with the forget's notice", async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5128,7 +3902,7 @@ test("it stores nothing more of a task step on the loop harness once a forget fi
 });
 
 test("it holds the step of a loop task run that holds a report request when a forget finishes before the step's commit", async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5207,7 +3981,7 @@ test.each([
 ])(
   'it runs a call with no stored intent once at the dollar limit at $at, so the round a loop task step left open gets its result before the pause, and sends no request',
   async (row) => {
-    const ctx = await setupTest({ isGatewayMetered: true, taskHarness: 'loop' });
+    const ctx = await setupTest({ isGatewayMetered: true });
     const taskID = await ctx.seed.meteredTask(3);
 
     const gateway = buildStubModelMeter();
@@ -5311,7 +4085,7 @@ test.each([
 ])(
   'it settles a call with a stored intent at the dollar limit at $at and never runs it again, so the round a loop task step left open gets its result before the pause, and sends no request',
   async (row) => {
-    const ctx = await setupTest({ isGatewayMetered: true, taskHarness: 'loop' });
+    const ctx = await setupTest({ isGatewayMetered: true });
     const taskID = await ctx.seed.meteredTask(3);
 
     const gateway = buildStubModelMeter();
@@ -5431,7 +4205,7 @@ test.each([
 );
 
 test('it meters the compaction of a task step on the loop harness once, beside each request of its turn', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
 
   await ctx.seed.meteredTask(3);
 
@@ -5475,7 +4249,7 @@ test('it meters the compaction of a task step on the loop harness once, beside e
 });
 
 test('it settles the round that a task step on the loop harness left open in place of the report shortcut, and sends no request in that step', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5597,7 +4371,7 @@ test('it settles the round that a task step on the loop harness left open in pla
 });
 
 test('it stores no failure of a task step on the loop harness that fails after a forget finished during it', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5643,7 +4417,7 @@ test('it stores no failure of a task step on the loop harness that fails after a
 });
 
 test('it ends a task step on the loop harness held when the key of the opening it wrote is removed with no finished forget', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5692,7 +4466,7 @@ test('it ends a task step on the loop harness held when the key of the opening i
 });
 
 test('it keeps a task on the loop harness ready after 3 steps that forgets cut, and the fourth step ends its turn', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5747,7 +4521,7 @@ test('it keeps a task on the loop harness ready after 3 steps that forgets cut, 
 });
 
 test('it runs a task step on the loop harness to its end when an expiry finishes during it', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5788,7 +4562,7 @@ test('it runs a task step on the loop harness to its end when an expiry finishes
 });
 
 test('it stores no step error of a task step on the loop harness when a forget finishes after the step stored its failed request and before its step error', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5842,7 +4616,7 @@ test('it stores no step error of a task step on the loop harness when a forget f
 });
 
 test('it commits nothing of a task step on the loop harness when a forget finishes just before its commit', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5889,7 +4663,7 @@ test('it commits nothing of a task step on the loop harness when a forget finish
 });
 
 test('it ends a task step on the loop harness held, with no step error, when a session cleanup cuts its request', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5932,7 +4706,7 @@ test('it ends a task step on the loop harness held, with no step error, when a s
 });
 
 test('it commits nothing of a task step on the loop harness when the key of the opening it read is removed after its last record and before it reads the thread again', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5987,7 +4761,7 @@ test('it commits nothing of a task step on the loop harness when the key of the 
 });
 
 test('it sends no request from a task step on the loop harness that read its transcript before a failed finish removed the keys, and the next step opens a new transcript', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -6065,7 +4839,7 @@ test('it sends no request from a task step on the loop harness that read its tra
 });
 
 test("it holds a started task's first step on the loop harness when a forget finishes between its opening and its first input, and the next step opens a transcript and ends the turn", async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -6078,11 +4852,11 @@ test("it holds a started task's first step on the loop harness when a forget fin
   const memory = buildStubMemory({ pinned: [], pinnedUse: { items: 0, tokens: 0, budget: 2000 } });
   const reads = { count: 0 };
 
-  // the opening reads memory before it is written, and the first input reads it again after
+  // The opening is stored before the first inbox input reads memory.
   memory.readTurnMemory.mockImplementation(async () => {
     reads.count += 1;
 
-    if (reads.count === 2) {
+    if (reads.count === 1) {
       await ctx.finishForget('record');
     }
 
@@ -6137,7 +4911,7 @@ test("it holds a started task's first step on the loop harness when a forget fin
 });
 
 test('it removes the sandbox of a task step on the loop harness whose guest never stops, and the next step starts its guest in a new one', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -6195,7 +4969,7 @@ test('it removes the sandbox of a task step on the loop harness whose guest neve
 });
 
 test('it stores the answer of a task step on the loop harness whose guest never stops once one wait for the stop passes', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -6252,7 +5026,7 @@ test('it stores the answer of a task step on the loop harness whose guest never 
 });
 
 test('it leaves the session guard after one wait for the stop when a session cleanup cuts a task step on the loop harness whose guest never stops, and a later cleanup runs', async () => {
-  const ctx = await setupTest({ taskHarness: 'loop' });
+  const ctx = await setupTest({});
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({

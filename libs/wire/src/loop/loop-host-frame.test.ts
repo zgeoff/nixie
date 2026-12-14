@@ -7,7 +7,6 @@ test('it reads back a request frame with each kind of block and message', () => 
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -60,7 +59,6 @@ test('it reads back a deferred tool and a result that loads it, in the order of 
     type: 'request',
     request: 4811,
     profile: {
-      harness: 'loop',
       api: 'openai-responses',
       model: 'gpt-test-1',
       baseURL: 'http://broker.test/openai',
@@ -119,7 +117,6 @@ test('it refuses an image block whose data is not base64', () => {
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',

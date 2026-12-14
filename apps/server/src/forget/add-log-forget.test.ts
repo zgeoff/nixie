@@ -6,9 +6,18 @@ import invariant from 'tiny-invariant';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
 
 function setupTest() {
+  const options = {
+    isGoogleOff: true,
+    isDevicesOff: true,
+    isMcpOff: true,
+    isComputerOff: true,
+    isCodeOff: true,
+  };
+
   return {
     startAllowedForget: async () => {
       const nixie = await startInProcessNixie({
+        ...options,
         hasStarterRules: false,
         beforeStart: async (files) => {
           const definitions = join(dirname(files.configPath), 'definitions');
@@ -43,7 +52,7 @@ function setupTest() {
     },
 
     startStarterRulesForget: async () => {
-      const nixie = await startInProcessNixie();
+      const nixie = await startInProcessNixie(options);
       const api = await createTestClient(nixie);
 
       nixie.guest.addReplies({ text: 'Noted.' });
@@ -116,11 +125,12 @@ test('it ends the turn that made the call, runs its step again on a rebuilt sess
 
   const kinds = read.records.map((record) => record.kind);
   const outcome = kinds.indexOf('action.outcome');
-  const errored = kinds.indexOf('task.step_errored');
+  const rebuilt = kinds.lastIndexOf('model.transcript_opened');
   const reply = kinds.lastIndexOf('model.reply');
 
   expect(kinds.filter((kind) => kind === 'erasure.started')).toHaveLength(1);
-  expect(kinds.slice(errored)).toContain('model.session_opened');
+  expect(rebuilt).toBeGreaterThan(kinds.indexOf('erasure.finished'));
+  expect(reply).toBeGreaterThan(rebuilt);
   expect(reply).toBeGreaterThan(outcome);
   expect(read.lastStepEnd?.kind).toBe('task.step_committed');
 });

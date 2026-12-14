@@ -108,9 +108,10 @@ export function buildActionQueue(
 
         return proposal === undefined ? null : { kind: 'proposal', shortID: proposal.shortID };
       },
-      waitForOutcome: async (actionID, timeoutMs) => {
+      waitForOutcome: async (actionID, timeoutMs, signal) => {
         const view = await waitForActionOutcome(context, actionID, {
           timeoutMs,
+          ...(signal === undefined ? {} : { signal }),
           ownerName: options.ownerName,
         });
 

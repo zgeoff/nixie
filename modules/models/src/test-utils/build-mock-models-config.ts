@@ -1,10 +1,10 @@
 import { faker } from '@faker-js/faker';
-import type { AgentSDKProfile } from '../agent/agent-sdk-harness-definition';
+import type { LoopProfile } from '../loop/loop-profile';
 import type { ModelsConfig } from '../types';
-import { buildMockModelProfile } from './build-mock-model-profile';
+import { buildMockLoopProfile } from './build-mock-loop-profile';
 
 interface ModelsConfigOverrides {
-  readonly profiles?: Readonly<Record<string, Partial<AgentSDKProfile>>>;
+  readonly profiles?: Readonly<Record<string, Partial<LoopProfile>>>;
   readonly roles?: Partial<ModelsConfig['roles']>;
   readonly selectable?: ModelsConfig['selectable'];
 }
@@ -17,7 +17,7 @@ export function buildMockModelsConfig(overrides: ModelsConfigOverrides = {}): Mo
   const profiles = Object.fromEntries(
     Object.entries(profileOverrides).map(([id, profile]) => [
       id,
-      buildMockModelProfile({ id, ...profile }),
+      buildMockLoopProfile({ id, ...profile }),
     ]),
   );
 

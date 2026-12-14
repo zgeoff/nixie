@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
-import { buildMockModelProfile } from '../test-utils/build-mock-model-profile';
+import { buildMockLoopProfile } from '../test-utils/build-mock-loop-profile';
 import { probeStoredKeyMissing } from './probe-stored-key-missing';
 
 async function setupTest() {
   const credentials = await createTestCredentials({});
 
-  const profile = buildMockModelProfile({ id: 'opus' });
+  const profile = buildMockLoopProfile({ id: 'opus' });
 
   return {
     credentials,

@@ -63,11 +63,8 @@ raises an error. Apply the frame size limit only to framed messages. For ordinar
 including the assistant's code, drain the raw output and cap how much the host retains.
 
 Use the same framing for every guest program. Define the messages for each job in the caller and the
-guest. For turns, the host accepts only input that uses capabilities the harness declares. The
-harness is the program that runs the model loop. The Agent SDK guest accepts live input only after a
-valid opening request. Require a turn-end frame with a session point or a failure frame, even after
-a clean process exit. On the loop harness, the host keeps the transcript in the event log and the
-guest answers one model request at a time.
+guest. For each model request, the host sends the [loop guest](../core/loop-guest.md) the current
+transcript and expects one answer or failure. The host keeps the transcript in the event log.
 
 ## Grants
 
@@ -102,11 +99,6 @@ file copies. Copy files with adapter commands that need none of the guest's gran
 sandbox only if its spec matches and the adapter still accepts it.
 
 On restart, the server tries to remove sandboxes whose recorded owners no longer qualify to keep
-them. When checking for outdated images, exempt retained conversation and desktop disks from the
-image check so their callers can migrate them. When migrating a conversation session, copy the files
-the harness names. Publish the transcript last so the guest cannot resume a partial copy. Keep any
-existing transcript in the target because it can be newer than a source transcript that survived a
-failed removal. If every session copy fails, the conversation module logs the failure and still
-tries to remove the replaced sandboxes. The desktop keeps its source disk if the copy fails
-verification. To clear a session while keeping its sandbox, ask the guest to remove its session
-state and wait for a purge reply before recording completion.
+them. The desktop keeps its source disk until the copy to its replacement passes verification. When
+the conversation needs a new sandbox, the host reads the transcript from the event log. It can
+discard the old sandbox without copying any model state.

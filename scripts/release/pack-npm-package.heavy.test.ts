@@ -38,7 +38,6 @@ function setupTest(packageDir: string, name: string) {
     'tsconfig.base.json',
     'nixie-test-build.d.ts',
     'bun-serve-options.d.ts',
-    'guests/conversation/src/nixie-cli-path.d.ts',
   ];
 
   for (const file of rootFiles) {

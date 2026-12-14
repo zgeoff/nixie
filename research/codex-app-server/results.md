@@ -19,11 +19,12 @@ fact an earlier doc or spike holds.
 
 [`run.ts`](run.ts) gives each Codex process its own `CODEX_HOME`, `HOME` and working directory under
 `.state/`, which git ignores, with a read-only sandbox and the clean config of the
-[model-eval spike](../model-eval/codex-converse.ts). The config points a custom model provider at
-[`start-count-proxy.ts`](start-count-proxy.ts), which forwards HTTP to the OpenAI API and refuses a
-websocket upgrade with 426. [`start-tool-server.ts`](start-tool-server.ts) serves one tool,
-`find_note`, and logs each JSON-RPC message before the MCP SDK parses it. A `find_note` call for the
-topic `slow` waits 8 seconds, so the script can steer or interrupt while the call is open.
+[model-eval spike](https://github.com/zgeoff/nixie/blob/352800bfc99d6f8ee8bb3de74cf87224f0462605/research/model-eval/codex-converse.ts).
+The config points a custom model provider at [`start-count-proxy.ts`](start-count-proxy.ts), which
+forwards HTTP to the OpenAI API and refuses a websocket upgrade with 426.
+[`start-tool-server.ts`](start-tool-server.ts) serves one tool, `find_note`, and logs each JSON-RPC
+message before the MCP SDK parses it. A `find_note` call for the topic `slow` waits 8 seconds, so
+the script can steer or interrupt while the call is open.
 
 The script makes 3 app-server processes in turn:
 
@@ -88,10 +89,10 @@ Decision it informs: whether the Codex guest can send a `call` frame for each mo
 how it fills `modelCallUsageSchema`.
 
 `thread/tokenUsage/updated` arrives once for each model call, and its `tokenUsage.last` equals the
-usage that the model API's `response.completed` event held for that call [measured]. Each turn
-except the compaction saw as many of these notifications for its own `turnId` as the proxy saw model
-requests [measured]. The websocket turn counts 2 proxy requests for 1 model call, because 1 of them
-is the refused upgrade [measured].
+usage that the model API's `response.completed` event held for that call [measured]. Except during
+compaction and the websocket turn, we received one notification per proxy request with the
+corresponding `turnId` [measured]. We counted 2 proxy requests for 1 model call on the websocket
+turn because one request was the refused upgrade [measured].
 
 Codex also sends the notification when no model call happened: once after `thread/resume`, once
 after `thread/fork`, and twice around the compaction's own call [measured]. The resume and fork
@@ -372,10 +373,10 @@ on that count mid-call.
 
 `codex exec --json` gives less. The model-eval spike read one `usage` per turn, and on a resumed
 session that usage was the session's running total
-([`codex-converse.ts`](../model-eval/codex-converse.ts)) [read in the code]. `codex exec` takes
-`--output-schema <FILE>` and `--image <FILE>` [read in the code]. A turn there is one process, so a
-steer, an interrupt short of killing the process, and a fork after an entry have no request [read in
-the code].
+([`codex-converse.ts`](https://github.com/zgeoff/nixie/blob/352800bfc99d6f8ee8bb3de74cf87224f0462605/research/model-eval/codex-converse.ts))
+[read in the code]. `codex exec` takes `--output-schema <FILE>` and `--image <FILE>` [read in the
+code]. A turn there is one process, so a steer, an interrupt short of killing the process, and a
+fork after an entry have no request [read in the code].
 
 ## Verdict
 

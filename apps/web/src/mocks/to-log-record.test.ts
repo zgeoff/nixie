@@ -139,24 +139,6 @@ test('it copies the void flag and reason of a reply', async () => {
   });
 });
 
-test('it copies the kept mark of a reply', async () => {
-  const record = await store.records.create({
-    kind: 'model.reply',
-    message: { isKept: true, text: 'The peas are up.' },
-    recordedAt: new Date('2026-10-10T12:00:00Z'),
-    sequence: 5,
-    thread: 'conversation',
-  });
-
-  expect(toLogRecord(record)).toStrictEqual({
-    kind: 'model.reply',
-    message: { isKept: true, text: 'The peas are up.' },
-    recordedAt: new Date('2026-10-10T12:00:00Z'),
-    sequence: 5,
-    thread: 'conversation',
-  });
-});
-
 test('it copies the scope of an invalidation', async () => {
   const record = await store.records.create({
     invalidation: { scope: 'task_end' },

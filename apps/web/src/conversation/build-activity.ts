@@ -129,9 +129,6 @@ export type ActivityItem =
   | {
       readonly kind: 'message';
       readonly record: LiveRecord;
-
-      // the plain-words cause of the failed step that a voided reply sits in
-      readonly cause?: string;
     }
   | { readonly kind: 'reset'; readonly record: LiveRecord }
   | {
@@ -192,6 +189,10 @@ export function buildActivity(records: readonly LiveRecord[]): readonly Activity
   };
 
   for (const record of records) {
+    if (record.kind === 'model.reply' && record.message?.isVoided === true) {
+      continue;
+    }
+
     foldRecord(state, record);
   }
 

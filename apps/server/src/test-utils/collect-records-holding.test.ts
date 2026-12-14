@@ -68,7 +68,7 @@ test.each([
     name: 'other text everywhere',
     record: {
       kind: 'model.reply',
-      payload: { isKept: true },
+      payload: {},
       erasable: { status: 'readable' as const, fields: { text: 'High tide is at 06:42.' } },
     },
     attachments: {

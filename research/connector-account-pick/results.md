@@ -10,8 +10,9 @@ label and message here is invented.
 ## Question
 
 Does the model pick the right account when the label appears only in the tool's input schema, and
-how often? Can the [model eval spike](../model-eval/README.md) take this case as it is? What
-accuracy should later evals require of this case?
+how often? Can the
+[model eval spike](https://github.com/zgeoff/nixie/blob/352800bfc99d6f8ee8bb3de74cf87224f0462605/research/model-eval/README.md)
+take this case as it is? What accuracy should later evals require of this case?
 
 ## Setup
 

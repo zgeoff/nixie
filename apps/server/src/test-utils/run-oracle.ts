@@ -266,7 +266,6 @@ function isValidKeptReply(
   );
 
   return (
-    reply.payload['isKept'] === true &&
     runStart !== undefined &&
     request !== undefined &&
     message?.kind === 'model.message' &&

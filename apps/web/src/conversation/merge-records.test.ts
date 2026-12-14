@@ -164,27 +164,6 @@ test('it drops the content of a tool record that an expiry names, and marks it e
   });
 });
 
-test('it leaves a kept reply that a void record names as sent', () => {
-  const reply = buildMockLogRecord({
-    kind: 'model.reply',
-    message: { isKept: true, text: 'The seed trays are on the sill.' },
-    sequence: 4,
-  });
-
-  const voidRecord = buildMockLogRecord({
-    kind: 'model.reply_voided',
-    sequence: 5,
-    voidedReply: { sequence: 4, reason: 'attempt_failed' },
-  });
-
-  const merged = mergeRecords([reply, voidRecord], []);
-
-  expect(merged.records.at(0)?.message).toStrictEqual({
-    isKept: true,
-    text: 'The seed trays are on the sill.',
-  });
-});
-
 test('it keeps the text of a summary written after a transcript opened later than the last invalidation', () => {
   const invalidated = buildMockLogRecord({ kind: 'model.session_invalidated', sequence: 3 });
   const opened = buildMockLogRecord({ kind: 'model.transcript_opened', sequence: 5 });
@@ -251,4 +230,26 @@ test('it drops the text of a summary after an invalidation with no scope, past a
   const merged = mergeRecords([opened, summary, forgotten, ended], []);
 
   expect(merged.records.at(1)?.summary).toStrictEqual({ summaryTokens: 700, trigger: 'threshold' });
+});
+
+test('it leaves a discarded draft out of the chat after a forget', () => {
+  const reply = buildMockLogRecord({
+    kind: 'model.reply',
+    message: { text: 'A draft.' },
+    sequence: 3,
+  });
+
+  const discard = buildMockLogRecord({
+    kind: 'model.reply_voided',
+    voidedReply: { sequence: 3, reason: 'attempt_lost' },
+    sequence: 4,
+  });
+
+  const forget = buildMockLogRecord({
+    kind: 'record.forgotten',
+    forget: { sequence: 3 },
+    sequence: 5,
+  });
+
+  expect(mergeRecords([reply], [discard, forget]).records).toStrictEqual([discard, forget]);
 });

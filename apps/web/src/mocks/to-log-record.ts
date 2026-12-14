@@ -76,7 +76,6 @@ function toLogMessage(message: NonNullable<StoredRecord['message']>): LogMessage
   return {
     ...(message.clientMessageId === undefined ? {} : { clientMessageId: message.clientMessageId }),
     ...(images === undefined ? {} : { images }),
-    ...(message.isKept === undefined ? {} : { isKept: message.isKept }),
     ...(message.isVoided === undefined ? {} : { isVoided: message.isVoided }),
     ...(spans === undefined ? {} : { spans }),
     text: message.text,

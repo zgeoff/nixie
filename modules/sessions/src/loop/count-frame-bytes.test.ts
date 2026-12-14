@@ -3,7 +3,6 @@ import { countFrameBytes } from './count-frame-bytes';
 
 test("it counts each character of a frame's text by its bytes in UTF-8", () => {
   const profile = {
-    harness: 'loop',
     api: 'anthropic-messages',
     model: 'claude-test-1',
     baseURL: 'http://broker.test/anthropic',
