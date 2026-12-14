@@ -1,22 +1,22 @@
 import type { ConnectorAction } from '@heynixie/connectors/connector';
 import { googleToolPrefixes } from '@heynixie/google';
-import type { ActionsWithCoding } from '../coding/add-coding-connectors';
-
-type GoogleActionsTarget = Pick<ActionsWithCoding, 'connectors' | 'readHeldToolPrefixes'>;
+import { buildHeldToolReader } from '../action/build-held-tool-reader';
+import type { ActionConnectors } from '../types';
 
 // The queued Gmail tools run through the action queue, which finds each by its tool name. The
 // connector's reads run in the tool list and add nothing here. With Google off, an action of a
 // Google tool stays pending, so the runner never fails it as an unknown tool.
-export function addGoogleConnectors<Actions extends GoogleActionsTarget>(
+export function addGoogleConnectors<Actions extends ActionConnectors>(
   actions: Actions,
   googleActions: readonly ConnectorAction[] | null,
-): Actions {
+): Actions & ActionConnectors {
   if (googleActions === null) {
-    const readHeld = actions.readHeldToolPrefixes;
-
     return {
       ...actions,
-      readHeldToolPrefixes: () => [...(readHeld?.() ?? []), ...googleToolPrefixes],
+      readHeldToolPrefixes: buildHeldToolReader(
+        actions.readHeldToolPrefixes,
+        () => googleToolPrefixes,
+      ),
     };
   }
 

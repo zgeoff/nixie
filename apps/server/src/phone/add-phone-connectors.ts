@@ -1,12 +1,12 @@
-import type { ActionsWithCoding } from '../coding/add-coding-connectors';
+import type { ActionConnectors } from '../types';
 import type { PhonePart } from './start-phone-part';
 
 // The send's connector needs the provider, so the part adds it after the queue is built. Without a
 // phone, the actions gain nothing.
-export function addPhoneConnectors(
-  actions: ActionsWithCoding,
+export function addPhoneConnectors<Actions extends ActionConnectors>(
+  actions: Actions,
   phone: PhonePart | null | undefined,
-): ActionsWithCoding {
+): Actions {
   if (phone === null || phone === undefined) {
     return actions;
   }
