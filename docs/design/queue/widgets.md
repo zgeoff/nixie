@@ -4,7 +4,7 @@
 - **Work item:**
   [Reuse widgets across device layouts](https://linear.app/zgeoff/issue/GEO-3057/reuse-widgets-across-device-layouts)
 
-The companion can build a small project once, try changes in preview and publish them to every
+The assistant can build a small project once, try changes in preview and publish them to every
 screen that uses it. You can put the same weather display on two screens, or use two copies with
 different locations. A temporary photo or message still takes one `device.show` call.
 
@@ -15,7 +15,7 @@ with widgets in place of the old region types.
 
 ```mermaid
 flowchart LR
-  author[Companion] --> draft[Working revision]
+  author[Assistant] --> draft[Working revision]
   draft --> preview[Preview]
   draft --> check[Validate every instance]
   check --> published[Published revision]
@@ -34,7 +34,7 @@ place one instance in two regions, both regions share the inputs and render sepa
 
 ### Author a project
 
-Use the [private project store](private-storage.md). The companion can start with one HTML file or
+Use the [private project store](private-storage.md). The assistant can start with one HTML file or
 edit several files together. The short IDs below are examples.
 
 ```js
@@ -192,13 +192,13 @@ nixie.send('refresh', {}, { wake: true });
 - Start fresh with empty regions and no saved layouts. A local pre-upgrade backup pair works even
   without scheduled backups. Never run this reset during an ordinary widget update.
 
-- A widget occupies one region. The companion authors widgets, including clocks. Ship no catalogue.
+- A widget occupies one region. The assistant authors widgets, including clocks. Ship no catalogue.
 - Reference instances independently of a layout so one edit can update several displays.
 - Keep projects on the host. A coding agent can work on an explicitly shared project copy.
 
 ## Designer's calls and assumptions
 
-- **Use a shallow merge and explicit replacement.** The companion can update a reading without
+- **Use a shallow merge and explicit replacement.** The assistant can update a reading without
   resending configuration. Replacing a nested value as a whole keeps updates predictable.
 - **Refuse retirement with live references.** Listing the places that use a widget makes the
   consequences visible before a screen changes.

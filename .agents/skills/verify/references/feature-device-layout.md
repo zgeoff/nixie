@@ -1,23 +1,23 @@
 # device-layout
 
-The companion builds a widget once, publishes it and places instances in a screen layout. When you
+The assistant builds a widget once, publishes it and places instances in a screen layout. When you
 restore a saved layout, check that the same instances appear with their current inputs.
 
 ## Sub-features
 
-- set: The companion publishes a card and places three instances with different inputs.
+- set: The assistant publishes a card and places three instances with different inputs.
 - update: Change one instance's text and check that the others keep their inputs.
 - timeout: The first placement disappears after a minute.
 - save-restore: Save the layout, update a card, change the grid and restore the saved layout.
-- preview: The companion gets a picture of the screen.
+- preview: The assistant gets a picture of the screen.
 - page: A widget receives a transient message. Reload the page to check that it starts fresh.
-- package: The companion installs a package and declares a data source for the widget.
+- package: The assistant installs a package and declares a data source for the widget.
 - held-region: The user can approve a publication or a placement that needs a decision.
 
 ## How a user reaches it
 
 - Follow the [devices map](feature-devices.md) to enrol a device and switch its screen on.
-- In the conversation, ask the companion to lay out the screen. Answer each card on "Proposals".
+- In the conversation, ask the assistant to lay out the screen. Answer each card on "Proposals".
 
 ## How to drive it
 
@@ -49,7 +49,7 @@ bun verify browser snapshot --until-text Waiting
 ```
 
 Run `install` and then `package`. Wait for publication before running `place`. The server checks the
-destination at each step. If a card appears, queue the companion's reply and approve the call.
+destination at each step. If a card appears, queue the assistant's reply and approve the call.
 
 ```wringer
 bun verify action script-reply --text 'I have the decision.'

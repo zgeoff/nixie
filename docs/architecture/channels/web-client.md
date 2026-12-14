@@ -70,21 +70,21 @@ Use the same web components for the live screen and `device.preview`. Both choos
 first, then a layout with content or a background, then the idle scene. The live screen keeps a
 covered layout mounted so its pages keep their state. A preview draws only the visible content.
 
-The companion can place one widget instance in several regions. Each view has its own local state.
+The assistant can place one widget instance in several regions. Each view has its own local state.
 Keep the instance ID in the layout so restoring a saved layout uses the current publication and
-inputs. Update the inputs in place. When the companion publishes a revision, replace the frame and
+inputs. Update the inputs in place. When the assistant publishes a revision, replace the frame and
 reject events from the previous one.
 
-The companion edits a private project and previews the draft before publishing it. Check the draft
+The assistant edits a private project and previews the draft before publishing it. Check the draft
 against every active instance, including those off screen. If an input no longer fits, leave every
-screen on the previous publication. The companion can change the inputs and retry.
+screen on the previous publication. The assistant can change the inputs and retry.
 
 Use the shared grid for both previews and live screens. A preview loads its assets from one revision
 and uses sample or retained data. It makes no live requests. A whole-screen preview needs the
 connected device's dimensions and pixel ratio. The sandbox waits for images, frames and fonts before
 taking the picture. Use the preview to check what the sandbox drew.
 
-Send a transient message only to mounted views. Tell the companion how many placements the server
+Send a transient message only to mounted views. Tell the assistant how many placements the server
 tried to reach. Only an event from the widget can confirm that its code acted on the message.
 
 See the [client API](api.md) for device access and
