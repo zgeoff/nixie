@@ -51,10 +51,9 @@ by itself establish what a provider received.
 ## Images
 
 The host limits both the number of images and their size in base64 per request. It stops an inbox
-batch before the next message would take it over either limit. If a new unread or unanswered record
-alone exceeds a limit, the host names it in a step error. Older records can instead lose their
-images from the request. A later attempt can leave those images out and tell the model what it
-missed.
+batch before the next message would take it over either limit. When one unread or unanswered record
+exceeds a limit by itself, the host names it in a step error only on the first refusal. On a later
+attempt, the host can omit images from older records and tell the model what it missed.
 
 When a transcript outgrows a request, the host replaces older images with text markers in batches.
 The host keeps the most recent images that fit half of both limits, taking whole records at a time.
@@ -71,8 +70,8 @@ source remains readable.
 A [forget](./forgetting.md) can reach another thread through a tool result. Nixie therefore
 invalidates live transcripts across threads when a forget other than expiry finishes. The host also
 checks the opening's key because key removal can succeed before the transaction that records the
-invalidation commits. [Step writes](./loop-steps.md#interruptions-and-forgetting) must observe both
-checks.
+invalidation commits. The host makes both checks
+[when it writes a step](./loop-steps.md#interruptions-and-forgetting).
 
 An opening older than the result retention period can still contain a copy of an expired result. The
 host replaces that opening even in the middle of a turn. At the start of a turn it also checks for

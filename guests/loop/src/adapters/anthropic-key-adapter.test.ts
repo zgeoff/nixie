@@ -957,36 +957,40 @@ test('it sends an unlisted model to its one pinned provider with the bearer stan
   });
 });
 
-test('it keeps a listed model’s reasoning and output limit with a pinned provider and a tool', async () => {
-  const ctx = setupTest();
+test.each(['claude-sonnet-4-6', 'anthropic/claude-sonnet-4.6'])(
+  'it keeps the reasoning and output limit of %s with a pinned provider and a tool',
+  async (model) => {
+    const ctx = setupTest();
 
-  const api = serveScriptedModelAPI([
-    buildMessagesStream({ blocks: [{ type: 'text', text: 'Sprouts.' }], stopReason: 'end_turn' }),
-  ]);
+    const api = serveScriptedModelAPI([
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Sprouts.' }], stopReason: 'end_turn' }),
+    ]);
 
-  await ctx.requestAnswer(
-    buildMockRequestFrame({
-      profile: { providerPin: { endpoint: 'garden/east', contextWindow: 200_000 } },
-      input: {
-        tools: [
-          {
-            name: 'beds_water',
-            description: 'Waters a bed.',
-            inputSchema: { type: 'object', properties: {} },
-          },
-        ],
-      },
-    }),
-  );
+    await ctx.requestAnswer(
+      buildMockRequestFrame({
+        profile: { model, providerPin: { endpoint: 'garden/east', contextWindow: 200_000 } },
+        input: {
+          tools: [
+            {
+              name: 'beds_water',
+              description: 'Waters a bed.',
+              inputSchema: { type: 'object', properties: {} },
+            },
+          ],
+        },
+      }),
+    );
 
-  const request = parseRequestBody(api.requests[0]?.body);
+    const request = parseRequestBody(api.requests[0]?.body);
 
-  expect(request).toMatchObject({
-    thinking: { type: 'adaptive' },
-    max_tokens: 128_000,
-    provider: { order: ['garden/east'], allow_fallbacks: false },
-    tools: [{ name: 'beds_water' }],
-  });
+    expect(request).toMatchObject({
+      model,
+      thinking: { type: 'adaptive' },
+      max_tokens: 128_000,
+      provider: { order: ['garden/east'], allow_fallbacks: false },
+      tools: [{ name: 'beds_water' }],
+    });
 
-  expect(JSON.stringify(request)).not.toContain('defer_loading');
-});
+    expect(JSON.stringify(request)).not.toContain('defer_loading');
+  },
+);

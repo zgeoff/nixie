@@ -101,7 +101,7 @@ test('it carries the model reply with its text', () => {
   });
 });
 
-test('it marks a model reply that stands whatever becomes of its step as kept', () => {
+test('it reads older replies without exposing their retention flag', () => {
   const ctx = setupTest();
 
   const record = buildMockLogRecord({
@@ -816,7 +816,7 @@ test('it carries no versions for a recall whose items do not fit its codec', () 
   expect(toContractRecord(record)?.recall).toStrictEqual({ items: [] });
 });
 
-test('it reads older replies without exposing their retention flag', () => {
+test('it carries a kept moment with its IDs and its title', () => {
   const record = buildMockLogRecord({
     sequence: 15,
     recordedAt: new Date('2026-10-10T12:00:06Z'),

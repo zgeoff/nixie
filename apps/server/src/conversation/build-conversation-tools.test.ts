@@ -13,11 +13,6 @@ import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { z } from 'zod';
-import { createApprovedItems } from '../test-utils/create-approved-items';
-import { createTestClient } from '../test-utils/create-test-client';
-import { runHostCommand } from '../test-utils/run-host-command';
-import { sendClientMessage } from '../test-utils/send-client-message';
-import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import { startTestLog } from '../test-utils/start-test-log';
 import { buildConversationTools } from './build-conversation-tools';
 
@@ -132,64 +127,6 @@ test('it lists the web fetch tool, the time tool, the log readers, the skill too
     'moment.read',
     'proposal.list_pending',
     'proposal.withdraw',
-  ]);
-});
-
-test("it unpins an item through memory.unpin at once, and the next turn's change note names it with the core's count and tokens", async () => {
-  const nixie = await startInProcessNixie();
-  const api = await createTestClient(nixie);
-  const [item] = await createApprovedItems(nixie, api.client, ['Runs a book club on Tuesdays']);
-
-  await runHostCommand(nixie.configPath, ['memory-pin', item.itemID]);
-
-  const shown = await api.client.memory.readItem({ itemID: item.itemID });
-  const pinned = await api.client.memory.readPinnedCore();
-
-  nixie.guest.addReplies(
-    { text: 'Morning.' },
-    { toolUse: { name: 'memory.unpin', input: { itemID: shown.shortID } } },
-    { text: 'Unpinned it.' },
-    { text: 'Sure.' },
-  );
-
-  await sendClientMessage(api.client, { text: 'Morning!' }, 'Morning.');
-
-  await sendClientMessage(
-    api.client,
-    { text: 'Take the book club out of the core.' },
-    'Unpinned it.',
-  );
-
-  await sendClientMessage(api.client, { text: 'Thanks.' }, 'Sure.');
-
-  const core = await api.client.memory.readPinnedCore();
-
-  const [opening, , afterPin, , afterUnpin] = nixie.guest.turns;
-
-  expect(core.items).toStrictEqual([]);
-
-  expect(opening?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `- Pinned memory: 0 items\n- Pinned memory tokens: 0 of ${String(pinned.budget)}`,
-      ),
-    },
-  ]);
-
-  expect(afterPin?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `Pinned memory now: 1 item, ${String(pinned.tokens)} of ${String(pinned.budget)} tokens.`,
-      ),
-    },
-  ]);
-
-  expect(afterUnpin?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `- Unpinned [${shown.shortID}]\nPinned memory now: 0 items, 0 of ${String(pinned.budget)} tokens.`,
-      ),
-    },
   ]);
 });
 

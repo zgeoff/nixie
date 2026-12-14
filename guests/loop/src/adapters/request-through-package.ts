@@ -61,8 +61,16 @@ export async function requestThroughPackage(
 
   models.setProvider(route.provider);
 
-  const known = models.getModel(route.provider.id, request.profile.model);
   const pin = request.profile.providerPin;
+  const model = request.profile.model;
+
+  // OpenRouter names Claude models with the provider prefix and a dotted version.
+  const catalogueID =
+    pin !== undefined && model.startsWith('anthropic/claude-')
+      ? model.slice('anthropic/'.length).replaceAll('.', '-')
+      : model;
+
+  const known = models.getModel(route.provider.id, catalogueID);
 
   const listed =
     known ??

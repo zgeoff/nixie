@@ -15,9 +15,9 @@ flowchart LR
     Gateway --> API
 ```
 
-The [transcript](./loop-records.md) holds the input the host can reconstruct. The
-[step](./loop-steps.md) owns retries, tool calls and the task's lease. The guest handles
-provider-specific conversions so those rules hold across providers.
+The host reconstructs the input from the [transcript](./loop-records.md). It handles retries, tool
+calls and the task's lease in each [step](./loop-steps.md). The guest handles provider-specific
+conversions so those rules hold across providers.
 
 ## One request
 
@@ -32,9 +32,9 @@ its answer, so a slow tool never needs an open model connection.
 
 ## Credentials and adapters
 
-Each profile selects an API and either a key or a plan login. The guest starts with a restricted
-environment and ignores local environment files because provider libraries can read settings when
-they load. It uses a stand-in that selects the right authentication scheme. The
+The guest uses the API and key or plan login configured in the profile. The guest starts with a
+restricted environment and ignores local environment files because provider libraries can read
+settings when they load. It uses a stand-in that selects the right authentication scheme. The
 [sandbox broker](../connectors/sandboxes.md) or the [model gateway](../policy/model-gateway.md)
 supplies the credential outside the guest.
 
@@ -64,4 +64,4 @@ The Responses adapter leaves deferred definitions out of the initial list and su
 client-side search call and output pair. Earlier message content stays intact when the host loads a
 tool. A cache marker can move, but
 [the next request can reuse cached input](https://github.com/zgeoff/nixie/blob/352800bfc99d6f8ee8bb3de74cf87224f0462605/research/loop-tool-load-cache/results.md).
-A profile with `tool_search: false` sends the full list at the outset.
+With `tool_search: false`, the guest sends the full list at the outset.

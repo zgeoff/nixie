@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, setSystemTime, test } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
+import { buildPinnedCoreStatus } from '@heynixie/memory';
 import type { TurnMemorySettings } from '@heynixie/memory';
 import { startTestMemoryStore } from '@heynixie/memory/test-utils';
 import { bindHarness, grantModelSecret, resolveModelCredentials } from '@heynixie/models';
@@ -15,6 +16,7 @@ import { sandboxCreatedCodec } from '@heynixie/sandbox';
 import { buildImpPort, buildImpSandboxAdapter } from '@heynixie/sandbox-imp';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { startLoopGuest } from '@heynixie/sessions/runner';
+import { buildStatusRegistry } from '@heynixie/sessions/status';
 import { conversationTaskID, createConversationTask, readRunningStep } from '@heynixie/tasks/task';
 import { defineTool } from '@heynixie/tools/definition';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
@@ -28,6 +30,7 @@ import { startTestServer } from '../test-utils/start-test-server';
 import { startConversation } from './start-conversation';
 
 interface RunnerConfig {
+  readonly status?: Parameters<typeof startConversation>[0]['status'];
   readonly image: string;
   readonly contextTokens?: number;
   readonly memorySettings?: Parameters<typeof startConversation>[0]['memorySettings'];
@@ -76,6 +79,7 @@ function setupTest() {
           runners.last = await startConversation({
             loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
             context,
+            ...(config.status === undefined ? {} : { status: config.status }),
             models: buildTestModelsConfig({
               modelURL: 'http://127.0.0.1:1',
               ...config,
@@ -301,6 +305,64 @@ test('it opens a new session with a pinned item and the line that says where it 
       String.raw`^<system-message type="status" id="[\da-f]{12}" at="[^"]+">\n[\s\S]*?<\/system-message id="[\da-f]{12}">\n+<system-message type="pinned-memory" id="(?<blockID>[\da-f]{12})" at="[^"]+">\n[^\n]+\nAbout the owner:\n- <memory-text fence="(?<fenceID>[\da-f]{12})">\nGoes by Sam\n<\/memory-text fence="\k<fenceID>">\n  ${shortID} v1 · <day> · the owner said this\n<\/system-message id="\k<blockID>">\n+`,
       'u',
     ),
+  );
+});
+
+test('it reports the item and token counts after a pin and a conversation unpin', async () => {
+  const ctx = await setupTest().startConversationHarness();
+
+  await ctx.startRunner({
+    image: 'nixie-loop-0123456789ab',
+    status: buildStatusRegistry(buildPinnedCoreStatus(() => ctx.memory.readPinnedCoreUse())),
+  });
+
+  await createConversationTask(ctx.context);
+
+  ctx.guest.addReplies({ text: 'Hello.' }, { text: 'I see it.' }, { text: 'Done.' });
+
+  const opening = await ctx.conversation.send('Hello.');
+
+  const item = await ctx.memory.remember({
+    text: 'Runs a book club on Tuesdays',
+    isPinned: true,
+    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
+  });
+
+  const shortIDs = await ctx.memory.readShortIDs([item.itemID]);
+
+  const shortID = shortIDs.get(item.itemID);
+
+  const pinned = await ctx.memory.readPinnedCoreUse();
+  const afterPin = await ctx.conversation.send('Check the club note.');
+
+  await ctx.memory.writes.unpin({
+    itemID: item.itemID,
+    caller: {
+      origin: 'conversation',
+      thread: conversationTaskID,
+      taskID: conversationTaskID,
+      runID: 'run-c',
+      model: 'test',
+      stepSources: [],
+    },
+  });
+
+  const unpinned = await ctx.memory.readPinnedCore();
+
+  expect(unpinned).toStrictEqual([]);
+
+  const afterUnpin = await ctx.conversation.send('What changed?');
+
+  expect(opening.input[0]?.text).toInclude(
+    `- Pinned memory: 0 items\n- Pinned memory tokens: 0 of ${String(pinned.budget)}`,
+  );
+
+  expect(afterPin.input[0]?.text).toInclude(
+    `Pinned memory now: 1 item, ${String(pinned.tokens)} of ${String(pinned.budget)} tokens.`,
+  );
+
+  expect(afterUnpin.input[0]?.text).toInclude(
+    `- Unpinned [${String(shortID)}]\nPinned memory now: 0 items, 0 of ${String(pinned.budget)} tokens.`,
   );
 });
 

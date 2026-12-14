@@ -452,7 +452,7 @@ test('it answers null for a thread with no records', async () => {
 test.each([
   { read: 'whole', clipPayloads: undefined },
   { read: 'clipped', clipPayloads: true },
-])('it marks each kept reply as kept in a $read read of the thread', async (row) => {
+])('it includes each saved reply in a $read read of the thread', async (row) => {
   const ctx = await setupTest();
   const step = await ctx.seed.conversationStep();
 
@@ -512,7 +512,7 @@ test.each([
       },
       {
         kind: 'model.reply',
-        message: { isKept: true, text: 'Water the tomatoes first.' },
+        message: { text: 'Water the tomatoes first.' },
         recordedAt: first.recordedAt,
         sequence: first.sequence,
         thread: 'conversation',
@@ -531,7 +531,7 @@ test.each([
       },
       {
         kind: 'model.reply',
-        message: { isKept: true, text: 'The beans go in the east bed.' },
+        message: { text: 'The beans go in the east bed.' },
         recordedAt: second.recordedAt,
         sequence: second.sequence,
         thread: 'conversation',
@@ -541,7 +541,7 @@ test.each([
   });
 });
 
-test('it marks a kept reply as kept in a paged read of the thread', async () => {
+test('it includes a saved reply in a paged read of the thread', async () => {
   const ctx = await setupTest();
   const step = await ctx.seed.conversationStep();
 
@@ -565,7 +565,7 @@ test('it marks a kept reply as kept in a paged read of the thread', async () => 
     records: [
       {
         kind: 'model.reply',
-        message: { isKept: true, text: 'The beans go in the east bed.' },
+        message: { text: 'The beans go in the east bed.' },
         recordedAt: reply.recordedAt,
         sequence: reply.sequence,
         thread: 'conversation',

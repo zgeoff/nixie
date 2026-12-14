@@ -31,19 +31,30 @@ export function mergeRecords(
 
   return {
     records: toReadableSummaries(
-      kept.map((record) => {
-        if (forgotten.has(record.sequence)) {
-          return toRemovedRecord(record, { isRemoved: true });
-        }
+      kept
+        .filter((record) => {
+          if (
+            record.kind !== 'model.reply' ||
+            !(forgotten.has(record.sequence) || expired.has(record.sequence))
+          ) {
+            return true;
+          }
 
-        if (expired.has(record.sequence)) {
-          return toRemovedRecord(record, { isExpired: true });
-        }
+          return record.message?.isVoided !== true && !voided.has(record.sequence);
+        })
+        .map((record) => {
+          if (forgotten.has(record.sequence)) {
+            return toRemovedRecord(record, { isRemoved: true });
+          }
 
-        const reason = voided.get(record.sequence);
+          if (expired.has(record.sequence)) {
+            return toRemovedRecord(record, { isExpired: true });
+          }
 
-        return reason === undefined ? record : toVoidedReply(record, reason);
-      }),
+          const reason = voided.get(record.sequence);
+
+          return reason === undefined ? record : toVoidedReply(record, reason);
+        }),
     ),
     forgottenClientMessageIDs: kept.flatMap((record) =>
       forgotten.has(record.sequence) && record.message?.clientMessageId !== undefined

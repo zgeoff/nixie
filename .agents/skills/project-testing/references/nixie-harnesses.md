@@ -1,14 +1,13 @@
 # The nixie harnesses
 
-Pick the harness by what the suite needs:
+Pick the harness by what the suite needs.
 
 - Use the spawned harness, `startE2ENixie`, in a suite in `apps/server/e2e/`, when the suite needs a
   real guest, a crash, a signal, an exit code, or a restart on the same data directory. Only a child
   process gives a test those. The spawned harness starts the loop guest in a sandbox. Pass
   `isLoopGuestScripted: true` only when the suite must set the answer the guest sends the host, such
-  as a failure that no model reply produces. A stand-in guest then answers each step from the
-  answers the suite queues with the `addLoopReplies` request, and the scripted model gets no
-  request.
+  as a failure that no model reply produces. Queue the stand-in guest's answers with
+  `addLoopReplies`. The scripted model gets no request.
 - Use the in-process harness, `startInProcessNixie`, for every other suite that starts nixie, except
   a browser journey, which starts nixie through `startWebJourney`. Use the in-process harness to
   inspect the input sent to the guest and return a scripted model answer.
@@ -24,9 +23,8 @@ nixie inside the test process, with the stub guest from
 [`buildStubGuestSandboxes`](../../../../modules/sandbox/src/test-utils/build-stub-guest-sandboxes.ts)
 in place of the sandbox adapter. The stub answers each request in process.
 
-- To check what the model sees, assert on `guest.received` in the harness's result: the turn frames
-  the stub guest received.
-
+- To check what the model sees, assert on the turn frames in `guest.received` in the harness's
+  result.
 - Run no migration in the test. Each harness start copies its data directory from the migrated-data
   template: a data directory with every migration run.
   - `bun run test` and `bun run test:related` build the template with `bun run test:templates`
@@ -53,10 +51,10 @@ first start. To run one file, run `bun x rig e2e <path>`.
 
 - The test process holds a scripted model, and a provider double that answers in place of the
   outside service that a connector's tool reaches.
-- Queue one reply for each model request. A request that finds no reply left fails its step at once.
-  Expect one turn request per step unless compaction adds a summary or a retry. A tool result
-  reaches the model in a later step. Find a record's step in its `stepKey`, such as
-  `conversation:2`, the second step on the `conversation` thread.
+- Queue one reply for each model request. If the queue is empty, the step fails at once. Expect one
+  turn request per step unless compaction adds a summary or a retry. A tool result reaches the model
+  in a later step. Find a record's step in its `stepKey`, such as `conversation:2`, the second step
+  on the `conversation` thread.
 - Pass `isLoopToolSearch: true` to turn tool search on. Before a queued reply calls a deferred tool,
   the scripted model then answers the request with a search of its own, and keeps that reply for the
   next request. Queue no reply for the search.

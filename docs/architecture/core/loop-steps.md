@@ -1,10 +1,9 @@
 # Loop steps
 
-A turn can span several [task steps](./tasks.md#claims-and-leases). Each step runs under a lease and
-can store one answer to a turn request, then run the tools that answer called. After a crash the
-host can spend a step finishing those calls without asking the model anything. The host tracks
-progress in the [event log](./event-log.md), so a replacement guest needs no state from its
-predecessor.
+A turn can span several [task steps](./tasks.md#claims-and-leases). Under each lease, the host can
+store one answer to a turn request and run the tools the model called. After a crash the host can
+spend a step finishing those calls without asking the model anything. The host tracks progress in
+the [event log](./event-log.md), so a replacement guest needs no state from its predecessor.
 
 ```mermaid
 flowchart TD
@@ -21,8 +20,9 @@ flowchart TD
 
 A round consists of the calls in one assistant message and their results.
 [Transcript records](./loop-records.md) preserve the input the host prepared. The
-[guest](./loop-guest.md) handles a single request. [Conversation turns](./conversation-turns.md)
-explains when a step can also ask for a summary.
+[guest](./loop-guest.md) handles a single request. See
+[Conversation turns](./conversation-turns.md#compaction) for when the host can also ask for a
+summary.
 
 ## Recovery after a crash
 
@@ -72,9 +72,10 @@ count as a crash.
 
 ## Requests and limits
 
-A task's model call limit counts request starts across the turn, including compaction and attempts
-that never returned usage. [Spending](../policy/spending.md) uses the reported usage. When a step
-fails, the host accounts for the usage so far and excludes it from the turn's later total.
+The host counts each request start in the turn against the task's model call limit, including
+compaction and attempts that never returned usage. It calculates [spending](../policy/spending.md)
+from reported usage. When a step fails, the host accounts for the usage so far and excludes it from
+the turn's later total.
 
 The first crash interruption of a step gets a retry. Repeated interruptions count against the task's
 error limit. The conversation cannot fail permanently like a task, so a streak of open or

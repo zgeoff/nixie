@@ -14,9 +14,9 @@ computer page shows the desktop live, and the user can take it over and hand it 
 - browser: `computer.browser_open`, `computer.browser_navigate` and `computer.browser_reload` run at
   once on a site that no place names, and nixie stores each page it loads.
 - screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits on a
-  card that names the site and shows the screen with the click point, with a button that runs the
-  click and buttons that trust the place. Expect a screenshot with the result when it fits and the
-  next request still includes it.
+  card. Check the site and click point on the card. Look for a button to run the click and buttons
+  to trust the place. Expect a screenshot with the result when it fits and the next request still
+  includes it.
 - turn-details: the conversation names each call in the turn's details. Expanded, the group "Tools"
   holds a region per call, with its input, its result and "Forget this result".
 - watch: `/computer` shows the desktop as an image, and a status that says whether the computer is
@@ -48,9 +48,9 @@ bun verify browser snapshot --wait-ms 20000 --until-text 'The assistant opened t
 bun verify db query "select url from web_fetch_pages"
 ```
 
-Queue the reply for the turn after the answer, read the held click, and approve it on the approvals
-page with the button "Run computer.screen_click to <host>", where `<host>` is the site and port the
-card names. The newest outcome is the click's, and the model's input holds its result:
+Queue the reply for the turn after the answer. Read the held click on the approvals page. Approve it
+with "Run computer.screen_click to <host>" for the site and port on the card. Check that the latest
+outcome belongs to the click and the model's input includes the result.
 
 ```wringer
 bun verify action use-computer --kind screen --text 'The assistant clicked the middle of the screen.'

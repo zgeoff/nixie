@@ -73,6 +73,7 @@ test('it registers the image tools and lists the gallery when the config has an 
   }).toStrictEqual({
     imageTools: [
       'image.draw',
+      'image.forget',
       'image.import',
       'image.list',
       'image.name',

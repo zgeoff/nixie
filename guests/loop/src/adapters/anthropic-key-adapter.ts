@@ -53,7 +53,11 @@ export const anthropicKeyAdapter: ModelAdapter = {
           return fetch(url, {
             ...init,
             headers,
-            body: JSON.stringify({ ...body, ...buildProviderOrder(pin.endpoint) }),
+            body: JSON.stringify({
+              ...body,
+              model: profile.model,
+              ...buildProviderOrder(pin.endpoint),
+            }),
           });
         },
         apiKey: brokerPlaceholder,

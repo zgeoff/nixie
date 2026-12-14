@@ -89,10 +89,10 @@ Decision it informs: whether the Codex guest can send a `call` frame for each mo
 how it fills `modelCallUsageSchema`.
 
 `thread/tokenUsage/updated` arrives once for each model call, and its `tokenUsage.last` equals the
-usage that the model API's `response.completed` event held for that call [measured]. Each turn
-except the compaction and the websocket turn saw one notification for its own `turnId` per proxy
-request [measured]. The websocket turn counts 2 proxy requests for 1 model call, because 1 of them
-is the refused upgrade [measured].
+usage that the model API's `response.completed` event held for that call [measured]. Except during
+compaction and the websocket turn, we received one notification per proxy request with the
+corresponding `turnId` [measured]. We counted 2 proxy requests for 1 model call on the websocket
+turn because one request was the refused upgrade [measured].
 
 Codex also sends the notification when no model call happened: once after `thread/resume`, once
 after `thread/fork`, and twice around the compaction's own call [measured]. The resume and fork

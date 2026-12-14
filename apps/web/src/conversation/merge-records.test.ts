@@ -231,3 +231,25 @@ test('it drops the text of a summary after an invalidation with no scope, past a
 
   expect(merged.records.at(1)?.summary).toStrictEqual({ summaryTokens: 700, trigger: 'threshold' });
 });
+
+test('it leaves a discarded draft out of the chat after a forget', () => {
+  const reply = buildMockLogRecord({
+    kind: 'model.reply',
+    message: { text: 'A draft.' },
+    sequence: 3,
+  });
+
+  const discard = buildMockLogRecord({
+    kind: 'model.reply_voided',
+    voidedReply: { sequence: 3, reason: 'attempt_lost' },
+    sequence: 4,
+  });
+
+  const forget = buildMockLogRecord({
+    kind: 'record.forgotten',
+    forget: { sequence: 3 },
+    sequence: 5,
+  });
+
+  expect(mergeRecords([reply], [discard, forget]).records).toStrictEqual([discard, forget]);
+});

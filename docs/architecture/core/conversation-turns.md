@@ -60,7 +60,7 @@ configured share of the model's context window. It counts cached and uncached in
 so tokens the provider reports for images count too. If a turn request overflows the context window,
 the host can ask for a summary before trying the turn request again.
 
-The summary request carries text in place of images and gives the model no tools. On success the
+When asking for a summary, the host replaces images with text and sends no tools. On success the
 host commits the model's answer, the summary and a fresh transcript opening together. Only then can
 it discard the superseded transcript's keys. The opening keeps the tools the model already loaded so
 it can continue using them without another search.
@@ -72,10 +72,10 @@ summary would have no more history to compress.
 
 ## Turn input capture
 
-The transcript records the input the host prepared. To inspect the bytes a provider would receive,
-the optional turn input log captures request bodies at the
-[model gateway](../policy/model-gateway.md). One capture covers the requests of one step. If the
-host cannot open it, the step can still send its requests.
+The transcript records the input the host prepared. With the optional turn input log on, the
+[model gateway](../policy/model-gateway.md) captures request bodies so the user can inspect the
+bytes a provider would receive. One capture covers the requests of one step. If the host cannot open
+it, the step can still send its requests.
 
 The host tags the gateway URL with a capture ID and a public key. The gateway strips the tag and
 seals captured bytes in its spool. The host rejects bodies that contain a secret value it checks

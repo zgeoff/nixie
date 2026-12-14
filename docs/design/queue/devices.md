@@ -56,9 +56,9 @@ type ScreenContent = … | { kind: 'page'; page: string }; // a notebook page's 
   at least 3 seconds.
 - The browser's own camera permission stays on the device. The device asks for it when you switch
   the camera on, and a look fails with `CAMERA_OFF` when the browser refuses.
-- The still goes beside the result, subject to the same per-request limits as a fetched image, and
-  into the `device.looked` record's sealed attachments, so a forget erases it. It never becomes an
-  image the assistant can edit, import or send.
+- Nixie sends the still with the result under the same per-request limits as a fetched image. It
+  seals the still as an attachment to `device.looked` so a forget erases it. The assistant cannot
+  edit, import or send the still.
 - A look that gets no answer within 10 seconds of the look event returns `OFFLINE`.
 - `device.look` checks in this order and returns the first refusal: `UNKNOWN_DEVICE`, `CAMERA_OFF`,
   `NO_NOTICE`, then `OFFLINE`.
