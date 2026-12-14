@@ -46,6 +46,7 @@ export async function writeCompactionRecords(
         buildTranscriptOpened(loop, {
           reason: 'compaction',
           summary: getSummarySequence(records),
+          surroundingsVersion: opening.record.status['surroundings'],
           sent: { ...answer.sent, tools },
           messages: opening.messages,
         }),

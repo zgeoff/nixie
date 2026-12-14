@@ -13,6 +13,7 @@ import { useOutbox } from '../outbox/use-outbox';
 import { css } from '../styled-system/css';
 import { BudgetNotice } from './budget-notice';
 import { CompactionFailureNotice } from './compaction-failure-notice';
+import { CompanySwitch } from './company-switch';
 import { Composer } from './composer';
 import { ConversationFailureNotice } from './conversation-failure-notice';
 import { ConversationList } from './conversation-list';
@@ -153,6 +154,7 @@ export function Conversation(props: ConversationProps): ReactNode {
       <header className={header}>
         <div className={headerRow}>
           <div className={headerControls}>
+            {props.thread === 'conversation' && !conversation.unavailable && <CompanySwitch />}
             <VoiceTypingControl />
             <TranscriptSwitch isOn={transcript.isOn} onChange={transcript.setOn} />
             <ThemePicker />

@@ -5,8 +5,10 @@ import { HttpResponse, delay, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { MicrophoneContext } from '../microphone/microphone-context';
+import { publishMockChanged } from '../mocks/mock-live';
 import { server } from '../mocks/server';
 import { store } from '../mocks/store';
+import { surroundingsRows } from '../mocks/surroundings-rows';
 import { buildStubMicrophone } from '../test-utils/build-stub-microphone';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -29,6 +31,106 @@ test('it shows the conversation the API holds', async () => {
   const list = await rendered.findByRole('list', { name: 'Conversation' });
 
   expect(list).toHaveTextContent('You Is it raining?Forgetnixie Not yet.');
+});
+
+test('it lets the owner share company in the main controls and names the companion', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const control = await rendered.findByRole('switch', { name: 'I have company' });
+
+  expect(control).toHaveAccessibleDescription('Let Aster know when other people are around.');
+
+  await ctx.user.click(control);
+
+  await waitFor(() => {
+    expect(control).toBeChecked();
+  });
+
+  expect(surroundingsRows.all().map((row) => [row.hasCompany, row.version])).toStrictEqual([
+    [true, 1],
+  ]);
+});
+
+test('it follows a company change from another signed-in client', async () => {
+  await createDeviceSession();
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const control = await rendered.findByRole('switch', { name: 'I have company' });
+
+  await surroundingsRows.create({ hasCompany: true, version: 1 });
+
+  publishMockChanged(['nixie']);
+
+  await waitFor(() => {
+    expect(control).toBeChecked();
+  });
+});
+
+test('it shows the latest choice and asks for another tap after a conflict', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const control = await rendered.findByRole('switch', { name: 'I have company' });
+
+  await surroundingsRows.create({ hasCompany: false, version: 2 });
+  await ctx.user.click(control);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Another client changed this setting.');
+  expect(control).not.toBeChecked();
+  expect(surroundingsRows.all()).toHaveLength(1);
+});
+
+test('it asks for another tap when the conversation reopens after an unconfirmed change', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const control = await rendered.findByRole('switch', { name: 'I have company' });
+
+  server.use(http.post('*/rpc/surroundings/set', () => HttpResponse.error(), { once: true }));
+
+  await ctx.user.click(control);
+  await rendered.findByRole('alert');
+
+  rendered.rerender(<div />);
+  rendered.rerender(<Conversation thread="conversation" />);
+
+  const retry = await rendered.findByRole('alert');
+
+  expect(retry).toHaveTextContent('Check the switch and tap again');
+  expect(surroundingsRows.all()).toHaveLength(0);
+});
+
+test('it keeps the confirmed company choice after a failed tap', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const control = await rendered.findByRole('switch', { name: 'I have company' });
+
+  server.use(http.post('*/rpc/surroundings/set', () => HttpResponse.error(), { once: true }));
+
+  await ctx.user.click(control);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('Check the switch and tap again');
+  expect(control).not.toBeChecked();
+  expect(surroundingsRows.all()).toHaveLength(0);
 });
 
 test('it turns on voice typing from the header, asking for the microphone once and stopping it at once', async () => {
@@ -294,6 +396,7 @@ test('it says live updates are unavailable while the live stream keeps failing',
   const notice = await rendered.findByRole('status');
 
   expect(notice).toHaveTextContent('Live updates unavailable');
+  expect(rendered.queryByRole('switch', { name: 'I have company' })).toBeNull();
 });
 
 test('it clears the failure notice once a turn succeeds', async () => {

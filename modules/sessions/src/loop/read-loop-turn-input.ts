@@ -29,6 +29,7 @@ export interface TurnInputPlan {
 
   // true to read the opening record's blocks too
   readonly isOpening: boolean;
+  readonly surroundingsVersion?: number;
 
   // the text of a compaction's summary, which the opening holds in place of recent turns
   readonly summary?: string;
@@ -85,6 +86,7 @@ export async function readLoopTurnInput(
     imageBudget: loop.images,
     isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,
+    surroundingsVersion: plan.surroundingsVersion ?? 0,
     ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });
 

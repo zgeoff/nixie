@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { modelInputAddedCodec } from '@heynixie/models';
+import { modelInputAddedCodec, modelTranscriptOpenedCodec } from '@heynixie/models';
 import { isClockOnly } from '../inbox/is-clock-only';
 import type { SessionStart } from '../types';
 import { collectNamedInbox } from './build-loop-result';
@@ -15,8 +15,9 @@ import { writeStepRecords } from './write-step-records';
 export async function writeTurnInput(loop: LoopStep, start: SessionStart | null): Promise<void> {
   const run = loop.step.run;
   const turn = collectTurnRecords(loop.records);
+  const transcript = collectTranscript(loop.records);
 
-  const turnInputs = collectTranscript(loop.records).filter(
+  const turnInputs = transcript.filter(
     (record) => isInboxInput(record) && turn.some((entry) => entry.sequence === record.sequence),
   );
 
@@ -27,7 +28,18 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
     return;
   }
 
-  const rendered = await readLoopTurnInput(loop.step, unread, { start, isOpening: false });
+  const [opening] = transcript;
+
+  const surroundingsVersion =
+    opening?.kind === modelTranscriptOpenedCodec.kind
+      ? modelTranscriptOpenedCodec.decode(opening.payload).surroundingsVersion
+      : undefined;
+
+  const rendered = await readLoopTurnInput(loop.step, unread, {
+    start,
+    isOpening: false,
+    surroundingsVersion: surroundingsVersion ?? 0,
+  });
 
   const read = new Set(rendered.read);
 

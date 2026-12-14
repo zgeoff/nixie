@@ -3,6 +3,7 @@ import type { StepInput, TaskBrief } from '@heynixie/tasks/task';
 import type { SessionPoint } from '@heynixie/wire/guest';
 import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
+import { buildSurroundingsStatus } from '../session/build-surroundings-status';
 import type { BriefPlace } from '../session/pick-brief-place';
 import type { OpeningRecord, SessionOpening } from '../session/read-session-opening';
 import { readSessionOpening } from '../session/read-session-opening';
@@ -79,6 +80,7 @@ export async function runPlannedTurn(
     view: { messaging: turn.run.messaging, wake: turn.input.wake },
     session: { key: turn.sessionKey, invalidatedThrough: turn.invalidatedThrough },
     toldWaitNotices: turn.toldWaitNotices,
+    surroundingsVersion: opening?.record.status['surroundings'] ?? 0,
     openingSources: opening?.sources ?? [],
   });
 
@@ -116,7 +118,10 @@ export async function readOpening(
     messaging: turn.run.messaging,
     inbox: turn.input.inbox,
     model: turn.run.profile.profile.model,
-    status: turn.run.status,
+    status:
+      turn.run.frame.kind === 'conversation'
+        ? [...turn.run.status, buildSurroundingsStatus(turn)]
+        : turn.run.status,
     ...(turn.run.readTurnNote === undefined ? {} : { readTurnNote: turn.run.readTurnNote }),
     ...(summary === undefined ? {} : { summary }),
   });

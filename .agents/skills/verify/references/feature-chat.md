@@ -9,7 +9,6 @@ question and for a follow-up.
 
 - Tap “I have company” to tell the companion when other people are around. Either change wakes only
   the main conversation. The companion can finish silently.
-
 - turn: the "Conversation" list shows the message after "You", a collapsed group with the turn's
   details, then the reply after "nixie". The spinner "nixie is working" shows while the turn runs.
 - turn-details: the collapsed group names the session, the tools the turn called, its token count
@@ -35,25 +34,26 @@ question and for a follow-up.
 ## How a user reaches it
 
 - Open the main conversation and tap “I have company” beside the transcript checkbox.
-
 - Open `/`, the "Conversation" link of the main navigation, type into "Message" and press "Send".
 - Press "Audio" and choose a file, then send the message.
 
 ## How to drive it
 
-On `local`, queue a reply before each tap on “I have company”. Wait for the reply and check the
-model input for the change. When the tap starts a session, look in the opening status.
+On `local`, start with “I have company” off. Queue a reply before each tap. Check what the model
+received before and after the change.
 
 ```wringer
 bun verify browser goto /
+bun verify model received --text 'has company'
 bun verify action script-reply --text 'The kettle is on.'
 bun verify browser click --role switch --name 'I have company'
 bun verify browser snapshot --until-text 'The kettle is on.'
-bun verify model input
+bun verify model received --text 'has company'
 bun verify db query "select payload from records where kind = 'conversation.surroundings' order by sequence desc limit 1"
 ```
 
-Reload the page and compare the switch with the saved choice.
+Reload the page and compare the switch with the saved choice. To check the other direction, use a
+different reply and search for “turned off ‘I have company’” instead.
 
 On `local`, queue the reply first, then send the message the way a user does, and read the records
 the turn wrote. `data.records` holds your message, then the reply:

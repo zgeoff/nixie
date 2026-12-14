@@ -17,6 +17,7 @@ export interface TranscriptOpening {
 
   // the sequence of the summary record the opening holds, or null for none
   readonly summary: number | null;
+  readonly surroundingsVersion: number | string | undefined;
   readonly sent: OpeningDefinitions;
   readonly messages: readonly InputMessage[];
 }
@@ -30,6 +31,9 @@ export function buildTranscriptOpened(loop: LoopStep, opening: TranscriptOpening
     ...run.model,
     reason: opening.reason,
     summary: opening.summary,
+    ...(typeof opening.surroundingsVersion === 'number'
+      ? { surroundingsVersion: opening.surroundingsVersion }
+      : {}),
     cacheKey: crypto.randomUUID(),
     systemHash: hashText(opening.sent.system),
     toolsHash: hashTools(opening.sent.tools),
