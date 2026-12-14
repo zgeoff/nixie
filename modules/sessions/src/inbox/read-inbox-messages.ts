@@ -83,16 +83,12 @@ export async function readInboxMessages(
     // the images are sized before any is read, so a message the batch stops before reads none
     const reply = read.replies?.get(record.sequence) ?? null;
 
-    const tally =
-      await readImageTally(context, record, reply);
+    const tally = await readImageTally(context, record, reply);
 
     const isLeftOut = isImageLeftOut(tally, read);
     const images = isLeftOut ? noImages : tally;
 
-    if (
-      messages.length > 0 &&
-      isPastImageBudget(spent, images, read.imageBudget)
-    ) {
+    if (messages.length > 0 && isPastImageBudget(spent, images, read.imageBudget)) {
       return { records: sortBySequence(taken), messages, silent, leftOut };
     }
 
@@ -147,10 +143,7 @@ function groupSettlements(
 // A reader that leaves out the images of a message whose images alone pass the budget takes none
 // of their bytes, and the message takes none of the budget.
 function isImageLeftOut(tally: ImageTally, read: InboxRead): boolean {
-  return (
-    read.isOversizedLeftOut === true &&
-    isPastImageBudget(noImages, tally, read.imageBudget)
-  );
+  return read.isOversizedLeftOut === true && isPastImageBudget(noImages, tally, read.imageBudget);
 }
 
 function sortBySequence(records: readonly LogRecord[]): readonly LogRecord[] {

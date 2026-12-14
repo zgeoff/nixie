@@ -36,7 +36,6 @@ export interface SessionTurn {
 
   readonly invalidatedThrough: number;
 
-
   // the wait notices in the inbox that an earlier turn's opening told
   readonly toldWaitNotices: ReadonlySet<number>;
 
