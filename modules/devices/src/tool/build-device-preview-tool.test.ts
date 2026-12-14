@@ -261,6 +261,16 @@ test('it draws the regions that hold content into the page it sends', async () =
   });
 });
 
+test('it limits long renderer messages to 2000 characters', async () => {
+  const ctx = await setupTest();
+
+  ctx.draw.mockResolvedValue({ kind: 'failed', reason: 'x'.repeat(2100) });
+
+  const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID });
+
+  expect(outcome).toHaveProperty('result.message', 'x'.repeat(2000));
+});
+
 test('it still explains a failure when the renderer gives no reason', async () => {
   const ctx = await setupTest();
 
@@ -269,7 +279,10 @@ test('it still explains a failure when the renderer gives no reason', async () =
   const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID });
 
   expect(outcome).toMatchObject({
-    result: { picture: 'unavailable', message: 'The renderer failed without giving a reason.' },
+    result: {
+      picture: 'unavailable',
+      message: 'The renderer gave no reason. Try the preview again.',
+    },
     images: [],
   });
 });
@@ -291,7 +304,7 @@ test('it returns no picture when no render sandbox is set up', async () => {
       pixelRatio: 2,
       errors: [],
       picture: 'unavailable',
-      message: 'No preview renderer is configured.',
+      message: 'No preview renderer is configured. Ask the owner to enable it.',
     },
     images: [],
   });
@@ -329,7 +342,11 @@ test('it explains why a picture over the image limit cannot be saved', async () 
   const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID, save: true });
 
   expect(outcome).toMatchObject({
-    result: { picture: 'unavailable', message: 'The preview exceeds the image limit.', errors: [] },
+    result: {
+      picture: 'unavailable',
+      message: 'The preview exceeds the image limit. Try a lower display resolution.',
+      errors: [],
+    },
     images: [],
   });
 
@@ -668,7 +685,13 @@ test('it marks the picture and the errors as outside content, because a page can
     readCallSession: ctx.readCallSession,
   }).find((candidate) => candidate.name === 'device.preview');
 
-  expect(tool?.declaration.results).toMatchObject({
+  expect(tool?.declaration.results).toStrictEqual({
+    device: 'owner_data',
+    width: 'owner_data',
+    height: 'owner_data',
+    pixelRatio: 'owner_data',
+    image: 'owner_data',
+    refused: 'owner_data',
     picture: 'untrusted',
     errors: 'untrusted',
     message: 'untrusted',

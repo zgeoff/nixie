@@ -57,7 +57,12 @@ export async function runDevicePreview(
   }
 
   if (options.preview === undefined) {
-    return { pixels, errors, picture: null, message: 'No preview renderer is configured.' };
+    return {
+      pixels,
+      errors,
+      picture: null,
+      message: 'No preview renderer is configured. Ask the owner to enable it.',
+    };
   }
 
   return {
@@ -109,14 +114,19 @@ async function drawPicture(
   if (outcome.kind === 'failed') {
     return {
       picture: null,
-      message: outcome.reason.trim() || 'The renderer failed without giving a reason.',
+      message:
+        outcome.reason.trim().slice(0, 2000) ||
+        'The renderer gave no reason. Try the preview again.',
     };
   }
 
   // The picture keeps the device's exact size. One past the byte limit that the model takes has no
   // room, so the preview has no picture.
   if (outcome.png.byteLength > imageLimits.bytes) {
-    return { picture: null, message: 'The preview exceeds the image limit.' };
+    return {
+      picture: null,
+      message: 'The preview exceeds the image limit. Try a lower display resolution.',
+    };
   }
 
   const sources = images.sources;
