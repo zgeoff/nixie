@@ -6,6 +6,11 @@ import { createTestClient, sendClientMessage, startInProcessNixie } from '../tes
 
 async function setupTest() {
   const nixie = await startInProcessNixie({
+    isGoogleOff: true,
+    isMcpOff: true,
+    isDevicesOff: true,
+    isComputerOff: true,
+    isCodeOff: true,
     hasStarterRules: false,
     beforeStart: async (files) => {
       const definitions = join(dirname(files.configPath), 'definitions');
@@ -44,16 +49,16 @@ test('it shows the owner an approved task.define that the define refused as fail
 
   ctx.nixie.guest.addReplies(
     {
-      toolUse: {
-        name: 'task.define',
-        input: { name: 'Water the tomatoes', brief: 'Water them.', trigger },
-      },
-    },
-    {
-      toolUse: {
-        name: 'task.define',
-        input: { name: 'Water the tomatoes', brief: 'Water them well.', trigger },
-      },
+      toolUses: [
+        {
+          name: 'task.define',
+          input: { name: 'Water the tomatoes', brief: 'Water them.', trigger },
+        },
+        {
+          name: 'task.define',
+          input: { name: 'Water the tomatoes', brief: 'Water them well.', trigger },
+        },
+      ],
     },
     { text: 'I asked you first.' },
     { text: 'Done.' },
@@ -93,16 +98,10 @@ test('it tells the next turn that the approved task.define failed, with the refu
 
   ctx.nixie.guest.addReplies(
     {
-      toolUse: {
-        name: 'task.define',
-        input: { name: 'Feed the cat', brief: 'Feed her.', trigger },
-      },
-    },
-    {
-      toolUse: {
-        name: 'task.define',
-        input: { name: 'Feed the cat', brief: 'Feed her twice.', trigger },
-      },
+      toolUses: [
+        { name: 'task.define', input: { name: 'Feed the cat', brief: 'Feed her.', trigger } },
+        { name: 'task.define', input: { name: 'Feed the cat', brief: 'Feed her twice.', trigger } },
+      ],
     },
     { text: 'I asked you first.' },
     { text: 'One of them was refused.' },

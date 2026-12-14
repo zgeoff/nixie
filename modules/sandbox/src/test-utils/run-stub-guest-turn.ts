@@ -1,4 +1,9 @@
-import type { LoopHostFrame, ModelAnswer, ModelCallUsage } from '@heynixie/wire/loop';
+import type {
+  LoopHostFrame,
+  ModelAnswer,
+  ModelCallUsage,
+  ToolDeclaration,
+} from '@heynixie/wire/loop';
 import { jsonObjectSchema } from '@heynixie/wire/loop';
 
 interface StubToolUse {
@@ -20,7 +25,10 @@ export type StubGuestReply =
 
       readonly isReasoningLast?: boolean;
     }
-  | { readonly toolUse: StubToolUse }
+  | {
+      readonly toolUse: StubToolUse;
+      readonly onTools?: (tools: readonly ToolDeclaration[]) => void;
+    }
   | { readonly toolUses: readonly [StubToolUse, ...StubToolUse[]] }
   | { readonly overflow: 'blocking_limit' | 'prompt_too_long' }
   | { readonly modelAuthRefusal: string }
@@ -61,6 +69,10 @@ export async function runStubGuestTurn(
   };
 
   if ('toolUse' in reply || 'toolUses' in reply) {
+    if ('toolUse' in reply) {
+      reply.onTools?.(frame.input.tools);
+    }
+
     const calls = 'toolUse' in reply ? [reply.toolUse] : reply.toolUses;
     const id = `test-${String(frame.request)}`;
 
