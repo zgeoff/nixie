@@ -15,7 +15,7 @@ services:
   # files keep their host owner and mode, so nixie's user could otherwise read neither. It runs on
   # every start, so a changed file on the host reaches nixie at the next up.
   setup:
-    image: ghcr.io/zgeoff/nixie:0.121.0@sha256:8d6e02a405f8b356e21f843901adbd2c60a7df98d8881a62045361d8e02a8f42
+    image: ghcr.io/zgeoff/nixie:0.170.1@sha256:10c04038444cc6d4b7b380bb57ad7fe8af1afc3e87276c3b971444c1b7e2e6bb
     user: '0:0'
     entrypoint:
       - sh
@@ -50,7 +50,7 @@ services:
     restart: 'no'
 
   nixie:
-    image: ghcr.io/zgeoff/nixie:0.121.0@sha256:8d6e02a405f8b356e21f843901adbd2c60a7df98d8881a62045361d8e02a8f42
+    image: ghcr.io/zgeoff/nixie:0.170.1@sha256:10c04038444cc6d4b7b380bb57ad7fe8af1afc3e87276c3b971444c1b7e2e6bb
     command: ['serve']
     environment:
       # sops finds the age key here when nixie decrypts its secrets file at start
@@ -79,7 +79,7 @@ services:
   # volume, and holds the backup passwords and none of nixie's secrets. A variable with no value
   # passes through from your shell, and the job names the one that is missing when it starts.
   nixie-backup:
-    image: ghcr.io/zgeoff/nixie-backup:0.121.0@sha256:f85b26d11284634fa529bb21da6ede92c15c7c5fba93507b6d6feac4e385f490
+    image: ghcr.io/zgeoff/nixie-backup:0.170.1@sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d
     command: ['loop']
     environment:
       HOME: /tmp
@@ -105,7 +105,7 @@ services:
 
   # prints a code that signs one device in; start it with docker compose run --rm enrol
   enrol:
-    image: ghcr.io/zgeoff/nixie:0.121.0@sha256:8d6e02a405f8b356e21f843901adbd2c60a7df98d8881a62045361d8e02a8f42
+    image: ghcr.io/zgeoff/nixie:0.170.1@sha256:10c04038444cc6d4b7b380bb57ad7fe8af1afc3e87276c3b971444c1b7e2e6bb
     command: ['enrol-code']
     profiles: ['enrol']
     volumes:
@@ -119,7 +119,7 @@ services:
         condition: service_healthy
 
   web:
-    image: ghcr.io/zgeoff/nixie-web:0.121.0@sha256:34d7b2dfc09db7f6ac9abcc79fd7d89e3270463785c46e914540b762c8dd6fb5
+    image: ghcr.io/zgeoff/nixie-web:0.170.1@sha256:4147a0d54ec6282bd70c427bc89ada064df7474fde8ccf2cbc9e024c236eb1df
     environment:
       NIXIE_API_URL: http://nixie:8080
     tmpfs:
