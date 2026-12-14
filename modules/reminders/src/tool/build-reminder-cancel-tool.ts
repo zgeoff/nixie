@@ -1,12 +1,10 @@
-import { withWriteTransaction } from '@heynixie/log/records';
 import { defineTool } from '@heynixie/tools/definition';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import { readReminderByShortID } from '../reminder/read-reminder-by-short-id';
-import { writeReminderCancel } from '../reminder/write-reminder-cancel';
+import { runReminderCancel } from '../reminder/run-reminder-cancel';
 import type { RemindersContext } from '../types';
 import { buildUnknownSentence } from './build-unknown-sentence';
-import { pickInactiveSentence } from './pick-inactive-sentence';
+import { inactiveSentences } from './pick-inactive-sentence';
 import { refuseReminder } from './refuse-reminder';
 import { reminderCancelInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
@@ -30,31 +28,19 @@ export function buildReminderCancelTool(context: RemindersContext): ToolDefiniti
     },
     execution: 'direct',
     run: async (call) => {
-      const input = call.input;
-      const shortID = input.reminder;
+      const shortID = call.input.reminder;
 
-      const outcome = await withWriteTransaction(
-        context.log.writer,
-        async (tx): Promise<ToolOutcome> => {
-          const found = await readReminderByShortID(tx, shortID);
+      const outcome = await runReminderCancel(context, shortID);
 
-          if (found === null) {
-            return refuseReminder('UNKNOWN_REMINDER', buildUnknownSentence(shortID));
-          }
+      if (outcome.kind === 'not_found') {
+        return refuseReminder('UNKNOWN_REMINDER', buildUnknownSentence(shortID));
+      }
 
-          const inactive = pickInactiveSentence(found);
+      if (outcome.kind === 'inactive') {
+        return refuseReminder('NOT_ACTIVE', inactiveSentences[outcome.state]);
+      }
 
-          if (inactive !== null) {
-            return refuseReminder('NOT_ACTIVE', inactive);
-          }
-
-          await writeReminderCancel(tx, context, found);
-
-          return { status: 'ok', result: { reminder: found.shortID } };
-        },
-      );
-
-      return outcome;
+      return { status: 'ok', result: { reminder: outcome.shortID } };
     },
   });
 }

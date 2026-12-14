@@ -7,7 +7,7 @@ export { readReminderByShortID } from './reminder/read-reminder-by-short-id';
 export type { StoredReminderVersion } from './reminder/read-reminder-version';
 export { readReminderVersion } from './reminder/read-reminder-version';
 export { writeReminderVersion } from './reminder/write-reminder-version';
-export { writeReminderCancel } from './reminder/write-reminder-cancel';
+export { runReminderCancel } from './reminder/run-reminder-cancel';
 export type { SetReminder, WrittenReminder } from './reminder/write-reminder-set';
 export { writeReminderSet } from './reminder/write-reminder-set';
 export { writeReminderUpdate } from './reminder/write-reminder-update';
