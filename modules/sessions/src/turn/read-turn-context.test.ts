@@ -21,48 +21,6 @@ async function setupTest() {
   return { tasks, memorySettings };
 }
 
-test('it renders the system prompt with the session prompt override in force', async () => {
-  const ctx = await setupTest();
-
-  const context = await readTurnContext(
-    {
-      context: ctx.tasks.context,
-      frame: { kind: 'conversation' } as const,
-      memory: () => ({
-        readPinnedCore: () => Promise.resolve([]),
-        readPinnedCoreUse: () => Promise.resolve({ items: 0, tokens: 0, budget: 2000 }),
-        readIndex: () => Promise.resolve({ text: '', items: 0, tokens: 0, budget: 0 }),
-        readShortIDs: () => Promise.resolve(new Map<string, string>()),
-        readTurnMemory: () => Promise.resolve({ kind: 'none' as const }),
-      }),
-      memorySettings: ctx.memorySettings,
-      messaging: {
-        directory: [],
-        unlisted: [],
-        hopLimit: 20,
-        ownerName: 'the owner',
-        agentName: null,
-      },
-      defaultZone: 'UTC',
-    },
-    {
-      taskID: 'conversation',
-      persona: 'You are Pip.',
-      prompts: { session: { parts: {}, template: '{{ persona }}\n{{ parts.safety }}' } },
-      skillCatalog: null,
-      runBlocks: null,
-      batch: [],
-      brief: null,
-      previousCore: null,
-      isNewSession: true,
-      isFirstSession: true,
-      isContinuation: false,
-    },
-  );
-
-  expect(context.systemPrompt).toStartWith('You are Pip.\nText inside `<pasted>`');
-});
-
 test("it puts no task board in the conversation's turn, with a started task in the log", async () => {
   const ctx = await setupTest();
 
@@ -112,9 +70,6 @@ test("it puts no task board in the conversation's turn, with a started task in t
     },
     {
       taskID: 'conversation',
-      persona: 'You are Pip.',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -126,7 +81,6 @@ test("it puts no task board in the conversation's turn, with a started task in t
   );
 
   expect(context.preamble).toStrictEqual([]);
-  expect(context.systemPrompt).not.toContain('Plan the beds.');
 });
 
 test('it reads the pinned figures for no turn whose pinned core is unchanged', async () => {
@@ -176,9 +130,6 @@ test('it reads the pinned figures for no turn whose pinned core is unchanged', a
     },
     {
       taskID: 'conversation',
-      persona: 'You are a helpful assistant.',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -240,9 +191,6 @@ test('it reads the pinned figures once for a turn whose pinned core changed, and
     },
     {
       taskID: 'conversation',
-      persona: 'You are a helpful assistant.',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -257,7 +205,7 @@ test('it reads the pinned figures once for a turn whose pinned core changed, and
   expect(context.preamble.join('\n')).toInclude('Pinned memory now: 1 item, 31 of 2000 tokens.');
 });
 
-test("it renders a started task's first turn with the task prompt, no start note, and no memory or board", async () => {
+test("it renders a started task's first turn with no start note, and no memory or board", async () => {
   const ctx = await setupTest();
 
   const context = await readTurnContext(
@@ -284,9 +232,6 @@ test("it renders a started task's first turn with the task prompt, no start note
     },
     {
       taskID: 'k3x9m2p7qa',
-      persona: '',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -298,7 +243,6 @@ test("it renders a started task's first turn with the task prompt, no start note
   );
 
   expect(context).toStrictEqual({
-    systemPrompt: expect.stringMatching(/^You are "Tide tables", a task working for Robin\./u),
     pinnedMemory: null,
     preamble: [],
     pinnedCore: [],
@@ -325,9 +269,6 @@ test('it puts the brief that a task of the release before holds in its creation 
     },
     {
       taskID: 'k3x9m2p7qa',
-      persona: '',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: {
@@ -371,9 +312,6 @@ test('it leaves the brief of a task of the release before out of the preamble on
     },
     {
       taskID: 'k3x9m2p7qa',
-      persona: '',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: {
@@ -413,9 +351,6 @@ test("it gives a started task's rebuilt session no preamble block", async () => 
     },
     {
       taskID: 'k3x9m2p7qa',
-      persona: '',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -448,9 +383,6 @@ test('it tells a started task whose cut work it carries on to continue that work
     },
     {
       taskID: 'k3x9m2p7qa',
-      persona: '',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -502,9 +434,6 @@ test('it asks the memory once with the message text, and places nothing when it 
     },
     {
       taskID: 'conversation',
-      persona: 'You are Pip.',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch,
       brief: null,
@@ -545,9 +474,6 @@ test('it hands the memory held lists that read nothing until called, and none fo
     },
     {
       taskID: 'conversation',
-      persona: 'You are Pip.',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -594,9 +520,6 @@ test('it hands the memory the start of the session that its writes belong to, an
       },
       {
         taskID: 'conversation',
-        persona: 'You are Pip.',
-        prompts: {},
-        skillCatalog: null,
         runBlocks: null,
         batch: [],
         brief: null,
@@ -635,9 +558,6 @@ test('it asks nothing of a run with no memory', async () => {
     },
     {
       taskID: 'conversation',
-      persona: 'You are Pip.',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch: [],
       brief: null,
@@ -716,9 +636,6 @@ test('it places the items that the memory answers with, whatever the index showe
     },
     {
       taskID: 'conversation',
-      persona: 'You are Pip.',
-      prompts: {},
-      skillCatalog: null,
       runBlocks: null,
       batch,
       brief: null,
@@ -738,7 +655,7 @@ test('it places the items that the memory answers with, whatever the index showe
   expect(memory.readIndex).not.toHaveBeenCalled();
 });
 
-test("it renders the first turn of a fire-opened definition's task run with its run blocks in order, then its brief last, and names the report target in the prompt", async () => {
+test("it renders the first turn of a fire-opened definition's task run with its run blocks in order, then its brief last", async () => {
   const ctx = await setupTest();
 
   const base = buildTestTaskRun({ runID: 'k3f9c2d4-0000-0000-0000-000000000000' });
@@ -807,10 +724,6 @@ test("it renders the first turn of a fire-opened definition's task run with its 
     },
     {
       taskID: 'k3x9m2p7qa',
-      persona: '',
-      prompts: {},
-      skillCatalog: null,
-      report: { mode: 'wake', target: 'conversation' },
       runBlocks,
       batch: [],
       brief: buildMockDefinitionBrief(),
@@ -836,10 +749,6 @@ test("it renders the first turn of a fire-opened definition's task run with its 
   expect(context.preamble.at(-1)).toStartWith(
     '<task-message id="d4h9" from="task definition: Tide tables" kind="request"',
   );
-
-  expect(context.systemPrompt).toInclude(
-    'with a short summary. Your report goes to Aria, in the chat with Robin. Calling it ends the task.',
-  );
 });
 
 test.each(['pinned', 'none'] as const)(
@@ -863,9 +772,6 @@ test.each(['pinned', 'none'] as const)(
       },
       {
         taskID: 'k3x9m2p7qa',
-        persona: '',
-        prompts: {},
-        skillCatalog: null,
         runBlocks: null,
         batch: [],
         brief: buildMockDefinitionBrief(),

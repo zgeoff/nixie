@@ -1,10 +1,11 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
 import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { bindHarness, transcriptOpenedFieldsSchema } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
+import type { PromptOverrides } from '@heynixie/prompts';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
 import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask, recoveryNoticeCodec } from '@heynixie/tasks/task';
@@ -15,6 +16,7 @@ import { buildMockToolDefinition, buildServerToolSource } from '@heynixie/tools/
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import type { ConversationRunnerOptions } from '../session/start-conversation-runner';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import { buildMockLoopCallAnswer } from '../test-utils/build-mock-loop-call-answer';
@@ -28,7 +30,8 @@ import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
-interface RunnerOverrides {
+interface RunnerOverrides extends Pick<ConversationRunnerOptions, 'readToolGroups'> {
+  readonly prompts?: PromptOverrides;
   readonly conversationClockEnabled?: boolean;
   readonly sandboxes?: SandboxAdapter;
 
@@ -151,6 +154,9 @@ async function setupTest() {
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
         tools: overrides.tools ?? host.endpoint,
+        ...(overrides.readToolGroups === undefined
+          ? {}
+          : { readToolGroups: overrides.readToolGroups }),
         toolNames: [
           'notes_read',
           'beds_photo',
@@ -163,7 +169,7 @@ async function setupTest() {
         command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
         getDefinitions: () => ({
           persona: 'You keep the garden log.',
-          prompts: {},
+          prompts: overrides.prompts ?? {},
           personaHash: 'sha256:persona-test',
           policyHash: 'sha256:policy-test',
         }),
@@ -1179,6 +1185,39 @@ test("it sends nothing after a round whose first result's images alone pass the 
     ['model.input_added', 'tool'],
     ['task.step_errored', 'images_over_limit'],
   ]);
+});
+
+test('it reads the groups of deferred tools once for the prompt it sends on a new turn', async () => {
+  const ctx = await setupTest();
+
+  const readToolGroups = mock(() =>
+    Promise.resolve([{ id: 'garden', text: 'Read planting notes.' }]),
+  );
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Check the south bed.') }],
+    {
+      toolSearch: true,
+      readToolGroups,
+      prompts: {
+        session: {
+          parts: {},
+          template: '{{ persona }}\n{{ parts.safety }}\n{{ parts.deferredTools }}',
+        },
+      },
+    },
+  );
+
+  await ctx.writeMessage('Where should I plant the leeks?');
+  await ctx.runNextStep(started.runner);
+
+  const [request] = started.scripted.sent;
+
+  invariant(request?.type === 'request');
+
+  expect(request.input.system).toStartWith('You keep the garden log.\nText inside `<pasted>`');
+  expect(request.input.system).toContain('- garden: Read planting notes.');
+  expect(readToolGroups).toHaveBeenCalledTimes(1);
 });
 
 test('it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names', async () => {

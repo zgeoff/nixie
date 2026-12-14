@@ -1,13 +1,10 @@
 import type { LogRecord } from '@heynixie/log/records';
-import type { DeferredToolGroup, PromptOverrides } from '@heynixie/prompts';
-import type { TaskRunOpened } from '@heynixie/tasks/runs';
 import type { TaskBrief } from '@heynixie/tasks/task';
 import { isClockOnly } from '../inbox/is-clock-only';
 import { renderPinnedMemory } from '../memory/render-pinned-memory';
 import { formatMessageTime } from '../message/format-message-time';
 import type { BriefPlace } from '../session/pick-brief-place';
 import { renderBriefEnvelope } from '../session/render-brief-envelope';
-import { renderSessionPrompt } from '../session/render-session-prompt';
 import type {
   ConversationMemory,
   ConversationRun,
@@ -24,10 +21,6 @@ import { renderTurnPreamble } from './render-turn-preamble';
 export interface TurnContextQuery {
   readonly taskID: string;
 
-  readonly persona: string;
-  readonly prompts: PromptOverrides;
-  readonly skillCatalog: string | null;
-
   readonly batch: readonly LogRecord[];
 
   // the task's own brief, or null for a task with none
@@ -35,10 +28,6 @@ export interface TurnContextQuery {
 
   // where the turn puts the brief of a definition's task run; a turn with none leaves it out
   readonly briefPlace?: BriefPlace;
-
-  // the report of the open task run, which the task prompt names a target from; a turn with none
-  // leaves it out
-  readonly report?: TaskRunOpened['report'] | null;
 
   // the blocks of the task run, or null when the turn carries none
   readonly runBlocks: string | null;
@@ -51,15 +40,9 @@ export interface TurnContextQuery {
 
   // whether the turn carries on the work that an interrupt cut, with no new message to start it
   readonly isContinuation: boolean;
-
-  // the groups of tools that the model loads with a search, or absent when it loads every tool in
-  // full
-  readonly deferredTools?: readonly DeferredToolGroup[] | undefined;
 }
 
 export interface TurnContext {
-  readonly systemPrompt: string;
-
   readonly pinnedMemory: string | null;
 
   readonly preamble: readonly string[];
@@ -70,8 +53,7 @@ export interface TurnContext {
 type TurnContextRun = Pick<
   ConversationRun,
   'context' | 'frame' | 'memory' | 'memorySettings' | 'defaultZone' | 'messaging'
-> &
-  Partial<Pick<ConversationRun, 'loop'>>;
+>;
 
 const noRetrieval: TurnRetrieval = { items: [], selfNotes: [] };
 
@@ -82,7 +64,6 @@ export async function readTurnContext(
   run: TurnContextRun,
   query: TurnContextQuery,
 ): Promise<TurnContext> {
-  const frame = run.frame;
   const readMemory = run.memory;
   const memory = readMemory?.() ?? null;
 
@@ -104,17 +85,6 @@ export async function readTurnContext(
   const changes = memory === null ? null : await readCoreChanges(memory, query, { core, lines });
 
   return {
-    systemPrompt: renderSessionPrompt(frame, {
-      canSetReminder: run.loop?.canSetReminder !== false,
-      taskID: query.taskID,
-      persona: query.persona,
-      skillCatalog: query.skillCatalog,
-      ownerName: lines.ownerName,
-      messaging: run.messaging,
-      prompts: query.prompts,
-      report: query.report ?? null,
-      deferredTools: query.deferredTools,
-    }),
     pinnedMemory,
     preamble: renderTurnPreamble(
       {

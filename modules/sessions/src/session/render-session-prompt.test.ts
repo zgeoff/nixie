@@ -46,7 +46,7 @@ test('it renders the session prompt with the persona and the skill catalog for t
       persona: 'You are nixie.',
       skillCatalog: 'Skills: tide-tables.',
       ownerName: 'Robin',
-      messaging: ctx.emptyMessaging,
+      messaging: ctx.messagingOfThree,
       prompts: {},
       report: null,
     },
