@@ -647,3 +647,58 @@ test('it reports to the server an error that a page in a frame raises', async ()
     deviceStore.pageErrors.findMany().map((error) => [error.region, error.shown, error.message]),
   ).toStrictEqual([['pond', 'sh1', expect.stringContaining('x is undefined')]]);
 });
+
+test('it reports the mounted widget’s inputs and the handlers it registers after load', async () => {
+  const ctx = await setupTest();
+
+  const page = { id: crypto.randomUUID(), inputKey: crypto.randomUUID() };
+
+  ctx.serveFrame(
+    'river',
+    `<script>
+    nixie.onMessage(() => {});
+    nixie.onData(() => {});
+    window.addEventListener('load', () => nixie.onInputsChanged(() => {}));
+  </script>`,
+  );
+
+  deviceStore.layoutHolder.layout = {
+    columns: ['1fr'],
+    rows: ['1fr'],
+    regions: [
+      {
+        name: 'gauge',
+        column: 1,
+        row: 1,
+        columnSpan: 1,
+        rowSpan: 1,
+        background: null,
+        content: { kind: 'html', frame: 'river', images: [], inputs: { depth: 3 }, page },
+        shown: 'sh2',
+        until: null,
+      },
+    ],
+  };
+
+  await ctx.switchScreenOn();
+
+  await waitForCondition(() => deviceStore.pageStatuses.at(-1)?.status?.inputKey === page.inputKey);
+
+  const first = deviceStore.pageStatuses.at(-1);
+
+  await ctx.view.evaluate(
+    `(document.querySelector('iframe[title="Page gauge"]').contentWindow.postMessage({ nixie: true, type: 'inspect' }, '*'), true)`,
+  );
+
+  await waitForCondition(() => deviceStore.pageStatuses.length === 2);
+
+  const repeated = deviceStore.pageStatuses.at(-1);
+
+  expect(first).toStrictEqual({
+    page: page.id,
+    view: expect.toBeString(),
+    status: { inputKey: page.inputKey, handlers: ['onInputsChanged', 'onMessage', 'onData'] },
+  });
+
+  expect(repeated).toStrictEqual(first);
+});

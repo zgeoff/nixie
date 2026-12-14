@@ -13,7 +13,7 @@ const unknownTokenID = 'unknown-token';
 export async function verifySessionToken(
   context: APIContext,
   token: string | undefined,
-  access: 'private' | 'lock' = 'private',
+  access: 'private' | 'passive' | 'lock' = 'private',
 ): Promise<Identity | null> {
   if (token === undefined || token === '') {
     return null;
@@ -36,7 +36,7 @@ export async function verifySessionToken(
     return null;
   }
 
-  if (access === 'private' && row.scope === 'full') {
+  if (access !== 'lock' && row.scope === 'full') {
     const state = await readClientLock(context.log.writer.db, row.identity_id, context.clock);
 
     if (state.locked) {
@@ -44,7 +44,7 @@ export async function verifySessionToken(
     }
   }
 
-  const lastSeenAt = access === 'lock' ? row.last_seen_at : await updateLastSeen(context, row);
+  const lastSeenAt = access === 'private' ? await updateLastSeen(context, row) : row.last_seen_at;
 
   return {
     identityID: row.identity_id,

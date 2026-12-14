@@ -1,4 +1,4 @@
-import type { ContractOutputs, DeviceEvent } from '@heynixie/contract';
+import type { ContractInputs, ContractOutputs, DeviceEvent } from '@heynixie/contract';
 import { Collection } from '@msw/data';
 import { z } from 'zod';
 
@@ -69,6 +69,7 @@ interface WidgetVersion {
   readonly source: Record<string, string>;
 }
 
+const pageStatuses: ContractInputs['devices']['pageStatus'][] = [];
 const widgetVersions: WidgetVersion[] = [];
 
 export const deviceStore = {
@@ -76,6 +77,7 @@ export const deviceStore = {
   retiredWidgets,
   resizes,
   pageErrors,
+  pageStatuses,
   pageEvents,
   layoutHolder,
   messageHolder,
@@ -93,6 +95,9 @@ export const deviceStore = {
     retiredWidgets.clear();
     resizes.clear();
     pageErrors.clear();
+
+    pageStatuses.length = 0;
+
     pageEvents.clear();
     sessionsWithoutDevice.clear();
     screenSessions.clear();

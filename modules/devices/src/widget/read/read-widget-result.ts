@@ -39,9 +39,28 @@ export async function readWidgetResult(ctx: WidgetContext, input: Read): Promise
       ctx.options.clock.now(),
     );
 
+    const streams = ctx.options.streams;
+    const views = streams.readViews(held.row.instance_id);
+    const page = views.slice(offset, offset + (input.limit ?? 20));
+
     return {
       result: {
         widget: held.row.widget_id,
+        live: page.map((view) => ({
+          device: view.device,
+          region: view.region,
+          revision: view.revision,
+          inputs: view.inputs,
+          handlers: view.handlers,
+          reportedAt: new Date(view.reportedAtMs).toISOString(),
+          errors: streams.errors
+            .read(view.device, new Map([[view.region, view.shown]]))
+            .map((error) => ({
+              message: error.message,
+              at: new Date(error.atMs).toISOString(),
+            })),
+        })),
+        ...buildNext(offset, page.length, views.length - offset),
         instance: held.row.instance_id,
         retired: held.row.retired === 1,
         ...held.state,

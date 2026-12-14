@@ -88,6 +88,7 @@ export {
   pageEventDataLimitBytes,
   pageEventNameLimit,
   pageMessageLimitBytes,
+  pageStatusSchema,
 } from './contract/devices-contract';
 
 export type { VaultWriteRequest } from './contract/vault-write-request-schema';

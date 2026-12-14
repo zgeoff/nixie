@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { removeDevice } from '../device/remove-device';
 import { seedWidget, startTestDevices } from '../test-utils';
 import { writeShow } from '../tool/write-show';
@@ -768,7 +769,15 @@ test('#followDevice gives a reconnecting device the same frame ticket while the 
 
   ctx.stop();
 
-  expect(after).toStrictEqual(before);
+  invariant(before.value?.kind === 'layout' && after.value?.kind === 'layout');
+
+  const earlier = before.value.layout?.regions[0]?.content;
+  const current = after.value.layout?.regions[0]?.content;
+
+  invariant(earlier?.kind === 'html' && current?.kind === 'html');
+
+  expect(current.page?.id).not.toBe(earlier.page?.id);
+  expect(current).toStrictEqual({ ...earlier, page: current.page });
 });
 
 test('#followDevice sends a message into a page after the layout that holds the page', async () => {

@@ -7,6 +7,7 @@ import { useNixieClient } from '../utils/use-nixie-client';
 import { PageFrame } from './page-frame';
 import { parseFrameMessage } from './parse-frame-message';
 import type { PageDataNotice, PageDelivery } from './types';
+import { usePageStatus } from './use-page-status';
 import { useSendPageEvent } from './use-send-page-event';
 
 export interface PageRegionProps {
@@ -17,6 +18,7 @@ export interface PageRegionProps {
 
   // the ticket that the frame's path ends with
   readonly frame: string;
+  readonly page?: { readonly id: string; readonly inputKey: string } | undefined;
   readonly entry?: string | undefined;
   readonly inputs?: Record<string, PageData> | undefined;
 
@@ -37,6 +39,8 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   const [readyCount, setReadyCount] = useState(0);
   const delivered = useRef(props.messages.at(-1)?.id ?? 0);
   const sendEvent = useSendPageEvent();
+  const report = usePageStatus(props.page?.id);
+  const inputKey = props.page?.inputKey;
   const nixie = useNixieClient();
   const heardNotice = useRef(0);
   const client = nixie.client;
@@ -66,6 +70,10 @@ export function PageRegion(props: PageRegionProps): ReactNode {
 
       if (message.type === 'ready') {
         setReadyCount((count) => count + 1);
+      } else if (message.type === 'status') {
+        if (message.inputKey === inputKey) {
+          report({ inputKey, handlers: message.handlers });
+        }
       } else if (message.type === 'touch') {
         onTouch?.();
       } else if (message.type === 'data') {
@@ -82,16 +90,30 @@ export function PageRegion(props: PageRegionProps): ReactNode {
     return () => {
       window.removeEventListener('message', listen);
     };
-  }, [region, shown, onFail, onTouch, sendEvent, client]);
+  }, [region, shown, onFail, onTouch, sendEvent, client, report, inputKey]);
 
   useEffect(() => {
     if (readyCount > 0 && props.inputs !== undefined) {
       frame.current?.contentWindow?.postMessage(
-        { nixie: true, type: 'inputs', data: props.inputs },
+        { nixie: true, type: 'inputs', data: props.inputs, inputKey },
         '*',
       );
     }
-  }, [readyCount, props.inputs]);
+  }, [readyCount, props.inputs, inputKey]);
+
+  useEffect(() => {
+    if (inputKey === undefined || readyCount === 0) {
+      return () => {};
+    }
+
+    const timer = setInterval(() => {
+      frame.current?.contentWindow?.postMessage({ nixie: true, type: 'inspect' }, '*');
+    }, 40_000);
+
+    return () => {
+      clearInterval(timer);
+    };
+  }, [readyCount, inputKey]);
 
   useEffect(() => {
     const target = frame.current?.contentWindow;
