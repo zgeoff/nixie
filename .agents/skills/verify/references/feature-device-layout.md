@@ -1,24 +1,18 @@
 # device-layout
 
-The assistant lays a device's screen out in regions and fills each one with text, a clock or a page.
-A region can time out, a layout can be saved under a name, changed and restored, and the model can
-preview the screen. A page in a region can load an installed package and fetch only what the package
-declared. A region call that needs the user's answer waits on a card.
+The companion builds a widget once, publishes it and places instances in a screen layout. A saved
+layout refers to the instances, so you see their current inputs when you restore it.
 
 ## Sub-features
 
-- set: `device.layout` splits the screen into named regions, such as `pond`, `note` and `clock`, and
-  fills them. A region can last a set time.
-- update: the model replaces the text of one region, and the others stay.
-- timeout: a region with a time limit empties once the time passes.
-- save-restore: the model saves a layout under a name, such as `evening`, lays the screen out again,
-  and restores the saved one.
-- preview: the model gets a picture of the screen.
-- page: the model shows a page in a region and sends it a message. The page answers in the region.
-- package: the model installs a package with `device.add_package`, which the starter rules allow
-  without a card. A page can then load the package and fetch what the package declared, such as a
-  tide page that shows the tide.
-- held-region: a `device.region` call that needs approval waits on the "Proposals" page.
+- set: The companion publishes a card and places three instances with different inputs.
+- update: Change one instance's text and check that the others keep their inputs.
+- timeout: The first placement disappears after a minute.
+- save-restore: Save the layout, update a card, change the grid and restore the saved layout.
+- preview: The companion gets a picture of the screen.
+- page: A widget receives a transient message. Reload the page to check that it starts fresh.
+- package: The companion installs a package and declares a data source for the widget.
+- held-region: The user can approve a publication or a placement that needs a decision.
 
 ## How a user reaches it
 
@@ -43,21 +37,24 @@ bun verify conversation turn
 bun verify db query "select name from device_saved_layouts"
 ```
 
-To check a package, install it and show the page that loads it. The tide page's `device.region` call
-waits for an answer, so queue the model's reply with `action script-reply`, then answer the call
-with the `approve` step:
+Run the `update`, `change` and `restore` steps in order. After restoring, use `browser snapshot` to
+check that the three regions are back and the note still shows the updated text.
+
+Use the `page` step to place the listener, then `message` to send it a greeting. Check the screen
+before and after reloading it.
 
 ```wringer
-bun verify action layout-on-device --step install --text 'The package is installed.'
-bun verify conversation turn
-bun verify db query "select name, version from device_packages"
-bun verify action layout-on-device --step package --text 'The tide page is up.'
-bun verify conversation turn
-bun verify action script-reply --text 'Thanks, I have your answer.'
-bun verify action layout-on-device --step approve --text 'Approved.'
+bun verify browser snapshot --until-text 'Got hello'
+bun verify browser goto /device
+bun verify browser snapshot --until-text Waiting
 ```
 
-The browser shows the device: read it with `browser snapshot` after each step.
+To check a package, run `install` and then `package`. Check the conversation for an approval request
+before using `approve`. Publication and placement each check the destination.
+
+```wringer
+bun verify action layout-on-device --step approve --text 'Approved.'
+```
 
 ## Gotchas
 
