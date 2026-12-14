@@ -1492,21 +1492,68 @@ test('it counts only the mounted views that report an input handler and drops th
   });
 });
 
-test.each(['wrong device', 'unknown inputs'])('it refuses reports with %s', async (reason) => {
+test('it counts a mounted view without an input handler separately from listeners', async () => {
   const ctx = await setupTest();
   const region = await ctx.startRegionDevice();
 
   invariant(region.page);
 
-  const other = await ctx.enrol('device', 'Kitchen display');
-
-  const client = reason === 'wrong device' ? other.client : region.client;
-  const inputKey = reason === 'wrong device' ? region.page.inputKey : crypto.randomUUID();
-
-  const result = client.devices.pageStatus({
+  await region.client.devices.pageStatus({
     page: region.page.id,
     view: crypto.randomUUID(),
-    status: { inputKey, handlers: [] },
+    status: { inputKey: region.page.inputKey, handlers: ['onMessage'] },
+  });
+
+  const saved = await ctx.call('widget.set_inputs', {
+    instance: region.instance,
+    inputs: { value: 4 },
+  });
+
+  region.stop();
+
+  invariant(saved.status === 'ok');
+
+  expect(saved.result).toStrictEqual({
+    instance: region.instance,
+    inputs: { value: 4 },
+    mounted: 1,
+    listening: 0,
+  });
+});
+
+test('it refuses a report for a different device', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+  const other = await ctx.enrol('device', 'Kitchen display');
+
+  invariant(region.page);
+
+  const result = other.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  await Promise.allSettled([result]);
+
+  const reports = ctx.streams.readViews(region.instance);
+
+  region.stop();
+
+  expect(result).rejects.toMatchObject({ code: 'STALE' });
+  expect(reports).toStrictEqual([]);
+});
+
+test('it refuses a report for inputs the screen never received', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+
+  invariant(region.page);
+
+  const result = region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: crypto.randomUUID(), handlers: [] },
   });
 
   await Promise.allSettled([result]);

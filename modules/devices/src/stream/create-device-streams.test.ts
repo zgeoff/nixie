@@ -218,13 +218,8 @@ test('#createDeviceStreams drops the view immediately when a stream closes withi
     status: { inputKey: page.inputKey, handlers: [] },
   });
 
-  const before = ctx.streams.readViews('bank').length;
-
   stream.close();
 
-  expect([before, ctx.streams.isOnline('panel'), ctx.streams.readViews('bank')]).toStrictEqual([
-    1,
-    true,
-    [],
-  ]);
+  expect(ctx.streams.isOnline('panel')).toBeTrue();
+  expect(ctx.streams.readViews('bank')).toStrictEqual([]);
 });

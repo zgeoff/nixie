@@ -106,5 +106,15 @@ test('it refuses a seventeenth view on one page', () => {
 
   const accepted = ctx.views.record(ctx.report);
 
-  expect([accepted, ctx.views.read('lake').length]).toStrictEqual([false, 16]);
+  expect(accepted).toBeFalse();
+  expect(ctx.views.read('lake')).toHaveLength(16);
+});
+
+test('it keeps a view available after a missed refresh', () => {
+  const ctx = setupTest();
+
+  ctx.views.record(ctx.report);
+  ctx.clock.advance(80_001);
+
+  expect(ctx.views.read('lake')).toHaveLength(1);
 });
