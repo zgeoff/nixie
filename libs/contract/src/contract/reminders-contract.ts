@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { featureOffErrors } from './feature-off-errors';
 import { signedIn } from './signed-in';
 import { triggerSchema } from './trigger-schema';
 
@@ -11,7 +12,7 @@ const listedReminderSchema = z.object({
 
   // the trigger in words
   rendered: z.string(),
-  state: z.enum(['active', 'fired']),
+  state: z.enum(['active', 'fired', 'skipped']),
 
   // ISO in UTC; null when no fire is left
   next: z.string().nullable(),
@@ -20,12 +21,14 @@ const listedReminderSchema = z.object({
   recentFires: z.array(z.string()),
 });
 
+const reminderProcedure = signedIn.errors(featureOffErrors);
+
 export const remindersContract = {
-  list: signedIn.output(z.object({ reminders: z.array(listedReminderSchema) })),
-  cancel: signedIn
+  list: reminderProcedure.output(z.object({ reminders: z.array(listedReminderSchema) })),
+  cancel: reminderProcedure
     .errors({
       NOT_FOUND: { message: 'No reminder has this ID' },
-      NOT_ACTIVE: { message: 'The reminder already fired or was cancelled' },
+      NOT_ACTIVE: { message: 'The reminder already fired, was skipped or was cancelled' },
     })
     .input(z.object({ reminder: z.string().min(1).max(64) }))
     .output(z.object({ reminder: z.string() })),

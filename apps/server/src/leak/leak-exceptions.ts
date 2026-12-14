@@ -5,6 +5,19 @@ import type { LeakExceptions } from '../types';
 // path in the folders it reads that holds no name of its feature, such as a deleted path.
 export const leakExceptions: LeakExceptions = {
   owned: {
+    reminders: [
+      'modules/reminders/src',
+      'libs/contract/src/contract/contract.ts',
+      'libs/contract/src/contract/reminders-contract.ts',
+      'modules/api/src/api/create-api-router.ts',
+      'modules/api/src/contract/to-contract-record.ts',
+      'modules/api/src/live/collect-module-record-topic-maps.ts',
+      'modules/api/src/record/read-record-lookups.ts',
+      'modules/api/src/reminder/create-reminder-procedures.ts',
+      'modules/definitions/src/runtime-task/chat-tool/build-task-define-tool.ts',
+      'modules/definitions/src/runtime-task/chat-tool/chat-tool-options.ts',
+      'modules/tools/src/deferral/tool-groups.ts',
+    ],
     google: ['modules/tools/src/deferral/tool-groups.ts', 'modules/api/src/connection'],
     mail: [
       'modules/tools/src/deferral/tool-groups.ts',

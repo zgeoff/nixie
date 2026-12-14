@@ -10,6 +10,7 @@ export async function readLoopSystemPrompt(step: SessionStep): Promise<string> {
   return renderSessionPrompt(run.frame, {
     taskID: step.input.taskID,
     conversationClockEnabled: run.loop?.conversationClockEnabled === true,
+    canSetReminder: run.loop?.canSetReminder !== false,
     persona: step.definitions.persona,
     skillCatalog: step.skillCatalog,
     ownerName: run.memorySettings.ownerName,

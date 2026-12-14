@@ -10,6 +10,7 @@ export interface FeatureConfig {
   readonly voice?: unknown;
   readonly devices?: unknown;
   readonly images: unknown;
+  readonly reminders: unknown;
   readonly mail?: unknown;
   readonly phone?: unknown;
   readonly vault?: unknown;
@@ -31,6 +32,7 @@ export function listFeaturesOn(config: FeatureConfig): readonly FeatureID[] {
     mcp: config.mcp !== undefined,
     voice: config.voice !== undefined,
     images: config.images !== null,
+    reminders: config.reminders !== null,
     mail: config.mail !== undefined,
     coding: config.coding !== undefined,
     spend: config.spendStop !== undefined,

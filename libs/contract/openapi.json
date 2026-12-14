@@ -841,7 +841,8 @@
                   "spend",
                   "phone",
                   "vault",
-                  "wallet"
+                  "wallet",
+                  "reminders"
                 ]
               }
             },
@@ -2178,15 +2179,15 @@
           "message"
         ]
       },
-      "NotFound": {
-        "title": "NOT_FOUND",
+      "NotActive": {
+        "title": "NOT_ACTIVE",
         "type": "object",
         "properties": {
           "defined": {
             "const": true
           },
           "code": {
-            "const": "NOT_FOUND"
+            "const": "NOT_ACTIVE"
           },
           "message": {
             "type": "string"
@@ -2199,15 +2200,15 @@
           "message"
         ]
       },
-      "NotActive": {
-        "title": "NOT_ACTIVE",
+      "NotFound": {
+        "title": "NOT_FOUND",
         "type": "object",
         "properties": {
           "defined": {
             "const": true
           },
           "code": {
-            "const": "NOT_ACTIVE"
+            "const": "NOT_FOUND"
           },
           "message": {
             "type": "string"
@@ -22462,7 +22463,8 @@
                           "spend",
                           "phone",
                           "vault",
-                          "wallet"
+                          "wallet",
+                          "reminders"
                         ]
                       }
                     }
@@ -24290,6 +24292,7 @@
                                 "enum": [
                                   "too_late",
                                   "catch_up_off",
+                                  "feature_off",
                                   "window_closed",
                                   "still_running",
                                   "task_held"
@@ -24660,7 +24663,8 @@
                             "type": "string",
                             "enum": [
                               "active",
-                              "fired"
+                              "fired",
+                              "skipped"
                             ]
                           },
                           "next": {
@@ -24706,6 +24710,23 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/Unauthorized"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This feature is off in this nixie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FeatureOff"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -24796,11 +24817,14 @@
             }
           },
           "409": {
-            "description": "The reminder already fired or was cancelled",
+            "description": "This feature is off in this nixie, The reminder already fired, was skipped or was cancelled",
             "content": {
               "application/json": {
                 "schema": {
                   "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FeatureOff"
+                    },
                     {
                       "$ref": "#/components/schemas/NotActive"
                     },

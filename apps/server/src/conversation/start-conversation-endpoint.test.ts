@@ -967,6 +967,41 @@ test('it counts a search that Kagi fails against the daily cap, and refuses the 
   expect(day.spentMicros).toBe(0);
 });
 
+test('it offers no reminder tools or directions to use them with reminders off', async () => {
+  const ctx = await startInProcessNixie({ extraConfig: ['reminders: null'] });
+  const api = await createTestClient(ctx);
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.guest.addReplies({ text: 'Ready.', gate: () => gate.promise });
+
+  await api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Hello.',
+    thread: 'conversation',
+  });
+
+  await waitForCondition(() => ctx.guest.turns.length === 1);
+
+  const [received] = ctx.guest.received;
+
+  invariant(received);
+
+  const tools = await ctx.readTools(received);
+
+  gate.resolve();
+
+  const text = JSON.stringify(tools);
+
+  expect(text).toContain('"name":"task.define"');
+  expect(text).not.toContain('reminder.');
+
+  invariant(received.frame.type === 'turn');
+
+  expect(received.frame.systemPrompt).not.toContain('Set a reminder for anything owed');
+});
+
 test('it offers no search tool when the configuration names no search credential', async () => {
   const nixie = await startInProcessNixie();
   const api = await createTestClient(nixie);

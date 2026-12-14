@@ -71,7 +71,7 @@ export const deploymentConfigSchema = z
       })
       .optional(),
     tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),
-    reminders: remindersConfigSchema.default(remindersConfigSchema.parse({})),
+    reminders: remindersConfigSchema.nullable().default(remindersConfigSchema.parse({})),
     actions: actionsConfigSchema.default(actionsConfigSchema.parse({})),
     memory: memoryConfigSchema.default(memoryConfigSchema.parse({})),
     notebook: notebookConfigSchema.default(notebookConfigSchema.parse({})),

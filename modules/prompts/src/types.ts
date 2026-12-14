@@ -17,6 +17,7 @@ export interface DeferredToolGroup {
 
 export interface PromptContexts {
   readonly session: {
+    readonly canSetReminder?: boolean;
     readonly persona: string;
     readonly skillCatalog: string | null;
     readonly owner: PromptOwner;

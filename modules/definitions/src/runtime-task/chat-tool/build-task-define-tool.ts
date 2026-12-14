@@ -22,14 +22,19 @@ import { resolvedTaskDefineInputSchema, taskDefineInputSchema } from './task-def
 
 // Held by the conversation alone: the tool stays out of every task's list.
 export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
+  const startNow =
+    options.remindersEnabled === false
+      ? 'For work to start now, use task.start. '
+      : 'For work to start now, use task.start, and for a note to {{ owner.name }} at a time, use reminder.set. ';
+
   return defineResolvedTool({
     name: 'task.define',
     description:
       'Creates or replaces a task definition, which runs a task from its brief on a ' +
       'repeating schedule or at one time, and returns its ID, its trigger in words and its ' +
       'next fire. Use it for work that recurs, such as a weekly summary, or for a task that ' +
-      'writes self-notes. For work to start now, use task.start, and for a note to ' +
-      '{{ owner.name }} at a time, use reminder.set. Once it applies, {{ owner.name }} sees a notice with an undo. When the ' +
+      `writes self-notes. ${startNow}` +
+      'Once it applies, {{ owner.name }} sees a notice with an undo. When the ' +
       "task's tools would ask at each run, nixie also opens a card that lets it run without asking, and " +
       'ruleProposal names it, so tell {{ owner.name }} to answer it before the first run. A replace keeps ' +
       'only the fields you pass, so pass every field you want kept. Fires must be at least ' +

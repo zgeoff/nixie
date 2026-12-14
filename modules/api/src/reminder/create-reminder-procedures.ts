@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
+import { requireFeature } from '../utils/require-feature';
 
 export function createReminderProcedures(context: APIContext) {
   const reminders = apiImplementer.reminders;
@@ -11,6 +12,8 @@ export function createReminderProcedures(context: APIContext) {
   return {
     list: reminders.list.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      requireFeature(context, 'reminders', options.errors.FEATURE_OFF);
 
       const listed = await readReminderList(context.log.writer.db, {
         now: context.clock.now(),
@@ -24,7 +27,7 @@ export function createReminderProcedures(context: APIContext) {
           note: reminder.note,
           trigger: reminder.trigger,
           rendered: reminder.rendered,
-          state: reminder.state === 'fired' ? ('fired' as const) : ('active' as const),
+          state: reminder.state,
           next: reminder.next,
           recentFires: [...reminder.recentFires],
         })),
@@ -33,6 +36,8 @@ export function createReminderProcedures(context: APIContext) {
 
     cancel: reminders.cancel.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      requireFeature(context, 'reminders', options.errors.FEATURE_OFF);
 
       const outcome = await runReminderCancel(context, options.input.reminder);
 

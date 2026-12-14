@@ -33,7 +33,7 @@ const entries = [
   { exact: false, label: 'Device view', to: '/device-view', feature: 'devices' },
   { exact: false, label: 'Notebook', to: '/notebook' },
   { exact: false, label: 'Definitions', to: '/definitions' },
-  { exact: false, label: 'Reminders', to: '/reminders' },
+  { exact: false, label: 'Reminders', to: '/reminders', feature: 'reminders' },
   { exact: false, label: 'Spending', to: '/spend', feature: 'spend' },
   { exact: false, label: 'Vault', to: '/vault', feature: 'vault' },
   { exact: false, label: 'Wallet', to: '/wallet', feature: 'wallet' },

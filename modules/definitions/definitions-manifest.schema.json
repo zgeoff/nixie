@@ -58,6 +58,9 @@
                 "skillCatalog": {
                   "type": "string"
                 },
+                "placementReminder": {
+                  "type": "string"
+                },
                 "placement": {
                   "type": "string"
                 },

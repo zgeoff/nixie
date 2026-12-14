@@ -15,6 +15,7 @@ export const featureIDs = [
   'phone',
   'vault',
   'wallet',
+  'reminders',
 ] as const;
 
 export type FeatureID = (typeof featureIDs)[number];

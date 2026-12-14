@@ -6,6 +6,7 @@ import { nixieVersion } from '../nixie-version';
 import type { StartOutage } from '../types';
 
 export interface StartGiven {
+  readonly remindersOff?: boolean;
   readonly tools: readonly string[];
   readonly personaVersion: string | null;
 }
@@ -68,6 +69,7 @@ export function writeStartRecord(
         payload: {
           version,
           previousVersion: parsed.data?.version ?? null,
+          ...(given.remindersOff === true ? { remindersOff: true } : {}),
           given: { tools, personaVersion: given.personaVersion },
           changes:
             previousGiven === undefined
