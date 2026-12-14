@@ -8,6 +8,7 @@ import { network } from '@heynixie/mock-server';
 import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { kagiAPIURL, kagiStore } from '@heynixie/search-kagi/mocks';
 import { waitForCondition } from '@heynixie/testing';
+import { toSDKToolName } from '@heynixie/tools/names';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
@@ -303,13 +304,10 @@ test('it rejects impossible dates in one-off and repeating reminder calls', asyn
 
   ctx.guest.addReplies(
     {
-      toolUse: {
-        name: 'reminder.set',
-        input: { ...reminder, trigger: { at: '2027-02-29T08:00:00' } },
-      },
-    },
-    {
-      toolUse: { name: 'reminder.set', input: { ...reminder, trigger: { schedule: { repeat } } } },
+      toolUses: [
+        { name: 'reminder.set', input: { ...reminder, trigger: { at: '2027-02-29T08:00:00' } } },
+        { name: 'reminder.set', input: { ...reminder, trigger: { schedule: { repeat } } } },
+      ],
     },
     { text: 'Invalid dates.' },
   );
@@ -490,34 +488,20 @@ test('it closes a started task from the conversation with task.close, and shows 
     return page.records.some((record) => record.kind === 'task.step_committed');
   });
 
+  const tools: { readonly name: string }[] = [];
+
   ctx.guest.addKindReplies(
     'conversation',
-    { toolUse: { name: 'task.close', input: { taskID: garden.taskID } } },
-    { text: 'Closed it.', gate: () => held.promise },
+    {
+      toolUse: { name: 'task.close', input: { taskID: garden.taskID } },
+      onTools: (declarations) => {
+        tools.push(...declarations);
+      },
+    },
+    { text: 'Closed it.' },
   );
 
-  const held = Promise.withResolvers<undefined>();
-
-  const sent = sendClientMessage(
-    api.client,
-    { text: 'You can drop the garden plan.' },
-    'Closed it.',
-  );
-
-  // The turn's token lists its tools only while the turn runs, so the reply holds it open.
-  await waitForCondition(() => ctx.toolResults.some((result) => result.name === 'task.close'));
-
-  const lastTurn = ctx.guest.received.findLast(
-    (received) => received.owner === 'conversation' && received.frame.type === 'turn',
-  );
-
-  invariant(lastTurn);
-
-  const tools = await ctx.readTools(lastTurn);
-
-  held.resolve(undefined);
-
-  await sent;
+  await sendClientMessage(api.client, { text: 'You can drop the garden plan.' }, 'Closed it.');
 
   const closeResult = ctx.toolResults.at(-1);
 
@@ -574,10 +558,7 @@ test('it closes a started task from the conversation with task.close, and shows 
     ]),
   ];
 
-  expect(tools.map((tool) => z.object({ name: z.string() }).parse(tool).name)).toContain(
-    'task.close',
-  );
-
+  expect(tools.map((tool) => tool.name)).toContain(toSDKToolName('task.close'));
   expect(sandboxIDs.length).toBeGreaterThan(1);
   expect(sandboxIDs.filter((sandboxID) => shown.includes(sandboxID))).toStrictEqual([]);
 });

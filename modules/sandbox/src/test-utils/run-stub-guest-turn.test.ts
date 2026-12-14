@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import type { StubRequest } from './run-stub-guest-turn';
 import { runStubGuestTurn } from './run-stub-guest-turn';
 
-test('it gives each tool call in a scripted answer its own ID in request order', async () => {
-  const frame: StubRequest = {
+function setupTest(): StubRequest {
+  return {
     type: 'request',
     request: 53,
     profile: {
@@ -16,7 +16,29 @@ test('it gives each tool call in a scripted answer its own ID in request order',
     },
     input: { cacheKey: 'test', system: '', tools: [], messages: [] },
   };
+}
 
+test('it shows a scripted call the tools in its own request', async () => {
+  const frame = setupTest();
+  const tool = { name: 'shelf.read', description: 'Read a shelf.', inputSchema: {} };
+  const names: string[] = [];
+
+  await runStubGuestTurn(
+    { ...frame, input: { ...frame.input, tools: [tool] } },
+    {
+      toolUse: { name: tool.name, input: {} },
+      onTools: (tools) => {
+        names.push(...tools.map((entry) => entry.name));
+      },
+    },
+    null,
+  );
+
+  expect(names).toStrictEqual(['shelf.read']);
+});
+
+test('it gives each tool call in a scripted answer its own ID in request order', async () => {
+  const frame = setupTest();
   const first = { name: 'shelf.read', input: { shelf: 4 } };
   const second = { name: 'shelf.read', input: { shelf: 8 } };
 
