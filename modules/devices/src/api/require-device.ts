@@ -20,8 +20,9 @@ export async function requireDevice(
   context: APIContext,
   sessionToken: string | undefined,
   refusals: DeviceRefusals,
+  access: 'private' | 'passive' = 'private',
 ): Promise<DeviceCaller> {
-  const caller = await requireCaller(context, sessionToken, refusals.buildUnauthorized);
+  const caller = await requireCaller(context, sessionToken, refusals.buildUnauthorized, access);
   const device = await readDeviceByIdentity(context.log.writer.db, caller.identityID);
 
   if (device === null) {

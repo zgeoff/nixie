@@ -120,6 +120,7 @@ async function setupTest() {
 
     return {
       client: device.client,
+      sessionID: device.sessionID,
       instance,
       deviceID: row.deviceID,
       shown,
@@ -1326,6 +1327,29 @@ test('it hands the device the ID of the content of each region', async () => {
   expect(region.shown).toBeString();
 });
 
+test('it leaves a full session’s last seen time alone when its page reports status', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice({ html: '<output></output>' }, 'full');
+
+  invariant(region.page);
+
+  const before = await ctx.readLastSeen(region.sessionID);
+
+  ctx.clock.advance(60_000);
+
+  await region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  const after = await ctx.readLastSeen(region.sessionID);
+
+  region.stop();
+
+  expect(after).toBe(before);
+});
+
 test('it distinguishes the inputs a mounted page received from the ones just saved', async () => {
   const ctx = await setupTest();
   const region = await ctx.startRegionDevice({ html: '<output></output>', inputs: { count: 1 } });
@@ -1602,6 +1626,30 @@ test('it wakes the conversation with an event that asks for it, when the convers
   page.stop();
 
   expect(event?.record.payload['wake']).toBe(true);
+});
+
+test('it refuses a widget status report once the client locks', async () => {
+  const ctx = await setupTest();
+
+  await seedPasskey(ctx.context, { caller: ctx.owner.caller });
+
+  const region = await ctx.startRegionDevice({ html: '<output></output>' }, 'full');
+
+  invariant(region.page);
+
+  await region.client.sessions.lock({});
+
+  const result = region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  await Promise.allSettled([result]);
+
+  region.stop();
+
+  expect(result).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('it stops serving a full session’s frame when the browser locks', async () => {

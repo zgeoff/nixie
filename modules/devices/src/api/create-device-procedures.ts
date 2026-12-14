@@ -69,10 +69,15 @@ export function createDeviceProcedures(streams: DeviceStreams, context: APIConte
     }),
 
     pageStatus: apiImplementer.devices.pageStatus.handler(async (options) => {
-      const caller = await requireDevice(context, options.context.sessionToken, {
-        buildUnauthorized: options.errors.UNAUTHORIZED,
-        buildNotADevice: options.errors.NOT_A_DEVICE,
-      });
+      const caller = await requireDevice(
+        context,
+        options.context.sessionToken,
+        {
+          buildUnauthorized: options.errors.UNAUTHORIZED,
+          buildNotADevice: options.errors.NOT_A_DEVICE,
+        },
+        'passive',
+      );
 
       if (
         !caller.device.capabilities.screen ||

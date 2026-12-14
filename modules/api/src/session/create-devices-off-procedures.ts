@@ -51,7 +51,12 @@ export function createDevicesOffProcedures(context: APIContext) {
     }),
 
     pageStatus: apiImplementer.devices.pageStatus.handler(async (options) => {
-      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+      await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+        'passive',
+      );
 
       refuseFeature('devices', options.errors.FEATURE_OFF);
     }),
