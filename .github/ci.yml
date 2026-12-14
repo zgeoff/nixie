@@ -51,19 +51,6 @@ slow-tests:
       - libs/**
       - modules/**
       - scripts/**
-  test-agent-sdk:
-    run-when-changed:
-      - .dockerignore
-      - bunfig.toml
-      - package.json
-      - rig.config.ts
-      - tsconfig*.json
-      - adapters/**
-      - apps/**
-      - guests/**
-      - libs/**
-      - modules/**
-      - scripts/**
   e2e-browser:
     run-when-changed:
       - .dockerignore

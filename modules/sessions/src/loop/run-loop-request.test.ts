@@ -30,7 +30,6 @@ function setupTest() {
       type: 'request',
       request: 1,
       profile: {
-        harness: 'loop',
         api: 'anthropic-messages',
         model: 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',

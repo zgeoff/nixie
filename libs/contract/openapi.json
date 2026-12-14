@@ -3938,10 +3938,6 @@
                                   "additionalProperties": false
                                 }
                               },
-                              "isKept": {
-                                "type": "boolean",
-                                "const": true
-                              },
                               "isVoided": {
                                 "type": "boolean",
                                 "const": true
@@ -4772,10 +4768,6 @@
                                     ],
                                     "additionalProperties": false
                                   }
-                                },
-                                "isKept": {
-                                  "type": "boolean",
-                                  "const": true
                                 },
                                 "isVoided": {
                                   "type": "boolean",
@@ -34327,10 +34319,6 @@
                                             ],
                                             "additionalProperties": false
                                           }
-                                        },
-                                        "isKept": {
-                                          "type": "boolean",
-                                          "const": true
                                         },
                                         "isVoided": {
                                           "type": "boolean",

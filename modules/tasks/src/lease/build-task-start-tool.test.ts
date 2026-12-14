@@ -414,8 +414,8 @@ test('it lists selectable names and points to model.list for descriptions', asyn
     { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds({
       models: [
-        { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-        { name: 'quick', profile: 'small-fast', description: 'Fast and cheap', missing: [] },
+        { name: 'second-look', profile: 'router-b', description: 'Another family' },
+        { name: 'quick', profile: 'small-fast', description: 'Fast and cheap' },
       ],
     }),
   );
@@ -541,9 +541,7 @@ test('it starts a stranger on a selectable model with the tools it asks for, and
     ctx.context,
     { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds({
-      models: [
-        { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-      ],
+      models: [{ name: 'second-look', profile: 'router-b', description: 'Another family' }],
     }),
   );
 
@@ -602,11 +600,6 @@ test.each([
     'data/model must be equal to one of the allowed values',
   ],
   [
-    'a model whose harness lacks what a task needs',
-    { model: 'other-loop' },
-    'other-loop runs on a harness that lacks turn-limit, call-usage, which a task needs, so nixie started nothing',
-  ],
-  [
     'a tool list wider than its starter holds',
     { tools: ['web.fetch', 'log.read'] },
     'a task gets only tools you hold, and you do not hold log.read, so nixie started nothing. ' +
@@ -651,15 +644,7 @@ test.each([
     ctx.context,
     { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds({
-      models: [
-        { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-        {
-          name: 'other-loop',
-          profile: 'loop-b',
-          description: 'Another loop',
-          missing: ['turn-limit', 'call-usage'],
-        },
-      ],
+      models: [{ name: 'second-look', profile: 'router-b', description: 'Another family' }],
     }),
   );
 

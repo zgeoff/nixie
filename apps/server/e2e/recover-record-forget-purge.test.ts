@@ -14,7 +14,7 @@ import { probePreviousReleaseReadable } from '../src/test-utils/probe-previous-r
 const isPreviousReleaseReadable = await probePreviousReleaseReadable();
 
 async function setupTest() {
-  const nixie = await startE2ENixie();
+  const nixie = await startE2ENixie({ isVoiceOff: true });
   const seed = await seedBegunPurge(nixie, { isOwned: true });
 
   return { nixie, seed };
@@ -65,7 +65,7 @@ test.each([
 test.skipIf(!isPreviousReleaseReadable)(
   'it marks purged, on the next start after the previous release ended the record forget, an item whose own forget nixie was killed during',
   async () => {
-    const nixie = await startE2ENixie();
+    const nixie = await startE2ENixie({ isVoiceOff: true });
     const seed = await seedBegunPurge(nixie, { isOwned: true, isItemForgetting: true });
     const previous = await readPreviousReleaseBuild();
 

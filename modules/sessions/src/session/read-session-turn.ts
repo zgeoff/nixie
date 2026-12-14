@@ -1,12 +1,11 @@
 import { readRunSince } from '@heynixie/tasks/runs';
 import { readTaskBrief } from '@heynixie/tasks/task';
-import invariant from 'tiny-invariant';
 import { readRunTrigger } from '../task/read-run-trigger';
 import type { RunBlocksTurn } from '../task/render-run-blocks';
 import { isRunBlocksTurn, renderRunBlocks } from '../task/render-run-blocks';
 import { pickTurnInbox } from '../turn/pick-turn-inbox';
+import type { SessionTurn } from '../turn/read-opening';
 import { readTurnContext } from '../turn/read-turn-context';
-import type { SessionTurn } from '../turn/run-planned-turn';
 import type { SessionStart, SessionStep } from '../types';
 import { isTaskWorkCut } from '../utils/is-task-work-cut';
 import { pickBriefPlace } from './pick-brief-place';
@@ -17,6 +16,7 @@ import { readTurnTaskState } from './read-turn-task-state';
 export async function readSessionTurn(
   step: SessionStep,
   start: SessionStart | null,
+  isOpeningOnly = false,
 ): Promise<SessionTurn> {
   const isNewSession = start !== null;
 
@@ -54,6 +54,7 @@ export async function readSessionTurn(
     runBlocks: isPinned ? null : runBlocks,
     previousCore: step.marks.previousCore,
     isNewSession,
+    isOpeningOnly,
 
     isFirstSession,
 
@@ -74,7 +75,6 @@ export async function readSessionTurn(
     signal: step.signal,
     invalidatedThrough: step.marks.invalidatedThrough,
     toldWaitNotices: step.toldWaitNotices,
-    sessionKey: isNewSession ? crypto.randomUUID() : getResumedKey(step),
     brief,
     briefPlace,
     openingRunBlocks: isPinned ? runBlocks : null,
@@ -123,13 +123,4 @@ async function readRunConnectionStatus(step: SessionStep, timeZone: string): Pro
   const pinned = new Set(Object.values(version?.connections ?? {}).flat());
 
   return pinned.size === 0 ? '' : read(pinned, timeZone);
-}
-
-// a session resumes only after its opening, which keeps or gives its key
-function getResumedKey(step: SessionStep): string {
-  const key = step.marks.sessionKey;
-
-  invariant(key !== null, 'a resumed session has no opening');
-
-  return key;
 }

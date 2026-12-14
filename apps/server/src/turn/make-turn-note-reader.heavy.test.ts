@@ -10,6 +10,7 @@ import {
   defaultNotebookSettings,
   startNotebook,
 } from '@heynixie/notebook';
+import { startLoopGuest } from '@heynixie/sessions/runner';
 import { readTurnNoteRange } from '@heynixie/sessions/turn';
 import {
   conversationTaskID,
@@ -63,8 +64,9 @@ function setupTest() {
         forgetNotices?: Partial<Omit<ForgetNoticesConfig, 'note'>>,
       ) =>
         startConversation({
+          loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
           context: server.context,
-          models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1', harness: 'agent-sdk' }),
+          models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1', contextTokens: 200_000 }),
           credentials,
           memorySettings: { ownerName: 'the owner' },
           messaging: {
@@ -77,7 +79,7 @@ function setupTest() {
           sandboxes: server.sandboxes,
           tools: server.endpoint,
           toolNames: [],
-          images: { conversation: image },
+          images: { loop: image },
           getDefinitions: () => ({
             persona: 'You are nixie.',
             prompts: {},
@@ -198,7 +200,7 @@ test('it warns the next turn once that compaction is near after a turn ends at 1
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -229,7 +231,7 @@ test('it lists the outage before an event queued during it in the next turn', as
   onTestFinished(() => setSystemTime());
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -292,7 +294,7 @@ test('it lists the outage in one turn only, and not again in the turn after', as
   onTestFinished(() => setSystemTime());
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -355,7 +357,7 @@ test('it starts the range of the turn after an outage from the position the outa
   onTestFinished(() => setSystemTime());
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -402,48 +404,13 @@ test('it starts the range of the turn after an outage from the position the outa
   expect(range.after).toBeWithin(started.record.sequence, ended.record.sequence);
 });
 
-test('it gives no compaction warning to a rebuilt session after a turn of the old one ends at 142,000 of 200,000 tokens', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startNoteReader();
-
-  const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
-    createConversationTask(ctx.context),
-  ]);
-
-  const conversation = buildConversationDriver({
-    context: ctx.context,
-    guest: ctx.guest,
-    getRunStep: () => runner.runStep,
-  });
-
-  ctx.guest.setContextSize(142_000);
-
-  await conversation.send('Is the kettle on?');
-
-  ctx.guest.removeSessions(conversationTaskID);
-
-  await runner.stop();
-
-  const rebuilt = await ctx.startRunner('nixie-conversation-ba9876543210');
-
-  const turn = await buildConversationDriver({
-    context: ctx.context,
-    guest: ctx.guest,
-    getRunStep: () => rebuilt.runStep,
-  }).send('How many sugars?');
-
-  expect(turn.input[0]?.text).not.toInclude('Compaction in about');
-});
-
 test("it notes the moments that another task and the owner kept in the next turn's events, each with the week's count", async () => {
   const base = setupTest();
 
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -520,7 +487,7 @@ test("it keeps a turn's failure out of the retry that recovered it", async () =>
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -553,7 +520,7 @@ test("it tells the turn of each failure once the turn's retry failed too", async
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -578,13 +545,17 @@ test("it tells the turn of each failure once the turn's retry failed too", async
 
   setSystemTime(new Date(Date.now() + 120_000));
 
-  const retry = await conversation.retryForStep();
+  await conversation.retryForStep();
+
+  ctx.guest.addReplies({ text: 'On Friday.' });
+
+  const followup = await conversation.send('And the recycling?');
 
   expect(
-    retry.turns[0]?.input[0]?.text.match(/One of your turns failed and was retried[^\n]*/gu),
+    followup.input[0]?.text.match(/One of your turns failed and was retried[^\n]*/gu),
   ).toStrictEqual([
-    expect.stringContaining('connect ECONNREFUSED 192.0.2.10:8443'),
-    expect.stringContaining('connect ECONNREFUSED 192.0.2.10:8443'),
+    expect.stringContaining('the loop step failed: guest'),
+    expect.stringContaining('the loop step failed: guest'),
   ]);
 });
 
@@ -594,7 +565,7 @@ test('it keeps each failed turn in the event log, the recovered ones included', 
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -643,21 +614,21 @@ test('it keeps each failed turn in the event log, the recovered ones included', 
       payload: expect.objectContaining({ nextState: 'ready', errors: 1 }),
       erasable: {
         status: 'readable',
-        fields: { message: expect.stringContaining('the first refused connection') },
+        fields: { message: 'the loop step failed: guest' },
       },
     },
     {
       payload: expect.objectContaining({ nextState: 'ready', errors: 1 }),
       erasable: {
         status: 'readable',
-        fields: { message: expect.stringContaining('the second refused connection') },
+        fields: { message: 'the loop step failed: guest' },
       },
     },
     {
       payload: expect.objectContaining({ nextState: 'ready', errors: 2 }),
       erasable: {
         status: 'readable',
-        fields: { message: expect.stringContaining('the third refused connection') },
+        fields: { message: 'the loop step failed: guest' },
       },
     },
   ]);
@@ -669,7 +640,7 @@ test("it lists a finished note forget in the next turn's events as by the owner 
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -707,7 +678,7 @@ test("it adds no line to the next turn's events for a note forget by the assista
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -746,7 +717,7 @@ test("it leaves a finished note forget out of the next turn's events when the no
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab', false),
+    ctx.startRunner('nixie-loop-0123456789ab', false),
     createConversationTask(ctx.context),
   ]);
 
@@ -784,7 +755,7 @@ test("it lists a finished memory forget in the next turn's events by its ID alon
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -819,7 +790,7 @@ test("it leaves a finished memory forget out of the next turn's events when the 
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab', true, { memory: false }),
+    ctx.startRunner('nixie-loop-0123456789ab', true, { memory: false }),
     createConversationTask(ctx.context),
   ]);
 
@@ -851,7 +822,7 @@ test("it adds no note text, title or ID to a turn's context, even when the messa
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 
@@ -910,7 +881,7 @@ test('it shows the count of notes that dispute a retrieved item, and never the n
   const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
-    ctx.startRunner('nixie-conversation-0123456789ab'),
+    ctx.startRunner('nixie-loop-0123456789ab'),
     createConversationTask(ctx.context),
   ]);
 

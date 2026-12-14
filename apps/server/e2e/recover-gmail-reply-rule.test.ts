@@ -63,7 +63,11 @@ test('it keeps one reply rule and settles the send as done when nixie dies after
 
   await first.kill();
 
-  ctx.nixie.model.addReplies({ when: ctx.isConversationTurn, text: 'It was sent.' });
+  // After restart the conversation can resume the interrupted turn before Gmail confirms the send.
+  ctx.nixie.model.addReplies(
+    { when: ctx.isConversationTurn, text: 'Checking the delivery.' },
+    { when: ctx.isConversationTurn, text: 'It was sent.' },
+  );
 
   const second = ctx.nixie.harness.start();
 
@@ -94,6 +98,14 @@ test('it keeps one reply rule and settles the send as done when nixie dies after
 
     return true;
   });
+
+  // Seeing the request at the provider precedes the commit that acknowledges the outcome.
+  await ctx.nixie.waitForRecord(
+    (record) =>
+      record.kind === 'task.step_committed' &&
+      record.thread === 'conversation' &&
+      Number(record.payload['readCursor']) >= outcome.sequence,
+  );
 
   await second.kill();
 

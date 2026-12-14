@@ -12,7 +12,6 @@ test('it names each image by its version tag and digest', () => {
         backup: `ghcr.io/example/nixie-backup@sha256:${'e'.repeat(64)}`,
       },
       sandboxImages: {
-        conversation: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}`,
         fetch: `ghcr.io/example/nixie-fetch@sha256:${'d'.repeat(64)}`,
         code: `ghcr.io/example/nixie-code@sha256:${'f'.repeat(64)}`,
         computer: `ghcr.io/example/nixie-computer@sha256:${'a'.repeat(64)}`,
@@ -46,7 +45,6 @@ test('it names each image by its version tag and digest', () => {
       "sandboxImages": {
         "code": "ghcr.io/example/nixie-code:0.9.0@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         "computer": "ghcr.io/example/nixie-computer:0.9.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "conversation": "ghcr.io/example/nixie-conversation:0.9.0@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
         "fetch": "ghcr.io/example/nixie-fetch:0.9.0@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         "loop": "ghcr.io/example/nixie-loop:0.9.0@sha256:9999999999999999999999999999999999999999999999999999999999999999",
         "render": "ghcr.io/example/nixie-render:0.9.0@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -67,7 +65,6 @@ test('it builds the same manifest from the same inputs', () => {
       backup: `ghcr.io/example/nixie-backup@sha256:${'e'.repeat(64)}`,
     },
     sandboxImages: {
-      conversation: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}`,
       fetch: `ghcr.io/example/nixie-fetch@sha256:${'d'.repeat(64)}`,
       code: `ghcr.io/example/nixie-code@sha256:${'f'.repeat(64)}`,
       computer: `ghcr.io/example/nixie-computer@sha256:${'a'.repeat(64)}`,
@@ -91,7 +88,6 @@ test('it keeps the port of a registry host', () => {
       backup: `registry.test:5000/nixie-backup@sha256:${'e'.repeat(64)}`,
     },
     sandboxImages: {
-      conversation: `registry.test:5000/nixie-conversation@sha256:${'c'.repeat(64)}`,
       fetch: `registry.test:5000/nixie-fetch@sha256:${'d'.repeat(64)}`,
       code: `registry.test:5000/nixie-code@sha256:${'f'.repeat(64)}`,
       computer: `registry.test:5000/nixie-computer@sha256:${'a'.repeat(64)}`,
@@ -116,7 +112,6 @@ test('it refuses an image that is not named by its digest', () => {
         backup: `ghcr.io/example/nixie-backup@sha256:${'e'.repeat(64)}`,
       },
       sandboxImages: {
-        conversation: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}`,
         fetch: `ghcr.io/example/nixie-fetch@sha256:${'d'.repeat(64)}`,
         code: `ghcr.io/example/nixie-code@sha256:${'f'.repeat(64)}`,
         computer: `ghcr.io/example/nixie-computer@sha256:${'a'.repeat(64)}`,

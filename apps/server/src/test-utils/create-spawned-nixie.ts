@@ -240,7 +240,7 @@ export async function createSpawnedNixie(
     now: crashHarness.now,
     start: (faultPoints) => startProcess(faultPoints),
     startRelease: (entry, imageKeys) => {
-      const releaseFiles = imageKeys === undefined ? files : writeReleaseManifest(files, imageKeys);
+      const releaseFiles = imageKeys === undefined ? files : writeReleaseFiles(files, imageKeys);
 
       return startRelease({ ...launch, entry, args: buildServeArgs(releaseFiles) }, stack);
     },
@@ -331,7 +331,6 @@ function buildBootExtras(options: SpawnedNixieOptions) {
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
     ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
     ...toExactOptional(pick(options, ['conversationContextTokens', 'loopImages'])),
-    ...(options.isAgentSDKHarness === true ? { harness: 'agent-sdk' as const } : {}),
     ...(options.isLoopGuestScripted === true ? { isLoopGuestScripted: true } : {}),
     ...(options.isLoopToolSearch === true ? { isLoopToolSearch: true } : {}),
     ...(options.impd === undefined ? {} : { impd: options.impd }),
@@ -534,7 +533,7 @@ function startRelease(launch: Launch, stack: AsyncDisposableStack): SpawnedNixie
 }
 
 // Sync, so that startRelease hands back its process at once, as the build's own start does
-function writeReleaseManifest(files: BootFiles, imageKeys: readonly string[]): BootFiles {
+function writeReleaseFiles(files: BootFiles, imageKeys: readonly string[]): BootFiles {
   const manifest = z
     .record(z.string(), z.string())
     .parse(JSON.parse(readFileSync(files.manifestPath, 'utf8')));
@@ -550,7 +549,37 @@ function writeReleaseManifest(files: BootFiles, imageKeys: readonly string[]): B
 
   writeFileSync(manifestPath, JSON.stringify(Object.fromEntries(kept)));
 
-  return { ...files, manifestPath };
+  if (!imageKeys.includes('conversation')) {
+    return { ...files, manifestPath };
+  }
+
+  // Releases that shipped a conversation image require a harness on every profile.
+  // The rollback check starts the server without sending a model request.
+  const text = readFileSync(files.configPath, 'utf8');
+
+  const profile = z.object({
+    model: z.string(),
+    base_url: z.string(),
+    credential: z.string(),
+    effort: z.string(),
+    prices: z.unknown(),
+  });
+
+  const models = z.looseObject({ profiles: z.object({ scripted: profile }) });
+  const config = z.looseObject({ models }).parse(Bun.YAML.parse(text));
+
+  const scripted = {
+    ...config.models.profiles.scripted,
+    harness: 'agent-sdk',
+    auth_header: 'x-api-key',
+  };
+
+  const previous = { ...config, models: { ...config.models, profiles: { scripted } } };
+  const configPath = join(dirname(files.configPath), 'release-config.yaml');
+
+  writeFileSync(configPath, Bun.YAML.stringify(previous, null, 2));
+
+  return { ...files, configPath, manifestPath };
 }
 
 async function waitForModelCalls(model: ScriptedModel, count: number): Promise<void> {

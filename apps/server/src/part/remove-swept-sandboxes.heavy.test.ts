@@ -162,7 +162,6 @@ test('it spares the sandboxes of the conversation and each open started task, wi
     logger: () => {},
     adapter: ctx.adapter,
     currentImages: [],
-    imageExemptOwners: [],
   });
 
   expect(ctx.destroyed).toIncludeSameMembers([
@@ -170,6 +169,20 @@ test('it spares the sandboxes of the conversation and each open started task, wi
     `sandbox-of-${closed}`,
     'sandbox-of-a-stranger',
   ]);
+});
+
+test('it removes the conversation disk on a retired image before the runner starts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.sandbox(conversationTaskID, 'retired-guest');
+
+  await removeSweptSandboxes(ctx.context, {
+    logger: () => {},
+    adapter: ctx.adapter,
+    currentImages: ['loop'],
+  });
+
+  expect(ctx.destroyed).toStrictEqual([`sandbox-of-${conversationTaskID}`]);
 });
 
 test("it removes the leftover sandbox of an earlier release's worker run", async () => {
@@ -183,7 +196,6 @@ test("it removes the leftover sandbox of an earlier release's worker run", async
     logger: () => {},
     adapter: ctx.adapter,
     currentImages: [],
-    imageExemptOwners: [],
   });
 
   expect(ctx.destroyed).toStrictEqual([`sandbox-of-${owner}`]);
@@ -211,7 +223,6 @@ test("it removes the leftover sandbox of an earlier release's worker run through
     logger: () => {},
     adapter: withSandboxCounts(sandboxes.adapter, { gateway, log: () => {} }),
     currentImages: [],
-    imageExemptOwners: [],
   });
 
   expect(sandboxes.destroyed).toStrictEqual([leftover.id]);
@@ -230,7 +241,6 @@ test('it keeps the browser and shell sandboxes of an earlier release on images t
     logger: () => {},
     adapter: ctx.adapter,
     currentImages: ['nixie-computer-new'],
-    imageExemptOwners: [],
   });
 
   expect(ctx.destroyed).toStrictEqual(['sandbox-of-a-stranger']);
@@ -248,7 +258,6 @@ test('it keeps the desktop sandbox of a computer that is off, whatever its image
     logger: () => {},
     adapter: ctx.adapter,
     currentImages: ['nixie-fetch-new'],
-    imageExemptOwners: [],
   });
 
   expect(ctx.destroyed).toStrictEqual(['sandbox-of-a-stranger']);
@@ -262,7 +271,6 @@ test('it keeps the desktop sandbox of a computer that is on when its image is no
     logger: () => {},
     adapter: ctx.diskAdapter,
     currentImages: ['nixie-computer-new'],
-    imageExemptOwners: [],
   });
 
   expect(ctx.diskAdapter.destroyed).not.toContain(old.id);
@@ -280,7 +288,6 @@ test('it copies the desktop disk to the new image on the first call after the sw
     logger: () => {},
     adapter: ctx.diskAdapter,
     currentImages: ['nixie-computer-new'],
-    imageExemptOwners: [],
   });
 
   await ctx.startComputerOn('nixie-computer-new').settleMove();
@@ -302,7 +309,6 @@ test('it destroys the old desktop sandbox only after its disk is copied', async 
     logger: () => {},
     adapter: ctx.diskAdapter,
     currentImages: ['nixie-computer-new'],
-    imageExemptOwners: [],
   });
 
   await ctx.startComputerOn('nixie-computer-new').settleMove();

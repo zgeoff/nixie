@@ -1,10 +1,9 @@
 import { faker } from '@faker-js/faker';
-import type { LoopProfile } from '../loop/loop-harness-definition';
+import type { LoopProfile } from '../loop/loop-profile';
 
 export function buildMockLoopProfile(overrides: Partial<LoopProfile> = {}): LoopProfile {
   return {
     id: faker.helpers.slugify(faker.lorem.words(2)),
-    harness: 'loop',
     api: 'anthropic-messages',
     baseURL: faker.internet.url({ protocol: 'https', appendSlash: false }),
     credential: `deployment:${faker.lorem.word()}`,

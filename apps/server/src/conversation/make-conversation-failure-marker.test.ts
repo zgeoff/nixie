@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { systemClock } from '@heynixie/clock';
 import { createHealthApp } from '@heynixie/ops';
 import { SandboxHostError } from '@heynixie/sandbox';
-import { ModelAPIError, ModelAuthError } from '@heynixie/sessions/turn';
+import { ModelAPIError } from '@heynixie/sessions/turn';
+import { StepFailedError } from '@heynixie/tasks/runner';
 import { buildReadinessChecks } from '../server/build-readiness-checks';
 import { buildStartState } from '../utils/build-start-state';
 import { makeConversationFailureMarker } from './make-conversation-failure-marker';
@@ -73,7 +74,11 @@ test('it marks the conversation turns as failing at the first turn the model API
     errorLimit: 3,
     nextState: 'ready',
     retryAt: 1_030_000,
-    error: new ModelAuthError('Invalid API key · Fix external API key'),
+    error: new StepFailedError('Authentication refused', {
+      reason: 'model_auth',
+      isWaitingForOwner: true,
+      records: [],
+    }),
   });
 
   expect(state.read().turns).toStrictEqual({
@@ -242,7 +247,11 @@ test('it reports the conversation turns as not ready on readiness after one turn
     errorLimit: 3,
     nextState: 'ready',
     retryAt: 1_030_000,
-    error: new ModelAuthError('Invalid API key · Fix external API key'),
+    error: new StepFailedError('Authentication refused', {
+      reason: 'model_auth',
+      isWaitingForOwner: true,
+      records: [],
+    }),
   });
 
   const response = await ctx.app.handle(new Request('http://nixie/health/ready'));

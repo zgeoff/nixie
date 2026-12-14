@@ -151,7 +151,6 @@ async function setupTest() {
 
       const run = await endpoint.startRun({
         runID: 'run-fire',
-        toolUseMetaKey: null,
         thread: 'run-fire',
         tools: [...tools],
         model: { model: 'claude-test-errands', profile: 'errands' },
@@ -198,7 +197,6 @@ async function setupTest() {
 
       const run = await endpoint.startRun({
         runID: 'run-pinned',
-        toolUseMetaKey: null,
         thread: 'run-pinned',
         tools: ['task.define', 'time.now'],
         connectionPins: { 'time.now': ['k3x9m2p7qa'] },

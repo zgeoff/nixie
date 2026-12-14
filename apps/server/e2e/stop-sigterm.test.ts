@@ -24,7 +24,6 @@ test('it stops claiming steps on SIGTERM, lets the turn in flight commit and exi
     thread: 'conversation',
   });
 
-  // the real guest starts the Agent SDK's CLI cold, which outlasts the default wait on a small host
   await waitForCondition(
     () => nixie.model.requests.some((request) => request.path === '/v1/messages'),
     { timeoutMs: 25_000, intervalMs: 100 },

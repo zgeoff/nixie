@@ -1,30 +1,27 @@
-# 0014: GPT-Live speaks and nixie handles requests
+# 0014: Let the speech model answer calls directly
 
 - Date: 2026-10-25
-- Updated: 2026-11-26
+- Updated: 2026-12-14
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-GPT-Live handles call audio. Nixie instructs GPT-Live to answer small talk and pass factual
-questions and requests to nixie. Nixie handles each question or request in a call turn. For those
-turns, nixie uses the call model you set or defaults to your conversation model. GPT-Live speaks
-nixie's reply in the speech session where you made the request. Nixie drops pending replies when the
-call reconnects.
-
-See [Calls](../architecture/channels/calls.md).
+Use a native speech model for both sides of the [call](../architecture/channels/calls.md). Keep each
+call on its own thread. The conversation can send a brief, and the speech model can ask for relevant
+history. Keep tools, approvals and the transcript on the host. Send longer jobs to the
+[loop](0060-one-harness-a-thin-loop-on-the-event-log.md).
 
 ## Why
 
-- When you make a request during a call, nixie can use its memory and apply its tool policy.
-- GPT-Live answered quiet speech that Grok Voice missed (measured 2026-10).
+- Callers can hear an answer without waiting for a second model to interpret every request.
+- A new call can start on a different topic without inheriting the text conversation.
+- The host can enforce the same tool rules across providers.
 
 ## Rejected alternatives
 
-| Option                                                        | Why not                                                                                                                            |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Require Claude for call requests                              | You could choose only Claude, even though nixie can use its memory and apply its tool policy with other supported call models.     |
-| Let Grok Voice answer requests and use tools directly         | Grok Voice would need direct access to nixie's memory and tool policy.                                                             |
-| Use Grok Voice for speech and hand requests to nixie          | In tests with real speech, Grok Voice alone took longer than GPT-Live to start replying at the 90th percentile (measured 2026-10). |
-| Use speech-to-text, have nixie answer, and use text-to-speech | With Piper, every pipeline started speaking too late or paused too often (measured 2026-10).                                       |
+| Option                                                 | Why we dropped it                                                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Have GPT-Live pass requests to a separate call model   | Callers waited for two models on ordinary questions.                                                         |
+| Share the conversation thread                          | The speech model would inherit old topics and write replies into the same history as the conversation model. |
+| Chain transcription, a text model and speech synthesis | In October 2026, trials with Piper started speaking too late or paused too often.                            |

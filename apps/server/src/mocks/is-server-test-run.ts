@@ -1,6 +1,6 @@
 // The filters that rig passes for a lane whose suites start nixie from the test bundle. rig picks
 // such a lane's files by suffix alone, so its filters name no server path.
-const serverLaneFilters = new Set(['.agent-sdk.test.ts', '.bundle.test.ts']);
+const serverLaneFilters = new Set(['.bundle.test.ts']);
 
 // A run that names test files and none of them is the server's has no use for the test bundle.
 // A run that names no file takes every test, so it needs the bundle.

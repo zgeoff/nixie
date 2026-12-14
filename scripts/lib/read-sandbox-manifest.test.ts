@@ -3,9 +3,9 @@ import { parseSandboxManifest } from './read-sandbox-manifest.ts';
 
 test('it gives each key with its ref', () => {
   expect(
-    parseSandboxManifest('{"conversation":"r/a@sha256:aa11","fetch":"r/b@sha256:bb22"}'),
+    parseSandboxManifest('{"loop":"r/a@sha256:aa11","fetch":"r/b@sha256:bb22"}'),
   ).toStrictEqual({
-    conversation: 'r/a@sha256:aa11',
+    loop: 'r/a@sha256:aa11',
     fetch: 'r/b@sha256:bb22',
   });
 });

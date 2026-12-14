@@ -8,25 +8,16 @@ import {
   readUnlistedProfiles,
 } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
-import { runCompactionStep } from '../compaction/run-compaction-step';
 import { isToldWaitNotice } from '../inbox/is-told-wait-notice';
-import { runInboxStep } from '../inbox/run-inbox-step';
 import { runLoopStep } from '../loop/run-loop-step';
-import { canSessionTake } from '../session/can-session-take';
-import { isSessionLive } from '../session/is-session-live';
 import { resolvePlanTurnProfile } from '../turn/resolve-plan-turn-profile';
 import type { ConversationRun, SessionFrame, SessionStep } from '../types';
-import { isTaskWorkCut } from '../utils/is-task-work-cut';
 import { openStepCapture } from '../utils/open-step-capture';
-import { parseSessionBoundary } from '../utils/parse-session-boundary';
-import type { SessionMarks } from '../utils/read-session-marks';
 import { readSessionMarks } from '../utils/read-session-marks';
 import { readToldWaitNotices } from '../utils/read-told-wait-notices';
 import { isStepTurnCut } from './is-step-turn-cut';
 import { pickAnsweredInbox } from './pick-answered-inbox';
-import { pickSessionPosition } from './pick-session-position';
 import { readAnsweredSequences } from './read-answered-sequences';
-import { voidLostReplies } from './void-lost-replies';
 
 // One capture covers the whole step: a threshold compaction, the turn, an overflow compaction and a
 // rebuilt turn all share it. The step closes it with the count of model calls it made.
@@ -34,13 +25,6 @@ export async function runConversationStep(
   conversation: ConversationRun,
   input: StepInput,
 ): Promise<StepResult> {
-  // A runner that died mid-turn left replies that no commit kept, and no later read may see them.
-  // The sweep waits for a cleanup in flight, whose invalidation record marks the replies of the
-  // turn it aborted as kept. The loop harness keeps each reply it writes, so it voids none.
-  if (conversation.loop === undefined) {
-    await conversation.session.withTurn(() => voidLostReplies(conversation, input));
-  }
-
   const stopped = await runSpendCheck(conversation, input);
 
   if (stopped !== null) {
@@ -58,7 +42,7 @@ export async function runConversationStep(
     step: { taskID: input.taskID, stepRunID: buildStepRunID(input) },
     profile: conversation.profile.profile,
     role: pickCaptureRole(conversation.frame),
-    isRewritten: conversation.harness.rewritesRequests,
+    isRewritten: false,
   });
 
   const calls = { count: 0 };
@@ -160,21 +144,6 @@ function runSessionTurn(conversation: ConversationRun, started: StepInput): Prom
 
       const skillCatalog = catalog ?? null;
 
-      const position = pickSessionPosition({
-        marks,
-        personaHash: definitions.personaHash,
-        isTask: run.frame.kind === 'task',
-
-        // A run of a fresh window that has opened no session yet holds a point of an earlier run's.
-        boundary:
-          run.sinceSequence !== undefined && !marks.hasOpening
-            ? null
-            : parseSessionBoundary(input.sessionBoundary),
-        session: run.harness.session,
-        capabilities: run.harness.capabilities,
-        threshold: run.compaction.threshold,
-      });
-
       const toldWaitNotices = await readToldWaitNotices(run.context, input.taskID, input.inbox);
 
       const step = {
@@ -184,7 +153,6 @@ function runSessionTurn(conversation: ConversationRun, started: StepInput): Prom
         definitions,
         skillCatalog,
         marks,
-        position,
         toldWaitNotices,
       };
 
@@ -217,7 +185,7 @@ async function readKeptInbox(conversation: ConversationRun, input: StepInput) {
 
   if (
     clock === undefined ||
-    (conversation.loop?.conversationClockEnabled === true && kept.remaining.length === 1)
+    (conversation.loop.conversationClockEnabled === true && kept.remaining.length === 1)
   ) {
     return kept;
   }
@@ -231,20 +199,6 @@ async function readKeptInbox(conversation: ConversationRun, input: StepInput) {
 }
 
 async function runSessionStep(step: SessionStep): Promise<StepResult> {
-  const frame = step.run.frame;
-
-  // A call is short and speaks each answer at once, so it never waits on a summary. The loop step
-  // compacts inside its own turn.
-  const canCompact = frame.kind !== 'call' && step.run.loop === undefined;
-
-  if (
-    canCompact &&
-    isSessionLive(step.position) &&
-    canSessionTake(step.position.state, 'compact')
-  ) {
-    return runCompactionStep(step, step.position.boundary);
-  }
-
   // an approved call that no step ran has a result to read, though the inbox holds no record
   const hasApprovedCall = (await step.run.inStepActions?.probePending(step.input.taskID)) === true;
 
@@ -253,32 +207,7 @@ async function runSessionStep(step: SessionStep): Promise<StepResult> {
     isToldWaitNotice(record, step.toldWaitNotices),
   );
 
-  // the loop step reads from its own records whether a turn is open or the task has yet to start
-  if (step.run.loop !== undefined) {
-    return runLoopStep(step, step.run.loop, { hasNewWork: !isAllTold || hasApprovedCall });
-  }
-
-  if (
-    isAllTold &&
-    !hasApprovedCall &&
-    !isTaskStart(frame, step.marks) &&
-    !isTaskWorkCut(frame, step.marks)
-  ) {
-    return {
-      next: 'wait',
-      records: [],
-      acknowledged: step.input.inbox.map((record) => record.sequence),
-      sessionBoundary: step.input.sessionBoundary,
-    };
-  }
-
-  return runInboxStep(step, { canCompact, before: [] });
-}
-
-// A started task's brief is its first piece of work, and it arrives in no inbox record. A forget can
-// invalidate the task before its first session opens, so the test is the opening and not the state.
-function isTaskStart(frame: SessionFrame, marks: SessionMarks): boolean {
-  return frame.kind === 'task' && marks.sessionKey === null;
+  return runLoopStep(step, step.run.loop, { hasNewWork: !isAllTold || hasApprovedCall });
 }
 
 // A turn that the call guard or a refusal ended also stops before end_turn, so the step marks the

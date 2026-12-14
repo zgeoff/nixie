@@ -30,7 +30,7 @@ test('it passes when the image carries the written manifest, in any key order', 
 
   writeFileSync(
     join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   createStubBin(ctx.binPath, 'docker', {
@@ -44,8 +44,7 @@ test('it passes when the image carries the written manifest, in any key order', 
           'r/nixie@sha256:cc33',
           '/app/sandbox-manifest.json',
         ],
-        stdout:
-          '{"fetch":"r/nixie-fetch@sha256:bb22","conversation":"r/nixie-conversation@sha256:aa11"}\n',
+        stdout: '{"fetch":"r/nixie-fetch@sha256:bb22","loop":"r/nixie-loop@sha256:aa11"}\n',
       },
     ],
   });
@@ -59,7 +58,7 @@ test('it passes when the image carries the written manifest, in any key order', 
   expect(result.exitCode).toBe(0);
 
   expect(readFileSync(join(ctx.runnerTemp, 'carried.json'), 'utf8')).toBe(
-    '{"fetch":"r/nixie-fetch@sha256:bb22","conversation":"r/nixie-conversation@sha256:aa11"}\n',
+    '{"fetch":"r/nixie-fetch@sha256:bb22","loop":"r/nixie-loop@sha256:aa11"}\n',
   );
 });
 
@@ -68,7 +67,7 @@ test('it fails when the image carries another manifest', async () => {
 
   writeFileSync(
     join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   createStubBin(ctx.binPath, 'docker', {
@@ -82,8 +81,7 @@ test('it fails when the image carries another manifest', async () => {
           'r/nixie@sha256:cc33',
           '/app/sandbox-manifest.json',
         ],
-        stdout:
-          '{"conversation":"r/nixie-conversation@sha256:dd44","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+        stdout: '{"loop":"r/nixie-loop@sha256:dd44","fetch":"r/nixie-fetch@sha256:bb22"}\n',
       },
     ],
   });

@@ -477,7 +477,7 @@ test('it answers a message and stores the transcript, a kept reply and a finishe
     ['model.input_added', { source: 'inbox' }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.message', { stop: 'end', calls: 0 }],
-    ['model.reply', { isKept: true }],
+    ['model.reply', { messageID: expect.any(String) }],
     [
       'model.turn_ended',
       { outcome: 'finished', stopReason: 'end', turns: 1, inputTokens: 300, outputTokens: 20 },
@@ -561,9 +561,8 @@ test("it retires the conversation's sandbox on a forget, with no purge guest, an
 
   expect({
     destroyed: ctx.sandboxes.destroyed,
-    purged: ctx.sandboxes.purged,
     isNewSandbox: first !== second,
-  }).toStrictEqual({ destroyed: [first], purged: [], isNewSandbox: true });
+  }).toStrictEqual({ destroyed: [first], isNewSandbox: true });
 });
 
 test('it retires on a forget an older sandbox of the conversation that still lists, beside the one the runner holds', async () => {
@@ -761,7 +760,7 @@ test("it sums up a transcript at the threshold before the turn's request, and se
     ['model.input_added', { source: 'inbox' }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.message', { stop: 'end' }],
-    ['model.reply', { isKept: true }],
+    ['model.reply', { messageID: expect.any(String) }],
     ['model.turn_ended', { outcome: 'finished', contextSize: 170_020 }],
     ['model.request_started', { purpose: 'compaction' }],
     ['model.message', { stop: 'end' }],
@@ -779,7 +778,7 @@ test("it sums up a transcript at the threshold before the turn's request, and se
     ['model.input_added', { source: 'inbox' }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.message', { stop: 'end' }],
-    ['model.reply', { isKept: true }],
+    ['model.reply', { messageID: expect.any(String) }],
     [
       'model.turn_ended',
       { outcome: 'finished', turns: 2, inputTokens: 300, outputTokens: 20, contextSize: 320 },
@@ -1769,7 +1768,7 @@ test('it opens a transcript and queries memory with no text of a message whose k
     queries: ctx.memoryQueries.length,
     openings: openings.length,
     isForgottenSeen: seen.includes('under the bed 3 stone'),
-  }).toStrictEqual({ queries: 2, openings: 1, isForgottenSeen: false });
+  }).toStrictEqual({ queries: 1, openings: 1, isForgottenSeen: false });
 });
 
 test("it names the profile's image limit when the model API refuses an input that holds images", async () => {
@@ -2584,6 +2583,7 @@ test('it stores each image of a message as a block with its digest and size, kee
     stored: {
       status: 'readable',
       fields: {
+        ownerSequence: expect.any(Number),
         messages: [
           {
             role: 'user',

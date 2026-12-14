@@ -333,7 +333,7 @@ test('it accounts for successive silent clock turns and replays neither of them'
       [true, 20],
       [undefined, 20],
     ],
-    queries: ['Is the shed open?', 'Is the shed open?', 'And now?'],
+    queries: ['Is the shed open?', 'And now?'],
   });
 });
 
@@ -391,7 +391,7 @@ test('it refuses silence when a message joins the clock before the turn starts',
 
   expect({ queries: ctx.queries, replies: replies.map((record) => record.erasable) }).toMatchObject(
     {
-      queries: ['Is the fence painted?', 'Is the fence painted?'],
+      queries: ['Is the fence painted?'],
       replies: [{ fields: { text: 'The fence is painted.' } }],
     },
   );

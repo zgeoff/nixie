@@ -5,13 +5,12 @@ import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
-  // the suite tests the Agent SDK harness, whose session opening reports the memory index
-  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
+  const nixie = await startE2ENixie();
 
   return { nixie };
 }
 
-test('it opens a started task that reads memory with the count of remembered items and no recall record, on the Agent SDK harness', async () => {
+test('it opens a started task that reads memory with the remembered items and no recall record', async () => {
   const ctx = await setupTest();
 
   const process = ctx.nixie.harness.start();
@@ -54,6 +53,10 @@ test('it opens a started task that reads memory with the count of remembered ite
     return items.length === 3;
   });
 
+  await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
+  );
+
   // The conversation's turn after the start and the task's first turn ask at the same time, so
   // each reply says which of them it answers.
   ctx.nixie.model.addReplies(
@@ -83,22 +86,33 @@ test('it opens a started task that reads memory with the count of remembered ite
 
   invariant(typeof taskID === 'string');
 
-  const opened = await ctx.nixie.waitForRecord(
-    (record) => record.kind === 'model.session_opened' && record.thread === taskID,
-  );
-
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.reply' && record.thread === taskID,
   );
 
-  const records = await ctx.nixie.readRecords();
-
   await process.kill();
+
+  const exit = await process.waitForExit();
+
+  const records = exit.records;
+
+  const opened = records.find(
+    (record) => record.kind === 'model.transcript_opened' && record.thread === taskID,
+  );
+
+  invariant(opened);
 
   const recalled = records.filter(
     (record) => record.kind === 'memory.recalled' && record.thread === taskID,
   );
 
-  expect(opened.payload['status']).toMatchObject({ index_items: 3 });
+  const opening = JSON.stringify(opened.erasable);
+
+  expect(opening).toInclude('memory-index');
+
+  for (const fact of facts) {
+    expect(opening).toInclude(fact.gist);
+  }
+
   expect(recalled).toStrictEqual([]);
 });

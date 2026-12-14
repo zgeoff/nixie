@@ -154,7 +154,7 @@ test('it tells a thread on screen at the start of an expiry which of its records
   expect(notices).toStrictEqual([{ sequences: [result.record.sequence] }]);
 });
 
-test('it sends a kept reply that arrives while a thread on screen waits, marked as kept', async () => {
+test('it sends a saved reply that arrives while a thread on screen waits', async () => {
   const ctx = await setupTest();
   const step = await ctx.seed.conversationStep();
   const head = await readHeadSequence(ctx.context);
@@ -216,7 +216,7 @@ test('it sends a kept reply that arrives while a thread on screen waits, marked 
         kind: 'record',
         record: {
           kind: 'model.reply',
-          message: { isKept: true, text: 'The beans go in the east bed.' },
+          message: { text: 'The beans go in the east bed.' },
           recordedAt: reply.recordedAt,
           sequence: reply.sequence,
           thread: 'conversation',

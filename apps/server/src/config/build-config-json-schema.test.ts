@@ -1,8 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { deploymentConfigSchema } from '../deployment/deployment-config-schema';
 import { getConfigValidator } from '../test-utils/get-config-validator';
 import { buildConfigJSONSchema } from './build-config-json-schema';
@@ -24,38 +22,6 @@ test('it builds the same schema from the same configuration', () => {
   expect(buildConfigJSONSchema()).toStrictEqual(buildConfigJSONSchema());
 });
 
-test('it accepts the example configuration in the Kubernetes reference manifests', async () => {
-  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
-
-  onTestFinished(() => {
-    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
-  });
-
-  const ctx = setupTest();
-
-  const text = await readFile(
-    join(import.meta.dir, '..', '..', '..', '..', 'deploy', 'kubernetes', 'config.yaml'),
-    'utf8',
-  );
-
-  const manifestSchema = z.looseObject({
-    metadata: z.looseObject({ name: z.string() }),
-    data: z.record(z.string(), z.string()),
-  });
-
-  const manifests = z.array(manifestSchema).parse(Bun.YAML.parse(text));
-
-  const example = manifests.find((manifest) => manifest.metadata.name === 'nixie-config')?.data[
-    'config.yaml'
-  ];
-
-  invariant(example !== undefined);
-
-  const result = ctx.validate(Bun.YAML.parse(example));
-
-  expect(result.errors).toStrictEqual([]);
-});
-
 test('it accepts a configuration with only the required sections', () => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 
@@ -69,12 +35,11 @@ test('it accepts a configuration with only the required sections', () => {
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -108,12 +73,11 @@ test.each([
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           ...(row.prices === undefined ? {} : { prices: row.prices }),
         },
@@ -148,7 +112,6 @@ test('it accepts a loop profile, which a release build gives the conversation ro
     models: {
       profiles: {
         main: {
-          harness: 'loop',
           api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
@@ -158,10 +121,10 @@ test('it accepts a loop profile, which a release build gives the conversation ro
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
         voice: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-haiku-5-5',
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
@@ -180,6 +143,44 @@ test('it accepts a loop profile, which a release build gives the conversation ro
 });
 
 test.each([
+  {
+    name: 'a provider pin on a Responses profile',
+    profile: {
+      api: 'openai-responses',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+    },
+    isAccepted: false,
+  },
+  {
+    name: 'a provider pin on a Messages plan',
+    profile: {
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+      plan_login: true,
+    },
+    isAccepted: false,
+  },
+  {
+    name: 'tool search on a pinned Messages route',
+    profile: {
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+      tool_search: true,
+    },
+    isAccepted: false,
+  },
+  {
+    name: 'a provider pin on a Messages API key',
+    profile: {
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.test',
+      provider_pin: 'east',
+    },
+    isAccepted: true,
+  },
   {
     name: 'an ftp base_url',
     profile: { api: 'anthropic-messages', base_url: 'ftp://models.example.com' },
@@ -261,7 +262,6 @@ test.each([
     models: {
       profiles: {
         main: {
-          harness: 'loop',
           credential: 'deployment:models',
           model: 'model-large',
           effort: 'medium',
@@ -269,10 +269,10 @@ test.each([
           ...row.profile,
         },
         voice: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-haiku-5-5',
           effort: 'medium',
         },
@@ -310,7 +310,6 @@ test.each([
     models: {
       profiles: {
         main: {
-          harness: 'loop',
           api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
@@ -345,7 +344,6 @@ test('it accepts a ChatGPT plan login on a loop profile with no spendStop sectio
     models: {
       profiles: {
         main: {
-          harness: 'loop',
           api: 'openai-responses',
           base_url: 'https://chatgpt.com',
           credential: 'deployment:models',
@@ -356,10 +354,10 @@ test('it accepts a ChatGPT plan login on a loop profile with no spendStop sectio
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
         voice: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-haiku-5-5',
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
@@ -391,12 +389,11 @@ test('it refuses an unknown key in a section', () => {
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -445,12 +442,11 @@ test.each([
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -481,12 +477,11 @@ test('it refuses a credential that is not a deployment reference', () => {
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'plain-text-key',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -515,12 +510,11 @@ test('it refuses the test sandbox, which a release build does not hold', () => {
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -548,12 +542,11 @@ test('it refuses a model URL that is not HTTP', () => {
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'ftp://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -576,12 +569,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -599,12 +591,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -623,12 +614,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -647,12 +637,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -669,12 +658,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'ftp://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -692,12 +680,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https:models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -715,12 +702,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'HTTPS://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -738,12 +724,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -761,12 +746,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -784,12 +768,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -807,12 +790,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -830,12 +812,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -853,12 +834,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -877,12 +857,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -896,17 +875,16 @@ test.each([
     false,
   ],
   [
-    'a context cap below the CLI range',
+    'the removed context tokens setting',
     {
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             context_tokens: 99_999,
           },
@@ -925,12 +903,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -948,12 +925,11 @@ test.each([
       models: {
         profiles: {
           Main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -971,12 +947,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -995,12 +970,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -1019,12 +993,11 @@ test.each([
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -1065,12 +1038,11 @@ test('it refuses a time zone alias that a release build reads', () => {
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -1102,12 +1074,11 @@ test('it accepts a role that names a missing profile, which a release build refu
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },
@@ -1140,12 +1111,11 @@ test.each(['openai', 'gemini'])(
       models: {
         profiles: {
           main: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.com',
             credential: 'deployment:models',
-            auth_header: 'bearer',
+            context_window: 200_000,
             model: 'model-large',
-            outside_claude: false,
             effort: 'medium',
             prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
           },
@@ -1200,12 +1170,11 @@ test('it refuses an image provider that no adapter has, in the published schema 
     models: {
       profiles: {
         main: {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
           base_url: 'https://models.example.com',
           credential: 'deployment:models',
-          auth_header: 'bearer',
+          context_window: 200_000,
           model: 'model-large',
-          outside_claude: false,
           effort: 'medium',
           prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
         },

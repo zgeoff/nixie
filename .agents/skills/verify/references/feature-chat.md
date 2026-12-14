@@ -125,11 +125,11 @@ bun verify browser goto /
 bun verify browser type --role textbox --name Message --value 'Water the beans, then tell me the time.'
 bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'The beans are done for today.'
-bun verify db query "select sequence, kind, json_extract(payload, '$.isKept') as kept from records where thread = 'conversation' order by sequence desc limit 20"
+bun verify db query "select sequence, kind from records where thread = 'conversation' order by sequence desc limit 20"
 ```
 
-Expect: the page shows "I have watered the beans." with no "Not sent" label. In the query's rows,
-the last `model.reply` before `task.step_interrupted` holds `kept` 1.
+Expect: the page still shows "I have watered the beans." The last `model.reply` precedes
+`task.step_interrupted`. Check that the log contains no record voiding that reply.
 
 ## Gotchas
 

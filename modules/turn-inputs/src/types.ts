@@ -23,7 +23,7 @@ export interface TurnInputsOptions {
 
 export interface OpenCaptureInput {
   readonly step: { readonly taskID: string; readonly stepRunID: string };
-  readonly profile: Pick<ModelProfile, 'id' | 'model' | 'harness' | 'baseURL'>;
+  readonly profile: Pick<ModelProfile, 'id' | 'model' | 'baseURL'>;
   readonly role: TurnInputRole;
 
   // whether the guest rewrites each request of the step, so the log holds the bytes the rewriter sent

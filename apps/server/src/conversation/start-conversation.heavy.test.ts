@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, setSystemTime, test } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
+import { buildPinnedCoreStatus } from '@heynixie/memory';
 import type { TurnMemorySettings } from '@heynixie/memory';
 import { startTestMemoryStore } from '@heynixie/memory/test-utils';
 import { bindHarness, grantModelSecret, resolveModelCredentials } from '@heynixie/models';
@@ -14,6 +15,8 @@ import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { sandboxCreatedCodec } from '@heynixie/sandbox';
 import { buildImpPort, buildImpSandboxAdapter } from '@heynixie/sandbox-imp';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
+import { startLoopGuest } from '@heynixie/sessions/runner';
+import { buildStatusRegistry } from '@heynixie/sessions/status';
 import { conversationTaskID, createConversationTask, readRunningStep } from '@heynixie/tasks/task';
 import { defineTool } from '@heynixie/tools/definition';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
@@ -27,6 +30,7 @@ import { startTestServer } from '../test-utils/start-test-server';
 import { startConversation } from './start-conversation';
 
 interface RunnerConfig {
+  readonly status?: Parameters<typeof startConversation>[0]['status'];
   readonly image: string;
   readonly contextTokens?: number;
   readonly memorySettings?: Parameters<typeof startConversation>[0]['memorySettings'];
@@ -73,10 +77,11 @@ function setupTest() {
           await runners.last?.stop();
 
           runners.last = await startConversation({
+            loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
             context,
+            ...(config.status === undefined ? {} : { status: config.status }),
             models: buildTestModelsConfig({
               modelURL: 'http://127.0.0.1:1',
-              harness: 'agent-sdk',
               ...config,
             }),
             memorySettings: { ownerName: 'the owner', ...config.memorySettings },
@@ -93,7 +98,7 @@ function setupTest() {
             sandboxes: server.sandboxes,
             tools: server.endpoint,
             toolNames: config.toolNames ?? [],
-            images: { conversation: config.image },
+            images: { loop: config.image },
             getDefinitions:
               config.getDefinitions ??
               (() => ({
@@ -141,13 +146,13 @@ function setupTest() {
   };
 }
 
-test('it runs each turn in the conversation guest on the role profile and resumes at the boundary', async () => {
+test('it uses the conversation profile for both turns on one transcript', async () => {
   const base = setupTest();
 
   const ctx = await base.startConversationHarness();
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -161,32 +166,24 @@ test('it runs each turn in the conversation guest on the role profile and resume
 
   expect(replies).toMatchObject([
     {
-      payload: { model: 'claude-test-1', profile: 'chat-direct' },
+      payload: { model: 'claude-sonnet-5-5', profile: 'chat-loop' },
       erasable: { fields: { text: 'APPLE' } },
     },
     {
-      payload: { model: 'claude-test-1', profile: 'chat-direct' },
+      payload: { model: 'claude-sonnet-5-5', profile: 'chat-loop' },
       erasable: { fields: { text: 'BANANA' } },
     },
   ]);
 
   expect(first).toMatchObject({
-    profile: { model: 'claude-test-1', authHeader: 'x-api-key', effort: 'low' },
+    profile: { model: 'claude-sonnet-5-5', api: 'anthropic-messages', effort: 'low' },
   });
 
   expect(second).toMatchObject({
-    profile: { model: 'claude-test-1', authHeader: 'x-api-key', effort: 'low' },
+    profile: { model: 'claude-sonnet-5-5', api: 'anthropic-messages', effort: 'low' },
   });
 
-  expect(first.resume).toBeNull();
-
-  expect(second).toMatchObject({
-    resume: {
-      harness: 'agent-sdk',
-      sessionID: expect.toBeString(),
-      messageID: replies[0]?.payload['messageID'],
-    },
-  });
+  expect(records.filter((record) => record.kind === 'model.transcript_opened')).toHaveLength(1);
 });
 
 test('it resumes the session after a change to the policy alone, and decides the next tool call on the new policy', async () => {
@@ -195,11 +192,11 @@ test('it resumes the session after a change to the policy alone, and decides the
 
   const ctx = await base.startConversationHarness({ tools: notes.tools });
 
-  const callNotes = { toolUse: { name: 'mcp__nixie__notes_read', input: {} } };
+  const callNotes = { toolUse: { name: 'notes_read', input: {} } };
 
   await Promise.all([
     ctx.startRunner({
-      image: 'nixie-conversation-0123456789ab',
+      image: 'nixie-loop-0123456789ab',
       toolNames: ['notes_read'],
       getDefinitions: () => ({
         persona: 'You are nixie.',
@@ -214,39 +211,44 @@ test('it resumes the session after a change to the policy alone, and decides the
   ctx.guest.addReplies(callNotes, { text: 'It says oat milk.' }, callNotes, { text: 'I may not.' });
 
   await ctx.conversation.send('What did my note say?');
+  await ctx.conversation.retryForStep();
 
   notes.setEffects(['delete']);
 
   const second = await ctx.conversation.send('Read it again.');
+
+  await ctx.conversation.retryForStep();
+
   const records = await ctx.readRecords();
 
   expect({
-    opened: records.filter((record) => record.kind === 'model.session_opened'),
+    opened: records.filter((record) => record.kind === 'model.transcript_opened'),
     decisions: records
       .filter((record) => record.kind === 'tool_called')
       .map((toolCall) => toolCall.decision),
   }).toMatchObject({
-    opened: [{ payload: { kind: 'first', policyHash: 'policy:read' } }],
+    opened: [{ payload: { reason: 'first' } }],
     decisions: [
-      { outcome: 'allow', stage: 7, rule: { id: 'allow-reads', revision: 1 } },
+      {
+        inputs: { context: 'conversation' },
+        outcome: 'allow',
+        stage: 7,
+        rule: { id: 'allow-reads', revision: 1 },
+      },
       { outcome: 'ask', stage: 6, rule: { id: 'ask-permanent-deletes', revision: 1 } },
     ],
   });
 
-  expect(second.resume).toStrictEqual({
-    harness: 'agent-sdk',
-    sessionID: expect.toBeString(),
-    messageID: expect.toBeString(),
-  });
+  expect(second.profile.model).toBe('claude-sonnet-5-5');
 });
 
-test('it opens a session and passes the context cap of the profile to the guest in its turn', async () => {
+test('it keeps the context window on the host when it opens a transcript', async () => {
   const base = setupTest();
 
   const ctx = await base.startConversationHarness();
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab', contextTokens: 200_000 }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab', contextTokens: 200_000 }),
     createConversationTask(ctx.context),
   ]);
 
@@ -255,14 +257,14 @@ test('it opens a session and passes the context cap of the profile to the guest 
   const turn = await ctx.conversation.send('Name a fruit.');
   const records = await ctx.readRecords();
 
-  expect(turn.profile).toStrictEqual(expect.objectContaining({ contextTokens: 200_000 }));
+  expect(turn.profile).not.toHaveProperty('contextWindow');
 
-  expect(records.filter((record) => record.kind === 'model.session_opened')).toMatchObject([
-    { payload: { kind: 'first' } },
+  expect(records.filter((record) => record.kind === 'model.transcript_opened')).toMatchObject([
+    { payload: { reason: 'first' } },
   ]);
 
   expect(records.filter((record) => record.kind === 'model.reply')).toMatchObject([
-    { payload: { model: 'claude-test-1' }, erasable: { fields: { text: 'PLUM' } } },
+    { payload: { model: 'claude-sonnet-5-5' }, erasable: { fields: { text: 'PLUM' } } },
   ]);
 });
 
@@ -283,7 +285,7 @@ test('it opens a new session with a pinned item and the line that says where it 
         checks: null,
       },
     }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -300,9 +302,67 @@ test('it opens a new session with a pinned item and the line that says where it 
 
   expect(turn.input[0]?.text.replace(/ v1 · \d{1,2} \w{3} · /u, ' v1 · <day> · ')).toMatch(
     new RegExp(
-      String.raw`^<system-message type="status" id="[\da-f]{12}" at="[^"]+">\n[\s\S]*?<\/system-message id="[\da-f]{12}">\n\n<system-message type="pinned-memory" id="(?<blockID>[\da-f]{12})" at="[^"]+">\n[^\n]+\nAbout the owner:\n- <memory-text fence="(?<fenceID>[\da-f]{12})">\nGoes by Sam\n<\/memory-text fence="\k<fenceID>">\n  ${shortID} v1 · <day> · the owner said this\n<\/system-message id="\k<blockID>">\n\n`,
+      String.raw`^<system-message type="status" id="[\da-f]{12}" at="[^"]+">\n[\s\S]*?<\/system-message id="[\da-f]{12}">\n+<system-message type="pinned-memory" id="(?<blockID>[\da-f]{12})" at="[^"]+">\n[^\n]+\nAbout the owner:\n- <memory-text fence="(?<fenceID>[\da-f]{12})">\nGoes by Sam\n<\/memory-text fence="\k<fenceID>">\n  ${shortID} v1 · <day> · the owner said this\n<\/system-message id="\k<blockID>">\n+`,
       'u',
     ),
+  );
+});
+
+test('it reports the item and token counts after a pin and a conversation unpin', async () => {
+  const ctx = await setupTest().startConversationHarness();
+
+  await ctx.startRunner({
+    image: 'nixie-loop-0123456789ab',
+    status: buildStatusRegistry(buildPinnedCoreStatus(() => ctx.memory.readPinnedCoreUse())),
+  });
+
+  await createConversationTask(ctx.context);
+
+  ctx.guest.addReplies({ text: 'Hello.' }, { text: 'I see it.' }, { text: 'Done.' });
+
+  const opening = await ctx.conversation.send('Hello.');
+
+  const item = await ctx.memory.remember({
+    text: 'Runs a book club on Tuesdays',
+    isPinned: true,
+    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
+  });
+
+  const shortIDs = await ctx.memory.readShortIDs([item.itemID]);
+
+  const shortID = shortIDs.get(item.itemID);
+
+  const pinned = await ctx.memory.readPinnedCoreUse();
+  const afterPin = await ctx.conversation.send('Check the club note.');
+
+  await ctx.memory.writes.unpin({
+    itemID: item.itemID,
+    caller: {
+      origin: 'conversation',
+      thread: conversationTaskID,
+      taskID: conversationTaskID,
+      runID: 'run-c',
+      model: 'test',
+      stepSources: [],
+    },
+  });
+
+  const unpinned = await ctx.memory.readPinnedCore();
+
+  expect(unpinned).toStrictEqual([]);
+
+  const afterUnpin = await ctx.conversation.send('What changed?');
+
+  expect(opening.input[0]?.text).toInclude(
+    `- Pinned memory: 0 items\n- Pinned memory tokens: 0 of ${String(pinned.budget)}`,
+  );
+
+  expect(afterPin.input[0]?.text).toInclude(
+    `Pinned memory now: 1 item, ${String(pinned.tokens)} of ${String(pinned.budget)} tokens.`,
+  );
+
+  expect(afterUnpin.input[0]?.text).toInclude(
+    `- Unpinned [${String(shortID)}]\nPinned memory now: 0 items, 0 of ${String(pinned.budget)} tokens.`,
   );
 });
 
@@ -321,7 +381,7 @@ test('it keeps the system prompt the same bytes when a pinned item is edited dur
 
   const [item] = await Promise.all([
     ctx.memory.remember({ text: 'Goes by Sam', isPinned: true, provenance }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -338,81 +398,6 @@ test('it keeps the system prompt the same bytes when a pinned item is edited dur
   expect(second.input[0]?.text).toMatch(
     /<system-message type="pinned-memory-changes" id="(?<blockID>[\da-f]{12})" at="[^"]+">\n[^\n]+\n- Changed \[(?<shortID>[\da-z]+)\]:\n  - <memory-text fence="(?<fenceID>[\da-f]{12})">\nGoes by Sasha\n<\/memory-text fence="\k<fenceID>">\n    \k<shortID> v2 · [^\n]+ · the owner said this\nPinned memory now: 1 item, 27 of 2000 tokens\.\n<\/system-message id="\k<blockID>">\n\n<owner-message id="\d+" [^>]+>\nWhat do I go by\?/u,
   );
-});
-
-test('it rebuilds the session with the recent turns once a replaced sandbox has lost the session', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  ctx.guest.addReplies({ text: 'APPLE' }, { text: 'BANANA' });
-
-  await ctx.conversation.send('Say a fruit.');
-
-  ctx.guest.removeSessions(conversationTaskID);
-
-  await ctx.startRunner({ image: 'nixie-conversation-ba9876543210' });
-
-  const turn = await ctx.conversation.send('Another.');
-  const records = await ctx.readRecords();
-
-  const opening = turn.input[0]?.text;
-
-  expect(turn.resume).toBeNull();
-  expect(opening).toInclude('<system-message type="recent-turns"');
-  expect(opening).toInclude('] owner: Say a fruit.\n[');
-  expect(opening).toInclude('] nixie: APPLE\n</system-message id="');
-  expect(opening).toInclude('\nAnother.\n</owner-message>');
-
-  expect(records.filter((record) => record.kind === 'model.session_opened')).toMatchObject([
-    { payload: { kind: 'first' } },
-    { payload: { kind: 'rebuild', reason: 'lost', recentRecords: 2 } },
-  ]);
-});
-
-test('it removes every session file that holds a forgotten item', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  const provenance = {
-    origin: 'owner',
-    source: 'owner',
-    taskID: null,
-    proposalID: null,
-    checks: null,
-  } as const;
-
-  const [key] = await Promise.all([
-    ctx.memory.remember({
-      text: 'The spare key sits under the blue flowerpot',
-      provenance,
-      labels: { gist: 'spare key', topic: 'home', triggers: ['spare key'] },
-    }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  ctx.guest.addReplies({ text: 'Under the flowerpot.' });
-
-  await ctx.conversation.send('Where is the spare key?');
-
-  const held = ctx.guest.collectFilesWithText('blue flowerpot');
-
-  await ctx.memory.forget({ target: key, provenance });
-
-  const left = ctx.guest.collectFilesWithText('blue flowerpot');
-
-  expect(held).toSatisfy((paths: readonly string[]) =>
-    paths.some((path) => path.includes('/.claude/projects/')),
-  );
-
-  expect(left).toStrictEqual([]);
 });
 
 test('it runs the turn after a forget on a rebuilt session without the forgotten item', async () => {
@@ -434,7 +419,7 @@ test('it runs the turn after a forget on a rebuilt session without the forgotten
       provenance,
       labels: { gist: 'spare key', topic: 'home', triggers: ['spare key'] },
     }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -446,156 +431,14 @@ test('it runs the turn after a forget on a rebuilt session without the forgotten
   const turn = await ctx.conversation.send('Thanks.');
   const records = await ctx.readRecords();
 
-  expect(turn.resume).toBeNull();
-
   expect(JSON.stringify(turn)).toSatisfy(
     (sent: string) => sent.includes('Thanks.') && !sent.includes('blue flowerpot'),
   );
 
-  expect(records.filter((record) => record.kind === 'model.session_opened')).toMatchObject([
-    { payload: { kind: 'first' } },
-    { payload: { kind: 'rebuild', reason: 'forget' } },
+  expect(records.filter((record) => record.kind === 'model.transcript_opened')).toMatchObject([
+    { payload: { reason: 'first' } },
+    { payload: { reason: 'forget' } },
   ]);
-});
-
-test('it summarizes a session past 0.8 of its window in the guest, and opens the next session from the summary alone', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  ctx.guest.setContextSize(170_000);
-
-  ctx.guest.addReplies(
-    { text: 'The gauge reads 3.2 m.' },
-    { text: 'It will read 3.4 m.' },
-    { text: 'No, that is a normal tide.' },
-  );
-
-  await ctx.conversation.send('What does the tide gauge read?');
-
-  const compaction = await ctx.conversation.sendForStep('And tomorrow?');
-  const opening = await ctx.conversation.send('Is that high?');
-  const records = await ctx.readRecords();
-
-  const summary = 'Summary of the session: 2 entries, the last reply was "The gauge reads 3.2 m.".';
-
-  expect(compaction.turns).toStrictEqual([]);
-
-  expect(compaction.summaries).toMatchObject([
-    {
-      resume: {
-        harness: 'agent-sdk',
-        sessionID: expect.toBeString(),
-        messageID: expect.toBeString(),
-      },
-      instruction: expect.toInclude('nixie is closing this session now'),
-    },
-  ]);
-
-  expect(opening.resume).toBeNull();
-  expect(opening.input[0]?.text).toInclude(summary);
-  expect(opening.input[0]?.text).toInclude('And tomorrow?');
-  expect(opening.input[0]?.text).not.toInclude('What does the tide gauge read?');
-  expect(opening.input[1]?.text).toInclude('Is that high?');
-
-  expect(records.filter((record) => record.kind === 'model.session_summarized')).toMatchObject([
-    {
-      payload: { trigger: 'threshold', contextSize: expect.toBeWithin(170_000, 171_000) },
-      erasable: { fields: { text: summary } },
-    },
-  ]);
-});
-
-test('it compacts a session whose turn overflows the window with its own summary', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  ctx.guest.addReplies(
-    { text: 'The gauge reads 3.2 m.' },
-    { overflow: 'prompt_too_long' },
-    { text: 'It will read 3.4 m.' },
-    { text: 'No, that is a normal tide.' },
-  );
-
-  await ctx.conversation.send('What does the tide gauge read?');
-  await ctx.conversation.sendForStep('And tomorrow?');
-
-  const opening = await ctx.conversation.send('Is that high?');
-  const records = await ctx.readRecords();
-
-  const summary = 'Summary of the session: 2 entries, the last reply was "The gauge reads 3.2 m.".';
-
-  expect(records.filter((record) => record.kind === 'model.session_summarized')).toMatchObject([
-    { payload: { trigger: 'overflow' }, erasable: { fields: { text: summary } } },
-  ]);
-
-  expect(opening.resume).toBeNull();
-  expect(opening.input[0]?.text).toInclude(summary);
-  expect(opening.input[0]?.text).toInclude('And tomorrow?');
-  expect(opening.input[0]?.text).not.toInclude('What does the tide gauge read?');
-
-  expect(records.filter((record) => record.kind === 'model.reply')).toMatchObject([
-    { erasable: { fields: { text: 'The gauge reads 3.2 m.' } } },
-    { erasable: { fields: { text: 'It will read 3.4 m.' } } },
-    { erasable: { fields: { text: 'No, that is a normal tide.' } } },
-  ]);
-});
-
-test('it erases the summary when you forget a memory item, and opens the next session with no summary', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  const [key] = await Promise.all([
-    ctx.memory.remember({
-      text: 'The spare key sits under the blue flowerpot',
-      provenance: {
-        origin: 'owner',
-        source: 'owner',
-        taskID: null,
-        proposalID: null,
-        checks: null,
-      },
-    }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  ctx.guest.setContextSize(170_000);
-  ctx.guest.addReplies({ text: 'Under the flowerpot.' }, { text: 'You asked about a key.' });
-
-  await ctx.conversation.send('Where is the spare key?');
-  await ctx.conversation.sendForStep('Thanks.');
-
-  await ctx.memory.forget({
-    target: key,
-    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
-  });
-
-  const turn = await ctx.conversation.send('What was I asking about?');
-  const records = await ctx.readRecords();
-
-  expect(records.filter((record) => record.kind === 'model.session_summarized')).toMatchObject([
-    { erasable: { status: 'shredded' } },
-  ]);
-
-  expect(turn.resume).toBeNull();
-
-  expect(JSON.stringify(turn)).toSatisfy(
-    (sent: string) =>
-      sent.includes('What was I asking about?') && !sent.includes('Summary of the session'),
-  );
 });
 
 test('it resumes the session on a sandbox that a new image replaced between two turns', async () => {
@@ -604,190 +447,20 @@ test('it resumes the session on a sandbox that a new image replaced between two 
   const ctx = await base.startConversationHarness();
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
   ctx.guest.addReplies({ text: 'APPLE' }, { text: 'BANANA' });
 
   await ctx.conversation.send('Say a fruit.');
-  await ctx.startRunner({ image: 'nixie-conversation-ba9876543210' });
+  await ctx.startRunner({ image: 'nixie-loop-ba9876543210' });
 
   const turn = await ctx.conversation.send('Another.');
   const records = await ctx.readRecords();
 
-  const reply = records.find((record) => record.kind === 'model.reply');
-
-  expect(records.filter((record) => record.kind === 'sandbox.destroyed')).toHaveLength(1);
-
-  expect(records.filter((record) => record.kind === 'model.session_opened')).toMatchObject([
-    { payload: { kind: 'first' } },
-  ]);
-
-  expect(turn).toMatchObject({
-    resume: {
-      harness: 'agent-sdk',
-      sessionID: expect.toBeString(),
-      messageID: reply?.payload['messageID'],
-    },
-  });
-});
-
-test('it resumes the session on a sandbox that replaced a retired one between two turns', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  await ctx.conversation.send('Say a fruit.');
-
-  const retired = await ctx.retireSandboxes(conversationTaskID);
-
-  await ctx.startRunner({ image: 'nixie-conversation-0123456789ab' });
-
-  const turn = await ctx.conversation.send('Another.');
-  const records = await ctx.readRecords();
-
-  expect(turn.resume).not.toBeNull();
-
-  expect(
-    records
-      .filter((record) => record.kind === 'sandbox.destroyed')
-      .map((record) => record.payload['sandboxID']),
-  ).toStrictEqual([...retired]);
-
-  expect(records.filter((record) => record.kind === 'model.session_opened')).toMatchObject([
-    { payload: { kind: 'first' } },
-  ]);
-});
-
-test('it takes the session into a replacement that a stopped start left beside the old sandbox', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  await ctx.conversation.send('Say a fruit.');
-
-  const sandboxes = await ctx.sandboxes.list(conversationTaskID);
-
-  await Promise.all(
-    sandboxes.map((old) =>
-      ctx.sandboxes.create({ ...old.spec, image: 'nixie-conversation-ba9876543210' }),
-    ),
-  );
-
-  await ctx.startRunner({ image: 'nixie-conversation-ba9876543210' });
-
-  const turn = await ctx.conversation.send('Another.');
-  const records = await ctx.readRecords();
-
-  expect(turn.resume).not.toBeNull();
-
-  expect(records.filter((record) => record.kind === 'model.session_opened')).toMatchObject([
-    { payload: { kind: 'first' } },
-  ]);
-});
-
-test('it wakes a sleeping sandbox to take its session before it replaces it', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  await ctx.conversation.send('Say a fruit.');
-
-  const [asleep] = await ctx.sandboxes.list(conversationTaskID);
-
-  if (asleep?.suspension.kind !== 'memory') {
-    throw new Error('the stub guest sandbox sleeps');
-  }
-
-  await asleep.suspension.sleep();
-  await ctx.startRunner({ image: 'nixie-conversation-ba9876543210' });
-
-  const turn = await ctx.conversation.send('Another.');
-
-  expect(turn.resume).not.toBeNull();
-  expect(ctx.log).not.toHaveBeenCalled();
-});
-
-test('it starts the new sandbox and the next turn on a fresh session when the session copy fails', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  await ctx.conversation.send('Say a fruit.');
-
-  ctx.guest.failCopyOut(conversationTaskID, 'EACCES: permission denied');
-
-  await ctx.startRunner({ image: 'nixie-conversation-ba9876543210' });
-
-  const turn = await ctx.conversation.send('Another.');
-  const records = await ctx.readRecords();
-
-  expect(turn.resume).toBeNull();
-
-  expect(ctx.log).toHaveBeenCalledExactlyOnceWith('conversation.session_copy_failed', {
-    toSandboxID: expect.toBeString(),
-    reason: expect.toInclude('EACCES'),
-  });
-
-  expect(
-    records.filter(
-      (record) => record.kind === 'model.session_opened' && record.payload['kind'] === 'rebuild',
-    ),
-  ).toHaveLength(1);
-});
-
-test('it starts a fresh session on the new sandbox when the old sandbox no longer holds the session', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  await ctx.conversation.send('Say a fruit.');
-
-  ctx.guest.removeSessions(conversationTaskID);
-
-  await ctx.startRunner({ image: 'nixie-conversation-ba9876543210' });
-
-  const turn = await ctx.conversation.send('Another.');
-  const records = await ctx.readRecords();
-
-  expect(turn.resume).toBeNull();
-
-  expect(ctx.log).toHaveBeenCalledExactlyOnceWith('conversation.session_copy_failed', {
-    toSandboxID: expect.toBeString(),
-    reason: expect.toInclude('holds no transcript'),
-  });
-
-  expect(
-    records.filter(
-      (record) => record.kind === 'model.session_opened' && record.payload['kind'] === 'rebuild',
-    ),
-  ).toHaveLength(1);
+  expect(turn.input[0]?.text).toInclude('Another.');
+  expect(records.filter((record) => record.kind === 'model.transcript_opened')).toHaveLength(1);
 });
 
 test('it gives the next best match the slot of an item the session already holds', async () => {
@@ -814,7 +487,7 @@ test('it gives the next best match the slot of an item the session already holds
       provenance,
       labels: { gist: 'second key', topic: 'home', triggers: ['spare key garage'] },
     }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -869,7 +542,7 @@ test('it places a matching item of each subject, each under its own heading', as
       provenance,
       labels,
     }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -899,91 +572,6 @@ test('it places a matching item of each subject, each under its own heading', as
   );
 });
 
-test('it places an item again in the session that opens after a compaction', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  const provenance = {
-    origin: 'owner',
-    source: 'owner',
-    taskID: null,
-    proposalID: null,
-    checks: null,
-  } as const;
-
-  const [key] = await Promise.all([
-    ctx.memory.remember({
-      text: 'The spare key sits under the blue flowerpot',
-      provenance,
-      labels: { gist: 'spare key', topic: 'home', triggers: ['spare key'] },
-    }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  ctx.guest.setContextSize(170_000);
-  ctx.guest.addReplies({ text: 'APPLE' }, { text: 'BANANA' });
-
-  await ctx.conversation.send('Where is the spare key?');
-  await ctx.conversation.sendForStep('Where is the spare key again?');
-  await ctx.conversation.send('Where is the spare key now?');
-
-  const records = await ctx.readRecords();
-
-  expect(records.filter((record) => record.kind === 'model.session_summarized')).toHaveLength(1);
-
-  expect(
-    records
-      .filter((record) => record.kind === 'model.turn_ended')
-      .map((record) => record.payload['retrieved']),
-  ).toStrictEqual([[{ ...key }], [{ ...key }]]);
-});
-
-test('it places an item again on a rebuilt session that lost the turn it came in', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  const provenance = {
-    origin: 'owner',
-    source: 'owner',
-    taskID: null,
-    proposalID: null,
-    checks: null,
-  } as const;
-
-  const [key] = await Promise.all([
-    ctx.memory.remember({
-      text: 'The spare key sits under the blue flowerpot',
-      provenance,
-      labels: { gist: 'spare key', topic: 'home', triggers: ['spare key'] },
-    }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  await ctx.conversation.send('Where is the spare key?');
-
-  ctx.guest.removeSessions(conversationTaskID);
-
-  await ctx.startRunner({ image: 'nixie-conversation-ba9876543210' });
-  await ctx.conversation.send('Where is the spare key again?');
-
-  const records = await ctx.readRecords();
-
-  expect(records.filter((record) => record.kind === 'model.session_opened')).toMatchObject([
-    { payload: { kind: 'first' } },
-    { payload: { kind: 'rebuild', reason: 'lost' } },
-  ]);
-
-  expect(
-    records
-      .filter((record) => record.kind === 'model.turn_ended')
-      .map((record) => record.payload['retrieved']),
-  ).toStrictEqual([[{ ...key }], [{ ...key }]]);
-});
-
 test('it places an edited item even though the session holds its earlier version', async () => {
   const base = setupTest();
 
@@ -1005,7 +593,7 @@ test('it places an edited item even though the session holds its earlier version
       provenance,
       labels,
     }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -1089,17 +677,18 @@ test('it keeps an item the opening turn saved out of retrieval for the rest of t
     });
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab', toolNames: ['notes_save'] }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab', toolNames: ['notes_save'] }),
     createConversationTask(ctx.context),
   ]);
 
   ctx.guest.addReplies(
-    { toolUse: { name: 'mcp__nixie__notes_save', input: {} } },
+    { toolUse: { name: 'notes_save', input: {} } },
     { text: 'Saved.' },
     { text: 'By the door.' },
   );
 
   await ctx.conversation.send('Remember that the spare key hangs by the door.');
+  await ctx.conversation.retryForStep();
 
   const owned = await ctx.memory.remember({
     text: 'The spare key also sits under the blue flowerpot',
@@ -1138,7 +727,7 @@ test("it matches your message to an item on its other words and never on the age
       labels: { gist: 'bun', topic: 'work', triggers: ['bun'] },
     }),
     ctx.startRunner({
-      image: 'nixie-conversation-0123456789ab',
+      image: 'nixie-loop-0123456789ab',
       memorySettings: { agentNames: ['Nix', 'Nixie'], ownerName: 'Avery' },
     }),
     createConversationTask(ctx.context),
@@ -1180,7 +769,7 @@ test.each([
 
   await Promise.all([
     ctx.startRunner({
-      image: 'nixie-conversation-0123456789ab',
+      image: 'nixie-loop-0123456789ab',
       memorySettings: { agentNames: ['Nix', 'Nixie'], ownerName: 'Avery' },
     }),
     createConversationTask(ctx.context),
@@ -1221,7 +810,7 @@ test('it places a self-note in its own labelled block beside a fact', async () =
   const labels = { gist: 'tea', topic: 'food', triggers: ['which tea'] };
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
     ctx.memory.remember({
       text: 'I like the smell of tea',
@@ -1277,7 +866,7 @@ test("it lists the self-notes it places beside the facts in the recall record an
   const labels = { gist: 'tea', topic: 'food', triggers: ['which tea'] };
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -1308,7 +897,11 @@ test("it lists the self-notes it places beside the facts in the recall record an
     records
       .filter((record) => record.kind === 'model.turn_ended')
       .map((record) => record.payload['retrieved']),
-  ).toStrictEqual([expect.toIncludeSameMembers([smell, calming, black, mint])]);
+  ).toStrictEqual([
+    expect.toIncludeSameMembers(
+      [smell, calming, black, mint].map((ref): unknown => expect.objectContaining(ref)),
+    ),
+  ]);
 
   expect(
     records
@@ -1319,78 +912,6 @@ test("it lists the self-notes it places beside the facts in the recall record an
       [smell, calming, black, mint].map((ref): unknown => expect.objectContaining(ref)),
     ),
   ]);
-});
-
-test('it erases the summary when you destroy a moment, and leaves no readable record that holds its text', async () => {
-  const base = setupTest();
-
-  const ctx = await base.startConversationHarness();
-
-  await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
-    createConversationTask(ctx.context),
-  ]);
-
-  ctx.guest.setContextSize(170_000);
-
-  ctx.guest.addReplies(
-    { text: 'Kept as Juniper-title-3VK.' },
-    { text: 'The quiet one, for the noise.' },
-  );
-
-  await ctx.conversation.send('Which kettle did we agree on?');
-  await ctx.conversation.sendForStep('Thanks.');
-
-  const thread = await ctx.readRecords();
-
-  const first = thread.find((record) => record.kind === 'owner_message');
-  const last = thread.findLast((record) => record.kind === 'model.reply');
-
-  invariant(first && last);
-
-  const kept = await ctx.memory.moments.keep({
-    caller: { kind: 'model', thread: conversationTaskID, model: 'claude-test-4' },
-    thread: conversationTaskID,
-    firstSequence: first.sequence,
-    lastSequence: last.sequence,
-    title: 'Juniper-title-3VK',
-  });
-
-  invariant(kept.status === 'written');
-
-  await ctx.memory.moments.edit({
-    caller: { kind: 'model', thread: conversationTaskID, model: 'claude-test-4' },
-    target: { momentID: kept.shortID, version: 1 },
-    change: { kind: 'reflection', text: 'Juniper-reflection-3VK' },
-  });
-
-  await ctx.memory.moments.edit({
-    caller: { kind: 'owner' },
-    target: { momentID: kept.momentID, version: 2 },
-    change: { kind: 'note', note: 'Juniper-note-3VK' },
-  });
-
-  const begun = await ctx.memory.moments.beginDestroy({ momentID: kept.momentID, version: 3 });
-
-  invariant(begun.status === 'begun');
-
-  await ctx.memory.moments.finishDestroy(begun.momentID);
-
-  const turn = await ctx.conversation.send('What was I asking about?');
-  const records = await ctx.readRecords();
-
-  const readable = records.flatMap((record) =>
-    record.erasable.status === 'readable' && record.kind !== 'model.reply'
-      ? [record.erasable.fields]
-      : [],
-  );
-
-  expect(records.filter((record) => record.kind === 'model.session_summarized')).toMatchObject([
-    { erasable: { status: 'shredded' } },
-  ]);
-
-  expect(turn.resume).toBeNull();
-  expect(JSON.stringify(readable)).not.toInclude('Juniper');
 });
 
 test('it places no moment text in a turn whose message matches its title and reflection', async () => {
@@ -1412,7 +933,7 @@ test('it places no moment text in a turn whose message matches its title and ref
       provenance,
       labels: { gist: 'hedgehogs', topic: 'garden', triggers: ['bramble shelter'] },
     }),
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -1480,7 +1001,7 @@ test('it delivers a message once when the turn that answers it forgets a note', 
   });
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab', toolNames: ['notebook.forget'] }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab', toolNames: ['notebook.forget'] }),
     createConversationTask(ctx.context),
   ]);
 
@@ -1500,7 +1021,7 @@ test('it delivers a message once when the turn that answers it forgets a note', 
   onTestFinished(() => notebook.stop());
 
   const written = await notebook.write(
-    { writer: 'conversation', model: 'claude-test-1' },
+    { writer: 'conversation', model: 'claude-sonnet-5-5' },
     { title: 'Boiler', body: 'The boiler trips after a cold night.' },
   );
 
@@ -1550,13 +1071,13 @@ test('it delivers a message once when the turn that answers it forgets a note', 
   ]);
 });
 
-test('it creates the conversation sandbox at the conversation size', async () => {
+test('it creates the conversation sandbox at the loop size', async () => {
   const base = setupTest();
 
   const ctx = await base.startConversationHarness();
 
   await Promise.all([
-    ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
+    ctx.startRunner({ image: 'nixie-loop-0123456789ab' }),
     createConversationTask(ctx.context),
   ]);
 
@@ -1572,7 +1093,7 @@ test('it creates the conversation sandbox at the conversation size', async () =>
     .map((spec) => ({ kind: spec.kind, limits: spec.limits }));
 
   expect(created).toStrictEqual([
-    { kind: 'conversation', limits: { vcpus: 2, memoryMiB: 512, diskMiB: 4096 } },
+    { kind: 'conversation', limits: { vcpus: 1, memoryMiB: 384, diskMiB: 4096 } },
   ]);
 });
 
@@ -1593,16 +1114,16 @@ test('it uses the secret impd holds under the fixed name of a profile with no cr
     {
       profiles: {
         opus: {
-          harness: 'agent-sdk',
           id: 'opus',
           baseURL: 'https://api.anthropic.com',
           credential: 'deployment:anthropic',
-          authHeader: 'bearer',
+          api: 'anthropic-messages',
+          planLogin: true,
+          images: { count: 100, bytes: 25_165_824 },
+          toolSearch: true,
+          contextWindow: 200_000,
           model: 'claude-opus-5-5',
           effort: 'high',
-          outsideClaude: null,
-          providerPin: null,
-          contextTokens: null,
           cacheTTL: '5m',
           prices: null,
         },
@@ -1644,16 +1165,16 @@ test('it refuses the fixed-name secret of a profile with no credential in the se
     {
       profiles: {
         opus: {
-          harness: 'agent-sdk',
           id: 'opus',
           baseURL: 'https://api.anthropic.com',
           credential: 'deployment:anthropic',
-          authHeader: 'bearer',
+          api: 'anthropic-messages',
+          planLogin: true,
+          images: { count: 100, bytes: 25_165_824 },
+          toolSearch: true,
+          contextWindow: 200_000,
           model: 'claude-opus-5-5',
           effort: 'high',
-          outsideClaude: null,
-          providerPin: null,
-          contextTokens: null,
           cacheTTL: '5m',
           prices: null,
         },

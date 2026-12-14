@@ -86,16 +86,13 @@ test("it refuses the conversation's silent end on a turn that holds your message
   expect({ name: refused?.name, result }).toStrictEqual({
     name: 'turn.end_silently',
     result: {
-      _meta: {
-        'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
-      },
       content: [{ type: 'text', text: 'this turn has a message from your human, so reply' }],
       isError: true,
     },
   });
 
   expect(ended).toStrictEqual({
-    context: { size: expect.any(Number), window: 200_000 },
+    context: { size: expect.any(Number), window: 10_000_000 },
     kind: 'model.turn_ended',
     recordedAt: expect.any(Date),
     sequence: expect.any(Number),
@@ -263,9 +260,6 @@ test('it refuses a task start from the conversation that gives the task task.lis
   expect({ name: refused?.name, result }).toStrictEqual({
     name: 'task.start',
     result: {
-      _meta: {
-        'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
-      },
       content: [
         {
           type: 'text',
@@ -657,7 +651,6 @@ test("it serves search to the conversation with the key from the secrets file, s
   ];
 
   expect(answer).toStrictEqual({
-    _meta: expect.any(Object),
     content: [
       {
         type: 'text',
@@ -828,9 +821,6 @@ test('it refuses the second search of a day under the cap of 1 the configuration
   expect({ name: refused?.name, result }).toStrictEqual({
     name: 'web.search',
     result: {
-      _meta: {
-        'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
-      },
       content: [
         {
           type: 'text',
@@ -1234,7 +1224,6 @@ test('it tries a search again after a server error, up to the attempts that the 
   expect({ requestsAtMs, result }).toStrictEqual({
     requestsAtMs: [0, 750],
     result: {
-      _meta: expect.any(Object),
       content: [
         {
           type: 'text',
@@ -1457,7 +1446,6 @@ test('it returns a rate limit at once with its retry time when the Retry-After o
   expect({ requestsAtMs, result }).toStrictEqual({
     requestsAtMs: [0],
     result: {
-      _meta: expect.any(Object),
       content: [
         {
           type: 'text',
@@ -1510,7 +1498,6 @@ test('it stops trying a search again when the wait would pass the time budget th
   expect({ requests: kagiStore.requests.findMany().length, result }).toStrictEqual({
     requests: 1,
     result: {
-      _meta: expect.any(Object),
       content: [
         {
           type: 'text',

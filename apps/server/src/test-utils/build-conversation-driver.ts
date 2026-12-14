@@ -1,13 +1,8 @@
-import type { StubGuestSandboxes } from '@heynixie/sandbox/test-utils';
+import type { StubGuestSandboxes, StubTurn } from '@heynixie/sandbox/test-utils';
 import type { RunStep, StepErrored, TasksContext } from '@heynixie/tasks/task';
-import type { HostFrame } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { runClaimedTestStep } from './run-claimed-test-step';
 import { sendTestMessage } from './send-test-message';
-
-type TurnFrame = Extract<HostFrame, { type: 'turn' }>;
-
-type SummarizeFrame = Extract<HostFrame, { type: 'summarize' }>;
 
 export interface ConversationDriverOptions {
   readonly context: TasksContext;
@@ -18,14 +13,13 @@ export interface ConversationDriverOptions {
 }
 
 interface ConversationStep {
-  readonly turns: readonly TurnFrame[];
-  readonly summaries: readonly SummarizeFrame[];
+  readonly turns: readonly StubTurn[];
 
   readonly error: StepErrored | null;
 }
 
 export interface ConversationDriver {
-  readonly send: (text: string) => Promise<TurnFrame>;
+  readonly send: (text: string) => Promise<StubTurn>;
 
   readonly sendForStep: (text: string) => Promise<ConversationStep>;
 
@@ -36,13 +30,12 @@ export function buildConversationDriver(options: ConversationDriverOptions): Con
   const runForStep = async (
     runStep: () => Promise<StepErrored | null>,
   ): Promise<ConversationStep> => {
-    const before = { turns: options.guest.turns.length, summaries: options.guest.summaries.length };
+    const before = { turns: options.guest.turns.length };
 
     const error = await runStep();
 
     return {
       turns: options.guest.turns.slice(before.turns),
-      summaries: options.guest.summaries.slice(before.summaries),
       error,
     };
   };

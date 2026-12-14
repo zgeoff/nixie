@@ -3,9 +3,7 @@ import { createTestClient, runOracle, startE2ENixie } from '@heynixie/server/tes
 import { z } from 'zod';
 
 async function setupTest() {
-  // the suite tests the Agent SDK harness, whose rerun makes the cut call again and whose next turn
-  // reads the settled result as text
-  const nixie = await startE2ENixie({ isAgentSDKHarness: true });
+  const nixie = await startE2ENixie();
 
   return { nixie };
 }
@@ -42,7 +40,7 @@ test.each([
     ownerAttempts: [1],
   },
 ] as const)(
-  'it records a $answer check answer, once, when nixie dies before a checked send commits its result, on the Agent SDK harness',
+  'it records a $answer check answer, once, when nixie dies before a checked send commits its result',
   async (row) => {
     const ctx = await setupTest();
 
@@ -74,28 +72,29 @@ test.each([
     await first.kill();
 
     ctx.nixie.model.addReplies(
-      {
-        toolUse: {
-          name: 'mcp__nixie__test_send_checked',
-          input: { to: 'team', body: 'The summary.' },
-        },
-      },
-      { text: 'It was sent.' },
+      { text: 'I checked the delivery.' },
+      { text: 'The result arrived.' },
     );
 
     const second = ctx.nixie.harness.start();
 
     await second.ready;
 
-    await ctx.nixie.harness.advance(61_000);
-
-    const outcome = await ctx.nixie.waitForRecord(
+    const outcome = await ctx.nixie.advanceUntilRecord(
+      10_000,
+      20,
       (record) => record.kind === 'action.outcome' && record.thread === 'conversation',
     );
 
-    // the model reads the settled outcome, and the provider's saved result with it, on its next turn
-    await ctx.nixie.waitForRecord(
-      (record) => record.kind === 'task.step_committed' && record.stepKey === 'conversation:2',
+    // The first reply can finish before reconciliation does. The outcome wakes a second
+    // turn in that case, so wait for the turn that read it.
+    await ctx.nixie.advanceUntilRecord(
+      10_000,
+      10,
+      (record) =>
+        record.kind === 'model.turn_ended' &&
+        record.thread === 'conversation' &&
+        record.sequence > outcome.sequence,
     );
 
     const api = await createTestClient(second);
@@ -177,7 +176,7 @@ test.each([
   },
 );
 
-test('it retries a keyed send under the same key when nixie dies before the result commits, on the Agent SDK harness', async () => {
+test('it retries a keyed send under the same key when nixie dies before the result commits', async () => {
   const ctx = await setupTest();
 
   const first = ctx.nixie.harness.start();
@@ -207,12 +206,7 @@ test('it retries a keyed send under the same key when nixie dies before the resu
   await first.waitForArrival('attempt.result.before');
   await first.kill();
 
-  ctx.nixie.model.addReplies(
-    {
-      toolUse: { name: 'mcp__nixie__test_send_keyed', input: { to: 'team', body: 'The summary.' } },
-    },
-    { text: 'It was sent.' },
-  );
+  ctx.nixie.model.addReplies({ text: 'I checked the delivery.' }, { text: 'The result arrived.' });
 
   const second = ctx.nixie.harness.start();
 

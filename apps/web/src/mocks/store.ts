@@ -50,7 +50,6 @@ const messageSchema = z.object({
   clientMessageId: z.uuid().optional(),
   images: z.array(imageSchema).optional(),
   audio: z.array(mockAudioSchema).optional(),
-  isKept: z.literal(true).optional(),
   isVoided: z.literal(true).optional(),
   spans: z.array(spanSchema).optional(),
   text: z.string().default(() => faker.lorem.sentence()),

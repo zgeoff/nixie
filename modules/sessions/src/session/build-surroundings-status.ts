@@ -1,6 +1,6 @@
 import { readSurroundings } from '@heynixie/tasks/inbox';
 import { capitalizeFirst } from '@heynixie/wire/text';
-import type { SessionTurn } from '../turn/run-planned-turn';
+import type { SessionTurn } from '../turn/read-opening';
 import type { StatusEntry } from './build-status-registry';
 
 export function buildSurroundingsStatus(turn: SessionTurn): StatusEntry {

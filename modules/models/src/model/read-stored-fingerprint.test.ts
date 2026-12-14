@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
-import { buildMockModelProfile } from '../test-utils/build-mock-model-profile';
+import { buildMockLoopProfile } from '../test-utils/build-mock-loop-profile';
 import { readStoredFingerprint } from './read-stored-fingerprint';
 
 async function setupTest() {
@@ -8,7 +8,7 @@ async function setupTest() {
     model_credentials: { anthropic: 'not-a-real-key-1234' },
   });
 
-  return { credentials, profile: buildMockModelProfile({ id: 'opus' }) };
+  return { credentials, profile: buildMockLoopProfile({ id: 'opus' }) };
 }
 
 test('#readStoredFingerprint reads null for a stored name that holds no key yet', async () => {

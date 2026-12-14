@@ -15,7 +15,6 @@
   },
   "files": [
     "../nixie-test-build.d.ts",
-    "../guests/conversation/src/nixie-cli-path.d.ts",
     "../bun-serve-options.d.ts"
   ]
 }

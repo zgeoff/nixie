@@ -24,7 +24,6 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'lapse.commit.before': 'lapse.commit.before',
   'inbox.write.after': 'inbox.write.after',
   'task_list.read.after': 'task_list.read.after',
-  'turn.reply.after': 'turn.reply.after',
   'time.now.running': 'time.now.running',
   'restart_sweep.step.1': 'restart_sweep.step.',
   'restart_sweep.step.2': 'restart_sweep.step.',

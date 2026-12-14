@@ -49,6 +49,7 @@ export async function writeCompactionRecords(
           surroundingsVersion: opening.record.status['surroundings'],
           sent: { ...answer.sent, tools },
           messages: opening.messages,
+          sources: opening.sources,
         }),
       ],
     },

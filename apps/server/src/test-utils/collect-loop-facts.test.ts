@@ -150,8 +150,8 @@ test('it counts a request whose input hash an earlier one holds, lists each requ
       },
     },
     { kind: 'model.request_started', sequence: 14, payload: { inputHash: 'sha256:b' } },
-    { kind: 'model.reply', sequence: 15, payload: { isKept: true } },
-    { kind: 'model.reply', sequence: 16, payload: { isKept: true } },
+    { kind: 'model.reply', sequence: 15, payload: {} },
+    { kind: 'model.reply', sequence: 16, payload: {} },
     { kind: 'model.reply', sequence: 17, payload: {} },
     { kind: 'model.reply_voided', sequence: 18, payload: { replySequence: 16 } },
     { kind: 'model.reply_voided', sequence: 19, payload: { replySequence: 17 } },
@@ -168,7 +168,7 @@ test('it counts a request whose input hash an earlier one holds, lists each requ
     messages: 0,
     requestEnds: ['interrupted uncounted', 'failed:overloaded'],
     turnEnds: ['finished'],
-    keptReplies: 2,
-    voidedKeptReplies: 1,
+    keptReplies: 3,
+    voidedKeptReplies: 2,
   });
 });

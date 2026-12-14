@@ -25,11 +25,7 @@ import {
 import type { ToolDefinition, ToolEndpoint, ToolSource } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import {
-  readTestToolNames,
-  sendTestToolCall,
-  testToolTextValues,
-} from '@heynixie/tools/test-utils';
+import { readTestToolNames, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 
 interface TestToolResult {
@@ -148,17 +144,8 @@ export async function startTestSessionHost(
 
   const guest = buildStubGuestSandboxes({
     recorder: buildSandboxRecorder({ log, definitions: context.definitions }),
-    callTool: async (call) => {
-      const result = await sendTestToolCall({
-        target: endpoint.getToolTarget({ id: call.sandboxID, owner: call.owner }),
-        token: call.token,
-        name: call.name,
-        input: call.input,
-      });
-
-      toolResults.push({ name: call.name, result });
-
-      return result;
+    onResult: (name, result) => {
+      toolResults.push({ name, result });
     },
     countTokens: countTextTokens,
   });

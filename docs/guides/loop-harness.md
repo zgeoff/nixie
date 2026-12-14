@@ -1,21 +1,19 @@
-# Move a role to the loop harness
+# Configure model profiles
 
-Run the conversation and task roles on the loop harness by pointing each role at a profile with
-`harness: loop`. Keep voice calls on `harness: agent-sdk`. Any role you leave unset under
-`models.roles` uses the conversation's profile. To move only one role, give each other role its own
-profile first. To see how the harness runs a turn, read the
-[loop harness design](../design/queue/loop-harness/README.md).
+Choose a profile for the conversation and one for tasks. Each request runs in the
+[loop guest](../architecture/core/loop-guest.md). Configure [voice calls](voice-calls.md)
+separately.
 
 ## Before you start
 
-- Replace every `harness: codex` profile before you restart nixie, even if no role uses it. Set
-  `harness: loop`, `api: openai-responses` and `context_window`. For a ChatGPT plan, replace
-  `chatgpt_login` with `plan_login: true`. For an API key, omit both login keys.
-- Run a nixie release whose notes say it serves roles on the loop harness. An earlier release
-  refuses to start when a role names a loop profile.
-- If you write your own sandbox manifest, remove the `codex` key and include the `loop` image. nixie
-  refuses to start with an unknown key or a missing image for a role.
-- Find the model's context window in tokens, in the provider's model list.
+- Remove `harness`, `auth_header`, `outside_claude` and `context_tokens` from every profile. Set
+  `api` for each profile as shown below. Set `context_window` in tokens even if the profile had no
+  cap. Use the provider's window or a smaller value to compact earlier.
+- For a Claude or ChatGPT plan, set `plan_login: true`. Remove `chatgpt_login`.
+- Remove `models.roles.call` and any profile only that role used. Replace the old voice section when
+  you [set up voice calls](voice-calls.md).
+- Replace the `conversation` and `codex` sandbox images with the `loop` image from the server
+  release.
 - Set a spending limit on the API key or the plan itself. nixie stops a task once a model call takes
   it past its dollar limit
   ([task run allowance](../architecture/policy/spending.md#task-run-allowance)), so the last call
@@ -23,21 +21,18 @@ profile first. To see how the harness runs a turn, read the
   conversation spends. The provider's limit covers conversations. A
   [gateway limit](../architecture/policy/model-gateway.md#spending-counters) can stop later requests
   once the gateway records the spend.
-- The loop harness has run in a real sandbox on a Claude plan login and a ChatGPT plan login, and on
-  neither an Anthropic nor an OpenAI API key ([Linear](https://linear.app/zgeoff/issue/GEO-2979)).
-  When a model on a key calls tools wrongly, set `tool_search: false` on the profile, which loads
-  every tool and offers no search.
+- If a model using an API key calls tools incorrectly, set `tool_search: false` in its profile. The
+  model then receives every tool without a search option.
 
 ## Move a role
 
-1. In `config.yaml`, add a profile under `models.profiles` with `harness: loop`. Set `api` to
-   `anthropic-messages` for a Claude model, or to `openai-responses` for an OpenAI model:
+1. In `config.yaml`, add a profile under `models.profiles`. Set `api` to `anthropic-messages` for a
+   Claude model, or to `openai-responses` for an OpenAI model.
 
    ```yaml
    models:
      profiles:
        chat-loop:
-         harness: loop
          api: anthropic-messages
          base_url: https://api.anthropic.com
          credential: deployment:anthropic
@@ -52,29 +47,31 @@ profile first. To see how the harness runs a turn, read the
            output: 20
    ```
 
-   Set `prices` to the model's API prices in US dollars per million tokens, because a task counts
-   each model call against its dollar limit by them. Leave them out when `config.yaml` has a
-   `spendStop` section, because the model gateway then prices each request. A loop profile takes no
-   `auth_header`. The header follows from the profile's `api` and `plan_login`.
+   Set `prices` to the model's API rates in US dollars per million tokens. Nixie uses those rates to
+   count each call against the task's dollar limit. If `config.yaml` has a `spendStop` section, omit
+   `prices` because the model gateway prices each request.
+
+   Register the [model credential](../architecture/connectors/credentials.md#model-credentials) in
+   the broker when using `spendStop`. Otherwise, put it under `model_credentials` in the secrets
+   file or register it in the broker. For an OpenAI key, use `openai-responses`,
+   `https://api.openai.com/v1` and the reference to that key. For an OpenRouter key, use
+   `anthropic-messages`, `https://openrouter.ai/api` and the reference to the OpenRouter key. When
+   using a gateway, put any API path on its upstream and use only the origin in the profile.
+
+   Set `provider_pin` to the OpenRouter endpoint identifier, not its URL. The
+   [Messages adapter](../architecture/core/loop-guest.md#credentials-and-adapters) uses a bearer
+   credential and disables provider fallback. Leave `plan_login` off. For pinned profiles, omit
+   `tool_search` or set it to false so the first request includes every tool schema.
 
 2. Point the role at the new profile under `models.roles`, such as `conversation: chat-loop`.
 
-3. When you move `conversation`, set `roles.call` to a profile with `harness: agent-sdk`. A role you
-   leave unset runs on the conversation's profile, and the loop harness serves no call role.
+3. Restart nixie. Expect the server to become ready. Send a message or start a task on the changed
+   role and expect a reply or a tool call. If startup fails, check the profile and sandbox manifest
+   against the error. If the first request fails, check the model ID, API and credential.
 
-   ```yaml
-   models:
-     roles:
-       conversation: chat-loop
-       call: chat
-   ```
-
-4. Restart the nixie server.
-
-   Expect: nixie starts. When a role names a profile that cannot serve it, nixie refuses to start,
-   and the message names the role and the profile.
-
-To move a role back to the Agent SDK, point it at an Agent SDK profile and restart nixie.
+To inspect a turn in the conversation, use **Show what the model was sent**. Look for events such as
+`request_ended` in the step details. You cannot tell which input the provider received from the
+event name alone.
 
 ## Run a role on a Claude plan login
 
@@ -85,13 +82,12 @@ To move a role back to the Agent SDK, point it at an Agent SDK profile and resta
    impd hold it, because nixie then refuses to start when the secrets file has a `model_credentials`
    entry.
 
-2. Add a profile with `plan_login: true`, so the broker sends the token as a bearer token:
+2. Add a profile with `plan_login: true`, so the broker sends the token as a bearer token.
 
    ```yaml
    models:
      profiles:
        claude-plan:
-         harness: loop
          api: anthropic-messages
          base_url: https://api.anthropic.com
          credential: deployment:claude-plan
@@ -107,17 +103,16 @@ To move a role back to the Agent SDK, point it at an Agent SDK profile and resta
            output: 20
    ```
 
-   The plan bills no tokens. Without a `spendStop` section, set `prices` all the same, because a
-   task counts each model call against its dollar limit by them. With a `spendStop` section, set
-   none.
+   Without `spendStop`, enter each rate in `prices` so nixie can count the request against the
+   task's dollar limit even on a plan. With `spendStop`, omit `prices`.
 
-3. Point a role at the profile and restart, following steps 2 to 4 of [Move a role](#move-a-role).
+3. Point a role at the profile and restart, following steps 2 and 3 of [Move a role](#move-a-role).
 
 ## Run a role on a ChatGPT plan login
 
 Follow the [ChatGPT plan login runbook](../runbooks/chatgpt-plan-login.md) to configure the gateway
 route, add the loop profile and sign in. Once the gateway reports the route as `active`, follow
-steps 2 to 4 of [Move a role](#move-a-role).
+steps 2 and 3 of [Move a role](#move-a-role).
 
 ## Wake the conversation after a quiet spell
 

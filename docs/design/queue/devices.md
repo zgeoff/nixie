@@ -18,7 +18,6 @@ device.look({ device: 'tb8r3k6m1q' });
 // → { device: 'tb8r3k6m1q', at: '2026-11-21T09:02:11Z', width: 1280, height: 720 } with the still beside it
 //   or { refused: 'CAMERA_OFF' } | { refused: 'OFFLINE' } | { refused: 'UNKNOWN_DEVICE' }
 //   or { refused: 'NO_NOTICE' } when the screen is off, because a look must show its notice
-//   or { refused: 'IMAGE_CAPS_FULL' }, checked before the device takes a still
 
 // device.look declares ['sense'], a new effect for reading a room, with the device as destination.
 //   It runs direct when a rule allows it and queues when it asks. Its risk class is routine, so its
@@ -57,12 +56,12 @@ type ScreenContent = … | { kind: 'page'; page: string }; // a notebook page's 
   at least 3 seconds.
 - The browser's own camera permission stays on the device. The device asks for it when you switch
   the camera on, and a look fails with `CAMERA_OFF` when the browser refuses.
-- The still goes beside the result, fitted and counted against the session's image caps like a
-  fetched image, and into the `device.looked` record's sealed attachments, so a forget erases it. It
-  never becomes an image the assistant can edit, import or send.
+- Nixie sends the still with the result under the same per-request limits as a fetched image. It
+  seals the still as an attachment to `device.looked` so a forget erases it. The assistant cannot
+  edit, import or send the still.
 - A look that gets no answer within 10 seconds of the look event returns `OFFLINE`.
 - `device.look` checks in this order and returns the first refusal: `UNKNOWN_DEVICE`, `CAMERA_OFF`,
-  `NO_NOTICE`, `IMAGE_CAPS_FULL`, then `OFFLINE`.
+  `NO_NOTICE`, then `OFFLINE`.
 - The speaker and the microphone come with their own work items.
 - When a page is forgotten while it shows, the server sends the idle event.
 

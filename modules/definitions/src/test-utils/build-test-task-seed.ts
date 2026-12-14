@@ -27,9 +27,7 @@ export function buildTestTaskSeed(serverIDs: readonly string[] = []): TaskSeedCo
     toolNames,
     checkTaskStart: makeCheckTaskStart({
       bounds: buildMockTaskStartBounds({
-        models: [
-          { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
-        ],
+        models: [{ name: 'second-look', profile: 'router-b', description: 'Another family' }],
         conversationTools: ['task.define'],
         memoryTools: {
           read: ['memory.recall', 'proposal.list_pending', 'moment.find', 'moment.read'],

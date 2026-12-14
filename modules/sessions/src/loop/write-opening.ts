@@ -49,6 +49,7 @@ export async function writeOpening(
       surroundingsVersion: opening.record.status['surroundings'],
       sent,
       messages: opening.messages,
+      sources: opening.sources,
     }),
     ...notice,
   ]);

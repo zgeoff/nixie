@@ -266,7 +266,6 @@ function buildRawKeptReply(context: TasksContext, request: number, runID: string
       ...rawModel,
       messageID: `loop-request-${request}`,
       runID,
-      isKept: true,
     }),
     erasable: { text: 'The morning tide is at 06:42.' },
   };

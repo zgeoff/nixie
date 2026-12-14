@@ -5,8 +5,6 @@ export interface TestModelsConfigOptions {
   readonly modelURL: string;
 
   readonly contextTokens?: number;
-
-  readonly harness?: 'agent-sdk';
 }
 
 const prices = { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 };
@@ -15,32 +13,9 @@ const prices = { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0
 const loopWindowTokens = 10_000_000;
 
 export function buildTestModelsConfig(options: TestModelsConfigOptions): ModelsConfig {
-  const direct = {
-    harness: 'agent-sdk',
-    base_url: options.modelURL,
-    credential: 'deployment:anthropic',
-    auth_header: 'x-api-key',
-    model: 'claude-test-1',
-    effort: 'low',
-    prices,
-  };
-
-  if (options.harness === 'agent-sdk') {
-    return modelsConfigSchema.parse({
-      profiles: {
-        'chat-direct': {
-          ...direct,
-          ...(options.contextTokens === undefined ? {} : { context_tokens: options.contextTokens }),
-        },
-      },
-      roles: { conversation: 'chat-direct' },
-    });
-  }
-
   return modelsConfigSchema.parse({
     profiles: {
       'chat-loop': {
-        harness: 'loop',
         api: 'anthropic-messages',
         base_url: options.modelURL,
         credential: 'deployment:anthropic',
@@ -48,6 +23,7 @@ export function buildTestModelsConfig(options: TestModelsConfigOptions): ModelsC
         effort: 'low',
         context_window: options.contextTokens ?? loopWindowTokens,
         prices,
+        tool_search: false,
       },
     },
     roles: { conversation: 'chat-loop' },

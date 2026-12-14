@@ -5,23 +5,14 @@ import { join } from 'node:path';
 import { buildProposalCoreDeps } from '@heynixie/api';
 import { buildTimeTool } from '@heynixie/connectors/time';
 import { buildLogReadImageTool, buildLogReadTool } from '@heynixie/memory';
-import { network } from '@heynixie/mock-server';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildPromptReadTool } from '@heynixie/prompts';
 import { buildSkillTools } from '@heynixie/skills';
-import { waitForCondition } from '@heynixie/testing';
 import { defineTool, deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import { HttpResponse, http } from 'msw';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { createApprovedItems } from '../test-utils/create-approved-items';
-import { createTestClient } from '../test-utils/create-test-client';
-import { runHostCommand } from '../test-utils/run-host-command';
-import { sendClientMessage } from '../test-utils/send-client-message';
-import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import { startTestLog } from '../test-utils/start-test-log';
 import { buildConversationTools } from './build-conversation-tools';
 
@@ -136,64 +127,6 @@ test('it lists the web fetch tool, the time tool, the log readers, the skill too
     'moment.read',
     'proposal.list_pending',
     'proposal.withdraw',
-  ]);
-});
-
-test("it unpins an item through memory.unpin at once, and the next turn's change note names it with the core's count and tokens", async () => {
-  const nixie = await startInProcessNixie();
-  const api = await createTestClient(nixie);
-  const [item] = await createApprovedItems(nixie, api.client, ['Runs a book club on Tuesdays']);
-
-  await runHostCommand(nixie.configPath, ['memory-pin', item.itemID]);
-
-  const shown = await api.client.memory.readItem({ itemID: item.itemID });
-  const pinned = await api.client.memory.readPinnedCore();
-
-  nixie.guest.addReplies(
-    { text: 'Morning.' },
-    { toolUse: { name: 'memory.unpin', input: { itemID: shown.shortID } } },
-    { text: 'Unpinned it.' },
-    { text: 'Sure.' },
-  );
-
-  await sendClientMessage(api.client, { text: 'Morning!' }, 'Morning.');
-
-  await sendClientMessage(
-    api.client,
-    { text: 'Take the book club out of the core.' },
-    'Unpinned it.',
-  );
-
-  await sendClientMessage(api.client, { text: 'Thanks.' }, 'Sure.');
-
-  const core = await api.client.memory.readPinnedCore();
-
-  const [opening, , afterPin, , afterUnpin] = nixie.guest.turns;
-
-  expect(core.items).toStrictEqual([]);
-
-  expect(opening?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `- Pinned memory: 0 items\n- Pinned memory tokens: 0 of ${String(pinned.budget)}`,
-      ),
-    },
-  ]);
-
-  expect(afterPin?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `Pinned memory now: 1 item, ${String(pinned.tokens)} of ${String(pinned.budget)} tokens.`,
-      ),
-    },
-  ]);
-
-  expect(afterUnpin?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `- Unpinned [${shown.shortID}]\nPinned memory now: 0 items, 0 of ${String(pinned.budget)} tokens.`,
-      ),
-    },
   ]);
 });
 
@@ -408,154 +341,4 @@ test('it offers no tool that takes an action hash, which only the owner approves
   expect(inputs).toSatisfyAll(
     ([, keys]: readonly [string, readonly string[]]) => !keys.includes('actionHash'),
   );
-});
-
-test.if(process.env['UPDATE_START_TOOLS_SNAPSHOT'] === '1')(
-  'it rewrites the start tools snapshot when UPDATE_START_TOOLS_SNAPSHOT is 1',
-  async () => {
-    const snapshotPath = join(
-      import.meta.dir,
-      '../../../../guests/conversation/evals/sdk-contract/start-tools.snapshot.json',
-    );
-
-    // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
-    network.use(
-      http.post('https://atc.example.test/rpc/*', () =>
-        HttpResponse.json({ error: 'refused' }, { status: 500 }),
-      ),
-    );
-
-    const nixie = await startInProcessNixie({
-      extraConfig: [
-        'coding:',
-        '  atc:',
-        '    url: https://atc.example.test',
-        '    principal: service:nixie',
-        '    token: deployment:atc_token',
-        '    targets:',
-        '      - { daemon: cloud, target: cloud }',
-        '    defaultTarget: cloud/cloud',
-      ],
-      extraSecrets: ['connector_credentials:', '  atc_token: atcs_token-value'],
-    });
-
-    const api = await createTestClient(nixie);
-
-    const gate = Promise.withResolvers<void>();
-
-    nixie.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
-
-    await api.client.conversation.send({
-      clientMessageId: crypto.randomUUID(),
-      spans: [],
-      text: 'Hi.',
-      thread: 'conversation',
-    });
-
-    await waitForCondition(() => nixie.guest.turns.length === 1);
-
-    const [received] = nixie.guest.received;
-
-    invariant(received, 'the conversation turn reached the guest');
-
-    const inputSchema = z.looseObject({ type: z.string() });
-
-    const toolsSchema = z.array(
-      z.looseObject({ name: z.string(), description: z.string().optional(), inputSchema }),
-    );
-
-    const listed = await nixie.readTools(received);
-
-    gate.resolve();
-
-    // The test network drops its handlers when a test ends, before the hook that stops nixie runs,
-    // and the coding runner keeps requesting the gateway until nixie stops.
-    nixie.signalStop();
-
-    await nixie.exited;
-
-    const startTools = toolsSchema
-      .parse(listed)
-      .filter((tool) => ['task.start', 'coding.start'].includes(tool.name));
-
-    expect(startTools.map((tool) => tool.name)).toStrictEqual(['task.start', 'coding.start']);
-
-    await Bun.write(snapshotPath, `${JSON.stringify(startTools, null, 2)}\n`);
-  },
-);
-
-test('it lists task.start and coding.start as the committed snapshot of the start tools says', async () => {
-  const snapshotPath = join(
-    import.meta.dir,
-    '../../../../guests/conversation/evals/sdk-contract/start-tools.snapshot.json',
-  );
-
-  // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
-  network.use(
-    http.post('https://atc.example.test/rpc/*', () =>
-      HttpResponse.json({ error: 'refused' }, { status: 500 }),
-    ),
-  );
-
-  const nixie = await startInProcessNixie({
-    extraConfig: [
-      'coding:',
-      '  atc:',
-      '    url: https://atc.example.test',
-      '    principal: service:nixie',
-      '    token: deployment:atc_token',
-      '    targets:',
-      '      - { daemon: cloud, target: cloud }',
-      '    defaultTarget: cloud/cloud',
-    ],
-    extraSecrets: ['connector_credentials:', '  atc_token: atcs_token-value'],
-  });
-
-  const api = await createTestClient(nixie);
-
-  const gate = Promise.withResolvers<void>();
-
-  nixie.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
-
-  await api.client.conversation.send({
-    clientMessageId: crypto.randomUUID(),
-    spans: [],
-    text: 'Hi.',
-    thread: 'conversation',
-  });
-
-  await waitForCondition(() => nixie.guest.turns.length === 1);
-
-  const [received] = nixie.guest.received;
-
-  invariant(received, 'the conversation turn reached the guest');
-
-  const inputSchema = z.looseObject({ type: z.string() });
-
-  const toolsSchema = z.array(
-    z.looseObject({ name: z.string(), description: z.string().optional(), inputSchema }),
-  );
-
-  const listed: unknown = await nixie.readTools(received);
-
-  gate.resolve();
-
-  // The test network drops its handlers when a test ends, before the hook that stops nixie runs,
-  // and the coding runner keeps requesting the gateway until nixie stops.
-  nixie.signalStop();
-
-  await nixie.exited;
-
-  const snapshotJSON: unknown = await Bun.file(snapshotPath).json();
-
-  const snapshot = toolsSchema.parse(snapshotJSON);
-
-  const startTools = toolsSchema
-    .parse(listed)
-    .filter((tool) => ['task.start', 'coding.start'].includes(tool.name));
-
-  expect(
-    startTools,
-    `the start tools changed. Run UPDATE_START_TOOLS_SNAPSHOT=1 bun run test apps/server/src/conversation/build-conversation-tools.test.ts to rewrite ${snapshotPath}, then run the start-tools suite of the SDK contract.`,
-  ).toStrictEqual(snapshot);
 });
