@@ -393,6 +393,20 @@ test.each([
   },
 );
 
+test('it can list a module skill without copying its files into the definitions', async () => {
+  const ctx = await setupTest();
+
+  await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    conversationSkills: ['devices:widgets'],
+  });
+
+  const manifest = await readFile(join(ctx.directory, 'definitions', 'nixie.yaml'), 'utf8');
+
+  expect(Bun.YAML.parse(manifest)).toStrictEqual({ format: 2, skills: ['devices:widgets'] });
+});
+
 test('it writes the tools a skill covers into its frontmatter', async () => {
   const ctx = await setupTest();
 

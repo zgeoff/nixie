@@ -21,6 +21,7 @@ the `skills` option of `task.start`, lists the skills the task can read.
   task's page.
 - job-skills: the task can read the current version of each skill its definition lists. Check that
   the model sees those names in its catalog and cannot read a skill outside the list.
+- module-skills: a conversation can use a skill that a module supplies. A task needs its own entry.
 - start-skills: the assistant can pass skills it can read through the `skills` option of
   `task.start`. A task with no persona and no memory can still read a listed skill and report what
   it says.
@@ -72,6 +73,17 @@ bun verify model input --in-system
 Read the system prompt straight after the fire: `model input` reads the newest model request, and a
 later turn replaces it. Each further 5 minutes fires the job again, and a fire with no reply queued
 ends in `task.step_errored`.
+
+To check a module skill, restart with `NIXIE_VERIFY_JOB_SKILLS=1`. The conversation lists
+`devices:widgets`. Queue a draft and send a message as the [chat map](feature-chat.md) shows. Look
+for the page API in the model input. Check that the first attempt left no draft. Queue the same call
+and send a second message, then check that the assistant wrote the draft.
+
+```wringer
+bun verify action script-reply --text 'I checked the widget instructions.' --mcp-call '{"tool":"widget.write","input":{"name":"Weather card","files":[{"path":"index.html","body":"<output>Clear</output>"}]}}'
+bun verify model received --text 'nixie.onInputsChanged(draw)'
+bun verify db query "select widget_id from device_widgets"
+```
 
 To check skills on a task the assistant starts, use `NIXIE_VERIFY_JOB_SKILLS=1` again. Queue a task
 with access to `tide-tables` alone. Send a message asking the assistant to start the task, then

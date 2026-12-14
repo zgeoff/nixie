@@ -1,5 +1,6 @@
 // 2 skills and a job that lists one of them, which fires every 5 minutes
 export const jobSkillDefinitions = {
+  conversationSkills: ['tide-tables', 'bird-log', 'devices:widgets'],
   skills: [
     {
       name: 'tide-tables',

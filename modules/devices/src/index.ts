@@ -69,3 +69,4 @@ export { devicesConfigSchema } from './config/devices-config-schema';
 export { buildDevicesFeatureProcedures } from './api/build-devices-feature-procedures';
 export { buildDeviceSessionHook } from './api/build-device-session-hook';
 export { readPackageBodyFields } from './api/read-package-body-fields';
+export { widgetSkill } from './widget/widget-skill';

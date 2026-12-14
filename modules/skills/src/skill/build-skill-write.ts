@@ -1,4 +1,4 @@
-import { checkSkillFiles } from '@heynixie/definitions';
+import { checkSkillFiles, moduleSkills } from '@heynixie/definitions';
 import type { DefinitionsInForce, ParseProblem, ParsedSkill } from '@heynixie/definitions';
 import type { SkillFile } from '../types';
 import type { SkillWritePlan } from './types';
@@ -10,6 +10,10 @@ export function buildSkillWrite(
 ): SkillWritePlan {
   if (inForce === null) {
     return { status: 'error', message: 'no definitions are in force yet' };
+  }
+
+  if (moduleSkills.has(name)) {
+    return { status: 'error', message: `${name} is a read-only module skill.` };
   }
 
   const checked = checkSkillFiles(name, files);

@@ -31,6 +31,7 @@ import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
+import { fillDefinitionSections } from '../feature/fill-definition-sections';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';
 import { startTestLog } from '../test-utils/start-test-log';
@@ -313,6 +314,67 @@ test("it reads a skill on the conversation's list for the conversation", async (
   );
 
   expect(outcome).toMatchObject({ status: 'ok', result: { text: '# Tides\n' } });
+});
+
+test('it reads the widget skill and refuses to replace or edit it', async () => {
+  const base = setupTest();
+
+  fillDefinitionSections({ devices: {} });
+  onTestFinished(() => fillDefinitionSections({}));
+
+  const ctx = await base.startSkillRegistry();
+
+  const name = 'devices:widgets';
+
+  await mkdir(ctx.root);
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\nskills: [devices:widgets]\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await runDefinitionsSeed(ctx.parts);
+
+  const version = ctx.skillContext.readInForce()?.skills[0]?.skillHash;
+
+  invariant(version);
+
+  const call = (tool: string, input: JSONObject) => {
+    const entry = ctx.registry.findTool(tool);
+
+    invariant(entry);
+
+    return entry.definition.run(
+      { callID: 'call-1', tool, input, toolUseID: null },
+      {
+        callSequence: 1,
+        run: {
+          runID: 'run-1',
+          thread: 'conversation',
+          tools: [],
+          model: { model: 'test-model', profile: 'standard' },
+        },
+      },
+    );
+  };
+
+  const read = await call('skill.read', { name });
+  const edit = await call('skill.edit', { name, version, append: 'An extra step.' });
+
+  const write = await call('skill.write', {
+    name,
+    files: [{ path: 'SKILL.md', text: 'Different.' }],
+  });
+
+  expect(read).toStrictEqual({
+    status: 'ok',
+    result: { skill: name, version, text: expect.stringContaining('window.nixie'), files: [] },
+    skillSighting: { name, skillHash: version },
+  });
+
+  const refused = {
+    status: 'error',
+    message: 'devices:widgets is a read-only module skill.',
+  } as const;
+
+  expect(edit).toStrictEqual(refused);
+  expect(write).toStrictEqual(refused);
 });
 
 test('it refuses a skill to a run on another thread of the endpoint', async () => {

@@ -140,6 +140,12 @@ descriptions from the catalog. The `skill.read` tool refuses names outside the c
 skills and paths outside the skill folder. Reading a skill grants no tools or permissions. nixie
 treats the returned text and file paths as untrusted.
 
+A module can supply a read-only skill with its tools. The user opts in by listing its qualified name
+in `nixie.yaml` for the conversation or in `task.yaml` for a job. For example, add `devices:widgets`
+to `skills` to give the assistant the widget page API. Include any other skills the conversation
+needs when adding its first explicit list. A personal skill named `widgets` stays separate. When the
+user switches devices off, nixie skips the bundled skill and accepts its name in both lists.
+
 The assistant can give a task any skill it can read by listing its name in `task.start` under
 `skills`. Omit `skills` to give the task none. A task can read only the skills on its list. If a
 skill disappears, the task sees the missing name in its catalog and reports it. A task with skills

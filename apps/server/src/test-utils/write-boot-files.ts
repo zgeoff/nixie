@@ -65,6 +65,7 @@ export interface BootFileExtras {
 
   // skills that the first seed reads, which put the definitions at format 4 as well
   readonly skills?: readonly BootSkill[];
+  readonly conversationSkills?: readonly string[];
 
   // the text of a rules file beside the starter rules, for a test whose calls the starter rules ask about
   readonly extraRulesText?: string;
@@ -121,6 +122,7 @@ export async function writeBootFiles(
     taskDefinitions: extras.taskDefinitions ?? [],
     voiceYaml: extras.voiceYaml ?? null,
     skills: extras.skills ?? [],
+    conversationSkills: extras.conversationSkills,
     extraRulesText: extras.extraRulesText ?? null,
   });
 
@@ -155,6 +157,7 @@ interface DefinitionsFiles {
   readonly taskDefinitions: readonly BootTaskDefinition[];
   readonly voiceYaml: string | null;
   readonly skills: readonly BootSkill[];
+  readonly conversationSkills: readonly string[] | undefined;
   readonly extraRulesText: string | null;
 }
 
@@ -165,7 +168,13 @@ async function writeDefinitions(definitionsDir: string, files: DefinitionsFiles)
       : 5;
 
   await mkdir(definitionsDir);
-  await writeFile(join(definitionsDir, 'nixie.yaml'), `format: ${String(format)}\n`);
+
+  const list =
+    files.conversationSkills === undefined
+      ? ''
+      : `skills: ${JSON.stringify(files.conversationSkills)}\n`;
+
+  await writeFile(join(definitionsDir, 'nixie.yaml'), `format: ${String(format)}\n${list}`);
   await writeFile(join(definitionsDir, 'persona.md'), 'You are nixie.\n');
 
   if (files.hasStarterRules) {
