@@ -384,7 +384,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
                   source: buildGitHubSkillSource(parts.get('web_fetch').readSkillPage),
                   repo: buildGitHubDefinitionsRepo(definitionsExport.repo),
                 },
-          isPromptExported: definitionsExport !== null,
           callTools:
             calls === null
               ? []

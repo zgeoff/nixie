@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import {
+  buildPromptEditTool,
   buildPromptReadTool,
-  buildPromptWriteTool,
   promptsOverrideProposedCodec,
+  readPromptProposalAnswers,
   readPromptProposals,
   writePromptApproval,
 } from '@heynixie/prompts';
+import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';
@@ -24,6 +26,7 @@ import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 import { buildPromptChangeKind } from './build-prompt-change-kind';
 import { checkPromptProposal } from './check-prompt-proposal';
+import { readPromptSource } from './read-prompt-source';
 
 interface PromptEdits {
   readonly entry: Record<string, string>;
@@ -114,22 +117,31 @@ test('it proposes only the persona file and keeps the old persona until a seed a
 
   const initial = await readDefinitionsInForce(ctx.writer.db);
 
-  const tools = { ...ctx.answerContext, readInForce: () => initial };
+  const tools = {
+    ...ctx.answerContext,
+    readInForce: () => initial,
+    readSource: () => readPromptSource(ctx.writer.db, ctx.repo, 'persona'),
+  };
 
   const reading = await buildPromptReadTool(tools).run(
     buildMockToolCall({ tool: 'prompt.read', input: { id: 'persona' } }),
     buildMockToolContext(),
   );
 
-  expect(reading).toStrictEqual({ status: 'ok', result: { id: 'persona', text: previous } });
+  invariant(initial);
 
-  const writing = await buildPromptWriteTool(tools).run(
+  expect(reading).toStrictEqual({
+    status: 'ok',
+    result: { id: 'persona', version: initial.personaVersion, pending: null, text: previous },
+  });
+
+  const writing = await buildPromptEditTool(tools).run(
     buildMockToolCall({
-      tool: 'prompt.write',
+      tool: 'prompt.edit',
       input: {
         id: 'persona',
-        entry: {},
-        files: [{ path: 'persona.md', text: updated }],
+        version: initial.personaVersion,
+        body: updated,
         reason: 'Include another favourite game.',
       },
     }),
@@ -187,15 +199,21 @@ test('it leaves a newer persona on the base branch alone', async () => {
 
   const original = await readDefinitionsInForce(ctx.writer.db);
 
-  const tool = buildPromptWriteTool({ ...ctx.answerContext, readInForce: () => original });
+  invariant(original);
+
+  const tool = buildPromptEditTool({
+    ...ctx.answerContext,
+    readInForce: () => original,
+    readSource: () => readPromptSource(ctx.writer.db, ctx.repo, 'persona'),
+  });
 
   await tool.run(
     buildMockToolCall({
-      tool: 'prompt.write',
+      tool: 'prompt.edit',
       input: {
         id: 'persona',
-        entry: {},
-        files: [{ path: 'persona.md', text: 'You sketch the hills.' }],
+        version: original.personaVersion,
+        body: 'You sketch the hills.',
         reason: 'Describe the subject.',
       },
     }),
@@ -215,7 +233,18 @@ test('it leaves a newer persona on the base branch alone', async () => {
     },
   });
 
-  expect(errors).toMatchObject([{ message: expect.stringContaining('The persona changed') }]);
+  const answers = await readPromptProposalAnswers(ctx.log, 'conversation', {
+    after: 0,
+    through: 1000,
+  });
+
+  const due = await buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'Alex' }).readDue(
+    ctx.writer.db,
+  );
+
+  expect(answers.map((answer) => answer.detail.step)).toStrictEqual(['export_failed']);
+  expect(due).toStrictEqual([]);
+  expect(errors).toStrictEqual([]);
   expect(ctx.repo.readPullRequests()).toStrictEqual([]);
 });
 
@@ -1009,4 +1038,66 @@ test('it opens a pull request beside a file that the seed skips, such as a hidde
       ],
     ]),
   ]);
+});
+
+test('it reads the queued edit and drops it when the user closes its pull request', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
+  await writeFile(join(ctx.root, 'persona.md'), 'Choose short words.\n');
+
+  await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => ({ rules: [], tools: [] }),
+  });
+
+  const initial = await readDefinitionsInForce(ctx.writer.db);
+
+  const tools = {
+    ...ctx.answerContext,
+    readInForce: () => initial,
+    readSource: () => readPromptSource(ctx.writer.db, ctx.repo, 'compaction'),
+  };
+
+  await buildPromptEditTool(tools).run(
+    buildMockToolCall({
+      tool: 'prompt.edit',
+      input: {
+        id: 'compaction',
+        part: 'instruction',
+        body: 'Keep links.',
+        reason: 'Preserve sources.',
+        version: buildPromptVersion('compaction', undefined),
+      },
+    }),
+    buildMockToolContext(),
+  );
+
+  const queued = await readPromptSource(ctx.writer.db, ctx.repo, 'compaction');
+
+  expect(queued.override?.parts['instruction']).toBe('Keep links.');
+
+  await runDefinitionsExports({
+    log: ctx.log,
+    repo: ctx.repo,
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'Alex' })],
+    onError: (error) => {
+      throw error;
+    },
+  });
+
+  const open = await readPromptSource(ctx.writer.db, ctx.repo, 'compaction');
+
+  expect(open.override?.parts['instruction']).toBe('Keep links.');
+
+  await ctx.repo.closePullRequest(1);
+
+  const outcome = await buildPromptReadTool(tools).run(
+    buildMockToolCall({ tool: 'prompt.read', input: { id: 'compaction' } }),
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({ status: 'ok', result: { pending: null } });
 });

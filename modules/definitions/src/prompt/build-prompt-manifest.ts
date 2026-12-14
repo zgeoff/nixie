@@ -108,7 +108,7 @@ interface EntryComments {
   readonly trailing: readonly string[];
 }
 
-const headerComment = /:[ \t]*(?<comment>#.*)$/u;
+const headerComment = /:[ \t]*(?:\{\}[ \t]*)?(?<comment>#.*)$/u;
 const blockKeyLine = /^(?<indent>[ \t]*)[^#\s][^:]*:[ \t]*[|>][-+0-9]*[ \t]*(?:#.*)?$/u;
 
 // A line that starts with # inside a literal block is text of the value, not a comment. A comment at

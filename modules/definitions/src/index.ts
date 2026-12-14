@@ -275,3 +275,4 @@ export type {
 } from './place-rules/write-place-narrowed';
 
 export { writePlaceNarrowed } from './place-rules/write-place-narrowed';
+export { readPromptSource } from './prompt/read-prompt-source';

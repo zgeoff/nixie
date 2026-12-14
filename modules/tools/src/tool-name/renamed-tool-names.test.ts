@@ -3,8 +3,8 @@ import { findHeldToolName } from './find-held-tool-name';
 import { findRenamedToolName, renamedToolNames } from './renamed-tool-names';
 import { toSDKToolName } from './to-sdk-tool-name';
 
-test('it renames the 35 tools, each to a name of the form service.action', () => {
-  expect(renamedToolNames.size).toBe(35);
+test('it renames the 36 tools, each to a name of the form service.action', () => {
+  expect(renamedToolNames.size).toBe(36);
 
   expect([...renamedToolNames.values()]).toSatisfyAll((name: string) =>
     /^[a-z]+\.[a-z_]+$/u.test(name),
@@ -18,12 +18,15 @@ test('it never renames a tool to a name that another rename replaces', () => {
 });
 
 test('it gives each renamed tool an SDK name that no other renamed tool has', () => {
-  const sdkNames = [...renamedToolNames.values()].map((name) => toSDKToolName(name));
+  const sdkNames = [...new Set(renamedToolNames.values())].map((name) => toSDKToolName(name));
 
   expect(new Set(sdkNames).size).toBe(sdkNames.length);
 });
 
 test.each([
+  ['prompt_write', 'prompt.edit'],
+  ['prompt.write', 'prompt.edit'],
+  ['mcp__nixie__prompt_write', 'mcp__nixie__prompt_edit'],
   ['tasks.list', 'task.list'],
   ['search', 'web.search'],
   ['listen', 'audio.listen'],

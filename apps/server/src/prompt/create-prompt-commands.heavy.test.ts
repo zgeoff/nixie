@@ -9,12 +9,15 @@ import {
   readMockFiles,
   writeMockBranchFile,
 } from '@heynixie/definitions-repo-github/mocks';
+import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { readCLIArgs } from '../cli/read-cli-args';
 import { buildRecordingHostTransport } from '../test-utils/build-recording-host-transport';
 import { createTestClient } from '../test-utils/create-test-client';
 import { runHostCommand } from '../test-utils/run-host-command';
+import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import { startTestControlSocket } from '../test-utils/start-test-control-socket';
 import { createPromptCommands } from './create-prompt-commands';
@@ -56,11 +59,11 @@ test('it submits a persona through the configured definitions export without cha
   ctx.nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt.write',
+        name: 'prompt.edit',
         input: {
           id: 'persona',
-          entry: {},
-          files: [{ path: 'persona.md', text: 'You love long walks.\n' }],
+          version: new Bun.CryptoHasher('sha256').update('You are nixie.\n').digest('hex'),
+          body: 'You love long walks.\n',
           reason: 'Mention a favourite pastime.',
         },
       },
@@ -88,7 +91,7 @@ test('it submits a persona through the configured definitions export without cha
   });
 });
 
-test('it opens a pull request at once for a prompt write that the rules allow, with nothing to approve, and the next turn names it', async () => {
+test('it opens a pull request at once for a prompt edit that the rules allow, with nothing to approve, and the next turn names it', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.nixie;
@@ -97,13 +100,12 @@ test('it opens a pull request at once for a prompt write that the rules allow, w
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt.write',
+        name: 'prompt.edit',
         input: {
           id: 'compaction',
-          entry: { safety: 'prompts/compaction-safety.md' },
-          files: [
-            { path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' },
-          ],
+          version: buildPromptVersion('compaction', undefined),
+          part: 'safety',
+          body: 'Answer with the summary alone.\n',
           reason: 'The summaries ramble past the word target.',
         },
       },
@@ -146,9 +148,9 @@ test('it opens a pull request at once for a prompt write that the rules allow, w
 
   expect(readMockFiles('harbour/definitions', 'nixie/prompt/compaction')).toStrictEqual({
     'nixie.yaml':
-      'format: 3\nprompts:\n  compaction:\n    safety: "prompts/compaction-safety.md"\n',
+      'format: 3\nprompts:\n  compaction:\n    safety: "prompts/compaction/safety.md"\n',
     'persona.md': 'You are nixie.\n',
-    'prompts/compaction-safety.md': 'Answer with the summary alone.\n',
+    'prompts/compaction/safety.md': 'Answer with the summary alone.\n',
   });
 
   expect(nixie.guest.turns.at(-1)?.input).toMatchObject([
@@ -284,4 +286,83 @@ test('it refuses a prompt rejection with no --reason, and reaches no server', as
   );
 
   expect(host.record).toStrictEqual({ configPaths: [], requests: [] });
+});
+
+test('it adds a second edit to the open pull request without changing the live prompt', async () => {
+  const ctx = await setupTest();
+
+  const version = buildPromptVersion('compaction', undefined);
+
+  ctx.nixie.guest.addReplies(
+    {
+      toolUse: {
+        name: 'prompt.edit',
+        input: {
+          id: 'compaction',
+          version,
+          part: 'instruction',
+          body: 'Keep names.',
+          reason: 'Identify speakers.',
+        },
+      },
+    },
+    { text: 'Proposed names.' },
+  );
+
+  await sendClientMessage(ctx.api.client, { text: 'Include names.' }, 'Proposed names.');
+  await waitForCondition(() => githubStore.pulls.all().length === 1);
+
+  ctx.nixie.guest.addReplies(
+    { toolUse: { name: 'prompt.read', input: { id: 'compaction' } } },
+    { text: 'Read the draft.' },
+  );
+
+  await sendClientMessage(ctx.api.client, { text: 'Check the draft.' }, 'Read the draft.');
+
+  const read = ctx.nixie.toolResults.at(-1);
+
+  invariant(read);
+
+  const pending = z.object({
+    version: z.string(),
+    status: z.literal('open'),
+    parts: z.object({ instruction: z.literal('Keep names.') }),
+  });
+
+  const response = z.object({
+    structuredContent: z.object({ version: z.literal(version), pending }),
+  });
+
+  const draft = response.parse(JSON.parse(read.result)).structuredContent.pending;
+
+  ctx.nixie.guest.addReplies(
+    {
+      toolUse: {
+        name: 'prompt.edit',
+        input: {
+          id: 'compaction',
+          version: draft.version,
+          part: '_template',
+          body: '{{ parts.instruction }}',
+          reason: 'Show instructions alone.',
+        },
+      },
+    },
+    { text: 'Proposed layout.' },
+  );
+
+  await sendClientMessage(ctx.api.client, { text: 'Shorten the layout.' }, 'Proposed layout.');
+
+  await waitForCondition(() =>
+    githubStore.pulls.all().some((pull) => pull.body.includes('Show instructions alone.')),
+  );
+
+  expect(githubStore.pulls.all()).toHaveLength(1);
+
+  expect(readMockFiles('harbour/definitions', 'nixie/prompt/compaction')).toStrictEqual({
+    'nixie.yaml':
+      'format: 3\nprompts:\n  compaction:\n    instruction: "prompts/compaction/instruction.md"\n    _template: "{{ parts.instruction }}"\n',
+    'prompts/compaction/instruction.md': 'Keep names.',
+    'persona.md': 'You are nixie.\n',
+  });
 });

@@ -32,6 +32,8 @@ test("it returns each part's built-in text and paths, and the default template, 
     status: 'ok',
     result: {
       id: 'compaction',
+      pending: null,
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
       parts: [
         {
           name: 'instruction',
@@ -69,6 +71,7 @@ test('it returns the part and the template that the definitions in force overrid
 
   const tool = buildPromptReadTool({
     readInForce: () => ({
+      personaVersion: 'persona-a',
       persona: 'You care for a garden.',
       prompts: {
         compaction: {
@@ -88,6 +91,8 @@ test('it returns the part and the template that the definitions in force overrid
     status: 'ok',
     result: {
       id: 'compaction',
+      pending: null,
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
       parts: [
         {
           name: 'instruction',
@@ -125,6 +130,7 @@ test('it returns no override for a prompt that the definitions in force leave al
 
   const tool = buildPromptReadTool({
     readInForce: () => ({
+      personaVersion: 'persona-a',
       persona: 'You care for a garden.',
       prompts: { task: { parts: { safety: 'Quote every fact.' }, template: null } },
     }),
@@ -139,6 +145,8 @@ test('it returns no override for a prompt that the definitions in force leave al
     status: 'ok',
     result: {
       id: 'compaction',
+      pending: null,
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
       parts: [
         {
           name: 'instruction',
@@ -164,6 +172,62 @@ test('it returns no override for a prompt that the definitions in force leave al
         ],
         override: null,
       },
+    },
+  });
+});
+
+test('it shows a merged persona separately until promotion', async () => {
+  const tool = buildPromptReadTool({
+    readInForce: () => ({ persona: 'Keep dates.', personaVersion: 'a', prompts: {} }),
+    readSource: () =>
+      Promise.resolve({
+        approvalID: null,
+        hash: 'b',
+        persona: 'Keep dates and links.',
+        override: undefined,
+        pullRequest: null,
+      }),
+  });
+
+  const outcome = await tool.run(
+    buildMockToolCall({ tool: 'prompt.read', input: { id: 'persona' } }),
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      id: 'persona',
+      text: 'Keep dates.',
+      version: 'a',
+      pending: {
+        status: 'awaiting_promotion',
+        pullRequest: null,
+        text: 'Keep dates and links.',
+        version: expect.any(String),
+      },
+    },
+  });
+});
+
+test('it still reads live text when the definitions repository is unavailable', async () => {
+  const tool = buildPromptReadTool({
+    readInForce: () => ({ persona: 'Keep dates.', personaVersion: 'a', prompts: {} }),
+    readSource: () => Promise.reject(new Error('offline')),
+  });
+
+  const outcome = await tool.run(
+    buildMockToolCall({ tool: 'prompt.read', input: { id: 'persona' } }),
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      id: 'persona',
+      text: 'Keep dates.',
+      version: 'a',
+      pending: { status: 'unavailable' },
     },
   });
 });

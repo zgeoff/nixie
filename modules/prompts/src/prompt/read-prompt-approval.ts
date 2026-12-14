@@ -10,6 +10,11 @@ export interface PromptApproval {
   readonly approvalID: string;
   readonly proposalID: string;
   readonly promptID: PromptTarget;
+  readonly source?: {
+    readonly hash: string | null;
+    readonly revision: string | null;
+    readonly number: number | null;
+  };
   readonly baseHash: string | null;
   readonly entry: Readonly<Record<string, string>>;
   readonly files: readonly PromptPartFile[];
@@ -38,6 +43,7 @@ export async function readPromptApproval(
     approvalID: row.approval_id,
     proposalID: row.proposal_id,
     promptID: promptIDSchema.parse(row.prompt_id),
+    ...(state.proposal.source === undefined ? {} : { source: state.proposal.source }),
     baseHash: state.proposal.baseHash,
     entry: entrySchema.parse(JSON.parse(row.entry)),
     files: promptPartFileSchema.array().parse(JSON.parse(row.files)),

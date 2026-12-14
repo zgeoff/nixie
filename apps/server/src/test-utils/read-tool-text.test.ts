@@ -77,7 +77,7 @@ test('it tells skill authors how to cover tools and what happens on the first ca
 test('it reads the tools that only a definitions export adds', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.write', 'skill.vendor']);
+  expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.edit', 'skill.vendor']);
 });
 
 test('it lets the assistant find connection.list on demand', async () => {

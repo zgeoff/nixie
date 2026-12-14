@@ -11,6 +11,7 @@ import {
   buildTaskUndefineTool,
   buildTasksDefinitionsTool,
   checkPromptProposal,
+  readPromptSource,
 } from '@heynixie/definitions';
 import type { DeviceToolOptions } from '@heynixie/devices';
 import {
@@ -24,7 +25,8 @@ import { buildMcpServersTool } from '@heynixie/mcp';
 import { buildRelatedMemoryLookup } from '@heynixie/memory';
 import { buildNotebookTools } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
-import { buildPromptReadTool, buildPromptWriteTool } from '@heynixie/prompts';
+import type { PromptTarget } from '@heynixie/prompts';
+import { buildPromptEditTool, buildPromptReadTool } from '@heynixie/prompts';
 import {
   buildReminderCancelTool,
   buildReminderSetTool,
@@ -127,6 +129,8 @@ export async function startConversationEndpoint(
     tools.vendor,
   );
 
+  const repo = tools.vendor?.repo;
+
   const promptContext = {
     log: options.context.log,
     clock: options.context.clock,
@@ -137,9 +141,31 @@ export async function startConversationEndpoint(
 
   // An approved override reaches the definitions only through the export's pull request, so
   // without the export the model gets no tool to propose one.
-  const prompts = tools.isPromptExported
-    ? [buildPromptReadTool(promptContext), buildPromptWriteTool(promptContext)]
-    : [buildPromptReadTool(promptContext)];
+  const readSource = async (id: PromptTarget) => {
+    invariant(repo);
+
+    const start = performance.now();
+
+    try {
+      return await readPromptSource(options.context.log.writer.db, repo, id);
+    } catch (error) {
+      options.log('prompts.read_failed', { id, ...toErrorFields(error) }, 'error');
+      throw error;
+    } finally {
+      const durationMs = performance.now() - start;
+
+      if (durationMs > 1000) {
+        options.log('prompts.read_slow', { id, durationMs }, 'warn');
+      }
+    }
+  };
+
+  const editable = { ...promptContext, readSource };
+
+  const prompts =
+    repo === undefined
+      ? [buildPromptReadTool(promptContext)]
+      : [buildPromptReadTool(editable), buildPromptEditTool(editable)];
 
   const messaging = buildTaskMessaging(options.config);
 
