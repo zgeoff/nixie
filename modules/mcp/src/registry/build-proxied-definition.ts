@@ -1,6 +1,6 @@
 import { hasQueuedEffect } from '@heynixie/policy/rules';
 import type { EffectDeclaration } from '@heynixie/policy/rules';
-import type { JsonToolDefinition, ToolImage, ToolOutcome } from '@heynixie/tools/definition';
+import type { JsonToolDefinition } from '@heynixie/tools/definition';
 import { runProxiedCall } from '../call/run-proxied-call';
 import type { ProxyCalls } from '../call/types';
 import { pickIdempotencyKey } from '../declaration/pick-idempotency-key';
@@ -38,14 +38,14 @@ export function buildProxiedDefinition(
 
       return clearance.kind === 'refused' ? clearance.text : null;
     },
-    run: async (call, context) => {
+    run: async (call) => {
       const result = await runProxiedCall(
         { tool, form: pinned, pinnedHash: declared.pinnedHash, input: call.input },
         calls,
       );
 
       return result.kind === 'answered'
-        ? limitImages(result.outcome, context.run.session?.reserveImages)
+        ? result.outcome
         : { status: 'error', message: result.text };
     },
   };
@@ -73,23 +73,4 @@ function listOutputFields(output: Record<string, unknown>): string[] {
   return typeof properties === 'object' && properties !== null && !Array.isArray(properties)
     ? Object.keys(properties)
     : [];
-}
-
-// The pictures of a result go to the model only when the turn's image budget has room for all of
-// them.
-function limitImages(
-  outcome: ToolOutcome,
-  reserve: ((images: readonly ToolImage[]) => boolean) | undefined,
-): ToolOutcome {
-  if (outcome.status !== 'ok' || outcome.images === undefined || outcome.images.length === 0) {
-    return outcome;
-  }
-
-  if (reserve?.(outcome.images) ?? true) {
-    return outcome;
-  }
-
-  const { images: _images, ...rest } = outcome;
-
-  return rest;
 }

@@ -110,7 +110,6 @@ async function setupTest(answer: (url: string) => FetchReply, options: SetupOpti
           backoffWaitMs: 5000,
           cacheMs: options.cacheMs ?? 0,
           clock,
-          reserveImages: null,
           ...(fetchOptions.findBlockedPlace === undefined
             ? {}
             : { findBlockedPlace: fetchOptions.findBlockedPlace }),

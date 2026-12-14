@@ -7,8 +7,7 @@ import {
   modelTurnEndedCodec,
 } from '@heynixie/models';
 import type { TasksContext } from '@heynixie/tasks/task';
-import type { ImageTally, MemoryRef } from '../types';
-import { sessionImageBudget } from './session-image-budget';
+import type { MemoryRef } from '../types';
 
 export interface SessionMarks {
   readonly previousCore: readonly MemoryRef[] | null;
@@ -33,8 +32,6 @@ export interface SessionMarks {
   readonly isSummarized: boolean;
 
   readonly compactionFailures: number;
-
-  readonly images: ImageTally;
 
   // whether an interrupt cut the newest turn before the model's own end_turn, so its work is not done
   readonly isTurnCut: boolean;
@@ -92,7 +89,6 @@ export async function readSessionMarks(
     lastContext: toContext(ended),
     isSummarized: summarizedThrough > openedThrough,
     compactionFailures: countFailures(failed.at(0), Math.max(openedThrough, summarizedThrough)),
-    images: toImages(ended),
     isTurnCut: ended?.isInterrupted === true,
   };
 }
@@ -152,16 +148,4 @@ function countFailures(failed: LogRecord | undefined, resetThrough: number): num
   }
 
   return modelCompactionFailedCodec.tryDecodePartial(failed.payload)?.failures ?? 1;
-}
-
-// A turn record from an earlier release can lack the image count. It reads as a full session, so a
-// message with images rebuilds the session rather than trust an unknown count.
-function toImages(ended: TurnEnd): ImageTally {
-  const bytes = ended?.sessionImageBytes;
-
-  if (bytes === undefined) {
-    return { bytes: 0, count: 0 };
-  }
-
-  return { bytes, count: ended?.sessionImageCount ?? (bytes > 0 ? sessionImageBudget.count : 0) };
 }

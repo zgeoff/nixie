@@ -71,7 +71,7 @@ export async function finishCodeRun(target: OutcomeTarget): Promise<ToolOutcome>
   const stderrFile = buildStreamFile('.stderr', stderr);
   const stored = [...outFiles, ...[stdoutFile, stderrFile].filter((file) => file !== null)];
 
-  const shown = await readShownImages(target, outFiles);
+  const images = await readShownImages(target, outFiles);
 
   return {
     status: 'ok',
@@ -84,12 +84,11 @@ export async function finishCodeRun(target: OutcomeTarget): Promise<ToolOutcome>
         path: file.path,
         bytes: file.bytes.byteLength,
         mediaType: file.mediaType,
-        isShown: shown.files.has(file.file),
       })),
       limit: limit === null ? null : { kind: limit.kind, sentence: limit.sentence },
       seconds: Math.round(program.exit.durationMs / 100) / 10,
     },
-    images: shown.images,
+    images,
     attachments: stored.map((file) => file.bytes),
     writeBeside: async (tx, resultSequence) => {
       const hasEnded = await probeSessionEnded(tx, getPageSession(target.run));
@@ -133,27 +132,11 @@ function buildStreamFile(path: string, output: CollectedOutput): StoredFile | nu
 
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
-interface ShownImages {
-  readonly images: readonly ToolImage[];
-
-  // the file IDs of the images that reached the model
-  readonly files: ReadonlySet<string>;
-}
-
-// Up to 4 image files reach the model beside the result, each scaled as a fetched image is and
-// counted against the session's image caps.
 async function readShownImages(
   target: OutcomeTarget,
   files: readonly StoredFile[],
-): Promise<ShownImages> {
-  const reserve = target.run.session?.reserveImages;
+): Promise<readonly ToolImage[]> {
   const images: ToolImage[] = [];
-
-  const shown = new Set<string>();
-
-  if (reserve === undefined) {
-    return { images, files: shown };
-  }
 
   const candidates = files
     .filter((file) => imageTypes.has(file.mediaType))
@@ -162,13 +145,12 @@ async function readShownImages(
   for (const file of candidates) {
     const fitted = await fitFetchedImage(file.bytes, target.imageLongEdge);
 
-    if (fitted.kind === 'image' && reserve([fitted.image])) {
+    if (fitted.kind === 'image') {
       images.push(fitted.image);
-      shown.add(file.file);
     }
   }
 
-  return { images, files: shown };
+  return images;
 }
 
 function buildStreamResult(output: CollectedOutput, file: StoredFile | null) {

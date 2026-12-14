@@ -22,7 +22,6 @@ export interface StoredFile {
     readonly path: string;
     readonly bytes: number;
     readonly mediaType: string;
-    readonly isShown: boolean;
   }[];
   readonly attachments: readonly Uint8Array<ArrayBuffer>[];
 
@@ -40,9 +39,7 @@ export function buildStoredFile(request: StoredFileRequest): StoredFile {
   return {
     file,
     mediaType,
-    files: [
-      { file, path: request.name, bytes: request.bytes.byteLength, mediaType, isShown: false },
-    ],
+    files: [{ file, path: request.name, bytes: request.bytes.byteLength, mediaType }],
     attachments: [request.bytes],
     writeBeside: async (tx, sequence) => {
       await tx

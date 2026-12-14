@@ -92,7 +92,6 @@ test('it keeps bytes as a stored file that names them', () => {
         path: 'board.png',
         bytes: 3,
         mediaType: stored.mediaType,
-        isShown: false,
       },
     ],
     [bytes],

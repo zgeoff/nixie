@@ -1,6 +1,6 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import type { PolicyDecision } from '@heynixie/policy/rules';
-import type { RegisteredTool, ToolCall, ToolRun } from '../types';
+import type { RegisteredTool, ToolCall } from '../types';
 import { preparePaidCall } from './prepare-paid-call';
 import type { PaidPreparation } from './types';
 
@@ -10,7 +10,6 @@ interface PaidFacts {
   readonly policy: PolicyDecision;
   readonly registered: RegisteredTool | null;
   readonly call: ToolCall;
-  readonly run: ToolRun;
   readonly budgets: BudgetsContext | undefined;
 }
 
@@ -32,11 +31,7 @@ export async function tryPreparePaidCall(facts: PaidFacts): Promise<PaidState> {
   }
 
   try {
-    const prepared = await preparePaidCall(
-      registered,
-      { call: facts.call, run: facts.run },
-      facts.budgets,
-    );
+    const prepared = await preparePaidCall(registered, facts.call, facts.budgets);
 
     return prepared;
   } catch (error) {

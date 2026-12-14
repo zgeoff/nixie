@@ -2,9 +2,7 @@ import { expect, test } from 'bun:test';
 import { readCodeRunFiles } from './read-code-run-files';
 
 test('it reads the files from the fenced text block', () => {
-  const files = [
-    { file: 'p3n8x2c7ke', path: 'out/a.png', bytes: 3, mediaType: 'image/png', isShown: true },
-  ];
+  const files = [{ file: 'p3n8x2c7ke', path: 'out/a.png', bytes: 3, mediaType: 'image/png' }];
 
   expect(
     readCodeRunFiles({
@@ -16,5 +14,5 @@ test('it reads the files from the fenced text block', () => {
         { type: 'image', data: 'AQID', mimeType: 'image/png' },
       ],
     }),
-  ).toStrictEqual([{ file: 'p3n8x2c7ke', path: 'out/a.png', isShown: true }]);
+  ).toStrictEqual([{ file: 'p3n8x2c7ke', path: 'out/a.png' }]);
 });

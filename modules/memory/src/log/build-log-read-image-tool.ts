@@ -34,7 +34,7 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
       'when a <dropped-image> line in log.read, a moment.read record or a memory.recall item ' +
       'points at an image. To keep a photo, so you can edit it or draw from it, ' +
       'use image.import. It returns image unavailable when the message was forgotten or holds ' +
-      'no such image, or when this session holds as many images as it can take.',
+      'no such image.',
     input: logReadImageInput,
     output: logReadImageOutput,
     declaration: {
@@ -50,7 +50,7 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
     },
     execution: 'direct',
 
-    run: async (call, context) => {
+    run: async (call) => {
       const input = call.input;
       const eventID = input.eventID.replace(/^#/u, '');
 
@@ -61,13 +61,6 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
 
       if (image === null) {
         return { status: 'error', message: 'image unavailable' };
-      }
-
-      if (context.run.session?.reserveImages?.([image]) !== true) {
-        return {
-          status: 'error',
-          message: 'image unavailable: this session holds as many images as it can take',
-        };
       }
 
       return {

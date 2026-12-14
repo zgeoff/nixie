@@ -1,7 +1,6 @@
 import type { WriteTransaction } from '@heynixie/log/records';
 import type { RuleContext, RuleSource } from '@heynixie/policy/rules';
 import type { SearchableTool } from '../search/types';
-import type { ToolImage } from '../types';
 
 export interface ToolRun {
   readonly runID: string;
@@ -60,25 +59,8 @@ export interface ToolSession {
   readonly key: string;
   readonly invalidatedThrough: number;
 
-  // The SDK repeats every image a session took in each later request, so an image a tool returns
-  // counts against the session's image budget, and false refuses it.
-  readonly reserveImages?: (images: readonly ToolImage[]) => boolean;
-
-  // what the session's image caps still take, counted in base64 bytes and in images, so a tool
-  // that draws can refuse before it pays for a picture the model could not see
-  readonly readImageRoom?: () => ImageRoom;
-
   // The most padded base64 bytes one drawn preview can take in a loop request.
   readonly drawPreviewBytes?: number;
-
-  // Takes room for one image at the largest size under the key of a call, so calls that run side
-  // by side cannot all pass on the same room. False means the caps have none. A key that holds
-  // already stays held.
-  readonly holdImageRoom?: (key: string) => boolean;
-
-  // Frees what the key holds, once: a second release of the same key frees nothing. The call
-  // frees its hold before it reserves the picture it got.
-  readonly releaseImageRoom?: (key: string) => void;
 
   // A turn that holds a message from the owner refuses to end with nothing sent, so the model
   // replies to it.
@@ -86,11 +68,6 @@ export interface ToolSession {
 
   // what the step's calls pass to the decision point beyond the tool and its input
   readonly policy?: StepPolicyFrame;
-}
-
-export interface ImageRoom {
-  readonly bytes: number;
-  readonly count: number;
 }
 
 export interface StepPolicyFrame {

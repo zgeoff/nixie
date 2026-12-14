@@ -213,8 +213,6 @@ test('it counts from a silent conversation turn and ignores a background turn', 
       pinnedCore: [],
       retrieved: [],
       invalidatedThrough: 0,
-      sessionImageBytes: 0,
-      sessionImageCount: 0,
     },
   );
 

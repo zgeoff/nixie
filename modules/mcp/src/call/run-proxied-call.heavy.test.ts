@@ -640,7 +640,7 @@ test('it fences the output of a tool whose schema names no field, and sends no s
   });
 });
 
-test('it leaves the pictures of a result out when the turn has no image budget left', async () => {
+test('it returns the pictures of a result in order', async () => {
   const ctx = await setupTest();
 
   ctx.site.setTools([
@@ -661,34 +661,7 @@ test('it leaves the pictures of a result out when the turn has no image budget l
   const result = await ctx.callTool(
     'tracker.item_get',
     { id: 'item-1' },
-    { session: { key: 'session-1', invalidatedThrough: 0, reserveImages: () => false } },
-  );
-
-  expect(result.content.map((block) => block.type)).toStrictEqual(['text']);
-});
-
-test('it returns the pictures of a result when the turn has room for them', async () => {
-  const ctx = await setupTest();
-
-  ctx.site.setTools([
-    {
-      ...ctx.itemGet,
-      answer: {
-        content: [
-          { type: 'text', text: 'a chart' },
-          { type: 'image', data: 'AQID', mimeType: 'image/png' },
-        ],
-      },
-    },
-    ctx.itemCreate,
-  ]);
-
-  await ctx.mcp.list('tracker');
-
-  const result = await ctx.callTool(
-    'tracker.item_get',
-    { id: 'item-1' },
-    { session: { key: 'session-1', invalidatedThrough: 0, reserveImages: () => true } },
+    { session: { key: 'session-1', invalidatedThrough: 0 } },
   );
 
   expect(result.content.map((block) => block.type)).toStrictEqual(['text', 'image']);

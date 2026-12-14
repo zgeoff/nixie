@@ -325,7 +325,7 @@ function buildExportFileTool(options: ComputerToolOptions): ToolDefinition {
         result: {
           stdout: { file: null },
           stderr: { file: null },
-          files: [{ file, path: input.path, bytes: bytes.byteLength, mediaType, isShown: false }],
+          files: [{ file, path: input.path, bytes: bytes.byteLength, mediaType }],
           isDiskNew: outcome.reply.isDiskNew,
         },
         attachments: [bytes],

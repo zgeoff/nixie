@@ -168,7 +168,6 @@ interface MailStoredFile {
     readonly path: string;
     readonly bytes: number;
     readonly mediaType: string;
-    readonly isShown: boolean;
   }[];
   readonly attachments: readonly Uint8Array<ArrayBuffer>[];
 

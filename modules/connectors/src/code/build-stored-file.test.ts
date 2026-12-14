@@ -15,7 +15,6 @@ test('#buildStoredFile names the file in the files list of a result, with its me
         path: 'invoice.pdf',
         bytes: 4,
         mediaType: 'application/pdf',
-        isShown: false,
       },
     ],
     attachments: [bytes],

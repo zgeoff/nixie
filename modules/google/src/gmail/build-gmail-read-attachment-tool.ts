@@ -140,15 +140,6 @@ export function buildGmailReadAttachmentTool(deps: GmailDeps): ToolDefinition {
       }
 
       if (fileContent.kind === 'image') {
-        const reserve = toolContext.run.session?.reserveImages;
-
-        if (reserve === undefined || !reserve([fileContent.image])) {
-          return {
-            status: 'error',
-            message: 'NO_IMAGE_ROOM: this call cannot show the model another image',
-          };
-        }
-
         return {
           status: 'ok',
           result: {

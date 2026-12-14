@@ -19,7 +19,6 @@ type RebuildReason = NonNullable<Extract<SessionStart, { kind: 'rebuild' }>['rea
 
 const rebuildLines: Readonly<Record<RebuildReason, string>> = {
   lost: 'Your context was rebuilt.',
-  images: 'Start: a rebuild, because the earlier session held as many images as a session takes.',
   persona: 'Start: a rebuild, because the persona changed after the earlier session opened.',
   forget: 'Your context was rebuilt after a forget.',
 };

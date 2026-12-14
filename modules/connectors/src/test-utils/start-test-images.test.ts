@@ -12,7 +12,7 @@ test('it runs a draw through the tool endpoint and returns the image the provide
 
   const result = await ctx.read('image.draw', { prompt: 'a small cove' });
 
-  expect(result).toMatchObject({ from: null, profile: 'main', size: '100x50', isShown: true });
+  expect(result).toMatchObject({ from: null, profile: 'main', size: '100x50' });
 });
 
 test('it stores the images it draws in the log it is given', async () => {

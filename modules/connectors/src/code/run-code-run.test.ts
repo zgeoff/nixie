@@ -9,7 +9,7 @@ import type { LogTables } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import type { MemoryKillRead } from '@heynixie/sandbox';
 import { waitForCondition } from '@heynixie/testing';
-import type { ToolImage, ToolRun } from '@heynixie/tools/definition';
+import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { parseFencedResult, testToolTextValues } from '@heynixie/tools/test-utils';
@@ -922,8 +922,8 @@ test('it seals the files a program wrote as attachments of the result record, wi
 
   expect(parseFencedResult(result)).toMatchObject({
     files: [
-      { path: 'out/a.csv', bytes: 5, mediaType: 'text/csv', isShown: false },
-      { path: 'out/b.txt', bytes: 6, mediaType: 'text/plain', isShown: false },
+      { path: 'out/a.csv', bytes: 5, mediaType: 'text/csv' },
+      { path: 'out/b.txt', bytes: 6, mediaType: 'text/plain' },
     ],
   });
 
@@ -1049,13 +1049,11 @@ test('it refuses a file whose result record a forget made unreadable', async () 
   expect(result).toStrictEqual(buildToolErrorResult(`The file ${fileID} was forgotten.`));
 });
 
-test('it shows up to 4 image files to the model, each through the session reservation', async () => {
+test('it previews the first four image files and stores all five', async () => {
   const ctx = await setupTest();
   const encoded = await encodeTestImage({ width: 8, height: 8 }, 'png');
 
   const png = new Uint8Array(encoded);
-
-  const reserved: (readonly ToolImage[])[] = [];
 
   const code = ctx.start({
     program: () => ({
@@ -1065,54 +1063,13 @@ test('it shows up to 4 image files to the model, each through the session reserv
     }),
   });
 
-  const result = await code.call(
-    {},
-    {
-      session: {
-        key: 'session-a',
-        invalidatedThrough: 0,
-        reserveImages: (images) => {
-          reserved.push(images);
+  const result = await code.call({});
 
-          return true;
-        },
-      },
-    },
-  );
-
-  expect(reserved).toHaveLength(4);
   expect(result.content.filter((block) => block.type === 'image')).toHaveLength(4);
-
-  expect(readCodeRunFiles(result).map((file) => file.isShown)).toStrictEqual([
-    true,
-    true,
-    true,
-    true,
-    false,
-  ]);
+  expect(readCodeRunFiles(result)).toHaveLength(5);
 });
 
-test('it shows no image when the session refuses its reservation', async () => {
-  const ctx = await setupTest();
-  const encoded = await encodeTestImage({ width: 8, height: 8 }, 'png');
-
-  const png = new Uint8Array(encoded);
-
-  const code = ctx.start({
-    program: () => ({ writes: { 'out/chart.png': png } }),
-  });
-
-  const result = await code.call(
-    {},
-    { session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => false } },
-  );
-
-  expect(parseFencedResult(result)).toMatchObject({
-    files: [{ path: 'out/chart.png', mediaType: 'image/png', isShown: false }],
-  });
-});
-
-test('it shows no image for a call with no session', async () => {
+test('it returns an image for a call with no session', async () => {
   const ctx = await setupTest();
   const encoded = await encodeTestImage({ width: 8, height: 8 }, 'png');
 
@@ -1124,7 +1081,7 @@ test('it shows no image for a call with no session', async () => {
 
   const result = await code.call({});
 
-  expect(parseFencedResult(result)).toMatchObject({ files: [{ isShown: false }] });
+  expect(result.content.map((block) => block.type)).toStrictEqual(['text', 'image']);
 });
 
 test('it returns a stream past 32 KiB as a file that counts toward neither files limit', async () => {

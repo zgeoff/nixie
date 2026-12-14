@@ -57,21 +57,15 @@ async function setupTest() {
     { mediaType: 'image/png', bytes: new Uint8Array(6).fill(8) },
   ];
 
-  const roomLeft = z.strictObject({ count: z.int(), bytes: z.int() });
-
-  // returns 2 photos, with the room fields that an image tool reports on the older harnesses
   const photoTool = buildMockToolDefinition({
     name: 'beds_photo',
     description: 'Takes photos of the beds.',
-    output: z.strictObject({ text: z.string(), isShown: z.boolean(), roomLeft }),
-    declaration: { results: { isShown: 'owner_data', roomLeft: 'owner_data' } },
+    output: z.strictObject({ text: z.string() }),
     run: () =>
       Promise.resolve({
         status: 'ok',
         result: {
           text: 'Two photos of bed 3.',
-          isShown: true,
-          roomLeft: { count: 98, bytes: 4096 },
         },
         images: photos,
       }),
@@ -902,7 +896,7 @@ test("it starts the conversation's next step in a new sandbox once a step abando
   }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
 });
 
-test("it stores a result's images as blocks with their bytes attached, sends them in base64, and leaves the room fields and the session's image count out", async () => {
+test("it stores a result's images as blocks with their bytes attached, sends them in base64", async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -938,23 +932,18 @@ test("it stores a result's images as blocks with their bytes attached, sends the
 
   invariant(result?.erasable.status === 'readable', 'the step stored no readable result');
 
-  const [ended] = await ctx.readKinds(['model.turn_ended']);
   const attachments = await ctx.readAttachments(result.sequence);
 
   const sent = started.scripted.sent.at(-1);
-  const text = JSON.stringify(result.erasable.fields);
 
   const first = new Uint8Array(6).fill(7);
   const second = new Uint8Array(6).fill(8);
 
   expect({
-    hasRoomFields: text.includes('isShown') || text.includes('roomLeft'),
     stored: result.erasable.fields['messages'],
     attachments,
     sent: sent?.type === 'request' ? sent.input.messages.at(-1) : null,
-    session: [ended?.payload['sessionImageBytes'], ended?.payload['sessionImageCount']],
   }).toStrictEqual({
-    hasRoomFields: false,
     stored: [
       {
         role: 'result',
@@ -991,7 +980,6 @@ test("it stores a result's images as blocks with their bytes attached, sends the
         { type: 'image', mediaType: 'image/png', data: second.toBase64() },
       ],
     },
-    session: [0, 0],
   });
 });
 

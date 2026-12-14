@@ -181,15 +181,6 @@ export function buildDriveReadTool(deps: GoogleDeps): ToolDefinition {
       }
 
       if (parts.kind === 'image') {
-        const reserve = toolContext.run.session?.reserveImages;
-
-        if (reserve === undefined || !reserve([parts.image])) {
-          return {
-            status: 'error',
-            message: 'NO_IMAGE_ROOM: this call cannot show the model another image',
-          };
-        }
-
         return {
           status: 'ok',
           result: {

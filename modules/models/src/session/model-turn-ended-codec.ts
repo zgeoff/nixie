@@ -42,8 +42,6 @@ export const modelTurnEndedCodec = defineRecordCodec(
     contextSize: z.int().nonnegative().exactOptional(),
     contextWindow: z.int().positive().exactOptional(),
     ...turnMarksShape,
-    sessionImageBytes: mark,
-    sessionImageCount: mark,
     isSilent: z.literal(true).exactOptional(),
     emptyClockFrom: mark.exactOptional(),
     isInterrupted: z.literal(true).exactOptional(),

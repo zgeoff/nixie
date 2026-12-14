@@ -60,7 +60,6 @@ interface RunnerConfig {
 
   readonly getDefinitions?: ConversationRunnerOptions['getDefinitions'];
   readonly messaging?: ConversationRunnerOptions['messaging'];
-  readonly imageBudget?: ConversationRunnerOptions['imageBudget'];
   readonly gateway?: ConversationRunnerOptions['gateway'];
   readonly ownerName?: string;
 }
@@ -154,7 +153,6 @@ async function setupTest() {
           agentName: null,
         },
         memorySettings: { ownerName: config.ownerName ?? 'the owner' },
-        ...(config.imageBudget === undefined ? {} : { imageBudget: config.imageBudget }),
         ...(config.gateway === undefined ? {} : { gateway: config.gateway }),
       }),
     writeMessage,
@@ -642,10 +640,6 @@ test("it gives each turn a step token of the step's run identity, and stops it o
           sources: [],
           turnMessageSequence: expect.toBeNumber(),
         },
-        reserveImages: expect.any(Function),
-        readImageRoom: expect.any(Function),
-        holdImageRoom: expect.any(Function),
-        releaseImageRoom: expect.any(Function),
         endSilently: expect.any(Function),
       },
       token: 'step-token-1',
@@ -662,10 +656,6 @@ test("it gives each turn a step token of the step's run identity, and stops it o
           sources: [],
           turnMessageSequence: expect.toBeNumber(),
         },
-        reserveImages: expect.any(Function),
-        readImageRoom: expect.any(Function),
-        holdImageRoom: expect.any(Function),
-        releaseImageRoom: expect.any(Function),
         endSilently: expect.any(Function),
       },
       token: 'step-token-2',
@@ -1688,7 +1678,7 @@ test('it records the opening and the session it replaced when the guest has lost
   ]);
 });
 
-test('it rebuilds the session when your next images would pass the images the session can hold', async () => {
+test('it resumes the session for a photo', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
@@ -1697,118 +1687,6 @@ test('it rebuilds the session when your next images would pass the images the se
     models: buildMockModelsConfig(),
     credential: buildMockCredentialRef(),
     toolNames: ['notes_read'],
-    imageBudget: { bytes: 1024, count: 100 },
-  });
-
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    {
-      type: 'ended',
-      boundary: {
-        harness: 'agent-sdk',
-        sessionID: '5e2a9c71-4b0d-4f6e-8a3b-2d7c1e9f0a11',
-        messageID: crypto.randomUUID(),
-      },
-      outcome: 'finished',
-      stopReason: 'end_turn',
-      turns: 1,
-      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    },
-  ]);
-
-  const photo = {
-    kind: 'owner_message' as const,
-    definitions: { snapshotHash: 'sha256:test' },
-    thread: 'conversation',
-    payload: { images: [{ mediaType: 'image/jpeg' }] },
-    erasable: { text: 'The garden bed.' },
-    attachments: [new Uint8Array(600).fill(7)],
-  };
-
-  await writeInboxRecords(ctx.context, [photo, photo]);
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const records = await ctx.readKinds('model.session_opened');
-
-  expect(records).toMatchObject([
-    { payload: { kind: 'first' } },
-    {
-      payload: {
-        kind: 'rebuild',
-        reason: 'images',
-        lostSessionID: '5e2a9c71-4b0d-4f6e-8a3b-2d7c1e9f0a11',
-        status: { start: 'rebuild:images' },
-      },
-    },
-  ]);
-});
-
-test('it rebuilds the session when your next images would pass the 100 it can hold, however small', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner({
-    models: buildMockModelsConfig(),
-    credential: buildMockCredentialRef(),
-    toolNames: ['notes_read'],
-  });
-
-  ctx.sandboxes.setGuestScript((turn) => [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    {
-      type: 'ended',
-      boundary: {
-        harness: 'agent-sdk',
-        sessionID: '8b4e2f60-1c7a-4d93-b5e8-3f0a6c2d9e17',
-        messageID: crypto.randomUUID(),
-      },
-      outcome: 'finished',
-      stopReason: 'end_turn',
-      turns: 1,
-      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    },
-  ]);
-
-  await writeInboxRecords(
-    ctx.context,
-    Array.from({ length: 26 }, () => ({
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { images: Array.from({ length: 4 }, () => ({ mediaType: 'image/png' })) },
-      erasable: { text: 'Four more icons.' },
-      attachments: Array.from({ length: 4 }, () => new Uint8Array(6).fill(3)),
-    })),
-  );
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  expect(
-    ctx.sandboxes.turns.map((turn) => turn.input.flatMap((message) => message.images ?? []).length),
-  ).toStrictEqual([100, 4]);
-
-  const opened = await ctx.readKinds('model.session_opened');
-
-  expect(opened).toMatchObject([
-    { payload: { kind: 'first' } },
-    { payload: { kind: 'rebuild', reason: 'images', status: { start: 'rebuild:images' } } },
-  ]);
-});
-
-test('it resumes the session for a photo while the images it holds leave room', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner({
-    models: buildMockModelsConfig(),
-    credential: buildMockCredentialRef(),
-    toolNames: ['notes_read'],
-    imageBudget: { bytes: 2048, count: 100 },
   });
 
   ctx.sandboxes.setGuestScript((turn) => [
@@ -1847,62 +1725,6 @@ test('it resumes the session for a photo while the images it holds leave room', 
   expect(ctx.sandboxes.turns.at(-1)?.resume?.sessionID).toBe(
     '5e2a9c71-4b0d-4f6e-8a3b-2d7c1e9f0a11',
   );
-});
-
-test("it counts an image a tool returns in the turn's image tally, and refuses one past the budget", async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner({
-    models: buildMockModelsConfig(),
-    credential: buildMockCredentialRef(),
-    toolNames: ['notes_read'],
-    imageBudget: { bytes: 100_000, count: 2 },
-  });
-
-  const reserved: (boolean | undefined)[] = [];
-  const toolImage = { mediaType: 'image/png', bytes: new Uint8Array(30).fill(5) };
-
-  ctx.sandboxes.setGuestScript((turn) => {
-    const reserveImages = ctx.steps.at(-1)?.session?.reserveImages;
-
-    reserved.push(reserveImages?.([toolImage]), reserveImages?.([toolImage]));
-
-    return [
-      { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-      {
-        type: 'ended',
-        boundary: {
-          harness: 'agent-sdk',
-          sessionID: '6d1f8b30-2e4c-4a7b-9c5d-0e3f7a1b2c48',
-          messageID: crypto.randomUUID(),
-        },
-        outcome: 'finished',
-        stopReason: 'end_turn',
-        turns: 1,
-        usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      },
-    ];
-  });
-
-  await writeInboxRecords(ctx.context, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { images: [{ mediaType: 'image/jpeg' }] },
-      erasable: { text: 'The garden bed.' },
-      attachments: [new Uint8Array(600).fill(7)],
-    },
-  ]);
-
-  await ctx.runNextStep(runner);
-
-  const ended = await ctx.readKinds('model.turn_ended');
-
-  expect(reserved).toStrictEqual([true, false]);
-  expect(ended).toMatchObject([{ payload: { sessionImageBytes: 840, sessionImageCount: 2 } }]);
 });
 
 test('it records the persona and policy hashes in force on the opening of a session', async () => {
@@ -3368,57 +3190,6 @@ test('it tells a wait notice in no later turn, while later batches still fall sh
   expect(told).toStrictEqual([true, false, false]);
 });
 
-test("it tells a wait notice that sits behind more images than a turn takes in the first turn's opening", async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner({
-    models: buildMockModelsConfig(),
-    credential: buildMockCredentialRef(),
-    toolNames: ['notes_read'],
-  });
-
-  await writeInboxRecords(
-    ctx.context,
-    Array.from({ length: 26 }, () => ({
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { images: Array.from({ length: 4 }, () => ({ mediaType: 'image/png' })) },
-      erasable: { text: 'Four more icons.' },
-      attachments: Array.from({ length: 4 }, () => new Uint8Array(6).fill(3)),
-    })),
-  );
-
-  await writeInboxRecords(ctx.context, [
-    {
-      kind: 'spend.wait_notice',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: waitNoticeCodec.encode({
-        shortID: 'k3vq8m2xpa',
-        taskID: 'conversation',
-        sinceMs: 0,
-        untilMs: 5 * 60_000,
-      }),
-    },
-  ]);
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  const told = ctx.sandboxes.turns.map((turn) => [
-    turn.input.length,
-    turn.input.some((message) => message.text.includes('You were held')),
-  ]);
-
-  expect(told).toStrictEqual([
-    [25, true],
-    [1, false],
-  ]);
-});
-
 test('it tells a wait notice again when the turn whose opening told it read none of its messages', async () => {
   const ctx = await setupTest();
 
@@ -3563,51 +3334,6 @@ test('it tells a wait notice once though a message before it stays unread across
   );
 
   expect(told).toStrictEqual([true, false, false]);
-});
-
-test('it rebuilds a full session for an image that sits behind a told wait notice', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const runner = await ctx.startRunner({
-    models: buildMockModelsConfig(),
-    credential: buildMockCredentialRef(),
-    toolNames: ['notes_read'],
-    imageBudget: { bytes: 100_000, count: 1 },
-  });
-
-  const photo = {
-    kind: 'owner_message' as const,
-    definitions: { snapshotHash: 'sha256:test' },
-    thread: 'conversation',
-    payload: { images: [{ mediaType: 'image/jpeg' }] },
-    erasable: { text: 'The garden bed.' },
-    attachments: [new Uint8Array(60).fill(7)],
-  };
-
-  await Promise.all(Array.from({ length: 63 }, (_, index) => ctx.writeMessage(`Note ${index}.`)));
-
-  await writeInboxRecords(ctx.context, [
-    photo,
-    {
-      kind: 'spend.wait_notice',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: waitNoticeCodec.encode({
-        shortID: 'k3vq8m2xpa',
-        taskID: 'conversation',
-        sinceMs: 0,
-        untilMs: 5 * 60_000,
-      }),
-    },
-    photo,
-  ]);
-
-  await ctx.runNextStep(runner);
-  await ctx.runNextStep(runner);
-
-  expect(ctx.sandboxes.turns.map((turn) => turn.resume === null)).toStrictEqual([true, true]);
 });
 
 test('it runs no model turn for a wake of told wait notices alone when the summary of a full session fails', async () => {
@@ -4327,8 +4053,6 @@ test('it ends a turn that a task report alone woke, keeps the text written befor
         pinnedCore: [],
         retrieved: [],
         invalidatedThrough: 0,
-        sessionImageBytes: 0,
-        sessionImageCount: 0,
         recalledThrough: 0,
         isSilent: true,
       },
@@ -4454,8 +4178,6 @@ test.each([
         pinnedCore: [],
         retrieved: [],
         invalidatedThrough: 0,
-        sessionImageBytes: 0,
-        sessionImageCount: 0,
         recalledThrough: 0,
       },
       erasable: { status: 'none' },

@@ -1,4 +1,4 @@
-import type { ActionQueue, RegisteredTool, ToolImage } from '../types';
+import type { ActionQueue, RegisteredTool } from '../types';
 import { buildMessage } from './build-message';
 import { buildTypedResult } from './build-typed-result';
 import type { Settled } from './types';
@@ -6,9 +6,6 @@ import type { Settled } from './types';
 export interface QueuedWait {
   readonly actionID: string;
   readonly timeoutMs: number;
-
-  // the session's image budget; absent, every picture is shown
-  readonly reserveImages?: ((images: readonly ToolImage[]) => boolean) | undefined;
 }
 
 export async function readQueuedResult(
@@ -25,12 +22,7 @@ export async function readQueuedResult(
   }
 
   if (outcome.outcome === 'done') {
-    // a picture past the session's image budget is left out, as a direct tool's is
-    const images = outcome.images ?? [];
-    const isShown = images.length === 0 || (wait.reserveImages?.(images) ?? true);
-    const shown = isShown ? outcome : { result: outcome.result };
-
-    return buildTypedResult(registered, shown, actionID);
+    return buildTypedResult(registered, outcome, actionID);
   }
 
   // The record codec lists no cancel, so the result record keeps it under failed and the text names it.

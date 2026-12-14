@@ -10,7 +10,7 @@ import {
 import type { StepResult } from '@heynixie/tasks/task';
 import { decodeInboxUUID } from '../inbox/decode-inbox-uuid';
 import { ModelAPIError } from '../turn/model-api-error';
-import type { ImageTally, MemoryRef } from '../types';
+import type { MemoryRef } from '../types';
 import { buildReplyVoids } from '../utils/build-reply-voids';
 import { isContextOverflow } from '../utils/is-context-overflow';
 import type { GuestTurn } from '../utils/run-guest-turn';
@@ -39,8 +39,6 @@ export interface CompletedTurn {
 
   // the wait notices that the turn's opening told, or null for none
   readonly waitTelling: WaitTelling | null;
-
-  readonly images: ImageTally;
 
   readonly isSilent: boolean;
 
@@ -127,8 +125,6 @@ function buildTurnRecords(source: ModelRecordSource, completed: StepTurn): reado
       pinnedCore: completed.memory.pinnedCore.map((ref) => ({ ...ref })),
       retrieved: completed.memory.retrieved.map((ref) => ({ ...ref })),
       invalidatedThrough: completed.memory.invalidatedThrough,
-      sessionImageBytes: completed.images.bytes,
-      sessionImageCount: completed.images.count,
       ...(completed.turn.endedMark === undefined
         ? {}
         : { recalledThrough: completed.turn.endedMark }),

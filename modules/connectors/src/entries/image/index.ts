@@ -21,7 +21,6 @@ export { readImageForgetTargets } from '../../image/read-image-forget-targets';
 export type { ImageState } from '../../image/read-image-state';
 export { readImageState } from '../../image/read-image-state';
 export { readPhotoImageIDs } from '../../image/read-photo-image-ids';
-export { largestImageBytes } from '../../image/pick-room-left';
 export { readImportedImageKeyIDs } from '../../image/read-imported-image-key-ids';
 export { readRecordImageUUIDs } from '../../image/read-record-image-uuids';
 export type { ImagesRecordKind } from '../../image/images-record-kind';

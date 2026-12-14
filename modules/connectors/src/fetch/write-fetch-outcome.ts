@@ -67,20 +67,6 @@ async function runImageResult(fetching: PageFetch, reply: ImageReply): Promise<T
     };
   }
 
-  if (fetching.reserveImages === null) {
-    return {
-      status: 'error',
-      message: `${reply.url} is an image, and this call cannot show the model an image`,
-    };
-  }
-
-  if (!fetching.reserveImages([fitted.image])) {
-    return {
-      status: 'error',
-      message: `${reply.url} is an image, and this session holds as many images as it can take`,
-    };
-  }
-
   return {
     status: 'ok',
     result: {

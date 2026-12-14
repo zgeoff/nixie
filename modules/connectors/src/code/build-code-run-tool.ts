@@ -25,7 +25,6 @@ const filesSchema = z.array(
     path: z.string(),
     bytes: wholeNumber(),
     mediaType: z.string(),
-    isShown: z.boolean(),
   }),
 );
 

@@ -1,6 +1,5 @@
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log/records';
-import type { ToolImage } from '@heynixie/tools/definition';
 import type { FetchBackoff } from '../fetch/make-fetch-backoff';
 import type { FetchSandbox } from '../fetch/start-fetch-sandbox';
 import type { PageSession } from '../utils/get-page-session';
@@ -31,7 +30,4 @@ export interface PageFetch {
 
   // how long a stored page answers a url or link call; 0 turns the cache off
   readonly cacheMs: number;
-
-  // null when the call cannot show the model an image, such as one under the run's own token
-  readonly reserveImages: ((images: readonly ToolImage[]) => boolean) | null;
 }

@@ -23,16 +23,10 @@ async function setupTest() {
   return { ...tasks, signal: controller.signal };
 }
 
-test('it yields a message that lands during the turn and adds its images to the session', async () => {
+test('it yields the image of a message that lands during the turn', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
-
-  const images = {
-    spent: { bytes: 8, count: 1 },
-    budget: { bytes: 16, count: 100 },
-    isCapped: false,
-  };
 
   const live = readLiveInbox(ctx.context, {
     taskID: 'conversation',
@@ -42,7 +36,6 @@ test('it yields a message that lands during the turn and adds its images to the 
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images,
     silence: buildTurnSilence([]),
     sources: [],
     log: () => {},
@@ -64,142 +57,7 @@ test('it yields a message that lands during the turn and adds its images to the 
   invariant(next.done !== true, 'the feed ended before the message');
 
   expect(next.value.message.text).toInclude('The second shelf.');
-
-  expect(images).toStrictEqual({
-    spent: { bytes: 16, count: 2 },
-    budget: { bytes: 16, count: 100 },
-    isCapped: false,
-  });
-});
-
-test('it ends the feed at a message whose images would pass the session budget', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const images = {
-    spent: { bytes: 12, count: 1 },
-    budget: { bytes: 16, count: 100 },
-    isCapped: false,
-  };
-
-  const live = readLiveInbox(ctx.context, {
-    taskID: 'conversation',
-    canCut: false,
-    sent: new Set([0]),
-    silent: new Set(),
-    signal: ctx.signal,
-    view: buildMockTaskMessageView(),
-    times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images,
-    silence: buildTurnSilence([]),
-    sources: [],
-    log: () => {},
-  });
-
-  await writeInboxRecords(ctx.context, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { images: [{ mediaType: 'image/png' }] },
-      erasable: { text: 'The second shelf.' },
-      attachments: [new Uint8Array(6).fill(1)],
-    },
-  ]);
-
-  const next = await live.next();
-
-  expect(next.done).toBeTrue();
-
-  expect(images).toStrictEqual({
-    spent: { bytes: 12, count: 1 },
-    budget: { bytes: 16, count: 100 },
-    isCapped: true,
-  });
-});
-
-test('it ends the feed at a message whose images would pass the session count', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const images = {
-    spent: { bytes: 800, count: 100 },
-    budget: { bytes: 24 * 1024 * 1024, count: 100 },
-    isCapped: false,
-  };
-
-  const live = readLiveInbox(ctx.context, {
-    taskID: 'conversation',
-    canCut: false,
-    sent: new Set([0]),
-    silent: new Set(),
-    signal: ctx.signal,
-    view: buildMockTaskMessageView(),
-    times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images,
-    silence: buildTurnSilence([]),
-    sources: [],
-    log: () => {},
-  });
-
-  await writeInboxRecords(ctx.context, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { images: [{ mediaType: 'image/png' }] },
-      erasable: { text: 'One more icon.' },
-      attachments: [new Uint8Array(6).fill(1)],
-    },
-  ]);
-
-  const next = await live.next();
-
-  expect(next.done).toBeTrue();
-  expect(images.isCapped).toBeTrue();
-});
-
-test('it yields a message with no images past a spent session budget', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const images = {
-    spent: { bytes: 16, count: 2 },
-    budget: { bytes: 16, count: 100 },
-    isCapped: false,
-  };
-
-  const live = readLiveInbox(ctx.context, {
-    taskID: 'conversation',
-    canCut: false,
-    sent: new Set([0]),
-    silent: new Set(),
-    signal: ctx.signal,
-    view: buildMockTaskMessageView(),
-    times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images,
-    silence: buildTurnSilence([]),
-    sources: [],
-    log: () => {},
-  });
-
-  await writeInboxRecords(ctx.context, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      erasable: { text: 'Which one fits?' },
-    },
-  ]);
-
-  const next = await live.next();
-
-  invariant(next.done !== true, 'the feed ended before the message');
-
-  expect(next.value.message.text).toInclude('Which one fits?');
+  expect(next.value.message.images).toMatchObject([{ mediaType: 'image/png' }]);
 });
 
 test('it ends the feed at a message that lands after the turn ended silently, and leaves it unsent', async () => {
@@ -220,7 +78,6 @@ test('it ends the feed at a message that lands after the turn ended silently, an
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence,
     sources: [],
     log: (event, fields) => {
@@ -268,7 +125,6 @@ test("it counts an owner message that lands during the turn against the turn's s
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence,
     sources: [],
     log: () => {},
@@ -301,7 +157,6 @@ test('it passes over a record of a kind no module registers and yields the next 
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence: buildTurnSilence([]),
     sources: [],
     log: () => {},
@@ -345,7 +200,6 @@ test("it passes over a fire on the task's own thread that lands during the turn,
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence: buildTurnSilence([]),
     sources: [],
     log: () => {},
@@ -388,7 +242,6 @@ test('it takes an approval that queued an action as read with no message, and yi
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence: buildTurnSilence([]),
     sources: [],
     log: () => {},
@@ -438,7 +291,6 @@ test('it marks an owner message as cutting a call when the harness can cut', asy
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence: buildTurnSilence([]),
     sources: [],
     log: () => {},
@@ -473,7 +325,6 @@ test('it does not mark an owner message as cutting a call when the harness canno
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence: buildTurnSilence([]),
     sources: [],
     log: () => {},
@@ -508,7 +359,6 @@ test('it does not mark a task message as cutting a call, even when the harness c
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence: buildTurnSilence([]),
     sources: [],
     log: () => {},
@@ -580,7 +430,6 @@ test.each([
       signal: ctx.signal,
       view: buildMockTaskMessageView(),
       times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-      images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
       silence: buildTurnSilence([]),
       sources: [],
       gaps: makeGapReader(ctx.context),
@@ -625,7 +474,6 @@ test('it adds the source of a message that lands during the turn to the sources 
     signal: ctx.signal,
     view: buildMockTaskMessageView(),
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    images: { spent: { bytes: 0, count: 0 }, budget: { bytes: 16, count: 100 }, isCapped: false },
     silence: buildTurnSilence([]),
     sources,
     log: () => {},

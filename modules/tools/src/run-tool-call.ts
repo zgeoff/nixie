@@ -264,7 +264,6 @@ export async function runToolCall(
     policy,
     registered,
     call,
-    run,
     budgets: options.budgets,
   });
 
@@ -277,37 +276,28 @@ export async function runToolCall(
       ? (called: CalledRecord) => pickDecidedMessage({ ...called, policy, registered, call, run })
       : undefined;
 
-  const written = await recorder
-    .writeCall(
-      {
-        policy,
-        stored,
-        destinations,
-        args: policyArgs,
-        frame: policyCall,
-        deadlineAt,
-        repeatOf,
-        actionHash,
-        expectURL: prepared?.expectURL,
-        expectWindow: prepared?.expectWindow,
-        policyTool,
-        declaration: pickCallDeclaration(registered, effects),
-        ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
-        ...(prepared?.isKeptWhenAllowed === true ? { isKeptWhenAllowed: true } : {}),
-        ...(plan === undefined ? {} : { paid: plan }),
-      },
-      settle,
-    )
-    .catch((error: unknown) => {
-      plan?.release();
-      throw error;
-    });
+  const written = await recorder.writeCall(
+    {
+      policy,
+      stored,
+      destinations,
+      args: policyArgs,
+      frame: policyCall,
+      deadlineAt,
+      repeatOf,
+      actionHash,
+      expectURL: prepared?.expectURL,
+      expectWindow: prepared?.expectWindow,
+      policyTool,
+      declaration: pickCallDeclaration(registered, effects),
+      ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
+      ...(prepared?.isKeptWhenAllowed === true ? { isKeptWhenAllowed: true } : {}),
+      ...(plan === undefined ? {} : { paid: plan }),
+    },
+    settle,
+  );
 
   await prepared?.settleAttachments?.(written.sequence);
-
-  if (written.isCapped) {
-    plan?.release();
-  }
 
   const recorded = await settleDecidedCall(recorder, written.result, {
     paid,
@@ -399,7 +389,6 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
     return readQueuedResult(registered, rest.options.queue, {
       actionID: repeatOf.actionID,
       timeoutMs: repeatOf.runsInStep ? 0 : rest.options.queuedWaitMs,
-      reserveImages: rest.run.session?.reserveImages,
     });
   }
 
@@ -492,8 +481,6 @@ async function runDirect(allowed: AllowedCall): Promise<Settled> {
   invariant(allowed.gate, 'a paid call was charged in the transaction of its call record');
 
   if (allowed.gate.status !== 'passed') {
-    paid.plan.release();
-
     // a budget that is reached tells the model so as a denial
     return allowed.gate.status === 'capped'
       ? buildMessage('error', allowed.gate.message, { source: 'untrusted' })
@@ -539,6 +526,5 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
   return readQueuedResult(allowed.registered, allowed.options.queue, {
     actionID: enqueued.actionID,
     timeoutMs: allowed.options.queuedWaitMs,
-    reserveImages: allowed.run.session?.reserveImages,
   });
 }

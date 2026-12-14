@@ -224,7 +224,6 @@ export function buildWebFetchTool(
           backoffWaitMs: options.backoffWaitMs,
           clock: options.clock,
           cacheMs: options.cacheMs,
-          reserveImages: context.run.session?.reserveImages ?? null,
         },
         request,
       );

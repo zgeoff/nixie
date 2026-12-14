@@ -24,8 +24,6 @@ export type {
   ActionQueue,
   DirectResult,
   EarlierAction,
-  ImageRoom,
-  PaidCallContext,
   Prepared,
   PrepareRefusal,
   OpenAsk,

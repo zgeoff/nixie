@@ -30,37 +30,15 @@ function setupTest() {
   return { registered, picture, queue };
 }
 
-test('it reserves the pictures of a finished action and returns them beside its result', async () => {
+test('it returns the pictures of a finished action beside its result', async () => {
   const ctx = setupTest();
-  const reserved: (readonly ToolImage[])[] = [];
 
   const settled = await readQueuedResult(ctx.registered, ctx.queue, {
     actionID: 'action-1',
     timeoutMs: 1000,
-    reserveImages: (images) => {
-      reserved.push(images);
-
-      return true;
-    },
   });
-
-  expect(reserved).toStrictEqual([[ctx.picture]]);
 
   expect(settled).toMatchObject({
     reply: { kind: 'typed', result: { text: 'a note' }, images: [ctx.picture] },
-  });
-});
-
-test('it leaves out the pictures of a finished action that the session budget refuses', async () => {
-  const ctx = setupTest();
-
-  const settled = await readQueuedResult(ctx.registered, ctx.queue, {
-    actionID: 'action-1',
-    timeoutMs: 1000,
-    reserveImages: () => false,
-  });
-
-  expect(settled).toMatchObject({
-    reply: { kind: 'typed', result: { text: 'a note' }, images: [] },
   });
 });

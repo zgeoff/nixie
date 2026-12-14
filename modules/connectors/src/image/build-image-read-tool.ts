@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
 import { imageIDInput } from './image-id-input';
 import { noteDeclaration } from './note-declaration';
-import { pickRoomLeft } from './pick-room-left';
 import { readImageEntry } from './read-image-entry';
 import { readImagePrompts } from './read-image-prompts';
 import { refuseImage } from './refuse-image';
@@ -12,16 +11,7 @@ import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
 
 const readInput = z.strictObject({ image: imageIDInput });
-
-const readOutput = buildImageOutput([
-  'image',
-  'from',
-  'prompt',
-  'size',
-  'isShown',
-  'roomLeft',
-  'refused',
-]);
+const readOutput = buildImageOutput(['image', 'from', 'prompt', 'size', 'refused']);
 
 export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
   return defineTool({
@@ -35,7 +25,7 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
     output: readOutput.output,
     declaration: { ...noteDeclaration, results: readOutput.results },
     execution: 'direct',
-    run: async (call, context) => {
+    run: async (call) => {
       const input = call.input;
 
       const entry = await readImageEntry(options.log, input.image);
@@ -55,7 +45,7 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
       }
 
       const prompts = await readImagePrompts(options.log, [entry.row]);
-      const shown = await showImage(context.run, entry.bytes, options.imageLongEdge);
+      const images = await showImage(entry.bytes, options.imageLongEdge);
 
       return {
         status: 'ok',
@@ -64,10 +54,8 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
           from: entry.row.parent_id,
           prompt: prompts.get(entry.row.image_id)?.prompt ?? null,
           size: entry.row.size,
-          isShown: shown.image !== null,
-          roomLeft: pickRoomLeft(context.run.session?.readImageRoom?.()),
         },
-        images: shown.image === null ? [] : [shown.image],
+        images,
       };
     },
   });

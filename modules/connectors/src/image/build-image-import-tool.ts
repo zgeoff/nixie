@@ -14,7 +14,6 @@ import { buildStoredImage } from './build-stored-image';
 import { convertToPng } from './convert-to-png';
 import { imageLimits } from './image-limits';
 import { noteDeclaration } from './note-declaration';
-import { pickRoomLeft } from './pick-room-left';
 import { refuseImage } from './refuse-image';
 import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
@@ -50,7 +49,7 @@ const importInput = z.strictObject({
     ),
 });
 
-const importOutput = buildImageOutput(['image', 'from', 'size', 'isShown', 'roomLeft', 'refused']);
+const importOutput = buildImageOutput(['image', 'from', 'size', 'refused']);
 
 export function buildImageImportTool(options: ImageToolOptions): ToolDefinition {
   return defineTool({
@@ -147,21 +146,19 @@ async function writeImport(
     sourceSequence: read.sourceSequence,
   });
 
-  const shown = await showImage(run, png.bytes, options.imageLongEdge);
+  const images = await showImage(png.bytes, options.imageLongEdge);
 
   const result = {
     image: stored.image,
     from: null,
     size: stored.size,
-    isShown: shown.image !== null,
-    roomLeft: pickRoomLeft(run.session?.readImageRoom?.()),
   };
 
   return {
     status: 'ok',
     result,
     record: { ...result, source: read.source },
-    images: shown.image === null ? [] : [shown.image],
+    images,
     ...stored.storage,
   };
 }

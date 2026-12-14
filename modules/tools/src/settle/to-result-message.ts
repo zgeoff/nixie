@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import type { ImageMediaType, InputBlock, InputMessage } from '@heynixie/wire/loop';
 import { imageMediaTypes } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
@@ -21,14 +20,12 @@ export interface RenderedResult {
   readonly endsTurn: boolean;
 }
 
-// The text the older harnesses' model reads, or the JSON where they send structured content, then
-// the images. The room fields of their image caps stay out at any depth: no image cap applies here.
 export function toResultMessage(
   settled: Settled,
   place: number,
   mint: () => string,
 ): RenderedResult {
-  const shown = withUntrustedTextFenced(withoutRoomFields(settled));
+  const shown = withUntrustedTextFenced(settled);
   const reply = shown.reply;
   const images = reply.kind === 'typed' ? reply.images.flatMap((image) => toSentImage(image)) : [];
 
@@ -73,39 +70,6 @@ function withUntrustedTextFenced(settled: Settled): Settled {
   }
 
   return { ...settled, reply: { ...reply, isOutside: true as const } };
-}
-
-function withoutRoomFields(settled: Settled): Settled {
-  const reply = settled.reply;
-
-  if (reply.kind === 'text') {
-    return settled;
-  }
-
-  return { ...settled, reply: { ...reply, result: pickWithoutRoomFields(reply.result) } };
-}
-
-const roomFields = new Set(['isShown', 'roomLeft']);
-
-// A tool can report a room field on each item it lists, such as each file a code run wrote.
-function pickWithoutRoomFields(object: JSONObject): JSONObject {
-  return Object.fromEntries(
-    Object.entries(object)
-      .filter(([key]) => !roomFields.has(key))
-      .map(([key, value]) => [key, pickValueWithoutRoomFields(value)]),
-  );
-}
-
-function pickValueWithoutRoomFields(value: JSONValue): JSONValue {
-  if (isJSONArray(value)) {
-    return value.map((item) => pickValueWithoutRoomFields(item));
-  }
-
-  return value !== null && typeof value === 'object' ? pickWithoutRoomFields(value) : value;
-}
-
-function isJSONArray(value: JSONValue): value is readonly JSONValue[] {
-  return Array.isArray(value);
 }
 
 interface SentImage {

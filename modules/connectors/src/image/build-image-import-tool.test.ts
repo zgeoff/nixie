@@ -33,8 +33,6 @@ test('it keeps a code-run picture as an image, at its own size, and shows it', a
     image: expect.stringMatching(/^[a-z0-9]{10}$/u),
     from: null,
     size: '1920x480',
-    isShown: true,
-    roomLeft: 3,
   });
 
   expect(reply.content.map((block) => block.type)).toStrictEqual(['text', 'image']);
@@ -102,7 +100,7 @@ test('it keeps a photo the owner sent as an image', async () => {
     photo: { eventID: `#${String(photo)}`, number: 1 },
   });
 
-  expect(readToolResult(reply)).toMatchObject({ from: null, size: '64x48', isShown: true });
+  expect(readToolResult(reply)).toMatchObject({ from: null, size: '64x48' });
 });
 
 test('it keeps a photo the owner sent on another thread', async () => {
@@ -113,7 +111,7 @@ test('it keeps a photo the owner sent on another thread', async () => {
     photo: { eventID: `#${String(photo)}`, number: 1 },
   });
 
-  expect(readToolResult(reply)).toMatchObject({ from: null, size: '64x48', isShown: true });
+  expect(readToolResult(reply)).toMatchObject({ from: null, size: '64x48' });
 });
 
 test('it refuses a photo the message does not hold', async () => {
@@ -159,25 +157,6 @@ test('it leaves an imported file alone when another record is forgotten', async 
   const reply = await ctx.call('image.read', { image: readImageID(imported) });
 
   expect(readToolResult(reply)).toMatchObject({ size: '40x40' });
-});
-
-test('it reports no picture shown when the session caps leave no room', async () => {
-  const ctx = await startTestImages({
-    providers: { main: buildStubImageProvider(), second: buildStubImageProvider() },
-    caps: { bytes: 24 * 1024 * 1024, count: 0 },
-  });
-
-  const seeded = await seedCodeRunImage(ctx.log, {
-    thread: 'conversation',
-    width: 40,
-    height: 40,
-    format: 'png',
-  });
-
-  const reply = await ctx.call('image.import', { file: seeded.file });
-
-  expect(readToolResult(reply)).toMatchObject({ isShown: false, roomLeft: 0 });
-  expect(reply.content.map((block) => block.type)).toStrictEqual([]);
 });
 
 test('it pads an imported picture into the size nearest its shape when it is edited', async () => {

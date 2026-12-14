@@ -9,20 +9,11 @@ import invariant from 'tiny-invariant';
 import { collectRecordSources } from '../step/collect-record-sources';
 import { takeSources } from '../step/take-sources';
 import type { TaskMessageView } from '../task/render-task-message';
-import type { GapReader, ImageTally, LiveInboxMessage, MessageTimeOptions } from '../types';
+import type { GapReader, LiveInboxMessage, MessageTimeOptions } from '../types';
 import type { TurnSilence } from '../utils/build-turn-silence';
-import { countImages } from '../utils/count-images';
-import { isPastImageBudget } from '../utils/is-past-image-budget';
-import { mergeImageTallies } from '../utils/merge-image-tallies';
 import { isSilentFire } from './is-silent-fire';
 import { isSilentRecord } from './is-silent-record';
 import { readInboxMessages } from './read-inbox-messages';
-
-export interface LiveImages {
-  spent: ImageTally;
-  readonly budget: ImageTally;
-  isCapped: boolean;
-}
 
 export interface LiveInbox {
   readonly taskID: string;
@@ -38,7 +29,6 @@ export interface LiveInbox {
 
   readonly times: MessageTimeOptions;
   readonly view: TaskMessageView;
-  readonly images: LiveImages;
   readonly silence: TurnSilence;
 
   // the sources that the step's policy frame holds, which each message the turn takes adds to
@@ -81,12 +71,6 @@ export async function* readLiveInbox(
     ) {
       const message = await readLiveMessage(context, live, entry.record);
 
-      if (message === null) {
-        live.images.isCapped = true;
-
-        return;
-      }
-
       // A turn that ended silently passes no more messages in, so each one that lands from then
       // on stays unread and wakes the next step, which can answer it.
       if (live.silence.isSilent()) {
@@ -103,8 +87,6 @@ export async function* readLiveInbox(
 
       // before the message reaches the model, so no call it influences sees fewer sources
       takeSources(live.sources, collectRecordSources([entry.record]));
-
-      live.images.spent = mergeImageTallies(live.images.spent, countImages(message));
       yield { message, cutsCall: live.canCut && entry.record.kind === 'owner_message' };
     }
   }
@@ -115,18 +97,16 @@ interface LiveRead {
   readonly gaps?: GapReader;
   readonly times: MessageTimeOptions;
   readonly view: TaskMessageView;
-  readonly images: Readonly<LiveImages>;
 }
 
 async function readLiveMessage(
   context: Pick<TasksContext, 'log' | 'readDefinitionVersion'>,
   live: LiveRead,
   record: LogRecord,
-): Promise<InboxMessage | null> {
+): Promise<InboxMessage> {
   const read = await readInboxMessages(context, [record], {
     times: live.times,
     view: live.view,
-    imageBudget: { bytes: 0, count: 0 },
     ...(live.canCut && record.kind === 'owner_message' && live.gaps !== undefined
       ? { gaps: live.gaps }
       : {}),
@@ -136,7 +116,5 @@ async function readLiveMessage(
 
   invariant(message, 'the inbox read returned no message for its one record');
 
-  return isPastImageBudget(live.images.spent, countImages(message), live.images.budget)
-    ? null
-    : message;
+  return message;
 }

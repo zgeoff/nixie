@@ -81,7 +81,6 @@ export function buildTestMailPorts(): TestMailPorts {
           path: request.name,
           bytes: request.bytes.byteLength,
           mediaType: 'application/octet-stream',
-          isShown: false,
         },
       ],
       attachments: [request.bytes],
