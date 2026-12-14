@@ -82,11 +82,13 @@ screen on the previous publication. The companion can change the inputs and retr
 Use the shared grid for both previews and live screens. A preview loads its assets from one revision
 and uses sample or retained data. It makes no live requests. A whole-screen preview needs the
 connected device's dimensions and pixel ratio. The sandbox waits for images, frames and fonts before
-taking the picture. A successful preview tells you what the sandbox drew.
+taking the picture. Use the preview to check what the sandbox drew.
 
-Send a transient message only to mounted views. The count tells the companion how many placements
-received a send attempt. Only an event from the widget can confirm that its code acted on the
-message.
+Send a transient message only to mounted views. Tell the companion how many placements the server
+tried to reach. Only an event from the widget can confirm that its code acted on the message.
+
+See the [client API](api.md) for device access and
+[the upgrade guide](../../runbooks/upgrades.md#upgrade) for the one-time layout reset.
 
 ## Conversation and activity
 

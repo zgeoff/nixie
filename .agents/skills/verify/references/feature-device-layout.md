@@ -1,7 +1,7 @@
 # device-layout
 
-The companion builds a widget once, publishes it and places instances in a screen layout. A saved
-layout refers to the instances, so you see their current inputs when you restore it.
+The companion builds a widget once, publishes it and places instances in a screen layout. When you
+restore a saved layout, check that the same instances appear with their current inputs.
 
 ## Sub-features
 
@@ -16,17 +16,16 @@ layout refers to the instances, so you see their current inputs when you restore
 
 ## How a user reaches it
 
-- Enrol a screen as a device and switch its screen on, as the [devices map](feature-devices.md)
-  says.
-- Ask in the conversation to lay out the screen, and answer each card on "Proposals".
+- Follow the [devices map](feature-devices.md) to enrol a device and switch its screen on.
+- In the conversation, ask the companion to lay out the screen. Answer each card on "Proposals".
 
 ## How to drive it
 
-Run `up --restart`, enrol the browser as `hall display` and switch its screen on, as the
-[devices map](feature-devices.md) says. `action layout-on-device` sends the user's message and
-queues the model's turn for each step; its `--help` lists the steps. Before the next step, wait for
-the turn to end: read `conversation turn` until its records hold the step's `--text` as the reply.
-Lay the screen out and read the regions:
+Run `up --restart`. Follow the [devices map](feature-devices.md) to enrol the browser as
+`hall display` and switch its screen on. `action layout-on-device` sends the user's message and
+queues the model's turn for each step. Use `--help` to list the steps. Before the next step, run
+`conversation turn` until the reply matches the step's `--text`. Lay out the screen and read the
+regions.
 
 ```wringer
 bun verify action layout-on-device --step set --text 'The screen is laid out.'
@@ -50,7 +49,7 @@ bun verify browser snapshot --until-text Waiting
 ```
 
 To check a package, run `install` and then `package`. Check the conversation for an approval request
-before using `approve`. Publication and placement each check the destination.
+before using `approve`. The server checks the destination at publication and again at placement.
 
 ```wringer
 bun verify action layout-on-device --step approve --text 'Approved.'
@@ -58,12 +57,12 @@ bun verify action layout-on-device --step approve --text 'Approved.'
 
 ## Gotchas
 
-- Each step acts on the first device enrolled with a code, and works on what earlier steps left. Run
+- The command uses the first device enrolled with a code and the state left by earlier steps. Run
   `set` first. Run `restore` after `save`, `message` after `page`, `package` after `install`, and
-  `approve` after `package`. Skip any other step as you like, as the blocks above skip `update` and
-  `change`. Run `up --restart` to begin again at `set`.
-- A step sent before the last turn ended mixes up the queued replies, and a later step fails with
-  `internal`. Wait for each turn as "How to drive it" says, and run `up --restart` after a mix-up.
+  `approve` after `package`. You can skip other steps, as the examples skip `update` and `change`.
+  Run `up --restart` to begin again at `set`.
+- Wait for each turn to end before sending the next step. Otherwise you mix up the queued replies
+  and a later step fails with `internal`. Run `up --restart` if that happens.
 - The `set` step's first region lasts 1 minute. Run `action advance-clock --minutes 2` to see it go.
-- The "Proposals" page refuses a device session, so the approve step answers the card as the user.
-  Say so in `--not-reached` of `done`.
+- Use `approve` to answer the card as the user because you cannot open "Proposals" with a device
+  session. Report this in `--not-reached` when you run `done`.
