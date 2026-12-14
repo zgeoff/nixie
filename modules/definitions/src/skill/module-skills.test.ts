@@ -34,10 +34,9 @@ test('it keeps a module skill distinct from a personal copy and refreshes the ve
 test('it refuses a module skill whose frontmatter names a different skill', () => {
   const source = setupTest();
 
-  expect(() => moduleSkills.set([{ ...source, name: 'path' }])).toThrowWithMessage(
-    Error,
-    /the name route differs from its folder name path/u,
-  );
+  expect(() => {
+    moduleSkills.set([{ ...source, name: 'path' }]);
+  }).toThrowWithMessage(Error, /the name route differs from its folder name path/u);
 });
 
 test('it drops registered module names between tests', () => {

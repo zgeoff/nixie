@@ -352,7 +352,7 @@ test('it reads the selected widget skill by its qualified name', async () => {
 
   const version = ctx.skillContext.readInForce()?.skills[0]?.skillHash;
 
-  invariant(version);
+  invariant(version !== undefined);
 
   const read = await ctx.call('skill.read', { name });
 
@@ -379,7 +379,7 @@ test('it refuses skill.edit on a bundled skill', async () => {
 
   const version = ctx.skillContext.readInForce()?.skills[0]?.skillHash;
 
-  invariant(version);
+  invariant(version !== undefined);
 
   const outcome = await ctx.call('skill.edit', { name, version, append: 'An extra step.' });
 
