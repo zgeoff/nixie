@@ -13,14 +13,6 @@
       "allowedVersions": "<3"
     },
     {
-      "description": "An Agent SDK bump waits for a hand run of the SDK contract suite, which no CI job runs, so Renovate never merges it. It gets its own labelled pull request, out of the weekly patch group, so the wait holds back no other update. The group keeps every package that pins the SDK at one version.",
-      "matchPackageNames": ["@anthropic-ai/claude-agent-sdk"],
-      "groupName": "agent sdk",
-      "schedule": ["at any time"],
-      "automerge": false,
-      "addLabels": ["agent-sdk"]
-    },
-    {
       "description": "A CEL library bump can change what a rule condition returns, and a rule's condition decides a call. The library gets its own labelled pull request, out of the weekly patch group, and Renovate never merges it. Run the conformance cases of the condition tests against the new version before you merge.",
       "matchPackageNames": ["@marcbachmann/cel-js"],
       "groupName": "cel",

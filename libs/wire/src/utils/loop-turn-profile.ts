@@ -8,13 +8,15 @@ const credentialSchema = z.discriminatedUnion('kind', [
 
 // `baseURL` is where the guest sends the request: the broker's or the gateway's URL for it.
 export const loopTurnProfileSchema = z.object({
-  harness: z.literal('loop'),
   api: z.enum(['anthropic-messages', 'openai-responses']),
   model: z.string(),
   baseURL: z.url(),
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
   cacheLifetime: z.enum(['short', 'long']),
   credential: credentialSchema,
+  providerPin: z
+    .object({ endpoint: z.string().min(1), contextWindow: z.int().positive() })
+    .exactOptional(),
 });
 
 export type LoopTurnProfile = z.output<typeof loopTurnProfileSchema>;

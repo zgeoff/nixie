@@ -1,3 +1,4 @@
+export { ruleSources } from '../../rule/rule-sources';
 export { applyEffectOverride } from '../../effect/apply-effect-override';
 export type { EffectOverrideResult } from '../../effect/apply-effect-override';
 export { effectNames } from '../../utils/effect-names';

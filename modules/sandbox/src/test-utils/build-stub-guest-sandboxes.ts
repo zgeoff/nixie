@@ -1,9 +1,10 @@
 import { join } from 'node:path';
-import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
+import type { LoopTurnProfile } from '@heynixie/wire/loop';
 import { memoryKillsPath } from '../process/memory-kills-path';
 import { parseMemoryKillsFile } from '../process/parse-memory-kills-file';
 import { requireSandboxSpec } from '../process/require-sandbox-spec';
 import { createSandboxID } from '../sandbox/create-sandbox-id';
+import { testStepObservers } from '../sandbox/test-step-observers';
 import type {
   FileSpec,
   GuestHome,
@@ -16,20 +17,23 @@ import type {
 } from '../types';
 import type { StubGuestDisk } from './build-stub-guest-disk';
 import { buildStubGuestDisk } from './build-stub-guest-disk';
-import { runStubGuestSummary } from './run-stub-guest-summary';
-import type { StubGuestReply, StubGuestToolCaller } from './run-stub-guest-turn';
+import type { StubGuestReply } from './run-stub-guest-turn';
 import { runStubGuestTurn } from './run-stub-guest-turn';
 import { startStubComputer } from './start-stub-computer';
 import { startStubGuest } from './start-stub-guest';
 
-type TurnFrame = Extract<HostFrame, { type: 'turn' }>;
-
-type SummarizeFrame = Extract<HostFrame, { type: 'summarize' }>;
+export interface StubTurn {
+  readonly type: 'turn';
+  readonly tools: { readonly token: string };
+  readonly profile: LoopTurnProfile;
+  readonly systemPrompt: string;
+  readonly input: readonly { readonly text: string }[];
+}
 
 export interface StubGuestSandboxesOptions {
   readonly recorder: SandboxRecorder;
 
-  readonly callTool?: StubGuestToolCaller;
+  readonly onResult?: (name: string, result: string) => void;
 
   readonly countTokens: (text: string) => number;
 
@@ -39,17 +43,14 @@ export interface StubGuestSandboxesOptions {
 export interface ReceivedFrame {
   readonly sandboxID: string;
   readonly owner: string;
-  readonly frame: HostFrame;
+  readonly frame: StubTurn;
 }
 
 export interface StubGuestSandboxes {
   readonly adapter: SandboxAdapter;
 
   readonly received: readonly ReceivedFrame[];
-  readonly turns: readonly TurnFrame[];
-  readonly summaries: readonly SummarizeFrame[];
-
-  readonly purged: readonly string[];
+  readonly turns: readonly StubTurn[];
 
   readonly readSandboxIDs: () => readonly string[];
 
@@ -62,8 +63,6 @@ export interface StubGuestSandboxes {
   readonly setContextSize: (tokens: number) => void;
 
   readonly collectFilesWithText: (text: string) => readonly string[];
-
-  readonly removeSessions: (owner: string) => void;
 
   readonly failCopyOut: (owner: string, reason: string) => void;
 
@@ -85,9 +84,7 @@ interface StubState {
   readonly options: StubGuestSandboxesOptions;
   readonly sandboxes: Map<string, SandboxState>;
   readonly received: ReceivedFrame[];
-  readonly turns: TurnFrame[];
-  readonly summaries: SummarizeFrame[];
-  readonly purged: string[];
+  readonly turns: StubTurn[];
   readonly replies: StubGuestReply[];
   readonly kindReplies: Map<SandboxKind, StubGuestReply[]>;
   readonly sleepFailures: Map<string, string>;
@@ -101,8 +98,6 @@ export function buildStubGuestSandboxes(options: StubGuestSandboxesOptions): Stu
     sandboxes: new Map(),
     received: [],
     turns: [],
-    summaries: [],
-    purged: [],
     replies: [],
     kindReplies: new Map(),
     sleepFailures: new Map(),
@@ -135,8 +130,6 @@ export function buildStubGuestSandboxes(options: StubGuestSandboxesOptions): Stu
     },
     received: state.received,
     turns: state.turns,
-    summaries: state.summaries,
-    purged: state.purged,
     readSandboxIDs: () => [...state.sandboxes.keys()],
     addReplies: (...replies) => {
       state.replies.push(...replies);
@@ -156,11 +149,6 @@ export function buildStubGuestSandboxes(options: StubGuestSandboxesOptions): Stu
           .filter(([, content]) => new TextDecoder().decode(content).includes(text))
           .map(([path]) => path),
       ),
-    removeSessions: (owner) => {
-      for (const own of collectOwned(state, owner)) {
-        own.disk.removeAllSessions();
-      }
-    },
     failCopyOut: (owner, reason) => {
       for (const own of collectOwned(state, owner)) {
         own.copyOutFailure = reason;
@@ -195,6 +183,17 @@ async function createSandbox(state: StubState, spec: SandboxSpec): Promise<Sandb
 }
 
 function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: SandboxState): Sandbox {
+  let token = '';
+
+  testStepObservers.set(spec, {
+    onStep: (value) => {
+      token = value;
+    },
+    onResult: (name, result) => {
+      state.options.onResult?.(name, result);
+    },
+  });
+
   const requireAwake = () => {
     if (own.isAsleep) {
       return Promise.reject(new Error(`sandbox ${id} is asleep`));
@@ -207,7 +206,7 @@ function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: Sand
     id,
     spec,
     exec: () => Promise.reject(new Error('the stub sandbox runs no command')),
-    spawn: async (command) => {
+    spawn: async () => {
       await requireAwake();
 
       if (spec.kind === 'computer') {
@@ -219,9 +218,45 @@ function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: Sand
         }));
       }
 
-      const home = findGuestHome(state.options.hostRoot, id, command.env ?? {});
+      return startStubGuest((request) => {
+        const messages = request.input.messages;
 
-      return startGuest(state, { id, spec, own }, home);
+        if (messages.at(-1)?.role !== 'result') {
+          const blocks = messages
+            .slice(messages.findLastIndex((message) => message.role === 'assistant') + 1)
+            .flatMap((message) =>
+              message.role === 'user'
+                ? [
+                    {
+                      text: message.content
+                        .map((block) => (block.type === 'text' ? block.text : ''))
+                        .join('\n'),
+                    },
+                  ]
+                : [],
+            );
+
+          const frame: StubTurn = {
+            type: 'turn',
+            input: [{ text: blocks.map((block) => block.text).join('\n') }],
+            systemPrompt: request.input.system,
+            profile: request.profile,
+            tools: { token },
+          };
+
+          state.received.push({ owner: spec.owner, sandboxID: id, frame });
+          state.turns.push(frame);
+        }
+
+        const size = state.contextSize;
+
+        state.contextSize = null;
+
+        const reply = state.kindReplies.get(spec.kind)?.shift() ??
+          state.replies.shift() ?? { text: 'Hello.' };
+
+        return runStubGuestTurn(request, reply, size);
+      });
     },
     copyIn: (files) => {
       for (const file of files) {
@@ -303,90 +338,6 @@ function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: Sand
   };
 }
 
-function findGuestHome(
-  hostRoot: string | undefined,
-  id: string,
-  env: Readonly<Record<string, string>>,
-): GuestHome | null {
-  const home = env['HOME'];
-
-  if (home !== undefined) {
-    return { copyPath: home, ownPath: home };
-  }
-
-  return hostRoot === undefined ? null : { copyPath: '/', ownPath: join(hostRoot, id) };
-}
-
-interface GuestSandbox {
-  readonly id: string;
-  readonly spec: SandboxSpec;
-  readonly own: SandboxState;
-}
-
-const defaultReply = 'Hello.';
-
-function startGuest(state: StubState, sandbox: GuestSandbox, home: GuestHome | null) {
-  const runWithGuestHome = (
-    run: (home: GuestHome) => Promise<readonly GuestFrame[]> | readonly GuestFrame[],
-  ) =>
-    home === null
-      ? [{ type: 'failed', reason: 'error', detail: 'the conversation guest needs HOME' } as const]
-      : run(home);
-
-  return startStubGuest({
-    onFrame: (frame) => {
-      state.received.push({ sandboxID: sandbox.id, owner: sandbox.spec.owner, frame });
-
-      if (frame.type === 'turn') {
-        state.turns.push(frame);
-      } else if (frame.type === 'summarize') {
-        state.summaries.push(frame);
-      } else if (frame.type === 'purge') {
-        state.purged.push(sandbox.id);
-      }
-    },
-    onTurn: (turn, guest) =>
-      runWithGuestHome((guestHome) =>
-        runStubGuestTurn(turn, {
-          sandboxID: sandbox.id,
-          owner: sandbox.spec.owner,
-          disk: sandbox.own.disk,
-          home: guestHome,
-          takeReply: () =>
-            state.kindReplies.get(sandbox.spec.kind)?.shift() ??
-            state.replies.shift() ?? { text: defaultReply },
-          takeContextSize: () => {
-            const size = state.contextSize;
-
-            state.contextSize = null;
-
-            return size;
-          },
-          callTool: state.options.callTool,
-          countTokens: state.options.countTokens,
-          takeMessage: () => guest.takeMessage?.(),
-          ...(guest.emit === undefined ? {} : { emit: guest.emit }),
-
-          signal: guest.signal ?? new AbortController().signal,
-        }),
-      ),
-    onSummary: (frame) =>
-      runWithGuestHome((guestHome) =>
-        runStubGuestSummary(frame, {
-          disk: sandbox.own.disk,
-          home: guestHome,
-          countTokens: state.options.countTokens,
-        }),
-      ),
-    onPurge: () =>
-      runWithGuestHome((guestHome) => {
-        sandbox.own.disk.removeState(guestHome);
-
-        return [{ type: 'purged' }];
-      }),
-  });
-}
-
 function readFile(disk: StubGuestDisk, path: string): Promise<FileSpec> {
   const content = disk.files.get(path);
 
@@ -407,6 +358,20 @@ function resolveHome(
   }
 
   return home;
+}
+
+function findGuestHome(
+  hostRoot: string | undefined,
+  id: string,
+  env: Readonly<Record<string, string>>,
+): GuestHome | null {
+  const home = env['HOME'];
+
+  if (home !== undefined) {
+    return { copyPath: home, ownPath: home };
+  }
+
+  return hostRoot === undefined ? null : { copyPath: '/', ownPath: join(hostRoot, id) };
 }
 
 function collectDiskPaths(

@@ -1,5 +1,4 @@
 import { findHeldToolName, findToolPins } from '@heynixie/tools/names';
-import type { HarnessCapability } from '@heynixie/wire/guest';
 import { checkReportShape } from '../../report/check-report-shape';
 import { taskReportToolName } from '../../report/task-report-tool-name';
 import type { ShapeFault } from '../../report/types';
@@ -41,11 +40,6 @@ interface ToolRefusal {
 
 export type TaskStartChoiceRefusal =
   | { readonly reason: 'unknown_model'; readonly model: string }
-  | {
-      readonly reason: 'harness_misfit';
-      readonly model: string;
-      readonly missing: readonly HarnessCapability[];
-    }
   | { readonly reason: 'wider_memory' }
   | { readonly reason: 'self_notes_start' }
   | { readonly reason: 'wider_persona' }
@@ -96,14 +90,6 @@ export function planTaskStart(
 
   if (choice.model !== undefined && model === null) {
     return refuse({ reason: 'unknown_model', model: choice.model });
-  }
-
-  if (model !== null && model.missing.length > 0) {
-    return refuse({
-      reason: 'harness_misfit',
-      model: model.name,
-      missing: model.missing,
-    });
   }
 
   // A task gets the persona only when its starter has it, so a stranger's tasks are strangers too.

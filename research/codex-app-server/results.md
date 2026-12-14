@@ -19,11 +19,12 @@ fact an earlier doc or spike holds.
 
 [`run.ts`](run.ts) gives each Codex process its own `CODEX_HOME`, `HOME` and working directory under
 `.state/`, which git ignores, with a read-only sandbox and the clean config of the
-[model-eval spike](../model-eval/codex-converse.ts). The config points a custom model provider at
-[`start-count-proxy.ts`](start-count-proxy.ts), which forwards HTTP to the OpenAI API and refuses a
-websocket upgrade with 426. [`start-tool-server.ts`](start-tool-server.ts) serves one tool,
-`find_note`, and logs each JSON-RPC message before the MCP SDK parses it. A `find_note` call for the
-topic `slow` waits 8 seconds, so the script can steer or interrupt while the call is open.
+[model-eval spike](https://github.com/zgeoff/nixie/blob/352800bfc99d6f8ee8bb3de74cf87224f0462605/research/model-eval/codex-converse.ts).
+The config points a custom model provider at [`start-count-proxy.ts`](start-count-proxy.ts), which
+forwards HTTP to the OpenAI API and refuses a websocket upgrade with 426.
+[`start-tool-server.ts`](start-tool-server.ts) serves one tool, `find_note`, and logs each JSON-RPC
+message before the MCP SDK parses it. A `find_note` call for the topic `slow` waits 8 seconds, so
+the script can steer or interrupt while the call is open.
 
 The script makes 3 app-server processes in turn:
 
@@ -372,10 +373,10 @@ on that count mid-call.
 
 `codex exec --json` gives less. The model-eval spike read one `usage` per turn, and on a resumed
 session that usage was the session's running total
-([`codex-converse.ts`](../model-eval/codex-converse.ts)) [read in the code]. `codex exec` takes
-`--output-schema <FILE>` and `--image <FILE>` [read in the code]. A turn there is one process, so a
-steer, an interrupt short of killing the process, and a fork after an entry have no request [read in
-the code].
+([`codex-converse.ts`](https://github.com/zgeoff/nixie/blob/352800bfc99d6f8ee8bb3de74cf87224f0462605/research/model-eval/codex-converse.ts))
+[read in the code]. `codex exec` takes `--output-schema <FILE>` and `--image <FILE>` [read in the
+code]. A turn there is one process, so a steer, an interrupt short of killing the process, and a
+fork after an entry have no request [read in the code].
 
 ## Verdict
 

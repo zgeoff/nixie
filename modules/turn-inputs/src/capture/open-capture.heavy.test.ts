@@ -214,26 +214,6 @@ test.each([
   ]);
 });
 
-test('it writes one no_capture_point miss for a loop profile', async () => {
-  const ctx = await setupTest();
-
-  await ctx.turnInputs.runStart();
-
-  const capture = await ctx.turnInputs.openCapture({
-    step: ctx.step,
-    profile: { ...ctx.profile, harness: 'loop' },
-    role: 'task',
-    isRewritten: false,
-  });
-
-  const listed = await ctx.turnInputs.list(10);
-
-  const misses = listed.misses;
-
-  expect(capture.baseURL).toBe(ctx.profile.baseURL);
-  expect(misses.map((miss) => miss.reason)).toStrictEqual(['no_capture_point']);
-});
-
 test('it hands back the own base URL, logs a reason and writes no row when the key write fails', async () => {
   const ctx = await setupTest();
 

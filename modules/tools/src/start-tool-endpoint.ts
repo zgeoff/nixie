@@ -310,6 +310,10 @@ function buildStepCallOptions(options: ToolCallOptions, step: StepCallHooks): To
 
   return {
     ...options,
+    queue: {
+      ...options.queue,
+      waitForOutcome: (id, timeoutMs) => options.queue.waitForOutcome(id, timeoutMs, step.signal),
+    },
     writeBesideResult: step.writeBesideResult,
     ...(step.skillsSeen === undefined ? {} : { skillsSeen: step.skillsSeen }),
     ...(requireStepHeld === undefined

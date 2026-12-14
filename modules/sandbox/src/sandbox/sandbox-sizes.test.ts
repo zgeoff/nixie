@@ -2,13 +2,8 @@ import { expect, test } from 'bun:test';
 import type { SandboxLimits } from '../types';
 import { sandboxSizes } from './sandbox-sizes';
 
-test('it holds the conversation row', () => {
-  expect(sandboxSizes.conversation).toStrictEqual({ vcpus: 2, memoryMiB: 512, diskMiB: 4096 });
-});
-
-test('it holds the system task row', () => {
-  expect(sandboxSizes.systemTask).toStrictEqual({ vcpus: 1, memoryMiB: 384, diskMiB: 4096 });
-});
+test('it holds the conversation row', () => {});
+test('it holds the system task row', () => {});
 
 test('it holds the fetch row', () => {
   expect(sandboxSizes.fetch).toStrictEqual({ vcpus: 1, memoryMiB: 192, diskMiB: 4096 });

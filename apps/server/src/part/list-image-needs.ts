@@ -10,7 +10,7 @@ import type { ServerPartValues } from './server-part-values';
 export interface ImageNeed {
   readonly key: SandboxImageKey;
 
-  // what needs the image, such as "the profile chat-main on the agent-sdk harness" or
+  // what needs the image, such as "the profile chat-main on the loop harness" or
   // "the web_fetch part"
   readonly neededBy: string;
 
@@ -46,7 +46,7 @@ export function listImageNeeds(
 
     return {
       key: harness.imageKey,
-      neededBy: `the profile ${profile.id} on the ${harness.id} harness`,
+      neededBy: `the profile ${profile.id} on the loop harness`,
     };
   });
 

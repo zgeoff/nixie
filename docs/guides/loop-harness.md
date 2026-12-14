@@ -1,20 +1,16 @@
-# Move a role to the loop harness
+# Configure model profiles
 
-Run the conversation and task roles on the loop harness by pointing each role at a profile with
-`harness: loop`. Keep voice calls on `harness: agent-sdk`. Any role you leave unset under
-`models.roles` uses the conversation's profile. To move only one role, give each other role its own
-profile first. To see how the harness runs a turn, read the
-[loop harness design](../design/queue/loop-harness/README.md).
+Choose a profile for the conversation and one for tasks. Each request runs in the
+[loop guest](../architecture/core/loop-guest.md). Configure [voice calls](voice-calls.md)
+separately.
 
 ## Before you start
 
-- Replace every `harness: codex` profile before you restart nixie, even if no role uses it. Set
-  `harness: loop`, `api: openai-responses` and `context_window`. For a ChatGPT plan, replace
-  `chatgpt_login` with `plan_login: true`. For an API key, omit both login keys.
-- Run a nixie release whose notes say it serves roles on the loop harness. An earlier release
-  refuses to start when a role names a loop profile.
-- If you write your own sandbox manifest, remove the `codex` key and include the `loop` image. nixie
-  refuses to start with an unknown key or a missing image for a role.
+- When upgrading to the loop-only release, remove `harness`, `auth_header` and `outside_claude` from
+  every profile. Replace `context_tokens` with `context_window` and choose the API below. Replace
+  `chatgpt_login` with `plan_login` for a ChatGPT plan.
+- Remove `models.roles.call` and the `conversation` and `codex` sandbox images. Include the `loop`
+  image from the same release as the server.
 - Find the model's context window in tokens, in the provider's model list.
 - Set a spending limit on the API key or the plan itself. nixie stops a task once a model call takes
   it past its dollar limit
@@ -30,14 +26,13 @@ profile first. To see how the harness runs a turn, read the
 
 ## Move a role
 
-1. In `config.yaml`, add a profile under `models.profiles` with `harness: loop`. Set `api` to
-   `anthropic-messages` for a Claude model, or to `openai-responses` for an OpenAI model:
+1. In `config.yaml`, add a profile under `models.profiles`. Set `api` to `anthropic-messages` for a
+   Claude model, or to `openai-responses` for an OpenAI model:
 
    ```yaml
    models:
      profiles:
        chat-loop:
-         harness: loop
          api: anthropic-messages
          base_url: https://api.anthropic.com
          credential: deployment:anthropic
@@ -54,27 +49,15 @@ profile first. To see how the harness runs a turn, read the
 
    Set `prices` to the model's API prices in US dollars per million tokens, because a task counts
    each model call against its dollar limit by them. Leave them out when `config.yaml` has a
-   `spendStop` section, because the model gateway then prices each request. A loop profile takes no
-   `auth_header`. The header follows from the profile's `api` and `plan_login`.
+   `spendStop` section, because the model gateway then prices each request. For a pinned OpenRouter
+   endpoint, choose `anthropic-messages`, set `provider_pin` to its endpoint and leave `plan_login`
+   off. The broker sends a bearer credential. The guest disables provider fallback. Set
+   `tool_search: false` when the endpoint needs all schemas up front.
 
 2. Point the role at the new profile under `models.roles`, such as `conversation: chat-loop`.
 
-3. When you move `conversation`, set `roles.call` to a profile with `harness: agent-sdk`. A role you
-   leave unset runs on the conversation's profile, and the loop harness serves no call role.
-
-   ```yaml
-   models:
-     roles:
-       conversation: chat-loop
-       call: chat
-   ```
-
-4. Restart the nixie server.
-
-   Expect: nixie starts. When a role names a profile that cannot serve it, nixie refuses to start,
-   and the message names the role and the profile.
-
-To move a role back to the Agent SDK, point it at an Agent SDK profile and restart nixie.
+3. Restart nixie and check that it accepts the profile. If it refuses to start, check the setting
+   named in the error against the profile and sandbox manifest.
 
 ## Run a role on a Claude plan login
 
@@ -91,7 +74,6 @@ To move a role back to the Agent SDK, point it at an Agent SDK profile and resta
    models:
      profiles:
        claude-plan:
-         harness: loop
          api: anthropic-messages
          base_url: https://api.anthropic.com
          credential: deployment:claude-plan

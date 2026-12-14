@@ -94,72 +94,91 @@
             "pattern": "^[a-z0-9][a-z0-9-]*$"
           },
           "additionalProperties": {
-            "oneOf": [
-              {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "not": {}
+              },
+              "api": {
+                "type": "string",
+                "enum": [
+                  "anthropic-messages",
+                  "openai-responses"
+                ]
+              },
+              "base_url": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+                "not": {
+                  "anyOf": [
+                    {
+                      "pattern": "[?#*]"
+                    },
+                    {
+                      "pattern": "^[^:]*://[^/\\\\@]*[^/\\\\@:][^/\\\\@]*@"
+                    },
+                    {
+                      "pattern": "^[^:]*://(?:[^/\\\\]*@)?(?:\\[[^\\]/\\\\]*\\]|[^/\\\\:@\\[\\]]*):0*(?:[1-9]\\d{5,}|6553[6-9]|655[4-9]\\d|65[6-9]\\d{2}|6[6-9]\\d{3}|[7-9]\\d{4})"
+                    }
+                  ]
+                }
+              },
+              "credential": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^deployment:.+$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^stored:[a-z0-9][a-z0-9-]{0,99}$"
+                  }
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effort": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "context_window": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "prices": {
                 "type": "object",
                 "properties": {
-                  "harness": {
-                    "type": "string",
-                    "const": "agent-sdk"
+                  "input": {
+                    "type": "number",
+                    "minimum": 0
                   },
-                  "base_url": {
-                    "type": "string",
-                    "format": "uri",
-                    "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
+                  "cache_write": {
+                    "type": "number",
+                    "minimum": 0
                   },
-                  "credential": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^deployment:.+$"
-                      },
-                      {
-                        "type": "string",
-                        "pattern": "^stored:[a-z0-9][a-z0-9-]{0,99}$"
-                      }
-                    ]
+                  "cache_write_1h": {
+                    "type": "number",
+                    "minimum": 0
                   },
-                  "auth_header": {
-                    "type": "string",
-                    "enum": [
-                      "bearer",
-                      "x-api-key"
-                    ]
+                  "cached_input": {
+                    "type": "number",
+                    "minimum": 0
                   },
-                  "model": {
-                    "type": "string",
-                    "minLength": 1
+                  "output": {
+                    "type": "number",
+                    "minimum": 0
                   },
-                  "effort": {
-                    "type": "string",
-                    "enum": [
-                      "low",
-                      "medium",
-                      "high",
-                      "xhigh",
-                      "max"
-                    ]
-                  },
-                  "outside_claude": {
-                    "type": "boolean"
-                  },
-                  "provider_pin": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "context_tokens": {
-                    "type": "integer",
-                    "minimum": 100000,
-                    "maximum": 1000000
-                  },
-                  "cache_ttl": {
-                    "type": "string",
-                    "enum": [
-                      "5m",
-                      "1h"
-                    ]
-                  },
-                  "prices": {
+                  "long_prompt": {
                     "type": "object",
                     "properties": {
                       "input": {
@@ -182,44 +201,10 @@
                         "type": "number",
                         "minimum": 0
                       },
-                      "long_prompt": {
-                        "type": "object",
-                        "properties": {
-                          "input": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "cache_write": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "cache_write_1h": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "cached_input": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "output": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "over_tokens": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "input",
-                          "cache_write",
-                          "cache_write_1h",
-                          "cached_input",
-                          "output",
-                          "over_tokens"
-                        ],
-                        "additionalProperties": false
+                      "over_tokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -227,238 +212,104 @@
                       "cache_write",
                       "cache_write_1h",
                       "cached_input",
-                      "output"
+                      "output",
+                      "over_tokens"
                     ],
                     "additionalProperties": false
                   }
                 },
                 "required": [
-                  "harness",
-                  "base_url",
-                  "credential",
-                  "auth_header",
-                  "model",
-                  "effort"
+                  "input",
+                  "cache_write",
+                  "cache_write_1h",
+                  "cached_input",
+                  "output"
                 ],
                 "additionalProperties": false
               },
-              {
+              "provider_pin": {
+                "type": "string",
+                "minLength": 1
+              },
+              "images": {
+                "default": {
+                  "count": 100,
+                  "bytes": 25165824
+                },
                 "type": "object",
                 "properties": {
-                  "harness": {
-                    "type": "string",
-                    "const": "loop"
-                  },
-                  "api": {
-                    "type": "string",
-                    "enum": [
-                      "anthropic-messages",
-                      "openai-responses"
-                    ]
-                  },
-                  "base_url": {
-                    "type": "string",
-                    "format": "uri",
-                    "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
-                    "not": {
-                      "anyOf": [
-                        {
-                          "pattern": "[?#*]"
-                        },
-                        {
-                          "pattern": "^[^:]*://[^/\\\\@]*[^/\\\\@:][^/\\\\@]*@"
-                        },
-                        {
-                          "pattern": "^[^:]*://(?:[^/\\\\]*@)?(?:\\[[^\\]/\\\\]*\\]|[^/\\\\:@\\[\\]]*):0*(?:[1-9]\\d{5,}|6553[6-9]|655[4-9]\\d|65[6-9]\\d{2}|6[6-9]\\d{3}|[7-9]\\d{4})"
-                        }
-                      ]
-                    }
-                  },
-                  "credential": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^deployment:.+$"
-                      },
-                      {
-                        "type": "string",
-                        "pattern": "^stored:[a-z0-9][a-z0-9-]{0,99}$"
-                      }
-                    ]
-                  },
-                  "model": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "effort": {
-                    "type": "string",
-                    "enum": [
-                      "low",
-                      "medium",
-                      "high",
-                      "xhigh",
-                      "max"
-                    ]
-                  },
-                  "context_window": {
+                  "count": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
                   },
-                  "prices": {
-                    "type": "object",
-                    "properties": {
-                      "input": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "cache_write": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "cache_write_1h": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "cached_input": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "output": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "long_prompt": {
-                        "type": "object",
-                        "properties": {
-                          "input": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "cache_write": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "cache_write_1h": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "cached_input": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "output": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "over_tokens": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "input",
-                          "cache_write",
-                          "cache_write_1h",
-                          "cached_input",
-                          "output",
-                          "over_tokens"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": [
-                      "input",
-                      "cache_write",
-                      "cache_write_1h",
-                      "cached_input",
-                      "output"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "images": {
-                    "default": {
-                      "count": 100,
-                      "bytes": 25165824
-                    },
-                    "type": "object",
-                    "properties": {
-                      "count": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "bytes": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 50331648
-                      }
-                    },
-                    "required": [
-                      "count",
-                      "bytes"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "cache_ttl": {
-                    "default": "5m",
-                    "type": "string",
-                    "enum": [
-                      "5m",
-                      "1h"
-                    ]
-                  },
-                  "plan_login": {
-                    "default": false,
-                    "type": "boolean"
-                  },
-                  "chatgpt_login": {
-                    "not": {}
-                  },
-                  "tool_search": {
-                    "default": true,
-                    "type": "boolean"
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 50331648
                   }
                 },
                 "required": [
-                  "harness",
-                  "api",
-                  "base_url",
-                  "credential",
-                  "model",
-                  "effort",
-                  "context_window"
+                  "count",
+                  "bytes"
                 ],
-                "additionalProperties": false,
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "plan_login": {
-                          "const": true
-                        },
-                        "api": {
-                          "const": "openai-responses"
-                        }
-                      },
-                      "required": [
-                        "plan_login",
-                        "api"
-                      ]
+                "additionalProperties": false
+              },
+              "cache_ttl": {
+                "default": "5m",
+                "type": "string",
+                "enum": [
+                  "5m",
+                  "1h"
+                ]
+              },
+              "plan_login": {
+                "default": false,
+                "type": "boolean"
+              },
+              "chatgpt_login": {
+                "not": {}
+              },
+              "tool_search": {
+                "default": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "api",
+              "base_url",
+              "credential",
+              "model",
+              "effort",
+              "context_window"
+            ],
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "not": {
+                  "properties": {
+                    "plan_login": {
+                      "const": true
+                    },
+                    "api": {
+                      "const": "openai-responses"
                     }
                   },
-                  {
-                    "properties": {
-                      "base_url": {
-                        "enum": [
-                          "https://chatgpt.com",
-                          "https://chatgpt.com/"
-                        ]
-                      }
-                    }
+                  "required": [
+                    "plan_login",
+                    "api"
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "base_url": {
+                    "enum": [
+                      "https://chatgpt.com",
+                      "https://chatgpt.com/"
+                    ]
                   }
-                ]
+                }
               }
             ]
           }

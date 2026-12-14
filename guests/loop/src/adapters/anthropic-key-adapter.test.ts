@@ -929,3 +929,30 @@ test('it sends tool_reference blocks in a search result under the call ID the pa
     ],
   });
 });
+
+test('it sends an unlisted model to its one pinned provider with the bearer stand-in', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const frame = buildMockRequestFrame({
+    profile: {
+      model: 'garden/seed-1',
+      providerPin: { endpoint: 'garden/east', contextWindow: 100_000 },
+    },
+  });
+
+  await ctx.requestAnswer(frame);
+
+  const [request] = api.requests;
+
+  expect(request?.headers['authorization']).toBe(`Bearer ${brokerPlaceholder}`);
+  expect(request?.headers['x-api-key']).toBeUndefined();
+
+  expect(parseRequestBody(request?.body)).toMatchObject({
+    model: 'garden/seed-1',
+    provider: { order: ['garden/east'], allow_fallbacks: false },
+  });
+});

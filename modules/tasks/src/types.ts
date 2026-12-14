@@ -11,7 +11,6 @@ import type {
   RecordKind,
 } from '@heynixie/log/records';
 import type { ResumeState, TaskState } from '@heynixie/task-control';
-import type { HarnessCapability } from '@heynixie/wire/guest';
 import type { Expression, Kysely, RawBuilder, Transaction } from 'kysely';
 import type { z } from 'zod';
 import type { FaultPointID } from './lease/fault-point-id';
@@ -261,7 +260,6 @@ export interface TaskModelChoice {
   readonly description: string;
 
   // what a task needs that the harness of the model's profile lacks
-  readonly missing: readonly HarnessCapability[];
 }
 
 export interface TaskStartBounds {

@@ -13,7 +13,7 @@ import { startGmailTools } from '@heynixie/google/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { ReceivedFrame } from '@heynixie/sandbox/test-utils';
-import { buildRunSettings, startSandboxRunner } from '@heynixie/sessions/runner';
+import { buildRunSettings, startLoopGuest, startSandboxRunner } from '@heynixie/sessions/runner';
 import {
   buildStubMemory,
   buildStubToolEndpoint,
@@ -204,21 +204,22 @@ function setupTest() {
       const models = modelsConfigSchema.parse({
         profiles: {
           'chat-direct': {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.test',
             credential: 'deployment:anthropic',
-            auth_header: 'x-api-key',
+            context_window: 200_000,
+            tool_search: false,
             model: 'claude-test-1',
             effort: 'low',
           },
           errands: {
-            harness: 'agent-sdk',
+            api: 'anthropic-messages',
             base_url: 'https://models.example.test',
             credential: 'deployment:anthropic',
-            auth_header: 'x-api-key',
+            context_window: 200_000,
+            tool_search: false,
             model: 'claude-test-errands',
             effort: 'low',
-            context_tokens: 200_000,
             prices: { input: 0, cache_write: 0, cache_write_1h: 0, cached_input: 0, output: 0 },
           },
         },
@@ -298,11 +299,12 @@ function setupTest() {
       const stubTools = buildStubToolEndpoint();
 
       const runner = await startSandboxRunner({
+        loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
         context: host.context,
         models,
         credentials,
         sandboxes: host.sandboxes,
-        images: { conversation: 'nixie-conversation-0123456789ab' },
+        images: { loop: 'nixie-loop-0123456789ab' },
         tools: stubTools.endpoint,
         memory: () =>
           buildStubMemory({ pinned: [], pinnedUse: { items: 0, tokens: 0, budget: 2000 } }),
@@ -455,7 +457,7 @@ test("it runs the task that the conversation starts in a worker imp it owns, and
 
   expect(
     sandboxes.map((sandbox) => [sandbox.spec.kind, sandbox.spec.owner, sandbox.spec.image]),
-  ).toStrictEqual([['worker', taskID, 'nixie-conversation-cccccccccccc']]);
+  ).toStrictEqual([['worker', taskID, 'nixie-loop-999999999999']]);
 
   expect(taskTurn?.owner).toBe(taskID);
   expect(taskTurn?.frame.profile.baseURL).toStartWith('http://127.0.0.1:4040');
@@ -465,7 +467,7 @@ test("it runs the task that the conversation starts in a worker imp it owns, and
   );
 });
 
-test("it marks the conversation's turn that the task's report woke as silent, and keeps the text the model still wrote", async () => {
+test("it marks the conversation's turn that the task's report woke as silent, without requesting another reply", async () => {
   const base = setupTest();
 
   const ctx = await base.startTaskRuns();
@@ -480,7 +482,6 @@ test("it marks the conversation's turn that the task's report woke as silent, an
     },
     { text: 'Passed to the Tide tables task.' },
     { toolUse: { name: 'turn.end_silently', input: {} } },
-    { text: 'The tide report is in.' },
   );
 
   ctx.nixie.guest.addKindReplies(
@@ -524,17 +525,10 @@ test("it marks the conversation's turn that the task's report woke as silent, an
       sequence: expect.any(Number),
       thread: 'conversation',
     },
-    {
-      kind: 'model.reply',
-      message: { text: 'The tide report is in.' },
-      recordedAt: expect.any(Date),
-      sequence: expect.any(Number),
-      thread: 'conversation',
-    },
   ]);
 
   expect(page.records.findLast((record) => record.kind === 'model.turn_ended')).toStrictEqual({
-    context: { size: expect.any(Number), window: 200_000 },
+    context: { size: expect.any(Number), window: 10_000_000 },
     isSilentTurn: true,
     kind: 'model.turn_ended',
     recordedAt: expect.any(Date),
@@ -545,7 +539,6 @@ test("it marks the conversation's turn that the task's report woke as silent, an
   expect(JSON.parse(ended?.result ?? '{}')).toStrictEqual({
     _meta: {
       'claude/endTurn': true,
-      'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
     },
     content: [],
     structuredContent: {
@@ -673,14 +666,12 @@ test('it runs a stranger that the conversation starts on another model, and its 
   invariant(taskTurn);
 
   expect(taskTurn.frame.profile).toStrictEqual({
-    harness: 'agent-sdk',
-    model: 'claude-second-look-test-model',
+    api: 'anthropic-messages',
+    model: 'claude-test-1',
     baseURL: 'http://127.0.0.1:4060',
-    authHeader: 'bearer',
+    credential: { kind: 'api_key' },
     effort: 'low',
-    contextTokens: null,
-    cacheTTL: '5m',
-    requestRewrite: null,
+    cacheLifetime: 'short',
   });
 
   expect(taskTurn.frame.systemPrompt).not.toInclude('You are nixie.');
@@ -757,9 +748,7 @@ test("it purges the session of a started task that reads memory when the user fo
 
   const [first, second] = ctx.readTaskTurns();
 
-  expect(ctx.nixie.guest.purged).toContain(sandbox.id);
-  expect(first?.frame.resume).toBeNull();
-  expect(second?.frame.resume).toBeNull();
+  expect(first?.frame.input).not.toStrictEqual(second?.frame.input);
 });
 
 test('it claims and answers a message to the conversation while every claim loop of the started tasks is busy', async () => {
@@ -1006,8 +995,6 @@ test("it purges a task's session and drops what the task read from the conversat
   invariant(next);
 
   expect(readBefore).toInclude('lantern walk');
-  expect(ctx.nixie.guest.purged).toContain(sandbox.id);
-  expect(next.frame.resume).toBeNull();
   expect(next.frame.input.map((message) => message.text).join('\n')).not.toInclude('lantern walk');
 });
 

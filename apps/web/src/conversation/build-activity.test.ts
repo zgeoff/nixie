@@ -1091,96 +1091,8 @@ test('it splits a step around an owner message that landed inside it', () => {
   ]);
 });
 
-test('it voids the replies of a step that failed and leaves the rerun alone', () => {
-  const started = buildMockLogRecord({
-    kind: 'task.step_started',
-    sequence: 1,
-    task: { stepKey: 'step-1', taskID: 'conversation' },
-  });
-
-  const draft = buildMockLogRecord({
-    kind: 'model.reply',
-    message: { text: 'Draft.' },
-    sequence: 2,
-  });
-
-  const errored = buildMockLogRecord({
-    kind: 'task.step_errored',
-    sequence: 3,
-    task: {
-      stepKey: 'step-1',
-      taskID: 'conversation',
-      cause: 'Claude is overloaded',
-      reason: 'model_api.overloaded',
-      error: 'overloaded',
-    },
-  });
-
-  const rerun = buildMockLogRecord({
-    kind: 'task.step_started',
-    sequence: 4,
-    task: { stepKey: 'step-2', taskID: 'conversation' },
-  });
-
-  const final = buildMockLogRecord({
-    kind: 'model.reply',
-    message: { text: 'Final.' },
-    sequence: 5,
-  });
-
-  const committed = buildMockLogRecord({ kind: 'task.step_committed', sequence: 6 });
-  const items = buildActivity([started, draft, errored, rerun, final, committed]);
-
-  const replies = items
-    .filter((item) => item.kind === 'message')
-    .map((item) => ({
-      reply: item.record.sequence,
-      message: item.record.message,
-      cause: item.cause,
-    }));
-
-  expect(replies).toStrictEqual([
-    {
-      reply: 2,
-      message: { text: 'Draft.', isVoided: true, voidReason: 'attempt_failed' },
-      cause: 'Claude is overloaded',
-    },
-    { reply: 5, message: { text: 'Final.' }, cause: undefined },
-  ]);
-});
-
-test('it voids the reply of an interrupted step as a lost attempt', () => {
-  const started = buildMockLogRecord({
-    kind: 'task.step_started',
-    sequence: 1,
-    task: { stepKey: 'step-1', taskID: 'conversation' },
-  });
-
-  const draft = buildMockLogRecord({
-    kind: 'model.reply',
-    message: { text: 'Draft.' },
-    sequence: 2,
-  });
-
-  const interrupted = buildMockLogRecord({
-    kind: 'task.step_interrupted',
-    sequence: 3,
-    task: { stepKey: 'step-1', taskID: 'conversation' },
-  });
-
-  const reply = buildActivity([started, draft, interrupted]).find(
-    (item) => item.kind === 'message',
-  );
-
-  expect(reply?.record.message).toStrictEqual({
-    text: 'Draft.',
-    isVoided: true,
-    voidReason: 'attempt_lost',
-  });
-});
-
 test.each([['task.step_errored'], ['task.step_interrupted']])(
-  'it leaves a kept reply as sent in a step that ended with %s',
+  'it leaves a reply as sent in a step that ended with %s',
   (endKind) => {
     const started = buildMockLogRecord({
       kind: 'task.step_started',
@@ -1190,7 +1102,7 @@ test.each([['task.step_errored'], ['task.step_interrupted']])(
 
     const kept = buildMockLogRecord({
       kind: 'model.reply',
-      message: { isKept: true, text: 'I have watered the tomatoes.' },
+      message: { text: 'I have watered the tomatoes.' },
       sequence: 2,
     });
 
@@ -1206,16 +1118,14 @@ test.each([['task.step_errored'], ['task.step_interrupted']])(
       items.flatMap((item) =>
         item.kind === 'message' ? [{ message: item.record.message, cause: item.cause }] : [],
       ),
-    ).toStrictEqual([
-      { message: { isKept: true, text: 'I have watered the tomatoes.' }, cause: undefined },
-    ]);
+    ).toStrictEqual([{ message: { text: 'I have watered the tomatoes.' }, cause: undefined }]);
   },
 );
 
-test('it leaves a kept reply as sent before the end record of a failed step that started before the page', () => {
+test('it leaves a reply as sent before the end record of a failed step that started before the page', () => {
   const kept = buildMockLogRecord({
     kind: 'model.reply',
-    message: { isKept: true, text: 'I have watered the tomatoes.' },
+    message: { text: 'I have watered the tomatoes.' },
     sequence: 2,
   });
 
@@ -1229,7 +1139,7 @@ test('it leaves a kept reply as sent before the end record of a failed step that
 
   expect(
     items.flatMap((item) => (item.kind === 'message' ? [item.record.message] : [])),
-  ).toStrictEqual([{ isKept: true, text: 'I have watered the tomatoes.' }]);
+  ).toStrictEqual([{ text: 'I have watered the tomatoes.' }]);
 });
 
 test('it keeps a call with its result when an owner message lands between them', () => {
@@ -1300,39 +1210,6 @@ test('it collects a file sent across an owner message in the segment of its call
       item.kind === 'step' ? [(item.sentFiles ?? []).map((file) => file.name)] : [],
     ),
   ).toStrictEqual([['orders.csv']]);
-});
-
-test('it voids a reply that precedes the end record of a step that started before the page', () => {
-  const draft = buildMockLogRecord({
-    kind: 'model.reply',
-    message: { text: 'Draft.' },
-    sequence: 2,
-  });
-
-  const errored = buildMockLogRecord({
-    kind: 'task.step_errored',
-    sequence: 3,
-    task: {
-      stepKey: 'step-1',
-      taskID: 'conversation',
-      cause: 'Claude is overloaded',
-      reason: 'model_api.overloaded',
-      error: 'overloaded',
-    },
-  });
-
-  const items = buildActivity([draft, errored]);
-
-  expect(
-    items.flatMap((item) =>
-      item.kind === 'message' ? [{ message: item.record.message, cause: item.cause }] : [],
-    ),
-  ).toStrictEqual([
-    {
-      message: { text: 'Draft.', isVoided: true, voidReason: 'attempt_failed' },
-      cause: 'Claude is overloaded',
-    },
-  ]);
 });
 
 test('it puts the notice of a narrowed place on the step that holds its record', () => {

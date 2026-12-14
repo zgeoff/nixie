@@ -117,10 +117,6 @@ export interface SpawnedNixieOptions {
   // leaves the voice section out of the config, which turns calls off
   readonly isVoiceOff?: boolean;
 
-  // runs the conversation and task roles on the Agent SDK harness, for a suite that tests
-  // that harness; left out, they run on the loop harness, with the loop guest in each step's sandbox
-  readonly isAgentSDKHarness?: boolean;
-
   // answers each loop step from a guest that `addLoopReplies` scripts, in place of the loop guest
   readonly isLoopGuestScripted?: boolean;
 

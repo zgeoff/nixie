@@ -29,8 +29,7 @@ import { startSpawnedNixie } from '../test-utils/start-spawned-nixie';
 import type { MatchRecord, TestRecord } from '../test-utils/types';
 import { loadSandboxManifest } from './load-sandbox-manifest';
 
-// These tests need a real impd on a host with /dev/kvm, a sandbox manifest whose loop and
-// conversation images impd holds or can pull, and a relay imp that sends the broker's model requests
+// These tests need a real impd on a host with /dev/kvm, a sandbox manifest whose loop image impd holds or can pull, and a relay imp that sends the broker's model requests
 // to this machine: docs/runbooks/imp-isolation-tests.md names the variables that turn them on.
 const hasImpHost =
   (process.env['NIXIE_IMP_TEST_URL'] ?? '') !== '' &&
@@ -77,8 +76,7 @@ function setupTest() {
     const secretValue = `nixie-test-${crypto.randomUUID()}`;
 
     // Each profile names a credential that the secrets file lacks, so nixie grants the secret that
-    // impd holds under the profile's own name, and adds none of its own: the loop profile, and the
-    // Agent SDK profile of the roles that the loop harness does not serve.
+    // impd holds under the profile's own name, and adds none of its own for a loop profile.
     for (const profileID of ['scripted', 'scripted-direct']) {
       const secretName = buildHostHeldName({ profileID, header: 'x-api-key', host: modelHost });
 
@@ -244,8 +242,6 @@ function setupTest() {
 
     const frames = guest.frames[Symbol.asyncIterator]();
     const bound = harness.toTurnProfile('kept');
-
-    invariant(bound.harness === 'loop', 'a loop profile binds the loop harness');
 
     const profile = await toTurnProfile(sandbox.id, bound);
 
@@ -569,7 +565,7 @@ test.skipIf(!hasImpHost)(
         .map((record) => record.payload['usage']),
       replies: conversation
         .filter((record) => record.kind === 'model.reply')
-        .map((record) => record.payload['isKept']),
+        .map((record) => typeof record.payload['messageID'] === 'string'),
       facts: collectLoopFacts(conversation, []),
       keyedRequests: booted.countKeyedRequests(),
       paths: booted.nixie.model.requests.map((request) => request.path),
@@ -762,7 +758,7 @@ test.skipIf(!hasImpHost)(
         .map((record) => record.payload['usage']),
       replies: task
         .filter((record) => record.kind === 'model.reply')
-        .map((record) => record.payload['isKept']),
+        .map((record) => typeof record.payload['messageID'] === 'string'),
       facts: collectLoopFacts(task, []),
       reports: records
         .filter((record) => record.kind === 'task_message' && record.thread === 'conversation')
@@ -868,7 +864,7 @@ test.skipIf(!hasImpHost)(
         .map((record) => record.payload['reason']),
       replies: conversation
         .filter((record) => record.kind === 'model.reply')
-        .map((record) => record.payload['isKept']),
+        .map((record) => typeof record.payload['messageID'] === 'string'),
       calls: conversation.filter((record) => record.kind === 'tool_called').length,
       facts: collectLoopFacts(conversation, []),
       isResent: JSON.stringify(second?.body) === JSON.stringify(third?.body),

@@ -61,7 +61,10 @@ export async function requestThroughPackage(
 
   models.setProvider(route.provider);
 
-  const listed = models.getModel(route.provider.id, request.profile.model);
+  const listed =
+    request.profile.providerPin === undefined
+      ? models.getModel(route.provider.id, request.profile.model)
+      : definePinnedModel(request.profile, request.profile.providerPin.contextWindow);
 
   if (listed === undefined) {
     return {
@@ -171,6 +174,26 @@ export async function requestThroughPackage(
     events,
     errorResponse: errorResponses.at(-1) ?? null,
   });
+}
+
+// A pinned endpoint speaks Messages for a model outside Anthropic's catalogue. The host
+// accounts for usage at the route's prices and enforces the configured context window.
+function definePinnedModel(
+  profile: LoopTurnProfile,
+  contextWindow: number,
+): Model<'anthropic-messages'> {
+  return {
+    id: profile.model,
+    name: profile.model,
+    provider: 'anthropic',
+    api: 'anthropic-messages',
+    baseUrl: profile.baseURL,
+    reasoning: false,
+    input: ['text', 'image'],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow,
+    maxTokens: 16_384,
+  };
 }
 
 // The session ID is the opening record's cache key. Every option that would keep state between

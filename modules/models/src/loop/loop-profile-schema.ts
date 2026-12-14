@@ -1,8 +1,8 @@
 import { deploymentReference, storedReference } from '@heynixie/credentials';
 import { hostFrameLimitBytes } from '@heynixie/wire/guest';
 import { z } from 'zod';
-import { modelPricesSchema } from '../agent/model-prices-schema';
-import type { LoopProfile } from './loop-harness-definition';
+import type { LoopProfile } from './loop-profile';
+import { modelPricesSchema } from './model-prices-schema';
 
 // The guest refuses a frame past its decoder's limit, and a request's frame holds the input's text
 // and its JSON beside the base64 images; 16 MiB holds the text of a 1,000,000-token window.
@@ -23,7 +23,9 @@ const chatgptBaseURL = 'https://chatgpt.com';
 // The strict object refuses auth_header: the profile's api and plan_login decide the header.
 export const loopProfileSchema = z
   .strictObject({
-    harness: z.literal('loop'),
+    harness: z
+      .never({ error: 'remove harness from the profile and set api and context_window' })
+      .optional(),
     api: z.enum(['anthropic-messages', 'openai-responses']),
     base_url: z.url({ protocol: /^https?$/u }).superRefine((baseURL, ctx) => {
       const problem = pickBaseURLProblem(baseURL);
@@ -37,6 +39,7 @@ export const loopProfileSchema = z
     effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
     context_window: z.int().positive(),
     prices: modelPricesSchema.optional(),
+    provider_pin: z.string().trim().min(1).exactOptional(),
 
     // the most one request carries
     images: imagesSchema.default({ count: 100, bytes: 25_165_824 }),
@@ -52,6 +55,17 @@ export const loopProfileSchema = z
     tool_search: z.boolean().default(true),
   })
   .superRefine((input, ctx) => {
+    if (
+      input.provider_pin !== undefined &&
+      (input.plan_login || input.api !== 'anthropic-messages')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['provider_pin'],
+        message: 'use provider_pin only with an API key on anthropic-messages',
+      });
+    }
+
     if (input.plan_login && input.api === 'openai-responses' && !isChatGPTBaseURL(input.base_url)) {
       ctx.addIssue({
         code: 'custom',
@@ -61,13 +75,13 @@ export const loopProfileSchema = z
     }
   })
   .transform((input): Omit<LoopProfile, 'id'> => ({
-    harness: input.harness,
     api: input.api,
     baseURL: input.base_url,
     credential: input.credential,
     model: input.model,
     effort: input.effort,
     contextWindow: input.context_window,
+    ...(input.provider_pin === undefined ? {} : { providerPin: input.provider_pin }),
     prices: input.prices ?? null,
     images: input.images,
     cacheTTL: input.cache_ttl,

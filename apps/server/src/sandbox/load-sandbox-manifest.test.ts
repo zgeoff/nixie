@@ -18,7 +18,7 @@ test('it names each image by its key and the head of its digest', async () => {
   await writeFile(
     ctx.path,
     JSON.stringify({
-      conversation: `ghcr.io/example/nixie-conversation@sha256:${'0123456789ab'.repeat(5)}0123`,
+      loop: `ghcr.io/example/nixie-loop@sha256:${'0123456789ab'.repeat(5)}0123`,
       fetch: `ghcr.io/example/nixie-fetch@sha256:${'f'.repeat(64)}`,
     }),
   );
@@ -26,9 +26,9 @@ test('it names each image by its key and the head of its digest', async () => {
   const images = await loadSandboxManifest(ctx.path);
 
   expect(images).toStrictEqual({
-    conversation: {
-      name: 'nixie-conversation-0123456789ab',
-      ref: `ghcr.io/example/nixie-conversation@sha256:${'0123456789ab'.repeat(5)}0123`,
+    loop: {
+      name: 'nixie-loop-0123456789ab',
+      ref: `ghcr.io/example/nixie-loop@sha256:${'0123456789ab'.repeat(5)}0123`,
     },
     fetch: {
       name: 'nixie-fetch-ffffffffffff',
@@ -43,7 +43,7 @@ test('it refuses an image pinned by tag alone', async () => {
   await writeFile(
     ctx.path,
     JSON.stringify({
-      conversation: `ghcr.io/example/nixie-conversation@sha256:${'a'.repeat(64)}`,
+      loop: `ghcr.io/example/nixie-loop@sha256:${'a'.repeat(64)}`,
       fetch: 'ghcr.io/example/nixie-fetch:0.1.0',
     }),
   );
@@ -58,15 +58,15 @@ test('it loads a manifest that lacks an image', async () => {
 
   await writeFile(
     ctx.path,
-    JSON.stringify({ conversation: `ghcr.io/example/nixie-conversation@sha256:${'a'.repeat(64)}` }),
+    JSON.stringify({ loop: `ghcr.io/example/nixie-loop@sha256:${'a'.repeat(64)}` }),
   );
 
   const images = await loadSandboxManifest(ctx.path);
 
   expect(images).toStrictEqual({
-    conversation: {
-      name: 'nixie-conversation-aaaaaaaaaaaa',
-      ref: `ghcr.io/example/nixie-conversation@sha256:${'a'.repeat(64)}`,
+    loop: {
+      name: 'nixie-loop-aaaaaaaaaaaa',
+      ref: `ghcr.io/example/nixie-loop@sha256:${'a'.repeat(64)}`,
     },
   });
 });

@@ -14,7 +14,7 @@ test('it gives the image under the key', () => {
 test('it throws an error naming a key the images lack', () => {
   const ctx = setupTest();
 
-  expect(() => getSandboxImage({ fetch: ctx.fetch }, 'conversation')).toThrow(
-    'the sandbox manifest holds no conversation image',
+  expect(() => getSandboxImage({ fetch: ctx.fetch }, 'loop')).toThrow(
+    'the sandbox manifest holds no loop image',
   );
 });

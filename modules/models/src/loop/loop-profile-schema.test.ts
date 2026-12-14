@@ -4,7 +4,6 @@ import { loopProfileSchema } from './loop-profile-schema';
 function setupTest() {
   return {
     buildInput: (overrides: Record<string, unknown> = {}) => ({
-      harness: 'loop',
       api: 'anthropic-messages',
       base_url: 'https://models.example.test',
       credential: 'deployment:claude',
@@ -30,7 +29,6 @@ test('it reads the example profile with every optional key into its typed shape'
   );
 
   expect(result.data).toStrictEqual({
-    harness: 'loop',
     api: 'anthropic-messages',
     baseURL: 'https://models.example.test',
     credential: 'deployment:claude',
@@ -176,4 +174,13 @@ test('it reads a ChatGPT plan profile on the ChatGPT origin', () => {
   );
 
   expect(result.data?.planLogin).toBeTrue();
+});
+
+test('it keeps a provider pin only on Messages API key profiles', () => {
+  const ctx = setupTest();
+  const input = ctx.buildInput({ provider_pin: 'garden/east' });
+
+  expect(loopProfileSchema.parse(input).providerPin).toBe('garden/east');
+  expect(loopProfileSchema.safeParse({ ...input, plan_login: true }).success).toBeFalse();
+  expect(loopProfileSchema.safeParse({ ...input, api: 'openai-responses' }).success).toBeFalse();
 });

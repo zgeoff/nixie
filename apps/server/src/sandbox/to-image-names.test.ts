@@ -4,14 +4,14 @@ import { toImageNames } from './to-image-names';
 test('it keys each image name by its key in the sandbox manifest', () => {
   expect(
     toImageNames({
-      conversation: {
-        name: 'nixie-conversation-0123456789ab',
-        ref: 'registry.test/conversation:1',
+      loop: {
+        name: 'nixie-loop-0123456789ab',
+        ref: 'registry.test/loop:1',
       },
       fetch: { name: 'nixie-fetch-0123456789ab', ref: 'registry.test/fetch:1' },
     }),
   ).toStrictEqual({
-    conversation: 'nixie-conversation-0123456789ab',
+    loop: 'nixie-loop-0123456789ab',
     fetch: 'nixie-fetch-0123456789ab',
   });
 });

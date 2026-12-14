@@ -19,7 +19,7 @@ test.each(['task.start', 'task.define'])(
     const ctx = setupTest();
 
     const list = buildModelListTool(
-      [{ name: 'swift', profile: 'internal', description: 'Quick summaries', missing: [] }],
+      [{ name: 'swift', profile: 'internal', description: 'Quick summaries' }],
       null,
     );
 

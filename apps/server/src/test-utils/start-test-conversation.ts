@@ -1,6 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
+import { startLoopGuest } from '@heynixie/sessions/runner';
 import type { ConversationRunner, ConversationRunnerOptions } from '@heynixie/sessions/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { createConversationTask } from '@heynixie/tasks/task';
@@ -35,17 +36,16 @@ export async function startTestConversation(
 
   await createConversationTask(options.context);
 
-  // the server's stub guest answers the turn frames of the conversation guest, which only the
-  // Agent SDK harness sends
   const runner = await startConversation({
     context: options.context,
     models: modelsConfigSchema.parse({
       profiles: {
         'chat-direct': {
-          harness: 'agent-sdk',
+          api: 'anthropic-messages',
+          tool_search: false,
           base_url: model.url,
           credential: 'deployment:anthropic',
-          auth_header: 'x-api-key',
+          context_window: 200_000,
           model: 'claude-test-1',
           effort: 'low',
           prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
@@ -67,7 +67,7 @@ export async function startTestConversation(
     sandboxes: server.sandboxes,
     tools: server.endpoint,
     toolNames: options.toolNames ?? [],
-    images: { conversation: 'nixie-conversation-0123456789ab' },
+    images: { loop: 'loop' },
     getDefinitions: () => ({
       persona: 'You are nixie.',
       prompts: {},
@@ -85,6 +85,7 @@ export async function startTestConversation(
         readTurnMemory: () => Promise.resolve({ kind: 'none' }),
         readShortIDs: () => Promise.resolve(new Map()),
       })),
+    loop: { startGuest: startLoopGuest, unansweredLimit: 3, expireAfterMs: 86_400_000 },
     log: () => {},
     clearFetchPauses: () => {},
   });

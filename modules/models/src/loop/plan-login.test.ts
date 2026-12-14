@@ -30,7 +30,6 @@ test.each([
 
 test('it fills the account and the plan of the gateway into a loop turn profile on a ChatGPT plan', () => {
   const loopTurn: TurnProfile = {
-    harness: 'loop',
     api: 'openai-responses',
     model: 'gpt-test',
     baseURL: 'https://api.example.test',
@@ -49,7 +48,6 @@ test('it fills the account and the plan of the gateway into a loop turn profile 
 
 test('it leaves a loop turn profile on an API key unchanged', () => {
   const loopTurn: TurnProfile = {
-    harness: 'loop',
     api: 'openai-responses',
     model: 'gpt-test',
     baseURL: 'https://api.example.test',

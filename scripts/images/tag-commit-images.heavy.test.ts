@@ -16,7 +16,7 @@ function setupTest() {
 
   writeFileSync(
     join(directory, 'apps', 'server', 'sandbox-manifest.json'),
-    '{"conversation":"r/nixie-conversation@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
+    '{"loop":"r/nixie-loop@sha256:aa11","fetch":"r/nixie-fetch@sha256:bb22"}\n',
   );
 
   return {
@@ -47,7 +47,7 @@ test('it stores each image under the commit tag, by its digest', async () => {
   expect(result.exitCode).toBe(0);
 
   expect(readStubCalls(ctx.binPath).map((call) => call.argv.slice(-3))).toStrictEqual([
-    ['--tag', 'r/nixie-conversation:sha-c4a1', 'r/nixie-conversation@sha256:aa11'],
+    ['--tag', 'r/nixie-loop:sha-c4a1', 'r/nixie-loop@sha256:aa11'],
     ['--tag', 'r/nixie-fetch:sha-c4a1', 'r/nixie-fetch@sha256:bb22'],
     ['--tag', 'r/nixie-backup:sha-c4a1', 'r/nixie-backup@sha256:ab12'],
     ['--tag', 'r/nixie-web:sha-c4a1', 'r/nixie-web@sha256:cc33'],
@@ -67,8 +67,8 @@ test('it stops at the first image that fails to tag', async () => {
           'create',
           '--prefer-index=false',
           '--tag',
-          'r/nixie-conversation:sha-c4a1',
-          'r/nixie-conversation@sha256:aa11',
+          'r/nixie-loop:sha-c4a1',
+          'r/nixie-loop@sha256:aa11',
         ],
         exitCode: 1,
       },

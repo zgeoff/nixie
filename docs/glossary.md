@@ -98,12 +98,10 @@ a term's links to read more.
 
 ## Code and harnesses
 
-| Term               | Meaning                                                                                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider           | An implementation supplied to a module for an interface the module uses. [The composition root](architecture/code-layout.md#the-composition-root)                      |
-| Adapter            | The implementation that connects a module to an outside system. [Dependency boundaries](architecture/code-layout.md#dependency-boundaries)                             |
-| Harness            | The part that runs a model loop in a guest. [The wire](architecture/connectors/sandboxes.md#the-wire)                                                                  |
-| Model runtime      | The program the harness uses to call the model API. [Model gateway](architecture/policy/model-gateway.md)                                                              |
-| Harness capability | A feature the harness declares it supports, such as resuming a session. [The wire](architecture/connectors/sandboxes.md#the-wire)                                      |
-| Session point      | The position in a harness session where the harness can resume. [Replies and the session point](architecture/core/conversation-turns.md#replies-and-the-session-point) |
-| Turn outcome       | How the guest reports that a model turn ended. [Replies and the session point](architecture/core/conversation-turns.md#replies-and-the-session-point)                  |
+| Term          | Meaning                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider      | An implementation supplied to a module for an interface the module uses. [The composition root](architecture/code-layout.md#the-composition-root) |
+| Adapter       | The implementation that connects a module to an outside system. [Dependency boundaries](architecture/code-layout.md#dependency-boundaries)        |
+| Harness       | The host code that reconstructs a transcript and runs each model step. [Loop steps](architecture/core/loop-steps.md)                              |
+| Model runtime | The program the harness uses to call the model API. [Model gateway](architecture/policy/model-gateway.md)                                         |
+| Turn outcome  | How the host records the end of a turn. [Replies](architecture/core/conversation-turns.md#replies)                                                |

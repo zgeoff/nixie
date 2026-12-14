@@ -24,7 +24,6 @@ test('it answers the next scripted reply from a fresh guest started after the fi
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -75,7 +74,6 @@ test('it releases the held answer of the live guest, not one a stopped guest hel
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -120,7 +118,6 @@ test('it records every frame the host sends, in order', async () => {
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -170,7 +167,6 @@ test('it answers each request with the next scripted answer under the same reque
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -225,7 +221,6 @@ test('it answers a request with a reply the test added after it started', async 
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -257,7 +252,6 @@ test('it ends its frames with no answer when the script closes its channel', asy
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -292,7 +286,6 @@ test('it refuses a request it has no scripted reply for', () => {
       type: 'request',
       request: 4810,
       profile: {
-        harness: 'loop',
         api: 'anthropic-messages',
         model: 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',
@@ -318,7 +311,6 @@ test('it holds an answer scripted for a release until the test releases it', asy
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -349,7 +341,6 @@ test('it sends a held answer once the test releases it', async () => {
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -384,7 +375,6 @@ test('it delivers a released answer to a reader already waiting for a frame', as
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -420,7 +410,6 @@ test('it sends an answer scripted for an abort once the host aborts that request
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -454,7 +443,6 @@ test('it sends a stale frame under another request number before the answer', as
     type: 'request',
     request: 4810,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-test-1',
       baseURL: 'http://broker.test/anthropic',
@@ -496,7 +484,6 @@ test('it starts a guest that refuses its request when the script closes it at th
       type: 'request',
       request: 4810,
       profile: {
-        harness: 'loop',
         api: 'anthropic-messages',
         model: 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',

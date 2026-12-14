@@ -1,5 +1,3 @@
-import type { HarnessID } from '@heynixie/wire/guest';
-import { harnessCapabilities } from '@heynixie/wire/guest';
 import type { TurnInputLogConfig, TurnInputRole } from '../turn-input-log-config-schema';
 import { pickCaptureSource } from './pick-capture-source';
 
@@ -12,12 +10,10 @@ export interface CapturePlanInput {
   readonly config: TurnInputLogConfig | null;
   readonly isOn: boolean;
   readonly role: TurnInputRole;
-  readonly profile: { readonly harness: HarnessID; readonly baseURL: string };
+  readonly profile: { readonly baseURL: string };
   readonly answers: ReadonlyMap<string, boolean>;
 }
 
-// A step on a harness that lacks the input-capture capability has no capture, because the harness is
-// not known to keep the tag segment.
 export function pickCapturePlan(input: CapturePlanInput): CapturePlan {
   const config = input.config;
 
@@ -27,11 +23,7 @@ export function pickCapturePlan(input: CapturePlanInput): CapturePlan {
 
   const picked = pickCaptureSource(config.sources, input.profile.baseURL);
 
-  if (
-    picked === null ||
-    !harnessCapabilities[input.profile.harness].has('input-capture') ||
-    input.answers.get(picked.name) !== true
-  ) {
+  if (picked === null || input.answers.get(picked.name) !== true) {
     return { kind: 'miss' };
   }
 

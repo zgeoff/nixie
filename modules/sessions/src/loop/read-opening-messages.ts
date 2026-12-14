@@ -1,11 +1,14 @@
+import type { RuleSource } from '@heynixie/policy/rules';
 import type { InputMessage } from '@heynixie/wire/loop';
-import invariant from 'tiny-invariant';
 import type { OpeningRecord } from '../session/read-session-opening';
+import { readSessionTurn } from '../session/read-session-turn';
+import { readOpening } from '../turn/read-opening';
 import type { SessionStart } from '../types';
-import { readLoopTurnInput } from './read-loop-turn-input';
 import type { LoopStep } from './types';
 
 export interface OpeningMessages {
+  readonly sources: readonly RuleSource[];
+
   // one user message with a text block for each block of the opening, or none for an empty one
   readonly messages: readonly InputMessage[];
   readonly record: OpeningRecord;
@@ -18,15 +21,16 @@ export async function readOpeningMessages(
   start: SessionStart,
   summary?: string,
 ): Promise<OpeningMessages> {
-  const rendered = await readLoopTurnInput(loop.step, loop.step.input.inbox, {
+  const run = loop.step.run;
+
+  const turn = await readSessionTurn(loop.step, start, true);
+
+  const opening = await readOpening(
+    turn,
     start,
-    isOpening: true,
-    ...(summary === undefined ? {} : { summary }),
-  });
-
-  const opening = rendered.opening;
-
-  invariant(opening !== null, 'an opening read no opening');
+    { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) },
+    summary,
+  );
 
   return {
     messages:
@@ -34,5 +38,6 @@ export async function readOpeningMessages(
         ? []
         : [{ role: 'user', content: opening.blocks.map((text) => ({ type: 'text', text })) }],
     record: opening.record,
+    sources: opening.sources,
   };
 }

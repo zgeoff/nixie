@@ -1,64 +1,45 @@
 import { join } from 'node:path';
-import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
+import { testStepObservers } from '../sandbox/test-step-observers';
 import type { FileSpec, Sandbox, SandboxAdapter, SandboxSpec, SecretSpec } from '../types';
-import type { StubGuestScript, StubSummaryScript } from './start-stub-guest';
+import type { StubTurn } from './build-stub-guest-sandboxes';
+import { runStubGuestTurn } from './run-stub-guest-turn';
 import { startStubGuest } from './start-stub-guest';
 
-type TurnFrame = Extract<HostFrame, { type: 'turn' }>;
-
-type SummarizeFrame = Extract<HostFrame, { type: 'summarize' }>;
+type Reply = () => { reply: string } | Promise<{ reply: string }>;
 
 export interface StubSandboxes {
+  readonly turns: readonly StubTurn[];
+  readonly setGuestScript: (reply: Reply) => void;
   readonly adapter: SandboxAdapter;
   readonly secrets: readonly SecretSpec[];
   readonly removedSecrets: readonly string[];
   readonly created: readonly SandboxSpec[];
   readonly destroyed: readonly string[];
 
-  readonly turns: readonly TurnFrame[];
-
-  readonly summaries: readonly SummarizeFrame[];
-
-  readonly purged: readonly string[];
-
-  readonly setGuestScript: (script: StubGuestScript) => void;
-
-  readonly setSummaryScript: (script: StubSummaryScript) => void;
-
-  readonly setPurgeAnswer: (frames: readonly GuestFrame[]) => void;
-
   // makes every later destroy reject, or restores it with null
   readonly setDestroyError: (error: Error | null) => void;
 }
 
 interface StubState {
+  readonly turns: StubTurn[];
+  reply: Reply;
   readonly secrets: SecretSpec[];
   readonly removedSecrets: string[];
   readonly created: SandboxSpec[];
   readonly destroyed: string[];
-  readonly turns: TurnFrame[];
-  readonly summaries: SummarizeFrame[];
-  readonly purged: string[];
   readonly sandboxes: Sandbox[];
-  script: StubGuestScript;
-  summaryScript: StubSummaryScript;
-  purgeAnswer: readonly GuestFrame[];
   destroyError: Error | null;
 }
 
 export function buildStubSandboxes(): StubSandboxes {
   const state: StubState = {
+    turns: [],
+    reply: () => ({ reply: 'Hello.' }),
     secrets: [],
     removedSecrets: [],
     created: [],
     destroyed: [],
-    turns: [],
-    summaries: [],
-    purged: [],
     sandboxes: [],
-    script: buildHelloTurn,
-    summaryScript: buildSummary,
-    purgeAnswer: [{ type: 'purged' }],
     destroyError: null,
   };
 
@@ -90,72 +71,36 @@ export function buildStubSandboxes(): StubSandboxes {
       addImage: () => Promise.resolve(),
       checkRuntime: () => Promise.resolve({ isReady: true, reason: null }),
     },
+    turns: state.turns,
+    setGuestScript: (reply) => {
+      state.reply = reply;
+    },
     secrets: state.secrets,
     removedSecrets: state.removedSecrets,
     created: state.created,
     destroyed: state.destroyed,
-    turns: state.turns,
-    summaries: state.summaries,
-    purged: state.purged,
-    setGuestScript: (script) => {
-      state.script = script;
-    },
-    setSummaryScript: (script) => {
-      state.summaryScript = script;
-    },
-    setPurgeAnswer: (frames) => {
-      state.purgeAnswer = frames;
-    },
     setDestroyError: (error) => {
       state.destroyError = error;
     },
   };
 }
 
-function buildHelloTurn(turn: TurnFrame): readonly GuestFrame[] {
-  return [
-    { type: 'read', uuids: turn.input.map((message) => message.uuid) },
-    { type: 'assistant', messageID: crypto.randomUUID(), text: 'Hello.', toolUses: [] },
-    {
-      type: 'ended',
-      boundary: {
-        harness: 'agent-sdk',
-        sessionID: crypto.randomUUID(),
-        messageID: crypto.randomUUID(),
-      },
-      outcome: 'finished',
-      stopReason: 'end_turn',
-      turns: 1,
-      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    },
-  ];
-}
-
-function buildSummary(): readonly GuestFrame[] {
-  return [
-    {
-      type: 'summarized',
-      boundary: {
-        harness: 'agent-sdk',
-        sessionID: crypto.randomUUID(),
-        messageID: crypto.randomUUID(),
-      },
-      text: 'Open threads: none.',
-      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    },
-  ];
-}
-
 interface StubSandboxHooks {
-  readonly onTurn: StubGuestScript;
-  readonly onSummary: StubSummaryScript;
+  readonly answer: (turn: StubTurn) => ReturnType<Reply>;
   readonly onDestroy: (id: string) => Promise<void>;
   readonly isDestroyed: (id: string) => boolean;
-  readonly onPurge: (id: string) => readonly GuestFrame[];
 }
 
 function buildStubSandbox(spec: SandboxSpec, hooks: StubSandboxHooks): Sandbox {
   const id = crypto.randomUUID();
+  let token = '';
+
+  testStepObservers.set(spec, {
+    onStep: (value) => {
+      token = value;
+    },
+    onResult: () => {},
+  });
 
   return {
     id,
@@ -163,10 +108,39 @@ function buildStubSandbox(spec: SandboxSpec, hooks: StubSandboxHooks): Sandbox {
     exec: requireSpawnOnly,
     spawn: () =>
       Promise.resolve(
-        startStubGuest({
-          onTurn: hooks.onTurn,
-          onSummary: hooks.onSummary,
-          onPurge: () => hooks.onPurge(id),
+        startStubGuest(async (request) => {
+          const messages = request.input.messages;
+
+          const blocks = messages
+            .slice(messages.findLastIndex((message) => message.role === 'assistant') + 1)
+            .flatMap((message) =>
+              message.role === 'user'
+                ? [
+                    {
+                      text: message.content
+                        .map((block) => (block.type === 'text' ? block.text : ''))
+                        .join('\n\n'),
+                    },
+                  ]
+                : [],
+            );
+
+          const [first, second, ...rest] = blocks;
+
+          const input =
+            first?.text.startsWith('<system-message type="status"') === true && second !== undefined
+              ? [{ text: [first.text, second.text].join('\n\n') }, ...rest]
+              : blocks;
+
+          const value = await hooks.answer({
+            type: 'turn',
+            input,
+            systemPrompt: request.input.system,
+            profile: request.profile,
+            tools: { token },
+          });
+
+          return runStubGuestTurn(request, { text: value.reply }, null);
         }),
       ),
     ...buildStubFileOps(id, hooks),
@@ -255,27 +229,18 @@ function buildStubFileOps(
 }
 
 interface RecordingState {
-  readonly turns: TurnFrame[];
-  readonly summaries: SummarizeFrame[];
-  readonly summaryScript: StubSummaryScript;
+  readonly turns: StubTurn[];
+  readonly reply: Reply;
   readonly destroyed: string[];
-  readonly purged: string[];
-  readonly script: StubGuestScript;
-  readonly purgeAnswer: readonly GuestFrame[];
   readonly destroyError: Error | null;
 }
 
 function buildHooks(state: RecordingState): StubSandboxHooks {
   return {
-    onTurn: (turn, guest) => {
+    answer: (turn) => {
       state.turns.push(turn);
 
-      return state.script(turn, guest);
-    },
-    onSummary: (frame) => {
-      state.summaries.push(frame);
-
-      return state.summaryScript(frame);
+      return state.reply();
     },
     onDestroy: (id) => {
       if (state.destroyError !== null) {
@@ -287,11 +252,6 @@ function buildHooks(state: RecordingState): StubSandboxHooks {
       return Promise.resolve();
     },
     isDestroyed: (id) => state.destroyed.includes(id),
-    onPurge: (id) => {
-      state.purged.push(id);
-
-      return state.purgeAnswer;
-    },
   };
 }
 

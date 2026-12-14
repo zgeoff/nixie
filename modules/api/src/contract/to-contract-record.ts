@@ -8,7 +8,6 @@ import { momentKeptCodec, recordForgetStartedCodec, recordForgottenCodec } from 
 import {
   modelCompactedCodec,
   modelCompactionFailedCodec,
-  modelReplyCodec,
   modelReplyVoidedCodec,
   modelSessionSummarizedCodec,
   modelTurnEndedCodec,
@@ -168,15 +167,10 @@ function toMessage(record: LogRecord, lookups: RecordLookups): Message | undefin
   const voidReason =
     record.kind === 'model.reply' ? lookups.voidedReplies.get(record.sequence) : undefined;
 
-  const isKept =
-    record.kind === modelReplyCodec.kind &&
-    modelReplyCodec.tryDecodePartial(record.payload)?.isKept === true;
-
   return {
     ...(owner?.clientMessageId === undefined ? {} : { clientMessageId: owner.clientMessageId }),
     ...(owner?.images === undefined ? {} : { images: [...owner.images] }),
     ...toContractAudio(owner?.audio, record.erasable.fields['audioNames']),
-    ...(isKept ? { isKept } : {}),
     ...(voidReason === undefined ? {} : { isVoided: true as const, voidReason }),
     ...(spans === undefined ? {} : { spans: [...spans] }),
     text,

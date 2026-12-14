@@ -199,10 +199,8 @@ async function startFirstRun(
 
   stack.defer(() => model.stop());
 
-  // the stub guest answers the turn frames of the conversation guest, which only the Agent SDK
-  // harness sends
   const files = await writeBootFiles(directory, model.url, {
-    harness: 'agent-sdk',
+    isLoopGuestScripted: true,
     config: options.extraConfig ?? [],
     secrets: options.extraSecrets ?? [],
     definitions: options.extraDefinitions ?? [],
@@ -232,17 +230,8 @@ async function startFirstRun(
 
   const guest = buildStubGuestSandboxes({
     recorder: host.recorder,
-    callTool: async (call) => {
-      const result = await sendTestToolCall({
-        target: host.toolTarget({ id: call.sandboxID, owner: call.owner }),
-        token: call.token,
-        name: call.name,
-        input: call.input,
-      });
-
-      toolResults.push({ name: call.name, result });
-
-      return result;
+    onResult: (name, result) => {
+      toolResults.push({ name, result });
     },
     countTokens: countTextTokens,
   });

@@ -31,18 +31,16 @@ interface RollbackCheckOptions {
 const waitMs = 10_000;
 
 // Starts the build under check on a fresh data directory, stops it, and starts the previous
-// release on that data directory and config. It takes no step between the 2 starts.
+// release on that data directory with its own profile and manifest. It takes no step between the 2 starts.
 export async function runRollbackCheck(
   options: RollbackCheckOptions,
 ): Promise<RollbackCheckResult> {
   const bundle = await readTestBundle(false);
 
-  // A previous release that serves no role on the loop harness refuses a loop profile, and the check
-  // reads the data, never the config, so both starts run the roles on the Agent SDK harness.
   const nixie = await startSpawnedNixie({
     release: bundle.entry,
     isDataEmpty: true,
-    isAgentSDKHarness: true,
+    isVoiceOff: true,
   });
 
   const current = nixie.harness.start();

@@ -1,12 +1,10 @@
 // The file suffixes that name a lane other than unit, and the heavy lane's own.
 export const laneSuffixes = [
   'browser',
-  'agent-sdk',
   'bundle',
   'restic',
   'imp',
   'userns',
-  'model-api',
   'docker',
   'host',
   'heavy',

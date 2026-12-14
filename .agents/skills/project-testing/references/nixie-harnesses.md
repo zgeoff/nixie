@@ -4,19 +4,14 @@ Pick the harness by what the suite needs:
 
 - Use the spawned harness, `startE2ENixie`, in a suite in `apps/server/e2e/`, when the suite needs a
   real guest, a crash, a signal, an exit code, or a restart on the same data directory. Only a child
-  process gives a test those. The spawned harness runs the conversation and task roles on the loop
-  harness, with the loop guest in each step's sandbox, and the call role on the Agent SDK harness.
-  Pass `isAgentSDKHarness: true` only in a suite that tests the Agent SDK harness. Pass
+  process gives a test those. The spawned harness starts the loop guest in a sandbox. Pass
   `isLoopGuestScripted: true` only when the suite must set the answer the guest sends the host, such
   as a failure that no model reply produces. A stand-in guest then answers each step from the
   answers the suite queues with the `addLoopReplies` request, and the scripted model gets no
   request.
 - Use the in-process harness, `startInProcessNixie`, for every other suite that starts nixie, except
-  a browser journey, which starts nixie through `startWebJourney`. The in-process harness runs every
-  role on the host's side of the Agent SDK harness, with a stub in place of the conversation guest:
-  the program that runs each turn through the Agent SDK inside a sandbox, as the
-  [glossary](../../../../docs/glossary.md) says. Only an in-process test can read the turn frames:
-  the messages each turn sends to that guest.
+  a browser journey, which starts nixie through `startWebJourney`. Use the in-process harness to
+  inspect the input sent to the guest and return a scripted model answer.
 
 Put an in-process suite in a `*.test.ts` file beside the source file it tests. When it runs one flow
 across several packages, put it beside the source file in `apps/server/src/` that wires those
@@ -27,12 +22,11 @@ packages.
 [`startInProcessNixie`](../../../../apps/server/src/test-utils/start-in-process-nixie.ts) starts
 nixie inside the test process, with the stub guest from
 [`buildStubGuestSandboxes`](../../../../modules/sandbox/src/test-utils/build-stub-guest-sandboxes.ts)
-in place of the sandbox adapter. A turn starts no guest process and no Agent SDK.
+in place of the sandbox adapter. The stub answers each request in process.
 
 - To check what the model sees, assert on `guest.received` in the harness's result: the turn frames
   the stub guest received.
-- Never make the stub imitate the SDK's request to the model. A copy of the SDK's logic drifts from
-  the SDK, and no test catches the drift.
+
 - Run no migration in the test. Each harness start copies its data directory from the migrated-data
   template: a data directory with every migration run.
   - `bun run test` and `bun run test:related` build the template with `bun run test:templates`
@@ -99,7 +93,6 @@ each call.
 tests read, one step at a time. A template that embeds no path is shared by every checkout of the
 same files: the release bundle, the migrated data, the `nixie-db-N-migrations` templates, the backup
 job's bundle and the model gateway's binary. A template that bakes in its checkout's absolute paths
-is keyed by the checkout, so a new worktree builds its own: the test bundle, the conversation guest,
-the web build and the previous-release builds. Pass `checkout` to `readTestTemplate` for such a
-template, and leave it out for any other. Without the builds, a unit test skips or runs past its
-limit.
+is keyed by the checkout, so a new worktree builds its own: the test bundle, the web build and the
+previous-release builds. Pass `checkout` to `readTestTemplate` for such a template, and leave it out
+for any other. Without the builds, a unit test skips or runs past its limit.

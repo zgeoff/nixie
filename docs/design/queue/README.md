@@ -14,8 +14,6 @@ to see how nixie works.
 | Credentials     | [Disconnect file-backed credentials](credentials.md)      |
 | Devices         | [Camera, speaker and microphone](devices.md)              |
 | Forgetting      | [Forget a vault entry from a record](erasure.md)          |
-| Model harness   | [The loop harness](loop-harness/README.md)                |
 | Offsite backups | [The offsite replica](offsite-replica.md)                 |
 | Storage         | [Private project storage](private-storage.md)             |
-| Voice           | [Voice calls](voice-calls.md)                             |
 | Widgets         | [Reusable device widgets](widgets.md)                     |

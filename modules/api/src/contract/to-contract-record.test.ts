@@ -115,7 +115,7 @@ test('it marks a model reply that stands whatever becomes of its step as kept', 
 
   expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
     kind: 'model.reply',
-    message: { isKept: true, text: 'The beans go in the east bed.' },
+    message: { text: 'The beans go in the east bed.' },
     recordedAt: new Date('2026-10-10T12:00:01Z'),
     sequence: 9,
     thread: 'conversation',
@@ -816,7 +816,7 @@ test('it carries no versions for a recall whose items do not fit its codec', () 
   expect(toContractRecord(record)?.recall).toStrictEqual({ items: [] });
 });
 
-test('it carries a kept moment with its IDs and its title', () => {
+test('it reads older replies without exposing their retention flag', () => {
   const record = buildMockLogRecord({
     sequence: 15,
     recordedAt: new Date('2026-10-10T12:00:06Z'),

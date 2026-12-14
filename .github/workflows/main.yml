@@ -121,30 +121,6 @@ jobs:
       - name: Browser tests
         run: bun run test:browser
 
-  test-agent-sdk:
-    needs: [pick-tests, checks]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-agent-sdk'] }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      LEFTHOOK: 0
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-
-      - name: Install
-        run: bun install --frozen-lockfile
-
-      - name: Agent SDK tests
-        run: bun run test:agent-sdk
-
   # the e2e tests that drive the built web app in Chrome, against a running nixie: signing in, a
   # chat turn, approving a memory proposal and a reset
   e2e-browser:
@@ -259,28 +235,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build the conversation image
-        id: conversation
-        uses: ./.github/actions/build-image
-        with:
-          repository: ${{ env.REGISTRY }}/nixie-conversation
-          dockerfile: guests/conversation/Dockerfile
-          cache-scope: conversation
-
-      # the CLI runs, and the image holds no workspace for the bundles to import from
-      - name: Check that the conversation image runs its CLI and holds no node_modules
-        env:
-          CONVERSATION:
-            ${{ env.REGISTRY }}/nixie-conversation@${{ steps.conversation.outputs.digest }}
-        run: bun run --silent ci:images:check-conversation-image
-
-      - name: Attest the conversation image
-        if: ${{ github.event_name == 'push' }}
-        uses: ./.github/actions/attest-image
-        with:
-          repository: ${{ env.REGISTRY }}/nixie-conversation
-          digest: ${{ steps.conversation.outputs.digest }}
 
       - name: Build the fetch image
         id: fetch
@@ -452,11 +406,6 @@ jobs:
           digest: ${{ steps.nixie.outputs.digest }}
 
       # each image stays within its budget in scripts/images/image-size-budgets.ts
-      - name: Check the conversation image size
-        env:
-          IMAGE: ${{ env.REGISTRY }}/nixie-conversation@${{ steps.conversation.outputs.digest }}
-        run: bun run --silent ci:images:check-image-size conversation
-
       - name: Check the fetch image size
         env:
           IMAGE: ${{ env.REGISTRY }}/nixie-fetch@${{ steps.fetch.outputs.digest }}
@@ -795,7 +744,6 @@ jobs:
         test-heavy,
         test-e2e,
         test-browser,
-        test-agent-sdk,
         images,
         model-gateway,
         compose-recipe,

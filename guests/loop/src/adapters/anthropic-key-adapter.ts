@@ -1,11 +1,13 @@
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
+import { buildProviderOrder } from '@heynixie/wire/gateway';
 import { brokerPlaceholder } from '@heynixie/wire/guest';
+import { isRecord } from '@zgeoff/std';
 import type { ModelAdapter } from '../types';
 import { defineAnthropicModel } from './define-anthropic-model';
 import { requestThroughPackage } from './request-through-package';
 
-// An Anthropic API key: the base URL and the plain stand-in as the key, which the package sends in
-// the x-api-key header.
+// The package uses x-api-key for Messages. A pinned OpenRouter route takes the broker's
+// bearer stand-in instead and forbids fallback to an endpoint with a different price.
 export const anthropicKeyAdapter: ModelAdapter = {
   request: (input, profile, signal, output) =>
     requestThroughPackage(
@@ -13,7 +15,34 @@ export const anthropicKeyAdapter: ModelAdapter = {
         provider: anthropicProvider(),
         outputAPI: 'anthropic-messages',
         defineModel: defineAnthropicModel,
-        send: fetch,
+        send: (url, init) => {
+          const pin = profile.providerPin;
+
+          if (pin === undefined) {
+            return fetch(url, init);
+          }
+
+          if (typeof init.body !== 'string') {
+            throw new TypeError('expected a JSON Messages request');
+          }
+
+          const body: unknown = JSON.parse(init.body);
+
+          if (!isRecord(body)) {
+            throw new TypeError('expected a Messages request object');
+          }
+
+          const headers = new Headers(init.headers);
+
+          headers.delete('x-api-key');
+          headers.set('authorization', `Bearer ${brokerPlaceholder}`);
+
+          return fetch(url, {
+            ...init,
+            headers,
+            body: JSON.stringify({ ...body, ...buildProviderOrder(pin.endpoint) }),
+          });
+        },
         apiKey: brokerPlaceholder,
       },
       { input, profile, signal, ...(output === undefined ? {} : { output }) },

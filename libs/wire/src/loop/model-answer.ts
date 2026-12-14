@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { modelAPIErrorSchema } from '../frame/guest-frame';
 import { modelCallUsageSchema } from '../frame/model-call-usage';
+import { modelAPIErrorSchema } from '../frame/turn-outcome';
 import { answerMessageSchema } from './answer-message';
 
 export const stopSchema = z.enum(['end', 'calls', 'output_cap', 'refusal']);

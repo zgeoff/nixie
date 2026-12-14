@@ -86,9 +86,7 @@ export function collectLoopFacts(
     .filter((record) => record.kind === 'model.request_started')
     .map((record) => record.payload['inputHash']);
 
-  const kept = records.filter(
-    (record) => record.kind === 'model.reply' && record.payload['isKept'] === true,
-  );
+  const kept = records.filter((record) => record.kind === 'model.reply');
 
   const voided = new Set(
     records

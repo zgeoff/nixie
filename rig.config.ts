@@ -1,6 +1,6 @@
 import { defineRig } from '@zgeoff/rig';
 
-// The project-testing skill names the real system each lane runs. Each restic, bundle and Agent SDK
+// The project-testing skill names the real system each lane runs. Each restic and bundle
 // test reads a build that its lane's start hook makes first, because a build outlasts a test's limit.
 export default defineRig({
   // spikes run by hand, and CI only typechecks them
@@ -26,12 +26,10 @@ export default defineRig({
     // a test here builds and starts a whole release bundle, which grows the process by about 400 MiB
     e2e: { start: 'scripts/test-utils/prepare-e2e-lane.ts', testMemory: '1G' },
     restic: { limit: '40s', start: 'scripts/test-utils/prepare-restic-lane.ts', testMemory: '1G' },
-    'agent-sdk': { start: 'scripts/test-utils/prepare-agent-sdk-lane.ts', testMemory: '1G' },
 
     bundle: { limit: '15s', start: 'scripts/test-utils/prepare-bundle-lane.ts', testMemory: '1G' },
     docker: { testMemory: '1G' },
     host: { testMemory: '1G' },
-    'model-api': { testMemory: '1G' },
   },
 
   // Each app with an `e2e/` folder declares the program its tests start. `rig e2e` builds each one

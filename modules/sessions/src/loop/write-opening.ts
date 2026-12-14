@@ -48,6 +48,7 @@ export async function writeOpening(
       summary: opening.record.summarySequence,
       sent,
       messages: opening.messages,
+      sources: opening.sources,
     }),
     ...notice,
   ]);

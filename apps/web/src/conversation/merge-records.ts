@@ -122,11 +122,7 @@ function toVoidedReply(
   record: LiveRecord,
   reason: NonNullable<NonNullable<LiveRecord['message']>['voidReason']>,
 ): LiveRecord {
-  if (
-    record.kind !== 'model.reply' ||
-    record.message === undefined ||
-    record.message.isKept === true
-  ) {
+  if (record.kind !== 'model.reply' || record.message === undefined) {
     return record;
   }
 

@@ -15,7 +15,6 @@ export function buildMockRequestFrame(overrides: RequestFrameOverrides = {}): Re
     type: 'request',
     request: overrides.request ?? 7,
     profile: {
-      harness: 'loop',
       api: 'anthropic-messages',
       model: 'claude-sonnet-5-5',
       baseURL: 'https://loop-model.test',

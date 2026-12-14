@@ -1,19 +1,20 @@
 import { createHash } from 'node:crypto';
 import type { LogRecord } from '@heynixie/log/records';
+import type { RuleSource } from '@heynixie/policy/rules';
 import type { InboxImage, InboxMessage } from '@heynixie/wire/guest';
 import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
 import { renderSystemMessage } from '@heynixie/wire/text';
-import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
 import { isClockOnly } from '../inbox/is-clock-only';
+import { makeGapReader } from '../inbox/make-gap-reader';
 import { readWaitPreamble } from '../inbox/read-wait-preamble';
 import { formatMessageTime } from '../message/format-message-time';
-import type { OpeningRecord } from '../session/read-session-opening';
 import { readSessionTurn } from '../session/read-session-turn';
+import { collectRecordSources } from '../step/collect-record-sources';
 import { pickWaitTelling } from '../turn/pick-wait-telling';
+import { renderStateBlock } from '../turn/read-opening';
 import { readTurnBatch } from '../turn/read-turn-batch';
 import { readTurnNoteRange } from '../turn/read-turn-note-range';
-import { readOpening, renderStateBlock } from '../turn/run-planned-turn';
 import type { MemoryRef, SessionStart, SessionStep } from '../types';
 
 interface LoopTurnMarks {
@@ -24,19 +25,8 @@ interface LoopTurnMarks {
   readonly waitNoticesTold?: readonly number[];
 }
 
-export interface TurnInputPlan {
-  readonly start: SessionStart | null;
-
-  // true to read the opening record's blocks too
-  readonly isOpening: boolean;
-
-  // the text of a compaction's summary, which the opening holds in place of recent turns
-  readonly summary?: string;
-}
-
 export interface LoopTurnInput {
-  // the opening's blocks and its record, when the step opens a transcript
-  readonly opening: { readonly blocks: readonly string[]; readonly record: OpeningRecord } | null;
+  readonly sources: readonly RuleSource[];
 
   // the user messages of the inbox input, with the preamble joined to the first
   readonly messages: readonly InputMessage[];
@@ -61,28 +51,23 @@ type RenderedMessage = Pick<InboxMessage, 'text' | 'images'>;
 export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
-  plan: TurnInputPlan,
+  start: SessionStart | null,
 ): Promise<LoopTurnInput> {
   const run = step.run;
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
   const view = { messaging: run.messaging, wake: step.input.wake };
-  const start = plan.start;
   const loop = run.loop;
-
-  invariant(loop !== undefined, 'the loop step reads its input on a run with the loop harness');
 
   const turn = await readSessionTurn(
     { ...step, input: { ...step.input, inbox: unread }, marks: pickTurnMarks(step, start) },
     start,
   );
 
-  const opening =
-    start === null || !plan.isOpening ? null : await readOpening(turn, start, times, plan.summary);
-
   const batch = await readTurnBatch(run.context, unread, {
     times,
     view,
     imageBudget: loop.images,
+    ...(run.frame.kind === 'conversation' ? { gaps: makeGapReader(run.context) } : {}),
     isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,
     ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
@@ -92,7 +77,7 @@ export async function readLoopTurnInput(
     const range = await readTurnNoteRange(run.context.log);
 
     return {
-      opening: opening === null ? null : { blocks: opening.blocks, record: opening.record },
+      sources: collectRecordSources(batch.records),
       messages: batch.messages.map((message) => ({
         role: 'user',
         content: [{ type: 'text', text: message.text }],
@@ -117,6 +102,20 @@ export async function readLoopTurnInput(
   const sent = new Set(batch.records.map((record) => record.sequence));
 
   const waits = pickWaitTelling(unread, sent, step.toldWaitNotices);
+
+  // A wait notice that the opening told is read. Acknowledge it now if nothing unread precedes it.
+  const told = new Set(waits.map((record) => record.sequence));
+  const read = new Set(sent);
+
+  for (const record of unread) {
+    if (told.has(record.sequence)) {
+      read.add(record.sequence);
+    }
+
+    if (!read.has(record.sequence)) {
+      break;
+    }
+  }
 
   const preamble = [
     ...renderStateBlock(turn, times),
@@ -146,11 +145,11 @@ export async function readLoopTurnInput(
   const images = messages.flatMap((message) => message.images ?? []);
 
   return {
-    opening: opening === null ? null : { blocks: opening.blocks, record: opening.record },
+    sources: [...collectRecordSources(batch.records), ...(note?.sources ?? [])],
     messages: messages.map((message) => ({ role: 'user', content: toInputBlocks(message) })),
     images: images.map((image) => Uint8Array.fromBase64(image.data)),
     markers: images.map((image, place) => ({ place, text: image.marker })),
-    read: batch.records.map((record) => record.sequence),
+    read: [...read],
     marks: {
       pinnedCore: turn.context.pinnedCore,
       retrieved: turn.context.retrieved,

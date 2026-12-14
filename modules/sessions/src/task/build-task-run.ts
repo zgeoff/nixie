@@ -86,12 +86,7 @@ function buildTaskLoop(
   options: SandboxRunnerOptions,
   parts: TaskRunParts,
 ): Pick<ConversationRun, 'loop'> {
-  const loop = buildLoopHarness(
-    parts.run.harness,
-    parts.run.profile.profile,
-    options,
-    parts.abandoned,
-  );
+  const loop = buildLoopHarness(parts.run.profile.profile, options, parts.abandoned);
 
-  return loop === undefined ? {} : { loop };
+  return { loop };
 }

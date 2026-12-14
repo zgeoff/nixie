@@ -1,11 +1,11 @@
 ---
 name: project-testing
 description:
-  "nixie's test facts, the shared testing rules it replaces for the model API lane and the MSW
-  server, and its own test topics: the MSW server, the unit tests' prerequisites, the imp, userns
-  and model API lanes, time limits, the test build, where e2e code lives, the browser lane, the e2e,
-  bundle, e2e browser and restic lanes and the nixie harnesses. Load it beside testing before you
-  design, write, run or review a nixie test."
+  "nixie's test facts, the shared testing rules it replaces for the MSW server, and its own test
+  topics: the MSW server, the unit tests' prerequisites, the imp and userns lanes, time limits, the
+  test build, where e2e code lives, the browser lane, the e2e, bundle, e2e browser and restic lanes
+  and the nixie harnesses. Load it beside testing before you design, write, run or review a nixie
+  test."
 metadata:
   kind: rule-set
 ---
@@ -23,12 +23,10 @@ metadata:
   suite and a journey, or a `*.bundle.test.ts` suite.
 - [The nixie harnesses](./references/nixie-harnesses.md): read it before you start nixie in a test,
   in process or as a child process, write a crash suite that arms fault points, or build a template.
-- [Agent SDK probes](./references/agent-sdk-probes.md): read it before you write a check of an SDK
-  behaviour nixie relies on.
 - [The heavy unit tests](./references/heavy-unit-tests.md): read it before you add a unit test that
   starts a server, spawns a process, runs Docker or drives a browser, or rename one.
 - [Lanes that need a real system](./references/real-system-lanes.md): read it before you run or
-  write an imp, model API or GPT-Live test.
+  write an imp test.
 
 ## Facts
 
@@ -42,10 +40,6 @@ a lib.
 
 ## Departures
 
-- Run the `*.gpt-live.test.ts` files by hand. CI never runs them. The `sdk-contract.yml` workflow
-  runs the `model-api` lane only on a PR that changes the Agent SDK version. This replaces the
-  nightly run in the `testing` skill's "Where each test runs" rule. For the by-hand run in an imp
-  that each such PR also needs, read the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
 - Never build an MSW server of your own. A `bun test` from the repo root runs every package's tests
   in one process, and `@heynixie/mock-server` builds one test network for all of them, with
   `createTestNetwork` from `@zgeoff/testing/fetch`, from a preload in the root
@@ -80,22 +74,19 @@ a lib.
 
 To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
 rerun a test file, pass its path to the command from the first row whose files match it, such as
-`bun run test:agent-sdk <path>`. For a file under `e2e/`, see the next section.
+`bun run test:heavy <path>`. For a file under `e2e/`, see the next section.
 
-| Files                                                                                                               | Command                                                                                                                              | In CI                                 |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                               | in `main.yml`, as `test-browser`      |
-| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                             | in `main.yml`, as `test-agent-sdk`    |
-| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                   | in `main.yml`, as `test-e2e`          |
-| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                           | in `main.yml`, as `e2e-browser`       |
-| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                | in `main.yml`, as `test-e2e`          |
-| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                | in `main.yml`, as `images`            |
-| `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                   | no                                    |
-| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                | in `main.yml`, as `shell-namespaces`  |
-| `*.model-api.test.ts`                                                                                               | `bun run test:model-api` in an imp, with the flags in the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) | in `sdk-contract.yml`, on an SDK bump |
-| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                                                      | no                                    |
-| `*.heavy.test.ts`                                                                                                   | `bun run test:heavy <file>`                                                                                                          | in `main.yml`, as `test-heavy`        |
-| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                                                | in `pr.yml`                           |
+| Files                                                                                                               | Command                     | In CI                                |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------ |
+| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`      | in `main.yml`, as `test-browser`     |
+| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`          | in `main.yml`, as `test-e2e`         |
+| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`  | in `main.yml`, as `e2e-browser`      |
+| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`       | in `main.yml`, as `test-e2e`         |
+| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`       | in `main.yml`, as `images`           |
+| `*.imp.test.ts`                                                                                                     | `bun run test:imp`          | no                                   |
+| `*.userns.test.ts`                                                                                                  | `bun run test:userns`       | in `main.yml`, as `shell-namespaces` |
+| `*.heavy.test.ts`                                                                                                   | `bun run test:heavy <file>` | in `main.yml`, as `test-heavy`       |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`       | in `pr.yml`                          |
 
 ### Where a unit test goes
 
@@ -130,9 +121,6 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
 
 - Never set a time limit in a test. rig gives each test its lane's limit, and a raised limit only
   hides a slow test. The `zgeoff/max-test-timeout` lint rule fails a limit above the lane's.
-- Give each model API test a limit of its own: the one exception. A live model's time varies by
-  test. Time each one in an imp, and pass about twice that time as the third argument to `test()`,
-  within the model-api lane's limit.
 
 ## Other test setup
 

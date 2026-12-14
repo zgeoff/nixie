@@ -205,7 +205,7 @@ test('it answers a message with a reply that used a tool, with each step in the 
   await waitForCondition(async () => {
     const page = await api.client.conversation.read({ thread: 'conversation' });
 
-    return page.records.some((record) => /^task\.step_(?:committed|errored)$/u.test(record.kind));
+    return page.records.some((record) => record.kind === 'model.turn_ended');
   });
 
   const page = await api.client.conversation.read({ thread: 'conversation' });
@@ -214,10 +214,18 @@ test('it answers a message with a reply that used a tool, with each step in the 
     'task.created',
     'owner_message',
     'task.step_started',
+    'model.transcript_opened',
+    'model.input_added',
+    'model.request_started',
+    'model.message',
     'tool_called',
     'tool_result',
+    'model.input_added',
+    'task.step_committed',
+    'task.step_started',
+    'model.request_started',
+    'model.message',
     'model.reply',
-    'model.session_opened',
     'model.turn_ended',
     'task.step_committed',
   ]);
@@ -469,7 +477,6 @@ test('it runs the turn after you forget a message the live session holds on a re
       .map((record) => record.kind)
       .filter((kind) => kind.startsWith('model.session_') || kind.startsWith('erasure.')),
   ).toStrictEqual([
-    'model.session_opened',
     'erasure.started',
     'model.session_invalidated',
     'model.session_cleanup_completed',
@@ -876,7 +883,7 @@ test('it gives a live stream that resumes from the old last sequence the reset a
   });
 });
 
-test('it starts the next turn after a reset with no session to resume', async () => {
+test('it starts a fresh transcript after reset without the earlier message', async () => {
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
@@ -893,7 +900,6 @@ test('it starts the next turn after a reset with no session to resume', async ()
   );
 
   expect(ctx.guest.turns.at(-1)).toMatchObject({
-    resume: null,
     input: [{ text: expect.toInclude('Lantern-message-6HN') }],
   });
 
@@ -966,7 +972,7 @@ test('it shreds the conversation through a reset of the conversations, and keeps
 
   expect(reset.command.exitCode).toBe(0);
   expect(reset.serverExit).toBe(0);
-  expect(turn.resume).toBeNull();
+  expect(turn.input.length).toBeGreaterThan(0);
 
   expect(JSON.stringify(turn.input)).not.toMatch(
     /Note a few things|Noted them down|since forgotten/u,

@@ -2,14 +2,7 @@
 // runs no install.
 
 // The images that each release builds, and that a release's manifest holds.
-export const sandboxImageKeys = [
-  'conversation',
-  'fetch',
-  'code',
-  'computer',
-  'render',
-  'loop',
-] as const;
+export const sandboxImageKeys = ['fetch', 'code', 'computer', 'render', 'loop'] as const;
 
 export type SandboxImageKey = (typeof sandboxImageKeys)[number];
 
@@ -22,7 +15,6 @@ export interface SandboxImageRecord {
 }
 
 export const sandboxImageRecords: Readonly<Record<SandboxImageKey, SandboxImageRecord>> = {
-  conversation: { repository: 'nixie-conversation', dockerfile: 'guests/conversation/Dockerfile' },
   fetch: { repository: 'nixie-fetch', dockerfile: 'guests/fetch/Dockerfile' },
   code: { repository: 'nixie-code', dockerfile: 'guests/code/Dockerfile' },
   computer: { repository: 'nixie-computer', dockerfile: 'guests/computer/Dockerfile' },
