@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.171.0](https://github.com/zgeoff/nixie/compare/v0.170.1...v0.171.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client:** lock a browser session and reopen it with a passkey ([#2039](https://github.com/zgeoff/nixie/issues/2039))
+* **devices:** publish reusable widgets and place instances in layouts ([#2040](https://github.com/zgeoff/nixie/issues/2040))
+* **projects:** keep private files and revisions on the host ([#2031](https://github.com/zgeoff/nixie/issues/2031))
+* **deploy:** Update the server, web and backup images together. Remove harness and auth_header from the reference chat profile and set api and context_window.
+
+### Features
+
+* **client:** lock a browser session and reopen it with a passkey ([#2039](https://github.com/zgeoff/nixie/issues/2039)) ([68a66c7](https://github.com/zgeoff/nixie/commit/68a66c7290151c3719c9cb7009123cfa46237768))
+* **conversation:** let the user share when others are around ([#2032](https://github.com/zgeoff/nixie/issues/2032)) ([d9d92b8](https://github.com/zgeoff/nixie/commit/d9d92b83b75fe15ab4dfa48fc855ebef8f16302f))
+* **deploy:** use the loop in compose and kubernetes ([#2030](https://github.com/zgeoff/nixie/issues/2030)) ([c2534ba](https://github.com/zgeoff/nixie/commit/c2534bac29fcab530b7e1f6f4bc25d426100c8b6))
+* **devices:** publish reusable widgets and place instances in layouts ([#2040](https://github.com/zgeoff/nixie/issues/2040)) ([3d07a8f](https://github.com/zgeoff/nixie/commit/3d07a8f13d3680e9249ba91732a1ccb6f6b2963a))
+* **projects:** keep private files and revisions on the host ([#2031](https://github.com/zgeoff/nixie/issues/2031)) ([226ebaf](https://github.com/zgeoff/nixie/commit/226ebaf0a28b99ebc062b7af7c3ee95210cfa218))
+
+
+### Bug Fixes
+
+* **ci:** resume tagged releases and stabilize guest cleanup tests ([#2045](https://github.com/zgeoff/nixie/issues/2045)) ([9b43998](https://github.com/zgeoff/nixie/commit/9b439986d19397de3e95652c9fd58f6f6dde81f9))
+* **memory:** index tool results by parent to speed up recall ([#2042](https://github.com/zgeoff/nixie/issues/2042)) ([fcb4d90](https://github.com/zgeoff/nixie/commit/fcb4d907a52e0c1398c61b2d0e6b7771f644003e))
+
 ## [0.170.1](https://github.com/zgeoff/nixie/compare/v0.170.0...v0.170.1) (2026-12-14)
 
 
