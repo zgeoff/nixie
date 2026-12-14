@@ -7,6 +7,30 @@ import type { NotebookToolStore } from './notebook-tool-store';
 import { noteIDInput, ownerData, refusalOutput, untrusted } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
 
+const inputSchema = z.strictObject({
+  note: noteIDInput,
+  includeChecked: z
+    .boolean()
+    .exactOptional()
+    .describe('true shows checked items too. Leave it out to see only open items on a checklist.'),
+  version: wholeNumber()
+    .min(1)
+    .exactOptional()
+    .describe('An older version to read, such as 2. Leave it out for the current version.'),
+  part: wholeNumber()
+    .min(1)
+    .exactOptional()
+    .describe('The part to read, from 1. Leave it out for part 1. Pass part or find, not both.'),
+  find: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'Text to look for, in any case, such as "deposit". The result holds the part of ' +
+        'its first match, with up to 10 matches. Pass part or find, not both.',
+    ),
+});
+
 const outputSchema = z.strictObject({
   note: z.string().exactOptional(),
   version: wholeNumber().exactOptional(),
@@ -44,33 +68,7 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
       '1 holds the links, at most 25 each way, with their totals. To follow more links, use ' +
       'notebook.walk. readAt is when you last read the note, or null the first time. On a ' +
       'private note, ownerOpenedAt is when {{ owner.name }} last opened it, or null.',
-    input: z.strictObject({
-      note: noteIDInput,
-      includeChecked: z
-        .boolean()
-        .exactOptional()
-        .describe(
-          'true shows checked items too. Leave it out to see only open items on a checklist.',
-        ),
-      version: wholeNumber()
-        .min(1)
-        .exactOptional()
-        .describe('An older version to read, such as 2. Leave it out for the current version.'),
-      part: wholeNumber()
-        .min(1)
-        .exactOptional()
-        .describe(
-          'The part to read, from 1. Leave it out for part 1. Pass part or find, not both.',
-        ),
-      find: z
-        .string()
-        .min(1)
-        .exactOptional()
-        .describe(
-          'Text to look for, in any case, such as "deposit". The result holds the part of ' +
-            'its first match, with up to 10 matches. Pass part or find, not both.',
-        ),
-    }),
+    input: inputSchema,
     output: outputSchema,
     declaration: {
       effects: ['read'],

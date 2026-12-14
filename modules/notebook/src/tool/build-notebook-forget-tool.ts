@@ -10,6 +10,17 @@ import { refuseNote } from './refuse-note';
 const forgettingMessage =
   'The note is hidden from every tool and read now, and its erasure finishes in the background after this turn.';
 
+const inputSchema = z.strictObject({
+  id: noteIDInput.describe('The ID of the note to forget, such as k3v9q2m7xa.'),
+});
+
+const outputSchema = z.strictObject({
+  note: z.string().exactOptional(),
+  title: z.string().exactOptional(),
+  status: z.enum(['forgetting']).exactOptional(),
+  ...refusalOutput,
+});
+
 export function buildNotebookForgetTool(readStore: () => NotebookToolStore): ToolDefinition {
   return defineTool({
     name: 'notebook.forget',
@@ -19,15 +30,8 @@ export function buildNotebookForgetTool(readStore: () => NotebookToolStore): Too
       'full notebook. To keep a note out of the way, use notebook.retire. The note is hidden ' +
       'at once, its erasure finishes after your turn, and it cannot be undone. A link to it ' +
       'from another note reads as gone.',
-    input: z.strictObject({
-      id: noteIDInput.describe('The ID of the note to forget, such as k3v9q2m7xa.'),
-    }),
-    output: z.strictObject({
-      note: z.string().exactOptional(),
-      title: z.string().exactOptional(),
-      status: z.enum(['forgetting']).exactOptional(),
-      ...refusalOutput,
-    }),
+    input: inputSchema,
+    output: outputSchema,
     declaration: {
       effects: ['delete'],
       destinations: [],

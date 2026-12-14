@@ -14,6 +14,21 @@ test('it builds the 13 tools under their names', async () => {
   ]);
 });
 
+test('it reuses the notebook schemas but builds fresh handlers for each tool set', async () => {
+  const ctx = await startTestNotebook();
+
+  const first = buildNotebookTools(() => ctx.notebook);
+  const second = buildNotebookTools(() => ctx.notebook, 'Europe/Paris');
+
+  const mismatches = first.filter((tool, index) => {
+    const other = second[index];
+
+    return tool.input !== other?.input || tool.output !== other.output || tool.run === other.run;
+  });
+
+  expect(mismatches.map((tool) => tool.name)).toStrictEqual([]);
+});
+
 test.each([
   'notebook.write',
   'notebook.edit',

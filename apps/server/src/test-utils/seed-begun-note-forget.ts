@@ -1,9 +1,4 @@
-import { systemClock } from '@heynixie/clock';
-import { makeErasureRunner } from '@heynixie/log/erasure';
-import { buildTestErasureEffects } from '@heynixie/log/test-utils';
-import { startMemoryStore } from '@heynixie/memory';
-import { buildNotebookMemory, defaultNotebookSettings, startNotebook } from '@heynixie/notebook';
-import { startDataLog } from './start-data-log';
+import { withSeededNote } from './with-seeded-note';
 import type { BootFiles } from './write-boot-files';
 
 export interface BegunNoteForgetSeed {
@@ -13,65 +8,20 @@ export interface BegunNoteForgetSeed {
 
 // Leaves the data where a note forget stops after its first transaction: erasure.started is
 // written, no key has gone, and nothing else ran. No nixie may hold the data's writer lock.
-export async function seedBegunNoteForget(
+export function seedBegunNoteForget(
   nixie: Pick<BootFiles, 'dataDir' | 'deploymentKey'>,
 ): Promise<BegunNoteForgetSeed> {
-  const testLog = await startDataLog({
-    dataDir: nixie.dataDir,
-    deploymentKey: nixie.deploymentKey,
-    clock: systemClock,
-  });
+  return withSeededNote(
+    nixie,
+    { title: 'Boiler notes', body: 'The boiler trips after a cold night.' },
+    async (notebook, shortID) => {
+      const begun = await notebook.beginForget({ note: shortID });
 
-  try {
-    const runner = makeErasureRunner({
-      log: testLog.context.log,
-      definitions: testLog.context.definitions,
-      effects: buildTestErasureEffects().effects,
-    });
-
-    const memory = await startMemoryStore({
-      log: testLog.context.log,
-      definitions: testLog.context.definitions,
-      erasure: runner,
-      clock: systemClock,
-      ownerName: 'the owner',
-    });
-
-    try {
-      const notebook = await startNotebook({
-        log: testLog.context.log,
-        definitions: testLog.context.definitions,
-        clock: systemClock,
-        settings: defaultNotebookSettings,
-        memory: buildNotebookMemory(() => memory),
-        erasure: runner,
-        readRunningStep: () => Promise.resolve(null),
-      });
-
-      try {
-        const written = await notebook.write(
-          { writer: 'conversation', model: 'model-a' },
-          { title: 'Boiler notes', body: 'The boiler trips after a cold night.' },
-        );
-
-        if (written.status !== 'written') {
-          throw new Error('the seed note was not written');
-        }
-
-        const begun = await notebook.beginForget({ note: written.shortID });
-
-        if (begun.status !== 'begun') {
-          throw new Error('the seed forget did not begin');
-        }
-
-        return { noteID: begun.noteID, shortID: written.shortID };
-      } finally {
-        await notebook.stop();
+      if (begun.status !== 'begun') {
+        throw new Error('the seed forget did not begin');
       }
-    } finally {
-      await memory.stop();
-    }
-  } finally {
-    await testLog.writer.stop();
-  }
+
+      return { noteID: begun.noteID, shortID };
+    },
+  );
 }
