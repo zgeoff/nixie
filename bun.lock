@@ -323,6 +323,7 @@
         "@heynixie/phone": "workspace:*",
         "@heynixie/phone-twilio": "workspace:*",
         "@heynixie/policy": "workspace:*",
+        "@heynixie/projects": "workspace:*",
         "@heynixie/prompts": "workspace:*",
         "@heynixie/proposals": "workspace:*",
         "@heynixie/push-webpush": "workspace:*",
@@ -1145,6 +1146,16 @@
         "fast-check": "catalog:",
       },
     },
+    "modules/projects": {
+      "name": "@heynixie/projects",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/db": "workspace:*",
+        "@heynixie/log": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "modules/prompts": {
       "name": "@heynixie/prompts",
       "version": "0.0.0",
@@ -1925,6 +1936,8 @@
     "@heynixie/phone-twilio": ["@heynixie/phone-twilio@workspace:adapters/phone-twilio"],
 
     "@heynixie/policy": ["@heynixie/policy@workspace:modules/policy"],
+
+    "@heynixie/projects": ["@heynixie/projects@workspace:modules/projects"],
 
     "@heynixie/prompts": ["@heynixie/prompts@workspace:modules/prompts"],
 

@@ -1,3 +1,4 @@
+import { createSQLiteBlobStore, startProjects } from '@heynixie/projects';
 import invariant from 'tiny-invariant';
 import { startMemory } from '../cli/start-memory';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
@@ -88,6 +89,19 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
     ),
   },
   {
+    name: 'projects',
+    needs: ['server_parts', 'erasure'],
+    start: makeRetriedStart('projects', (parts, reader) =>
+      startProjects({
+        log: parts.context.log,
+        definitions: parts.context.definitions,
+        erasure: reader.get('erasure'),
+        blobs: createSQLiteBlobStore(parts.context.log.writer),
+        limits: parts.config.projects,
+      }),
+    ),
+  },
+  {
     name: 'notebook',
     needs: ['server_parts', 'memory', 'erasure'],
     start: makeRetriedStart('notebook', (parts, reader) =>
@@ -98,7 +112,7 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
     // A forget that a crash cut short finishes before any claim pool or turn-input work can reach
     // what it deletes.
     name: 'erasure_catch_up',
-    needs: ['server_parts', 'memory', 'notebook', 'erasure'],
+    needs: ['server_parts', 'memory', 'notebook', 'projects', 'erasure'],
     uses: ['connections'],
     start: makeRetriedStart('erasure_catch_up', (_parts, reader) =>
       reader.get('erasure').finishOpen(),

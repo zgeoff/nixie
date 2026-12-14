@@ -12,6 +12,7 @@ import type { Writer } from '@heynixie/log/storage';
 import { mailRecordTopics } from '@heynixie/mail';
 import { mcpRecordTopics } from '@heynixie/mcp';
 import { phoneRecordTopics } from '@heynixie/phone';
+import { projectRecordTopics } from '@heynixie/projects';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
 import { spendRecordTopics } from '@heynixie/spend';
 import { vaultRecordTopics } from '@heynixie/vault';
@@ -38,6 +39,7 @@ export function registerServerRecordTopics(
     ...(features.includes('wallet') ? [walletRecordTopics] : []),
     ...(features.includes('spend') ? [spendRecordTopics] : []),
     connectionRecordTopics,
+    projectRecordTopics,
     credentialRecordTopics,
     sandboxRecordTopics,
     serverRecordTopics,
