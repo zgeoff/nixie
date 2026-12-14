@@ -66,26 +66,28 @@ test('it lets a layout with an overlap and a bad name reach the tool, which refu
   ).toBeTrue();
 });
 
-test('it lets a page with packages reach the region tool, which refuses it by name', async () => {
-  const ctx = await setupTest();
+test.each(['board', null])(
+  'it accepts a widget instance or a clear request (%s)',
+  async (instance) => {
+    const ctx = await setupTest();
 
-  expect(
-    ctx.isValid('device.region', {
-      device: 'dk4m7q2w9x',
-      region: 'pond',
-      content: { kind: 'html', html: '<p>ripples</p>', packages: ['chart.js@4.4.6'] },
-    }),
-  ).toBeTrue();
-});
+    expect(
+      ctx.isValid('device.region', { device: 'dk4m7q2w9x', region: 'pond', instance }),
+    ).toBeTrue();
+
+    expect(ctx.describe('device.send_to_page')).toBeUndefined();
+  },
+);
 
 test.each([
+  { title: 'a page', content: { kind: 'html', html: '<p>Field</p>' } },
   { title: 'a clock', content: { kind: 'live', live: 'clock', format: 'HH:mm:ss' } },
   {
     title: 'a countdown',
     content: { kind: 'live', live: 'countdown', to: '2026-12-24T18:00:00Z', label: 'Eve' },
   },
   { title: 'an image', content: { kind: 'image', image: 'k3x9m2p7qa', fit: 'fill' } },
-])('it takes $title as the content of a region', async (row) => {
+])('it refuses $title as the content of a region', async (row) => {
   const ctx = await setupTest();
 
   expect(
@@ -97,7 +99,7 @@ test.each([
       // oxlint-disable-next-line unicorn/no-thenable -- the tool's input is named then
       then: 'previous',
     }),
-  ).toBeTrue();
+  ).toBeFalse();
 });
 
 test('it refuses minutes below 1 for a region', async () => {
@@ -107,7 +109,7 @@ test('it refuses minutes below 1 for a region', async () => {
     ctx.isValid('device.region', {
       device: 'dk4m7q2w9x',
       region: 'pond',
-      content: { kind: 'markdown', markdown: 'a' },
+      instance: 'board',
       minutes: 0,
     }),
   ).toBeFalse();

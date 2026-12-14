@@ -2,7 +2,6 @@ import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log/records';
 import { startRecordWake, subscribeToCommits } from '@heynixie/log/records';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
-import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';
 import { toLayoutState } from '../layout/to-layout-state';
 import { readScreenState } from '../screen/read-screen-state';
@@ -17,7 +16,6 @@ import type {
 import type { DeviceStreams } from './create-device-streams';
 import type { IssuedTickets } from './create-page-tickets';
 import { pickWakeDelayMs } from './pick-wake-delay-ms';
-import { probePageMessageForgotten } from './probe-page-message-forgotten';
 
 export interface FollowDeviceOptions {
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
@@ -54,7 +52,7 @@ export async function* followDevice(
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
 
-  const sent = { screen: '', layout: JSON.stringify(toLayoutState(null)), isFirst: true };
+  const sent = { screen: '', layout: JSON.stringify(toLayoutState(null)) };
 
   try {
     while (options.signal?.aborted !== true) {
@@ -95,32 +93,8 @@ export async function* followDevice(
         yield layoutState;
       }
 
-      // the first pass sends each region's retained state, then the messages that queued before it
-      // and that no state keeps
-      const retained = sent.isFirst
-        ? options.streams.messages.readRetained(device.deviceID, collectShownIDs(layout))
-        : [];
-
-      const messages = sent.isFirst
-        ? [...retained, ...queued.filter((message) => !message.retain)]
-        : queued;
-
-      sent.isFirst = false;
-
-      for (const message of messages) {
-        const isForgotten = await probePageMessageForgotten(options.log, message);
-
-        if (isForgotten) {
-          continue;
-        }
-
-        yield {
-          kind: 'message',
-          region: message.region,
-          shown: message.shown,
-          data: message.data,
-          retain: message.retain,
-        };
+      for (const message of queued) {
+        yield { kind: 'message', ...message };
       }
 
       for (const notice of notices) {
@@ -147,23 +121,26 @@ function issueTickets(
   deviceID: string,
   layout: LayoutView | null,
 ): ReadonlyMap<string, IssuedTickets> {
-  return new Map(
-    (layout?.regions ?? []).flatMap((region) =>
-      region.shown?.content.kind === 'html'
-        ? [
-            [
-              region.name,
-              streams.tickets.issue(
-                deviceID,
-                region.name,
-                region.shown.shownID,
-                region.shown.content.images ?? [],
-              ),
-            ] as const,
-          ]
-        : [],
-    ),
-  );
+  const tickets = new Map<string, IssuedTickets>();
+
+  for (const region of layout?.regions ?? []) {
+    const shown = region.shown;
+
+    if (shown?.content.kind !== 'html') {
+      continue;
+    }
+
+    const issued = streams.tickets.issue(
+      deviceID,
+      region.name,
+      shown.shownID,
+      shown.content.images ?? [],
+    );
+
+    tickets.set(region.name, issued);
+  }
+
+  return tickets;
 }
 
 // Waits for a commit, or for the delay on the stream's own clock, so a clock that a test or a

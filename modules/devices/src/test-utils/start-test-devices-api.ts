@@ -1,21 +1,25 @@
 import { onTestFinished } from 'bun:test';
 import { sessionHooks } from '@heynixie/api';
 import { startTestAPI } from '@heynixie/api/test-utils';
+import type { Projects } from '@heynixie/projects';
 import { buildDeviceSessionHook } from '../api/build-device-session-hook';
 import { buildDevicesFeatureProcedures } from '../api/build-devices-feature-procedures';
 import { createDeviceStreams } from '../stream/create-device-streams';
+import { startTestProjects } from './start-test-projects';
 
 type StartTestAPI = typeof startTestAPI;
 
 // The API of a nixie whose config has the devices section: the device procedures, pages and stream
 // are mounted over the shared streams, and the device row follows each session. The hooks empty when
 // the test ends.
-export async function startTestDevicesAPI(
-  ...args: Parameters<StartTestAPI>
-): Promise<
-  Awaited<ReturnType<StartTestAPI>> & { readonly streams: ReturnType<typeof createDeviceStreams> }
+export async function startTestDevicesAPI(...args: Parameters<StartTestAPI>): Promise<
+  Awaited<ReturnType<StartTestAPI>> & {
+    readonly streams: ReturnType<typeof createDeviceStreams>;
+    readonly projects: Projects;
+  }
 > {
   const [settings, options] = args;
+  let projects: Projects | null = null;
   const built: { streams: ReturnType<typeof createDeviceStreams> | null } = { streams: null };
 
   sessionHooks.set([buildDeviceSessionHook()]);
@@ -37,7 +41,7 @@ export async function startTestDevicesAPI(
       return {
         readFeatureProcedures: () => ({
           ...added?.readFeatureProcedures?.(),
-          ...buildDevicesFeatureProcedures(streams),
+          ...buildDevicesFeatureProcedures(streams, () => projects),
         }),
       };
     },
@@ -47,5 +51,7 @@ export async function startTestDevicesAPI(
     throw new Error('the test API did not build the device streams');
   }
 
-  return Object.assign(api, { streams: built.streams });
+  projects = await startTestProjects(api.context.log);
+
+  return Object.assign(api, { streams: built.streams, projects });
 }

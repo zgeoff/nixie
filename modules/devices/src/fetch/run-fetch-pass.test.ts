@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { readPageData } from '../page/read-page-data';
-import { startTestDevices } from '../test-utils';
+import { seedWidget, startTestDevices } from '../test-utils';
 import { runFetchPass } from './run-fetch-pass';
 import type { FetchSchedule } from './types';
 
@@ -23,6 +23,20 @@ async function setupTest() {
     return layout?.regions.find((region) => region.name === 'pond')?.shown;
   };
 
+  const show = async (urls: readonly string[], refreshMinutes?: number, minutes?: number) => {
+    const instance = await seedWidget(ctx, {
+      html: '<p>tides</p>',
+      fetches: urls.map((url) => ({ url, refreshMinutes })),
+    });
+
+    return ctx.call('device.region', {
+      device: device.deviceID,
+      region: 'pond',
+      instance,
+      ...(minutes === undefined ? {} : { minutes }),
+    });
+  };
+
   return {
     ...ctx,
     device,
@@ -39,31 +53,9 @@ async function setupTest() {
         },
         schedules,
       ),
-    showPage: (urls: readonly string[], refreshMinutes?: number) =>
-      ctx.call('device.region', {
-        device: device.deviceID,
-        region: 'pond',
-        content: {
-          kind: 'html',
-          html: '<p>tides</p>',
-          fetches: urls.map((url) =>
-            refreshMinutes === undefined ? { url } : { url, refreshMinutes },
-          ),
-        },
-      }),
-    showPageForMinutes: (url: string, minutes: number) =>
-      ctx.call('device.region', {
-        device: device.deviceID,
-        region: 'pond',
-        minutes,
-        content: { kind: 'html', html: '<p>tides</p>', fetches: [{ url }] },
-      }),
-    showPlainPage: () =>
-      ctx.call('device.region', {
-        device: device.deviceID,
-        region: 'pond',
-        content: { kind: 'html', html: '<p>plain</p>' },
-      }),
+    showPage: show,
+    showPageForMinutes: (url: string, minutes: number) => show([url], undefined, minutes),
+    showPlainPage: () => show([]),
     readShown,
     readData: async (url: string) => {
       const shown = await readShown();

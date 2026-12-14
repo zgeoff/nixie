@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { startTestDevices } from '../test-utils';
+import invariant from 'tiny-invariant';
+import { seedWidget, startTestDevices } from '../test-utils';
 import { readPageFrame } from './read-page-frame';
 import { readPageImage } from './read-page-image';
 
@@ -20,21 +21,30 @@ async function setupTest() {
     return ctx.streams.tickets.issue(device.deviceID, 'pond', pond?.shown?.shownID ?? '', images);
   };
 
-  const source = () => ({ log: ctx.log, nowMs: ctx.clock.now(), streams: ctx.streams });
+  const source = () => ({
+    readProjects: () => ctx.projects,
+    log: ctx.log,
+    nowMs: ctx.clock.now(),
+    streams: ctx.streams,
+  });
 
   return {
     ...ctx,
     device,
     issue,
-    readFrame: (ticket: string) => readPageFrame(source(), ticket, 'https://nixie.test'),
+    readFrame: (ticket: string) =>
+      readPageFrame(source(), ticket, 'https://nixie.test', 'index.html'),
     readImage: (ticket: string) => readPageImage(source(), ticket),
-    fillPage: (content: Record<string, unknown>, minutes?: number) =>
-      ctx.call('device.region', {
+    fillPage: async (content: Parameters<typeof seedWidget>[1], minutes?: number) => {
+      const instance = await seedWidget(ctx, content);
+
+      return ctx.call('device.region', {
         device: device.deviceID,
         region: 'pond',
-        content: { kind: 'html', ...content },
+        instance,
         ...(minutes === undefined ? {} : { minutes }),
-      }),
+      });
+    },
   };
 }
 
@@ -183,4 +193,37 @@ test('#readPageFrame opens nothing for a page that names no package', async () =
   const frame = await ctx.readFrame(tickets.frame);
 
   expect(frame?.policy).not.toContain('/rpc/device/packages/');
+});
+
+test('it rejects an approved package the widget did not declare before publishing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.package('d3@7.9.0', { 'dist/d3.js': 'var chart=1;' });
+
+  const draft = await ctx.call('widget.write', {
+    name: 'Chart',
+    files: [
+      {
+        path: 'index.html',
+        body: '<script src="/rpc/device/packages/d3@7.9.0/dist/d3.js"></script>',
+      },
+    ],
+  });
+
+  invariant(draft.status === 'ok');
+
+  const widget = draft.result['widget'];
+  const revision = draft.result['revision'];
+
+  invariant(typeof widget === 'string' && typeof revision === 'string');
+
+  const outcome = await ctx.call('widget.publish', { widget, revision });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: {
+      refused: 'INVALID_PAGE',
+      errors: [expect.stringContaining('/rpc/device/packages/d3@7.9.0/dist/d3.js')],
+    },
+  });
 });

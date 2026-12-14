@@ -51,5 +51,12 @@ function toEventContent(
 
   return tickets === undefined
     ? null
-    : { kind: 'html', frame: tickets.frame, images: [...tickets.images] };
+    : {
+        kind: 'html',
+        frame: tickets.frame,
+        images: [...tickets.images],
+        ...(shown.content.widget === undefined
+          ? {}
+          : { inputs: shown.content.widget.inputs, entry: shown.content.widget.entry }),
+      };
 }

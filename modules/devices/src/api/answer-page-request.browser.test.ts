@@ -3,6 +3,7 @@ import {
   makeDeviceToolCaller,
   seedDevicePackage,
   seedScreenOnDevice,
+  seedWidget,
 } from '@heynixie/devices/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { z } from 'zod';
@@ -54,7 +55,7 @@ async function setupTest(options: { hasTrustedTypes?: boolean } = {}) {
 
   const front = startPageFrameFront({
     apiURL: `http://127.0.0.1:${String(start.port)}`,
-    readFrame: () => holder.frame,
+    readFrame: () => `${holder.frame}/index.html?entry`,
     hasTrustedTypes: options.hasTrustedTypes ?? true,
   });
 
@@ -66,6 +67,7 @@ async function setupTest(options: { hasTrustedTypes?: boolean } = {}) {
   streams.open(device.deviceID, { width: 1280, height: 720, pixelRatio: 1 });
 
   const call = makeDeviceToolCaller({
+    readProjects: () => api.projects,
     log: api.context.log,
     definitions: api.context.definitions,
     clock,
@@ -120,10 +122,12 @@ async function setupTest(options: { hasTrustedTypes?: boolean } = {}) {
 
     // fills the region with a page and opens the host page that frames it
     openPage: async (html: string, packages: readonly string[] = []) => {
+      const instance = await seedWidget({ call }, { html, packages });
+
       await call('device.region', {
         device: device.deviceID,
         region: 'pond',
-        content: { kind: 'html', html, ...(packages.length === 0 ? {} : { packages }) },
+        instance,
       });
 
       const listed = await call('device.list', {});
@@ -143,7 +147,9 @@ async function setupTest(options: { hasTrustedTypes?: boolean } = {}) {
 
     // opens the frame's own address as a page, as a person who copies it from the device page would
     openFrameOnItsOwn: async () => {
-      await view.navigate(`${new URL(front.hostURL).origin}/rpc/device/frames/${holder.frame}`);
+      await view.navigate(
+        `${new URL(front.hostURL).origin}/rpc/device/frames/${holder.frame}/index.html?entry`,
+      );
     },
     readTitle: async () => {
       const title = await view.evaluate('document.title');
@@ -542,23 +548,31 @@ test('it keeps a page that opens on its own, outside the device page, from the o
   });
 });
 
-test('it hands a page the message that came before the page asked for messages', async () => {
+test('it keeps widget inputs for a new handler without replaying earlier messages', async () => {
   const ctx = await setupTest();
 
   await ctx.openPage(`<script>
-    setTimeout(() => {
+    nixie.onInputsChanged(() => {
       nixie.onMessage((data) => nixie.send('echo', data));
-    }, 400);
+      nixie.send('readyForMessages', nixie.inputs);
+    });
     nixie.send('loaded');
   </script>`);
 
   await ctx.waitForPost('loaded');
-  await ctx.post({ nixie: true, type: 'message', data: { ripples: 3 } });
+  await ctx.post({ nixie: true, type: 'message', data: 'earlier' });
+  await ctx.post({ nixie: true, type: 'inputs', data: { ripples: 3 } });
+  await ctx.waitForPost('readyForMessages');
+  await ctx.post({ nixie: true, type: 'message', data: 'current' });
   await ctx.waitForPost('echo');
 
   const posts = await ctx.readPosts();
 
-  expect(posts.find((post) => post.name === 'echo')?.data).toStrictEqual({ ripples: 3 });
+  expect(
+    posts
+      .filter((post) => post.name === 'readyForMessages' || post.name === 'echo')
+      .map((post) => post.data),
+  ).toStrictEqual([{ ripples: 3 }, 'current']);
 });
 
 test('it takes a message from the device page alone', async () => {
@@ -614,18 +628,15 @@ test('it reports an error that the page raises', async () => {
   expect(posts.find((post) => post.type === 'error')?.message).toContain('x is undefined');
 });
 
-test('it lets a page load the package it names, and still keeps it from the network and from other packages', async () => {
+test('it lets a page load the package it names and keeps it from fetching data outside its declarations', async () => {
   const ctx = await setupTest();
 
   await ctx.approvePackage('chart.js@4.4.6', {
     'dist/chart.js': 'window.chartLoaded = true;',
   });
 
-  await ctx.approvePackage('d3@7.9.0', { 'dist/d3.js': 'window.d3Loaded = true;' });
-
   await ctx.openPage(
     `<script src="/rpc/device/packages/chart.js@4.4.6/dist/chart.js"></script>
-    <script src="/rpc/device/packages/d3@7.9.0/dist/d3.js"></script>
     <script>
       const evil = ${JSON.stringify(ctx.front.evilOrigin)};
       const results = { chart: window.chartLoaded === true };
@@ -640,7 +651,6 @@ test('it lets a page load the package it names, and still keeps it from the netw
       }
 
       (async () => {
-        results.d3 = window.d3Loaded === true;
         await attempt('fetch', () => fetch(evil + '/fetch'));
         await attempt('packageFetch', () => fetch('/rpc/device/packages/chart.js@4.4.6/dist/chart.js'));
         await attempt('undeclared', () => nixie.data('https://tides.example/today'));
@@ -662,7 +672,6 @@ test('it lets a page load the package it names, and still keeps it from the netw
   ]).toStrictEqual([
     {
       chart: true,
-      d3: false,
       fetch: 'TypeError',
       packageFetch: 'TypeError',
       undeclared: 'NOT_DECLARED',

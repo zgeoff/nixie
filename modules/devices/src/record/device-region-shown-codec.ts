@@ -9,6 +9,7 @@ export const deviceRegionShownCodec = defineRecordCodec(
 
     // the short ID the assistant reads
     shownID: z.string(),
+    instance: z.string().exactOptional(),
     contentKind: z.enum(['markdown', 'image', 'live', 'html']),
 
     // the time the content ends, or null for content that lasts until the next one

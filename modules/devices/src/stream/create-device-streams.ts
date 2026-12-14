@@ -1,13 +1,11 @@
 import type { Clock } from '@heynixie/clock';
-import type { ScreenPixels } from '../types';
+import type { PageMessageState, ScreenPixels } from '../types';
 import type { PageErrors } from './create-page-errors';
 import { createPageErrors } from './create-page-errors';
 import type { PageEventLimits } from './create-page-event-limits';
 import { createPageEventLimits } from './create-page-event-limits';
 import type { PageFetches } from './create-page-fetches';
 import { createPageFetches } from './create-page-fetches';
-import type { PageMessage, PageMessages } from './create-page-messages';
-import { createPageMessages } from './create-page-messages';
 import type { PageTickets } from './create-page-tickets';
 import { createPageTickets } from './create-page-tickets';
 
@@ -23,6 +21,8 @@ interface DataNotice {
   readonly shown: string;
   readonly url: string;
 }
+
+type PageMessage = Omit<PageMessageState, 'kind'>;
 
 export interface OpenDeviceStream {
   readonly close: () => void;
@@ -66,9 +66,6 @@ export interface DeviceStreams {
 
   // the tickets that each page region's frame and images load by
   readonly tickets: PageTickets;
-
-  // the retained message of each page region
-  readonly messages: PageMessages;
 
   // the limits on the events of each page region
   readonly eventLimits: PageEventLimits;
@@ -182,7 +179,6 @@ export function createDeviceStreams(options: DeviceStreamsOptions): DeviceStream
   return {
     errors: createPageErrors(),
     tickets: createPageTickets(),
-    messages: createPageMessages(),
     eventLimits: createPageEventLimits(),
     fetches: createPageFetches(),
     sendNotice: (deviceID, notice) => {

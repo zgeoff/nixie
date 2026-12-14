@@ -10,6 +10,10 @@ older release's compatibility with the database, configuration and shared format
 1. Read the release notes for the target release and any releases you skip. Check for required
    deployment changes and whether you can return to the release you run now.
 
+   Before upgrading to widgets, record any layouts you want to rebuild. The upgrade clears region
+   contents and saved layouts once. It keeps the grids, enrolled devices, settings and independent
+   files and images. Upgrade the web client too, then reload each screen.
+
    If you use `model` as an MCP server ID, rename the server under `mcp.servers` before you upgrade.
    Starting with the release that adds `model.list`, nixie reserves `model` and refuses to start
    with that server ID. Use the new ID in tool names in your rules and tasks. After you deploy,

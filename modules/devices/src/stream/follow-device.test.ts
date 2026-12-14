@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { waitFor } from '@zgeoff/testing';
 import { removeDevice } from '../device/remove-device';
-import { startTestDevices } from '../test-utils';
+import { seedWidget, startTestDevices } from '../test-utils';
 import { writeShow } from '../tool/write-show';
 import { followDevice } from './follow-device';
 
@@ -429,10 +429,12 @@ test('#followDevice sends the idle screen and then the layout to a device that r
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance = await seedWidget(ctx, { html: '<p>Bins go out tonight</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance,
   });
 
   const events = ctx.follow(device.deviceID);
@@ -449,7 +451,7 @@ test('#followDevice sends the idle screen and then the layout to a device that r
       layout: {
         regions: [
           { name: 'pond', content: null, until: null },
-          { name: 'note', content: { kind: 'markdown', markdown: 'Bins go out tonight' } },
+          { name: 'note', content: { kind: 'html', entry: 'index.html' } },
           { name: 'clock', content: null, until: null },
         ],
       },
@@ -467,10 +469,12 @@ test('#followDevice sends a region update as a layout event and no screen event'
   await ctx.seed.layout(device.deviceID);
   await events.next();
 
+  const instance = await seedWidget(ctx, { html: '<time>13:15</time>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'live', live: 'clock', format: 'HH:mm' },
+    instance,
   });
 
   const third = await events.next();
@@ -481,7 +485,7 @@ test('#followDevice sends a region update as a layout event and no screen event'
     kind: 'layout',
     layout: {
       regions: [
-        { name: 'pond', content: { kind: 'live', live: 'clock', format: 'HH:mm' } },
+        { name: 'pond', content: { kind: 'html', entry: 'index.html' } },
         { name: 'note', content: null },
         { name: 'clock', content: null },
       ],
@@ -499,10 +503,12 @@ test('#followDevice sends a saved layout that the assistant restores while the s
   await ctx.seed.layout(device.deviceID);
   await events.next();
 
+  const instance = await seedWidget(ctx, { html: '<p>Bins go out tonight</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance,
   });
 
   await events.next();
@@ -528,7 +534,7 @@ test('#followDevice sends a saved layout that the assistant restores while the s
       columns: ['1fr', '2fr', '1fr'],
       regions: [
         { name: 'pond', content: null },
-        { name: 'note', content: { kind: 'markdown', markdown: 'Bins go out tonight' } },
+        { name: 'note', content: { kind: 'html', entry: 'index.html' } },
         { name: 'clock', content: null },
       ],
     },
@@ -551,11 +557,12 @@ test('#followDevice keeps carrying the layout while a show covers it', async () 
   });
 
   const show = await events.next();
+  const instance = await seedWidget(ctx, { html: '<p>Bins go out tonight</p>' });
 
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance,
   });
 
   const layout = await events.next();
@@ -566,7 +573,9 @@ test('#followDevice keeps carrying the layout while a show covers it', async () 
     { kind: 'show' },
     {
       kind: 'layout',
-      layout: { regions: [{}, { name: 'note', content: { kind: 'markdown' } }, {}] },
+      layout: {
+        regions: [{}, { name: 'note', content: { kind: 'html', entry: 'index.html' } }, {}],
+      },
     },
   ]);
 });
@@ -581,10 +590,12 @@ test('#followDevice sends the layout again with the region blank when its minute
   await ctx.seed.layout(device.deviceID);
   await events.next();
 
+  const instance = await seedWidget(ctx, { html: '<p>Bins go out tonight</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance,
     minutes: 1,
   });
 
@@ -608,7 +619,11 @@ test('#followDevice sends the layout again with the region blank when its minute
       layout: {
         regions: [
           { name: 'pond', content: null },
-          { name: 'note', content: { kind: 'markdown' }, until: '2026-11-21T08:01:00.000Z' },
+          {
+            name: 'note',
+            content: { kind: 'html', entry: 'index.html' },
+            until: '2026-11-21T08:01:00.000Z',
+          },
           { name: 'clock', content: null },
         ],
       },
@@ -636,10 +651,12 @@ test('#followDevice sends the layout again with the region blank when its conten
   await ctx.seed.layout(device.deviceID);
   await events.next();
 
+  const instance = await seedWidget(ctx, { html: '<p>Bins go out tonight</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance,
   });
 
   await events.next();
@@ -685,10 +702,12 @@ test('#followDevice sends a page as the ticket of its frame, and never its marku
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance = await seedWidget(ctx, { html: '<p>secret-markup</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>secret-markup</p>' },
+    instance,
   });
 
   const events = ctx.follow(device.deviceID);
@@ -727,10 +746,12 @@ test('#followDevice gives a reconnecting device the same frame ticket while the 
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance = await seedWidget(ctx, { html: '<p>secret-markup</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>secret-markup</p>' },
+    instance,
   });
 
   const first = ctx.follow(device.deviceID);
@@ -758,10 +779,12 @@ test('#followDevice sends a message into a page after the layout that holds the 
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance = await seedWidget(ctx, { html: '<p>secret-markup</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>secret-markup</p>' },
+    instance,
   });
 
   const events = ctx.follow(device.deviceID);
@@ -771,9 +794,8 @@ test('#followDevice sends a message into a page after the layout that holds the 
 
   const waiting = events.next();
 
-  await ctx.call('device.send_to_page', {
-    device: device.deviceID,
-    region: 'pond',
+  await ctx.call('widget.send', {
+    instance,
     data: { ripples: 3 },
   });
 
@@ -788,92 +810,8 @@ test('#followDevice sends a message into a page after the layout that holds the 
       region: 'pond',
       shown: expect.toBeString(),
       data: { ripples: 3 },
-      retain: false,
     },
   });
-});
-
-test('#followDevice sends a retained message again when the device reconnects', async () => {
-  const ctx = await setupTest();
-  const device = await ctx.seed.screenOnDevice();
-
-  ctx.streams.open(device.deviceID, { width: 1920, height: 480, pixelRatio: 1 });
-
-  await ctx.seed.layout(device.deviceID);
-
-  await ctx.call('device.region', {
-    device: device.deviceID,
-    region: 'pond',
-    content: { kind: 'html', html: '<p>secret-markup</p>' },
-  });
-
-  await ctx.call('device.send_to_page', {
-    device: device.deviceID,
-    region: 'pond',
-    data: { ripples: 3 },
-    retain: true,
-  });
-
-  const events = ctx.follow(device.deviceID);
-
-  await events.next();
-  await events.next();
-
-  const message = await events.next();
-
-  ctx.stop();
-
-  expect(message).toStrictEqual({
-    done: false,
-    value: {
-      kind: 'message',
-      region: 'pond',
-      shown: expect.toBeString(),
-      data: { ripples: 3 },
-      retain: true,
-    },
-  });
-});
-
-test('#followDevice sends no retained message to a page that new content replaced', async () => {
-  const ctx = await setupTest();
-  const device = await ctx.seed.screenOnDevice();
-
-  ctx.streams.open(device.deviceID, { width: 1920, height: 480, pixelRatio: 1 });
-
-  await ctx.seed.layout(device.deviceID);
-
-  await ctx.call('device.region', {
-    device: device.deviceID,
-    region: 'pond',
-    content: { kind: 'html', html: '<p>secret-markup</p>' },
-  });
-
-  await ctx.call('device.send_to_page', {
-    device: device.deviceID,
-    region: 'pond',
-    data: { ripples: 3 },
-    retain: true,
-  });
-
-  await ctx.call('device.region', {
-    device: device.deviceID,
-    region: 'pond',
-    content: { kind: 'html', html: '<p>other</p>' },
-  });
-
-  const events = ctx.follow(device.deviceID);
-
-  await events.next();
-  await events.next();
-
-  const next = events.next();
-
-  ctx.stop();
-
-  const ended = await next;
-
-  expect(ended).toStrictEqual({ done: true, value: undefined });
 });
 
 test('#followDevice sends a message that arrives while the first events are read', async () => {
@@ -884,18 +822,19 @@ test('#followDevice sends a message that arrives while the first events are read
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance = await seedWidget(ctx, { html: '<p>secret-markup</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>secret-markup</p>' },
+    instance,
   });
 
   const events = ctx.follow(device.deviceID);
   const first = events.next();
 
-  await ctx.call('device.send_to_page', {
-    device: device.deviceID,
-    region: 'pond',
+  await ctx.call('widget.send', {
+    instance,
     data: { ripples: 3 },
   });
 
@@ -914,7 +853,6 @@ test('#followDevice sends a message that arrives while the first events are read
       region: 'pond',
       shown: expect.toBeString(),
       data: { ripples: 3 },
-      retain: false,
     },
   });
 });

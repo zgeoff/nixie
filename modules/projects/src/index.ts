@@ -1,3 +1,4 @@
+export { readProjectCodec } from './read/read-project-codec';
 export type { ProjectRecordKind } from './record/project-record-kind';
 export { createSQLiteBlobStore } from './blob/create-sqlite-blob-store';
 export { projectErasableDescriptor } from './erasure/build-project-erasable';

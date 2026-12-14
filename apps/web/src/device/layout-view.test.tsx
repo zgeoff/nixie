@@ -348,6 +348,46 @@ test('it reports again for a replacement image that fails with the same reason',
   });
 });
 
+test('it signals support for live widget inputs and leaves the frame mounted as inputs change', () => {
+  const frame = 'ticket';
+
+  const show = (day: string) => (
+    <LayoutView
+      layout={{
+        columns: ['1fr'],
+        rows: ['1fr'],
+        regions: [
+          {
+            name: 'board',
+            column: 1,
+            row: 1,
+            columnSpan: 1,
+            rowSpan: 1,
+            background: null,
+            shown: 'tile.rev',
+            until: null,
+            content: {
+              kind: 'html',
+              frame,
+              entry: 'index.html',
+              images: [],
+              inputs: { day },
+            },
+          },
+        ],
+      }}
+    />
+  );
+
+  const rendered = render(show('Monday'));
+  const first = rendered.getByTestId('page-board');
+
+  rendered.rerender(show('Tuesday'));
+
+  expect(first).toHaveAttribute('src', '/rpc/device/frames/ticket/index.html?entry');
+  expect(rendered.getByTestId('page-board')).toBe(first);
+});
+
 test('it frames a page in a sandbox that grants scripts and nothing else', () => {
   const rendered = render(
     <LayoutView

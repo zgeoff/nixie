@@ -46,7 +46,6 @@ export { recordPageEvent } from './page/record-page-event';
 export { devicePageEventCodec } from './record/device-page-event-codec';
 export { readPageFrame } from './page/read-page-frame';
 export { readPageImage } from './page/read-page-image';
-export type { PageMessage } from './stream/create-page-messages';
 export type { PageMessageState } from './types';
 export type { RenderedPageEvent } from './page/render-page-event';
 export { renderPageEvent } from './page/render-page-event';

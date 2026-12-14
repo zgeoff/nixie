@@ -16,8 +16,7 @@ import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
-import { followDevice } from '../stream/follow-device';
-import { seedScreenOnDevice, startTestDevicesAPI } from '../test-utils';
+import { seedScreenOnDevice, seedWidget, startTestDevicesAPI } from '../test-utils';
 import { seedLayout } from '../test-utils/seed-layout';
 import { buildDeviceTools } from './build-device-tools';
 import type { DevicePreviewOptions } from './device-tool-options';
@@ -48,6 +47,7 @@ async function setupTest() {
 
   const options = {
     ...api.context,
+    readProjects: () => api.projects,
     streams: api.streams,
     readCallSession: () => Promise.resolve(null),
     preview: { assets: [], draw, timeZone: 'UTC', canSaveImages: true },
@@ -66,19 +66,30 @@ async function setupTest() {
   };
 
   const call = (tool: string, input: JSONObject) =>
-    runToolCall({ tool, input: { device, ...input }, toolUseID: null }, run, {
-      registry,
-      log,
-      definitions: options.definitions,
-      decide: buildAllowingDecisionPoint(),
-      queue: buildStubActionQueue().queue,
-      queuedWaitMs: 10_000,
-    });
+    runToolCall(
+      { tool, input: tool.startsWith('widget.') ? input : { device, ...input }, toolUseID: null },
+      run,
+      {
+        registry,
+        log,
+        definitions: options.definitions,
+        decide: buildAllowingDecisionPoint(),
+        queue: buildStubActionQueue().queue,
+        queuedWaitMs: 10_000,
+      },
+    );
 
   return {
     log,
     device,
     options,
+    seedContext: {
+      call: async (tool: string, input: JSONObject) => {
+        const response = await call(tool, input);
+
+        return { status: 'ok' as const, result: readToolResult(response) };
+      },
+    },
     draw,
     png,
     call,
@@ -128,54 +139,6 @@ test('it forgets a preview of a show that started its timer on reconnect', async
   expect(entry.kind).toBe('forgotten');
 });
 
-test('it leaves a forgotten retained message out of later previews', async () => {
-  const ctx = await setupTest();
-
-  await ctx.call('device.region', {
-    region: 'note',
-    content: { kind: 'html', html: '<p>Outlook</p>' },
-  });
-
-  const events = followDevice({
-    ...ctx.options,
-    deviceID: ctx.device,
-    pixels: { width: 64, height: 48, pixelRatio: 1 },
-  });
-
-  await events.next();
-  await events.next();
-  await ctx.call('device.send_to_page', { region: 'note', data: 'Windy', retain: true });
-
-  const [message] = await readRecords(ctx.log, {
-    afterSequence: 0,
-    kinds: ['tool_called'],
-    order: 'newest',
-    limit: 1,
-  });
-
-  invariant(message);
-
-  const original = await ctx.writePreview();
-
-  await ctx.forget(message.record.sequence);
-  await ctx.call('device.send_to_page', { region: 'note', data: 'Clear' });
-
-  const next = await events.next();
-
-  await events.return();
-
-  const erased = await readImageEntry(ctx.log, original);
-  const saved = await ctx.writePreview();
-  const fresh = await readImageEntry(ctx.log, saved);
-
-  const files = ctx.draw.mock.calls.at(-1)?.[0].files ?? [];
-  const pages = files.map((file) => Buffer.from(file.base64, 'base64').toString('utf8')).join('');
-
-  expect(pages).not.toContain('Windy');
-  expect(next.value).toMatchObject({ kind: 'message', data: 'Clear' });
-  expect([erased.kind, fresh.kind]).toStrictEqual(['forgotten', 'ok']);
-});
-
 test('it refuses a save once an image forget starts during rendering', async () => {
   const ctx = await setupTest();
 
@@ -183,7 +146,9 @@ test('it refuses a save once an image forget starts during rendering', async () 
 
   await seedImage(ctx.log, { image, source: 'file', bytes: ctx.png });
 
-  await ctx.call('device.region', { region: 'pond', content: { kind: 'image', image } });
+  const display = await seedWidget(ctx.seedContext, { html: '<p>View</p>', images: [image] });
+
+  await ctx.call('device.region', { region: 'pond', instance: display });
 
   ctx.draw.mockImplementation(async () => {
     await ctx.beginImageForget(image);
@@ -202,10 +167,9 @@ test('it refuses a save once an image forget starts during rendering', async () 
 
 test('it forgets the read, saved preview and later copies with their region', async () => {
   const ctx = await setupTest();
+  const instance = await seedWidget(ctx.seedContext, { html: 'Cloudy' });
 
-  const content = { kind: 'markdown', markdown: 'Cloudy' };
-
-  await ctx.call('device.region', { region: 'note', content });
+  await ctx.call('device.region', { region: 'note', instance });
 
   const reply = await ctx.call('device.read', { region: 'note' });
   const [shown] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['device.region_shown'] });
@@ -221,8 +185,9 @@ test('it forgets the read, saved preview and later copies with their region', as
 
   const first = await ctx.writePreview();
   const original = await readImageEntry(ctx.log, first);
+  const copyInstance = await seedWidget(ctx.seedContext, { html: '<p>Copy</p>', images: [first] });
 
-  await ctx.call('device.region', { region: 'note', content: { kind: 'image', image: first } });
+  await ctx.call('device.region', { region: 'note', instance: copyInstance });
 
   const second = await ctx.writePreview();
 
@@ -236,7 +201,7 @@ test('it forgets the read, saved preview and later copies with their region', as
   const saved = await readImageEntry(ctx.log, first);
   const copy = await readImageEntry(ctx.log, second);
 
-  expect(readToolResult(reply)).toMatchObject({ content });
+  expect(readToolResult(reply)).toMatchObject({ instance });
   expect(original).toMatchObject({ kind: 'ok', row: { size: '64x48', source: 'file' } });
   expect(after?.record.erasable.status).toBe('shredded');
   expect([saved.kind, copy.kind]).toStrictEqual(['forgotten', 'forgotten']);
@@ -250,11 +215,15 @@ test('it keeps photo approval and forgets a saved preview with the original phot
 
   await seedImage(ctx.log, { image, source: 'photo', sourceSequence: sequence, bytes: ctx.png });
 
-  await ctx.call('device.region', { region: 'pond', content: { kind: 'image', image } });
+  const display = await seedWidget(ctx.seedContext, { html: '<p>View</p>', images: [image] });
+
+  await ctx.call('device.region', { region: 'pond', instance: display });
+
+  const instance2 = await seedWidget(ctx.seedContext, { html: 'Clear' });
 
   await ctx.call('device.region', {
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Clear' },
+    instance: instance2,
   });
 
   const saved = await ctx.writePreview();
@@ -270,10 +239,11 @@ test('it keeps photo approval and forgets a saved preview with the original phot
 
 test('it rolls back the picture if the owner forgets the source during rendering', async () => {
   const ctx = await setupTest();
+  const instance3 = await seedWidget(ctx.seedContext, { html: 'Fog' });
 
   await ctx.call('device.region', {
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Fog' },
+    instance: instance3,
   });
 
   const [shown] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['device.region_shown'] });

@@ -7,7 +7,7 @@ test('it queues a layout of 3 regions and the content of each, naming the listed
       {
         role: 'user',
         content:
-          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+          '{"result":{"revision":"rt5x2de1nt","devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
       },
     ],
   };
@@ -34,11 +34,31 @@ test('it queues a layout of 3 regions and the content of each, naming the listed
       },
     ],
     [
+      'mcp__nixie__widget_write',
+      {
+        name: 'Hall card',
+        files: [{ path: 'index.html', body: expect.stringContaining('nixie.inputs') }],
+      },
+    ],
+    ['mcp__nixie__widget_publish', { widget: 'Hall card', revision: 'rt5x2de1nt' }],
+    [
+      'mcp__nixie__widget_instantiate',
+      { widget: 'Hall card', name: 'Pond', inputs: { text: 'Ripples' } },
+    ],
+    [
+      'mcp__nixie__widget_instantiate',
+      { widget: 'Hall card', name: 'Note', inputs: { text: 'Bins go out tonight' } },
+    ],
+    [
+      'mcp__nixie__widget_instantiate',
+      { widget: 'Hall card', name: 'Time', inputs: { clock: true } },
+    ],
+    [
       'mcp__nixie__device_region',
       {
         device: 'dk4m7q2w9x',
         region: 'pond',
-        content: { kind: 'markdown', markdown: 'Ripples' },
+        instance: 'Pond',
         minutes: 1,
       },
     ],
@@ -47,7 +67,7 @@ test('it queues a layout of 3 regions and the content of each, naming the listed
       {
         device: 'dk4m7q2w9x',
         region: 'note',
-        content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+        instance: 'Note',
       },
     ],
     [
@@ -55,7 +75,7 @@ test('it queues a layout of 3 regions and the content of each, naming the listed
       {
         device: 'dk4m7q2w9x',
         region: 'clock',
-        content: { kind: 'live', live: 'clock', format: 'HH:mm' },
+        instance: 'Time',
       },
     ],
   ]);
@@ -67,7 +87,7 @@ test('it queues a replacement of the text of the second region', () => {
       {
         role: 'user',
         content:
-          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+          '{"result":{"revision":"rt5x2de1nt","devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
       },
     ],
   };
@@ -80,14 +100,7 @@ test('it queues a replacement of the text of the second region', () => {
 
   expect(calls).toStrictEqual([
     ['mcp__nixie__device_list', {}],
-    [
-      'mcp__nixie__device_region',
-      {
-        device: 'dk4m7q2w9x',
-        region: 'note',
-        content: { kind: 'markdown', markdown: 'Dentist at 3' },
-      },
-    ],
+    ['mcp__nixie__widget_set_inputs', { instance: 'Note', inputs: { text: 'Dentist at 3' } }],
   ]);
 });
 
@@ -100,7 +113,7 @@ test.each([
       {
         role: 'user',
         content:
-          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+          '{"result":{"revision":"rt5x2de1nt","devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
       },
     ],
   };
@@ -123,7 +136,7 @@ test('it queues a layout of 2 regions that keeps the note, and fills the new one
       {
         role: 'user',
         content:
-          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+          '{"result":{"revision":"rt5x2de1nt","devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
       },
     ],
   };
@@ -149,11 +162,15 @@ test('it queues a layout of 2 regions that keeps the note, and fills the new one
       },
     ],
     [
+      'mcp__nixie__widget_instantiate',
+      { widget: 'Hall card', name: 'Garden', inputs: { text: 'Water the pots' } },
+    ],
+    [
       'mcp__nixie__device_region',
       {
         device: 'dk4m7q2w9x',
         region: 'garden',
-        content: { kind: 'markdown', markdown: 'Water the pots' },
+        instance: 'Garden',
       },
     ],
   ]);
@@ -165,7 +182,7 @@ test('it queues a preview of the listed device', () => {
       {
         role: 'user',
         content:
-          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+          '{"result":{"revision":"rt5x2de1nt","devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
       },
     ],
   };
@@ -182,13 +199,13 @@ test('it queues a preview of the listed device', () => {
   ]);
 });
 
-test('it queues a page for the pond, and a retained message into it', () => {
+test('it queues a page for the pond, and a transient message into it', () => {
   const body = {
     messages: [
       {
         role: 'user',
         content:
-          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+          '{"result":{"revision":"rt5x2de1nt","devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
       },
     ],
   };
@@ -202,18 +219,16 @@ test('it queues a page for the pond, and a retained message into it', () => {
   expect(calls).toStrictEqual([
     ['mcp__nixie__device_list', {}],
     [
-      'mcp__nixie__device_region',
+      'mcp__nixie__widget_write',
       {
-        device: 'dk4m7q2w9x',
-        region: 'pond',
-        content: { kind: 'html', html: expect.stringContaining('nixie.onMessage') },
+        name: 'Echo',
+        files: [{ path: 'index.html', body: expect.stringContaining('nixie.onMessage') }],
       },
     ],
-    ['mcp__nixie__device_list', {}],
-    [
-      'mcp__nixie__device_send_to_page',
-      { device: 'dk4m7q2w9x', region: 'pond', data: { text: 'hello' }, retain: true },
-    ],
+    ['mcp__nixie__widget_publish', { widget: 'Echo', revision: 'rt5x2de1nt' }],
+    ['mcp__nixie__widget_instantiate', { widget: 'Echo', name: 'Listener', inputs: {} }],
+    ['mcp__nixie__device_region', { device: 'dk4m7q2w9x', region: 'pond', instance: 'Listener' }],
+    ['mcp__nixie__widget_send', { instance: 'Listener', data: { text: 'hello' } }],
   ]);
 });
 
@@ -223,7 +238,7 @@ test('it queues a page for the pond that names the approved package and the decl
       {
         role: 'user',
         content:
-          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+          '{"result":{"revision":"rt5x2de1nt","devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
       },
     ],
   };
@@ -237,18 +252,41 @@ test('it queues a page for the pond that names the approved package and the decl
   expect(calls).toStrictEqual([
     ['mcp__nixie__device_list', {}],
     [
-      'mcp__nixie__device_region',
+      'mcp__nixie__widget_write',
       {
-        device: 'dk4m7q2w9x',
-        region: 'pond',
-        content: {
-          kind: 'html',
-          html: expect.stringContaining('/rpc/device/packages/ripple-count@1.0.0/ripples.js'),
-          packages: ['ripple-count@1.0.0'],
-          fetches: [{ url: 'https://tides.test/today' }],
-        },
+        name: 'Tides',
+        files: [
+          { path: 'index.html', body: expect.stringContaining('ripple-count@1.0.0/ripples.js') },
+        ],
+        packages: ['ripple-count@1.0.0'],
+        sources: [{ url: 'https://tides.test/today' }],
       },
     ],
+    ['mcp__nixie__widget_publish', { widget: 'Tides', revision: 'rt5x2de1nt' }],
+  ]);
+});
+
+test('it places the package widget in a separate turn after approval', () => {
+  const body = {
+    messages: [
+      {
+        role: 'user',
+        content:
+          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+      },
+    ],
+  };
+
+  const calls = buildLayoutReplies('place').map((reply) => {
+    const input = reply.toolUse.input;
+
+    return [reply.toolUse.name, typeof input === 'function' ? input(body) : input];
+  });
+
+  expect(calls).toStrictEqual([
+    ['mcp__nixie__device_list', {}],
+    ['mcp__nixie__widget_instantiate', { widget: 'Tides', name: 'Bay', inputs: {} }],
+    ['mcp__nixie__device_region', { device: 'dk4m7q2w9x', region: 'pond', instance: 'Bay' }],
   ]);
 });
 

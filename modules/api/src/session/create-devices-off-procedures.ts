@@ -7,6 +7,31 @@ import { refuseFeature } from '../utils/require-feature';
 // session, then refuses. The devices module supplies the procedures of a nixie that has it on.
 export function createDevicesOffProcedures(context: APIContext) {
   return {
+    listWidgets: apiImplementer.devices.listWidgets.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('devices', options.errors.FEATURE_OFF);
+    }),
+    readWidget: apiImplementer.devices.readWidget.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('devices', options.errors.FEATURE_OFF);
+    }),
+    readWidgetSource: apiImplementer.devices.readWidgetSource.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('devices', options.errors.FEATURE_OFF);
+    }),
+    listRetiredWidgets: apiImplementer.devices.listRetiredWidgets.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('devices', options.errors.FEATURE_OFF);
+    }),
+    forgetWidget: apiImplementer.devices.forgetWidget.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('devices', options.errors.FEATURE_OFF);
+    }),
     list: apiImplementer.devices.list.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 

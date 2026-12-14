@@ -59,6 +59,21 @@ export function buildProjectStore(context: ProjectContext, scope: string) {
     restore: (expected: Snapshot, restore: string, operationID: string) =>
       commitEdit({ expected, restore }, operationID),
     head: (project: string) => readHead(context, scope, project),
+    history: async (project: string, offset: number, limit: number) => {
+      const revisions = await db
+        .selectFrom('projects as p')
+        .innerJoin('project_revisions as r', 'r.project_id', 'p.project_id')
+        .select('r.revision')
+        .where('p.project_id', '=', project)
+        .where('p.scope', '=', scope)
+        .where('p.state', '=', 'active')
+        .orderBy('r.sequence', 'desc')
+        .offset(offset)
+        .limit(limit)
+        .execute();
+
+      return revisions.map((row) => row.revision);
+    },
     stage: (edit: Edit, operationID: string) => stageEdit(context, scope, edit, operationID),
     apply: (tx: WriteTransaction, staged: Staged) => applyEdit(context, scope, tx, staged),
     discard,

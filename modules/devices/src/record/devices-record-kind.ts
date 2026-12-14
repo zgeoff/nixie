@@ -1,4 +1,5 @@
 export type DevicesRecordKind =
+  | 'widget.changed'
   | 'device.shown'
   | 'device.idle_set'
   | 'device.capability_changed'

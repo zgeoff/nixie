@@ -3,6 +3,7 @@ import type { DeviceEvents, PageDelivery } from './types';
 
 // the most refresh notices the device keeps, which a page that hears them all has read
 const noticeLimit = 100;
+const messageLimit = 200;
 
 export function applyDeviceEvent(current: DeviceEvents, event: DeviceEvent): DeviceEvents {
   if (event.kind === 'layout') {
@@ -25,7 +26,7 @@ export function applyDeviceEvent(current: DeviceEvents, event: DeviceEvent): Dev
     return {
       ...current,
       lastMessageID: id,
-      messages: trimMessages([...current.messages, { ...event, id }]),
+      messages: [...current.messages, { ...event, id }].slice(-messageLimit),
     };
   }
 
@@ -55,28 +56,4 @@ function keepShownMessages(
         (region) => region.name === message.region && region.shown === message.shown,
       ) === true,
   );
-}
-
-// the most messages the device keeps, so a page that gets many never grows the list for good
-const messageLimit = 200;
-
-// Keeps the 200 newest messages, and with them each region's newest retained message however old
-// it is, because a frame that loads again on the same stream starts from that message.
-function trimMessages(messages: readonly PageDelivery[]): readonly PageDelivery[] {
-  if (messages.length <= messageLimit) {
-    return messages;
-  }
-
-  const newestRetained = new Map<string, PageDelivery>();
-
-  for (const message of messages) {
-    if (message.retain) {
-      newestRetained.set(message.region, message);
-    }
-  }
-
-  const recent = new Set(messages.slice(-messageLimit));
-  const kept = new Set(newestRetained.values());
-
-  return messages.filter((message) => recent.has(message) || kept.has(message));
 }

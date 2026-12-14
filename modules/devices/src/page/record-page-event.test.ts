@@ -7,7 +7,7 @@ import {
 } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeScreenSwitch } from '../device/write-screen-switch';
-import { startTestDevices } from '../test-utils';
+import { seedWidget, startTestDevices } from '../test-utils';
 import { recordPageEvent } from './record-page-event';
 
 interface PageSend {
@@ -31,10 +31,12 @@ async function setupTest() {
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance = await seedWidget(ctx, { html: '<p>ripples</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>ripples</p>' },
+    instance,
   });
 
   const layout = await ctx.readLayout(device.deviceID);
@@ -61,6 +63,7 @@ async function setupTest() {
     ...ctx,
     device,
     dropped,
+    instance,
     shown: pond?.shown?.shownID ?? '',
     send: (report: PageSend) =>
       recordPageEvent(
@@ -146,6 +149,8 @@ test('#recordPageEvent writes the event on the conversation thread, with its dat
       deviceName: 'desk panel',
       region: 'pond',
       shown: ctx.shown,
+      instance: ctx.instance,
+      revision: expect.any(String),
       name: 'touched',
       wake: false,
     },
@@ -173,13 +178,6 @@ test('#recordPageEvent says stale for content that the region no longer shows', 
 
 test('#recordPageEvent says stale for a region that shows no page', async () => {
   const ctx = await setupTest();
-
-  await ctx.call('device.region', {
-    device: ctx.device.deviceID,
-    region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
-  });
-
   const layout = await ctx.readLayout(ctx.device.deviceID);
 
   const note = layout?.regions.find((region) => region.name === 'note');
@@ -265,11 +263,12 @@ test('#recordPageEvent says stale when the screen switched off after the caller 
 
 test('#recordPageEvent gives only one of 2 events that overlap the last wake of the hour', async () => {
   const ctx = await setupTest();
+  const instance = await seedWidget(ctx, { html: '<p>notes</p>' });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'html', html: '<p>notes</p>' },
+    instance,
   });
 
   const layout = await ctx.readLayout(ctx.device.deviceID);
@@ -306,6 +305,7 @@ test('#recordPageEvent gives only one of 2 events that overlap the last wake of 
 
 test('#recordPageEvent writes an event ahead of a region replacement that arrives between its checks and its write', async () => {
   const ctx = await setupTest();
+  const instance = await seedWidget(ctx, { html: '<p>Changed</p>' });
 
   const replacing: Promise<unknown>[] = [];
 
@@ -314,7 +314,7 @@ test('#recordPageEvent writes an event ahead of a region replacement that arrive
       ctx.call('device.region', {
         device: ctx.device.deviceID,
         region: 'pond',
-        content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+        instance,
       }),
     );
   });

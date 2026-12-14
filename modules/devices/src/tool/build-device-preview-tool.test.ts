@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { encodeTestImage } from '@heynixie/connectors/test-utils';
 import { startTestDevices } from '../test-utils';
 import { readPreviewData } from '../test-utils/read-preview-data';
+import { seedWidget } from '../test-utils/seed-widget';
 import { buildDeviceTools } from './build-device-tools';
 import type { DevicePreviewOptions } from './device-tool-options';
 
@@ -80,10 +81,12 @@ test('it shows a clock in the time zone that the device sent', async () => {
     regions: [{ name: 'clock', column: 1, row: 1 }],
   });
 
+  const instance1 = await seedWidget(ctx, { html: '<time>08:00</time>' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'clock',
-    content: { kind: 'live', live: 'clock', format: 'HH:mm' },
+    instance: instance1,
   });
 
   await ctx.call('device.preview', { device: ctx.device.deviceID });
@@ -109,10 +112,12 @@ test('it sends no image that a show covers', async () => {
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance2 = await seedWidget(ctx, { html: '<p>Picture</p>', images: ['k3x9m2p7qa'] });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'image', image: 'k3x9m2p7qa', fit: 'whole' },
+    instance: instance2,
   });
 
   await ctx.call('device.show', {
@@ -137,10 +142,12 @@ test('it sends the image that a region of the layout shows', async () => {
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance3 = await seedWidget(ctx, { html: '<p>Picture</p>', images: ['k3x9m2p7qa'] });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'image', image: 'k3x9m2p7qa', fit: 'whole' },
+    instance: instance3,
   });
 
   await ctx.call('device.preview', { device: ctx.device.deviceID });
@@ -148,6 +155,7 @@ test('it sends the image that a region of the layout shows', async () => {
   expect(ctx.draw.mock.calls[0]?.[0].files.map((file) => file.path)).toStrictEqual([
     'index.html',
     'images/0',
+    'pages/0/index.html',
   ]);
 });
 
@@ -213,16 +221,20 @@ test('it draws the regions that hold content into the page it sends', async () =
     ],
   });
 
+  const instance4 = await seedWidget(ctx, { html: 'Bins go out <script>x</script>' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out <script>x</script>' },
+    instance: instance4,
   });
+
+  const instance5 = await seedWidget(ctx, { html: '<time>08:00</time>' });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'clock',
-    content: { kind: 'live', live: 'clock', format: 'HH:mm' },
+    instance: instance5,
   });
 
   await ctx.call('device.preview', { device: ctx.device.deviceID });
@@ -237,9 +249,9 @@ test('it draws the regions that hold content into the page it sends', async () =
           {
             name: 'note',
             background: 'teal',
-            content: { kind: 'markdown', markdown: 'Bins go out <script>x</script>' },
+            content: { kind: 'html', frame: expect.any(String) },
           },
-          { name: 'clock', content: { kind: 'live', live: 'clock', format: 'HH:mm' } },
+          { name: 'clock', content: { kind: 'html', frame: expect.any(String) } },
         ],
       },
     },
@@ -290,10 +302,12 @@ test('it returns the errors that the device reported for the content a region sh
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance6 = await seedWidget(ctx, { html: 'Ripples' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Ripples' },
+    instance: instance6,
   });
 
   const layout = await ctx.readLayout(ctx.device.deviceID);
@@ -328,10 +342,12 @@ test('it leaves out the errors of content that a region no longer shows', async 
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance7 = await seedWidget(ctx, { html: 'Ripples' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Ripples' },
+    instance: instance7,
   });
 
   const before = await ctx.readLayout(ctx.device.deviceID);
@@ -343,10 +359,12 @@ test('it leaves out the errors of content that a region no longer shows', async 
     message: 'old content failed',
   });
 
+  const instance8 = await seedWidget(ctx, { html: 'Calm' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Calm' },
+    instance: instance8,
   });
 
   const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID });
@@ -364,10 +382,12 @@ test('it still returns the last errors of a device that is offline, with no size
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance9 = await seedWidget(ctx, { html: 'Ripples' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Ripples' },
+    instance: instance9,
   });
 
   const layout = await ctx.readLayout(ctx.device.deviceID);
@@ -404,10 +424,12 @@ test('it returns no error for content that a region shows again after other cont
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance10 = await seedWidget(ctx, { html: 'Ripples' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Ripples' },
+    instance: instance10,
   });
 
   const layout = await ctx.readLayout(ctx.device.deviceID);
@@ -419,10 +441,12 @@ test('it returns no error for content that a region shows again after other cont
     message: 'old content failed',
   });
 
+  const instance11 = await seedWidget(ctx, { html: 'Calm' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Calm' },
+    instance: instance11,
     minutes: 10,
     // oxlint-disable-next-line unicorn/no-thenable -- the tool's input is named then
     then: 'previous',
@@ -445,10 +469,12 @@ test('it returns no error for a region that a new layout cleared', async () => {
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance12 = await seedWidget(ctx, { html: 'Ripples' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Ripples' },
+    instance: instance12,
   });
 
   const layout = await ctx.readLayout(ctx.device.deviceID);
@@ -485,14 +511,15 @@ test('it draws a page with the files of the approved packages it names, and no o
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance13 = await seedWidget(ctx, {
+    html: '<script src="/rpc/device/packages/chart.js@4.4.6/dist/chart.js"></script>',
+    packages: ['chart.js@4.4.6'],
+  });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: {
-      kind: 'html',
-      html: '<script src="/rpc/device/packages/chart.js@4.4.6/dist/chart.js"></script>',
-      packages: ['chart.js@4.4.6'],
-    },
+    instance: instance13,
   });
 
   await ctx.call('device.preview', { device: ctx.device.deviceID });
@@ -520,16 +547,26 @@ test('it draws a page with what its declared fetches returned, and with their re
     ],
   });
 
+  const instance14 = await seedWidget(ctx, {
+    html: '<p>x</p>',
+    fetches: [{ url: 'https://tides.example/today' }],
+  });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>x</p>', fetches: [{ url: 'https://tides.example/today' }] },
+    instance: instance14,
+  });
+
+  const instance15 = await seedWidget(ctx, {
+    html: '<p>x</p>',
+    fetches: [{ url: 'https://weather.example/now' }],
   });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'html', html: '<p>x</p>', fetches: [{ url: 'https://weather.example/now' }] },
+    instance: instance15,
   });
 
   const layout = await ctx.readLayout(ctx.device.deviceID);
@@ -603,10 +640,12 @@ test('it draws a page whose approved package holds a file named after an inherit
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance16 = await seedWidget(ctx, { html: '<p>x</p>', packages: ['chart.js@4.4.6'] });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>x</p>', packages: ['chart.js@4.4.6'] },
+    instance: instance16,
   });
 
   const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID });

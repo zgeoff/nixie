@@ -22,9 +22,7 @@ test('it parses what a holder shows, with its layout, messages and notices', () 
         },
       ],
     },
-    messages: [
-      { kind: 'message', region: 'note', shown: 'sh1', data: { count: 1 }, retain: true, id: 1 },
-    ],
+    messages: [{ kind: 'message', region: 'note', shown: 'sh1', data: { count: 1 }, id: 1 }],
     notices: [{ kind: 'data', region: 'note', shown: 'sh1', url: 'https://example.test/a', id: 2 }],
     lastMessageID: 1,
     lastNoticeID: 2,

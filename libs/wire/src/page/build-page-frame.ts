@@ -14,15 +14,14 @@ export type PageFetchReply =
 export interface PageFrameInput {
   // the page's markup, which goes in the body
   readonly html: string;
+  readonly inputs?: unknown;
+  readonly widgetBase?: string;
 
   // the URL of each declared image, by the ID that the page names it
   readonly images: ReadonlyMap<string, string>;
 
   // the URL prefix that every image URL starts with, which the frame's policy opens to
   readonly imageBase: string;
-
-  // messages that wait for the page's first onMessage, such as its retained message
-  readonly initialMessages: readonly unknown[];
 
   // the URL prefix of each package the page names, each ending in a slash, which the frame's policy
   // opens script, style and font loading to
@@ -50,12 +49,20 @@ export interface PageFrame {
 // URLs and `data:`, and code, styles and fonts only to the packages the page names. Trusted types
 // route each markup string through the bridge's policy.
 export function buildPageFrame(input: PageFrameInput): PageFrame {
+  const sources =
+    input.widgetBase === undefined ? input.packageBases : [...input.packageBases, input.widgetBase];
+
   const directives = [
     "default-src 'none'",
-    ['script-src', "'unsafe-inline'", ...input.packageBases].join(' '),
-    ['style-src', "'unsafe-inline'", ...input.packageBases].join(' '),
-    ['font-src', ...input.packageBases, 'data:'].join(' '),
-    `img-src ${input.imageBase} data:`,
+    ['script-src', "'unsafe-inline'", ...sources].join(' '),
+    ['style-src', "'unsafe-inline'", ...sources].join(' '),
+    ['font-src', ...sources, 'data:'].join(' '),
+    [
+      'img-src',
+      input.imageBase,
+      ...(input.widgetBase === undefined ? [] : [input.widgetBase]),
+      'data:',
+    ].join(' '),
     "connect-src 'none'",
     "form-action 'none'",
     "base-uri 'none'",
@@ -69,12 +76,12 @@ export function buildPageFrame(input: PageFrameInput): PageFrame {
 
   const slots = {
     IMAGES: toScriptJSON(Object.fromEntries(input.images)),
-    INITIAL: toScriptJSON(input.initialMessages),
     FETCHES: toScriptJSON(input.fetches),
+    INPUTS: toScriptJSON(JSON.stringify(input.inputs ?? null)),
   };
 
   const bridge = pageBridgeScript.replaceAll(
-    /__(?<slot>IMAGES|INITIAL|FETCHES)__/gu,
+    /__(?<slot>IMAGES|FETCHES|INPUTS)__/gu,
     (_match, slot: keyof typeof slots) => slots[slot],
   );
 

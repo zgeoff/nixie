@@ -22,7 +22,8 @@ export type LayoutStep =
   | 'page'
   | 'message'
   | 'install'
-  | 'package';
+  | 'package'
+  | 'place';
 
 // The calls of each step of the device-layout action. Each call names the device by the ID that
 // the list result gave the model.
@@ -44,10 +45,12 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
   if (step === 'page') {
     return [
       listing,
-      buildRegionReply('pond', {
-        kind: 'html',
-        html: "<p id=\"seen\">Waiting</p><script>nixie.onMessage((data) => { document.getElementById('seen').textContent = 'Got ' + data.text; nixie.send('echo', data); });</script>",
-      }),
+      ...buildWidgetReplies(
+        'Echo',
+        "<p id=\"seen\">Waiting</p><script>nixie.onMessage((data) => { document.getElementById('seen').textContent = 'Got ' + data.text; nixie.send('echo', data); });</script>",
+      ),
+      buildInstanceReply('Echo', 'Listener', {}),
+      buildRegionReply('pond', 'Listener'),
     ];
   }
 
@@ -65,34 +68,39 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
   if (step === 'package') {
     return [
       listing,
-      buildRegionReply('pond', {
-        kind: 'html',
-        html: '<script src="/rpc/device/packages/ripple-count@1.0.0/ripples.js"></script><p id="seen">Loading</p><script>function show() { nixie.data("https://tides.test/today").then((reply) => { document.getElementById("seen").textContent = "Tide " + JSON.parse(reply.body).high + " ripples " + window.rippleCount; }, (error) => { document.getElementById("seen").textContent = "Failed " + error.code; }); } show(); nixie.onData(show);</script>',
-        packages: ['ripple-count@1.0.0'],
-        fetches: [{ url: 'https://tides.test/today' }],
-      }),
+      ...buildWidgetReplies(
+        'Tides',
+        '<script src="/rpc/device/packages/ripple-count@1.0.0/ripples.js"></script><p id="seen">Loading</p><script>function show() { nixie.data("https://tides.test/today").then((reply) => { document.getElementById("seen").textContent = "Tide " + JSON.parse(reply.body).high + " ripples " + window.rippleCount; }, (error) => { document.getElementById("seen").textContent = "Failed " + error.code; }); } show(); nixie.onData(show);</script>',
+        { packages: ['ripple-count@1.0.0'], sources: [{ url: 'https://tides.test/today' }] },
+      ),
     ];
+  }
+
+  if (step === 'place') {
+    return [listing, buildInstanceReply('Tides', 'Bay', {}), buildRegionReply('pond', 'Bay')];
   }
 
   if (step === 'message') {
     return [
-      listing,
       {
         toolUse: {
-          name: 'mcp__nixie__device_send_to_page',
-          input: (body: ScriptedBody) => ({
-            device: getDeviceID(body, { kind: 'screen' }),
-            region: 'pond',
-            data: { text: 'hello' },
-            retain: true,
-          }),
+          name: 'mcp__nixie__widget_send',
+          input: { instance: 'Listener', data: { text: 'hello' } },
         },
       },
     ];
   }
 
   if (step === 'update') {
-    return [listing, buildRegionReply('note', { kind: 'markdown', markdown: 'Dentist at 3' })];
+    return [
+      listing,
+      {
+        toolUse: {
+          name: 'mcp__nixie__widget_set_inputs',
+          input: { instance: 'Note', inputs: { text: 'Dentist at 3' } },
+        },
+      },
+    ];
   }
 
   if (step === 'save') {
@@ -120,7 +128,8 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
           }),
         },
       },
-      buildRegionReply('garden', { kind: 'markdown', markdown: 'Water the pots' }),
+      buildInstanceReply('Hall card', 'Garden', { text: 'Water the pots' }),
+      buildRegionReply('garden', 'Garden'),
     ];
   }
 
@@ -141,20 +150,65 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
         }),
       },
     },
-    buildRegionReply('pond', { kind: 'markdown', markdown: 'Ripples' }, 1),
-    buildRegionReply('note', { kind: 'markdown', markdown: 'Bins go out tonight' }),
-    buildRegionReply('clock', { kind: 'live', live: 'clock', format: 'HH:mm' }),
+    ...buildWidgetReplies(
+      'Hall card',
+      '<output></output><script>function display(value){document.querySelector("output").textContent=value.clock?new Date().toLocaleTimeString():value.text} display(nixie.inputs); nixie.onInputsChanged(display); if(nixie.inputs.clock)setInterval(()=>display(nixie.inputs),1000);</script>',
+    ),
+    buildInstanceReply('Hall card', 'Pond', { text: 'Ripples' }),
+    buildInstanceReply('Hall card', 'Note', { text: 'Bins go out tonight' }),
+    buildInstanceReply('Hall card', 'Time', { clock: true }),
+    buildRegionReply('pond', 'Pond', 1),
+    buildRegionReply('note', 'Note'),
+    buildRegionReply('clock', 'Time'),
   ];
 }
 
-function buildRegionReply(region: string, content: object, minutes?: number): LayoutReply {
+function buildWidgetReplies(
+  name: string,
+  html: string,
+  metadata: Record<string, unknown> = {},
+): LayoutReply[] {
+  return [
+    {
+      toolUse: {
+        name: 'mcp__nixie__widget_write',
+        input: { name, files: [{ path: 'index.html', body: html }], ...metadata },
+      },
+    },
+    {
+      toolUse: {
+        name: 'mcp__nixie__widget_publish',
+        input: (body: ScriptedBody) => {
+          const text = JSON.stringify(body.messages ?? []).replaceAll(String.raw`\"`, '"');
+
+          const revision =
+            [...text.matchAll(/"revision"\s*:\s*"(?<revision>[a-z0-9]+)"/gu)].at(-1)?.groups?.[
+              'revision'
+            ] ?? '';
+
+          return { widget: name, revision };
+        },
+      },
+    },
+  ];
+}
+
+function buildInstanceReply(
+  widget: string,
+  name: string,
+  inputs: Record<string, unknown>,
+): LayoutReply {
+  return { toolUse: { name: 'mcp__nixie__widget_instantiate', input: { widget, name, inputs } } };
+}
+
+function buildRegionReply(region: string, instance: string, minutes?: number): LayoutReply {
   return {
     toolUse: {
       name: 'mcp__nixie__device_region',
       input: (body: ScriptedBody) => ({
         device: getDeviceID(body, { kind: 'screen' }),
         region,
-        content,
+        instance,
         ...(minutes === undefined ? {} : { minutes }),
       }),
     },

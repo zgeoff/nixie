@@ -7,3 +7,4 @@ export { readPreviewPage } from './read-preview-page';
 export { buildTestFetching, testRegistry, toTestIntegrity } from './build-test-fetching';
 export { seedDevicePackage } from './seed-device-package';
 export { startTestDevicesAPI } from './start-test-devices-api';
+export { seedWidget } from './seed-widget';

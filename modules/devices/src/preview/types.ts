@@ -1,4 +1,4 @@
-import type { PageData, ScreenContent } from '@heynixie/contract';
+import type { ScreenContent } from '@heynixie/contract';
 import type { PageFetchReply } from '@heynixie/wire/fetch';
 import type { DeviceSurface, RenderFile } from '@heynixie/wire/render';
 import type { LayoutView } from '../types';
@@ -12,10 +12,6 @@ export interface PreviewPageInput {
   // the file of each image the surface shows, by the image's short ID; an image with no file draws
   // nothing
   readonly images: ReadonlyMap<string, RenderFile>;
-
-  // the retained message of each page region, by the region's name, which its page takes as its
-  // first message
-  readonly retained?: ReadonlyMap<string, PageData>;
 
   // The files of each approved package that the pages name, by the spec, which a page's policy
   // opens to and the render serves under packages/. A package with no entry opens nothing.

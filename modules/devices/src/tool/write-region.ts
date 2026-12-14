@@ -6,8 +6,8 @@ import { readLayout } from '../layout/read-layout';
 import { deviceRegionShownCodec } from '../record/device-region-shown-codec';
 import type { DeclaredFetch } from '../stream/create-page-fetches';
 import type { DeviceTables } from '../types';
+import { readWidgetPlacement } from '../widget/read-widget-placement';
 import type { DeviceToolOptions } from './device-tool-options';
-import { toStoredContent } from './to-stored-content';
 
 interface RegionWrite {
   readonly deviceID: string;
@@ -18,6 +18,7 @@ interface RegionWrite {
   readonly callSequence: number;
   readonly region: string;
   readonly content: RegionContent;
+  readonly placement: { instance: string; revision: string };
 
   // the fetches that the content declares, which the page's nixie.data reads once they ran
   readonly fetches: readonly DeclaredFetch[];
@@ -55,6 +56,16 @@ export async function writeRegion(
       return null;
     }
 
+    const current = await readWidgetPlacement(inTransaction, write.placement.instance);
+
+    if (
+      current === null ||
+      current.instance !== write.placement.instance ||
+      current.revision !== write.placement.revision
+    ) {
+      return null;
+    }
+
     const shownID = createShortID();
 
     const [record] = await writeRecordsInTransaction(tx, options.log, [
@@ -67,12 +78,15 @@ export async function writeRegion(
           region: write.region,
           shownID,
           contentKind: write.content.kind,
+          instance: write.placement.instance,
           until: write.untilMs,
           onEnd: write.onEnd,
           previous: write.onEnd === 'previous' ? (region.shown?.sequence ?? null) : null,
           call: write.callSequence,
         }),
-        erasable: { content: toStoredContent(write.content) },
+        erasable: {
+          content: { instance: write.placement.instance },
+        },
       },
     ]);
 
@@ -98,19 +112,22 @@ export async function writeRegion(
       .where('device_id', '=', write.deviceID)
       .execute();
 
-    return { shownID };
+    return { shownID: `${shownID}.${write.placement.revision}` };
   });
 
   if (outcome !== null) {
     options.streams.errors.remove(write.deviceID, write.region);
-    options.streams.messages.remove(write.deviceID, write.region);
     options.streams.tickets.remove(write.deviceID, write.region);
     options.streams.fetches.remove(write.deviceID, write.region);
 
     if (write.fetches.length > 0) {
       options.streams.fetches.declare(
         { deviceID: write.deviceID, region: write.region },
-        { shown: outcome.shownID, fetches: write.fetches, isCovered: true },
+        {
+          shown: outcome.shownID,
+          fetches: write.fetches,
+          isCovered: false,
+        },
       );
     }
   }

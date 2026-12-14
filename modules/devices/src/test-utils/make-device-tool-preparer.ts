@@ -18,13 +18,24 @@ export function makeDeviceToolPreparer(options: DeviceToolOptions) {
   };
 
   return (tool: string, input: JSONObject) => {
-    const prepare = findTool(tools, tool).prepare;
+    const definition = findTool(tools, tool);
+    const prepare = definition.prepare;
 
     if (prepare === undefined) {
       throw new Error(`${tool} reads nothing before its call`);
     }
 
-    return prepare(structuredClone(input), context);
+    if (!definition.resolveInput) {
+      return prepare(structuredClone(input), context);
+    }
+
+    return definition.resolveInput(input, context).then((resolved) => {
+      if (resolved.status === 'error') {
+        throw new Error(resolved.message);
+      }
+
+      return prepare(resolved.input, context);
+    });
   };
 }
 

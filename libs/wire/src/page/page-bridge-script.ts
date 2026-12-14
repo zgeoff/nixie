@@ -1,14 +1,16 @@
 // The script that opens each page's frame: it defines the one global a page sees, `nixie`, and talks
-// to the device page around the frame by postMessage. `__IMAGES__`, `__INITIAL__` and
+// to the device page around the frame by postMessage. `__IMAGES__`, `__INPUTS__` and
 // `__FETCHES__` are filled in by the frame builder.
 export const pageBridgeScript = `(function () {
   var images = __IMAGES__;
   var fetches = __FETCHES__;
   var handlers = [];
+  var inputs = JSON.parse(__INPUTS__);
+  var inputHandlers = [];
+  var inputKey = JSON.stringify(inputs);
   var dataHandlers = [];
   var dataRequests = {};
   var dataRequestCount = 0;
-  var buffer = __INITIAL__;
   var parentWindow = window.parent;
 
   // The guards below call only these built-ins, taken before the page's script runs, so a page that
@@ -201,10 +203,6 @@ export const pageBridgeScript = `(function () {
   }
 
   function receive(data) {
-    if (handlers.length === 0) {
-      buffer.push(data);
-      return;
-    }
     handlers.slice().forEach(function (handler) {
       try {
         handler(data);
@@ -221,6 +219,19 @@ export const pageBridgeScript = `(function () {
     }
     if (message.type === 'message') {
       receive(message.data);
+    } else if (message.type === 'inputs') {
+      var nextKey = JSON.stringify(message.data);
+      if (nextKey !== inputKey) {
+        inputKey = nextKey;
+        inputs = message.data;
+        inputHandlers.slice().forEach(function (handler) {
+          try {
+            handler(inputs);
+          } catch (error) {
+            post({ type: 'error', message: String(error && error.stack ? error.stack : error) });
+          }
+        });
+      }
     } else if (message.type === 'data-result') {
       var request = dataRequests[message.id];
       delete dataRequests[message.id];
@@ -245,6 +256,13 @@ export const pageBridgeScript = `(function () {
   window.addEventListener('error', function (event) {
     post({ type: 'error', message: String(event.message || 'Uncaught error') });
   });
+
+  window.addEventListener('error', function (event) {
+    if (event.target && event.target !== window && event.target.getAttribute) {
+      var path = event.target.getAttribute('src');
+      if (path) post({ type: 'error', message: 'Could not load ' + path });
+    }
+  }, true);
 
   window.addEventListener('unhandledrejection', function (event) {
     post({ type: 'error', message: 'Unhandled rejection: ' + String(event.reason) });
@@ -275,6 +293,8 @@ export const pageBridgeScript = `(function () {
 
   Object.defineProperty(window, 'nixie', {
     value: Object.freeze({
+      get inputs() { return inputs; },
+      onInputsChanged: function (handler) { inputHandlers.push(handler); },
       send: function (name, data, options) {
         var message = { type: 'event', name: String(name), wake: !!(options && options.wake === true) };
         if (data !== undefined) {
@@ -284,9 +304,6 @@ export const pageBridgeScript = `(function () {
       },
       onMessage: function (handler) {
         handlers.push(handler);
-        var waiting = buffer;
-        buffer = [];
-        waiting.forEach(receive);
       },
       data: function (url) {
         var key = String(url);
