@@ -8,6 +8,7 @@ import { parseRuleDefinitions } from '../rule/parse-rule-definitions';
 import { definitionSections } from '../section/definition-sections';
 import type { DefinitionSection } from '../section/definition-sections';
 import { manifestSchema } from '../skill/manifest-schema';
+import { moduleSkills } from '../skill/module-skills';
 import { parseConversationSkills } from '../skill/parse-conversation-skills';
 import { parseSkills } from '../skill/parse-skills';
 import { parseTaskDefinitions } from '../task/parse-task-definitions';
@@ -102,11 +103,10 @@ export function parseDefinitions(
 
   const taskDefinitions =
     tasks !== null && formatVersion >= definitionsFormats.tasks
-      ? parseTaskDefinitions(
-          taskTexts,
-          tasks,
-          skills.map((skill) => skill.name),
-        )
+      ? parseTaskDefinitions(taskTexts, tasks, [
+          ...skills.map((skill) => skill.name),
+          ...moduleSkills.names(),
+        ])
       : { definitions: [], warnings: [], faults: [], paths: new Set<string>() };
 
   if (taskDefinitions.faults.length > 0) {
@@ -139,7 +139,7 @@ export function parseDefinitions(
   return {
     formatVersion,
     persona,
-    skills,
+    skills: [...skills, ...moduleSkills.select(conversationSkills, taskDefinitions.definitions)],
     conversationSkills,
     prompts: overrides.prompts,
     rules: [...rules.rules, ...placeRules.entries],

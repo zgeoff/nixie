@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
 import { definitionSections } from '../section/definition-sections';
+import { moduleSkills } from '../skill/module-skills';
 import type { DefinitionsInForce, DefinitionsTables, SectionValues } from '../types';
 import { storedPromptsSchema } from './stored-prompts-schema';
 import { storedTasksSchema } from './stored-tasks-schema';
@@ -39,13 +40,16 @@ export async function readDefinitionsInForce(
     return null;
   }
 
-  const skills = await db
+  const stored = await db
     .$extendTables<DefinitionsTables>()
     .selectFrom('snapshot_skills')
     .select(['name', 'skill_hash', 'origin', 'in_conversation', 'approval_id'])
     .where('snapshot_hash', '=', row.snapshot_hash)
     .orderBy('name')
     .execute();
+
+  // A refused seed can leave a snapshot from before the user switched a module off.
+  const skills = stored.filter((skill) => moduleSkills.isAvailable(skill.name));
 
   return {
     seededAt: new Date(row.seeded_at),

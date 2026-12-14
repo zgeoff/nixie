@@ -103,6 +103,7 @@ export interface SpawnedNixieOptions {
 
   // skills that the boot files hold, which a task definition may list
   readonly skills?: BootFileExtras['skills'];
+  readonly conversationSkills?: BootFileExtras['conversationSkills'];
 
   // the text of a rules file beside the starter rules
   readonly extraRulesText?: string;

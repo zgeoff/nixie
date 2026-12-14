@@ -2,6 +2,7 @@ import type { ParsedSkill } from '../types';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 import { manifestPath } from '../utils/manifest-path';
 import { manifestSkillsSchema } from './manifest-skills-schema';
+import { moduleSkills } from './module-skills';
 
 export function parseConversationSkills(
   manifest: string,
@@ -21,7 +22,7 @@ export function parseConversationSkills(
     return skills.map((skill) => skill.name).toSorted();
   }
 
-  const known = new Set(skills.map((skill) => skill.name));
+  const known = new Set([...skills.map((skill) => skill.name), ...moduleSkills.names()]);
 
   const unknown = listed.filter((name) => !known.has(name));
 
@@ -31,5 +32,5 @@ export function parseConversationSkills(
     );
   }
 
-  return [...new Set(listed)].toSorted();
+  return [...new Set(listed)].filter((name) => moduleSkills.isAvailable(name)).toSorted();
 }

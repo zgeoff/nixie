@@ -255,6 +255,7 @@ export type {
   SectionProblem,
 } from './section/definition-sections';
 
+export { moduleSkills } from './skill/module-skills';
 export { definitionSections } from './section/definition-sections';
 export type { SectionFileProblem, SectionValues, ToolRenameWarning } from './types';
 export { readPlaceRuleLists } from './place-rules/read-place-rule-lists';
