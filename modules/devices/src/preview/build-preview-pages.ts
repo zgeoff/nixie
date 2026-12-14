@@ -11,11 +11,13 @@ const missingImagePath = 'images/missing';
 // The file of each page region of the layout, by the region's name. A page frames as the device
 // does, except that its policy sits in a meta tag, because a file carries no headers, and that its
 // retained message is its first message.
-export function buildPreviewPages(input: PreviewPageInput): ReadonlyMap<string, RenderFile> {
+export function buildPreviewPages(input: PreviewPageInput) {
   const pages = new Map<string, RenderFile>();
 
+  const files: RenderFile[] = [];
+
   if (input.surface.kind !== 'layout') {
-    return pages;
+    return { pages, files };
   }
 
   for (const region of input.surface.layout.regions) {
@@ -31,10 +33,21 @@ export function buildPreviewPages(input: PreviewPageInput): ReadonlyMap<string, 
       input.packages?.has(spec) === true ? [`${renderOrigin}packages/${spec}/`] : [],
     );
 
+    const widget = content.widget;
+    const base = `pages/${String(pages.size)}`;
+
+    for (const file of widget?.files ?? []) {
+      files.push(toPreviewFile(file, base));
+    }
+
     const frame = buildPageFrame({
+      ...(widget === undefined
+        ? {}
+        : { inputs: widget.inputs, widgetBase: `${renderOrigin}${base}/` }),
+
       // the page names a package file by the path the device serves it at, and the render serves
       // it under its own origin
-      html: content.html.replaceAll(devicePagePaths.packages, `${renderOrigin}packages/`),
+      html: toPreviewPaths(content.html),
       images: new Map(
         (content.images ?? []).map((image) => [
           image,
@@ -52,11 +65,28 @@ export function buildPreviewPages(input: PreviewPageInput): ReadonlyMap<string, 
     });
 
     pages.set(region.name, {
-      path: `pages/${String(pages.size)}.html`,
+      path: widget === undefined ? `${base}.html` : `${base}/${widget.entry}`,
       mediaType: 'text/html',
       base64: Buffer.from(frame.document).toString('base64'),
     });
   }
 
-  return pages;
+  return { pages, files };
+}
+
+function toPreviewFile(file: RenderFile, base: string): RenderFile {
+  const path = `${base}/${file.path}`;
+
+  if (!/\.(?:m?js|cjs|css)$/iu.test(file.path)) {
+    return { ...file, path };
+  }
+
+  const source = Buffer.from(file.base64, 'base64').toString();
+  const base64 = Buffer.from(toPreviewPaths(source)).toString('base64');
+
+  return { ...file, path, base64 };
+}
+
+function toPreviewPaths(text: string): string {
+  return text.replaceAll(devicePagePaths.packages, `${renderOrigin}packages/`);
 }

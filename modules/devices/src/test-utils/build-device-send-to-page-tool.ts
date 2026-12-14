@@ -4,21 +4,15 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readLayout } from '../layout/read-layout';
-import { deviceInput } from './device-input';
-import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
-import { refuseDevice } from './refuse-device';
+import { deviceInput } from '../tool/device-input';
+import type { DeviceToolOptions } from '../tool/device-tool-options';
+import { noteDeclaration } from '../tool/note-declaration';
+import { refuseDevice } from '../tool/refuse-device';
 
 export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefinition {
   return defineTool({
     name: 'device.send_to_page',
-    description:
-      'Sends a message into a page that a region of a device shows, and the page reads it ' +
-      'with nixie.onMessage, so it changes with no reload. Use it to update a page you put ' +
-      'there with device.region, such as a new score. A retained message becomes the ' +
-      "page's state, which the page gets again each time it loads, until new content " +
-      'replaces the page. It refuses a region that shows no page, or a device whose screen ' +
-      'is off. An offline device returns OFFLINE, though a retained message is still kept.',
+    description: 'Seeds an inline page for renderer tests.',
     input: z.strictObject({
       device: deviceInput,
       region: z

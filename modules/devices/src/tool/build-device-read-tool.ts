@@ -15,13 +15,12 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
   return defineTool({
     name: 'device.read',
     description:
-      'Reads the content currently assigned to one region, even offline. Use it before editing ' +
-      'with device.region. A blank region returns null. For a page you get its original HTML ' +
-      'and declarations. Use device.preview to see the screen.',
+      'Reads the widget instance in one region, even offline. Use widget.read for its files and inputs. A blank region returns null.',
     input: regionInput.pick({ device: true, region: true }),
     output: z.strictObject({
       device: z.string().exactOptional(),
       region: z.string().exactOptional(),
+      instance: z.string().nullable().exactOptional(),
       content: regionContentSchema.nullable().exactOptional(),
       refused: z.string().exactOptional(),
       message: z.string().exactOptional(),
@@ -31,6 +30,7 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
       results: {
         device: 'owner_data',
         region: 'owner_data',
+        instance: 'owner_data',
         content: 'untrusted',
         refused: 'owner_data',
         message: 'owner_data',
@@ -59,12 +59,18 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
       }
 
       const shown = region.shown;
-      const content = shown === null ? null : toStoredContent(shown.content);
+      const widget = shown?.content.kind === 'html' ? shown.content.widget : undefined;
+
+      const value =
+        widget !== undefined || shown === null
+          ? { instance: widget?.instance ?? null }
+          : { content: toStoredContent(shown.content) };
+
       const sources = shown === null ? [] : [shown.sequence, shown.callSequence ?? shown.sequence];
 
       return {
         status: 'ok',
-        result: { device: device.deviceID, region: region.name, content },
+        result: { device: device.deviceID, region: region.name, ...value },
         writeBeside: (tx, result) => writeDeviceCopy(tx, options.log, result, { sources }),
       };
     },

@@ -1,12 +1,12 @@
 import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition, ToolResolveContext } from '@heynixie/tools/definition';
-import { buildDeviceTools } from '../tool/build-device-tools';
 import type { DeviceToolOptions } from '../tool/device-tool-options';
+import { buildInlineTools } from './build-inline-tools';
 
 // Reads what a device tool reads about a call before the decision point asks, as the turn does:
 // the destinations the call would be approved for, or the refusal that ends it.
 export function makeDeviceToolPreparer(options: DeviceToolOptions) {
-  const tools = buildDeviceTools(options);
+  const tools = buildInlineTools(options);
 
   const context: ToolResolveContext = {
     run: {

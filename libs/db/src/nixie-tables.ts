@@ -235,6 +235,15 @@ export interface NixieTables {
     readonly regions: string;
     readonly saved_at: number;
   };
+  readonly device_widgets: {
+    readonly widget_id: string;
+    readonly draft: string;
+    readonly published: string | null;
+    readonly name: Uint8Array<ArrayBuffer>;
+    readonly bundle: Uint8Array<ArrayBuffer> | null;
+    readonly call_sequence: number | null;
+    readonly retired: number;
+  };
   readonly devices: {
     readonly device_id: string;
     readonly identity_id: string;
@@ -636,6 +645,10 @@ export interface NixieTables {
   readonly project_blobs: {
     readonly blob_id: string;
     readonly sealed: Uint8Array<ArrayBuffer>;
+  };
+  readonly project_copies: {
+    readonly project_id: string;
+    readonly sequence: number;
   };
   readonly project_pending: {
     readonly stage_id: string;
@@ -1276,6 +1289,12 @@ export interface NixieTables {
     readonly bytes: number;
     readonly stored_at: number;
     readonly fetch_url: string | null;
+  };
+  readonly widget_instances: {
+    readonly instance_id: string;
+    readonly widget_id: string;
+    readonly state: Uint8Array<ArrayBuffer>;
+    readonly retired: number;
   };
   readonly written_skills: {
     readonly approval_id: string;

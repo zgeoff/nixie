@@ -109,7 +109,24 @@ const listedDevice = z.object({
   current: z.boolean(),
 });
 
+const retiredInstance = z.object({ instance: z.string().min(1), name: z.string() });
+
+const retiredWidget = z.object({
+  widget: z.string().min(1),
+  name: z.string(),
+  instances: z.array(retiredInstance),
+});
+
 export const devicesContract = {
+  listRetiredWidgets: signedIn
+    .errors(featureOffErrors)
+    .output(z.object({ widgets: z.array(retiredWidget) })),
+  forgetWidget: signedIn
+    .errors(featureOffErrors)
+    .errors(reusedIDErrors)
+    .errors({ STALE: { message: 'The project or its instances changed. Check the list again.' } })
+    .input(z.object({ clientActionID: z.uuid(), preview: retiredWidget }))
+    .output(z.object({ status: z.literal('started') })),
   list: signedIn.errors(featureOffErrors).output(z.object({ devices: z.array(listedDevice) })),
 
   register: signedIn

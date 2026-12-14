@@ -47,11 +47,30 @@ export async function drawPicture(request: RenderRequest): Promise<RenderReply> 
         await route.fulfill({
           status: 200,
           contentType: file.mediaType,
+          headers: { 'access-control-allow-origin': '*' },
           body: Buffer.from(file.base64, 'base64'),
         });
       });
 
       const page = await context.newPage();
+
+      const errors: string[] = [];
+
+      const report = (message: string): void => {
+        if (errors.length < 20) {
+          errors.push(message.slice(0, 2000));
+        }
+      };
+
+      page.on('pageerror', (error) => {
+        report(error.message);
+      });
+
+      page.on('console', (message) => {
+        if (message.type() === 'error') {
+          report(message.text());
+        }
+      });
 
       await page.goto(`${renderOrigin}${renderEntryPath}`, { waitUntil: 'load' });
 
@@ -80,7 +99,12 @@ export async function drawPicture(request: RenderRequest): Promise<RenderReply> 
         },
       });
 
-      return { kind: 'picture', base64: shot.data, refused };
+      return {
+        kind: 'picture',
+        base64: shot.data,
+        refused,
+        ...(errors.length === 0 ? {} : { errors }),
+      };
     } finally {
       await context.close();
     }

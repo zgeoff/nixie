@@ -3,14 +3,17 @@ import { devicePagePaths } from '@heynixie/contract';
 import { readPackageFile } from '../package/read-package-file';
 import { readPageFrame } from '../page/read-page-frame';
 import { readPageImage } from '../page/read-page-image';
+import { readWidgetAsset } from '../page/read-widget-asset';
 import type { DeviceStreams } from '../stream/create-device-streams';
+
+type PageContext = Pick<APIContext, 'log' | 'clock'>;
 
 // Answers a request for a page's frame or one of its images, or returns null for any other path.
 // The frame's opaque origin sends no session cookie and no client header, so the ticket in the path
 // is the whole check: a ticket that nobody issued, or that new content replaced, gets a 404.
 export function answerPageRequest(
   streams: DeviceStreams,
-  context: APIContext,
+  context: PageContext,
   request: Request,
 ): Promise<Response> | null {
   const url = new URL(request.url);
@@ -45,15 +48,34 @@ const privateHeaders = {
 
 async function serveFrame(
   streams: DeviceStreams,
-  context: APIContext,
-  ticket: string,
+  context: PageContext,
+  requested: string,
   request: Request,
 ): Promise<Response> {
-  const frame = await readPageFrame(
-    { log: context.log, nowMs: context.clock.now(), streams },
-    ticket,
-    readRequestOrigin(request),
-  );
+  const [ticket = '', ...segments] = requested.split('/');
+  const path = segments.length === 0 ? undefined : decodeRequestPath(segments.join('/'));
+  const source = { log: context.log, nowMs: context.clock.now(), streams };
+
+  const query = new URL(request.url).searchParams;
+
+  if (path !== undefined && !query.has('entry')) {
+    const asset = await readWidgetAsset(source, ticket, path);
+
+    if (asset === null) {
+      return new Response('not found', { status: 404 });
+    }
+
+    return new Response(asset.bytes, {
+      headers: {
+        ...privateHeaders,
+        'content-type': asset.mediaType,
+        'content-security-policy': "default-src 'none'; sandbox",
+        'access-control-allow-origin': '*',
+      },
+    });
+  }
+
+  const frame = await readPageFrame(source, ticket, readRequestOrigin(request), path);
 
   if (frame === null) {
     return new Response('not found', { status: 404 });
@@ -67,6 +89,14 @@ async function serveFrame(
       'x-dns-prefetch-control': 'off',
     },
   });
+}
+
+function decodeRequestPath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return '';
+  }
 }
 
 // The origin the browser reached the API by, which the frame's policy names for its images. A
@@ -91,7 +121,7 @@ function pickForwarded(request: Request, name: string, shape: RegExp): string | 
 
 async function serveImage(
   streams: DeviceStreams,
-  context: APIContext,
+  context: PageContext,
   ticket: string,
 ): Promise<Response> {
   const image = await readPageImage(
@@ -119,7 +149,7 @@ const packagePathPattern = /^(?<name>(?:@[^/@]+\/)?[^/@]+)@(?<version>[^/]+)\/(?
 // A file of an approved package. The page's opaque origin sends no session cookie, and nothing but
 // public npm code lives here, so the route asks for nothing and any origin may load a file, as a
 // module script or a font needs. The file is found by its path in the package's stored list.
-async function servePackageFile(context: APIContext, requested: string): Promise<Response> {
+async function servePackageFile(context: PageContext, requested: string): Promise<Response> {
   const groups = packagePathPattern.exec(decodeRequestPath(requested))?.groups;
 
   if (
@@ -149,12 +179,4 @@ async function servePackageFile(context: APIContext, requested: string): Promise
       'content-security-policy': "default-src 'none'; sandbox",
     },
   });
-}
-
-function decodeRequestPath(path: string): string {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return '';
-  }
 }

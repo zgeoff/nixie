@@ -41,6 +41,7 @@ const renderPictureSchema = z.strictObject({
 
   // the URLs the page asked for that the render refused, since it fetches nothing
   refused: z.array(z.string()),
+  errors: z.array(z.string()).optional(),
 });
 
 const renderFailureSchema = z.strictObject({ kind: z.literal('failed'), reason: z.string() });

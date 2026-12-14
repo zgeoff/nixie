@@ -3,6 +3,7 @@ import type { Definitions, Log } from '@heynixie/log/records';
 import { z } from 'zod';
 
 export type ProjectTables = CheckedTables<{
+  project_copies: { project_id: string; sequence: number };
   projects: {
     project_id: string;
     scope: string;

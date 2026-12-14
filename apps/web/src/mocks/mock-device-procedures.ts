@@ -19,6 +19,37 @@ export const missingImage = 'missing-image';
 export const brokenImage = 'broken-image';
 
 export const mockDeviceProcedures = {
+  listRetiredWidgets: os.devices.listRetiredWidgets.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    return { widgets: deviceStore.retiredWidgets.all() };
+  }),
+  forgetWidget: os.devices.forgetWidget.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const preview = options.input.preview;
+
+    const row = deviceStore.retiredWidgets.findFirst((query) =>
+      query.where({ widget: preview.widget }),
+    );
+
+    if (
+      !row ||
+      row.name !== preview.name ||
+      row.instances.length !== preview.instances.length ||
+      row.instances.some(
+        (item, index) =>
+          item.instance !== preview.instances[index]?.instance ||
+          item.name !== preview.instances[index]?.name,
+      )
+    ) {
+      throw options.errors.STALE();
+    }
+
+    deviceStore.retiredWidgets.delete(row);
+
+    return { status: 'started' as const };
+  }),
   list: os.devices.list.handler((options) => {
     const current = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
     const sessions = store.sessions.findMany((query) => query.where({ revokedAt: null }));

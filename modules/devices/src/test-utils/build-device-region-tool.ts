@@ -1,12 +1,12 @@
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
-import { readRegionCall } from './read-region-call';
-import { refuseDevice } from './refuse-device';
-import { regionInput } from './region-input';
-import { writeRegion } from './write-region';
+import type { DeviceToolOptions } from '../tool/device-tool-options';
+import { noteDeclaration } from '../tool/note-declaration';
+import { readRegionCall } from '../tool/read-region-call';
+import { refuseDevice } from '../tool/refuse-device';
+import { writeRegion } from '../tool/write-region';
+import { inlineRegionInput as regionInput } from './inline-region-input';
 
 const regionOutput = z.strictObject({
   device: z.string().exactOptional(),
@@ -19,15 +19,7 @@ const regionOutput = z.strictObject({
 export function buildDeviceRegionTool(options: DeviceToolOptions): ToolDefinition {
   return defineTool({
     name: 'device.region',
-    description:
-      "Puts content in one region of a device's layout, in place of what it shows, and " +
-      'leaves the other regions as they are. The content is markdown, a stored image, a ' +
-      'clock or countdown that the device keeps fresh, or a page of your own markup and ' +
-      'script. Use it to fill a region that device.layout made. A page runs sealed, with no ' +
-      'network but the URLs it declares. Its events come back to the conversation, ' +
-      'device.send_to_page sends it messages, and device.preview shows its errors. ' +
-      'It refuses a device that is offline or has its screen off. ' +
-      "This doesn't notify {{ owner.name }}, and they may not be looking at the screen.",
+    description: 'Seeds an inline page for renderer tests.',
     input: regionInput,
     output: regionOutput,
     declaration: {

@@ -1,4 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { buildPageFrame } from '@heynixie/wire/fetch';
+import { renderOrigin } from '@heynixie/wire/render';
 import { buildMockRenderRequest, readPNGSize, startLoopbackProbe } from '@heynixie/wire/test-utils';
 import { drawPicture } from './draw-picture';
 
@@ -25,6 +27,73 @@ test.each([
   const size = reply.kind === 'picture' ? readPNGSize(Buffer.from(reply.base64, 'base64')) : reply;
 
   expect(size).toStrictEqual({ width: row.width, height: row.height });
+});
+
+test('it runs a local module in a sandboxed widget and applies new inputs without reloading', async () => {
+  const request = buildMockRenderRequest({
+    script: `
+    const frame=document.createElement('iframe');
+    frame.sandbox='allow-scripts';
+    frame.src='pages/0/index.html';
+    window.addEventListener('message',event=>{
+      if(event.data.type==='ready'){
+        frame.contentWindow.postMessage({nixie:true,type:'message',data:'early'},'*');
+        frame.contentWindow.postMessage({nixie:true,type:'inputs',data:{day:'Tuesday'}},'*');
+        frame.contentWindow.postMessage({nixie:true,type:'message',data:'current'},'*');
+      } else if(event.data.type==='event') {
+        console.error(event.data.data);
+        window.__nixieReady=true;
+      }
+    });
+    document.body.append(frame);
+  `,
+  });
+
+  const frame = buildPageFrame({
+    html: '<script type="module" src="./chart.js"></script>',
+    widgetBase: `${renderOrigin}pages/0/`,
+    inputs: { day: 'Monday' },
+    imageBase: `${renderOrigin}images/`,
+    images: new Map(),
+    initialMessages: [],
+    packageBases: [],
+    fetches: { declared: [], replies: {} },
+    isPolicyInline: true,
+  });
+
+  const script = `const first=nixie.inputs.day;
+    nixie.onInputsChanged(next=>nixie.onMessage(message=>nixie.send('updated',[first,next.day,nixie.inputs.day,message].join('/'))));`;
+
+  request.files.push(
+    {
+      path: 'pages/0/index.html',
+      mediaType: 'text/html',
+      base64: Buffer.from(frame.document).toString('base64'),
+    },
+    {
+      path: 'pages/0/chart.js',
+      mediaType: 'text/javascript',
+      base64: Buffer.from(script).toString('base64'),
+    },
+  );
+
+  const result = await drawPicture(request);
+
+  const errors = result.kind === 'picture' ? result.errors : result;
+
+  expect(errors).toStrictEqual(['Monday/Tuesday/Tuesday/current']);
+});
+
+test('it returns the errors a preview reports while drawing', async () => {
+  const reply = await drawPicture(
+    buildMockRenderRequest({
+      script: "console.error('Missing chart values'); window.__nixieReady = true;",
+    }),
+  );
+
+  const errors = reply.kind === 'picture' ? reply.errors : null;
+
+  expect(errors).toStrictEqual(['Missing chart values']);
 });
 
 test('it fetches nothing for a page that asks for a URL of its own', async () => {

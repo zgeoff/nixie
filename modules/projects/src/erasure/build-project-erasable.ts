@@ -64,7 +64,20 @@ export function buildProjectErasable(context: ProjectContext): Erasable<ProjectF
       };
     },
     hide: () => Promise.resolve(),
-    readChildren: () => Promise.resolve([]),
+    readChildren: async (tx, target) => {
+      const copies = await tx
+        .$extendTables<ProjectTables>()
+        .selectFrom('project_copies')
+        .select('sequence')
+        .where('project_id', '=', target.targetID)
+        .execute();
+
+      return copies.map((copy) => ({
+        kind: 'record' as const,
+        targetID: String(copy.sequence),
+        version: null,
+      }));
+    },
     toRequest: (target) => ({ project: target.targetID, references: [] }),
     cleanIndexes: async (target) => {
       const versions = await context.log.writer.db

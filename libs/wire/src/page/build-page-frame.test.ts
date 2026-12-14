@@ -16,6 +16,25 @@ function setupTest() {
   };
 }
 
+test('#buildPageFrame includes the initial inputs safely and limits widget files to one revision', () => {
+  const frame = buildPageFrame({
+    html: '<output></output>',
+    images: new Map(),
+    imageBase: 'https://panel.test/images/',
+    initialMessages: [],
+    isPolicyInline: false,
+    packageBases: [],
+    fetches: { declared: [], replies: null },
+    inputs: { value: '</script><b>' },
+    widgetBase: 'https://panel.test/frames/ticket/',
+  });
+
+  expect(frame.document.split('</script>')).toHaveLength(2);
+  expect(frame.document).toContain('onInputsChanged');
+  expect(frame.policy).toContain("script-src 'unsafe-inline' https://panel.test/frames/ticket/");
+  expect(frame.policy).toContain("connect-src 'none'");
+});
+
 test('#buildPageFrame gives the page no network and no outside files', () => {
   const ctx = setupTest();
 

@@ -2433,15 +2433,15 @@
           "message"
         ]
       },
-      "NotADevice": {
-        "title": "NOT_A_DEVICE",
+      "Stale": {
+        "title": "STALE",
         "type": "object",
         "properties": {
           "defined": {
             "const": true
           },
           "code": {
-            "const": "NOT_A_DEVICE"
+            "const": "STALE"
           },
           "message": {
             "type": "string"
@@ -2454,15 +2454,15 @@
           "message"
         ]
       },
-      "Stale": {
-        "title": "STALE",
+      "NotADevice": {
+        "title": "NOT_A_DEVICE",
         "type": "object",
         "properties": {
           "defined": {
             "const": true
           },
           "code": {
-            "const": "STALE"
+            "const": "NOT_A_DEVICE"
           },
           "message": {
             "type": "string"
@@ -3319,6 +3319,37 @@
           "defined",
           "code",
           "message"
+        ]
+      },
+      "__schema1": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/__schema1"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/__schema1"
+            }
+          }
         ]
       },
       "Forbidden": {
@@ -25541,6 +25572,228 @@
         }
       }
     },
+    "/devices/listRetiredWidgets": {
+      "post": {
+        "operationId": "devices.listRetiredWidgets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widgets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "widget": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "instances": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "instance": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "instance",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "widget",
+                          "name",
+                          "instances"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "widgets"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device session is missing, lapsed or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Unauthorized"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This feature is off in this nixie",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FeatureOff"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/forgetWidget": {
+      "post": {
+        "operationId": "devices.forgetWidget",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientActionID": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "preview": {
+                    "type": "object",
+                    "properties": {
+                      "widget": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "instances": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "instance": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "instance",
+                            "name"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "widget",
+                      "name",
+                      "instances"
+                    ]
+                  }
+                },
+                "required": [
+                  "clientActionID",
+                  "preview"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "started"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device session is missing, lapsed or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Unauthorized"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This feature is off in this nixie, The client action ID belongs to a different action, The project or its instances changed. Check the list again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FeatureOff"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ClientActionIdReused"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Stale"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/devices/list": {
       "post": {
         "operationId": "devices.list",
@@ -35185,7 +35438,19 @@
                                                                   "frame": {
                                                                     "type": "string",
                                                                     "minLength": 1,
-                                                                    "maxLength": 100
+                                                                    "maxLength": 4096
+                                                                  },
+                                                                  "entry": {
+                                                                    "type": "string"
+                                                                  },
+                                                                  "inputs": {
+                                                                    "type": "object",
+                                                                    "propertyNames": {
+                                                                      "type": "string"
+                                                                    },
+                                                                    "additionalProperties": {
+                                                                      "$ref": "#/components/schemas/__schema0"
+                                                                    }
                                                                   },
                                                                   "images": {
                                                                     "maxItems": 20,
@@ -35314,7 +35579,7 @@
                                           "type": "string"
                                         },
                                         "data": {
-                                          "$ref": "#/components/schemas/__schema0"
+                                          "$ref": "#/components/schemas/__schema1"
                                         },
                                         "retain": {
                                           "type": "boolean"

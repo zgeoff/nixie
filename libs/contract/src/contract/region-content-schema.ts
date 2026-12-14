@@ -48,6 +48,17 @@ const declaredFetchSchema = z.object({
 const declaredImagesSchema = z.array(imageIDSchema).max(regionImagesLimit);
 const ticketedImageSchema = z.object({ image: z.string(), ticket: z.string() });
 const ticketedImagesSchema = z.array(ticketedImageSchema).max(regionImagesLimit);
+const widgetInputs = z.record(z.string(), z.json());
+const widgetFile = z.object({ path: z.string(), mediaType: z.string(), base64: z.string() });
+
+const widgetPage = z.object({
+  instance: z.string(),
+  revision: z.string(),
+  entry: z.string(),
+  files: z.array(widgetFile),
+  inputs: widgetInputs,
+  events: z.record(z.string(), z.unknown()).optional(),
+});
 
 // A link element opens a connection from a resource hint that no policy stops, and a frame, object
 // or embed holds a document with no guard of the page's own. A page has no network, and its styles
@@ -69,6 +80,7 @@ export const regionContentSchema = z.union([
           'a page cannot hold a link, frame, object or embed element: it has no network, and its styles go in a style element',
       }),
     images: declaredImagesSchema.optional(),
+    widget: widgetPage.optional(),
     packages: z.array(packageSpecSchema).max(regionPackagesLimit).optional(),
     fetches: z.array(declaredFetchSchema).max(regionFetchesLimit).optional(),
   }),
@@ -80,7 +92,9 @@ export const regionEventContentSchema = z.union([
   ...plainContentSchemas,
   z.object({
     kind: z.literal('html'),
-    frame: z.string().min(1).max(100),
+    frame: z.string().min(1).max(4096),
+    entry: z.string().optional(),
+    inputs: widgetInputs.optional(),
     images: ticketedImagesSchema,
   }),
 ]);

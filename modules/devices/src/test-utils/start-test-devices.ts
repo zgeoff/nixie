@@ -19,6 +19,7 @@ import { seedDevicePackage } from './seed-device-package';
 import { seedLayout } from './seed-layout';
 import { seedScreenOnDevice } from './seed-screen-on-device';
 import { startTestLog } from './start-test-log';
+import { startTestProjects } from './start-test-projects';
 
 export interface StartTestDevicesOptions {
   // the render of the preview tool; absent leaves the tool with no render sandbox
@@ -44,6 +45,7 @@ export async function startTestDevices(options: StartTestDevicesOptions = {}) {
   onTestFinished(() => stack.disposeAsync());
 
   const log = await startTestLog(clock);
+  const projects = await startTestProjects(log);
 
   const streams = createDeviceStreams({ clock });
   const deps = { log, clock };
@@ -57,6 +59,7 @@ export async function startTestDevices(options: StartTestDevicesOptions = {}) {
   });
 
   const preview = {
+    readProjects: () => projects,
     readCallSession,
     ...(options.preview === undefined ? {} : { preview: options.preview }),
     ...(options.fetching === undefined ? {} : { fetching: site.fetching }),
@@ -64,6 +67,7 @@ export async function startTestDevices(options: StartTestDevicesOptions = {}) {
 
   return {
     log,
+    projects,
     clock,
 
     // what a test defers here is disposed before the log stops
@@ -110,6 +114,7 @@ export async function startTestDevices(options: StartTestDevicesOptions = {}) {
     // stream is open yet
     restart: async () => {
       const restarted = await restartTestLog(log, clock);
+      const restoredProjects = await startTestProjects(restarted);
 
       return {
         log: restarted,
@@ -120,6 +125,7 @@ export async function startTestDevices(options: StartTestDevicesOptions = {}) {
           clock,
           streams: createDeviceStreams({ clock }),
           ...preview,
+          readProjects: () => restoredProjects,
         }),
       };
     },

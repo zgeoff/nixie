@@ -15,6 +15,7 @@ export interface RunMigrationsOptions {
   readonly copyDir: string;
 
   readonly requireWriter?: (tx: Transaction<unknown>) => Promise<void>;
+  readonly beforeUpgrade?: (from: number) => Promise<void>;
 }
 
 export interface MigrationReport {
@@ -35,6 +36,10 @@ export async function runMigrations(
     await requireReadableSchema(stored, writes, options.copyDir);
 
     return { from: stored.version, to: stored.version, copyPath: null };
+  }
+
+  if (stored.version > 0) {
+    await options.beforeUpgrade?.(stored.version);
   }
 
   const copyPath = await createCopyBeforeMigration(db, stored.version, options.copyDir);

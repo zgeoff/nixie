@@ -55,7 +55,18 @@ const messageHolder: { messages: readonly Extract<DeviceEvent, { kind: 'message'
   messages: [],
 };
 
+const retiredInstance = z.object({ instance: z.string(), name: z.string() });
+
+const retiredWidgets = new Collection({
+  schema: z.object({
+    widget: z.string(),
+    name: z.string(),
+    instances: z.array(retiredInstance),
+  }),
+});
+
 export const deviceStore = {
+  retiredWidgets,
   resizes,
   pageErrors,
   pageEvents,
@@ -70,6 +81,7 @@ export const deviceStore = {
     screenSwitches.findFirst((query) => query.where({ sessionID }))?.isOn ??
     screenSessions.findFirst((query) => query.where({ sessionID })) === undefined,
   reset: (): void => {
+    retiredWidgets.clear();
     resizes.clear();
     pageErrors.clear();
     pageEvents.clear();

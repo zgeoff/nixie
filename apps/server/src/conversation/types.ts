@@ -9,6 +9,7 @@ import type { Mcp } from '@heynixie/mcp';
 import type { ConversationMemoryStore, LogIndex } from '@heynixie/memory';
 import type { NotebookToolStore } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
+import type { Projects } from '@heynixie/projects';
 import type { SkillVendorContext } from '@heynixie/skills';
 import type { ActionQueue, ToolDefinition, ToolSource } from '@heynixie/tools/definition';
 import type { ConnectionScope, WrittenAsk } from '@heynixie/tools/run';
@@ -69,6 +70,7 @@ export interface ConversationEndpointTools {
 
   // the open streams of each device, which the API's device calls share; null while the devices
   // feature is off
+  readonly readProjects: () => Projects | null;
   readonly deviceStreams: DeviceStreams | null;
 
   // the fetch sandbox, backoff and registry that device pages reach the web through; null while the

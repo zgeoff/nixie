@@ -147,23 +147,26 @@ function issueTickets(
   deviceID: string,
   layout: LayoutView | null,
 ): ReadonlyMap<string, IssuedTickets> {
-  return new Map(
-    (layout?.regions ?? []).flatMap((region) =>
-      region.shown?.content.kind === 'html'
-        ? [
-            [
-              region.name,
-              streams.tickets.issue(
-                deviceID,
-                region.name,
-                region.shown.shownID,
-                region.shown.content.images ?? [],
-              ),
-            ] as const,
-          ]
-        : [],
-    ),
-  );
+  const tickets = new Map<string, IssuedTickets>();
+
+  for (const region of layout?.regions ?? []) {
+    const shown = region.shown;
+
+    if (shown?.content.kind !== 'html') {
+      continue;
+    }
+
+    const issued = streams.tickets.issue(
+      deviceID,
+      region.name,
+      shown.shownID,
+      shown.content.images ?? [],
+    );
+
+    tickets.set(region.name, issued);
+  }
+
+  return tickets;
 }
 
 // Waits for a commit, or for the delay on the stream's own clock, so a clock that a test or a

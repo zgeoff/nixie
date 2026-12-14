@@ -322,6 +322,15 @@ export async function startConversationEndpoint(
           definitions: options.context.definitions,
           clock: options.context.clock,
           streams: deviceStreams,
+          readProjects: () => {
+            const projects = tools.readProjects();
+
+            if (!projects) {
+              throw new Error('a tool call ran before project storage started');
+            }
+
+            return projects;
+          },
           readCallSession: makeReadCallSession(options.context.log),
           fetching,
           ...(tools.render === null

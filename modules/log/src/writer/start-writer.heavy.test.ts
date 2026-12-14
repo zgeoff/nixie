@@ -3,11 +3,13 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Migration } from '@heynixie/db/database';
+import { startDatabase } from '@heynixie/db/database';
 import { nixieSchema, pauseMigrationVersion, reopenToOlderReaders } from '@heynixie/db/migration';
 import { sql } from 'kysely';
 import { pauseNixieInTransaction } from '../pause/pause-nixie-in-transaction';
 import { runLogReset } from '../record/run-log-reset';
 import { withWriteTransaction } from '../record/with-write-transaction';
+import { seedLegacyRegion } from '../test-utils/seed-legacy-region';
 import { startTestLog } from '../test-utils/start-test-log';
 import { claimWriterLock } from './claim-writer-lock';
 import { localDataStorage } from './local-data-storage';
@@ -20,6 +22,59 @@ async function setupTest() {
 
   return { dataDir, stubServer: join(import.meta.dir, '..', 'test-utils', 'run-stub-server.ts') };
 }
+
+test('it keeps a local backup pair before replacing old device layouts', async () => {
+  const ctx = await setupTest();
+
+  const earlier = await startWriter({
+    dataDir: ctx.dataDir,
+    schema: { migrations: nixieSchema.migrations.slice(0, 129), oldestReader: 129 },
+  });
+
+  try {
+    await seedLegacyRegion(earlier);
+  } finally {
+    await earlier.stop();
+  }
+
+  const writer = await startWriter({ dataDir: ctx.dataDir });
+
+  onTestFinished(() => writer.stop());
+
+  const entries = await readdir(ctx.dataDir);
+
+  const directory = entries.find((entry) => entry.startsWith('before-widgets-'));
+
+  expect(directory).toBeDefined();
+
+  const folder = join(ctx.dataDir, directory ?? '');
+
+  const files = await readdir(folder);
+
+  expect(files.toSorted()).toStrictEqual(['keys.db', 'nixie.db']);
+
+  const copy = startDatabase(join(folder, 'nixie.db'), { readonly: true });
+
+  onTestFinished(() => copy.destroy());
+
+  const saved = await sql`select region from device_regions`.execute(copy);
+  const current = await sql`select region from device_regions`.execute(writer.db);
+
+  expect(saved.rows).toStrictEqual([{ region: 'weather' }]);
+  expect(current.rows).toStrictEqual([]);
+
+  await seedLegacyRegion(writer);
+
+  await writer.stop();
+
+  const restarted = await startWriter({ dataDir: ctx.dataDir });
+
+  onTestFinished(() => restarted.stop());
+
+  const kept = await sql`select region from device_regions`.execute(restarted.db);
+
+  expect(kept.rows).toStrictEqual([{ region: 'weather' }]);
+});
 
 test('it refuses to start when statfs reports a network filesystem', async () => {
   const ctx = await setupTest();

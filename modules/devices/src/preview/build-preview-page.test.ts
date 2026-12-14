@@ -13,6 +13,72 @@ function setupTest() {
   return { assets };
 }
 
+test('it serves the entry and assets of one widget under its own preview path', () => {
+  const ctx = setupTest();
+
+  const files = buildPreviewPage({
+    assets: ctx.assets,
+    surface: {
+      kind: 'layout',
+      layout: {
+        layoutID: 'pane',
+        rows: ['1fr'],
+        columns: ['1fr'],
+        regions: [
+          {
+            name: 'board',
+            column: 1,
+            row: 1,
+            columnSpan: 1,
+            rowSpan: 1,
+            background: null,
+            shown: {
+              shownID: 'view',
+              sequence: 1,
+              untilMs: null,
+              content: {
+                kind: 'html',
+                html: '<script src="../chart.js"></script>',
+                widget: {
+                  entry: 'view/index.html',
+                  instance: 'chart',
+                  revision: 'blue',
+                  inputs: { day: 'Monday' },
+                  files: [
+                    {
+                      path: 'chart.js',
+                      mediaType: 'text/javascript',
+                      base64: Buffer.from(
+                        "import '/rpc/device/packages/ink@1.0.0/brush.js';",
+                      ).toString('base64'),
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+    images: new Map(),
+    nowMs: 1000,
+    timeZone: 'UTC',
+    theme: 'light',
+  });
+
+  const page = files.find((file) => file.path === 'pages/0/view/index.html');
+
+  expect(Buffer.from(page?.base64 ?? '', 'base64').toString()).toContain('Monday');
+
+  expect(files.find((file) => file.path === 'pages/0/chart.js')).toStrictEqual({
+    path: 'pages/0/chart.js',
+    mediaType: 'text/javascript',
+    base64: Buffer.from(
+      "import 'http://nixie-render.invalid/packages/ink@1.0.0/brush.js';",
+    ).toString('base64'),
+  });
+});
+
 test('it sends the browser the grid and assigned content without stored record details', () => {
   const ctx = setupTest();
 

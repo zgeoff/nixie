@@ -5,6 +5,7 @@ import type { Log } from '@heynixie/log/records';
 import { deviceRegionShownCodec } from '../record/device-region-shown-codec';
 import { readScreenRecord } from '../screen/read-screen-record';
 import type { ShownRegion } from '../types';
+import { readWidgetPlacement } from '../widget/read-widget-placement';
 import { isRegionActive } from './is-region-active';
 
 // What a region shows now, from the record its row points at. A record whose minutes passed gives
@@ -27,6 +28,22 @@ export async function readRegionState(
     const payload = deviceRegionShownCodec.decode(record.payload);
 
     if (isRegionActive(payload.until, nowMs)) {
+      if (payload.instance !== undefined) {
+        const placement = await readWidgetPlacement(log, payload.instance);
+
+        if (placement === null) {
+          return null;
+        }
+
+        return {
+          shownID: `${payload.shownID}.${placement.revision}`,
+          sequence: next.sequence,
+          content: placement.content,
+          untilMs: payload.until,
+          callSequence: placement.callSequence,
+        };
+      }
+
       return readShown(log, next.sequence, payload, record.fields['content']);
     }
 

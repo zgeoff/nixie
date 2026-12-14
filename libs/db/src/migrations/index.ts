@@ -129,6 +129,8 @@ import { deviceContentCopiesMigration } from './0127-device-content-copies-migra
 import { notebookChecklistsMigration } from './0128-notebook-checklists-migration';
 import { toolResultParentIndexMigration } from './0129-tool-result-parent-index-migration';
 import { projectsMigration } from './0130-projects-migration';
+import { widgetLayoutsMigration } from './0131-widget-layouts-migration';
+import { widgetsMigration } from './0132-widgets-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -334,4 +336,6 @@ export const migrationFiles: readonly MigrationFile[] = [
     module: { toolResultParentIndexMigration },
   },
   { fileName: '0130-projects-migration.ts', module: { projectsMigration } },
+  { fileName: '0131-widget-layouts-migration.ts', module: { widgetLayoutsMigration } },
+  { fileName: '0132-widgets-migration.ts', module: { widgetsMigration } },
 ];

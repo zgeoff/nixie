@@ -1,4 +1,4 @@
-import type { ContractClient } from '@heynixie/contract';
+import type { ContractClient, PageData } from '@heynixie/contract';
 import { devicePagePaths } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import type { ReactNode } from 'react';
@@ -17,6 +17,8 @@ export interface PageRegionProps {
 
   // the ticket that the frame's path ends with
   readonly frame: string;
+  readonly entry?: string | undefined;
+  readonly inputs?: Record<string, PageData> | undefined;
 
   // each message that the assistant sent since the stream opened, oldest first
   readonly messages: readonly PageDelivery[];
@@ -35,7 +37,12 @@ export interface PageRegionProps {
 export function PageRegion(props: PageRegionProps): ReactNode {
   const frame = useRef<HTMLIFrameElement>(null);
   const [readyCount, setReadyCount] = useState(0);
-  const delivered = useRef({ messageID: 0, readyCount: 0 });
+
+  const delivered = useRef({
+    messageID: props.inputs === undefined ? 0 : (props.messages.at(-1)?.id ?? 0),
+    readyCount: 0,
+  });
+
   const sendEvent = useSendPageEvent();
   const nixie = useNixieClient();
   const heardNotice = useRef(0);
@@ -85,6 +92,15 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   }, [region, shown, onFail, onTouch, sendEvent, client]);
 
   useEffect(() => {
+    if (readyCount > 0 && props.inputs !== undefined) {
+      frame.current?.contentWindow?.postMessage(
+        { nixie: true, type: 'inputs', data: props.inputs },
+        '*',
+      );
+    }
+  }, [readyCount, props.inputs]);
+
+  useEffect(() => {
     const target = frame.current?.contentWindow;
 
     if (readyCount === 0 || target === null || target === undefined) {
@@ -127,9 +143,17 @@ export function PageRegion(props: PageRegionProps): ReactNode {
     heardNotice.current = props.notices.at(-1)?.id ?? heardNotice.current;
   }, [readyCount, props.notices, region, shown]);
 
-  return (
-    <PageFrame ref={frame} region={region} source={`${devicePagePaths.frames}${props.frame}`} />
-  );
+  const base = `${devicePagePaths.frames}${props.frame}`;
+
+  const source =
+    props.entry === undefined
+      ? base
+      : `${base}/${props.entry
+          .split('/')
+          .map((segment) => encodeURIComponent(segment))
+          .join('/')}?entry`;
+
+  return <PageFrame ref={frame} region={region} source={source} />;
 }
 
 interface DataAsk {

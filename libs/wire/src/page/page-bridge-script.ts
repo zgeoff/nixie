@@ -5,6 +5,10 @@ export const pageBridgeScript = `(function () {
   var images = __IMAGES__;
   var fetches = __FETCHES__;
   var handlers = [];
+  var inputs = JSON.parse(__INPUTS__);
+  var isWidget = inputs !== null;
+  var inputHandlers = [];
+  var inputKey = JSON.stringify(inputs);
   var dataHandlers = [];
   var dataRequests = {};
   var dataRequestCount = 0;
@@ -202,7 +206,7 @@ export const pageBridgeScript = `(function () {
 
   function receive(data) {
     if (handlers.length === 0) {
-      buffer.push(data);
+      if (!isWidget) buffer.push(data);
       return;
     }
     handlers.slice().forEach(function (handler) {
@@ -221,6 +225,19 @@ export const pageBridgeScript = `(function () {
     }
     if (message.type === 'message') {
       receive(message.data);
+    } else if (message.type === 'inputs') {
+      var nextKey = JSON.stringify(message.data);
+      if (nextKey !== inputKey) {
+        inputKey = nextKey;
+        inputs = message.data;
+        inputHandlers.slice().forEach(function (handler) {
+          try {
+            handler(inputs);
+          } catch (error) {
+            post({ type: 'error', message: String(error && error.stack ? error.stack : error) });
+          }
+        });
+      }
     } else if (message.type === 'data-result') {
       var request = dataRequests[message.id];
       delete dataRequests[message.id];
@@ -245,6 +262,13 @@ export const pageBridgeScript = `(function () {
   window.addEventListener('error', function (event) {
     post({ type: 'error', message: String(event.message || 'Uncaught error') });
   });
+
+  window.addEventListener('error', function (event) {
+    if (event.target && event.target !== window && event.target.getAttribute) {
+      var path = event.target.getAttribute('src');
+      if (path) post({ type: 'error', message: 'Could not load ' + path });
+    }
+  }, true);
 
   window.addEventListener('unhandledrejection', function (event) {
     post({ type: 'error', message: 'Unhandled rejection: ' + String(event.reason) });
@@ -275,6 +299,8 @@ export const pageBridgeScript = `(function () {
 
   Object.defineProperty(window, 'nixie', {
     value: Object.freeze({
+      get inputs() { return inputs; },
+      onInputsChanged: function (handler) { inputHandlers.push(handler); },
       send: function (name, data, options) {
         var message = { type: 'event', name: String(name), wake: !!(options && options.wake === true) };
         if (data !== undefined) {

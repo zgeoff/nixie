@@ -1,0 +1,41 @@
+import { readProjectCodec } from '@heynixie/projects';
+import { instanceSchema } from '../schema/manifest-schema';
+import type { InstanceRow, WidgetLog, WidgetTables } from '../types';
+import { WidgetError } from '../widget-error';
+
+export async function readInstance(log: WidgetLog, reference: string) {
+  const instances = log.writer.db
+    .$extendTables<WidgetTables>()
+    .selectFrom('widget_instances')
+    .selectAll();
+
+  const byID = await instances.where('instance_id', '=', reference).executeTakeFirst();
+
+  if (byID) {
+    return readNamed(log, byID);
+  }
+
+  const rows = await instances.execute();
+
+  for (const row of rows) {
+    const named = await readNamed(log, row);
+
+    if (named.state.name === reference) {
+      return named;
+    }
+  }
+
+  return null;
+}
+
+async function readNamed(log: WidgetLog, row: InstanceRow) {
+  const codec = await readProjectCodec(log, 'widgets', row.widget_id);
+
+  if (!codec) {
+    throw new WidgetError('UNAVAILABLE', 'The instance project is unavailable.');
+  }
+
+  const raw = await codec.open(row.instance_id, row.state);
+
+  return { row, codec, state: instanceSchema.parse(raw) };
+}

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { buildDeviceTools, startPageFetches } from '@heynixie/devices';
-import { startTestDevices } from '@heynixie/devices/test-utils';
+import { startPageFetches } from '@heynixie/devices';
+import { buildInlineTools, startTestDevices } from '@heynixie/devices/test-utils';
 import type { RuleEntry } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { waitForCondition } from '@heynixie/testing';
@@ -22,7 +22,7 @@ async function setupTest(rules: readonly RuleEntry[]) {
 
   await ctx.seed.layout(device.deviceID);
 
-  const tools = buildDeviceTools({
+  const tools = buildInlineTools({
     log: ctx.log,
     definitions: ctx.definitions,
     clock: ctx.clock,

@@ -22,7 +22,7 @@ export function buildDeviceAddPackageTool(options: DeviceToolOptions): ToolDefin
     description:
       'Installs one npm package at an exact version, so a page in a device region can load it, ' +
       'and returns the list of its files. Use it when a page needs a library, such as a chart ' +
-      'library. Then name it as name@version in the packages of device.region. It refuses a ' +
+      'library. Then name it as name@version in the packages of widget.write. It refuses a ' +
       'range or a tag in place of the version, a tarball whose hash differs from the one the ' +
       "registry lists, and a package over 5 MiB once unpacked. Unless one of {{ owner.name }}'s " +
       'rules allows the install, it waits for {{ owner.name }} to approve it.',

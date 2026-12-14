@@ -30,7 +30,7 @@ export interface DeviceFetchingOptions {
   readonly findDeclaration: (tool: string) => EffectDeclaration | null;
 }
 
-const regionToolName = 'device.region';
+const pageTools = new Set(['device.region', 'device.layout_restore', 'widget.publish']);
 
 // What the device tools need to reach the web: the fetch sandbox, and a check that asks the decision
 // point again, with no card, whether the rules in force now allow the hosts of a page that an
@@ -46,7 +46,7 @@ export function makeDeviceFetching(options: DeviceFetchingOptions): DeviceFetchi
     checkHosts: async (callSequence, hosts) => {
       const stored = await readStoredCall(options.log, callSequence);
 
-      if (stored?.tool !== regionToolName) {
+      if (stored === null || !pageTools.has(stored.tool)) {
         return false;
       }
 

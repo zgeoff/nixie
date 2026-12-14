@@ -1,6 +1,19 @@
 import { expect, test } from 'bun:test';
 import { renderPageEvent } from './render-page-event';
 
+test('it names the widget instance and revision that sent the event', () => {
+  const lines = renderPageEvent({
+    deviceName: 'tablet',
+    region: 'bay',
+    instance: 'board',
+    revision: 'blue',
+    name: 'click',
+    data: null,
+  });
+
+  expect(lines[0]).toBe('a page event from tablet, region bay, instance board, revision blue');
+});
+
 test('#renderPageEvent says where the event came from before the page text', () => {
   const lines = renderPageEvent(
     { deviceName: 'hall display', region: 'pond', name: 'touched', data: { ripples: 3 } },

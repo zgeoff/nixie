@@ -99,7 +99,7 @@ test('it reads the current assignment after expiry and returns null after a forg
 
   expect(current).toMatchObject({ result: { content: { markdown: 'Sunrise' } } });
   expect(previous).toMatchObject({ result: { content } });
-  expect(blank).toMatchObject({ result: { content: null } });
+  expect(blank).toMatchObject({ result: { instance: null } });
 });
 
 test('it refuses an unknown device or region and a screen that is off', async () => {

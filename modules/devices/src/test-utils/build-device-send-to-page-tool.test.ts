@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startTestDevices } from '../test-utils';
+import { startTestDevices } from './start-test-devices';
 
 async function setupTest() {
   const ctx = await startTestDevices();

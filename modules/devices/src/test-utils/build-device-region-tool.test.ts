@@ -7,9 +7,9 @@ import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runApprovedCall, runToolCall } from '@heynixie/tools/run';
 import type { ToolCallOptions } from '@heynixie/tools/run';
 import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
-import { startTestDevices } from '../test-utils';
-import { buildDeviceTools } from './build-device-tools';
-import { writeRegion } from './write-region';
+import { writeRegion } from '../tool/write-region';
+import { buildInlineTools } from './build-inline-tools';
+import { startTestDevices } from './start-test-devices';
 
 async function setupTest() {
   const ctx = await startTestDevices();
@@ -22,7 +22,7 @@ async function setupTest() {
     readCallSession: ctx.readCallSession,
   };
 
-  const tools = buildDeviceTools(options);
+  const tools = buildInlineTools(options);
 
   const run: ToolRun = {
     runID: 'run-1',

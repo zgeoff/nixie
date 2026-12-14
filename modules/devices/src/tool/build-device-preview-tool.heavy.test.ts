@@ -18,8 +18,8 @@ import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-u
 import invariant from 'tiny-invariant';
 import { followDevice } from '../stream/follow-device';
 import { seedScreenOnDevice, startTestDevicesAPI } from '../test-utils';
+import { buildInlineTools } from '../test-utils/build-inline-tools';
 import { seedLayout } from '../test-utils/seed-layout';
-import { buildDeviceTools } from './build-device-tools';
 import type { DevicePreviewOptions } from './device-tool-options';
 import { writeShow } from './write-show';
 
@@ -55,7 +55,7 @@ async function setupTest() {
 
   await seedLayout(options, device);
 
-  const tools = buildDeviceTools(options);
+  const tools = buildInlineTools(options);
   const registry = buildToolRegistry(tools, testToolTextValues);
 
   const run = {
