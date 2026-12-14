@@ -102,8 +102,8 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   }, [readyCount, props.inputs, inputKey]);
 
   useEffect(() => {
-    if (!inputKey || readyCount === 0) {
-      return;
+    if (inputKey === undefined || readyCount === 0) {
+      return () => {};
     }
 
     const timer = setInterval(() => {

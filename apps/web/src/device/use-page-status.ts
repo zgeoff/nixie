@@ -9,8 +9,8 @@ export function usePageStatus(page: string | undefined) {
   const report = useRef<((status: Status) => void) | undefined>(undefined);
 
   useLayoutEffect(() => {
-    if (!page) {
-      return;
+    if (page === undefined) {
+      return () => {};
     }
 
     const view = crypto.randomUUID();

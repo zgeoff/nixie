@@ -22,7 +22,7 @@ test('it sends unmount last even while a previous report is in flight', async ()
 
   const view = deviceStore.pageStatuses[0]?.view;
 
-  invariant(view);
+  invariant(view !== undefined);
 
   expect(deviceStore.pageStatuses).toStrictEqual([
     { page, view, status: { inputKey, handlers: ['onData'] } },
