@@ -27,9 +27,9 @@ the device can retry and get the original sequence. For the same identity and op
 compares the thread, attachment counts and any text and bytes still readable. Keeping a fingerprint
 of the original message would leave a way to recognise it after a forget.
 
-When opening a transcript, the host combines readable history with the current prompt and
-[memory](./memory.md). It leaves the pending inbox out of that history because the turn supplies
-those messages separately. Pinned memory can change between turns, so the host can send updates
+When the host starts a turn with a new transcript, it combines readable history with the current
+prompt and [memory](./memory.md). The host leaves pending inbox messages out of that history because
+it sends them separately. Pinned memory can change between turns, so the host can send updates
 without replaying the entire opening.
 
 The host records which inbox entries contributed to each input. The step commits its read progress
@@ -62,8 +62,9 @@ the host can ask for a summary before trying the turn request again.
 
 When asking for a summary, the host replaces images with text and sends no tools. On success the
 host commits the model's answer, the summary and a fresh transcript opening together. Only then can
-it discard the superseded transcript's keys. The opening keeps the tools the model already loaded so
-it can continue using them without another search.
+it discard the superseded transcript's keys. The model keeps the same prompt and tools through
+compaction and can reuse loaded tools without another search. The host checks for changes to the
+prompt and tools together at the start of the next turn.
 
 A step can ask for one summary. When a threshold summary fails, the turn can continue on the
 existing transcript. When the host needs a summary to recover from overflow, failure stops the step.

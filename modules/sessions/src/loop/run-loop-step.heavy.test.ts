@@ -126,7 +126,7 @@ async function setupTest() {
 
   await createConversationTask(host.context);
 
-  return {
+  const ctx = {
     ...host,
     clock,
     noteReads,
@@ -239,6 +239,39 @@ async function setupTest() {
       });
 
       return entries.map((entry) => entry.record);
+    },
+  };
+
+  return {
+    ...ctx,
+    startTurnWithNewTool: async () => {
+      ctx.server.expose(['boxxy.item_get']);
+
+      const started = await ctx.startRunner(
+        [
+          {
+            kind: 'answer',
+            answer: buildMockLoopCallAnswer([
+              { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
+            ]),
+          },
+          {
+            kind: 'answer',
+            answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+          },
+          { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+          { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+          { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
+        ],
+        { toolSearch: true, toolNames: ['boxxy.*'] },
+      );
+
+      await ctx.writeMessage('What grows in bed 3?');
+      await ctx.runNextStep(started.runner);
+
+      ctx.server.expose(['boxxy.item_get', 'boxxy.item_list']);
+
+      return started;
     },
   };
 }
@@ -1519,32 +1552,7 @@ test('it opens a compaction with each loaded tool unflagged and the same tools h
 
 test('it keeps the prompt and tools together when a server gains a tool during a turn that compacts', async () => {
   const ctx = await setupTest();
-
-  ctx.server.expose(['boxxy.item_get']);
-
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: buildMockLoopCallAnswer([
-          { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
-        ]),
-      },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
-    ],
-    { toolSearch: true, toolNames: ['boxxy.*'] },
-  );
-
-  await ctx.writeMessage('What grows in bed 3?');
-  await ctx.runNextStep(started.runner);
-
-  ctx.server.expose(['boxxy.item_get', 'boxxy.item_list']);
+  const started = await ctx.startTurnWithNewTool();
 
   await ctx.runNextStep(started.runner);
 
@@ -1556,28 +1564,17 @@ test('it keeps the prompt and tools together when a server gains a tool during a
 
   const fields = transcriptOpenedFieldsSchema.parse(compacted.erasable.fields);
 
-  await ctx.writeMessage('What about bed 4?');
-  await ctx.runNextStep(started.runner);
-
-  const next = started.scripted.sent.at(-1);
-
-  invariant(next?.type === 'request');
-
   expect({
     reasons: openings.map((record) => record.payload['reason']),
     toolsHashes: new Set(openings.map((record) => record.payload['toolsHash'])).size,
     systemHashes: new Set(openings.map((record) => record.payload['systemHash'])).size,
     compacted: fields.system,
-    nextPrompt: next.input.system,
-    nextTools: next.input.tools.map((tool) => tool.name),
     tools: fields.tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
   }).toStrictEqual({
     reasons: ['first', 'compaction'],
     toolsHashes: 1,
     systemHashes: 1,
     compacted: expect.stringContaining('- boxxy: 1 '),
-    nextPrompt: expect.stringContaining('- boxxy: 2 '),
-    nextTools: expect.arrayContaining(['mcp__nixie__boxxy_item_list']),
     tools: [
       ['mcp__nixie__notes_read', false],
       ['mcp__nixie__beds_photo', true],
@@ -1587,4 +1584,20 @@ test('it keeps the prompt and tools together when a server gains a tool during a
       ['mcp__nixie__tool_search', false],
     ],
   });
+});
+
+test('it updates the prompt and tools together on the next turn after compaction', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.startTurnWithNewTool();
+
+  await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('What about bed 4?');
+  await ctx.runNextStep(started.runner);
+
+  const next = started.scripted.sent.at(-1);
+
+  invariant(next?.type === 'request');
+
+  expect(next.input.system).toContain('- boxxy: 2 ');
+  expect(next.input.tools.map((tool) => tool.name)).toContain('mcp__nixie__boxxy_item_list');
 });
