@@ -6,9 +6,18 @@ import invariant from 'tiny-invariant';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
 
 function setupTest() {
+  const options = {
+    isGoogleOff: true,
+    isDevicesOff: true,
+    isMcpOff: true,
+    isComputerOff: true,
+    isCodeOff: true,
+  };
+
   return {
     startAllowedForget: async () => {
       const nixie = await startInProcessNixie({
+        ...options,
         hasStarterRules: false,
         beforeStart: async (files) => {
           const definitions = join(dirname(files.configPath), 'definitions');
@@ -43,7 +52,7 @@ function setupTest() {
     },
 
     startStarterRulesForget: async () => {
-      const nixie = await startInProcessNixie();
+      const nixie = await startInProcessNixie(options);
       const api = await createTestClient(nixie);
 
       nixie.guest.addReplies({ text: 'Noted.' });
