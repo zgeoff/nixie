@@ -363,7 +363,7 @@ test('it reads the selected widget skill by its qualified name', async () => {
   });
 });
 
-test.each(['skill.edit', 'skill.write'])('it refuses %s on a bundled skill', async (tool) => {
+test('it refuses skill.edit on a bundled skill', async () => {
   const base = setupTest();
 
   fillDefinitionSections({ devices: {} });
@@ -381,15 +381,32 @@ test.each(['skill.edit', 'skill.write'])('it refuses %s on a bundled skill', asy
 
   invariant(version);
 
-  const input =
-    tool === 'skill.edit'
-      ? { name, version, append: 'An extra step.' }
-      : {
-          name,
-          files: [{ path: 'SKILL.md', text: 'Different.' }],
-        };
+  const outcome = await ctx.call('skill.edit', { name, version, append: 'An extra step.' });
 
-  const outcome = await ctx.call(tool, input);
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'devices:widgets is a read-only module skill.',
+  });
+});
+
+test('it refuses skill.write on a bundled skill', async () => {
+  const base = setupTest();
+
+  fillDefinitionSections({ devices: {} });
+
+  const ctx = await base.startSkillRegistry();
+
+  const name = 'devices:widgets';
+
+  await mkdir(ctx.root);
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\nskills: [devices:widgets]\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await runDefinitionsSeed(ctx.parts);
+
+  const outcome = await ctx.call('skill.write', {
+    name,
+    files: [{ path: 'SKILL.md', text: 'Different.' }],
+  });
 
   expect(outcome).toStrictEqual({
     status: 'error',

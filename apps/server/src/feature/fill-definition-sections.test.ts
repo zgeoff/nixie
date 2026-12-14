@@ -89,12 +89,7 @@ test('it lists the selected module skill in the conversation catalog', async () 
   });
 });
 
-test.each([
-  { tool: 'widget.write', seen: false, covered: true },
-  { tool: 'widget.edit', seen: false, covered: true },
-  { tool: 'widget.write', seen: true, covered: false },
-  { tool: 'widget.list', seen: false, covered: false },
-])('it checks coverage of $tool when seen is $seen', async (row) => {
+test.each(['widget.write', 'widget.edit'])('it provides the API on the first %s', async (tool) => {
   setupTest();
   fillDefinitionSections({ devices: {} });
 
@@ -109,24 +104,43 @@ test.each([
   const inForce = seeded.inForce;
   const query = { inForce, list: inForce.conversationSkills };
   const context = { log: ctx.log, coveredTools: new Map<string, readonly string[]>() };
-  const previous = row.seen ? query.list : [];
 
-  const seen = new Set(previous);
+  const result = await readCoveringSkills(context, query, tool, new Set());
+
+  expect(result).toStrictEqual([
+    {
+      name: 'devices:widgets',
+      skillHash: expect.any(String),
+      text: expect.stringContaining('nixie.onInputsChanged(draw)'),
+      files: [],
+    },
+  ]);
+});
+
+test.each([
+  { tool: 'widget.write', previous: ['devices:widgets'] },
+  { tool: 'widget.list', previous: [] },
+])('it skips the widget skill for $tool with previous reads $previous', async (row) => {
+  setupTest();
+  fillDefinitionSections({ devices: {} });
+
+  const ctx = await startTestDefinitions();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\nskills: [devices:widgets]\n');
+
+  const seeded = await ctx.seed();
+
+  invariant(seeded.status !== 'refused');
+
+  const inForce = seeded.inForce;
+  const query = { inForce, list: inForce.conversationSkills };
+  const context = { log: ctx.log, coveredTools: new Map<string, readonly string[]>() };
+
+  const seen = new Set(row.previous);
 
   const result = await readCoveringSkills(context, query, row.tool, seen);
 
-  const expected = row.covered
-    ? [
-        {
-          name: 'devices:widgets',
-          skillHash: expect.any(String),
-          text: expect.stringContaining('nixie.onInputsChanged(draw)'),
-          files: [],
-        },
-      ]
-    : [];
-
-  expect(result).toStrictEqual(expected);
+  expect(result).toStrictEqual([]);
 });
 
 test('it lets a task name the widget skill independently of the conversation', async () => {
@@ -206,8 +220,11 @@ test('it hides the disabled module skill even when the next seed fails', async (
   const ctx = await startTestDefinitions();
 
   const manifest = join(ctx.root, 'nixie.yaml');
+  const folder = join(ctx.root, 'skills', 'widgets');
 
-  await writeFile(manifest, 'format: 4\nskills: [devices:widgets]\n');
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, 'SKILL.md'), widgetSkill.text);
+  await writeFile(manifest, 'format: 4\nskills: [widgets, devices:widgets]\n');
 
   await ctx.seed();
 
@@ -219,6 +236,6 @@ test('it hides the disabled module skill even when the next seed fails', async (
 
   invariant(refused.status === 'refused');
 
-  expect(refused.inForce?.skills).toStrictEqual([]);
-  expect(refused.inForce?.conversationSkills).toStrictEqual([]);
+  expect(refused.inForce?.skills.map((skill) => skill.name)).toStrictEqual(['widgets']);
+  expect(refused.inForce?.conversationSkills).toStrictEqual(['widgets']);
 });
