@@ -14,7 +14,6 @@ import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
 import type { MessageAnswer } from './build-message-record';
 import { buildTranscriptInput } from './build-transcript-input';
-import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
 import { isImageUpdate } from './is-image-update';
@@ -32,9 +31,6 @@ export interface CompactionPlan {
 
   // the context of the transcript's newest answer, or null when it has none
   readonly contextSize: number | null;
-
-  // the system prompt and the tool list that the new opening holds
-  readonly sent: OpeningDefinitions;
 }
 
 // `stopped`: an interrupt aborted the request, or another step ended it. `failed` holds the error
@@ -155,7 +151,6 @@ async function runCompactionAnswer(
     summary,
     trigger: plan.trigger,
     contextSize: plan.contextSize,
-    sent: plan.sent,
   });
 
   if (opening === null) {

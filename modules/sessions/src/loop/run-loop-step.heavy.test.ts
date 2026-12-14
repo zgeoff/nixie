@@ -10,6 +10,7 @@ import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask, recoveryNoticeCodec } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
+import { collectToolGroupLines } from '@heynixie/tools/groups';
 import { buildToolSearchTool } from '@heynixie/tools/search';
 import { buildMockToolDefinition, buildServerToolSource } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -144,6 +145,13 @@ async function setupTest() {
       });
 
       const runner = await startConversationRunner({
+        readToolGroups: () =>
+          Promise.resolve(
+            collectToolGroupLines(server.source.toolNames(), ['boxxy'], {
+              ownerName: 'the owner',
+              serverDescriptions: {},
+            }),
+          ),
         context: host.context,
 
         harness: bindHarness(profile),
@@ -1509,7 +1517,7 @@ test('it opens a compaction with each loaded tool unflagged and the same tools h
   });
 });
 
-test("it opens a compaction with the superseded opening's tools and hash when a server gains a tool before the compacting step", async () => {
+test('it keeps the prompt and tools together when a server gains a tool during a turn that compacts', async () => {
   const ctx = await setupTest();
 
   ctx.server.expose(['boxxy.item_get']);
@@ -1528,6 +1536,7 @@ test("it opens a compaction with the superseded opening's tools and hash when a 
       },
       { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
       { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
     ],
     { toolSearch: true, toolNames: ['boxxy.*'] },
   );
@@ -1545,15 +1554,30 @@ test("it opens a compaction with the superseded opening's tools and hash when a 
 
   invariant(compacted?.erasable.status === 'readable', 'the compaction wrote no opening');
 
+  const fields = transcriptOpenedFieldsSchema.parse(compacted.erasable.fields);
+
+  await ctx.writeMessage('What about bed 4?');
+  await ctx.runNextStep(started.runner);
+
+  const next = started.scripted.sent.at(-1);
+
+  invariant(next?.type === 'request');
+
   expect({
     reasons: openings.map((record) => record.payload['reason']),
     toolsHashes: new Set(openings.map((record) => record.payload['toolsHash'])).size,
-    tools: transcriptOpenedFieldsSchema
-      .parse(compacted.erasable.fields)
-      .tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
+    systemHashes: new Set(openings.map((record) => record.payload['systemHash'])).size,
+    compacted: fields.system,
+    nextPrompt: next.input.system,
+    nextTools: next.input.tools.map((tool) => tool.name),
+    tools: fields.tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
   }).toStrictEqual({
     reasons: ['first', 'compaction'],
     toolsHashes: 1,
+    systemHashes: 1,
+    compacted: expect.stringContaining('- boxxy: 1 '),
+    nextPrompt: expect.stringContaining('- boxxy: 2 '),
+    nextTools: expect.arrayContaining(['mcp__nixie__boxxy_item_list']),
     tools: [
       ['mcp__nixie__notes_read', false],
       ['mcp__nixie__beds_photo', true],
