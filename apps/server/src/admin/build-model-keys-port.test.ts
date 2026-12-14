@@ -44,7 +44,15 @@ async function setupTest() {
       });
 
       // a deployment whose conversation profile names a key that no one has stored yet
-      const nixie = await startInProcessNixie({ modelCredential: 'stored' });
+      const nixie = await startInProcessNixie({
+        modelCredential: 'stored',
+        isGoogleOff: true,
+        isMcpOff: true,
+        isComputerOff: true,
+        isDevicesOff: true,
+        isCodeOff: true,
+      });
+
       const api = await createTestClient(nixie);
 
       const client = buildTestClient(api.url, api.token, origin);
