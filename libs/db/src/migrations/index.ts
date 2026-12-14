@@ -127,6 +127,7 @@ import { suggestedRuleChecksMigration } from './0125-suggested-rule-checks-migra
 import { memorySourcesMigration } from './0126-memory-sources-migration';
 import { deviceContentCopiesMigration } from './0127-device-content-copies-migration';
 import { notebookChecklistsMigration } from './0128-notebook-checklists-migration';
+import { toolResultParentIndexMigration } from './0129-tool-result-parent-index-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -327,4 +328,8 @@ export const migrationFiles: readonly MigrationFile[] = [
     module: { deviceContentCopiesMigration },
   },
   { fileName: '0128-notebook-checklists-migration.ts', module: { notebookChecklistsMigration } },
+  {
+    fileName: '0129-tool-result-parent-index-migration.ts',
+    module: { toolResultParentIndexMigration },
+  },
 ];
