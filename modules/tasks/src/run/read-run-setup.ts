@@ -1,8 +1,10 @@
 import { parseJSONObject } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
+import { callRunnerKey } from '../call/call-task-options';
 import type { ReportShape } from '../report/types';
 import { taskCreatedCodec } from '../task/codec/task-created-codec';
 import type { TaskLimits, TaskReport, TasksTables } from '../types';
+import { conversationTaskID } from '../utils/conversation-task-id';
 
 export interface RunSetup {
   readonly startedBy: string;
@@ -24,7 +26,9 @@ export async function readRunSetup(
   const task = await db
     .selectFrom('tasks')
     .innerJoin('records', 'records.sequence', 'tasks.created_sequence')
-    .select(['tasks.started_by', 'records.payload'])
+    .leftJoin('tasks as parent', 'parent.task_id', 'tasks.started_by')
+    .leftJoin('records as starter', 'starter.sequence', 'parent.created_sequence')
+    .select(['tasks.started_by', 'records.payload', 'starter.payload as starter'])
     .where('tasks.task_id', '=', taskID)
     .executeTakeFirst();
 
@@ -35,10 +39,14 @@ export async function readRunSetup(
   const created = taskCreatedCodec.decode(parseJSONObject(task.payload));
   const source = created.options ?? created.envelope;
 
+  // A spoken task can outlive the call. Route its report to the durable conversation.
+  const fromCall =
+    task.starter !== null && parseJSONObject(task.starter)['runner'] === callRunnerKey;
+
   return source === undefined
     ? null
     : {
-        startedBy: task.started_by,
+        startedBy: fromCall ? conversationTaskID : task.started_by,
         report: source.report,
         limits: source.limits,
         reportShape: created.options?.reportShape ?? null,

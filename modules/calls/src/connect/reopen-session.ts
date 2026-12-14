@@ -9,6 +9,7 @@ import type { CallsContext, ReconnectCause, SpeechLayer } from '../types';
 import { closeSpeechSession } from '../utils/close-speech-session';
 import { readCall } from '../utils/read-call';
 import type { ConnectCall, ConnectResult } from './connect-call';
+import { openSpeech } from './open-speech';
 
 interface ReopenTerms {
   readonly voice: string;
@@ -23,17 +24,7 @@ export async function reopenSession(
   input: ConnectCall,
   terms: ReopenTerms,
 ): Promise<ConnectResult> {
-  const instructions = await context.readInstructions(input.callID);
-
-  if (!(await input.probeCaller(context.log.writer.db))) {
-    return { status: 'refused', error: 'SESSION_REVOKED' };
-  }
-
-  const opened = await speech.open({
-    sdpOffer: input.sdpOffer,
-    instructions,
-    voice: terms.voice,
-  });
+  const opened = await openSpeech(context, speech, input, terms.voice);
 
   if ('error' in opened) {
     return { status: 'refused', error: opened.error };

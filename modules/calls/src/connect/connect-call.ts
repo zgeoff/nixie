@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { startCallWatch } from '../hand-off/start-call-watch';
 import { sayRingReason } from '../ring/say-ring-reason';
@@ -7,6 +7,8 @@ import { chargeCallMinute } from '../utils/charge-call-minute';
 import { closeSpeechSession } from '../utils/close-speech-session';
 import { endCall } from '../utils/end-call';
 import { readCall } from '../utils/read-call';
+import { readCallTerms } from '../utils/read-call-terms';
+import { openSpeech } from './open-speech';
 import { reopenSession } from './reopen-session';
 
 export type ConnectRefusal =
@@ -44,6 +46,7 @@ export async function connectCall(
   input: ConnectCall,
 ): Promise<ConnectResult> {
   const call = await readCall(context.log.writer.db, input.callID);
+  const pinned = await readCallTerms(context.log.writer.db, input.callID);
 
   const voice = context.readVoiceDefinitions();
 
@@ -72,20 +75,59 @@ export async function connectCall(
     return { status: 'refused', error: 'SPEECH_UNAVAILABLE' };
   }
 
-  if (voice.pricePerMinuteMicros === null) {
+  if (!pinned && context.speech.attach) {
+    return { status: 'refused', error: 'SPEECH_UNAVAILABLE' };
+  }
+
+  if (
+    pinned &&
+    (pinned.provider !== context.voice?.provider ||
+      pinned.model !== context.speech.model ||
+      pinned.voice !== voice.voice)
+  ) {
+    await endCall(context, input.callID, 'dropped');
+
+    return { status: 'refused', error: 'SPEECH_UNAVAILABLE' };
+  }
+
+  const price = pinned?.pricePerMinuteMicros ?? voice.pricePerMinuteMicros;
+
+  if (price === null) {
     return { status: 'refused', error: 'VOICE_PRICE_MISSING' };
   }
 
   // The claim follows the check with no wait between, so 2 connects never both pass it.
   context.openings.add(input.callID);
 
-  const terms = { voice: voice.voice, pricePerMinuteMicros: voice.pricePerMinuteMicros };
+  const terms = { voice: voice.voice, pricePerMinuteMicros: price };
 
   try {
-    return isReconnect
+    const result = isReconnect
       ? await reopenSession(context, context.speech, input, terms)
       : await openAndCharge(context, context.speech, input, terms);
+
+    const brief = context.runtime.briefs.get(input.callID);
+    const sessionID = context.sessions.get(input.callID);
+
+    if (result.status === 'connected' && sessionID !== undefined && brief !== undefined) {
+      const [entry] = await readRecords(context.log, {
+        afterSequence: 0,
+        sequences: [brief],
+        thread: call.taskID,
+        kinds: ['task_message'],
+      });
+
+      const body =
+        entry?.record.erasable.status === 'readable' ? entry.record.erasable.fields['body'] : null;
+
+      if (typeof body === 'string') {
+        context.speech.inform?.(sessionID, `Background information only: ${JSON.stringify(body)}`);
+      }
+    }
+
+    return result;
   } finally {
+    context.runtime.briefs.delete(input.callID);
     context.openings.delete(input.callID);
   }
 }
@@ -101,18 +143,7 @@ async function openAndCharge(
   input: ConnectCall,
   terms: ConnectTerms,
 ): Promise<ConnectResult> {
-  const instructions = await context.readInstructions(input.callID);
-
-  // checked after the instructions read, so a session revoked during it opens no speech session
-  if (!(await input.probeCaller(context.log.writer.db))) {
-    return { status: 'refused', error: 'SESSION_REVOKED' };
-  }
-
-  const opened = await speech.open({
-    sdpOffer: input.sdpOffer,
-    instructions,
-    voice: terms.voice,
-  });
+  const opened = await openSpeech(context, speech, input, terms.voice);
 
   if ('error' in opened) {
     if (opened.error === 'VOICE_CREDENTIAL_REFUSED') {

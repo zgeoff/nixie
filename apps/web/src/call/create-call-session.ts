@@ -2,9 +2,11 @@ import type { ContractClient } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
 import type { StartTimer } from '../utils/start-platform-timer';
 import type { CallEnvironment, CallMicrophone, CallPeer } from './call-environment';
+import { createCallLog } from './create-call-log';
 import { isCallError } from './is-call-error';
 import { pickMicrophoneRefusal } from './pick-microphone-refusal';
 import { pickStartRefusal } from './pick-start-refusal';
+import { startCallTone } from './start-call-tone';
 import type { CallSnapshot, CallView } from './types';
 
 // the pause before the device sends its new offer again, while the server still waits for one
@@ -21,6 +23,7 @@ export interface CallSessionDependencies {
 }
 
 export interface CallSession {
+  readonly getCallLog?: () => ReturnType<typeof createCallLog> | undefined;
   readonly subscribe: (onChange: () => void) => () => void;
   readonly getSnapshot: () => CallSnapshot;
   readonly start: () => Promise<void>;
@@ -46,6 +49,7 @@ export interface CallSession {
 
 // the call that a start or an answer opened on the server
 interface OpenedCall {
+  readonly relay?: boolean | undefined;
   readonly callID: string;
   readonly thread: string | null;
 }
@@ -71,6 +75,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   let snapshot = idleSnapshot;
   let microphone: CallMicrophone | null = null;
   let peer: CallPeer | null = null;
+  let log: ReturnType<typeof createCallLog> | undefined;
+  let relay = false;
+  let stopTone: (() => void) | undefined;
   let isReconnecting = false;
 
   // true once the current reconnect's new offer has its answer in place
@@ -103,6 +110,8 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
   const release = (): void => {
     epoch += 1;
+    stopTone?.();
+    stopTone = undefined;
 
     if (microphone !== null) {
       stopTracks(microphone);
@@ -118,12 +127,24 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   };
 
   const finish = (endedBy: CallSnapshot['endedBy']): void => {
+    log?.record('ended');
     release();
     change({ phase: 'ended', endedBy, connection: 'closed', remoteStream: null });
   };
 
   const openPeer = (): CallPeer => {
-    const opened = dependencies.environment.createPeer();
+    const opened = relay
+      ? dependencies.environment.createRelayPeer?.(
+          (retrySpeech) => {
+            change({ retrySpeech });
+          },
+          (event, levels) => log?.record(event, levels),
+        )
+      : dependencies.environment.createPeer();
+
+    if (!opened) {
+      throw new Error('No audio relay');
+    }
 
     if (microphone !== null) {
       for (const track of microphone.getTracks()) {
@@ -164,7 +185,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
     const state = peer.readConnectionState();
 
-    if (state !== 'failed' && state !== 'closed') {
+    if (!relay && state !== 'failed' && state !== 'closed') {
       return peer;
     }
 
@@ -235,7 +256,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
           return;
         }
 
-        await target.applyAnswer(answer.sdpAnswer);
+        await target.applyAnswer(answer.relayTicket ?? answer.sdpAnswer);
+
+        target.setMuted?.(snapshot.isMuted);
 
         if (epoch !== mine) {
           return;
@@ -246,6 +269,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
         // a same-peer restart can still report the connected state from before the loss, so only a
         // state change that follows the answer settles the call
         isRestartAnswered = true;
+
+        if (relay && target.readConnectionState() === 'connected') {
+          settleReconnect();
+        }
 
         return;
       } catch (error) {
@@ -274,6 +301,8 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       return Promise.resolve();
     }
 
+    stopTone = startCallTone();
+
     const running = runStart(() =>
       dependencies.calls.start({ clientActionID: crypto.randomUUID() }),
     );
@@ -300,7 +329,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
       const answered = await dependencies.calls.answer(ring);
 
-      return { callID: answered.callID, thread: null };
+      return { callID: answered.callID, thread: null, relay: answered.relay };
     });
 
     pendingStart = running;
@@ -309,6 +338,8 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   };
 
   const runStart = async (open: () => Promise<OpenedCall>): Promise<void> => {
+    log = undefined;
+
     change({ phase: 'asking' });
 
     const mine = epoch;
@@ -318,6 +349,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       opened = await dependencies.environment.openMicrophone();
     } catch (error) {
       if (epoch === mine) {
+        stopTone?.();
+        stopTone = undefined;
+
         change({ phase: 'refused', refusal: pickMicrophoneRefusal(error) });
       }
 
@@ -353,6 +387,14 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       return;
     }
 
+    relay = started.relay === true;
+
+    if (relay) {
+      stopTone?.();
+      stopTone = undefined;
+      log = createCallLog();
+    }
+
     change({ phase: 'connecting', callID: started.callID, thread: started.thread });
 
     try {
@@ -365,7 +407,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
         return;
       }
 
-      await target.applyAnswer(answer.sdpAnswer);
+      await target.applyAnswer(answer.relayTicket ?? answer.sdpAnswer);
+
+      target.setMuted?.(snapshot.isMuted);
     } catch (error) {
       // a hang-up or an end while the connect was pending already ended the call
       if (epoch !== mine) {
@@ -385,6 +429,8 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     }
 
     // a live call needs no second answer, and its end as `you` is a hang-up the person made
+    stopTone?.();
+    stopTone = undefined;
     answeredRing = null;
 
     change({
@@ -450,6 +496,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   };
 
   return {
+    getCallLog: () => log,
     subscribe: (onChange) => {
       listeners.add(onChange);
 
@@ -469,6 +516,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
         track.enabled = !isMuted;
       }
 
+      peer?.setMuted?.(isMuted);
       change({ isMuted });
     },
     dispose: release,

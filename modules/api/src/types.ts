@@ -242,6 +242,14 @@ export interface APIContext extends TasksContext {
   readonly modelKeys?: ModelKeysPort;
 
   // absent, the server holds no computer to watch
+  readonly redeemAudioTicket?: (
+    ticket: string,
+    identityID: string,
+  ) =>
+    | ((
+        device: CallAudioDevice,
+      ) => { receive: (data: string | Uint8Array) => void; end: () => void } | null)
+    | null;
   readonly computerWatch?: ComputerWatchPort;
 
   // The erasure runner's stuck forgets, which start after the API context. Null before they start,
@@ -547,3 +555,8 @@ export type APITables = CheckedTables<
   }>,
   'tasks' | 'records' | 'threads' | 'passkeys'
 >;
+
+interface CallAudioDevice {
+  send: (data: string | Uint8Array) => void;
+  close: () => void;
+}

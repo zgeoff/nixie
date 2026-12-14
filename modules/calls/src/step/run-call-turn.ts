@@ -11,8 +11,10 @@ import { callHandedOffCodec } from '../record/call-handed-off-codec';
 import type { Call, TurnOutcome } from '../types';
 import { readCall } from '../utils/read-call';
 import { renderNoSummaryReport } from '../utils/render-no-summary-report';
+import { readCallOutcomes } from './read-call-outcomes';
 import type { TurnReplies } from './read-turn-replies';
 import { readTurnReplies } from './read-turn-replies';
+import { writeCallReportCopies } from './write-call-report-copies';
 
 // What a call's turns do beside the model turn, which the server fills from the call's context.
 export interface CallTurnHooks {
@@ -133,8 +135,19 @@ async function writeClosing(turn: CallTurn, result: StepResult | null): Promise<
       ? null
       : await readTurnReplies(turn.context, turn.input.taskID, buildStepRunID(turn.input));
 
+  const native = turn.input.inbox.some(
+    (entry) => entry.kind === 'call.closing' && entry.payload['native'] === true,
+  );
+
   const summary = replies?.texts.join('\n\n').trim() ?? '';
-  const body = summary === '' ? renderNoSummaryReport(turn.callID, turn.input.taskID) : summary;
+
+  const fallback =
+    native && summary === '' ? await readCallOutcomes(turn.context.log, turn.input.taskID) : [];
+
+  const body =
+    summary === ''
+      ? [renderNoSummaryReport(turn.callID, turn.input.taskID), ...fallback].join('\n')
+      : `${summary}\n\nCall transcript: log.read({ thread: "${turn.input.taskID}" }).`;
 
   return {
     ...(result ?? { records: [], acknowledged: turn.input.inbox.map((record) => record.sequence) }),
@@ -145,6 +158,12 @@ async function writeClosing(turn: CallTurn, result: StepResult | null): Promise<
       {
         to: conversationTaskID,
         kind: 'report',
+        ...(native
+          ? {
+              writeBeside: (tx, messageID) =>
+                writeCallReportCopies(tx, turn.context.log, turn.input.taskID, messageID),
+            }
+          : {}),
         body,
         replyTo: null,
 

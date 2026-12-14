@@ -1,3 +1,4 @@
+import { readRecords } from '@heynixie/log/records';
 import type { Log } from '@heynixie/log/records';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
@@ -62,7 +63,25 @@ const logReadOutput = z.strictObject({
 // A search that finds nothing keeps reading, 10 pages of 500 records at most. An empty result
 // is small, so the cap bounds the work, and a page that holds entries ends the reads at one
 // page of the usual size.
+interface CallInterval {
+  from: number | null;
+  to: number | null;
+  after: number;
+  limit: number;
+  newest: boolean;
+}
+
+interface CallListing {
+  readonly thread: string;
+  readonly sequence: number;
+  readonly start: number;
+  readonly end: number;
+  readonly summary: string | null;
+  readonly summarySequence?: number | null;
+}
+
 export interface LogReadScanLimits {
+  readonly listCalls?: (range: CallInterval) => Promise<readonly CallListing[]>;
   readonly scanLimit: number;
   readonly emptySearchScanLimit: number;
 }
@@ -73,8 +92,10 @@ export function buildLogReadTool(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   readTaskNames: () => Promise<ReadonlyMap<string, string>>,
   index: LogIndex | null,
-  scanLimits: LogReadScanLimits = defaultScanLimits,
+  options: Partial<LogReadScanLimits> = {},
 ): ToolDefinition {
+  const scanLimits = { ...defaultScanLimits, ...options };
+
   return defineTool({
     name: 'log.read',
     loaded: true,
@@ -84,7 +105,7 @@ export function buildLogReadTool(
       'eventID and time. Use it to find what was said earlier, such as a date ' +
       '{{ owner.name }} gave or a reply you sent. It reads your own thread. To read another, ' +
       "pass thread: a task's short ID, as task.list shows it, or conversation for the " +
-      "conversation's thread. With no query or about, a page runs oldest " +
+      "conversation's thread. For past calls, read the conversation with include ['calls'], then pass a returned thread ID to read what each person said. An interrupted reply may contain words that never played. Use order newest for recent messages. Otherwise a plain page runs oldest " +
       'first. A word search of messages and replies covers the whole log, newest match first, ' +
       'and a search by about returns the best match first. A read that takes in tool results ' +
       'or task messages, and any read soon after nixie starts, reads a bounded number of ' +
@@ -139,14 +160,91 @@ export function buildLogReadTool(
         return resolved;
       }
 
+      if (input.order && (input.query !== undefined || input.about !== undefined)) {
+        return { status: 'error', message: 'Leave out order on a search.' };
+      }
+
+      if (input.include?.includes('calls') === true) {
+        if (
+          input.include.length !== 1 ||
+          resolved.thread !== 'conversation' ||
+          input.query !== undefined ||
+          input.about !== undefined
+        ) {
+          return {
+            status: 'error',
+            message: 'Read the conversation with calls alone and no search.',
+          };
+        }
+
+        const after = parseScanStart(input.after);
+
+        if (after === null) {
+          return { status: 'error', message: belongsToOtherReadMessage };
+        }
+
+        const limit = input.limit ?? defaultLimit;
+
+        const calls = await options.listCalls?.({
+          ...range,
+          after,
+          limit: limit + 1,
+          newest: input.order === 'newest',
+        });
+
+        const rows = calls ?? [];
+
+        const entries = rows.slice(0, limit).map((row) => ({
+          role: 'task',
+          eventID: String(row.summarySequence ?? row.sequence),
+          recordedAt: formatRecordedAt(row.end),
+          thread: row.thread,
+          connectedAt: formatRecordedAt(row.start),
+          endedAt: formatRecordedAt(row.end),
+          text: row.summary?.slice(0, 400) ?? null,
+          isCut: false,
+        }));
+
+        const cursor = rows.at(limit - 1);
+        const next = rows.length > limit && cursor ? String(cursor.sequence) : null;
+
+        return {
+          status: 'ok',
+          result: { entries, next },
+          record: { eventIDs: entries.map((entry) => entry.eventID), next },
+        };
+      }
+
       const taskNames = await readTaskNames();
 
-      const indexed = await runIndexedSearch(log, index, {
-        input,
-        thread: resolved.thread,
-        range,
-        taskNames,
-      });
+      const [created] =
+        resolved.thread === 'conversation'
+          ? []
+          : await readRecords(log, {
+              thread: resolved.thread,
+              afterSequence: 0,
+              limit: 1,
+              kinds: ['task.created'],
+            });
+
+      const transcript =
+        created?.record.payload['runner'] === 'call' &&
+        created.record.payload['runnerOptions'] !== undefined &&
+        z.object({ native: z.literal(true) }).safeParse(created.record.payload['runnerOptions'])
+          .success;
+
+      if (transcript && input.about !== undefined) {
+        return { status: 'error', message: 'Use query to search spoken words in a call.' };
+      }
+
+      const indexed = transcript
+        ? null
+        : await runIndexedSearch(log, index, {
+            input,
+            thread: resolved.thread,
+            range,
+            taskNames,
+          });
 
       if (indexed !== null && indexed.status !== 'tail') {
         return indexed;
@@ -166,6 +264,8 @@ export function buildLogReadTool(
         {
           thread: resolved.thread,
           after: scanAfter,
+          newest: input.order === 'newest',
+          transcript,
           ...range,
           words: input.query === undefined ? [] : input.query.split(/\s+/u),
           include: tail?.include ?? input.include ?? defaultInclude,
@@ -209,6 +309,7 @@ async function readWholeEntry(
   const input = request.input;
 
   if (
+    input.order !== undefined ||
     input.from !== undefined ||
     input.to !== undefined ||
     input.query !== undefined ||

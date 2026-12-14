@@ -240,6 +240,14 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/speech-xai": {
+      "name": "@heynixie/speech-xai",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/calls": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "adapters/spend-model-gateway": {
       "name": "@heynixie/spend-model-gateway",
       "version": "0.0.0",
@@ -348,6 +356,7 @@
         "@heynixie/skill-source-github": "workspace:*",
         "@heynixie/skills": "workspace:*",
         "@heynixie/speech-gpt-live": "workspace:*",
+        "@heynixie/speech-xai": "workspace:*",
         "@heynixie/spend": "workspace:*",
         "@heynixie/spend-model-gateway": "workspace:*",
         "@heynixie/tasks": "workspace:*",
@@ -2042,6 +2051,8 @@
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
     "@heynixie/speech-gpt-live": ["@heynixie/speech-gpt-live@workspace:adapters/speech-gpt-live"],
+
+    "@heynixie/speech-xai": ["@heynixie/speech-xai@workspace:adapters/speech-xai"],
 
     "@heynixie/spend": ["@heynixie/spend@workspace:modules/spend"],
 

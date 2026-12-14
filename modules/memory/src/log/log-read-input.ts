@@ -10,7 +10,7 @@ const includeSchema = uniqueItems(
   .describe(
     "The kinds of entry to read: owner for {{ owner.name }}'s messages, assistant for " +
       'your replies, tools for tool results, each with the callEventID of its call, and ' +
-      'tasks for task messages. Leave it out for owner and assistant.',
+      'tasks for task messages. Use calls alone on the conversation to find completed calls by date. Leave it out for owner and assistant.',
   );
 
 // The input of log.read.
@@ -57,6 +57,12 @@ export const logReadInput = z.strictObject({
         'fields. Leave it out for the first page.',
     ),
   include: includeSchema,
+  order: z
+    .literal('newest')
+    .exactOptional()
+    .describe(
+      'For a plain read, start with the latest entries. Omit for oldest first. Leave out for a search or single record.',
+    ),
   limit: wholeNumber()
     .min(1)
     .max(50)
@@ -71,7 +77,7 @@ export const logReadInput = z.strictObject({
     .max(100)
     .exactOptional()
     .describe(
-      "The thread to read: a task's short ID, as task.list shows it, or conversation for " +
+      "The thread to read: a task or call thread's short ID, or conversation for " +
         "the conversation's thread. Leave it out to read your own thread. Never pass it " +
         'with record, which opens an entry from any thread.',
     ),

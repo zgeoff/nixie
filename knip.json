@@ -77,7 +77,8 @@
         "src/run-device-preview-build.ts",
         "src/device/preview.tsx",
         "postcss.config.js",
-        "public/service-worker.js"
+        "public/service-worker.js",
+        "public/voice/audio.js"
       ]
     },
     // `bun verify` runs the verify CLI by its path, and the CLI launches the harness and the mailbox

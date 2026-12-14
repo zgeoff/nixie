@@ -4,6 +4,7 @@ import { z } from 'zod';
 // conversation sequence that the call's session opens with.
 export const callTaskOptionsSchema = z.object({
   callID: z.string(),
+  native: z.literal(true).exactOptional(),
   seedThrough: z.int().nonnegative(),
 });
 

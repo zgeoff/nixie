@@ -165,6 +165,10 @@ async function commitStep(
         { messaging, senderHop: message.senderHop ?? claim.wake.hop, stepKey: claim.stepKey },
       );
 
+      if (sent.status === 'sent') {
+        await message.writeBeside?.(tx, sent.messageID);
+      }
+
       if (sent.status === 'refused') {
         await writeRecordsInTransaction(tx, context.log, [
           {

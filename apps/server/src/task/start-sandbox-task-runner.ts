@@ -30,6 +30,26 @@ export async function startSandboxTaskRunner(
   const connections = uses.connections;
   const toolNames = parts.tools.definitions.map((definition) => definition.name);
 
+  if (calls?.context.speech?.attach) {
+    const direct = parts.tools.definitions
+      .filter(
+        (tool) =>
+          tool.execution === 'direct' &&
+          tool.name !== 'call.ring' &&
+          (tool.loaded === true ||
+            tool.name === 'log.read' ||
+            tool.name === 'task.start' ||
+            tool.name.startsWith('calendar.') ||
+            tool.name.startsWith('time.')),
+      )
+      .map((tool) => tool.name);
+
+    direct.push('call.hang_up');
+
+    calls.context.runtime.readTools = () =>
+      parts.tools.endpoint.readDeclarations?.(direct) ?? Promise.resolve([]);
+  }
+
   const runner = await startSandboxRunner({
     context: parts.context,
     models: parts.config.models,

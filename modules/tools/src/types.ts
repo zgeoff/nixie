@@ -605,6 +605,7 @@ export interface GuestToolRun extends ToolRun {
 }
 
 export interface ToolEndpoint {
+  readonly readDeclarations?: (tools: readonly string[]) => Promise<readonly ToolDeclaration[]>;
   readonly startRun: (run: GuestToolRun) => Promise<RunEndpoint>;
 
   readonly getToolTarget: (sandbox: SandboxRef) => ToolTarget;

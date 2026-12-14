@@ -67,6 +67,7 @@
     "@heynixie/skill-source-github": "workspace:*",
     "@heynixie/skills": "workspace:*",
     "@heynixie/speech-gpt-live": "workspace:*",
+    "@heynixie/speech-xai": "workspace:*",
     "@heynixie/spend": "workspace:*",
     "@heynixie/spend-model-gateway": "workspace:*",
     "@heynixie/tasks": "workspace:*",

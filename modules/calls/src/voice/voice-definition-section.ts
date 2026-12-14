@@ -23,6 +23,8 @@ export const voiceDefinitionSection: DefinitionSection = {
     const voice = voiceDefinitionsSchema.parse(value);
 
     return {
+      ...(voice.provider ? { provider: voice.provider } : {}),
+      ...(voice.model === undefined ? {} : { model: voice.model }),
       voice: voice.voice,
       holdAfterMs: voice.holdAfterMs,
       pricePerMinuteMicros: voice.pricePerMinuteMicros,

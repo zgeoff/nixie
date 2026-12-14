@@ -59,9 +59,13 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
     }
 
     const callID = createShortID();
+    const seedThrough = context.speech?.attach ? 0 : await readHeadSequence(tx);
 
-    const seedThrough = await readHeadSequence(tx);
-    const taskID = await context.createTask(tx, { callID, seedThrough });
+    const taskID = await context.createTask(tx, {
+      callID,
+      seedThrough,
+      ...(context.speech?.attach ? { native: true as const } : {}),
+    });
 
     await writeRecordsInTransaction(tx, context.log, [
       {
@@ -71,6 +75,16 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
 
         // no device carries a ringing call, so the answer sets the carrying session
         payload: callStartedCodec.encode({
+          ...(context.voice && context.speech?.attach && voice.pricePerMinuteMicros !== null
+            ? {
+                terms: {
+                  provider: context.voice.provider,
+                  model: context.speech.model,
+                  voice: voice.voice,
+                  pricePerMinuteMicros: voice.pricePerMinuteMicros,
+                },
+              }
+            : {}),
           callID,
           taskID,
           startedBy: 'nixie',

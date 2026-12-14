@@ -197,7 +197,7 @@ async function readCallRun(
     startedBy: setup.startedBy,
     options: {
       model: null,
-      profile: roles.call ?? roles.conversation,
+      profile: call.native ? roles.conversation : (roles.call ?? roles.conversation),
       persona: 'default',
       memory: 'read',
       tools: pickCallTools(

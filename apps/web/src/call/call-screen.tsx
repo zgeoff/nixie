@@ -46,6 +46,7 @@ export interface CallScreenProps {
 export function CallScreen(props: CallScreenProps): ReactNode {
   const call = useCall();
   const phase = call.snapshot.phase;
+  const diagnostics = call.session.getCallLog?.();
   const isHydrated = useIsHydrated();
   const [handledRing, setHandledRing] = useState<string | null>(null);
 
@@ -66,7 +67,9 @@ export function CallScreen(props: CallScreenProps): ReactNode {
     <main className={layout}>
       <h1 className={heading}>Call</h1>
       <p aria-live="polite" className={status} role="status">
-        {formatCallStatus(call.snapshot)}
+        {call.snapshot.phase === 'live' && call.snapshot.retrySpeech === true
+          ? 'Missed that · please repeat'
+          : formatCallStatus(call.snapshot)}
       </p>
       {ring === null ? null : (
         <RingingCall
@@ -111,6 +114,20 @@ export function CallScreen(props: CallScreenProps): ReactNode {
       ) : null}
       {phase === 'connecting' || phase === 'live' || phase === 'reconnecting' ? <LiveCall /> : null}
       {call.snapshot.thread === null ? null : <CallCaptions thread={call.snapshot.thread} />}
+      {diagnostics && (phase === 'live' || phase === 'ended') ? (
+        <details>
+          <summary>Call diagnostics</summary>
+          <p>Save timing and volume levels without audio or transcripts.</p>
+          {phase === 'live' ? (
+            <button type="button" className={primary} onClick={diagnostics.mark}>
+              Mark interruption
+            </button>
+          ) : null}
+          <button type="button" className={primary} onClick={diagnostics.write}>
+            Save call log
+          </button>
+        </details>
+      ) : null}
       <DoNotDisturbToggle />
     </main>
   );

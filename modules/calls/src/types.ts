@@ -3,6 +3,7 @@ import type { Clock } from '@heynixie/clock';
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { Definitions, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
+import type { SkillSighting } from '@heynixie/tools/definition';
 import type { Transaction } from 'kysely';
 import type { VoiceConfig } from './config/voice-config-schema';
 import type { CallEndedBy } from './utils/call-ended-by';
@@ -12,7 +13,38 @@ export type CallState = 'ringing' | 'connecting' | 'live' | 'ended';
 type CallStartedBy = 'you' | 'nixie';
 
 // The speech layer is the outside service that hears the user, takes turns and speaks.
+export interface AudioDevice {
+  readonly send: (data: Uint8Array | string) => void;
+  readonly close: () => void;
+}
+
+export interface AudioLink {
+  readonly receive: (data: Uint8Array | string) => void;
+  readonly end: () => void;
+}
+
+export interface SpeechTool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: object;
+}
+
+export interface SpeechRequest {
+  readonly id: string;
+  readonly name: string;
+  readonly arguments: string;
+}
+
 export interface SpeechLayer {
+  readonly supportsVoice?: (voice: string) => boolean;
+  readonly attach?: (sessionID: string, device: AudioDevice) => AudioLink | null;
+  readonly results?: (
+    sessionID: string,
+    responseID: string,
+    results: readonly { id: string; text: string }[],
+  ) => Promise<boolean>;
+  readonly inform?: (sessionID: string, text: string) => void;
+
   // the provider's model that speaks the call, which each `call.spoke` record names
   readonly model: string;
 
@@ -41,6 +73,7 @@ export interface SpeechLayer {
 }
 
 export interface OpenSpeech {
+  readonly tools?: readonly SpeechTool[];
   readonly sdpOffer: string;
 
   // The voice-call prompt, then the call's recent lines. Never a memory block.
@@ -64,12 +97,23 @@ export interface SpeechRefused {
 // the speech layer spoke an answer once it went quiet.
 export type SpeechEvent =
   | {
+      readonly kind: 'requests';
+      readonly responseID: string;
+      readonly requests: readonly SpeechRequest[];
+    }
+  | { readonly kind: 'started' | 'played' | 'silent' }
+  | {
       readonly kind: 'heard';
       readonly text: string;
       readonly startedAtMs: number;
       readonly endedAtMs: number;
     }
-  | { readonly kind: 'spoke'; readonly text: string; readonly heardChars: number }
+  | {
+      readonly kind: 'spoke';
+      readonly playbackUnknown?: true;
+      readonly text: string;
+      readonly heardChars: number;
+    }
   | { readonly kind: 'hand_off'; readonly handOffID: string; readonly request: string }
   | { readonly kind: 'cut'; readonly handOffID: string; readonly heardChars: number }
   | {
@@ -102,6 +146,8 @@ export interface VoiceLines {
 
 // What the `voice/` files of the definitions in force say.
 export interface VoiceDefinitions {
+  readonly provider?: 'grok-voice' | 'gpt-live';
+  readonly model?: string;
   readonly voice: string;
 
   // how long a hand-off waits for nixie's answer before the speech layer says the holding line
@@ -113,6 +159,7 @@ export interface VoiceDefinitions {
 }
 
 export interface CreateCallTask {
+  readonly native?: true;
   readonly callID: string;
 
   // the last conversation sequence that the call's session opens with
@@ -121,6 +168,20 @@ export interface CreateCallTask {
 
 // What the calls module keeps in memory for the calls that run in this process.
 export interface CallRuntime {
+  generation: number;
+  readonly briefs: Map<string, number>;
+  readonly audioTickets: Map<
+    string,
+    { sessionID: string; identityID: string; callID: string; expiresAtMs: number }
+  >;
+  readTools?: () => Promise<readonly SpeechTool[]>;
+  readonly skillsSeen: Map<string, SkillSighting[]>;
+  readonly rounds: Map<
+    string,
+    { sessionID: string; responseID: string; requests: readonly SpeechRequest[] }
+  >;
+  readonly goodbyes: Map<string, AbortController>;
+
   // stops each call's watch of its speech session, by call ID
   readonly watches: Map<string, AbortController>;
 

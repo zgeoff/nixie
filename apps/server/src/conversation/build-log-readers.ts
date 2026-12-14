@@ -1,3 +1,4 @@
+import { listCallTranscripts } from '@heynixie/calls';
 import type { Log } from '@heynixie/log/records';
 import type { LogIndex } from '@heynixie/memory';
 import { buildLogReadImageTool, buildLogReadTool } from '@heynixie/memory';
@@ -10,5 +11,10 @@ export function buildLogReaders(
   readTaskNames: () => Promise<ReadonlyMap<string, string>>,
   index: LogIndex,
 ): readonly ToolDefinition[] {
-  return [buildLogReadTool(log, readTaskNames, index), buildLogReadImageTool(log)];
+  return [
+    buildLogReadTool(log, readTaskNames, index, {
+      listCalls: (range) => listCallTranscripts(log, range),
+    }),
+    buildLogReadImageTool(log),
+  ];
 }

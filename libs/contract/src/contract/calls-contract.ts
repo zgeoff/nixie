@@ -36,6 +36,7 @@ export const callsContract = {
       z.object({
         callID: callIDSchema,
         state: z.literal('connecting'),
+        relay: z.literal(true).optional(),
 
         // the call's own thread, which its proposals sit on
         thread: z.string().min(1).max(200),
@@ -79,7 +80,7 @@ export const callsContract = {
       },
     })
     .input(z.object({ callID: callIDSchema, sdpOffer: z.string().min(1).max(65_536) }))
-    .output(z.object({ sdpAnswer: z.string().min(1) })),
+    .output(z.object({ sdpAnswer: z.string().min(1), relayTicket: z.uuid().optional() })),
 
   // Answers a ringing call, which the calling device session carries from then on. The device
   // connects it with `connect`. A call that another device answered first, or that has ended, is
@@ -90,7 +91,13 @@ export const callsContract = {
       WRONG_STATE: { message: 'The call is not ringing' },
     })
     .input(z.object({ callID: callIDSchema, clientActionID: z.uuid() }))
-    .output(z.object({ callID: callIDSchema, state: z.literal('connecting') })),
+    .output(
+      z.object({
+        callID: callIDSchema,
+        state: z.literal('connecting'),
+        relay: z.literal(true).optional(),
+      }),
+    ),
 
   // Ends the call from the device side. A call that has ended answers the same way. `endedBy` is
   // `you` only when this request ended the call; a call the server ended first keeps its reason.
