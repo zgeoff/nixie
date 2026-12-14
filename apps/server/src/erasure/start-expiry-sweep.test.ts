@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
 import { startTestMemory } from '@heynixie/memory/test-utils';
@@ -85,16 +85,15 @@ function setupTest() {
       };
     },
 
-    // An age of under a millisecond, so every payload that the first run wrote is old at the next start.
     startNixieRun: async () => {
       const nixie = await startInProcessNixie({
         hasStarterRules: false,
+        isLoopToolSearch: true,
         isGoogleOff: true,
         isDevicesOff: true,
         isMcpOff: true,
         isComputerOff: true,
         isCodeOff: true,
-        extraConfig: ['erasure:', '  expire_after_days: 0.00000001'],
         beforeStart: async (files) => {
           const definitions = join(dirname(files.configPath), 'definitions');
 
@@ -103,7 +102,7 @@ function setupTest() {
 
           await writeFile(
             join(definitions, 'rules', 'start.yaml'),
-            'allow-tools:\n  outcome: allow\n  tools: [time.now, forget.message]\n',
+            'allow-tools:\n  outcome: allow\n  tools: [forget.message, tool.search]\n',
           );
         },
       });
@@ -126,16 +125,17 @@ function setupTest() {
 
       nixie.guest.addKindReplies(
         'conversation',
-        { toolUse: { name: 'time.now', input: {} } },
-        { toolUse: { name: 'forget.message', input: { record: String(reply.sequence) } } },
+        { toolUse: { name: 'mcp__nixie__tool_search', input: { query: 'forget message' } } },
+        {
+          toolUse: {
+            name: 'mcp__nixie__forget_message',
+            input: { record: String(reply.sequence) },
+          },
+        },
         { text: 'Removed it.' },
       );
 
-      await sendClientMessage(
-        api.client,
-        { text: 'What time is it? Then forget your reply.' },
-        'Removed it.',
-      );
+      await sendClientMessage(api.client, { text: 'Forget your previous reply.' }, 'Removed it.');
 
       return { nixie };
     },
@@ -211,6 +211,9 @@ test('it expires the tool result and the connector result of a past run at the n
   ctx.nixie.signalStop();
 
   const first = await ctx.nixie.waitForExit();
+
+  // Expiring the transcript during the first run would discard the tools the search loaded.
+  await appendFile(ctx.nixie.configPath, '\nerasure:\n  expire_after_days: 0.00000001\n');
 
   const again = ctx.nixie.startAgain();
 
