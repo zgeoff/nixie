@@ -65,9 +65,9 @@ discards the pending input and asks the user to repeat. A cut reply can have unk
 progress even when the transcript is complete.
 
 The host runs each tool round under a call task lease. The voice model sees a subset of direct tools
-and can start longer work through `task.start`. The closing turn writes the report for text. When
-the assistant requests hang-up, the browser can interrupt during the goodbye and for two seconds
-after playback. The server meters the call until it ends. A device hang-up takes effect immediately.
+and can start longer work through `task.start`. When the assistant requests hang-up, the caller can
+interrupt during the goodbye and for two seconds after playback. The server meters the call until it
+ends. A device hang-up takes effect immediately.
 
 ## Speech connection
 
@@ -104,8 +104,7 @@ meters live calls with a speech session while a price is set. A hang-up can char
 the end transaction while a price is set. When a budget cannot cover the next minute, nixie ends the
 call and tries to say the budget line if it still holds a speech session.
 
-Call budgets count started minutes at the configured rate. The provider can also charge for text
-input, so the budgets do not cap the invoice. See
+The provider can also charge for text input, so the call budgets do not cap the invoice. See
 [xAI pricing](https://docs.grok.com/developers/pricing).
 
 When the call ends, the conversation profile writes a summary without action tools. The conversation

@@ -12,23 +12,20 @@ can ask nixie to use tools. See [how calls work](../architecture/channels/calls.
 
 ## Add the key
 
-nixie holds the key in the secrets file and never sends it to a device or to the model. The key
-reaches the provider only from the host.
+Keep your xAI key on the server. Only the host sends it to xAI.
 
 1. Open your sops secrets file for editing.
-2. Add an entry under `connector_credentials`:
+2. Under `connector_credentials`, set `speech` to your xAI API key.
 
    ```yaml
    connector_credentials:
      speech: <speech_api_key>
    ```
 
-   `<speech_api_key>` is the xAI API key.
-
 ## Turn on Grok Voice
 
 1. Remove `models.roles.call` if present. The speech provider answers directly, and the conversation
-   profile writes the closing report. Set the following in your deployment config.
+   profile writes the closing report. In the deployment config, add or replace the `voice` section.
 
    ```yaml
    voice:
@@ -36,9 +33,9 @@ reaches the provider only from the host.
      credential: deployment:speech
    ```
 
-2. In your definitions repo, set the following in `voice/voice.yaml`. Replace the example price with
-   your actual price per minute in US dollars. Set all four fields together so nixie can charge the
-   right rate for the selected voice. The call budgets count started minutes. Check
+2. In your definitions repo, edit `voice/voice.yaml`. Replace the example price with your actual
+   price per minute in US dollars. Set all four fields together so nixie can charge the right rate
+   for the selected voice. The call budgets count started minutes. Check
    [xAI pricing](https://docs.grok.com/developers/pricing) for separate text input charges. Those
    charges can bring your invoice above the call budgets.
 
@@ -81,8 +78,8 @@ voice:
   rings_per_hour: 3 # the most rings in an hour, after which nixie sends a message instead
 ```
 
-Expect: when nixie rings, each browser with notices on shows "nixie is calling". Open that notice to
-reach the answer screen. An open app shows nothing for a ring by itself.
+When nixie rings, each browser with notices on shows "nixie is calling". Open that notice to reach
+the answer screen. An open app shows nothing for a ring by itself.
 
 To stop rings for a while, turn on the do not disturb switch on the call screen.
 

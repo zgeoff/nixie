@@ -13,17 +13,17 @@ call thread and sends a written report to the conversation after hang-up.
   so a reloaded page still shows it checked, and nixie records each change.
 - call-bar: on any other page during a call, the region "Call in progress" shows the state, the
   length, "Mute", "Hang up" and the link "Back to the call".
-- speech: the assistant answers on the call thread. The conversation gets the summary after hang-up.
+- speech: the assistant answers on the call thread. The caller sees each reply in the captions.
 - proposals: the card of a proposal that the call's turn makes shows on the call screen, in the
   region "Proposals from this call", under "Waiting for you".
 - show-on-device: a long answer opens in "Device view" on the carrying device.
 - ring: the conversation's `call.ring` pushes a ring to each of the user's browsers, with no reason
   in the push. Its link opens the answer screen, `/call?ring=<callID>`, with "Answer" and "Decline".
-  Once answered, the speech layer says the reason first.
+  When the call connects, nixie asks the provider to say the reason if it is still readable.
 - hang-up: "Hang up" ends the call, the screen says that you hung up, and nixie records who ended
   it.
-- summary: after the call ends, the conversation gets a message from the call's task with its
-  summary.
+- summary: after a connected call ends, the conversation gets a report. If the task stops or the
+  summary fails, check for a report without a summary.
 
 ## How a user reaches it
 
@@ -69,7 +69,7 @@ bun verify browser click --role checkbox --name 'Do not disturb'
 ```
 
 For a direct reply without a browser, use `action call-step --step start`, then `--step speak` and
-`--step hang-up`. Check for `call.spoke` and `call.ended` on the log.
+`--step hang-up`. Check for `call.spoke` and `call.ended` in the log.
 
 For a ring, have nixie ring the browser with `action call-step --step ring --get callID`, and open
 the answer screen with `browser goto '/call?ring=<callID>'`, using the call ID that the ring
