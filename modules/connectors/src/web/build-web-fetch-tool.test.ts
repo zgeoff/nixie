@@ -2,7 +2,6 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
 import { deriveJSONSchema } from '@heynixie/tools/definition';
-import type { ToolImage } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import type { PageReply } from '@heynixie/wire/fetch';
@@ -2778,7 +2777,7 @@ test('it returns a PNG under the image limit as image content with its media typ
         thread: 'conversation',
         tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
-        session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
+        session: { key: 'session-a', invalidatedThrough: 0 },
       },
     },
   );
@@ -2850,7 +2849,7 @@ test('it returns a result with no image, marked truncated, for an image the fetc
         thread: 'conversation',
         tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
-        session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
+        session: { key: 'session-a', invalidatedThrough: 0 },
       },
     },
   );
@@ -2918,7 +2917,7 @@ test('it returns an image past the long edge downscaled to fit it', async () => 
         thread: 'conversation',
         tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
-        session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
+        session: { key: 'session-a', invalidatedThrough: 0 },
       },
     },
   );
@@ -2942,124 +2941,7 @@ test('it returns an image past the long edge downscaled to fit it', async () => 
   });
 });
 
-test('it counts the image it returns against the session image budget', async () => {
-  const ctx = await setupTest();
-  const png = await encodeTestImage({ width: 40, height: 30 }, 'png');
-
-  const reserveImages = mock<(images: readonly ToolImage[]) => boolean>(() => true);
-
-  const tool = buildWebFetchTool(
-    () =>
-      Promise.resolve({
-        kind: 'image',
-        retryAfterMs: null,
-        isGated: true,
-        url: 'https://tide-charts.test/harbour.png',
-        status: 200,
-        contentType: 'image/png',
-        base64: Buffer.from(png).toString('base64'),
-      }),
-    {
-      log: ctx.log,
-      textBytes: 20_000,
-      linkPathChars: 24,
-      pageStoreBytes: 20_971_520,
-      imageLongEdge: 1568,
-      backoff: ctx.backoff,
-      backoffWaitMs: 5000,
-      cacheMs: 0,
-      findSecret: () => null,
-      isOwnerTyped: () => Promise.resolve(false),
-      logger: () => {},
-      secretTypedURLCovers: 'redirects',
-      clock: ctx.clock,
-    },
-  );
-
-  await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'web.fetch',
-      input: { url: 'https://tide-charts.test/harbour.png' },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        tools: ['web.fetch'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-        session: { key: 'session-a', invalidatedThrough: 0, reserveImages },
-      },
-    },
-  );
-
-  expect(reserveImages.mock.calls).toStrictEqual([
-    [[{ mediaType: 'image/png', bytes: expect.any(Uint8Array) }]],
-  ]);
-});
-
-test('it returns an error, with no image, once the session holds as many images as it can take', async () => {
-  const ctx = await setupTest();
-  const png = await encodeTestImage({ width: 40, height: 30 }, 'png');
-
-  const tool = buildWebFetchTool(
-    () =>
-      Promise.resolve({
-        kind: 'image',
-        retryAfterMs: null,
-        isGated: true,
-        url: 'https://tide-charts.test/harbour.png',
-        status: 200,
-        contentType: 'image/png',
-        base64: Buffer.from(png).toString('base64'),
-      }),
-    {
-      log: ctx.log,
-      textBytes: 20_000,
-      linkPathChars: 24,
-      pageStoreBytes: 20_971_520,
-      imageLongEdge: 1568,
-      backoff: ctx.backoff,
-      backoffWaitMs: 5000,
-      cacheMs: 0,
-      findSecret: () => null,
-      isOwnerTyped: () => Promise.resolve(false),
-      logger: () => {},
-      secretTypedURLCovers: 'redirects',
-      clock: ctx.clock,
-    },
-  );
-
-  const outcome = await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'web.fetch',
-      input: { url: 'https://tide-charts.test/harbour.png' },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        tools: ['web.fetch'],
-        model: { model: 'model-a', profile: 'chat-direct' },
-        session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => false },
-      },
-    },
-  );
-
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message:
-      'https://tide-charts.test/harbour.png is an image, and this session holds as many images ' +
-      'as it can take',
-  });
-});
-
-test('it returns an error, with no image, for an image fetched under the run token, which holds no session', async () => {
+test('it returns the fitted picture when the caller has no session', async () => {
   const ctx = await setupTest();
   const png = await encodeTestImage({ width: 40, height: 30 }, 'png');
 
@@ -3109,11 +2991,9 @@ test('it returns an error, with no image, for an image fetched under the run tok
     },
   );
 
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message:
-      'https://tide-charts.test/harbour.png is an image, and this call cannot show the model an ' +
-      'image',
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    images: [{ mediaType: 'image/png', bytes: expect.any(Uint8Array) }],
   });
 });
 
@@ -3162,7 +3042,7 @@ test('it returns an error for an image body that is no image the model can see',
         thread: 'conversation',
         tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
-        session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
+        session: { key: 'session-a', invalidatedThrough: 0 },
       },
     },
   );

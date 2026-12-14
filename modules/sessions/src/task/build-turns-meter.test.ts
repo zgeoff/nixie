@@ -55,8 +55,6 @@ test('it counts each model turn of the task run', async () => {
       pinnedCore: [],
       retrieved: [],
       invalidatedThrough: 0,
-      sessionImageBytes: 0,
-      sessionImageCount: 0,
     }),
   };
 

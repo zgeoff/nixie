@@ -103,11 +103,8 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
               sourceSequence: null,
             });
 
-      const image =
-        rendered === null ? null : { mediaType: rendered.mediaType, bytes: rendered.bytes };
-
       const picture =
-        image !== null && (context.run.session?.reserveImages?.([image]) ?? true) ? image : null;
+        rendered === null ? null : { mediaType: rendered.mediaType, bytes: rendered.bytes };
 
       return {
         status: 'ok',

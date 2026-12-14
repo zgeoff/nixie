@@ -63,7 +63,6 @@ const pictureOutput = z.strictObject({
   height: z.number().exactOptional(),
   focus: focusSchema.exactOptional(),
   isWatched: z.boolean().exactOptional(),
-  isShown: z.boolean().exactOptional(),
   refused: z.looseObject({}).exactOptional(),
 });
 
@@ -72,7 +71,6 @@ const pictureResults = {
   height: 'untrusted',
   focus: 'untrusted',
   isWatched: 'owner_data',
-  isShown: 'owner_data',
   refused: 'untrusted',
 } as const;
 
@@ -118,7 +116,7 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
         return { status: 'ok', ...blocked };
       }
 
-      return showPicture(options, context.run, {
+      return showPicture(options, {
         isDesktop: true,
         base64: outcome.reply.base64,
         result: {
@@ -204,8 +202,8 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
 
       // the scroll happened, so a picture the desktop could not take leaves it done and unshown
       return outcome.reply.base64 === undefined
-        ? { status: 'ok', result: { ...result, isShown: false } }
-        : showPicture(options, context.run, {
+        ? { status: 'ok', result }
+        : showPicture(options, {
             isDesktop: true,
             base64: outcome.reply.base64,
             result,
@@ -256,14 +254,12 @@ const queuedNote = [
 const actOutput = z.strictObject({
   focus: focusSchema.exactOptional(),
   isWatched: z.boolean().exactOptional(),
-  isShown: z.boolean().exactOptional(),
   refused: z.looseObject({}).exactOptional(),
 });
 
 const actResults = {
   focus: 'untrusted',
   isWatched: 'owner_data',
-  isShown: 'owner_data',
   refused: 'untrusted',
 } as const;
 
@@ -570,12 +566,10 @@ async function runPreparedAct(
   const picture =
     outcome.reply.base64 === undefined ? null : await fitPicture(options, outcome.reply.base64);
 
-  // the act ran either way; isShown says whether a picture of the desktop follows it
   return {
     result: {
       focus: toFocusResult(options, outcome.reply.focus),
       isWatched: options.computer.isWatched(),
-      isShown: picture !== null,
     },
     ...(picture === null ? {} : { images: [picture] }),
   };

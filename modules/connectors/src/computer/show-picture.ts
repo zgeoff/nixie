@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import type { DirectResult, ToolImage, ToolRun } from '@heynixie/tools/definition';
+import type { DirectResult, ToolImage } from '@heynixie/tools/definition';
 import { fitFetchedImage } from '../fetch/fit-fetched-image';
 import type { ComputerToolOptions } from './computer-tool-options';
 
@@ -13,19 +13,14 @@ export interface Picture {
   readonly isDesktop?: true;
 }
 
-// Fits the picture and reserves its place beside the result; isShown says whether it fit.
 export async function showPicture(
   options: ComputerToolOptions,
-  run: ToolRun,
   picture: Picture,
 ): Promise<{ readonly status: 'ok' } & DirectResult> {
   const fitted = await fitFetchedImage(
     Buffer.from(picture.base64, 'base64'),
     options.fetch.imageLongEdge,
   );
-
-  const reserved =
-    fitted.kind === 'image' && (run.session?.reserveImages?.([fitted.image]) ?? true);
 
   return {
     status: 'ok',
@@ -34,9 +29,8 @@ export async function showPicture(
       ...(fitted.kind === 'image' && picture.isDesktop === true
         ? { width: fitted.width, height: fitted.height }
         : {}),
-      isShown: reserved,
     },
-    images: reserved && fitted.kind === 'image' ? [fitted.image] : [],
+    images: fitted.kind === 'image' ? [fitted.image] : [],
   };
 }
 

@@ -353,8 +353,6 @@ export interface ConversationRun {
 
   readonly messaging: TaskMessaging;
 
-  readonly imageBudget: ImageTally;
-
   readonly session: SessionGuard;
 
   // empties the web fetch pause of every host; a forget runs it so a host name outlives no session
@@ -431,7 +429,7 @@ export type SessionStart =
       readonly kind: 'rebuild';
 
       // null: a step from unkept
-      readonly reason: 'lost' | InvalidationCause | 'images' | null;
+      readonly reason: 'lost' | InvalidationCause | null;
       readonly lostSessionID: string | null;
     };
 

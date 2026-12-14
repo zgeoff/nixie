@@ -196,7 +196,6 @@ const pictureResults = {
   url: 'untrusted',
   width: 'untrusted',
   height: 'untrusted',
-  isShown: 'owner_data',
   challenge: 'owner_data',
   refused: 'untrusted',
 } as const;
@@ -226,7 +225,6 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
       url: z.string().exactOptional(),
       width: z.number().exactOptional(),
       height: z.number().exactOptional(),
-      isShown: z.boolean().exactOptional(),
       challenge: z.string().exactOptional(),
       refused: z.looseObject({}).exactOptional(),
     }),
@@ -272,7 +270,7 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
         return { status: 'ok', ...blocked };
       }
 
-      return showPicture(options, context.run, {
+      return showPicture(options, {
         base64: outcome.reply.base64,
         result: {
           tab: input.tab,
@@ -312,7 +310,6 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
     output: z.strictObject({
       tab: z.string().exactOptional(),
       isAtEnd: z.boolean().exactOptional(),
-      isShown: z.boolean().exactOptional(),
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
@@ -323,7 +320,6 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
       results: {
         tab: 'owner_data',
         isAtEnd: 'untrusted',
-        isShown: 'owner_data',
         refused: 'untrusted',
       },
     },
@@ -357,7 +353,7 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
         return { status: 'ok', ...blocked };
       }
 
-      return showPicture(options, context.run, {
+      return showPicture(options, {
         base64: outcome.reply.base64,
         result: { tab: input.tab, isAtEnd: outcome.reply.isAtEnd },
       });

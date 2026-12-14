@@ -82,7 +82,11 @@ async function readSettled(
           isError: false,
           actionID: earlier.actionID,
         })
-      : readQueuedResult(registered, options.queue, { actionID: earlier.actionID, timeoutMs: 0 });
+      : readQueuedResult(registered, options.queue, {
+          actionID: earlier.actionID,
+          timeoutMs: 0,
+          isRecovery: true,
+        });
   }
 
   const open = await readOpenProposals(options.log.writer.db, options.log.writer.clock.now());

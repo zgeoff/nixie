@@ -943,7 +943,7 @@ test('it scrolls a tab and shows the viewport beside the result', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'ok',
-    result: { tab: 't1', isAtEnd: true, isShown: true },
+    result: { tab: 't1', isAtEnd: true },
     images: [expect.objectContaining({ mediaType: 'image/png' })],
   });
 
@@ -1027,7 +1027,7 @@ test('it asks for the picture of one control when the screenshot names it', asyn
   const outcome = await ctx.call('computer.browser_screenshot', { tab: 't1', control: 'E1' });
 
   expect(outcome).toMatchObject({
-    result: { tab: 't1', width: 120, height: 30, isShown: true },
+    result: { tab: 't1', width: 120, height: 30 },
   });
 
   expect(ctx.requests.at(-1)).toStrictEqual({ op: 'screenshot', tab: 'g1', control: 'E1' });
@@ -1204,7 +1204,6 @@ test('it takes a desktop screenshot that names the focused tab and says nobody w
       height: 800,
       focus: { kind: 'browser', tab: 't1', url: 'https://site.test/form' },
       isWatched: false,
-      isShown: true,
     },
     images: [expect.anything()],
   });
@@ -1378,7 +1377,6 @@ test('it runs a queued click against the window its preparation saw', async () =
       result: {
         focus: { kind: 'browser', tab: 't1', url: 'https://site.test/form' },
         isWatched: false,
-        isShown: true,
       },
       images: [{ mediaType: 'image/png', bytes: expect.any(Uint8Array) }],
     },
@@ -1451,7 +1449,6 @@ test('it returns the picture of the desktop after a queued type beside its resul
     result: {
       focus: { kind: 'browser', tab: 't1', url: 'https://site.test/form' },
       isWatched: false,
-      isShown: true,
     },
     images: [{ mediaType: 'image/png', bytes: expect.any(Uint8Array) }],
   });
@@ -1588,7 +1585,6 @@ test('it reports a queued click done with no picture when the desktop could not 
     result: {
       focus: { kind: 'browser', tab: 't1', url: 'https://site.test/form' },
       isWatched: false,
-      isShown: false,
     },
   });
 });

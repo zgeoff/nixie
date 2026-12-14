@@ -1,10 +1,9 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import type { Log } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { RegisteredTool, ToolOutcome } from '../types';
+import type { RegisteredTool, ToolCall, ToolOutcome } from '../types';
 import { checkPaidPlanInTransaction } from './check-paid-plan-in-transaction';
 import { makePaidPlanCharge } from './make-paid-plan-charge';
-import type { PaidCallFacts } from './prepare-paid-call';
 import { preparePaidCall } from './prepare-paid-call';
 import { isUnbilledFailure } from './run-charged-call';
 import type { ChargeBeside } from './types';
@@ -30,11 +29,11 @@ export interface PaidRun {
 // charges nothing, and a throw leaves an unknown outcome, so the charge stands.
 export async function runPaidCall(
   registered: RegisteredTool,
-  facts: PaidCallFacts,
+  call: ToolCall,
   options: PaidCallOptions,
   run: () => Promise<ToolOutcome>,
 ): Promise<PaidRun> {
-  const prepared = await preparePaidCall(registered, facts, options.budgets);
+  const prepared = await preparePaidCall(registered, call, options.budgets);
 
   if (prepared.status === 'free') {
     return { outcome: await run(), charge: null };
@@ -46,25 +45,16 @@ export async function runPaidCall(
 
   const plan = prepared.plan;
 
-  try {
-    const gate = await withWriteTransaction(options.log.writer, (tx) =>
-      checkPaidPlanInTransaction(tx, plan),
-    );
+  const gate = await withWriteTransaction(options.log.writer, (tx) =>
+    checkPaidPlanInTransaction(tx, plan),
+  );
 
-    if (gate.status === 'capped') {
-      plan.release();
+  if (gate.status === 'capped') {
+    return { outcome: { status: 'error', message: gate.message }, charge: null };
+  }
 
-      return { outcome: { status: 'error', message: gate.message }, charge: null };
-    }
-
-    if (gate.status === 'refused') {
-      plan.release();
-
-      return { outcome: { status: 'budget_reached', message: gate.message }, charge: null };
-    }
-  } catch (error) {
-    plan.release();
-    throw error;
+  if (gate.status === 'refused') {
+    return { outcome: { status: 'budget_reached', message: gate.message }, charge: null };
   }
 
   const outcome = await run().catch((error: unknown): ToolOutcome => ({

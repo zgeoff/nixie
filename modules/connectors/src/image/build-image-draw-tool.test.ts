@@ -3,8 +3,6 @@ import { readBudgetLedger } from '@heynixie/budgets';
 import { readRecords, subscribeToChanged } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { deriveJSONSchema } from '@heynixie/tools/definition';
-import type { ToolRun } from '@heynixie/tools/definition';
-import { runToolCall } from '@heynixie/tools/run';
 import { runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildStubImageProvider } from '../test-utils/build-stub-image-provider';
@@ -56,7 +54,7 @@ async function setupTest() {
   };
 }
 
-test('it draws an image from a prompt, shows it, and tells how many more fit', async () => {
+test('it returns a stored image ID and a preview with the draw result', async () => {
   const ctx = await setupTest();
   const reply = await ctx.call('image.draw', { prompt: 'a small cove at dusk' });
 
@@ -66,8 +64,6 @@ test('it draws an image from a prompt, shows it, and tells how many more fit', a
     profile: 'main',
     model: 'model-a',
     size: '100x50',
-    isShown: true,
-    roomLeft: 3,
   });
 
   expect(reply.content.map((block) => block.type)).toStrictEqual(['text', 'image']);
@@ -224,7 +220,7 @@ test('it lets the assistant retry a refused prompt on another profile', async ()
 
   const retry = await ctx.read('image.draw', { prompt: 'a keeper asleep', profile: 'second' });
 
-  expect(retry).toMatchObject({ profile: 'second', isShown: true });
+  expect(retry).toMatchObject({ profile: 'second' });
   expect(ctx.second.requests.map((request) => request.model)).toStrictEqual(['model-b']);
 });
 
@@ -571,41 +567,6 @@ test('it refuses references on a profile that takes none', async () => {
   expect(readToolResult(reply)).toMatchObject({ refused: { code: 'NO_EDIT' } });
 });
 
-test('it refuses a draw when the session caps leave no room, before any charge', async () => {
-  const ctx = await startTestImages({
-    providers: { main: buildStubImageProvider(), second: buildStubImageProvider() },
-    caps: { bytes: 24 * 1024 * 1024, count: 0 },
-  });
-
-  const reply = await ctx.call('image.draw', { prompt: 'a cove' });
-  const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'image.draw-day');
-
-  expect(readToolResult(reply)).toMatchObject({
-    refused: { code: 'IMAGE_CAPS_FULL' },
-    roomLeft: 0,
-    profiles: [
-      { profile: 'main', model: 'model-a' },
-      { profile: 'second', model: 'model-b' },
-    ],
-  });
-
-  expect(ledger?.spentMicros).toBe(0);
-});
-
-test('it counts a drawn image against the session caps', async () => {
-  const ctx = await startTestImages({
-    providers: { main: buildStubImageProvider(), second: buildStubImageProvider() },
-    caps: { bytes: 24 * 1024 * 1024, count: 2 },
-  });
-
-  const first = await ctx.read('image.draw', { prompt: 'a cove' });
-  const second = await ctx.read('image.draw', { prompt: 'a cove again' });
-  const third = await ctx.call('image.draw', { prompt: 'a third cove' });
-
-  expect([first['roomLeft'], second['roomLeft']]).toStrictEqual([1, 0]);
-  expect(readToolResult(third)).toMatchObject({ refused: { code: 'IMAGE_CAPS_FULL' } });
-});
-
 test('it refuses a draw once the day budget is spent, and the provider hears nothing', async () => {
   const ctx = await setupTest();
 
@@ -697,93 +658,6 @@ test('it runs a draw from a drawn image without asking, as it sends no photo', a
   expect(edit).toMatchObject({ from: readImageID(first) });
 });
 
-test('it lets only one of two draws side by side take the last room, and charges only that one', async () => {
-  const main = buildStubImageProvider();
-
-  const ctx = await startTestImages({
-    providers: { main, second: buildStubImageProvider() },
-    caps: { bytes: 24 * 1024 * 1024, count: 1 },
-  });
-
-  const replies = await Promise.all([
-    ctx.call('image.draw', { prompt: 'a cove' }),
-    ctx.call('image.draw', { prompt: 'another cove' }),
-  ]);
-
-  const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'image.draw-day');
-
-  const refusals = replies
-    .map((reply) => readToolResult(reply))
-    .filter((result) => 'refused' in result);
-
-  expect(refusals).toStrictEqual([
-    expect.objectContaining({ refused: { code: 'IMAGE_CAPS_FULL', message: expect.any(String) } }),
-  ]);
-
-  expect(main.requests).toHaveLength(1);
-  expect(ledger?.spentMicros).toBe(40_000);
-});
-
-test('it keeps the last room for the draw that holds it while its picture is fitted', async () => {
-  const main = buildStubImageProvider();
-
-  const large = await encodeTestImage({ width: 3000, height: 2000 }, 'png');
-
-  main.replyWith(() => ({ kind: 'image', mediaType: 'image/png', bytes: large }));
-
-  const ctx = await startTestImages({
-    providers: { main, second: buildStubImageProvider() },
-    caps: { bytes: 24 * 1024 * 1024, count: 1 },
-  });
-
-  const session = ctx.run.session;
-
-  invariant(session?.releaseImageRoom !== undefined);
-
-  const release = session.releaseImageRoom;
-  const rivals: ReturnType<typeof ctx.call>[] = [];
-
-  // The first release is the draw giving up its hold. A draw that starts then sees the room as
-  // free only when the hold went before the picture was reserved.
-  const watchedRun: ToolRun = {
-    ...ctx.run,
-    session: {
-      ...session,
-      releaseImageRoom: (key) => {
-        release(key);
-
-        if (rivals.length === 0) {
-          rivals.push(
-            runToolCall(
-              { tool: 'image.draw', input: { prompt: 'another cove' }, toolUseID: null },
-              watchedRun,
-              ctx.toolOptions,
-            ),
-          );
-        }
-      },
-    },
-  };
-
-  const first = await runToolCall(
-    { tool: 'image.draw', input: { prompt: 'a cove' }, toolUseID: null },
-    watchedRun,
-    ctx.toolOptions,
-  );
-
-  const [rival] = rivals;
-
-  invariant(rival !== undefined);
-
-  const second = await rival;
-  const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'image.draw-day');
-
-  expect(readToolResult(first)).toMatchObject({ isShown: true });
-  expect(readToolResult(second)).toMatchObject({ refused: { code: 'IMAGE_CAPS_FULL' } });
-  expect(main.requests).toHaveLength(1);
-  expect(ledger?.spentMicros).toBe(40_000);
-});
-
 test('it names every image by its short ID in the result and the stored record, and takes either ID', async () => {
   const ctx = await setupTest();
   const first = await ctx.read('image.draw', { prompt: 'a cove' });
@@ -820,8 +694,6 @@ test('it names every image by its short ID in the result and the stored record, 
     profile: 'main',
     model: 'model-a',
     size: '100x50',
-    isShown: true,
-    roomLeft: 3,
   });
 
   expect(stored.record.erasable).toStrictEqual({
@@ -833,8 +705,7 @@ test('it names every image by its short ID in the result and the stored record, 
         profile: 'main',
         model: 'model-a',
         size: '100x50',
-        isShown: true,
-        roomLeft: 3,
+
         prompt: 'warmer light',
         references: [readImageID(keeper)],
       },

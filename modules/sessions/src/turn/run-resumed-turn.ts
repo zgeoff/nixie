@@ -1,7 +1,6 @@
 import type { StepResult } from '@heynixie/tasks/task';
 import type { SessionPoint } from '@heynixie/wire/guest';
 import { runOverflowCompaction } from '../compaction/run-overflow-compaction';
-import { probeSessionImagesFull } from '../session/probe-session-images-full';
 import { readSessionTurn } from '../session/read-session-turn';
 import type { CompletedTurn } from '../step/build-step-result';
 import { buildStepResult } from '../step/build-step-result';
@@ -22,37 +21,6 @@ export async function runResumedTurn(
   step: SessionStep,
   session: ResumedSession,
 ): Promise<StepResult> {
-  const isFull = await probeSessionImagesFull(step.run, {
-    inbox: step.input.inbox,
-    wake: step.input.wake,
-    images: step.marks.images,
-    toldWaitNotices: step.toldWaitNotices,
-  });
-
-  return isFull ? runRebuiltTurn(step, session, 'images') : runBoundaryTurn(step, session);
-}
-
-async function runRebuiltTurn(
-  step: SessionStep,
-  session: ResumedSession,
-  reason: 'lost' | 'images',
-): Promise<StepResult> {
-  const start: SessionStart = {
-    kind: 'rebuild',
-    reason,
-    lostSessionID: step.run.harness.session?.nameSession(session.boundary) ?? null,
-  };
-
-  const opened = await readSessionTurn(step, start);
-
-  return runOpenedTurn(opened, {
-    source: { definitions: step.run.context.definitions, model: step.run.model },
-    start,
-    before: session.plan.before,
-  });
-}
-
-async function runBoundaryTurn(step: SessionStep, session: ResumedSession): Promise<StepResult> {
   const source = { definitions: step.run.context.definitions, model: step.run.model };
 
   const turn = await readSessionTurn(step, null);
@@ -82,7 +50,7 @@ async function runBoundaryTurn(step: SessionStep, session: ResumedSession): Prom
       { ...buildDroppedReplies(resumed.completed), reason: 'turn_dropped' },
     ]);
 
-    return runRebuiltTurn(step, session, 'lost');
+    return runRebuiltTurn(step, session);
   }
 
   const memory = { ...turn.context, invalidatedThrough: turn.invalidatedThrough };
@@ -102,4 +70,20 @@ async function runBoundaryTurn(step: SessionStep, session: ResumedSession): Prom
 // The turn ran on a session that no later turn resumes, so none of the replies it wrote stay.
 function buildDroppedReplies(completed: CompletedTurn): DroppedReplies {
   return { sequences: completed.turn.written, runID: completed.runID };
+}
+
+async function runRebuiltTurn(step: SessionStep, session: ResumedSession): Promise<StepResult> {
+  const start: SessionStart = {
+    kind: 'rebuild',
+    reason: 'lost',
+    lostSessionID: step.run.harness.session?.nameSession(session.boundary) ?? null,
+  };
+
+  const opened = await readSessionTurn(step, start);
+
+  return runOpenedTurn(opened, {
+    source: { definitions: step.run.context.definitions, model: step.run.model },
+    start,
+    before: session.plan.before,
+  });
 }

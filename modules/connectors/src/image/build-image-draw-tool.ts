@@ -22,11 +22,9 @@ import { noteDeclaration } from './note-declaration';
 import { padPng } from './pad-png';
 import { pickImageProfile } from './pick-image-profile';
 import type { PickedProfile } from './pick-image-profile';
-import { pickRoomLeft } from './pick-room-left';
 import { readDrawSources } from './read-draw-sources';
 import type { DrawSources } from './read-draw-sources';
 import { readPhotoImageIDs } from './read-photo-image-ids';
-import { refuseImage } from './refuse-image';
 import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
 import { writeImageRow } from './write-image-row';
@@ -74,8 +72,6 @@ const drawOutput = buildImageOutput([
   'profile',
   'model',
   'size',
-  'isShown',
-  'roomLeft',
   'prompt',
   'refused',
   'profiles',
@@ -117,52 +113,26 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
 
         return sources.kind === 'ready' ? sources.priceMicros : 1;
       },
-      check: async (input, context) => {
+      check: async (input) => {
         const sources = await readDrawSources(options, drawArguments.parse(input));
 
-        const refusal =
-          sources.kind === 'refused'
-            ? sources.refusal
-            : holdRoomOrRefuse(context.run, context.callID);
-
-        return refusal === null ? null : buildListedRefusal(options.images, refusal);
-      },
-      release: (context) => {
-        context.run.session?.releaseImageRoom?.(context.callID);
+        return sources.kind === 'refused'
+          ? buildListedRefusal(options.images, sources.refusal)
+          : null;
       },
     },
     prepare: (input) => prepareDraw(options, input),
     run: async (call, context) => {
-      try {
-        const sources = await readDrawSources(options, {
-          ...call.input,
-          references: call.input.references ?? [],
-        });
+      const sources = await readDrawSources(options, {
+        ...call.input,
+        references: call.input.references ?? [],
+      });
 
-        return sources.kind === 'refused'
-          ? { status: 'ok', ...buildListedRefusal(options.images, sources.refusal) }
-          : await runDraw(options, sources, { run: context.run, callID: call.callID });
-      } finally {
-        context.run.session?.releaseImageRoom?.(call.callID);
-      }
+      return sources.kind === 'refused'
+        ? { status: 'ok', ...buildListedRefusal(options.images, sources.refusal) }
+        : runDraw(options, sources, context.run);
     },
   });
-}
-
-// Takes the room for the picture now, so a draw beside this one cannot pass on the same room. The
-// hold lasts until the call reserves its picture or ends.
-function holdRoomOrRefuse(run: ToolRun, callID: string) {
-  if (run.session?.holdImageRoom?.(callID) === true) {
-    return null;
-  }
-
-  return refuseImage(
-    'IMAGE_CAPS_FULL',
-    'This session holds as many images as it can take, so nothing was drawn or charged. The next ' +
-      'turn opens a rebuilt session, where earlier pictures show as markers and image.read ' +
-      'brings any one back.',
-    { rest: { roomLeft: 0 } },
-  );
 }
 
 // A draw that names a photo is a send to the provider, and a rule can allow it.
@@ -191,15 +161,10 @@ async function probeHasPhoto(options: ImageToolOptions, ids: readonly string[]):
   return photos.length > 0;
 }
 
-interface DrawCall {
-  readonly run: ToolRun;
-  readonly callID: string;
-}
-
 async function runDraw(
   options: ImageToolOptions,
   sources: Extract<DrawSources, { kind: 'ready' }>,
-  call: DrawCall,
+  run: ToolRun,
 ): Promise<ToolOutcome> {
   const source = await readDrawSource(sources);
 
@@ -227,7 +192,7 @@ async function runDraw(
     return buildDrawFailure(failed.failure, failed.isBilled);
   }
 
-  return writeDraw(options, sources, { ...call, reply });
+  return writeDraw(options, sources, { run, reply });
 }
 
 async function readDrawSource(sources: Extract<DrawSources, { kind: 'ready' }>) {
@@ -308,7 +273,8 @@ function buildDrawFailure(failure: ConnectorFailure, isBilled: boolean): ToolOut
   };
 }
 
-interface StoredDraw extends DrawCall {
+interface StoredDraw {
+  readonly run: ToolRun;
   readonly reply: Extract<DrawReply, { kind: 'image' }>;
 }
 
@@ -336,11 +302,13 @@ async function writeDraw(
   const image = createShortID();
   const uuid = crypto.randomUUID();
 
-  // the hold gives its room back in the step that reserves the picture, so the picture takes it
-  const shown = await showImage(drawn.run, png.bytes, options.imageLongEdge, drawn.callID);
+  const images = await showImage(
+    png.bytes,
+    options.imageLongEdge,
+    drawn.run.session?.drawPreviewBytes,
+  );
 
   const size = formatImageSize(png);
-  const roomLeft = pickRoomLeft(drawn.run.session?.readImageRoom?.());
   const from = sources.sourceRow?.image_id ?? null;
 
   const result = {
@@ -349,8 +317,6 @@ async function writeDraw(
     profile: sources.picked.key,
     model: sources.picked.profile.model,
     size,
-    isShown: shown.image !== null,
-    roomLeft,
   };
 
   return {
@@ -361,7 +327,7 @@ async function writeDraw(
       prompt: sources.args.prompt,
       references: sources.references.map((reference) => reference.row.image_id),
     },
-    images: shown.image === null ? [] : [shown.image],
+    images,
     attachments: [png.bytes],
     hidden: {
       costUSD: sources.priceMicros / 1_000_000,

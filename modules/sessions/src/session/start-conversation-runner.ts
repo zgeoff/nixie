@@ -18,7 +18,6 @@ import type {
   ConversationMemory,
   ConversationMemorySettings,
   ConversationRun,
-  ImageTally,
   LoopHarness,
   LoopSettings,
   SessionCleanupCause,
@@ -30,7 +29,6 @@ import type { KeyedHold } from '../utils/create-keyed-hold';
 import { createKeyedHold } from '../utils/create-keyed-hold';
 import { makeSessionGuard } from '../utils/make-session-guard';
 import type { StepCapturePort } from '../utils/open-step-capture';
-import { sessionImageBudget } from '../utils/session-image-budget';
 import { buildDefaultStatus } from './build-default-status';
 import { runSessionCleanup } from './run-session-cleanup';
 import type { ConversationSandboxSpec } from './setup-conversation-sandbox';
@@ -71,8 +69,6 @@ export interface ConversationRunnerOptions {
   readonly defaultZone?: string;
 
   readonly messaging: TaskMessaging;
-
-  readonly imageBudget?: ImageTally;
 
   readonly turnInputs?: StepCapturePort;
 
@@ -266,7 +262,6 @@ async function createRun(input: RunInput): Promise<ConversationRun> {
 
     defaultZone: options.defaultZone ?? 'UTC',
     messaging: options.messaging,
-    imageBudget: options.imageBudget ?? sessionImageBudget,
     session: input.session,
     ...(input.loop === undefined ? {} : { loop: input.loop }),
   };

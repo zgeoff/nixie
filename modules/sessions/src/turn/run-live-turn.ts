@@ -15,25 +15,16 @@ import { buildStepPolicyFrame } from '../step/build-step-policy-frame';
 import type { CompletedTurn, WaitTelling } from '../step/build-step-result';
 import { collectRecordSources } from '../step/collect-record-sources';
 import { takeSources } from '../step/take-sources';
-import { makeImageReserver } from '../task/make-image-reserver';
-import { makeImageRoomHolder } from '../task/make-image-room-holder';
-import { makeImageRoomReader } from '../task/make-image-room-reader';
 import type { TaskMessageView } from '../task/render-task-message';
-import type {
-  ConversationRun,
-  GapReader,
-  ImageTally,
-  MessageTimeOptions,
-  TurnNote,
-} from '../types';
+import type { ConversationRun, GapReader, MessageTimeOptions, TurnNote } from '../types';
 import type { TurnSilence } from '../utils/build-turn-silence';
 import { buildTurnSilence } from '../utils/build-turn-silence';
 import type { AssistantFrame } from '../utils/run-guest-turn';
 import { runGuestTurn } from '../utils/run-guest-turn';
 import { SessionInvalidatedError } from '../utils/session-invalidated-error';
 import { pickWaitTelling } from './pick-wait-telling';
-import type { OpeningBatch } from './read-opening-batch';
-import { readOpeningBatch } from './read-opening-batch';
+import type { TurnBatch } from './read-turn-batch';
+import { readTurnBatch } from './read-turn-batch';
 import { readTurnRecalledThrough } from './read-turn-recalled-through';
 import { buildTaskRun, runApprovedCalls } from './run-approved-calls';
 import { writeLiveReply } from './write-live-reply';
@@ -49,8 +40,6 @@ export interface LiveTurnPlan {
 
   readonly times: MessageTimeOptions;
   readonly view: TaskMessageView;
-
-  readonly images: ImageTally;
 
   // the session the turn runs on, which the turn's step token hands each tool call
   readonly session: ToolSession;
@@ -79,18 +68,17 @@ export async function runLiveTurn(
 
   const gaps = input.taskID === conversationTaskID ? makeGapReader(run.context) : undefined;
 
-  const opening = await readOpeningBatch(run.context, input.inbox, {
+  const opening = await readTurnBatch(run.context, input.inbox, {
     ...plan,
     ...(gaps === undefined ? {} : { gaps }),
-    imageBudget: run.imageBudget,
     ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });
 
-  const silence = buildTurnSilence(opening.batch.records);
+  const silence = buildTurnSilence(opening.records);
   const taskRun = buildTaskRun(input);
 
   // grows as the turn reads more: its events block, and each message that lands while it runs
-  const sources = collectRecordSources(opening.batch.records);
+  const sources = collectRecordSources(opening.records);
 
   takeSources(sources, plan.openingSources);
 
@@ -98,16 +86,8 @@ export async function runLiveTurn(
     buildStepRunID(input),
     {
       ...plan.session,
-      reserveImages: makeImageReserver(opening.images),
-      readImageRoom: makeImageRoomReader(opening.images),
-      ...makeImageRoomHolder(opening.images),
       endSilently: silence.end,
-      policy: buildStepPolicyFrame(
-        run.frame,
-        opening.batch.records,
-        sources,
-        input.run?.opened ?? null,
-      ),
+      policy: buildStepPolicyFrame(run.frame, opening.records, sources, input.run?.opened ?? null),
     },
     taskRun,
   );
@@ -139,7 +119,7 @@ export async function runLiveTurn(
 
 interface TokenTurnPlan extends LiveTurnPlan {
   readonly token: string;
-  readonly opening: OpeningBatch;
+  readonly opening: TurnBatch;
   readonly silence: TurnSilence;
   readonly live: LiveWrites;
 
@@ -190,13 +170,13 @@ async function runTokenTurn(
 
   const opening = plan.opening;
 
-  const sent = new Set(opening.batch.records.map((record) => record.sequence));
-  const silent = new Set(opening.batch.silent.map((record) => record.sequence));
+  const sent = new Set(opening.records.map((record) => record.sequence));
+  const silent = new Set(opening.silent.map((record) => record.sequence));
 
-  const held = renderHeldMessages(opening.batch.records, plan.times, plan.view);
+  const held = renderHeldMessages(opening.records, plan.times, plan.view);
   const waits = pickWaitTelling(input.inbox, sent, plan.toldWaitNotices);
 
-  const turnInput = buildTurnInput(opening.batch.messages, [
+  const turnInput = buildTurnInput(opening.messages, [
     ...plan.preamble,
     note?.text ?? null,
     await readWaitPreamble(run.context.log, waits, plan.times),
@@ -205,7 +185,7 @@ async function runTokenTurn(
 
   const live = new AbortController();
 
-  const hasMore = input.inbox.length > opening.batch.records.length;
+  const hasMore = input.inbox.length > opening.records.length;
 
   try {
     const capabilities = run.harness.capabilities;
@@ -236,7 +216,6 @@ async function runTokenTurn(
             signal: live.signal,
             times: plan.times,
             view: plan.view,
-            images: opening.images,
             silence: plan.silence,
             sources: plan.sources,
             ...(plan.gaps === undefined ? {} : { gaps: plan.gaps }),
@@ -254,10 +233,9 @@ async function runTokenTurn(
       turn,
       sent,
       silent,
-      hasMore: hasMore || opening.images.isCapped,
+      hasMore,
       notedThrough: note?.throughSequence ?? null,
       waitTelling: buildWaitTelling(waits, turnInput),
-      images: opening.images.spent,
       isSilent: plan.silence.isSilent(),
       runID: buildStepRunID(input),
     };

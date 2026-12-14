@@ -4,9 +4,6 @@ import { buildStepRunID, markBeforeTurnFailure } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
 import type { ToolRun, ToolSession } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
-import { makeImageReserver } from '../task/make-image-reserver';
-import { makeImageRoomHolder } from '../task/make-image-room-holder';
-import { makeImageRoomReader } from '../task/make-image-room-reader';
 import type { ConversationRun, InStepActions } from '../types';
 
 export interface ApprovedCallsPlan {
@@ -27,18 +24,7 @@ export async function runApprovedCalls(
     return input;
   }
 
-  const images = { spent: { bytes: 0, count: 0 }, budget: run.imageBudget, isCapped: false };
-
-  const token = run.endpoint.startStep(
-    buildStepRunID(input),
-    {
-      ...plan.session,
-      reserveImages: makeImageReserver(images),
-      readImageRoom: makeImageRoomReader(images),
-      ...makeImageRoomHolder(images),
-    },
-    buildTaskRun(input),
-  );
+  const token = run.endpoint.startStep(buildStepRunID(input), plan.session, buildTaskRun(input));
 
   try {
     return await runApprovedOnToken(run, { actions, input, token: token.token });

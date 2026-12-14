@@ -27,11 +27,6 @@ test.each([
     'rebuild:persona',
     'Start: a rebuild, because the persona changed after the earlier session opened. Earlier history is in the event log.',
   ],
-  [
-    { kind: 'rebuild', reason: 'images', lostSessionID: 'a-full-session' } as const,
-    'rebuild:images',
-    'Start: a rebuild, because the earlier session held as many images as a session takes. Earlier history is in the event log.',
-  ],
 ])('it reads the start %o as %s', async (start, value, text) => {
   const line = await buildStartStatus().read({
     start,

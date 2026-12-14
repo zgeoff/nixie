@@ -19,8 +19,6 @@ test('it decodes the payload a writer encodes', () => {
     pinnedCore: [{ itemID: 'item-1', version: 1 }],
     retrieved: [{ itemID: 'item-2', version: 3 }],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
     recalledThrough: 41,
     memoryNotedThrough: 40,
   });
@@ -40,8 +38,6 @@ test('it decodes the payload a writer encodes', () => {
     pinnedCore: [{ itemID: 'item-1', version: 1 }],
     retrieved: [{ itemID: 'item-2', version: 3 }],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
     recalledThrough: 41,
     memoryNotedThrough: 40,
   });
@@ -60,8 +56,6 @@ test('it decodes the wait notices that a turn end told', () => {
     pinnedCore: [],
     retrieved: [],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
     waitNoticesTold: [70, 72],
   });
 
@@ -77,8 +71,6 @@ test('it decodes the wait notices that a turn end told', () => {
     pinnedCore: [],
     retrieved: [],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
     waitNoticesTold: [70, 72],
   });
 });
@@ -96,8 +88,6 @@ test('it decodes a turn end written before turns told wait notices, with none to
     pinnedCore: [],
     retrieved: [],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
   });
 
   expect(decoded).toStrictEqual({
@@ -112,8 +102,6 @@ test('it decodes a turn end written before turns told wait notices, with none to
     pinnedCore: [],
     retrieved: [],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
   });
 });
 
@@ -131,8 +119,6 @@ test('it decodes a turn end that carries the turn thinking tokens', () => {
     pinnedCore: [],
     retrieved: [],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
   });
 
   expect(modelTurnEndedCodec.decode(payload).thinkingTokens).toBe(236);
@@ -170,8 +156,6 @@ test('it refuses a pinned item version below the first', () => {
       pinnedCore: [{ itemID: 'item-1', version: 0 }],
       retrieved: [],
       invalidatedThrough: 0,
-      sessionImageBytes: 0,
-      sessionImageCount: 0,
     }),
   ).toThrow(/"path": \[\s+"pinnedCore",\s+0,\s+"version"\s+\]/u);
 });
@@ -190,8 +174,6 @@ test('it decodes a payload with outcome under a copy of the codec without the ke
     pinnedCore: [],
     retrieved: [],
     invalidatedThrough: 0,
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
   });
 
   const lastRelease = defineRecordCodec(

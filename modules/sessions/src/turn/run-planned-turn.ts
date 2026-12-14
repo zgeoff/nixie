@@ -9,7 +9,6 @@ import { readSessionOpening } from '../session/read-session-opening';
 import type { CompletedTurn } from '../step/build-step-result';
 import type {
   ConversationRun,
-  ImageTally,
   MessageTimeOptions,
   SessionDefinitions,
   SessionStart,
@@ -39,8 +38,6 @@ export interface SessionTurn {
   readonly isFirstSession: boolean;
 
   readonly invalidatedThrough: number;
-
-  readonly images: ImageTally;
 
   // the wait notices in the inbox that an earlier turn's opening told
   readonly toldWaitNotices: ReadonlySet<number>;
@@ -80,7 +77,6 @@ export async function runPlannedTurn(
     signal: turn.signal,
     times,
     view: { messaging: turn.run.messaging, wake: turn.input.wake },
-    images: turn.images,
     session: { key: turn.sessionKey, invalidatedThrough: turn.invalidatedThrough },
     toldWaitNotices: turn.toldWaitNotices,
     openingSources: opening?.sources ?? [],

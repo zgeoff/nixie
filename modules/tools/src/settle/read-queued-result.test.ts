@@ -30,37 +30,45 @@ function setupTest() {
   return { registered, picture, queue };
 }
 
-test('it reserves the pictures of a finished action and returns them beside its result', async () => {
+test('it returns the pictures of a finished action beside its result', async () => {
   const ctx = setupTest();
-  const reserved: (readonly ToolImage[])[] = [];
 
   const settled = await readQueuedResult(ctx.registered, ctx.queue, {
     actionID: 'action-1',
     timeoutMs: 1000,
-    reserveImages: (images) => {
-      reserved.push(images);
-
-      return true;
-    },
   });
-
-  expect(reserved).toStrictEqual([[ctx.picture]]);
 
   expect(settled).toMatchObject({
     reply: { kind: 'typed', result: { text: 'a note' }, images: [ctx.picture] },
   });
 });
 
-test('it leaves out the pictures of a finished action that the session budget refuses', async () => {
+test('it still checks saved fields against their declared types after a restart', async () => {
   const ctx = setupTest();
 
-  const settled = await readQueuedResult(ctx.registered, ctx.queue, {
-    actionID: 'action-1',
-    timeoutMs: 1000,
-    reserveImages: () => false,
-  });
+  const settled = await readQueuedResult(
+    ctx.registered,
+    {
+      waitForOutcome: () =>
+        Promise.resolve({ outcome: 'done', result: { text: false, previous: true } }),
+    },
+    { actionID: 'action-2', timeoutMs: 0, isRecovery: true },
+  );
 
-  expect(settled).toMatchObject({
-    reply: { kind: 'typed', result: { text: 'a note' }, images: [] },
-  });
+  expect(settled.outcome).toBe('error');
+});
+
+test('it rejects undeclared fields of a fresh action', async () => {
+  const ctx = setupTest();
+
+  const settled = await readQueuedResult(
+    ctx.registered,
+    {
+      waitForOutcome: () =>
+        Promise.resolve({ outcome: 'done', result: { text: 'Stored', extra: 1 } }),
+    },
+    { actionID: 'action-3', timeoutMs: 0 },
+  );
+
+  expect(settled.outcome).toBe('error');
 });

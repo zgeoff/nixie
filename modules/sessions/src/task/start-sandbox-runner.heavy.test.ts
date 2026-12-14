@@ -484,8 +484,6 @@ test.each([
         pinnedCore: [],
         retrieved: [],
         invalidatedThrough: 0,
-        sessionImageBytes: 0,
-        sessionImageCount: 0,
         recalledThrough: 0,
         isSilent: true,
       },

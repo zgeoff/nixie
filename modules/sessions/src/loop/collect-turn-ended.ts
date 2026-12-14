@@ -59,8 +59,6 @@ export function collectTurnEnded(
     ...collectTurnSpend(records, facts.prices),
     ...(contextSize === null ? {} : { contextSize, contextWindow: facts.contextWindow }),
     ...collectTurnMarks(records),
-    sessionImageBytes: 0,
-    sessionImageCount: 0,
   };
 }
 

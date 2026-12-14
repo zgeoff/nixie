@@ -10,7 +10,6 @@ import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-u
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildImageTools } from '../image/build-image-tools';
 import type { ImagesConfig } from '../image/images-config-schema';
-import { largestImageBytes } from '../image/pick-room-left';
 import type { ImageProvider } from '../types';
 import { readToolResult } from './read-tool-result';
 import { startTestLog } from './start-test-log';
@@ -22,8 +21,6 @@ export interface TestImagesOptions {
   // allow rules of the owner, which put the real decision point in force; none allows every call
   readonly rules?: readonly RuleEntry[];
 
-  // what the session's image caps hold; 24 MiB and 100 images when absent
-  readonly caps?: { readonly bytes: number; readonly count: number };
   readonly drawTimeoutMs?: number;
 
   // a log that another package's test already started, in place of a new one
@@ -44,10 +41,6 @@ export async function startTestImages(options: TestImagesOptions) {
   );
 
   const log: Log = { ...started, projections: [...started.projections, ...missing] };
-  const spent = { bytes: 0, count: 0 };
-  const caps = options.caps ?? { bytes: 24 * 1024 * 1024, count: 100 };
-
-  const held = new Set<string>();
 
   const images: ImagesConfig = {
     default: 'main',
@@ -100,44 +93,6 @@ export async function startTestImages(options: TestImagesOptions) {
     session: {
       key: 'session-a',
       invalidatedThrough: 0,
-      reserveImages: (reserved) => {
-        const added = reserved.reduce(
-          (total, image) => total + Math.ceil(image.bytes.length / 3) * 4,
-          0,
-        );
-
-        if (spent.count + reserved.length > caps.count || spent.bytes + added > caps.bytes) {
-          return false;
-        }
-
-        spent.bytes += added;
-        spent.count += reserved.length;
-
-        return true;
-      },
-      readImageRoom: () => ({ bytes: caps.bytes - spent.bytes, count: caps.count - spent.count }),
-      holdImageRoom: (key) => {
-        if (held.has(key)) {
-          return true;
-        }
-
-        if (spent.count + 1 > caps.count || spent.bytes + largestImageBytes > caps.bytes) {
-          return false;
-        }
-
-        spent.bytes += largestImageBytes;
-        spent.count += 1;
-
-        held.add(key);
-
-        return true;
-      },
-      releaseImageRoom: (key) => {
-        if (held.delete(key)) {
-          spent.bytes -= largestImageBytes;
-          spent.count -= 1;
-        }
-      },
     },
   };
 

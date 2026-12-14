@@ -40,7 +40,7 @@ test('it keys the session by the fallback key before any opening', () => {
   expect(session.key).toBe('run-1');
 });
 
-test('it grants each image and each hold for an image that a tool asks for', () => {
+test('it uses the request limit for a drawing preview', () => {
   const session = buildLinkSession({
     records: [],
     fallbackKey: 'run-1',
@@ -49,12 +49,5 @@ test('it grants each image and each hold for an image that a tool asks for', () 
     endSilently: () => 'ended',
   });
 
-  expect({
-    isReserved: session.reserveImages?.([
-      { mediaType: 'image/png', bytes: new Uint8Array(6).fill(1) },
-    ]),
-    isHeld: session.holdImageRoom?.('call-1'),
-    room: session.readImageRoom?.(),
-    drawPreviewBytes: session.drawPreviewBytes,
-  }).toStrictEqual({ isReserved: true, isHeld: true, room: undefined, drawPreviewBytes: 8 });
+  expect(session.drawPreviewBytes).toBe(8);
 });

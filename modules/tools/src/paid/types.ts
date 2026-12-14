@@ -11,9 +11,6 @@ export interface PaidPlan {
   readonly priceMicros: number;
   readonly callID: string;
   readonly capCall: PaidCallCapCall | undefined;
-
-  // frees what the tool's check held, for a call that ends before the tool runs
-  readonly release: () => void;
 }
 
 export type PaidPreparation =

@@ -24,7 +24,6 @@ test('it reads no earlier core and no invalidation before the first turn', async
     lastContext: null,
     isSummarized: false,
     compactionFailures: 0,
-    images: { bytes: 0, count: 0 },
     isTurnCut: false,
   });
 });
@@ -56,74 +55,6 @@ test.each([
   const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
 
   expect(marks.isTurnCut).toBe(row.isTurnCut);
-});
-
-test('it reads the images the session held after the last turn', async () => {
-  const ctx = await setupTest();
-
-  await writeRecords(ctx.tasks.context.log, [
-    {
-      kind: 'model.turn_ended',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { sessionImageBytes: 4_200_000, sessionImageCount: 7 },
-    },
-  ]);
-
-  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
-
-  expect(marks.images).toStrictEqual({ bytes: 4_200_000, count: 7 });
-});
-
-test('it reads a session whose turn recorded its image bytes and no count as holding 100 images', async () => {
-  const ctx = await setupTest();
-
-  await writeRecords(ctx.tasks.context.log, [
-    {
-      kind: 'model.turn_ended',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { sessionImageBytes: 4_200_000 },
-    },
-  ]);
-
-  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
-
-  expect(marks.images).toStrictEqual({ bytes: 4_200_000, count: 100 });
-});
-
-test('it reads no images from a turn that recorded no image bytes and no count of them', async () => {
-  const ctx = await setupTest();
-
-  await writeRecords(ctx.tasks.context.log, [
-    {
-      kind: 'model.turn_ended',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { sessionImageBytes: 0 },
-    },
-  ]);
-
-  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
-
-  expect(marks.images).toStrictEqual({ bytes: 0, count: 0 });
-});
-
-test('it reads no images from a turn that recorded none', async () => {
-  const ctx = await setupTest();
-
-  await writeRecords(ctx.tasks.context.log, [
-    {
-      kind: 'model.turn_ended',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { contextSize: 120_000, contextWindow: 200_000 },
-    },
-  ]);
-
-  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
-
-  expect(marks.images).toStrictEqual({ bytes: 0, count: 0 });
 });
 
 test('it reads the context the last turn ended with and its window', async () => {
@@ -360,7 +291,6 @@ test('it gives tools the earlier invalidation without carrying the previous turn
     sessionKey: null,
     isSummarized: false,
     compactionFailures: 0,
-    images: { bytes: 0, count: 0 },
     isTurnCut: false,
   });
 });
@@ -382,7 +312,6 @@ test('it marks a fresh task run as invalidated when a forget lands after the run
     sessionKey: null,
     isSummarized: false,
     compactionFailures: 0,
-    images: { bytes: 0, count: 0 },
     isTurnCut: false,
   });
 });

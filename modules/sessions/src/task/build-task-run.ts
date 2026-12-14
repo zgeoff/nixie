@@ -6,7 +6,6 @@ import { buildDefaultStatus } from '../session/build-default-status';
 import type { ConversationRun } from '../types';
 import { buildRoutedModel } from '../utils/build-routed-model';
 import type { AbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
-import { sessionImageBudget } from '../utils/session-image-budget';
 import type { CallBudget } from './create-call-budget';
 import type { StartedRun } from './read-started-run';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
@@ -74,7 +73,6 @@ export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts)
       ? {}
       : { readConnectionStatus: options.readConnectionStatus }),
     messaging: options.messaging,
-    imageBudget: sessionImageBudget,
     session: buildHeldSessionGuard(parts.invalidated),
     clearFetchPauses: options.clearFetchPauses,
     ...(options.inStepActions === undefined ? {} : { inStepActions: options.inStepActions }),

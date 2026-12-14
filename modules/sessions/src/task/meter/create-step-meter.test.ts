@@ -81,8 +81,6 @@ async function setupTest() {
             pinnedCore: [],
             retrieved: [],
             invalidatedThrough: 0,
-            sessionImageBytes: 0,
-            sessionImageCount: 0,
             dollars,
           }),
         },
