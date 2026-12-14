@@ -20,18 +20,17 @@ interface PreviewPicture extends ToolImage {
   readonly hasPhoto: boolean;
 }
 
-export interface DevicePreview {
+type PreviewResult =
+  | { readonly picture: PreviewPicture }
+  | { readonly picture: null; readonly message: string };
+
+export type DevicePreview = PreviewResult & {
   // null while the device is offline, which holds no size
   readonly pixels: ScreenPixels | null;
   readonly errors: readonly PageError[];
+};
 
-  // null when the preview has no picture, whatever the reason
-  readonly picture: PreviewPicture | null;
-}
-
-// What the device's screen looks like now, and the errors its regions reported. The picture comes
-// from the render sandbox, which draws the layout at the device's size, and a render that cannot
-// run or fails leaves it null.
+// Only the device reports region errors. The sandbox draws a fresh picture from saved state.
 export async function runDevicePreview(
   options: DeviceToolOptions,
   device: Device,
@@ -48,14 +47,28 @@ export async function runDevicePreview(
   const pixels = options.streams.readPixels(device.deviceID);
   const errors = options.streams.errors.read(device.deviceID, collectShownIDs(layout));
 
-  if (options.preview === undefined || pixels === null) {
-    return { pixels, errors, picture: null };
+  if (pixels === null) {
+    return {
+      pixels,
+      errors,
+      picture: null,
+      message: 'The device is offline. Try again when it reconnects.',
+    };
+  }
+
+  if (options.preview === undefined) {
+    return {
+      pixels,
+      errors,
+      picture: null,
+      message: 'No preview renderer is configured. Ask the owner to enable it.',
+    };
   }
 
   return {
     pixels,
     errors,
-    picture: await drawPicture(options, options.preview, device, { layout, pixels, nowMs }),
+    ...(await drawPicture(options, options.preview, device, { layout, pixels, nowMs })),
   };
 }
 
@@ -70,7 +83,7 @@ async function drawPicture(
   preview: DevicePreviewOptions,
   device: Device,
   inputs: PictureInputs,
-): Promise<PreviewPicture | null> {
+): Promise<PreviewResult> {
   const state = await readScreenState(options.log, device, inputs.nowMs);
 
   const surface = pickDeviceSurface(state, inputs.layout);
@@ -99,13 +112,22 @@ async function drawPicture(
   });
 
   if (outcome.kind === 'failed') {
-    return null;
+    return {
+      picture: null,
+      message:
+        outcome.reason.trim().slice(0, 2000) ||
+        'The renderer gave no reason. Try the preview again.',
+    };
   }
 
   // The picture keeps the device's exact size. One past the byte limit that the model takes has no
   // room, so the preview has no picture.
   if (outcome.png.byteLength > imageLimits.bytes) {
-    return null;
+    return {
+      picture: null,
+      message:
+        'The preview exceeds the image limit. Ask the owner to lower the display resolution.',
+    };
   }
 
   const sources = images.sources;
@@ -129,10 +151,12 @@ async function drawPicture(
   }
 
   return {
-    mediaType: 'image/png',
-    bytes: outcome.png,
-    sources,
-    hasPhoto: images.hasPhoto,
-    imageUUIDs: images.uuids,
+    picture: {
+      mediaType: 'image/png',
+      bytes: outcome.png,
+      sources,
+      hasPhoto: images.hasPhoto,
+      imageUUIDs: images.uuids,
+    },
   };
 }

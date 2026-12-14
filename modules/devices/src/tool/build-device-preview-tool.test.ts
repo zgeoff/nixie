@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { encodeTestImage } from '@heynixie/connectors/test-utils';
+import { imageLimits } from '@heynixie/contract';
 import { startTestDevices } from '../test-utils';
 import { readPreviewData } from '../test-utils/read-preview-data';
 import { seedWidget } from '../test-utils/seed-widget';
@@ -260,6 +261,32 @@ test('it draws the regions that hold content into the page it sends', async () =
   });
 });
 
+test('it limits long renderer messages to 2000 characters', async () => {
+  const ctx = await setupTest();
+
+  ctx.draw.mockResolvedValue({ kind: 'failed', reason: 'x'.repeat(2100) });
+
+  const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID });
+
+  expect(outcome).toHaveProperty('result.message', 'x'.repeat(2000));
+});
+
+test('it still explains a failure when the renderer gives no reason', async () => {
+  const ctx = await setupTest();
+
+  ctx.draw.mockResolvedValue({ kind: 'failed', reason: ' ' });
+
+  const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID });
+
+  expect(outcome).toMatchObject({
+    result: {
+      picture: 'unavailable',
+      message: 'The renderer gave no reason. Try the preview again.',
+    },
+    images: [],
+  });
+});
+
 test('it returns no picture when no render sandbox is set up', async () => {
   const ctx = await startTestDevices();
   const device = await ctx.seed.screenOnDevice();
@@ -277,19 +304,54 @@ test('it returns no picture when no render sandbox is set up', async () => {
       pixelRatio: 2,
       errors: [],
       picture: 'unavailable',
+      message: 'No preview renderer is configured. Ask the owner to enable it.',
     },
     images: [],
   });
 });
 
-test('it returns no picture when the render fails', async () => {
+test('it explains a failed render separately from errors on the device', async () => {
   const ctx = await setupTest();
 
-  ctx.draw.mockResolvedValue({ kind: 'failed', reason: 'no browser' });
+  ctx.draw.mockResolvedValue({
+    kind: 'failed',
+    reason: 'Not enough memory to start the renderer.',
+  });
 
   const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID });
 
-  expect(outcome).toMatchObject({ result: { picture: 'unavailable' }, images: [] });
+  expect(outcome).toMatchObject({
+    result: {
+      picture: 'unavailable',
+      message: 'Not enough memory to start the renderer.',
+      errors: [],
+    },
+    images: [],
+  });
+});
+
+test('it explains why a picture over the image limit cannot be saved', async () => {
+  const ctx = await setupTest();
+
+  ctx.draw.mockResolvedValue({
+    kind: 'picture',
+    png: new Uint8Array(imageLimits.bytes + 1),
+    refused: [],
+  });
+
+  const outcome = await ctx.call('device.preview', { device: ctx.device.deviceID, save: true });
+
+  expect(outcome).toMatchObject({
+    result: {
+      picture: 'unavailable',
+      message:
+        'The preview exceeds the image limit. Ask the owner to lower the display resolution.',
+      errors: [],
+    },
+    images: [],
+  });
+
+  expect(outcome).not.toHaveProperty('result.image');
 });
 
 test('it returns the errors that the device reported for the content a region shows now', async () => {
@@ -410,6 +472,7 @@ test('it still returns the last errors of a device that is offline, with no size
       pixelRatio: null,
       errors: [{ region: 'pond', message: 'boom' }],
       picture: 'unavailable',
+      message: 'The device is offline. Try again when it reconnects.',
     },
   });
 });
@@ -623,9 +686,17 @@ test('it marks the picture and the errors as outside content, because a page can
     readCallSession: ctx.readCallSession,
   }).find((candidate) => candidate.name === 'device.preview');
 
-  expect([tool?.declaration.results['picture'], tool?.declaration.results['errors']]).toStrictEqual(
-    ['untrusted', 'untrusted'],
-  );
+  expect(tool?.declaration.results).toStrictEqual({
+    device: 'owner_data',
+    width: 'owner_data',
+    height: 'owner_data',
+    pixelRatio: 'owner_data',
+    image: 'owner_data',
+    refused: 'owner_data',
+    picture: 'untrusted',
+    errors: 'untrusted',
+    message: 'untrusted',
+  });
 });
 
 test('it draws a page whose approved package holds a file named after an inherited property', async () => {
