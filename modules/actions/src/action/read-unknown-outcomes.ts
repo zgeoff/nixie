@@ -1,5 +1,6 @@
-import type { Log, LogRecord } from '@heynixie/log/records';
-import { readRecords } from '@heynixie/log/records';
+import type { Log, LogRecord, LogTables } from '@heynixie/log/records';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { ActionRiskClass, ActionsTables, CheckAnswer, OwnerReason } from '../types';
 import { readActionFacts } from './read-action-facts';
@@ -95,29 +96,31 @@ interface History {
 const checkAnswerSchema = z.enum(['found', 'not_found', 'inconclusive']);
 
 async function readHistory(log: Log, row: ActionRow): Promise<History> {
-  const entries = await readRecords(log, {
-    afterSequence: row.queued_sequence - 1,
-    thread: row.task_id,
-    kinds: ['action.attempt_started', 'action.reconcile_checked'],
-    limit: 1000,
-  });
-
-  const mine = entries
-    .map((entry) => entry.record)
-    .filter((record) => record.payload['actionID'] === row.action_id);
+  const records = await log.writer.db
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select(['kind', 'recorded_at', 'payload'])
+    .where('sequence', '>', row.queued_sequence)
+    .where('sequence', '<=', row.updated_sequence)
+    .where('thread', '=', row.task_id)
+    .where('kind', 'in', ['action.attempt_started', 'action.reconcile_checked'])
+    .where(sql`json_extract(payload, '$.actionID')`, '=', row.action_id)
+    .orderBy('sequence')
+    .execute();
 
   const attempts: UnknownOutcomeAttempt[] = [];
   const checks: UnknownOutcomeCheck[] = [];
 
-  for (const record of mine) {
-    const at = record.recordedAt.getTime();
+  for (const record of records) {
+    const at = record.recorded_at;
+    const payload = parseJSONObject(record.payload);
 
     if (record.kind === 'action.attempt_started') {
-      const attempt = z.number().safeParse(record.payload['attempt']);
+      const attempt = z.number().safeParse(payload['attempt']);
 
       attempts.push({ attempt: attempt.success ? attempt.data : 0, at });
     } else {
-      const answer = checkAnswerSchema.safeParse(record.payload['answer']);
+      const answer = checkAnswerSchema.safeParse(payload['answer']);
 
       checks.push({ answer: answer.success ? answer.data : 'inconclusive', at });
     }
