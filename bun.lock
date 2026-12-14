@@ -747,7 +747,6 @@
       },
       "devDependencies": {
         "@heynixie/memory": "workspace:*",
-        "@heynixie/policy": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
