@@ -9,7 +9,6 @@ import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestClient } from './create-test-client';
-import { sendClientMessage } from './send-client-message';
 import { startInProcessNixie } from './start-in-process-nixie';
 
 const listedToolSchema = z.object({
@@ -33,6 +32,9 @@ export async function readToolText() {
 
   const nixie = await startInProcessNixie({
     isLoopToolSearch: true,
+
+    // Listing tools runs no action that needs the starter rules.
+    hasStarterRules: false,
     extraConfig: [
       'coding:',
       '  atc:',
@@ -110,7 +112,12 @@ export async function readToolText() {
 
   nixie.guest.addReplies({ text: 'Hello.', gate: () => held.promise });
 
-  const sent = sendClientMessage(api.client, { text: 'Hi.' }, 'Hello.');
+  await api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Hi.',
+    thread: 'conversation',
+  });
 
   // The turn's token lists its tools only while the turn runs, so the reply holds it open.
   await waitForCondition(() =>
@@ -123,13 +130,11 @@ export async function readToolText() {
 
   invariant(turn);
 
-  const turnTools = await nixie.readTools(turn);
+  const turnTools = await nixie.readTools(turn).finally(() => {
+    held.resolve(undefined);
+  });
 
   const listed = z.array(listedToolSchema).parse(turnTools);
-
-  held.resolve(undefined);
-
-  await sent;
 
   const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
 

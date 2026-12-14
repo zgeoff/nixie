@@ -104,14 +104,19 @@ test('it says a proposal is closed when the caller withdraws it a second time', 
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
-    { text: 'Withdrawn.' },
-    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
+    {
+      toolUses: [
+        { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } },
+        { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } },
+      ],
+    },
     { text: 'Closed already.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'Never mind.' }, 'Withdrawn.');
-  await sendClientMessage(ctx.api.client, { text: 'Again.' }, 'Closed already.');
+  await sendClientMessage(ctx.api.client, { text: 'Withdraw it twice.' }, 'Closed already.');
 
-  expect(ctx.readResult(-1).result).toStrictEqual({ status: 'closed' });
+  expect([ctx.readResult(-2).result, ctx.readResult(-1).result]).toStrictEqual([
+    { status: 'withdrawn' },
+    { status: 'closed' },
+  ]);
 });
