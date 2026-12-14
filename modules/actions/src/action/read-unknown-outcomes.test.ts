@@ -15,6 +15,27 @@ async function setupTest() {
   return { ...actions, step, seed: buildActionSeeder(actions) };
 }
 
+test('it omits attempts made after the state shown on the approval card', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.seed.unknownAction({ step: ctx.step });
+
+  const log = ctx.context.log;
+
+  // Keep the action row at the version the reader saw before the next attempt.
+  await writeRecords({ ...log, projections: [] }, [
+    {
+      kind: 'action.attempt_started',
+      thread: action.task_id,
+      definitions: ctx.context.definitions(),
+      payload: { actionID: action.action_id, attempt: 2 },
+    },
+  ]);
+
+  const outcomes = await readUnknownOutcomes(log);
+
+  expect(outcomes).toMatchObject([{ actionID: action.action_id, attempts: [{ attempt: 1 }] }]);
+});
+
 test('it shows the provider check even after a thousand unrelated attempts in the same thread', async () => {
   const ctx = await setupTest();
   const action = await ctx.seed.action({ step: ctx.step, tool: 'test.send' });
