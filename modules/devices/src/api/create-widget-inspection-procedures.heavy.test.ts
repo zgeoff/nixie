@@ -130,7 +130,37 @@ test('it describes the live revision and shows current inputs, screen and saved 
   });
 });
 
-test('it reads the exact draft source, refusing older versions and binary files', async () => {
+test('it reads a distinct current draft when a publication exists', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.call('widget.write', {
+    name: 'Sky',
+    files: [{ path: 'index.html', body: 'Sky' }],
+  });
+
+  const widget = first['widget'];
+  const published = first['revision'];
+
+  invariant(typeof widget === 'string' && typeof published === 'string');
+
+  await ctx.call('widget.publish', { widget, revision: published });
+
+  const edit = await ctx.call('widget.edit', {
+    widget,
+    revision: published,
+    changes: [{ metadata: { description: 'Forecast' } }],
+  });
+
+  const revision = edit['revision'];
+
+  invariant(typeof revision === 'string');
+
+  const draft = await ctx.client.devices.readWidget({ widget, revision });
+
+  expect(draft).toMatchObject({ description: 'Forecast', revision, published, draft: revision });
+});
+
+test('it reads the exact draft source', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.call('widget.write', {
@@ -163,16 +193,47 @@ test('it reads the exact draft source, refusing older versions and binary files'
   });
 
   expect(result).toStrictEqual({ body: '<script>show()</script>' });
+});
 
-  const binary = ctx.client.devices.readWidgetSource({ widget, revision, path: 'icon.png' });
-  const stale = ctx.client.devices.readWidgetSource({ widget, revision: old, path: 'index.html' });
-  const previous = ctx.client.devices.readWidget({ widget, revision: old });
+test.each(['binary', 'stale file', 'stale revision'])('it refuses a %s request', async (reason) => {
+  const ctx = await setupTest();
 
-  await Promise.allSettled([binary, stale, previous]);
+  const first = await ctx.call('widget.write', {
+    name: 'Panel',
+    files: [
+      { path: 'index.html', body: 'First' },
+      { path: 'icon.png', body: 'Image' },
+    ],
+  });
 
-  expect(binary).rejects.toMatchObject({ code: 'STALE' });
-  expect(stale).rejects.toMatchObject({ code: 'STALE' });
-  expect(previous).rejects.toMatchObject({ code: 'STALE' });
+  const widget = first['widget'];
+  const old = first['revision'];
+
+  invariant(typeof widget === 'string' && typeof old === 'string');
+
+  const edited = await ctx.call('widget.edit', {
+    widget,
+    revision: old,
+    changes: [{ put: 'index.html', body: 'Updated' }],
+  });
+
+  const revision = edited['revision'];
+
+  invariant(typeof revision === 'string');
+
+  const request =
+    reason === 'binary'
+      ? { widget, revision, path: 'icon.png' }
+      : { widget, revision: old, path: 'index.html' };
+
+  const result =
+    reason === 'stale revision'
+      ? ctx.client.devices.readWidget({ widget, revision: old })
+      : ctx.client.devices.readWidgetSource(request);
+
+  await result.catch(() => {});
+
+  expect(result).rejects.toMatchObject({ code: 'STALE' });
 });
 
 test('it refuses a standalone screen on all inspection calls', async () => {

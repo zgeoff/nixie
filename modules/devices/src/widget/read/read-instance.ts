@@ -12,13 +12,13 @@ export async function readInstance(log: WidgetLog, reference: string) {
   const byID = await instances.where('instance_id', '=', reference).executeTakeFirst();
 
   if (byID) {
-    return readNamed(log, byID);
+    return readNamedInstance(log, byID);
   }
 
   const rows = await instances.execute();
 
   for (const row of rows) {
-    const named = await readNamed(log, row);
+    const named = await readNamedInstance(log, row);
 
     if (named?.state.name === reference) {
       return named;
@@ -28,7 +28,7 @@ export async function readInstance(log: WidgetLog, reference: string) {
   return null;
 }
 
-async function readNamed(log: WidgetLog, row: InstanceRow) {
+export async function readNamedInstance(log: WidgetLog, row: InstanceRow) {
   const codec = await readProjectCodec(log, 'widgets', row.widget_id);
 
   if (!codec) {

@@ -50,7 +50,15 @@ export function WidgetInspector(): ReactNode {
               {item.name}
               <span aria-hidden="true">{open ? '−' : '+'}</span>
             </button>
-            {open && <WidgetDetails widget={item.widget} />}
+            {open && (
+              <WidgetDetails
+                widget={item.widget}
+                refresh={() => {
+                  setSelected(null);
+                  void list.refetch();
+                }}
+              />
+            )}
           </div>
         );
       })}
@@ -72,16 +80,26 @@ const code = css({
   borderWidth: '1px',
 });
 
-type Widget = ContractOutputs['devices']['readWidget'];
+interface WidgetDetailsProps {
+  readonly widget: string;
+  readonly refresh: () => void;
+}
 
-function WidgetDetails(props: Pick<Widget, 'widget'>): ReactNode {
+function WidgetDetails(props: WidgetDetailsProps): ReactNode {
   const devices = useNixieClient().queryUtils.devices;
   const [revision, setRevision] = useState<string | null>(null);
   const input = revision === null ? { widget: props.widget } : { widget: props.widget, revision };
   const detail = useQuery(devices.readWidget.queryOptions({ input, gcTime: 0, retry: false }));
 
   if (detail.isError) {
-    return <p role="alert">Widget unavailable. Reopen it to check the latest version.</p>;
+    return (
+      <p role="alert">
+        Widget unavailable.{' '}
+        <button type="button" onClick={props.refresh}>
+          Refresh widgets
+        </button>
+      </p>
+    );
   }
 
   if (detail.isPending) {
@@ -142,7 +160,7 @@ function WidgetDetails(props: Pick<Widget, 'widget'>): ReactNode {
 }
 
 interface WidgetFilesProps {
-  readonly widget: Widget;
+  readonly widget: ContractOutputs['devices']['readWidget'];
 }
 
 function WidgetFiles(props: WidgetFilesProps): ReactNode {

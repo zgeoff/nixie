@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { deviceStore } from '../mocks/device-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -96,4 +97,80 @@ test('it distinguishes an unpublished draft and lists binary assets without open
   expect(draft).toBeVisible();
   expect(page.getByText(/sun.png/u)).toBeVisible();
   expect(page.queryByRole('button', { name: 'sun.png' })).toBeNull();
+});
+
+test('it closes the open file when switching between published and draft source', async () => {
+  const ctx = await setupTest();
+
+  const common = {
+    name: 'Signal',
+    description: null,
+    widget: 'w3mz67ka9q',
+    draft: 'r3yz7mpw29',
+    published: 'r2gm0htv23',
+    instances: [],
+    files: [{ path: 'index.html', mediaType: 'text/html', size: 4, text: true }],
+  };
+
+  deviceStore.widgetVersions.push(
+    { detail: { ...common, revision: common.published }, source: { 'index.html': 'Live' } },
+    { detail: { ...common, revision: common.draft }, source: { 'index.html': 'Next' } },
+  );
+
+  const page = render(<AddDevicePage />);
+
+  const widget = await page.findByRole('button', { name: 'Signal' });
+
+  await ctx.user.click(widget);
+
+  const file = await page.findByRole('button', { name: 'index.html' });
+
+  await ctx.user.click(file);
+  await page.findByText('Live');
+  await ctx.user.click(page.getByRole('button', { name: 'View draft' }));
+
+  const back = await page.findByRole('button', { name: 'View published' });
+
+  expect(page.queryByText('Live')).toBeNull();
+
+  await ctx.user.click(page.getByRole('button', { name: 'index.html' }));
+  await page.findByText('Next');
+  await ctx.user.click(back);
+  await page.findByText('Published · r2gm0htv23');
+
+  expect(page.queryByText('Next')).toBeNull();
+});
+
+test('it refreshes the list after the selected widget retires', async () => {
+  const ctx = await setupTest();
+
+  deviceStore.widgetVersions.push({
+    detail: {
+      name: 'Signal',
+      description: null,
+      widget: 'w3mz67ka9q',
+      draft: 'r3yz7mpw29',
+      published: null,
+      revision: 'r3yz7mpw29',
+      instances: [],
+      files: [],
+    },
+    source: {},
+  });
+
+  const page = render(<AddDevicePage />);
+
+  const widget = await page.findByRole('button', { name: 'Signal' });
+
+  deviceStore.widgetVersions.length = 0;
+
+  await ctx.user.click(widget);
+
+  const refresh = await page.findByRole('button', { name: 'Refresh widgets' });
+
+  await ctx.user.click(refresh);
+
+  await waitFor(() => {
+    expect(page.queryByRole('button', { name: 'Signal' })).toBeNull();
+  });
 });

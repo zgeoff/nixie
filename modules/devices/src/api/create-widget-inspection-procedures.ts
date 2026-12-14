@@ -7,7 +7,7 @@ import { readDevices } from '../device/read-devices';
 import { readWidgetReferences } from '../layout/read-widget-references';
 import { isWidgetText } from '../widget/read/is-widget-text';
 import { readDraftIndex } from '../widget/read/read-draft';
-import { readInstance } from '../widget/read/read-instance';
+import { readNamedInstance } from '../widget/read/read-instance';
 import { readNamedWidget } from '../widget/read/read-widget';
 import type { WidgetTables } from '../widget/types';
 
@@ -86,7 +86,7 @@ export function createWidgetInspectionProcedures(
 
       const rows = await db
         .selectFrom('widget_instances')
-        .select('instance_id')
+        .selectAll()
         .where('widget_id', '=', widget)
         .where('retired', '=', 0)
         .orderBy('instance_id')
@@ -100,9 +100,9 @@ export function createWidgetInspectionProcedures(
       const instances = [];
 
       for (const row of rows) {
-        const held = await readInstance(context.log, row.instance_id);
+        const held = await readNamedInstance(context.log, row);
 
-        if (!held || held.row.retired === 1) {
+        if (!held) {
           continue;
         }
 
