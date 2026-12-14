@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
-import invariant from 'tiny-invariant';
 import { startTestDevices } from '../test-utils';
-import { buildDeviceReadTool } from './build-device-read-tool';
+import { seedWidget } from '../test-utils/seed-widget';
 
 async function setupTest() {
   const ctx = await startTestDevices({ fetching: { allowedHosts: ['tides.example'] } });
@@ -17,71 +16,38 @@ async function setupTest() {
   return { ...ctx, device, stream, target, read: () => ctx.call('device.read', target) };
 }
 
-test('it reads only the current page source even offline and marks it untrusted', async () => {
+test('it returns the instance reference offline without copying page markup or images', async () => {
   const ctx = await setupTest();
 
-  const image = 'k3x9m2p7qa';
+  const image = 'k3v9q2m7xa';
 
   const seeded = await ctx.seed.image(image);
+  const instance = await seedWidget(ctx, { html: '<p>Forecast</p>', images: [image] });
 
-  await ctx.seed.package('chart.js@4.4.6', { 'chart.js': 'export default {}' });
-
-  const content = {
-    kind: 'html',
-    html: '<p>Low tide</p>',
-    images: [image],
-    packages: ['chart.js@4.4.6'],
-    fetches: [{ url: 'https://tides.example/day', refreshMinutes: 30 }],
-  };
-
-  await ctx.call('device.region', { ...ctx.target, content });
-  await ctx.call('device.send_to_page', { ...ctx.target, data: 'High tide', retain: true });
+  await ctx.call('device.region', { ...ctx.target, instance });
   await ctx.closeStream(ctx.device, ctx.stream);
 
   const outcome = await ctx.read();
 
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({ ...ctx.target, content });
-  expect(JSON.stringify(outcome.result)).not.toContain(seeded.uuid);
-  expect(buildDeviceReadTool(ctx).declaration.results['content']).toBe('untrusted');
+  expect(outcome).toMatchObject({ status: 'ok', result: { ...ctx.target, instance } });
+  expect(JSON.stringify(outcome)).not.toContain(seeded.uuid);
+  expect(JSON.stringify(outcome)).not.toContain('Forecast');
 });
 
-test('it preserves a page image alias as declared without adding a hidden ID', async () => {
+test('it returns the earlier instance after a timed overlay and null after a forget', async () => {
   const ctx = await setupTest();
-  const seeded = await ctx.seed.image('k3x9m2p7qa');
+  const instance = await seedWidget(ctx, { html: 'Dawn' });
+  const overlay = await seedWidget(ctx, { html: 'Dusk' });
 
-  const content = {
-    kind: 'html',
-    html: `<script>nixie.image("${seeded.uuid}")</script>`,
-    images: [seeded.uuid],
-  };
-
-  await ctx.call('device.region', { ...ctx.target, content });
-
-  const outcome = await ctx.read();
-
-  invariant(outcome.status === 'ok');
-
-  expect(outcome.result).toStrictEqual({ ...ctx.target, content });
-});
-
-test('it reads the current assignment after expiry and returns null after a forget', async () => {
-  const ctx = await setupTest();
-
-  const content = { kind: 'markdown', markdown: 'Sunset' };
-
-  await ctx.call('device.region', { ...ctx.target, content });
+  await ctx.call('device.region', { ...ctx.target, instance });
 
   const layout = await ctx.readLayout(ctx.device);
 
-  const shown = layout?.regions.find((region) => region.name === 'note')?.shown;
-
-  invariant(shown);
+  const sequence = layout?.regions[1]?.shown?.sequence;
 
   await ctx.call('device.region', {
     ...ctx.target,
-    content: { kind: 'markdown', markdown: 'Sunrise' },
+    instance: overlay,
     minutes: 1,
     // oxlint-disable-next-line unicorn/no-thenable -- the tool names the field then
     then: 'previous',
@@ -93,12 +59,12 @@ test('it reads the current assignment after expiry and returns null after a forg
 
   const previous = await ctx.read();
 
-  await ctx.forget(shown.sequence);
+  await ctx.forget(sequence ?? 0);
 
   const blank = await ctx.read();
 
-  expect(current).toMatchObject({ result: { content: { markdown: 'Sunrise' } } });
-  expect(previous).toMatchObject({ result: { content } });
+  expect(current).toMatchObject({ result: { instance: overlay } });
+  expect(previous).toMatchObject({ result: { instance } });
   expect(blank).toMatchObject({ result: { instance: null } });
 });
 

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { startTestDevices } from '@heynixie/devices/test-utils';
+import { seedWidget, startTestDevices } from '@heynixie/devices/test-utils';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { buildMockRenderRequest, readPNGSize, startLoopbackProbe } from '@heynixie/wire/test-utils';
@@ -87,10 +87,12 @@ test('it draws a preview of a device of 1872 by 1404 pixels at a pixel ratio of 
     ],
   });
 
+  const instance = await seedWidget(ctx.devices, { html: '<p>The tide is coming in.</p>' });
+
   await ctx.devices.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance,
   });
 
   const outcome = await ctx.devices.call('device.preview', { device: device.deviceID });
@@ -182,11 +184,16 @@ test('it makes no network request for a page that asks for a URL of its own', as
 
   expect({ hits: probe.hits, outcome }).toStrictEqual({
     hits: [],
-    outcome: { kind: 'picture', png: expect.any(Uint8Array), refused: [probe.url] },
+    outcome: {
+      kind: 'picture',
+      png: expect.any(Uint8Array),
+      refused: [probe.url],
+      errors: [expect.stringContaining('Failed to load resource')],
+    },
   });
 });
 
-test('it draws the page a region holds in the preview, with its retained message from the bridge', async () => {
+test('it draws the published widget with the latest instance inputs in the preview', async () => {
   const ctx = await setupTest();
   const device = await ctx.devices.seed.screenOnDevice();
 
@@ -199,21 +206,12 @@ test('it draws the page a region holds in the preview, with its retained message
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
-  await ctx.devices.call('device.region', {
-    device: device.deviceID,
-    region: 'pond',
-    content: {
-      kind: 'html',
-      html: '<script>nixie.onMessage((data) => { document.documentElement.style.background = data.fill; });</script>',
-    },
+  const instance = await seedWidget(ctx.devices, {
+    html: '<script>document.documentElement.style.background = nixie.inputs.fill;</script>',
   });
 
-  await ctx.devices.call('device.send_to_page', {
-    device: device.deviceID,
-    region: 'pond',
-    data: { fill: 'rgb(255, 0, 0)' },
-    retain: true,
-  });
+  await ctx.devices.call('device.region', { device: device.deviceID, region: 'pond', instance });
+  await ctx.devices.call('widget.set_inputs', { instance, inputs: { fill: 'rgb(255, 0, 0)' } });
 
   const outcome = await ctx.devices.call('device.preview', { device: device.deviceID });
 

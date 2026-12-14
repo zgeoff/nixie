@@ -22,7 +22,8 @@ export type LayoutStep =
   | 'page'
   | 'message'
   | 'install'
-  | 'package';
+  | 'package'
+  | 'place';
 
 // The calls of each step of the device-layout action. Each call names the device by the ID that
 // the list result gave the model.
@@ -72,9 +73,11 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
         '<script src="/rpc/device/packages/ripple-count@1.0.0/ripples.js"></script><p id="seen">Loading</p><script>function show() { nixie.data("https://tides.test/today").then((reply) => { document.getElementById("seen").textContent = "Tide " + JSON.parse(reply.body).high + " ripples " + window.rippleCount; }, (error) => { document.getElementById("seen").textContent = "Failed " + error.code; }); } show(); nixie.onData(show);</script>',
         { packages: ['ripple-count@1.0.0'], sources: [{ url: 'https://tides.test/today' }] },
       ),
-      buildInstanceReply('Tides', 'Bay', {}),
-      buildRegionReply('pond', 'Bay'),
     ];
+  }
+
+  if (step === 'place') {
+    return [listing, buildInstanceReply('Tides', 'Bay', {}), buildRegionReply('pond', 'Bay')];
   }
 
   if (step === 'message') {

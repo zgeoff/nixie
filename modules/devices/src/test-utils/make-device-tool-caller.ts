@@ -3,7 +3,6 @@ import { readRecords } from '@heynixie/log/records';
 import type { ToolContext, ToolDefinition, ToolRun } from '@heynixie/tools/definition';
 import { buildDeviceTools } from '../tool/build-device-tools';
 import type { DeviceToolOptions } from '../tool/device-tool-options';
-import { buildInlineTools } from './build-inline-tools';
 
 // Calls a device tool as the conversation's turn does, and answers the tool's outcome.
 export function makeDeviceToolCaller(options: DeviceToolOptions) {
@@ -29,11 +28,7 @@ export function makeDeviceToolCaller(options: DeviceToolOptions) {
       run: { ...run, thread },
     };
 
-    const inline =
-      tool === 'device.send_to_page' || (tool === 'device.region' && 'content' in input);
-
-    const available = inline ? buildInlineTools(options) : tools;
-    const selected = findTool(available, tool);
+    const selected = findTool(tools, tool);
 
     const resolved = await selected.resolveInput?.(input, context);
 

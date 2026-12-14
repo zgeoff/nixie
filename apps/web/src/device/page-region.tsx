@@ -31,18 +31,11 @@ export interface PageRegionProps {
   readonly onTouch: (() => void) | undefined;
 }
 
-// A page in a sealed frame: `allow-scripts` and nothing else, so its origin is opaque. Each time the
-// frame loads it gets the retained message, then each message it has not seen. The device hears the
-// page only through postMessage from this frame's own window.
+// The frame has an opaque origin, so only its own window can send messages to the device.
 export function PageRegion(props: PageRegionProps): ReactNode {
   const frame = useRef<HTMLIFrameElement>(null);
   const [readyCount, setReadyCount] = useState(0);
-
-  const delivered = useRef({
-    messageID: props.inputs === undefined ? 0 : (props.messages.at(-1)?.id ?? 0),
-    readyCount: 0,
-  });
-
+  const delivered = useRef(props.messages.at(-1)?.id ?? 0);
   const sendEvent = useSendPageEvent();
   const nixie = useNixieClient();
   const heardNotice = useRef(0);
@@ -107,24 +100,13 @@ export function PageRegion(props: PageRegionProps): ReactNode {
       return;
     }
 
-    const mine = props.messages.filter(
-      (message) => message.region === region && message.shown === shown,
-    );
-
-    const retained =
-      delivered.current.readyCount === readyCount
-        ? undefined
-        : mine.findLast((message) => message.retain);
-
-    const waiting = mine.filter(
-      (message) => message.id > delivered.current.messageID && message !== retained,
-    );
-
-    for (const message of retained === undefined ? waiting : [retained, ...waiting]) {
-      target.postMessage({ nixie: true, type: 'message', data: message.data }, '*');
+    for (const message of props.messages) {
+      if (message.id > delivered.current && message.region === region && message.shown === shown) {
+        target.postMessage({ nixie: true, type: 'message', data: message.data }, '*');
+      }
     }
 
-    delivered.current = { messageID: mine.at(-1)?.id ?? delivered.current.messageID, readyCount };
+    delivered.current = props.messages.at(-1)?.id ?? delivered.current;
   }, [readyCount, props.messages, region, shown]);
 
   useEffect(() => {

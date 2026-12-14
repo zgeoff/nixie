@@ -18,7 +18,8 @@ export function buildDevicesFeatureProcedures(
       ...createDeviceProcedures(streams, context),
       ...createWidgetForgetProcedures(context, readProjects),
     }),
-    devicePages: (context, request) => answerPageRequest(streams, context, request),
+    devicePages: (context, request) =>
+      answerPageRequest(streams, { log: context.log, clock: context.clock, readProjects }, request),
     deviceStream: async (context, request) => {
       const caller = await requireDevice(context, request.sessionToken, {
         buildUnauthorized: request.buildUnauthorized,

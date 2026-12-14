@@ -1,13 +1,13 @@
 import { regionContentSchema } from '@heynixie/contract';
-import type { Bundle, InstanceState, WidgetPage } from '../types';
-import { WidgetError } from '../widget-error';
+import { refuseWidget } from '../refuse-widget';
+import type { Bundle, InstanceState, WidgetPage, WidgetRefusal } from '../types';
 
 export function buildWidgetPage(
   bundle: Bundle,
   revision: string,
   instance: string,
   inputs: InstanceState['inputs'],
-): WidgetPage {
+): WidgetPage | WidgetRefusal {
   const manifest = bundle.manifest;
 
   const parsed = regionContentSchema.safeParse({
@@ -27,7 +27,7 @@ export function buildWidgetPage(
   });
 
   if (!parsed.success || parsed.data.kind !== 'html') {
-    throw new WidgetError(
+    return refuseWidget(
       'INVALID_PAGE',
       'Check the entry HTML, packages, images and declared sources.',
     );

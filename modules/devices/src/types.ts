@@ -172,7 +172,6 @@ export interface PageMessageState {
   // the short ID of the content the message is for
   readonly shown: string;
   readonly data: PageData;
-  readonly retain: boolean;
 }
 
 // A declared fetch of a page that refreshed, as the device stream carries it.

@@ -1,7 +1,7 @@
+import { makeLogger } from '@heynixie/logger';
 import { readProjectCodec } from '@heynixie/projects';
 import { z } from 'zod';
 import type { WidgetLog, WidgetRow, WidgetTables } from '../types';
-import { WidgetError } from '../widget-error';
 
 export async function readWidget(log: WidgetLog, reference: string) {
   const widgets = log.writer.db
@@ -20,7 +20,7 @@ export async function readWidget(log: WidgetLog, reference: string) {
   for (const row of rows) {
     const named = await readNamed(log, row);
 
-    if (named.name === reference) {
+    if (named?.name === reference) {
       return named;
     }
   }
@@ -32,7 +32,13 @@ async function readNamed(log: WidgetLog, row: WidgetRow) {
   const codec = await readProjectCodec(log, 'widgets', row.widget_id);
 
   if (!codec) {
-    throw new WidgetError('UNAVAILABLE', 'The widget project is unavailable.');
+    makeLogger()(
+      'widget.project_unavailable',
+      { widget: row.widget_id, reason: 'missing_key' },
+      'warn',
+    );
+
+    return null;
   }
 
   const raw = await codec.open('name', row.name);

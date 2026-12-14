@@ -21,7 +21,11 @@ export async function readWidgetForget(log: WidgetLog, widget: string) {
   const instances: { instance: string; name: string }[] = [];
 
   for (const row of rows) {
-    const references = await readWidgetReferences(log.writer.db, row.instance_id);
+    const references = await readWidgetReferences(
+      log.writer.db,
+      row.instance_id,
+      log.writer.clock.now(),
+    );
 
     if (row.retired !== 1 || references.length > 0) {
       return null;

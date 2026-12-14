@@ -48,7 +48,13 @@ export interface WidgetContext {
 }
 
 export interface WidgetResult {
+  readonly refusalCode?: string;
   readonly result: JSONObject;
   readonly images?: readonly ToolImage[];
   readonly copies?: readonly string[];
+}
+
+export interface WidgetRefusal {
+  readonly refusalCode: string;
+  readonly result: JSONObject;
 }

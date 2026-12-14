@@ -48,19 +48,19 @@ bun verify browser goto /device
 bun verify browser snapshot --until-text Waiting
 ```
 
-To check a package, run `install` and then `package`. Check the conversation for an approval request
-before using `approve`. The server checks the destination at publication and again at placement.
+Run `install` and then `package`. Wait for publication before running `place`. The server checks the
+destination at each step. If a card appears, queue the companion's reply and approve the call.
 
 ```wringer
+bun verify action script-reply --text 'I have the decision.'
 bun verify action layout-on-device --step approve --text 'Approved.'
 ```
 
 ## Gotchas
 
 - The command uses the first device enrolled with a code and the state left by earlier steps. Run
-  `set` first. Run `restore` after `save`, `message` after `page`, `package` after `install`, and
-  `approve` after `package`. You can skip other steps, as the examples skip `update` and `change`.
-  Run `up --restart` to begin again at `set`.
+  `set` first. Run `restore` after `save` and `message` after `page`. Run `up --restart` to begin
+  again at `set`.
 - Wait for each turn to end before sending the next step. Otherwise you mix up the queued replies
   and a later step fails with `internal`. Run `up --restart` if that happens.
 - The `set` step's first region lasts 1 minute. Run `action advance-clock --minutes 2` to see it go.

@@ -218,7 +218,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'layout-on-device',
       summary:
-        'Send an owner message, and queue the scripted model turn that works on the first device enrolled with a code: --step set lays its screen out in 3 regions and fills them, the first for 1 minute, and --step update replaces the text of the second region, --step save saves the layout as evening, --step change lays the screen out again in 2 regions, the second on a teal background, --step restore restores evening, --step preview previews its screen, and --step install installs the package ripple-count 1.0.0, --step package fills the first region with a widget that loads it and reads the declared fetch of https://tides.test/today, and --step approve approves the pending publication or placement as the owner would. --text is the closing reply',
+        'Send an owner message, and queue the scripted model turn that works on the first device enrolled with a code: --step set lays its screen out in 3 regions and fills them, the first for 1 minute, and --step update replaces the text of the second region, --step save saves the layout as evening, --step change lays the screen out again in 2 regions, the second on a teal background, --step restore restores evening, --step preview previews its screen, and --step install installs the package ripple-count 1.0.0, --step package publishes a widget with that package and the source https://tides.test/today, --step place puts the published widget in the first region, and --step approve approves the pending publication or placement as the owner would. --text is the closing reply',
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.layoutOnDevice.input,

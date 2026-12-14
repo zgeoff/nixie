@@ -4,7 +4,7 @@ import type { Projects } from '@heynixie/projects';
 import { sql } from 'kysely';
 import { readWidgetForget } from './read-widget-forget';
 import type { WidgetTables } from './types';
-import { WidgetError } from './widget-error';
+import { WidgetRollbackError } from './widget-rollback-error';
 
 interface Confirmation {
   readonly widget: string;
@@ -28,13 +28,16 @@ export async function forgetWidget(
       const preview = await readWidgetForget(current, widget);
 
       if (!preview) {
-        throw new WidgetError('IN_USE', 'Retire the widget and detach its instances first.');
+        throw new WidgetRollbackError(
+          'IN_USE',
+          'Retire the widget and detach its instances first.',
+        );
       }
 
       if (
         !isDeepStrictEqual(preview, { widget, name: expected.name, instances: expected.instances })
       ) {
-        throw new WidgetError('STALE', 'Check the current list of instances first.');
+        throw new WidgetRollbackError('STALE', 'Check the current list of instances first.');
       }
 
       await writeInTransaction?.(tx);
@@ -56,7 +59,7 @@ export async function forgetWidget(
         .execute();
     });
   } catch (error) {
-    if (error instanceof WidgetError) {
+    if (error instanceof WidgetRollbackError) {
       return error.code === 'STALE'
         ? ({ error: 'stale' } as const)
         : ({ error: 'in_use' } as const);

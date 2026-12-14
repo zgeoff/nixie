@@ -1,7 +1,7 @@
+import { makeLogger } from '@heynixie/logger';
 import { readProjectCodec } from '@heynixie/projects';
 import { instanceSchema } from '../schema/manifest-schema';
 import type { InstanceRow, WidgetLog, WidgetTables } from '../types';
-import { WidgetError } from '../widget-error';
 
 export async function readInstance(log: WidgetLog, reference: string) {
   const instances = log.writer.db
@@ -20,7 +20,7 @@ export async function readInstance(log: WidgetLog, reference: string) {
   for (const row of rows) {
     const named = await readNamed(log, row);
 
-    if (named.state.name === reference) {
+    if (named?.state.name === reference) {
       return named;
     }
   }
@@ -32,7 +32,13 @@ async function readNamed(log: WidgetLog, row: InstanceRow) {
   const codec = await readProjectCodec(log, 'widgets', row.widget_id);
 
   if (!codec) {
-    throw new WidgetError('UNAVAILABLE', 'The instance project is unavailable.');
+    makeLogger()(
+      'widget.instance_unavailable',
+      { instance: row.instance_id, reason: 'missing_key' },
+      'warn',
+    );
+
+    return null;
   }
 
   const raw = await codec.open(row.instance_id, row.state);

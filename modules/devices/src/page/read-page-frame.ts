@@ -63,7 +63,6 @@ export async function readPageFrame(
       ]),
     ),
     imageBase: `${origin}${devicePagePaths.images}`,
-    initialMessages: [],
     isPolicyInline: false,
     packageBases,
     fetches: { declared: (shown.content.fetches ?? []).map((fetch) => fetch.url), replies: null },

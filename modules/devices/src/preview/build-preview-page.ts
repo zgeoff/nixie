@@ -8,26 +8,11 @@ import type { PreviewPageInput } from './types';
 // the tickets that only a connected device can use.
 export function buildPreviewPage(input: PreviewPageInput): RenderFile[] {
   const built = buildPreviewPages(input);
-  const pages = built.pages;
-
-  const frames = new Map(
-    [...pages].map(
-      ([region, file]) =>
-        [
-          region,
-          {
-            frame: file.path
-              .split('/')
-              .map((segment) => encodeURIComponent(segment))
-              .join('/'),
-            images: [],
-          },
-        ] as const,
-    ),
-  );
 
   const surface =
-    input.surface.kind === 'blocks' ? input.surface : toLayoutState(input.surface.layout, frames);
+    input.surface.kind === 'blocks'
+      ? input.surface
+      : toLayoutState(input.surface.layout, built.frames);
 
   const images = Object.fromEntries([...input.images].map(([image, file]) => [image, file.path]));
 
@@ -57,7 +42,6 @@ export function buildPreviewPage(input: PreviewPageInput): RenderFile[] {
       base64: Buffer.from(html).toString('base64'),
     },
     ...input.images.values(),
-    ...pages.values(),
     ...built.files,
     ...[...(input.packages?.values() ?? [])].flat(),
     ...input.assets,

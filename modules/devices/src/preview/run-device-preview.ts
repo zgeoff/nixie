@@ -5,7 +5,6 @@ import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';
 import { readScreenState } from '../screen/read-screen-state';
 import type { PageError } from '../stream/create-page-errors';
-import { probePageMessageForgotten } from '../stream/probe-page-message-forgotten';
 import type { DevicePreviewOptions, DeviceToolOptions } from '../tool/device-tool-options';
 import type { Device, LayoutView, ScreenPixels } from '../types';
 import { buildFetchReplies } from './build-fetch-replies';
@@ -39,7 +38,12 @@ export async function runDevicePreview(
 ): Promise<DevicePreview> {
   const nowMs = options.clock.now();
 
-  const layout = await readLayout(options.log, device.deviceID, nowMs);
+  const layout = await readLayout(
+    options.log,
+    device.deviceID,
+    nowMs,
+    options.readProjects?.().forScope('widgets'),
+  );
 
   const pixels = options.streams.readPixels(device.deviceID);
   const errors = options.streams.errors.read(device.deviceID, collectShownIDs(layout));
@@ -72,20 +76,6 @@ async function drawPicture(
   const surface = pickDeviceSurface(state, inputs.layout);
 
   const images = await readPreviewImages(options.log, collectSurfaceImages(surface));
-
-  const messages = options.streams.messages.readRetained(
-    device.deviceID,
-    collectShownIDs(inputs.layout),
-  );
-
-  const forgotten = await Promise.all(
-    messages.map((message) => probePageMessageForgotten(options.log, message)),
-  );
-
-  const retainedMessages = messages.filter((_message, index) => forgotten[index] === false);
-
-  const retained = new Map(retainedMessages.map((message) => [message.region, message.data]));
-
   const packages = await readPreviewPackages(options.log, collectPagePackages(inputs.layout));
 
   const fetchReplies = buildFetchReplies(
@@ -100,7 +90,6 @@ async function drawPicture(
       assets: preview.assets,
       surface,
       images: images.files,
-      retained,
       packages,
       fetchReplies,
       nowMs: inputs.nowMs,
@@ -129,12 +118,6 @@ async function drawPicture(
         if (region.shown.callSequence !== null && region.shown.callSequence !== undefined) {
           sources.push(region.shown.callSequence);
         }
-      }
-    }
-
-    for (const message of retainedMessages) {
-      if (message.callSequence !== undefined) {
-        sources.push(message.callSequence);
       }
     }
   } else if (surface.blocks.length > 0) {

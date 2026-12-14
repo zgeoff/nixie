@@ -92,7 +92,7 @@ export const regionEventContentSchema = z.union([
   ...plainContentSchemas,
   z.object({
     kind: z.literal('html'),
-    frame: z.string().min(1).max(4096),
+    frame: z.string().min(1).max(100),
     entry: z.string().optional(),
     inputs: widgetInputs.optional(),
     images: ticketedImagesSchema,

@@ -23,9 +23,6 @@ export interface PageFrameInput {
   // the URL prefix that every image URL starts with, which the frame's policy opens to
   readonly imageBase: string;
 
-  // messages that wait for the page's first onMessage, such as its retained message
-  readonly initialMessages: readonly unknown[];
-
   // the URL prefix of each package the page names, each ending in a slash, which the frame's policy
   // opens script, style and font loading to
   readonly packageBases: readonly string[];
@@ -79,13 +76,12 @@ export function buildPageFrame(input: PageFrameInput): PageFrame {
 
   const slots = {
     IMAGES: toScriptJSON(Object.fromEntries(input.images)),
-    INITIAL: toScriptJSON(input.initialMessages),
     FETCHES: toScriptJSON(input.fetches),
     INPUTS: toScriptJSON(JSON.stringify(input.inputs ?? null)),
   };
 
   const bridge = pageBridgeScript.replaceAll(
-    /__(?<slot>IMAGES|INITIAL|FETCHES|INPUTS)__/gu,
+    /__(?<slot>IMAGES|FETCHES|INPUTS)__/gu,
     (_match, slot: keyof typeof slots) => slots[slot],
   );
 

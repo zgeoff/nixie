@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestDevices } from '../test-utils';
+import { seedWidget } from '../test-utils/seed-widget';
 
 function setupTest() {
   return startTestDevices();
@@ -149,16 +150,20 @@ test('it keeps the content of each region whose name the new layout keeps, and c
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance1 = await seedWidget(ctx, { html: 'Bins go out **tonight**' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out **tonight**' },
+    instance: instance1,
   });
+
+  const instance2 = await seedWidget(ctx, { html: 'ripples' });
 
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'ripples' },
+    instance: instance2,
   });
 
   await ctx.call('device.layout', {
@@ -179,7 +184,7 @@ test('it keeps the content of each region whose name the new layout keeps, and c
         {
           layout: {
             regions: [
-              { name: 'note', kind: 'markdown' },
+              { name: 'note', kind: 'html' },
               { name: 'garden', kind: null },
             ],
           },
@@ -197,10 +202,12 @@ test('it blanks a region that a layout dropped when a later layout names it agai
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance3 = await seedWidget(ctx, { html: 'ripples' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'ripples' },
+    instance: instance3,
   });
 
   await ctx.call('device.layout', {

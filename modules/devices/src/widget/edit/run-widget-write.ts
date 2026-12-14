@@ -3,10 +3,10 @@ import type { z } from 'zod';
 import { manifestPath, readDraft } from '../read/read-draft';
 import type { FileData } from '../read/read-draft';
 import { readWidget } from '../read/read-widget';
+import { refuseWidget } from '../refuse-widget';
 import { manifestSchema } from '../schema/manifest-schema';
 import type { editSchema, writeSchema } from '../schema/manifest-schema';
-import type { Manifest, WidgetContext, WidgetResult } from '../types';
-import { WidgetError } from '../widget-error';
+import type { Manifest, WidgetContext, WidgetRefusal, WidgetResult } from '../types';
 import { readFileChange } from './read-file-change';
 import { writeDraft } from './write-draft';
 
@@ -22,11 +22,11 @@ export async function runWidgetWrite(
     input.widget === undefined ? null : await readWidget(ctx.options.log, input.widget);
 
   if (input.widget !== undefined && !current) {
-    throw new WidgetError('MISSING', 'No widget has that ID or name.');
+    return refuseWidget('MISSING', 'No widget has that ID or name.');
   }
 
   if (current && input.revision !== current.row.draft) {
-    throw new WidgetError('STALE', 'Read the current draft before editing.', {
+    return refuseWidget('STALE', 'Read the current draft before editing.', {
       revision: current.row.draft,
     });
   }
@@ -35,7 +35,7 @@ export async function runWidgetWrite(
 
   if ('changes' in input) {
     if (!expected) {
-      throw new WidgetError('MISSING', 'Give the widget ID to edit.');
+      return refuseWidget('MISSING', 'Give the widget ID to edit.');
     }
 
     return runEdit(ctx, input, expected);
@@ -45,7 +45,7 @@ export async function runWidgetWrite(
 
   if (copyFrom !== undefined) {
     if (!expected || files !== undefined || Object.keys(metadata).length > 0) {
-      throw new WidgetError(
+      return refuseWidget(
         'INVALID_RESTORE',
         'Supply only widget, revision and copyFrom to restore.',
       );
@@ -56,6 +56,10 @@ export async function runWidgetWrite(
       revision: copyFrom,
     });
 
+    if ('refusalCode' in previous) {
+      return previous;
+    }
+
     return writeDraft(ctx, { expected, restore: copyFrom }, previous.manifest.name);
   }
 
@@ -64,7 +68,7 @@ export async function runWidgetWrite(
     metadata.name === undefined ||
     (widget === undefined && revision !== undefined)
   ) {
-    throw new WidgetError(
+    return refuseWidget(
       'INVALID_WRITE',
       'Give a name and files. Replacing a widget also needs its ID and current revision.',
     );
@@ -77,10 +81,14 @@ export async function runWidgetWrite(
 
   for (const file of files) {
     if (tree.has(file.path)) {
-      throw new WidgetError('DUPLICATE_PATH', `Repeated path ${file.path}.`);
+      return refuseWidget('DUPLICATE_PATH', `Repeated path ${file.path}.`);
     }
 
     const put = await readFileChange(ctx, file.path, file);
+
+    if ('refusalCode' in put) {
+      return put;
+    }
 
     tree.set(file.path, put);
     changes.push(put);
@@ -89,6 +97,10 @@ export async function runWidgetWrite(
   if (expected) {
     const prior = await readDraft(ctx.projects, expected);
 
+    if ('refusalCode' in prior) {
+      return prior;
+    }
+
     for (const path of prior.files.keys()) {
       if (!tree.has(path)) {
         changes.unshift({ remove: path });
@@ -96,7 +108,13 @@ export async function runWidgetWrite(
     }
   }
 
-  changes.push(buildMetadata(manifest, tree));
+  const fileChange = buildMetadata(manifest, tree);
+
+  if ('refusalCode' in fileChange) {
+    return fileChange;
+  }
+
+  changes.push(fileChange);
 
   const edit = expected ? { expected, changes } : { name: manifest.name, changes };
 
@@ -106,6 +124,10 @@ export async function runWidgetWrite(
 async function runEdit(ctx: WidgetContext, input: Edit, expected: Snapshot) {
   const draft = await readDraft(ctx.projects, expected);
 
+  if ('refusalCode' in draft) {
+    return draft;
+  }
+
   const changes: Change[] = [];
   let manifest = draft.manifest;
 
@@ -113,7 +135,7 @@ async function runEdit(ctx: WidgetContext, input: Edit, expected: Snapshot) {
     const allowed = pickFields(step);
 
     if (Object.keys(step).some((key) => !allowed.includes(key)) || allowed.length === 0) {
-      throw new WidgetError('INVALID_EDIT', 'Use one operation per change.');
+      return refuseWidget('INVALID_EDIT', 'Use one operation per change.');
     }
 
     if (step.metadata) {
@@ -122,6 +144,10 @@ async function runEdit(ctx: WidgetContext, input: Edit, expected: Snapshot) {
     }
 
     const change = await readChange(ctx, step, draft.files);
+
+    if ('refusalCode' in change) {
+      return change;
+    }
 
     changes.push(change);
 
@@ -139,7 +165,13 @@ async function runEdit(ctx: WidgetContext, input: Edit, expected: Snapshot) {
     }
   }
 
-  changes.push(buildMetadata(manifest, draft.files));
+  const fileChange = buildMetadata(manifest, draft.files);
+
+  if ('refusalCode' in fileChange) {
+    return fileChange;
+  }
+
+  changes.push(fileChange);
 
   return writeDraft(ctx, { expected, changes }, manifest.name);
 }
@@ -178,6 +210,7 @@ async function readChange(
   | { put: string; mediaType: string; bytes: Uint8Array<ArrayBuffer> }
   | { move: string; to: string }
   | { remove: string }
+  | WidgetRefusal
 > {
   if (step.put !== undefined) {
     const put = await readFileChange(ctx, step.put, step);
@@ -186,7 +219,7 @@ async function readChange(
   }
 
   if (step.remove === manifestPath || step.move === manifestPath || step.to === manifestPath) {
-    throw new WidgetError('RESERVED_PATH', 'Use metadata to change widget.json.');
+    return refuseWidget('RESERVED_PATH', 'Use metadata to change widget.json.');
   }
 
   if (step.remove !== undefined) {
@@ -200,7 +233,7 @@ async function readChange(
   const file = files.get(step.path ?? '');
 
   if (!file || step.path === undefined || step.find === undefined || step.replace === undefined) {
-    throw new WidgetError('MISSING_FILE', 'Choose an existing text file.');
+    return refuseWidget('MISSING_FILE', 'Choose an existing text file.');
   }
 
   const text = new TextDecoder().decode(file.bytes);
@@ -208,7 +241,7 @@ async function readChange(
   const index = text.indexOf(step.find);
 
   if (index === -1 || index !== text.lastIndexOf(step.find)) {
-    throw new WidgetError('MATCH_COUNT', 'The selected text must occur exactly once.');
+    return refuseWidget('MATCH_COUNT', 'The selected text must occur exactly once.');
   }
 
   const body = text.slice(0, index) + step.replace + text.slice(index + step.find.length);
@@ -225,7 +258,7 @@ function buildMetadata(manifest: Manifest, files: Map<string, FileData>) {
   );
 
   if (files.size > 128 || total > 8 * 1024 * 1024 || bytes.length > 32_768) {
-    throw new WidgetError(
+    return refuseWidget(
       'TOO_LARGE',
       'Use at most 128 files, 8 MiB per widget and 32 KiB of metadata.',
     );

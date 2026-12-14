@@ -2,6 +2,7 @@ import { devicePagePaths } from '@heynixie/contract';
 import { buildPageFrame } from '@heynixie/wire/fetch';
 import type { RenderFile } from '@heynixie/wire/render';
 import { renderOrigin } from '@heynixie/wire/render';
+import type { IssuedTickets } from '../stream/create-page-tickets';
 import type { PreviewPageInput } from './types';
 
 // the URL of an image that a page declares but the preview holds no file for, which the render
@@ -9,15 +10,14 @@ import type { PreviewPageInput } from './types';
 const missingImagePath = 'images/missing';
 
 // The file of each page region of the layout, by the region's name. A page frames as the device
-// does, except that its policy sits in a meta tag, because a file carries no headers, and that its
-// retained message is its first message.
+// does, except that its policy sits in a meta tag, because a file carries no headers.
 export function buildPreviewPages(input: PreviewPageInput) {
-  const pages = new Map<string, RenderFile>();
+  const frames = new Map<string, IssuedTickets>();
 
   const files: RenderFile[] = [];
 
   if (input.surface.kind !== 'layout') {
-    return { pages, files };
+    return { frames, files };
   }
 
   for (const region of input.surface.layout.regions) {
@@ -27,14 +27,12 @@ export function buildPreviewPages(input: PreviewPageInput) {
       continue;
     }
 
-    const retained = input.retained?.get(region.name);
-
     const packageBases = (content.packages ?? []).flatMap((spec) =>
       input.packages?.has(spec) === true ? [`${renderOrigin}packages/${spec}/`] : [],
     );
 
     const widget = content.widget;
-    const base = `pages/${String(pages.size)}`;
+    const base = `pages/${String(frames.size)}`;
 
     for (const file of widget?.files ?? []) {
       files.push(toPreviewFile(file, base));
@@ -55,7 +53,6 @@ export function buildPreviewPages(input: PreviewPageInput) {
         ]),
       ),
       imageBase: `${renderOrigin}images/`,
-      initialMessages: retained === undefined ? [] : [retained],
       isPolicyInline: true,
       packageBases,
       fetches: {
@@ -64,14 +61,16 @@ export function buildPreviewPages(input: PreviewPageInput) {
       },
     });
 
-    pages.set(region.name, {
+    frames.set(region.name, { frame: widget === undefined ? `${base}.html` : base, images: [] });
+
+    files.push({
       path: widget === undefined ? `${base}.html` : `${base}/${widget.entry}`,
       mediaType: 'text/html',
       base64: Buffer.from(frame.document).toString('base64'),
     });
   }
 
-  return { pages, files };
+  return { frames, files };
 }
 
 function toPreviewFile(file: RenderFile, base: string): RenderFile {

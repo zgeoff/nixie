@@ -4,9 +4,10 @@ import { readPackageFile } from '../package/read-package-file';
 import { readPageFrame } from '../page/read-page-frame';
 import { readPageImage } from '../page/read-page-image';
 import { readWidgetAsset } from '../page/read-widget-asset';
+import type { PageRequestSource } from '../page/types';
 import type { DeviceStreams } from '../stream/create-device-streams';
 
-type PageContext = Pick<APIContext, 'log' | 'clock'>;
+type PageContext = Pick<APIContext, 'log' | 'clock'> & Pick<PageRequestSource, 'readProjects'>;
 
 // Answers a request for a page's frame or one of its images, or returns null for any other path.
 // The frame's opaque origin sends no session cookie and no client header, so the ticket in the path
@@ -54,7 +55,13 @@ async function serveFrame(
 ): Promise<Response> {
   const [ticket = '', ...segments] = requested.split('/');
   const path = segments.length === 0 ? undefined : decodeRequestPath(segments.join('/'));
-  const source = { log: context.log, nowMs: context.clock.now(), streams };
+
+  const source = {
+    log: context.log,
+    nowMs: context.clock.now(),
+    streams,
+    ...(context.readProjects ? { readProjects: context.readProjects } : {}),
+  };
 
   const query = new URL(request.url).searchParams;
 

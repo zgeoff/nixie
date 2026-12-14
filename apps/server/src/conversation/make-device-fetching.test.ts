@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { startPageFetches } from '@heynixie/devices';
-import { buildInlineTools, startTestDevices } from '@heynixie/devices/test-utils';
+import { buildDeviceTools, startPageFetches } from '@heynixie/devices';
+import { seedWidget, startTestDevices } from '@heynixie/devices/test-utils';
 import type { RuleEntry } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { waitForCondition } from '@heynixie/testing';
@@ -22,7 +22,8 @@ async function setupTest(rules: readonly RuleEntry[]) {
 
   await ctx.seed.layout(device.deviceID);
 
-  const tools = buildInlineTools({
+  const tools = buildDeviceTools({
+    readProjects: () => ctx.projects,
     log: ctx.log,
     definitions: ctx.definitions,
     clock: ctx.clock,
@@ -61,20 +62,23 @@ async function setupTest(rules: readonly RuleEntry[]) {
   return {
     ...ctx,
     device,
-    showPage: (url: string) =>
-      runToolCall(
+    showPage: async (url: string) => {
+      const instance = await seedWidget(ctx, { html: '<p>tides</p>', fetches: [{ url }] });
+
+      return runToolCall(
         {
           tool: 'device.region',
           input: {
             device: device.deviceID,
             region: 'pond',
-            content: { kind: 'html', html: '<p>tides</p>', fetches: [{ url }] },
+            instance,
           },
           toolUseID: 'toolu_1',
         },
         run,
         toolOptions,
-      ),
+      );
+    },
     readPond: async () => {
       const layout = await ctx.readLayout(device.deviceID);
 

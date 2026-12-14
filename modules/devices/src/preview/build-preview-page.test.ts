@@ -68,6 +68,10 @@ test('it serves the entry and assets of one widget under its own preview path', 
 
   const page = files.find((file) => file.path === 'pages/0/view/index.html');
 
+  expect(readPreviewData(files)).toMatchObject({
+    surface: { layout: { regions: [{ content: { frame: 'pages/0', entry: 'view/index.html' } }] } },
+  });
+
   expect(Buffer.from(page?.base64 ?? '', 'base64').toString()).toContain('Monday');
 
   expect(files.find((file) => file.path === 'pages/0/chart.js')).toStrictEqual({
@@ -277,47 +281,6 @@ test('it gives a page the policy of a device frame in a meta tag, with no networ
     frame.includes("connect-src 'none'"),
     frame.includes('<p>ripples</p>'),
   ]).toStrictEqual([true, true, true]);
-});
-
-test('it hands a page its retained message as its first message', () => {
-  const ctx = setupTest();
-
-  const files = buildPreviewPage({
-    assets: ctx.assets,
-    surface: {
-      kind: 'layout',
-      layout: {
-        layoutID: 'ly3k7m2q9x',
-        columns: ['1fr'],
-        rows: ['1fr'],
-        regions: [
-          {
-            name: 'pond',
-            column: 1,
-            row: 1,
-            columnSpan: 1,
-            rowSpan: 1,
-            background: null,
-            shown: {
-              shownID: 'sh3k7m2q9x',
-              sequence: 5,
-              untilMs: null,
-              content: { kind: 'html', html: '<p>ripples</p>' },
-            },
-          },
-        ],
-      },
-    },
-    images: new Map(),
-    retained: new Map([['pond', { ripples: 3 }]]),
-    nowMs: Date.parse('2026-11-21T08:05:09.000Z'),
-    timeZone: 'UTC',
-    theme: 'light',
-  });
-
-  const frame = Buffer.from(files[1]?.base64 ?? '', 'base64').toString();
-
-  expect(frame).toContain('var buffer = [{"ripples":3}];');
 });
 
 test('it points a declared image of a page at the image file the preview holds', () => {

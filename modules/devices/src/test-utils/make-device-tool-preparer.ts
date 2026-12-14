@@ -1,12 +1,12 @@
 import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition, ToolResolveContext } from '@heynixie/tools/definition';
+import { buildDeviceTools } from '../tool/build-device-tools';
 import type { DeviceToolOptions } from '../tool/device-tool-options';
-import { buildInlineTools } from './build-inline-tools';
 
 // Reads what a device tool reads about a call before the decision point asks, as the turn does:
 // the destinations the call would be approved for, or the refusal that ends it.
 export function makeDeviceToolPreparer(options: DeviceToolOptions) {
-  const tools = buildInlineTools(options);
+  const tools = buildDeviceTools(options);
 
   const context: ToolResolveContext = {
     run: {
@@ -18,13 +18,24 @@ export function makeDeviceToolPreparer(options: DeviceToolOptions) {
   };
 
   return (tool: string, input: JSONObject) => {
-    const prepare = findTool(tools, tool).prepare;
+    const definition = findTool(tools, tool);
+    const prepare = definition.prepare;
 
     if (prepare === undefined) {
       throw new Error(`${tool} reads nothing before its call`);
     }
 
-    return prepare(structuredClone(input), context);
+    if (!definition.resolveInput) {
+      return prepare(structuredClone(input), context);
+    }
+
+    return definition.resolveInput(input, context).then((resolved) => {
+      if (resolved.status === 'error') {
+        throw new Error(resolved.message);
+      }
+
+      return prepare(resolved.input, context);
+    });
   };
 }
 

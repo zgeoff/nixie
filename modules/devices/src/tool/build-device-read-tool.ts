@@ -1,4 +1,3 @@
-import { regionContentSchema } from '@heynixie/contract';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
@@ -9,7 +8,6 @@ import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 import { regionInput } from './region-input';
-import { toStoredContent } from './to-stored-content';
 
 export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition {
   return defineTool({
@@ -21,7 +19,6 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
       device: z.string().exactOptional(),
       region: z.string().exactOptional(),
       instance: z.string().nullable().exactOptional(),
-      content: regionContentSchema.nullable().exactOptional(),
       refused: z.string().exactOptional(),
       message: z.string().exactOptional(),
     }),
@@ -31,7 +28,6 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
         device: 'owner_data',
         region: 'owner_data',
         instance: 'owner_data',
-        content: 'untrusted',
         refused: 'owner_data',
         message: 'owner_data',
       },
@@ -60,17 +56,15 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
 
       const shown = region.shown;
       const widget = shown?.content.kind === 'html' ? shown.content.widget : undefined;
-
-      const value =
-        widget !== undefined || shown === null
-          ? { instance: widget?.instance ?? null }
-          : { content: toStoredContent(shown.content) };
-
       const sources = shown === null ? [] : [shown.sequence, shown.callSequence ?? shown.sequence];
 
       return {
         status: 'ok',
-        result: { device: device.deviceID, region: region.name, ...value },
+        result: {
+          device: device.deviceID,
+          region: region.name,
+          instance: widget?.instance ?? null,
+        },
         writeBeside: (tx, result) => writeDeviceCopy(tx, options.log, result, { sources }),
       };
     },

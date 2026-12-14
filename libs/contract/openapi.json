@@ -35438,7 +35438,7 @@
                                                                   "frame": {
                                                                     "type": "string",
                                                                     "minLength": 1,
-                                                                    "maxLength": 4096
+                                                                    "maxLength": 100
                                                                   },
                                                                   "entry": {
                                                                     "type": "string"
@@ -35580,17 +35580,13 @@
                                         },
                                         "data": {
                                           "$ref": "#/components/schemas/__schema1"
-                                        },
-                                        "retain": {
-                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
                                         "kind",
                                         "region",
                                         "shown",
-                                        "data",
-                                        "retain"
+                                        "data"
                                       ],
                                       "additionalProperties": false
                                     }

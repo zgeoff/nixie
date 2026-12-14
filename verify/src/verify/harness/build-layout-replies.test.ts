@@ -263,6 +263,28 @@ test('it queues a page for the pond that names the approved package and the decl
       },
     ],
     ['mcp__nixie__widget_publish', { widget: 'Tides', revision: 'rt5x2de1nt' }],
+  ]);
+});
+
+test('it places the package widget in a separate turn after approval', () => {
+  const body = {
+    messages: [
+      {
+        role: 'user',
+        content:
+          '{"result":{"devices":[{"shortID":"dk4m7q2w9x","name":"hall display","deviceKind":"screen"}]}}',
+      },
+    ],
+  };
+
+  const calls = buildLayoutReplies('place').map((reply) => {
+    const input = reply.toolUse.input;
+
+    return [reply.toolUse.name, typeof input === 'function' ? input(body) : input];
+  });
+
+  expect(calls).toStrictEqual([
+    ['mcp__nixie__device_list', {}],
     ['mcp__nixie__widget_instantiate', { widget: 'Tides', name: 'Bay', inputs: {} }],
     ['mcp__nixie__device_region', { device: 'dk4m7q2w9x', region: 'pond', instance: 'Bay' }],
   ]);

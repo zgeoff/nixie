@@ -29,7 +29,6 @@ export async function sendWidgetMessage(
           region: region.name,
           shown: shown.shownID,
           data,
-          retain: false,
         })
       ) {
         sent += 1;

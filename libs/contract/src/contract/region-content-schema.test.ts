@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 import { regionContentSchema, regionEventContentSchema } from './region-content-schema';
 
+test('it rejects an oversized frame ticket independently of the entry path', () => {
+  const frame = { kind: 'html', frame: 'f'.repeat(101), entry: 'index.html', images: [] };
+
+  expect(regionEventContentSchema.safeParse(frame).success).toBeFalse();
+});
+
 test('it carries widget inputs on the stream without sending the project files', () => {
   const inputs = { tide: 'high', readings: [null, 4] };
   const widget = { instance: 'harbour', revision: 'blue', entry: 'index.html', files: [], inputs };

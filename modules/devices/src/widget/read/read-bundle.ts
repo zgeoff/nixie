@@ -1,16 +1,23 @@
-import type { Snapshot } from '@heynixie/projects';
-import type { Bundle, WidgetContext } from '../types';
-import { WidgetError } from '../widget-error';
+import type { ProjectStore, Snapshot } from '@heynixie/projects';
+import { refuseWidget } from '../refuse-widget';
+import type { Bundle, WidgetRefusal } from '../types';
 import { readDraft } from './read-draft';
 
-export async function readBundle(ctx: WidgetContext, snapshot: Snapshot): Promise<Bundle> {
-  const draft = await readDraft(ctx.projects, snapshot);
+export async function readBundle(
+  projects: ProjectStore,
+  snapshot: Snapshot,
+): Promise<Bundle | WidgetRefusal> {
+  const draft = await readDraft(projects, snapshot);
+
+  if ('refusalCode' in draft) {
+    return draft;
+  }
 
   const entry = draft.manifest.entry ?? 'index.html';
   const page = draft.files.get(entry);
 
   if (!page) {
-    throw new WidgetError('MISSING_ENTRY', `Missing entry file ${entry}.`);
+    return refuseWidget('MISSING_ENTRY', `Missing entry file ${entry}.`);
   }
 
   const files = [...draft.files]

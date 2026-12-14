@@ -4,6 +4,7 @@ import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { startTestDevices } from '../test-utils';
+import { seedWidget } from '../test-utils/seed-widget';
 
 async function setupTest() {
   const ctx = await startTestDevices();
@@ -145,10 +146,12 @@ test('it lists the screen as the layout when a region shows content and no show 
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance1 = await seedWidget(ctx, { html: 'Bins go out tonight' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance: instance1,
   });
 
   const listed = await ctx.call('device.list', {});

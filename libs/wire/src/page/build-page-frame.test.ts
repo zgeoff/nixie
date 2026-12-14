@@ -8,7 +8,7 @@ function setupTest() {
         html,
         images: overrides.images ?? new Map(),
         imageBase: 'https://nixie.test/rpc/device/images/',
-        initialMessages: [],
+
         isPolicyInline: false,
         packageBases: [],
         fetches: { declared: [], replies: null },
@@ -21,7 +21,7 @@ test('#buildPageFrame includes the initial inputs safely and limits widget files
     html: '<output></output>',
     images: new Map(),
     imageBase: 'https://panel.test/images/',
-    initialMessages: [],
+
     isPolicyInline: false,
     packageBases: [],
     fetches: { declared: [], replies: null },
@@ -85,7 +85,7 @@ test('#buildPageFrame puts the policy in a meta tag, with no sandbox directive, 
     html: '<p></p>',
     images: new Map(),
     imageBase: 'http://nixie-render.invalid/images/',
-    initialMessages: [],
+
     isPolicyInline: true,
     packageBases: [],
     fetches: { declared: [], replies: null },
@@ -96,26 +96,12 @@ test('#buildPageFrame puts the policy in a meta tag, with no sandbox directive, 
   );
 });
 
-test('#buildPageFrame hands the page its retained message as its first message', () => {
-  const frame = buildPageFrame({
-    html: '<p></p>',
-    images: new Map(),
-    imageBase: 'http://nixie-render.invalid/images/',
-    initialMessages: [{ ripples: 3 }],
-    isPolicyInline: true,
-    packageBases: [],
-    fetches: { declared: [], replies: null },
-  });
-
-  expect(frame.document).toContain('var buffer = [{"ripples":3}];');
-});
-
 test('#buildPageFrame opens script, style and font loading to the packages the page names only', () => {
   const frame = buildPageFrame({
     html: '<p></p>',
     images: new Map(),
     imageBase: 'https://nixie.test/rpc/device/images/',
-    initialMessages: [],
+
     isPolicyInline: false,
     packageBases: ['https://nixie.test/rpc/device/packages/chart.js@4.4.6/'],
     fetches: { declared: [], replies: null },
@@ -143,7 +129,7 @@ test('#buildPageFrame names the declared fetches in the bridge', () => {
     html: '<p></p>',
     images: new Map(),
     imageBase: 'https://nixie.test/rpc/device/images/',
-    initialMessages: [],
+
     isPolicyInline: false,
     packageBases: [],
     fetches: { declared: ['https://tides.example/a'], replies: null },

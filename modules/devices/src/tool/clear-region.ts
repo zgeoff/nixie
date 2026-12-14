@@ -16,15 +16,7 @@ export async function clearRegion(
     return 'UNKNOWN_DEVICE';
   }
 
-  if (!device.capabilities.screen) {
-    return 'SCREEN_OFF';
-  }
-
   const deviceID = device.deviceID;
-
-  if (!options.streams.isOnline(deviceID)) {
-    return 'OFFLINE';
-  }
 
   const cleared = await withWriteTransaction(options.log.writer, async (tx) => {
     const db = tx.$extendTables<DeviceTables>();
@@ -67,7 +59,6 @@ export async function clearRegion(
 
   options.streams.errors.remove(deviceID, region);
   options.streams.tickets.remove(deviceID, region);
-  options.streams.messages.remove(deviceID, region);
   options.streams.fetches.remove(deviceID, region);
 
   return null;

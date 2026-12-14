@@ -62,10 +62,17 @@ test('it keeps a local backup pair before replacing old device layouts', async (
 
   expect(saved.rows).toStrictEqual([{ region: 'weather' }]);
   expect(current.rows).toStrictEqual([]);
+});
 
-  await seedLegacyRegion(writer);
+test('it preserves region pointers when reopening an upgraded database', async () => {
+  const ctx = await setupTest();
+  const writer = await startWriter({ dataDir: ctx.dataDir });
 
-  await writer.stop();
+  try {
+    await seedLegacyRegion(writer);
+  } finally {
+    await writer.stop();
+  }
 
   const restarted = await startWriter({ dataDir: ctx.dataDir });
 

@@ -4,11 +4,11 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import type { z } from 'zod';
 import { readInstance } from '../read/read-instance';
 import { readPublished } from '../read/read-published';
+import { refuseWidget } from '../refuse-widget';
 import { instanceSchema } from '../schema/manifest-schema';
 import type { instantiateSchema, setInputsSchema } from '../schema/manifest-schema';
 import { validateWidgetValue } from '../schema/validate-widget-value';
 import type { WidgetContext, WidgetResult, WidgetTables } from '../types';
-import { WidgetError } from '../widget-error';
 import { writeWidgetChange } from './write-widget-change';
 
 type Input = z.output<typeof instantiateSchema> | z.output<typeof setInputsSchema>;
@@ -24,17 +24,21 @@ export function writeInstance(
     const held = 'instance' in input ? await readInstance(log, input.instance) : null;
 
     if ('instance' in input && (!held || (!restoring && held.row.retired === 1))) {
-      throw new WidgetError('MISSING', 'Choose an active instance.');
+      return refuseWidget('MISSING', 'Choose an active instance.');
     }
 
     const reference = 'widget' in input ? input.widget : held?.row.widget_id;
     const name = input.name ?? held?.state.name;
 
     if (name === undefined || reference === undefined) {
-      throw new WidgetError('MISSING', 'Give a name and widget.');
+      return refuseWidget('MISSING', 'Give a name and widget.');
     }
 
     const widget = await readPublished(log, reference);
+
+    if ('refusalCode' in widget) {
+      return widget;
+    }
 
     const prior = held?.state.inputs ?? {};
     const replace = 'replace' in input && input.replace === true;
@@ -42,13 +46,13 @@ export function writeInstance(
     const state = instanceSchema.parse({ name, inputs: values });
 
     if (!isJSONWithin(state.inputs, pageMessageLimitBytes)) {
-      throw new WidgetError('TOO_LARGE', 'Keep inputs under 16 KiB.');
+      return refuseWidget('TOO_LARGE', 'Keep inputs under 16 KiB.');
     }
 
     const errors = validateWidgetValue(widget.bundle.manifest.inputs, state.inputs, 'inputs');
 
     if (errors.length > 0) {
-      throw new WidgetError(
+      return refuseWidget(
         'INVALID_INPUTS',
         'Fix the fields that do not match the published schema.',
         { errors },
@@ -58,7 +62,7 @@ export function writeInstance(
     const named = await readInstance(log, name);
 
     if (named && named.row.instance_id !== held?.row.instance_id) {
-      throw new WidgetError('NAME_IN_USE', 'Choose a different instance name.');
+      return refuseWidget('NAME_IN_USE', 'Choose a different instance name.');
     }
 
     const id = held?.row.instance_id ?? createShortID();
@@ -80,7 +84,7 @@ export function writeInstance(
         .executeTakeFirst();
 
       if (!created) {
-        throw new WidgetError('CONFLICT', 'Retry to draw a new instance ID.');
+        return refuseWidget('CONFLICT', 'Retry to draw a new instance ID.');
       }
     }
 

@@ -1,18 +1,16 @@
 // The script that opens each page's frame: it defines the one global a page sees, `nixie`, and talks
-// to the device page around the frame by postMessage. `__IMAGES__`, `__INITIAL__` and
+// to the device page around the frame by postMessage. `__IMAGES__`, `__INPUTS__` and
 // `__FETCHES__` are filled in by the frame builder.
 export const pageBridgeScript = `(function () {
   var images = __IMAGES__;
   var fetches = __FETCHES__;
   var handlers = [];
   var inputs = JSON.parse(__INPUTS__);
-  var isWidget = inputs !== null;
   var inputHandlers = [];
   var inputKey = JSON.stringify(inputs);
   var dataHandlers = [];
   var dataRequests = {};
   var dataRequestCount = 0;
-  var buffer = __INITIAL__;
   var parentWindow = window.parent;
 
   // The guards below call only these built-ins, taken before the page's script runs, so a page that
@@ -205,10 +203,6 @@ export const pageBridgeScript = `(function () {
   }
 
   function receive(data) {
-    if (handlers.length === 0) {
-      if (!isWidget) buffer.push(data);
-      return;
-    }
     handlers.slice().forEach(function (handler) {
       try {
         handler(data);
@@ -310,9 +304,6 @@ export const pageBridgeScript = `(function () {
       },
       onMessage: function (handler) {
         handlers.push(handler);
-        var waiting = buffer;
-        buffer = [];
-        waiting.forEach(receive);
       },
       data: function (url) {
         var key = String(url);

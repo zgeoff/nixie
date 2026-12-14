@@ -55,7 +55,7 @@ test('it runs a local module in a sandboxed widget and applies new inputs withou
     inputs: { day: 'Monday' },
     imageBase: `${renderOrigin}images/`,
     images: new Map(),
-    initialMessages: [],
+
     packageBases: [],
     fetches: { declared: [], replies: {} },
     isPolicyInline: true,

@@ -1,7 +1,7 @@
-import { ProjectError } from '@heynixie/projects';
 import type { ProjectStore, Snapshot } from '@heynixie/projects';
+import { refuseProject } from '../refuse-project';
+import { refuseWidget } from '../refuse-widget';
 import { manifestSchema } from '../schema/manifest-schema';
-import { WidgetError } from '../widget-error';
 
 export const manifestPath = 'widget.json';
 
@@ -14,7 +14,7 @@ export async function readDraft(projects: ProjectStore, snapshot: Snapshot) {
   const entries = await projects.list(snapshot, '');
 
   if ('error' in entries) {
-    throw new ProjectError(entries);
+    return refuseProject(entries);
   }
 
   const files = new Map<string, FileData>();
@@ -22,7 +22,7 @@ export async function readDraft(projects: ProjectStore, snapshot: Snapshot) {
   const metadata = await projects.read(snapshot, { path: manifestPath });
 
   if ('error' in metadata) {
-    throw new ProjectError(metadata);
+    return refuseProject(metadata);
   }
 
   const manifest = manifestSchema.parse(JSON.parse(new TextDecoder().decode(metadata)));
@@ -35,7 +35,7 @@ export async function readDraft(projects: ProjectStore, snapshot: Snapshot) {
     const bytes = await projects.read(snapshot, { file: item.file });
 
     if ('error' in bytes) {
-      throw new WidgetError('UNAVAILABLE', `Cannot open ${item.path}.`);
+      return refuseWidget('UNAVAILABLE', `Cannot open ${item.path}.`);
     }
 
     files.set(item.path, { bytes, mediaType: item.mediaType });

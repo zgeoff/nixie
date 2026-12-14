@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject, RecordInput, WriteTransaction } from '@heynixie/log/records';
+import type { RecordInput, WriteTransaction } from '@heynixie/log/records';
 import { readRecords, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { answerPageRequest } from '../api/answer-page-request';
@@ -7,71 +7,13 @@ import { readPageFrame } from '../page/read-page-frame';
 import { readWidgetAsset } from '../page/read-widget-asset';
 import { recordPageEvent } from '../page/record-page-event';
 import { startTestDevices } from '../test-utils';
+import { seedWidgetPlacement } from '../test-utils/seed-widget-placement';
 import { followDevice } from './follow-device';
 
 async function setupTest() {
   const ctx = await startTestDevices();
-  const device = await ctx.seed.screenOnDevice();
 
-  const stream = ctx.streams.open(device.deviceID, { width: 640, height: 480, pixelRatio: 1 });
-
-  await ctx.seed.layout(device.deviceID);
-
-  const call = async (name: string, input: JSONObject) => {
-    const outcome = await ctx.call(name, input);
-
-    invariant(outcome.status === 'ok', name);
-
-    const result = outcome.result;
-
-    invariant(!('refused' in result), JSON.stringify(result));
-
-    return result;
-  };
-
-  const written = await call('widget.write', {
-    name: 'Panel',
-    events: { select: { type: 'number' } },
-    files: [
-      { path: 'index.html', body: '<script src="./board.js"></script>' },
-      { path: 'board.js', body: 'console.log(nixie.inputs.day)' },
-    ],
-  });
-
-  const widget = written['widget'];
-  const revision = written['revision'];
-
-  invariant(typeof widget === 'string' && typeof revision === 'string');
-
-  await call('widget.publish', { widget, revision });
-
-  const created = await call('widget.instantiate', {
-    widget,
-    name: 'Morning',
-    inputs: { day: 'Monday' },
-  });
-
-  const instance = created['instance'];
-
-  invariant(typeof instance === 'string');
-
-  const place = (region: string) =>
-    call('device.region', { device: device.deviceID, region, instance });
-
-  await place('pond');
-
-  const layout = await ctx.readLayout(device.deviceID);
-
-  const shown = layout?.regions.at(0)?.shown?.shownID;
-
-  invariant(shown);
-
-  const ticket = ctx.streams.tickets.issue(device.deviceID, 'pond', shown, []).frame;
-  const source = { log: ctx.log, nowMs: ctx.clock.now(), streams: ctx.streams };
-
-  const current = await ctx.readDevice(device.identityID);
-
-  invariant(current);
+  const source = { ...ctx, nowMs: ctx.clock.now(), readProjects: () => ctx.projects };
 
   const sink = {
     ...ctx,
@@ -84,34 +26,27 @@ async function setupTest() {
 
   return {
     ...ctx,
-    stream,
-    device,
-    call,
-    widget,
-    revision,
-    instance,
-    place,
-    shown,
-    ticket,
+    source,
+    sink,
     request: (path: string) =>
       answerPageRequest(
         ctx.streams,
-        ctx,
-        new Request(
-          `https://panel.test/rpc/device/frames/${ticket}${path === '' ? '' : `/${path}`}`,
-        ),
+        source,
+        new Request(`https://panel.test/rpc/device/frames/${path}`),
       ),
-    readFile: () => readWidgetAsset(source, ticket, 'board.js'),
-    readFrame: () => readPageFrame(source, ticket, 'https://panel.test', 'index.html'),
-    sendEvent: (data: number | string) =>
-      recordPageEvent(sink, current, { region: 'pond', shown, name: 'select', data, wake: true }),
     readEvents: () => readRecords(ctx.log, { afterSequence: 0, kinds: ['device.page_event'] }),
   };
 }
 
 test('it asks an older client to refresh instead of serving a widget it cannot update', async () => {
   const ctx = await setupTest();
-  const reply = await ctx.request('');
+
+  const placed = await seedWidgetPlacement(ctx, {
+    region: 'pond',
+    html: '<output>Monday</output>',
+  });
+
+  const reply = await ctx.request(placed.ticket);
   const html = await reply?.text();
 
   expect(html).toContain('Refresh this device to display widgets.');
@@ -120,9 +55,17 @@ test('it asks an older client to refresh instead of serving a widget it cannot u
 
 test('it serves a widget and its local script to a client that can update inputs', async () => {
   const ctx = await setupTest();
-  const reply = await ctx.request('index.html?entry');
+
+  const placed = await seedWidgetPlacement(ctx, {
+    region: 'pond',
+    html: '<script src="./board.js"></script>',
+    inputs: { day: 'Monday' },
+    files: [{ path: 'board.js', body: 'console.log(nixie.inputs.day)' }],
+  });
+
+  const reply = await ctx.request(`${placed.ticket}/index.html?entry`);
   const html = await reply?.text();
-  const asset = await ctx.request('board.js');
+  const asset = await ctx.request(`${placed.ticket}/board.js`);
   const script = await asset?.text();
 
   expect(html).toContain('Monday');
@@ -130,25 +73,40 @@ test('it serves a widget and its local script to a client that can update inputs
   expect(asset?.headers.get('cache-control')).toBe('private, no-store');
 });
 
-test('it sends once per connected placement and never retains a widget message', async () => {
+test('it sends once per connected placement', async () => {
   const ctx = await setupTest();
+  const placed = await seedWidgetPlacement(ctx, { region: 'pond', html: '<output></output>' });
 
-  await ctx.place('note');
+  await ctx.call('device.region', {
+    device: placed.device.deviceID,
+    region: 'note',
+    instance: placed.instance,
+  });
 
-  const result = await ctx.call('widget.send', { instance: ctx.instance, data: { flash: true } });
+  const result = await ctx.call('widget.send', {
+    instance: placed.instance,
+    data: { flash: true },
+  });
 
-  expect(result).toStrictEqual({ sent: 2 });
+  expect(result).toMatchObject({ status: 'ok', result: { sent: 2 } });
 
   expect(
-    ctx.stream.readMessages().map((message) => [message.region, message.retain, message.data]),
+    placed.stream.readMessages().map((message) => [message.region, message.data]),
   ).toStrictEqual([
-    ['pond', false, { flash: true }],
-    ['note', false, { flash: true }],
+    ['pond', { flash: true }],
+    ['note', { flash: true }],
   ]);
+});
 
-  ctx.stream.close();
+test('it starts a fresh stream with no messages from an earlier connection', async () => {
+  const ctx = await setupTest();
+  const placed = await seedWidgetPlacement(ctx, { region: 'pond', html: '<output></output>' });
 
-  const reconnected = ctx.streams.open(ctx.device.deviceID, {
+  await ctx.call('widget.send', { instance: placed.instance, data: { flash: true } });
+
+  placed.stream.close();
+
+  const reconnected = ctx.streams.open(placed.device.deviceID, {
     width: 640,
     height: 480,
     pixelRatio: 1,
@@ -159,6 +117,7 @@ test('it sends once per connected placement and never retains a widget message',
 
 test('it sends to both displays of an instance and leaves another copy alone', async () => {
   const ctx = await setupTest();
+  const placed = await seedWidgetPlacement(ctx, { region: 'pond', html: '<output></output>' });
   const other = await ctx.seed.screenOnDevice({ name: 'Window' });
 
   const stream = ctx.streams.open(other.deviceID, { width: 640, height: 480, pixelRatio: 1 });
@@ -166,19 +125,21 @@ test('it sends to both displays of an instance and leaves another copy alone', a
   await ctx.seed.layout(other.deviceID);
 
   const created = await ctx.call('widget.instantiate', {
-    widget: ctx.widget,
+    widget: placed.widget,
     name: 'Evening',
     inputs: { day: 'Friday' },
   });
 
-  const independent = created['instance'];
+  invariant(created.status === 'ok');
+
+  const independent = created.result['instance'];
 
   invariant(typeof independent === 'string');
 
   await ctx.call('device.region', {
     device: other.deviceID,
     region: 'pond',
-    instance: ctx.instance,
+    instance: placed.instance,
   });
 
   await ctx.call('device.region', {
@@ -187,27 +148,36 @@ test('it sends to both displays of an instance and leaves another copy alone', a
     instance: independent,
   });
 
-  const sent = await ctx.call('widget.send', { instance: ctx.instance, data: 'flash' });
+  const sent = await ctx.call('widget.send', { instance: placed.instance, data: 'flash' });
 
-  expect(sent).toStrictEqual({ sent: 2 });
-  expect(ctx.stream.readMessages().map((message) => message.region)).toStrictEqual(['pond']);
+  expect(sent).toMatchObject({ status: 'ok', result: { sent: 2 } });
+  expect(placed.stream.readMessages().map((message) => message.region)).toStrictEqual(['pond']);
   expect(stream.readMessages().map((message) => message.region)).toStrictEqual(['pond']);
 });
 
 test('it skips a disconnected placement even before the offline grace expires', async () => {
   const ctx = await setupTest();
+  const placed = await seedWidgetPlacement(ctx, { region: 'pond', html: '<output></output>' });
 
-  ctx.stream.close();
+  placed.stream.close();
 
-  const result = await ctx.call('widget.send', { instance: ctx.instance, data: 'wake' });
+  const result = await ctx.call('widget.send', { instance: placed.instance, data: 'wake' });
 
-  expect(result).toStrictEqual({ sent: 0 });
+  expect(result).toMatchObject({ status: 'ok', result: { sent: 0 } });
 });
 
-test('it serves the published file and the complete initial inputs under the same ticket', async () => {
+test('it serves the published file and initial inputs under the same ticket', async () => {
   const ctx = await setupTest();
-  const frame = await ctx.readFrame();
-  const file = await ctx.readFile();
+
+  const placed = await seedWidgetPlacement(ctx, {
+    region: 'pond',
+    html: '<script src="./board.js"></script>',
+    files: [{ path: 'board.js', body: 'console.log(nixie.inputs.day)' }],
+    inputs: { day: 'Monday' },
+  });
+
+  const frame = await readPageFrame(ctx.source, placed.ticket, 'https://panel.test', 'index.html');
+  const file = await readWidgetAsset(ctx.source, placed.ticket, 'board.js');
 
   expect(frame?.document).toContain('Monday');
   expect(new TextDecoder().decode(file?.bytes)).toBe('console.log(nixie.inputs.day)');
@@ -216,9 +186,15 @@ test('it serves the published file and the complete initial inputs under the sam
 test('it updates the full inputs without replacing the frame', async () => {
   const ctx = await setupTest();
 
+  const placed = await seedWidgetPlacement(ctx, {
+    region: 'pond',
+    html: '<output></output>',
+    inputs: { day: 'Monday' },
+  });
+
   const events = followDevice({
     ...ctx,
-    deviceID: ctx.device.deviceID,
+    deviceID: placed.device.deviceID,
     pixels: { width: 640, height: 480, pixelRatio: 1 },
   });
 
@@ -232,7 +208,7 @@ test('it updates the full inputs without replacing the frame', async () => {
 
   invariant(initial?.kind === 'html');
 
-  await ctx.call('widget.set_inputs', { instance: ctx.instance, inputs: { tide: 'high' } });
+  await ctx.call('widget.set_inputs', { instance: placed.instance, inputs: { tide: 'high' } });
 
   const next = await events.next();
 
@@ -248,28 +224,54 @@ test('it updates the full inputs without replacing the frame', async () => {
 
 test('it refuses invalid event data before writing a wake', async () => {
   const ctx = await setupTest();
-  const result = await ctx.sendEvent('one');
+
+  const placed = await seedWidgetPlacement(ctx, {
+    region: 'pond',
+    html: '<output></output>',
+    events: { select: { type: 'number' } },
+  });
+
+  const result = await recordPageEvent(ctx.sink, placed.device, {
+    region: 'pond',
+    shown: placed.shown,
+    name: 'select',
+    data: 'one',
+    wake: true,
+  });
+
   const events = await ctx.readEvents();
 
   expect(result).toBe('dropped');
   expect(events).toStrictEqual([]);
 });
 
-test('it adds the current placement identity to the event itself', async () => {
+test('it adds the current placement identity to a valid event', async () => {
   const ctx = await setupTest();
 
-  await ctx.sendEvent(1);
+  const placed = await seedWidgetPlacement(ctx, {
+    region: 'pond',
+    html: '<output></output>',
+    events: { select: { type: 'number' } },
+  });
+
+  await recordPageEvent(ctx.sink, placed.device, {
+    region: 'pond',
+    shown: placed.shown,
+    name: 'select',
+    data: 1,
+    wake: true,
+  });
 
   const events = await ctx.readEvents();
 
   expect(events.map((entry) => entry.record.payload)).toStrictEqual([
     {
-      device: ctx.device.deviceID,
+      device: placed.device.deviceID,
       deviceName: 'desk panel',
       region: 'pond',
-      shown: ctx.shown,
-      instance: ctx.instance,
-      revision: ctx.revision,
+      shown: placed.shown,
+      instance: placed.instance,
+      revision: placed.revision,
       wake: true,
       name: 'select',
     },
@@ -279,20 +281,35 @@ test('it adds the current placement identity to the event itself', async () => {
 test('it rejects the previous revision’s ticket and late events after a publish', async () => {
   const ctx = await setupTest();
 
+  const placed = await seedWidgetPlacement(ctx, {
+    region: 'pond',
+    html: '<script src="./board.js"></script>',
+    files: [{ path: 'board.js', body: 'console.log(1)' }],
+  });
+
   const edited = await ctx.call('widget.edit', {
-    widget: ctx.widget,
-    revision: ctx.revision,
+    widget: placed.widget,
+    revision: placed.revision,
     changes: [{ put: 'board.js', body: 'console.log(2)' }],
   });
 
-  const revision = edited['revision'];
+  invariant(edited.status === 'ok');
+
+  const revision = edited.result['revision'];
 
   invariant(typeof revision === 'string');
 
-  await ctx.call('widget.publish', { widget: ctx.widget, revision });
+  await ctx.call('widget.publish', { widget: placed.widget, revision });
 
-  const asset = await ctx.readFile();
-  const event = await ctx.sendEvent(2);
+  const asset = await readWidgetAsset(ctx.source, placed.ticket, 'board.js');
+
+  const event = await recordPageEvent(ctx.sink, placed.device, {
+    region: 'pond',
+    shown: placed.shown,
+    name: 'select',
+    data: 2,
+    wake: true,
+  });
 
   expect({ asset, event }).toStrictEqual({ asset: null, event: 'stale' });
 });

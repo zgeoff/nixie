@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readOpenErasures } from '@heynixie/log/erasure';
+import { seedWidget } from '../test-utils/seed-widget';
 import { startTestDevices } from './start-test-devices';
 
 test('#forgetTestRecord blanks the region that shows the record and leaves no erasure open', async () => {
@@ -10,10 +11,12 @@ test('#forgetTestRecord blanks the region that shows the record and leaves no er
 
   await ctx.seed.layout(device.deviceID);
 
+  const instance1 = await seedWidget(ctx, { html: 'Bins go out tonight' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance: instance1,
   });
 
   const shown = await ctx.readLayout(device.deviceID);

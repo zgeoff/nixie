@@ -1,11 +1,11 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { z } from 'zod';
 import { readWidget } from '../read/read-widget';
+import { refuseWidget } from '../refuse-widget';
 import { instanceSchema } from '../schema/manifest-schema';
 import type { publishSchema } from '../schema/manifest-schema';
 import { validateWidgetValue } from '../schema/validate-widget-value';
 import type { WidgetContext, WidgetResult, WidgetTables } from '../types';
-import { WidgetError } from '../widget-error';
 import { readPublication } from './read-publication';
 import { writeWidgetChange } from './write-widget-change';
 
@@ -14,6 +14,10 @@ export async function publishWidget(
   input: z.output<typeof publishSchema>,
 ): Promise<WidgetResult> {
   const publication = await readPublication(ctx, input);
+
+  if ('refusalCode' in publication) {
+    return publication;
+  }
 
   const snapshot = publication.snapshot;
 
@@ -24,7 +28,7 @@ export async function publishWidget(
     const widget = await readWidget(current, snapshot.project);
 
     if (!widget || widget.row.retired === 1 || widget.row.draft !== snapshot.revision) {
-      throw new WidgetError('STALE', 'Reload the current draft before publishing.');
+      return refuseWidget('STALE', 'Reload the current draft before publishing.');
     }
 
     const instances = await db
@@ -51,12 +55,16 @@ export async function publishWidget(
     }
 
     if (errors.length > 0) {
-      throw new WidgetError('INVALID_INPUTS', 'Update these instances before publishing.', {
+      return refuseWidget('INVALID_INPUTS', 'Update these instances before publishing.', {
         errors,
       });
     }
 
-    const sealed = await widget.codec.seal(`live:${snapshot.revision}`, publication.bundle);
+    const sealed = await widget.codec.seal(`live:${snapshot.revision}`, {
+      manifest: publication.bundle.manifest,
+      html: publication.bundle.html,
+      files: [],
+    });
 
     await ctx.projects.pin(tx, snapshot, 'published');
 

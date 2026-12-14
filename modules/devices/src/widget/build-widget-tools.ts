@@ -16,6 +16,8 @@ import { writeProjectCopy } from './edit/write-project-copy';
 import { readWidgetPlacement } from './read-widget-placement';
 import { previewWidget } from './read/preview-widget';
 import { listWidgets, readWidgetResult } from './read/read-widget-result';
+import { refuseProject } from './refuse-project';
+import { refuseWidget } from './refuse-widget';
 import {
   editSchema,
   instantiateSchema,
@@ -29,7 +31,7 @@ import {
   writeSchema,
 } from './schema/manifest-schema';
 import type { WidgetContext, WidgetResult } from './types';
-import { WidgetError } from './widget-error';
+import { WidgetRollbackError } from './widget-rollback-error';
 
 const text = z.string().exactOptional();
 const list = z.array(z.looseObject({})).exactOptional();
@@ -125,6 +127,10 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
         try {
           const answer = await tool.run(ctx, call.input);
 
+          if (answer.refusalCode !== undefined) {
+            return { status: 'ok', result: answer.result, refusalCode: answer.refusalCode };
+          }
+
           const copies = answer.copies ?? [];
 
           return {
@@ -183,6 +189,10 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
             },
             parsed,
           );
+
+          if ('refusalCode' in publication) {
+            return publication;
+          }
 
           return publication.hosts.length > 0
             ? { destinations: publication.hosts, effects: ['note', 'read'] }
@@ -250,35 +260,12 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
 }
 
 function buildRefusal(error: unknown) {
-  if (error instanceof WidgetError) {
-    return {
-      refusalCode: error.code,
-      result: { refused: error.code, message: error.message, ...error.details },
-    };
+  if (error instanceof WidgetRollbackError) {
+    return refuseWidget(error.code, error.message);
   }
 
   if (error instanceof ProjectError) {
-    const code = error.failure.error.toUpperCase();
-
-    if (error.failure.error === 'stale') {
-      return {
-        refusalCode: code,
-        result: {
-          refused: code,
-          revision: error.failure.current.revision,
-          message: 'Read this draft before editing.',
-        },
-      };
-    }
-
-    if (error.failure.error === 'too_large') {
-      return refuseDevice(code, `The ${error.failure.limit} storage limit would be exceeded.`);
-    }
-
-    return refuseDevice(
-      code,
-      `Project operation failed (${error.failure.error}). Check the path and revision.`,
-    );
+    return refuseProject(error.failure);
   }
 
   if (error instanceof z.ZodError) {
@@ -295,11 +282,11 @@ async function sendWidget(
   const held = await readWidgetPlacement(ctx.options.log, input.instance);
 
   if (!held) {
-    throw new WidgetError('MISSING', 'Choose a published instance.');
+    return refuseWidget('MISSING', 'Choose a published instance.');
   }
 
   if (!isJSONWithin(input.data, pageMessageLimitBytes)) {
-    throw new WidgetError('TOO_LARGE', 'Send at most 16 KiB of JSON.');
+    return refuseWidget('TOO_LARGE', 'Send at most 16 KiB of JSON.');
   }
 
   const data = pageDataSchema.parse(input.data);

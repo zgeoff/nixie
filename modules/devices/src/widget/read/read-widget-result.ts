@@ -2,9 +2,9 @@ import type { JSONValue } from '@heynixie/log/records';
 import type { z } from 'zod';
 import { z as schema } from 'zod';
 import { readWidgetReferences } from '../../layout/read-widget-references';
+import { refuseWidget } from '../refuse-widget';
 import type { listSchema, readSchema } from '../schema/manifest-schema';
 import type { WidgetContext, WidgetResult, WidgetTables } from '../types';
-import { WidgetError } from '../widget-error';
 import { readDraft } from './read-draft';
 import { readInstance } from './read-instance';
 import { readWidget } from './read-widget';
@@ -23,16 +23,20 @@ export async function readWidgetResult(ctx: WidgetContext, input: Read): Promise
       input.history !== undefined ||
       input.path !== undefined
     ) {
-      throw new WidgetError('TARGET', 'Give only the instance ID or name to read inputs.');
+      return refuseWidget('TARGET', 'Give only the instance ID or name to read inputs.');
     }
 
     const held = await readInstance(ctx.options.log, input.instance);
 
     if (!held) {
-      throw new WidgetError('MISSING', 'Unknown instance.');
+      return refuseWidget('MISSING', 'Unknown instance.');
     }
 
-    const placements = await readWidgetReferences(ctx.options.log.writer.db, held.row.instance_id);
+    const placements = await readWidgetReferences(
+      ctx.options.log.writer.db,
+      held.row.instance_id,
+      ctx.options.clock.now(),
+    );
 
     return {
       result: {
@@ -53,7 +57,7 @@ export async function readWidgetResult(ctx: WidgetContext, input: Read): Promise
   const held = await readWidget(ctx.options.log, input.widget ?? '');
 
   if (!held) {
-    throw new WidgetError('MISSING', 'Choose a widget or instance from widget.list.');
+    return refuseWidget('MISSING', 'Choose a widget or instance from widget.list.');
   }
 
   const widget = held.row.widget_id;
@@ -77,11 +81,15 @@ export async function readWidgetResult(ctx: WidgetContext, input: Read): Promise
 
   const draft = await readDraft(ctx.projects, snapshot);
 
+  if ('refusalCode' in draft) {
+    return draft;
+  }
+
   if (input.path !== undefined) {
     const file = draft.files.get(input.path);
 
     if (!file) {
-      throw new WidgetError('MISSING_FILE', `Missing file ${input.path}.`);
+      return refuseWidget('MISSING_FILE', `Missing file ${input.path}.`);
     }
 
     const text =
@@ -141,7 +149,7 @@ export async function listWidgets(ctx: WidgetContext, input: List): Promise<Widg
     const held = await readWidget(log, input.widget);
 
     if (!held) {
-      throw new WidgetError('MISSING', 'Unknown widget.');
+      return refuseWidget('MISSING', 'Unknown widget.');
     }
 
     const rows = await db
@@ -162,7 +170,11 @@ export async function listWidgets(ctx: WidgetContext, input: List): Promise<Widg
         continue;
       }
 
-      const placements = await readWidgetReferences(log.writer.db, row.instance_id);
+      const placements = await readWidgetReferences(
+        log.writer.db,
+        row.instance_id,
+        log.writer.clock.now(),
+      );
 
       instances.push({
         instance: row.instance_id,
