@@ -1233,3 +1233,19 @@ test('it puts the notice of a narrowed place on the step that holds its record',
     items.flatMap((item) => (item.kind === 'step' ? [item.placeNarrowings] : [])),
   ).toStrictEqual([[{ place: 'tickets.example.com', trust: 'known', isRemoved: false }]]);
 });
+
+test('it leaves a discarded draft out of the conversation and shows the final reply', () => {
+  const draft = buildMockLogRecord({
+    kind: 'model.reply',
+    sequence: 1,
+    message: { isVoided: true, text: 'A draft.', voidReason: 'attempt_lost' },
+  });
+
+  const final = buildMockLogRecord({
+    kind: 'model.reply',
+    sequence: 2,
+    message: { text: 'A reply.' },
+  });
+
+  expect(buildActivity([draft, final])).toStrictEqual([{ kind: 'message', record: final }]);
+});
