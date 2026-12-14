@@ -556,7 +556,9 @@ test('it delivers only the transient message sent on each connection', async () 
 
   const first = Promise.withResolvers<Extract<DeviceEvent, { kind: 'message' }> | null>();
 
-  onTestFinished(() => first.resolve(null));
+  onTestFinished(() => {
+    first.resolve(null);
+  });
 
   deviceStore.messageHolder.next = first.promise;
 
@@ -588,7 +590,9 @@ test('it delivers only the transient message sent on each connection', async () 
 
   const second = Promise.withResolvers<Extract<DeviceEvent, { kind: 'message' }> | null>();
 
-  onTestFinished(() => second.resolve(null));
+  onTestFinished(() => {
+    second.resolve(null);
+  });
 
   deviceStore.messageHolder.next = second.promise;
 

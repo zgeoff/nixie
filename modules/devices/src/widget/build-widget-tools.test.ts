@@ -69,7 +69,7 @@ test('it defers all ten tools and registers them before storage starts', async (
   const registry = buildToolRegistry(tools, testToolTextValues);
 
   expect(registry.toolNames).toHaveLength(10);
-  expect(tools.some((tool) => tool.loaded)).toBeFalse();
+  expect(tools.some((tool) => tool.loaded ?? false)).toBeFalse();
 
   const write = registry.findTool('widget.write');
 

@@ -112,7 +112,7 @@ test('it denies a standalone screen access to project previews and erasure', asy
     clientActionID: crypto.randomUUID(),
   });
 
-  invariant(session.token);
+  invariant(typeof session.token === 'string');
 
   const screen = buildTestClient(ctx.url, session.token);
   const list = screen.devices.listRetiredWidgets();

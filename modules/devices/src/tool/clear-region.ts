@@ -33,7 +33,8 @@ export async function clearRegion(
     if (
       !row ||
       row.layout_sequence > sequence ||
-      !layout?.regions.some((item) => item.name === region)
+      layout === null ||
+      !layout.regions.some((item) => item.name === region)
     ) {
       return false;
     }

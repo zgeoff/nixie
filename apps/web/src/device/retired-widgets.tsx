@@ -131,7 +131,9 @@ export function RetiredWidgets(): ReactNode {
             <button
               type="button"
               disabled={forget.isPending}
-              onClick={() => forget.mutate(confirmation)}
+              onClick={() => {
+                forget.mutate(confirmation);
+              }}
             >
               {forget.isPending ? 'Forgetting…' : 'Forget for good'}
             </button>

@@ -35,7 +35,7 @@ export async function seedWidgetPlacement(
 
   const shown = layout?.regions.find((region) => region.name === page.region)?.shown?.shownID;
 
-  invariant(shown);
+  invariant(typeof shown === 'string');
 
   const placement = await readWidgetPlacement(ctx.log, instance);
 

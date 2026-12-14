@@ -41,7 +41,7 @@ export function writeInstance(
     }
 
     const prior = held?.state.inputs ?? {};
-    const replace = 'replace' in input && input.replace === true;
+    const replace = 'replace' in input && input.replace;
     const values = replace ? (input.inputs ?? {}) : { ...prior, ...input.inputs };
     const state = instanceSchema.parse({ name, inputs: values });
 
