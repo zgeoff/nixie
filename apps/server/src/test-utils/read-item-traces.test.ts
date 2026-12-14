@@ -7,6 +7,7 @@ import { startInProcessNixie } from './start-in-process-nixie';
 
 async function setupTest() {
   const nixie = await startInProcessNixie({
+    isLoopToolSearch: true,
     isGoogleOff: true,
     isDevicesOff: true,
     isMcpOff: true,
