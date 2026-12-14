@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.170.0](https://github.com/zgeoff/nixie/compare/v0.169.0...v0.170.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **prompts:** edit versioned prompt text without choosing file paths ([#2033](https://github.com/zgeoff/nixie/issues/2033))
+* **models:** Remove harness from every profile, set api and context_window in place of context_tokens, and remove the conversation image from the sandbox manifest. Clients should stop reading isKept on replies.
+* **calls:** Remove models.roles.call and the old voice configuration. To enable calls, select grok-voice, use a dedicated credential and specify the model, voice and price in voice/voice.yaml. Clients must use the audio relay.
+* **images:** tool results no longer include isShown or roomLeft. Use the image limits on each model profile to bound individual requests.
+
+### Features
+
+* **calls:** let grok voice answer directly through the call relay ([#2014](https://github.com/zgeoff/nixie/issues/2014)) ([e732209](https://github.com/zgeoff/nixie/commit/e732209ca5c0fdd6924653e6a1f4534228f47441))
+* **calls:** retire the hand-off runner and use native speech ([#2028](https://github.com/zgeoff/nixie/issues/2028)) ([aa7fa53](https://github.com/zgeoff/nixie/commit/aa7fa53302e747e489c243f7f2a198b5d58efb1e))
+* **prompts:** edit versioned prompt text without choosing file paths ([#2033](https://github.com/zgeoff/nixie/issues/2033)) ([77bc4d1](https://github.com/zgeoff/nixie/commit/77bc4d1c7bd45cd75a61726fd1aa2ef6a420894b))
+
+
+### Bug Fixes
+
+* **sessions:** resume interrupted tool calls after a forget ([#2037](https://github.com/zgeoff/nixie/issues/2037)) ([ef6c306](https://github.com/zgeoff/nixie/commit/ef6c30678247630202c5446a19ac4c6d7a3ebfd4))
+
+
+### Code Refactoring
+
+* **images:** remove session image caps ([#2027](https://github.com/zgeoff/nixie/issues/2027)) ([352800b](https://github.com/zgeoff/nixie/commit/352800bfc99d6f8ee8bb3de74cf87224f0462605))
+* **models:** run every model profile on the loop ([#2029](https://github.com/zgeoff/nixie/issues/2029)) ([0a3021c](https://github.com/zgeoff/nixie/commit/0a3021ce8cfab01fae0118bb1d0aceefdb549f45))
+
 ## [0.169.0](https://github.com/zgeoff/nixie/compare/v0.168.1...v0.169.0) (2026-12-13)
 
 
