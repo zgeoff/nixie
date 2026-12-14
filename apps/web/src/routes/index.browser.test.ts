@@ -623,10 +623,16 @@ test('it keeps the switch for what the model was sent on across a reload of the 
   await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
 
   const transcriptSwitch = `[...document.querySelectorAll('label')].find((label) => label.textContent.includes('Show what the model was sent'))?.querySelector('input')`;
+  const checkbox = 'input[type=checkbox]:not([role=switch])';
 
-  await waitForPage(ctx.view, `${transcriptSwitch}?.disabled === false`, 10_000);
+  await waitForPage(
+    ctx.view,
+    `${transcriptSwitch}?.disabled === false &&
+      ${transcriptSwitch} === document.querySelector('${checkbox}')`,
+    10_000,
+  );
 
-  await ctx.view.evaluate(`${transcriptSwitch}.click()`);
+  await ctx.view.click(checkbox);
 
   await waitForPage(ctx.view, `${transcriptSwitch}?.checked === true`);
 
