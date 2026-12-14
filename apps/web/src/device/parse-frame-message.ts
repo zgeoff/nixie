@@ -3,6 +3,7 @@ import {
   pageDataSchema,
   pageEventDataLimitBytes,
   pageEventNameLimit,
+  pageStatusSchema,
 } from '@heynixie/contract';
 import type { PageData } from '@heynixie/contract';
 import { z } from 'zod';
@@ -10,6 +11,7 @@ import { z } from 'zod';
 const frameMessageSchema = z.discriminatedUnion('type', [
   z.object({ nixie: z.literal(true), type: z.literal('ready') }),
   z.object({ nixie: z.literal(true), type: z.literal('touch') }),
+  pageStatusSchema.extend({ nixie: z.literal(true), type: z.literal('status') }),
   z.object({
     nixie: z.literal(true),
     type: z.literal('data'),
@@ -29,6 +31,7 @@ const frameMessageSchema = z.discriminatedUnion('type', [
 type FrameMessage =
   | { readonly type: 'ready' }
   | { readonly type: 'touch' }
+  | ({ readonly type: 'status' } & z.output<typeof pageStatusSchema>)
   | { readonly type: 'data'; readonly id: number; readonly url: string }
   | { readonly type: 'error'; readonly message: string }
   | {
@@ -56,6 +59,13 @@ export function parseFrameMessage(raw: unknown): ParsedFrameMessage {
   }
 
   const message = parsed.data;
+
+  if (message.type === 'status') {
+    return {
+      status: 'message',
+      message: { type: 'status', inputKey: message.inputKey, handlers: message.handlers },
+    };
+  }
 
   if (message.type === 'event') {
     if (message.data !== undefined && !isJSONWithin(message.data, pageEventDataLimitBytes)) {

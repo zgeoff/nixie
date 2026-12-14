@@ -68,6 +68,22 @@ export function createDeviceProcedures(streams: DeviceStreams, context: APIConte
       return {};
     }),
 
+    pageStatus: apiImplementer.devices.pageStatus.handler(async (options) => {
+      const caller = await requireDevice(context, options.context.sessionToken, {
+        buildUnauthorized: options.errors.UNAUTHORIZED,
+        buildNotADevice: options.errors.NOT_A_DEVICE,
+      });
+
+      if (
+        !caller.device.capabilities.screen ||
+        !streams.recordPageStatus(caller.device.deviceID, options.input)
+      ) {
+        throw options.errors.STALE();
+      }
+
+      return {};
+    }),
+
     pageError: apiImplementer.devices.pageError.handler(async (options) => {
       const caller = await requireDevice(context, options.context.sessionToken, {
         buildUnauthorized: options.errors.UNAUTHORIZED,

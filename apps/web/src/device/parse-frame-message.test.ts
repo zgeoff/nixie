@@ -82,3 +82,18 @@ test.each([
 ])('#parseFrameMessage ignores a data request with %s', (_title, raw) => {
   expect(parseFrameMessage(raw)).toStrictEqual({ status: 'ignored' });
 });
+
+test('#parseFrameMessage accepts only the three bridge handlers and an input ID', () => {
+  const inputKey = crypto.randomUUID();
+  const status = { nixie: true, type: 'status', inputKey, handlers: ['onInputsChanged'] };
+
+  expect([
+    parseFrameMessage(status),
+    parseFrameMessage({ ...status, handlers: ['onInputs'] }),
+    parseFrameMessage({ ...status, inputKey: 'not-an-id' }),
+  ]).toStrictEqual([
+    { status: 'message', message: { type: 'status', inputKey, handlers: ['onInputsChanged'] } },
+    { status: 'ignored' },
+    { status: 'ignored' },
+  ]);
+});

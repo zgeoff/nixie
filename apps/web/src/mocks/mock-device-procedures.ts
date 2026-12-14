@@ -143,6 +143,18 @@ export const mockDeviceProcedures = {
     return {};
   }),
 
+  pageStatus: os.devices.pageStatus.handler((options) => {
+    const session = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    if (!deviceStore.hasDevice(session.sessionID)) {
+      throw options.errors.NOT_A_DEVICE();
+    }
+
+    deviceStore.pageStatuses.push(options.input);
+
+    return {};
+  }),
+
   pageError: os.devices.pageError.handler(async (options) => {
     const session = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 

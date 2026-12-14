@@ -3,6 +3,7 @@
 const deviceProcedurePaths: ReadonlySet<string> = new Set([
   '/rpc/live/follow',
   '/rpc/devices/resize',
+  '/rpc/devices/pageStatus',
   '/rpc/devices/pageError',
   '/rpc/devices/pageEvent',
   '/rpc/devices/pageData',

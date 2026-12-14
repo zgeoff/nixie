@@ -27,6 +27,11 @@ export const devicePagePaths = {
 export const pageEventDataLimitBytes = 2048;
 export const pageMessageLimitBytes = 16 * 1024;
 
+export const pageStatusSchema = z.object({
+  inputKey: z.uuid(),
+  handlers: z.array(z.enum(['onInputsChanged', 'onMessage', 'onData'])).max(3),
+});
+
 export const pixelsSchema = z.object({
   width: z.int().min(1).max(20_000),
   height: z.int().min(1).max(20_000),
@@ -181,6 +186,11 @@ export const devicesContract = {
     .output(z.object({ deviceID: z.string() })),
 
   resize: ownDevice.input(pixelsSchema).output(z.object({})),
+
+  pageStatus: ownDevice
+    .errors({ STALE: { message: 'This page is no longer current.' } })
+    .input(z.object({ page: z.uuid(), view: z.uuid(), status: pageStatusSchema.nullable() }))
+    .output(z.object({})),
 
   // An error that a region's content raised on the device, such as an uncaught error. The call
   // names the content by its shown ID, and returns STALE with no change when the region shows

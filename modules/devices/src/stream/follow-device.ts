@@ -81,9 +81,33 @@ export async function* followDevice(
         yield state;
       }
 
+      const pages = stream.views.track(
+        (layout?.regions ?? []).flatMap((region) => {
+          const shown = region.shown;
+
+          if (shown?.content.kind !== 'html' || !shown.content.widget) {
+            return [];
+          }
+
+          const widget = shown.content.widget;
+
+          return [
+            {
+              region: region.name,
+              shown: shown.shownID,
+              instance: widget.instance,
+              revision: widget.revision,
+              inputs: widget.inputs,
+              untilMs: shown.untilMs,
+            },
+          ];
+        }),
+      );
+
       const layoutState = toLayoutState(
         layout,
         issueTickets(options.streams, device.deviceID, layout),
+        pages,
       );
 
       const layoutKey = JSON.stringify(layoutState);

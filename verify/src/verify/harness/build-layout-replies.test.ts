@@ -81,7 +81,7 @@ test('it queues a layout of 3 regions and the content of each, naming the listed
   ]);
 });
 
-test('it queues a replacement of the text of the second region', () => {
+test('it inspects the mounted view before changing the second region', () => {
   const body = {
     messages: [
       {
@@ -100,6 +100,7 @@ test('it queues a replacement of the text of the second region', () => {
 
   expect(calls).toStrictEqual([
     ['mcp__nixie__device_list', {}],
+    ['mcp__nixie__widget_read', { instance: 'Note' }],
     ['mcp__nixie__widget_set_inputs', { instance: 'Note', inputs: { text: 'Dentist at 3' } }],
   ]);
 });

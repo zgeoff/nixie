@@ -1,4 +1,5 @@
 import type { Clock } from '@heynixie/clock';
+import type { ContractInputs } from '@heynixie/contract';
 import type { PageMessageState, ScreenPixels } from '../types';
 import type { PageErrors } from './create-page-errors';
 import { createPageErrors } from './create-page-errors';
@@ -8,6 +9,8 @@ import type { PageFetches } from './create-page-fetches';
 import { createPageFetches } from './create-page-fetches';
 import type { PageTickets } from './create-page-tickets';
 import { createPageTickets } from './create-page-tickets';
+import type { PageViews, ReportedView } from './create-page-views';
+import { createPageViews } from './create-page-views';
 
 // How long a device keeps its online state after its last stream closes, so a reconnect never
 // reads as offline.
@@ -25,6 +28,7 @@ interface DataNotice {
 type PageMessage = Omit<PageMessageState, 'kind'>;
 
 export interface OpenDeviceStream {
+  readonly views: PageViews;
   readonly close: () => void;
 
   // the refreshes that arrived since the last read, oldest first
@@ -61,6 +65,12 @@ export interface DeviceStreams {
   // gives every open stream of the device a new size, and does nothing while it is offline
   readonly resize: (deviceID: string, pixels: ScreenPixels) => void;
 
+  readonly recordPageStatus: (
+    deviceID: string,
+    report: ContractInputs['devices']['pageStatus'],
+  ) => boolean;
+  readonly readViews: (instance: string) => ReportedView[];
+
   // the last errors that each device's regions reported
   readonly errors: PageErrors;
 
@@ -86,6 +96,7 @@ export interface DeviceStreams {
 }
 
 interface HeldStream {
+  readonly views: PageViews;
   pixels: ScreenPixels;
   queue: PageMessage[];
   notices: DataNotice[];
@@ -177,6 +188,12 @@ export function createDeviceStreams(options: DeviceStreamsOptions): DeviceStream
   };
 
   return {
+    recordPageStatus: (deviceID, report) =>
+      devices.get(deviceID)?.streams.some((stream) => stream.views.record(report)) ?? false,
+    readViews: (instance) =>
+      [...devices.values()].flatMap((held) =>
+        held.streams.flatMap((stream) => stream.views.read(instance)),
+      ),
     errors: createPageErrors(),
     tickets: createPageTickets(),
     eventLimits: createPageEventLimits(),
@@ -205,7 +222,14 @@ export function createDeviceStreams(options: DeviceStreamsOptions): DeviceStream
     },
     open: (deviceID, pixels) => {
       const held = hold(deviceID);
-      const stream: HeldStream = { pixels, queue: [], notices: [], wakers: new Set() };
+
+      const stream: HeldStream = {
+        views: createPageViews(deviceID, options.clock),
+        pixels,
+        queue: [],
+        notices: [],
+        wakers: new Set(),
+      };
 
       held.grace?.abort();
       held.grace = null;
@@ -219,6 +243,7 @@ export function createDeviceStreams(options: DeviceStreamsOptions): DeviceStream
       }
 
       return {
+        views: stream.views,
         close: () => {
           close(deviceID, stream);
         },

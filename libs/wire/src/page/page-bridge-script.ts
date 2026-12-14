@@ -7,6 +7,8 @@ export const pageBridgeScript = `(function () {
   var handlers = [];
   var inputs = JSON.parse(__INPUTS__);
   var inputHandlers = [];
+  var reportedKey;
+  var reportedHandlers;
   var inputKey = JSON.stringify(inputs);
   var dataHandlers = [];
   var dataRequests = {};
@@ -202,6 +204,17 @@ export const pageBridgeScript = `(function () {
     return reply.error ? Promise.reject(fail(reply.error)) : Promise.resolve(reply);
   }
 
+  function reportStatus() {
+    if (!reportedKey) return;
+    var registered = [];
+    if (inputHandlers.length) registered.push('onInputsChanged');
+    if (handlers.length) registered.push('onMessage');
+    if (dataHandlers.length) registered.push('onData');
+    if (reportedHandlers === registered.length) return;
+    reportedHandlers = registered.length;
+    post({ type: 'status', inputKey: reportedKey, handlers: registered });
+  }
+
   function receive(data) {
     handlers.slice().forEach(function (handler) {
       try {
@@ -219,8 +232,15 @@ export const pageBridgeScript = `(function () {
     }
     if (message.type === 'message') {
       receive(message.data);
+    } else if (message.type === 'inspect') {
+      reportedHandlers = undefined;
+      reportStatus();
     } else if (message.type === 'inputs') {
       var nextKey = JSON.stringify(message.data);
+      if (reportedKey !== message.inputKey) {
+        reportedKey = message.inputKey;
+        reportedHandlers = undefined;
+      }
       if (nextKey !== inputKey) {
         inputKey = nextKey;
         inputs = message.data;
@@ -232,6 +252,7 @@ export const pageBridgeScript = `(function () {
           }
         });
       }
+      reportStatus();
     } else if (message.type === 'data-result') {
       var request = dataRequests[message.id];
       delete dataRequests[message.id];
@@ -294,7 +315,10 @@ export const pageBridgeScript = `(function () {
   Object.defineProperty(window, 'nixie', {
     value: Object.freeze({
       get inputs() { return inputs; },
-      onInputsChanged: function (handler) { inputHandlers.push(handler); },
+      onInputsChanged: function (handler) {
+        inputHandlers.push(handler);
+        reportStatus();
+      },
       send: function (name, data, options) {
         var message = { type: 'event', name: String(name), wake: !!(options && options.wake === true) };
         if (data !== undefined) {
@@ -304,6 +328,7 @@ export const pageBridgeScript = `(function () {
       },
       onMessage: function (handler) {
         handlers.push(handler);
+        reportStatus();
       },
       data: function (url) {
         var key = String(url);
@@ -321,6 +346,7 @@ export const pageBridgeScript = `(function () {
       },
       onData: function (handler) {
         dataHandlers.push(handler);
+        reportStatus();
       },
       size: function () {
         return { width: window.innerWidth, height: window.innerHeight };

@@ -75,6 +75,16 @@ Keep the instance ID in the layout so restoring a saved layout uses the current 
 inputs. Update the inputs in place. When the assistant publishes a revision, replace the frame and
 reject events from the previous one.
 
+The assistant uses `widget.read` to compare saved inputs with the last inputs each mounted view
+received. The browser reports which handlers the page registered. The server matches each report to
+inputs it sent on that device stream and includes the region’s recent errors. With
+`widget.set_inputs`, the assistant learns how many views reported and how many listen for input
+changes. A listener can still fail to redraw the page.
+
+The server keeps reports in memory and drops them when the view closes, the stream ends or the
+region changes to another page. Several tabs can share a device stream, so the server expires a
+silent view even when another tab keeps the stream open.
+
 The assistant edits a private project and previews the draft before publishing it. Check the draft
 against every active instance, including those off screen. If an input no longer fits, leave every
 screen on the previous publication. The assistant can change the inputs and retry.

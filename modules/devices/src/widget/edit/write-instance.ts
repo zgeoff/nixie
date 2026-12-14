@@ -94,8 +94,19 @@ export function writeInstance(
       return { result: { instance: id }, copies: [widget.row.widget_id] };
     }
 
+    const views = ctx.options.streams.readViews(id);
+
     return {
-      result: { instance: id, inputs: state.inputs, ...(restoring ? { retired: false } : {}) },
+      result: {
+        instance: id,
+        inputs: state.inputs,
+        ...(restoring
+          ? { retired: false }
+          : {
+              mounted: views.length,
+              listening: views.filter((view) => view.handlers.includes('onInputsChanged')).length,
+            }),
+      },
       copies: [widget.row.widget_id],
     };
   });

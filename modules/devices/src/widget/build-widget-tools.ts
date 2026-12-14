@@ -56,6 +56,9 @@ const output = z.strictObject({
   widgets: list,
   instances: z.array(instanceResult).exactOptional(),
   placements: list,
+  live: list,
+  mounted: z.int().exactOptional(),
+  listening: z.int().exactOptional(),
   picture: text,
   errors: z.array(z.string()).exactOptional(),
   next: z.int().exactOptional(),
@@ -83,6 +86,9 @@ const results = {
   widgets: 'owner_data',
   instances: 'owner_data',
   placements: 'owner_data',
+  live: 'untrusted',
+  mounted: 'untrusted',
+  listening: 'untrusted',
   picture: 'untrusted',
   errors: 'untrusted',
   next: 'owner_data',
@@ -213,7 +219,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     define({
       name: 'widget.set_inputs',
       description:
-        'Updates saved inputs everywhere this instance appears. Replaces each supplied top-level field, including nested values and null. Set replace to true to discard omitted fields. Supply name to rename the instance.',
+        'Updates saved inputs everywhere this instance appears. Replaces each supplied top-level field, including nested values and null. Set replace to true to discard omitted fields. Supply name to rename the instance. mounted counts reporting views and listening counts those with onInputsChanged. Neither confirms the update ran.',
       input: setInputsSchema,
       content: ['inputs', 'name'],
       run: (ctx, input) => writeInstance(ctx, input),
@@ -236,7 +242,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     define({
       name: 'widget.read',
       description:
-        'Reads a widget manifest and files, a path in a revision, history with history:true, or saved instance inputs and placements. Pass next as offset for another page. File pages default to 16 Ki characters.',
+        'Reads a widget manifest and files, a path in a revision, history with history:true, or saved instance inputs and placements. For an instance, live lists each reporting view’s revision, last received inputs, handlers and region errors. Pass next as offset for another page. File pages default to 16 Ki characters.',
       input: readSchema,
       run: readWidgetResult,
     }),

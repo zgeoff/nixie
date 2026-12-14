@@ -94,6 +94,7 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
   if (step === 'update') {
     return [
       listing,
+      { toolUse: { name: 'mcp__nixie__widget_read', input: { instance: 'Note' } } },
       {
         toolUse: {
           name: 'mcp__nixie__widget_set_inputs',
