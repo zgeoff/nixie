@@ -27,11 +27,9 @@ what must stop and which stored records must remain usable when the feature is o
 
 ## The switch
 
-The server enables a feature when its section is present and non-null in the validated config, even
-if the section is empty. You can turn off most features by omitting the section and turning off any
-features that depend on it. For images, you can omit the section or set `images: null`.
-[Reminders](#reminders) stay on unless you set `reminders: null`. Restart the server after changing
-a switch.
+Enable a feature with a non-null config section, even an empty one. To disable it, omit the section
+and disable any dependent features. Images also accept `images: null`. [Reminders](#reminders) are
+the exception. Restart the server after each config change.
 
 The API reports `spend` for `spendStop`. Without `spendStop`, the server requires local prices for
 profiles used by tasks or selectable models, and refuses loop profiles that use a ChatGPT plan
@@ -39,19 +37,13 @@ because the gateway holds the login.
 
 ### Reminders
 
-Nixie enables reminders by default so existing schedules keep working after an upgrade. To turn
-reminders back on, remove `reminders: null` from the deployment config and restart the server.
+Set `reminders: null` to disable reminders. Omit it to enable them. While reminders are off, the
+assistant has no reminder tools and the user cannot list or cancel reminders. Past notices remain
+readable. Scheduled tasks and the conversation clock keep running.
 
-While reminders are off, the assistant has no reminder tools and the user cannot list or cancel
-reminders. The user can still read past reminder notices in the conversation. The scheduler keeps
-running because scheduled tasks and the conversation clock share it.
-
-For a reminder due before the scheduler started, nixie checks the last server start record at or
-before the deadline. A snoozed reminder falls due at the end of the snooze.
-
-If reminders were off at that start, nixie marks a missed one-time reminder as skipped. For a
-repeating reminder, nixie skips missed occurrences and keeps the future schedule. Otherwise, nixie
-follows the usual [catch-up rules](../core/triggers.md#schedule-slots), even after an outage.
+For overdue reminders, nixie checks the last server start at or before the deadline. A snooze moves
+that deadline. If reminders were off then, nixie skips missed occurrences and keeps future ones.
+Otherwise the usual [catch-up rules](../core/triggers.md#schedule-slots) apply.
 
 ### Startup dependencies
 

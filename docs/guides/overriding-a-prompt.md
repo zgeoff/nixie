@@ -89,10 +89,9 @@ parts in the list. In both places, you can use any path in the prompt's row.
 | `compaction` | `instruction`, `safety`                                                                                                | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
 | `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`                                                 | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
 
-If you override `placement`, include `{{ parts.placementReminder }}` where you want the reminder
-instruction. In a list, put it at the end of the preceding item because the built-in instruction
-starts with a line break. To change the wording, override `placementReminder`. If you write the
-instruction directly in `placement`, the assistant still sees it when reminders are off.
+Override `placementReminder` to change the reminder instruction. In `placement`, put
+`{{ parts.placementReminder }}` at the end of the preceding item. The default starts with a line
+break. Literal instructions in `placement` stay visible even when reminders are off.
 
 Use `prompts.session.conversation` for guidance that belongs only in the text conversation. By
 default this part is empty. The built-in layout places it after the persona and before the skill
