@@ -624,13 +624,9 @@ test('it keeps the switch for what the model was sent on across a reload of the 
 
   const transcriptSwitch = `[...document.querySelectorAll('label')].find((label) => label.textContent.includes('Show what the model was sent'))?.querySelector('input')`;
 
-  await waitForPage(
-    ctx.view,
-    `${transcriptSwitch}?.disabled === false && document.querySelectorAll('input[type=checkbox]').length === 1`,
-    10_000,
-  );
+  await waitForPage(ctx.view, `${transcriptSwitch}?.disabled === false`, 10_000);
 
-  await ctx.view.click('input[type=checkbox]');
+  await ctx.view.evaluate(`${transcriptSwitch}.click()`);
 
   await waitForPage(ctx.view, `${transcriptSwitch}?.checked === true`);
 
