@@ -27,10 +27,6 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       invalidate: (topics) => {
         for (const topic of topics) {
           void readTopicAgain(queryClient, nixie.queryUtils[topic].key());
-
-          if (topic === 'nixie') {
-            void readTopicAgain(queryClient, nixie.queryUtils.surroundings.key());
-          }
         }
       },
     }),

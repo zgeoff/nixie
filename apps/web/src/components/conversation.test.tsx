@@ -64,7 +64,7 @@ test('it follows a company change from another signed-in client', async () => {
 
   await surroundingsRows.create({ hasCompany: true, version: 1 });
 
-  publishMockChanged(['nixie']);
+  publishMockChanged(['surroundings']);
 
   await waitFor(() => {
     expect(control).toBeChecked();
