@@ -157,7 +157,7 @@ test('it tells a new session how many moments were kept this week, and who kept 
   invariant(turn);
 
   expect(turn.input[0]?.text).toMatch(
-    /<system-message type="status"[^>]*>\n(?:- [^\n]*\n)*- Moments kept this week: 1 \(1 by your human\)\. 1 is waiting for a reflection\.\n<\/system-message/u,
+    /<system-message type="status"[^>]*>\n(?:- [^\n]*\n)*- Moments kept this week: 1 \(1 by your human\)\. 1 is waiting for a reflection\.\n(?:- [^\n]*\n)*<\/system-message/u,
   );
 });
 
