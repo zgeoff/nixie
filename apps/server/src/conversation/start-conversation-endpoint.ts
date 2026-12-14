@@ -11,6 +11,7 @@ import {
   buildTaskUndefineTool,
   buildTasksDefinitionsTool,
   checkPromptProposal,
+  readPromptSource,
 } from '@heynixie/definitions';
 import type { DeviceToolOptions } from '@heynixie/devices';
 import {
@@ -24,7 +25,8 @@ import { buildMcpServersTool } from '@heynixie/mcp';
 import { buildRelatedMemoryLookup } from '@heynixie/memory';
 import { buildNotebookTools } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
-import { buildPromptReadTool, buildPromptWriteTool } from '@heynixie/prompts';
+import type { PromptTarget } from '@heynixie/prompts';
+import { buildPromptEditTool, buildPromptReadTool } from '@heynixie/prompts';
 import {
   buildReminderCancelTool,
   buildReminderSetTool,
@@ -127,7 +129,15 @@ export async function startConversationEndpoint(
     tools.vendor,
   );
 
+  const repo = tools.vendor?.repo;
+
   const promptContext = {
+    ...(repo === undefined
+      ? {}
+      : {
+          readSource: (id: PromptTarget) =>
+            readPromptSource(options.context.log.writer.db, repo, id),
+        }),
     log: options.context.log,
     clock: options.context.clock,
     readInForce: tools.readInForce,
@@ -137,9 +147,10 @@ export async function startConversationEndpoint(
 
   // An approved override reaches the definitions only through the export's pull request, so
   // without the export the model gets no tool to propose one.
-  const prompts = tools.isPromptExported
-    ? [buildPromptReadTool(promptContext), buildPromptWriteTool(promptContext)]
-    : [buildPromptReadTool(promptContext)];
+  const prompts =
+    repo === undefined
+      ? [buildPromptReadTool(promptContext)]
+      : [buildPromptReadTool(promptContext), buildPromptEditTool(promptContext)];
 
   const messaging = buildTaskMessaging(options.config);
 

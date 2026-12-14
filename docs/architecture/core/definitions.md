@@ -204,11 +204,25 @@ missing files and references to values outside the registry's contract, includin
 itself or a later part. nixie can accept an override that replaces the built-in safety part or omits
 it from the layout. If nixie accepts such an override, it can log the change.
 
-The assistant can read the shared persona with `prompt.read` and propose a replacement through
-`prompt.write`. Both take `persona` as the ID. Pass an empty entry and one nonblank file,
-`persona.md`, to `prompt.write`. If the version in the definitions repository has changed since the
-last seed, the exporter refuses to overwrite it. For guidance that only the text conversation needs,
-use the optional `conversation` part of the session prompt instead.
+To change one part, the layout or the shared persona, the assistant reads the text and version with
+`prompt.read`. The assistant passes the pending version to `prompt.edit` when one exists and the
+live version otherwise. nixie refuses an edit if the version changed or it cannot check the
+repository. The assistant can reset a part or the layout to its built-in text without losing other
+overrides.
+
+The assistant sees proposed text separately from the text in use. Before export, nixie reads the
+queued edit. While a pull request is open, nixie reads its latest commit and adds edits to the same
+branch. After the user closes or merges the pull request, nixie compares the base branch with the
+live definitions. If they differ for this prompt, the assistant sees the version awaiting promotion
+and can propose a further change in a new pull request.
+
+nixie writes each overridden part to `prompts/<prompt>/<part>.md` and keeps the layout in the
+manifest. If the user chose other paths for a prompt, nixie reads the files at those paths until the
+assistant edits that prompt. In the same pull request, nixie updates the manifest and removes old
+files under `prompts/` that nixie no longer reads for any prompt.
+
+The assistant edits the shared persona in `persona.md`. For guidance that only the text conversation
+needs, the assistant edits the `conversation` part of the session prompt.
 
 nixie refuses a proposal that fails validation. The exporter uses the definitions parser to check
 the resulting manifest and part files but skips validation of task declarations. When the rules

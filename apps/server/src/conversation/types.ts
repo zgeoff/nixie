@@ -131,8 +131,6 @@ export interface ConversationEndpointTools {
 
   readonly vendor: SkillVendorContext | null;
 
-  readonly isPromptExported: boolean;
-
   // the tools that only a call's thread holds, which stay out of the conversation's own list
   readonly callTools: readonly ToolDefinition[];
 

@@ -122,7 +122,7 @@ test('it fails to start the code run part when its declaration names no image', 
   expect(() => ctx.startCodeRun(others)).toThrow('the sandbox manifest holds no code image');
 });
 
-test('it offers prompt.read and prompt.write to the conversation guest when the definitions export is configured', async () => {
+test('it offers prompt.read and prompt.edit to the conversation guest when the definitions export is configured', async () => {
   const nixie = await startInProcessNixie({
     extraDefinitions: [
       'export: { repository: harbour/definitions, api_url: "https://127.0.0.1:9" }',
@@ -153,7 +153,7 @@ test('it offers prompt.read and prompt.write to the conversation guest when the 
 
   gate.resolve();
 
-  expect(names).toIncludeAllMembers(['prompt.read', 'prompt.write']);
+  expect(names).toIncludeAllMembers(['prompt.read', 'prompt.edit']);
 });
 
 test('it offers prompt.read alone to the conversation guest when no definitions export is configured', async () => {
@@ -182,7 +182,7 @@ test('it offers prompt.read alone to the conversation guest when no definitions 
   gate.resolve();
 
   expect(names).toContain('prompt.read');
-  expect(names).not.toContain('prompt.write');
+  expect(names).not.toContain('prompt.edit');
 });
 
 test('it keeps every tool module away from what retries an action or sets its outcome', async () => {

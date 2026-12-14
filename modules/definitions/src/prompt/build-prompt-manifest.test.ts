@@ -275,3 +275,13 @@ test('it refuses a manifest with no format line', () => {
     'nixie.yaml has no format line the export can read, so set `format: 3` in it by hand',
   );
 });
+
+test('it keeps the comment when editing a prompt after a reset', () => {
+  expect(
+    buildPromptManifest('format: 3\nprompts:\n  compaction: {} # Keep dates\n', 'compaction', {
+      instruction: 'prompts/compaction/instruction.md',
+    }).text,
+  ).toBe(
+    'format: 3\nprompts:\n  compaction: # Keep dates\n    instruction: "prompts/compaction/instruction.md"\n',
+  );
+});

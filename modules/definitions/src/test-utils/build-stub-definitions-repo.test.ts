@@ -223,7 +223,12 @@ test("it reads a branch's open pull request, and null once it closes", async () 
 
   const closed = await ctx.repo.readOpenPullRequest('nixie/skill/tide-tables');
 
-  expect(open).toStrictEqual({ number: 1, url: 'https://definitions.test/pull/1' });
+  expect(open).toStrictEqual({
+    number: 1,
+    url: 'https://definitions.test/pull/1',
+    revision: 'nixie/skill/tide-tables',
+  });
+
   expect(closed).toBeNull();
 });
 

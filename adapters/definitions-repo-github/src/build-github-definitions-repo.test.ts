@@ -453,7 +453,7 @@ test("it reads a branch's open pull request", async () => {
 
   const found = await repo.readOpenPullRequest('nixie/skill/tide-tables');
 
-  expect(found).toStrictEqual(opened);
+  expect(found).toStrictEqual({ ...opened, revision: expect.any(String) });
 });
 
 test('it reads no open pull request for a branch whose pull request closed', async () => {

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import { buildPromptWriteTool, promptsOverrideProposedCodec } from '@heynixie/prompts';
+import { buildPromptEditTool, promptsOverrideProposedCodec } from '@heynixie/prompts';
+import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { readProposal } from '@heynixie/proposals';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -26,10 +27,15 @@ async function setupTest() {
 
   const log = { writer, deploymentKey, projections: [proposalsProjection] };
 
-  const tool = buildPromptWriteTool({
+  const tool = buildPromptEditTool({
     log,
     clock: createFakeClock({ startMs: 0 }),
-    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    readInForce: () => ({
+      snapshotHash: 'snapshot-a',
+      personaVersion: 'persona-a',
+      persona: 'Sketch landscapes.',
+      prompts: {},
+    }),
     checkProposal: () => [],
   });
 
@@ -55,11 +61,12 @@ test('it keeps no proposal row for a prompt override that the rules allowed', as
   await ctx.tool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt.write',
+      tool: 'prompt.edit',
       input: {
         id: 'compaction',
-        entry: { safety: 'prompts/compaction-safety.md' },
-        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        version: buildPromptVersion('compaction', undefined),
+        part: 'safety',
+        body: 'Answer with the summary alone.\n',
         reason: 'The summaries ramble past the word target.',
       },
     }),

@@ -123,7 +123,10 @@ export function buildStubDefinitionsRepo(directory: string): StubDefinitionsRepo
         (request) => request.change.branch === branch && request.state === 'open',
       );
 
-      const found = open === undefined ? null : { number: open.number, url: open.url };
+      const found =
+        open === undefined
+          ? null
+          : { number: open.number, url: open.url, revision: open.change.branch };
 
       return Promise.resolve(found);
     },

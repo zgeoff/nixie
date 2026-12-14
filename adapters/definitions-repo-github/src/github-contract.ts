@@ -11,6 +11,7 @@ export interface GitHubOperation {
 const shaSchema = z.object({ sha: z.string() });
 const refSchema = z.object({ object: shaSchema });
 const pullSchema = z.object({ number: z.number().int(), html_url: z.string() });
+const pullHead = z.object({ sha: z.string() });
 
 const treeListingSchema = z.object({
   path: z.string(),
@@ -89,7 +90,7 @@ export const githubContract = {
     method: 'GET',
     path: '/repos/:owner/:name/pulls',
     query: z.object({ state: z.enum(['open', 'closed']), head: z.string(), base: z.string() }),
-    response: z.array(pullSchema),
+    response: z.array(pullSchema.extend({ head: pullHead })),
   },
   createPull: {
     method: 'POST',

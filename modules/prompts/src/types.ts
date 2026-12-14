@@ -102,11 +102,25 @@ export interface PromptProposalProblem {
 // server passes its check in.
 export type CheckPromptProposal = (draft: PromptProposalDraft) => readonly PromptProposalProblem[];
 
+export interface PromptSource {
+  readonly queued?: boolean;
+  readonly approvalID: string | null;
+  readonly hash: string | null;
+  readonly pullRequest: {
+    readonly url: string;
+    readonly revision: string;
+    readonly number: number;
+  } | null;
+  readonly override: PromptOverride | undefined;
+  readonly persona: string | undefined;
+}
+
 export interface PromptToolsContext {
+  readonly readSource?: (id: PromptTarget) => Promise<PromptSource>;
   readonly log: Log;
   readonly clock: Pick<Clock, 'now'>;
 
-  readonly readInForce: () => PromptsInForce | null;
+  readonly readInForce: () => (PromptsInForce & { readonly persona: string }) | null;
   readonly checkProposal: CheckPromptProposal;
 
   // wakes the export of the override to the definitions repo

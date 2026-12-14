@@ -3,6 +3,10 @@ export function buildPromptEntryLines(
   entry: Readonly<Record<string, string>>,
   indent: string,
 ): readonly string[] {
+  if (Object.keys(entry).length === 0) {
+    return [`${indent}${promptID}: {}`];
+  }
+
   const valueIndent = `${indent}  `;
   const lines = [`${indent}${promptID}:`];
 

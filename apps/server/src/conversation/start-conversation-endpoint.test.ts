@@ -1,6 +1,11 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
+import {
+  createMockGitHubRepo,
+  githubAPIURL,
+  writeMockBranchFile,
+} from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
+import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { kagiAPIURL, kagiStore } from '@heynixie/search-kagi/mocks';
 import { waitForCondition } from '@heynixie/testing';
 import { waitFor } from '@zgeoff/testing';
@@ -144,7 +149,16 @@ test.each([
   );
 });
 
-test('it refuses a prompt.write proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
+test('it refuses a prompt.edit proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
+  await createMockGitHubRepo({ repository: 'harbour/definitions', base: 'main', token: 'token-a' });
+
+  await writeMockBranchFile({
+    repository: 'harbour/definitions',
+    branch: 'main',
+    path: 'nixie.yaml',
+    text: 'format: 3\n',
+  });
+
   const nixie = await startInProcessNixie({
     extraDefinitions: [
       'export:',
@@ -159,11 +173,12 @@ test('it refuses a prompt.write proposal whose template reads a path the prompt 
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt.write',
+        name: 'prompt.edit',
         input: {
           id: 'compaction',
-          entry: { _template: '{{ parts.instruction }}\n{{ owner.birthday }}' },
-          files: [],
+          version: buildPromptVersion('compaction', undefined),
+          part: '_template',
+          body: '{{ parts.instruction }}\n{{ owner.birthday }}',
           reason: 'Greet the owner on the day.',
         },
       },
@@ -181,7 +196,7 @@ test('it refuses a prompt.write proposal whose template reads a path the prompt 
 
   const pending = await runHostCommand(nixie.configPath, ['prompt-pending']);
 
-  expect(written.name).toBe('prompt.write');
+  expect(written.name).toBe('prompt.edit');
 
   expect(answer).toMatchObject({
     isError: true,

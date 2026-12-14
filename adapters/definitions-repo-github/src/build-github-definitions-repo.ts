@@ -59,9 +59,9 @@ export function buildGitHubDefinitionsRepo(options: GitHubDefinitionsOptions): D
     },
 
     writePullRequest: async (change, revision) => {
-      const commit = await writeChangeCommit(send, revision, change);
+      const commit = await writeChangeCommit(send, change.parentRevision ?? revision, change);
 
-      await writeBranch(send, change.branch, commit);
+      await writeBranch(send, change.branch, commit, change.parentRevision);
 
       return writeOpenPullRequest(send, options, change);
     },
@@ -203,8 +203,17 @@ async function writeChangeCommit(
   return commit.sha;
 }
 
-async function writeBranch(send: GitHubSender, branch: string, commit: string): Promise<void> {
+async function writeBranch(
+  send: GitHubSender,
+  branch: string,
+  commit: string,
+  parentRevision: string | undefined,
+): Promise<void> {
   const existing = await allowMissing(send(githubContract.readRef, { params: { branch } }));
+
+  if (parentRevision !== undefined && existing?.object.sha !== parentRevision) {
+    throw new Error('The pull request changed. Read the prompt again before editing.');
+  }
 
   if (existing === null) {
     await send(githubContract.createRef, {
@@ -215,7 +224,10 @@ async function writeBranch(send: GitHubSender, branch: string, commit: string): 
     return;
   }
 
-  await send(githubContract.updateRef, { params: { branch }, body: { sha: commit, force: true } });
+  await send(githubContract.updateRef, {
+    params: { branch },
+    body: { sha: commit, force: parentRevision === undefined },
+  });
 }
 
 async function writeOpenPullRequest(
@@ -243,7 +255,7 @@ async function readBranchPullRequest(
   send: GitHubSender,
   options: GitHubDefinitionsOptions,
   branch: string,
-): Promise<PullRequestRef | null> {
+): Promise<(PullRequestRef & { readonly revision: string }) | null> {
   const [owner] = options.repository.split('/');
 
   const [found] = await send(githubContract.listPulls, {
@@ -251,5 +263,7 @@ async function readBranchPullRequest(
     query: { state: 'open', head: `${owner}:${branch}`, base: options.base },
   });
 
-  return found === undefined ? null : { number: found.number, url: found.html_url };
+  return found === undefined
+    ? null
+    : { number: found.number, url: found.html_url, revision: found.head.sha };
 }

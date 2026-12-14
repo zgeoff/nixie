@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Log } from '@heynixie/log/records';
 import type { PromptApproval, PromptsTables } from '@heynixie/prompts';
 import { promptTargets, readPromptApproval, writePromptExportRecord } from '@heynixie/prompts';
@@ -22,6 +23,7 @@ import { manifestPath } from '../utils/manifest-path';
 import { buildPersonaExportChange } from './build-persona-export-change';
 import type { PromptExportText } from './build-prompt-export-change';
 import { buildPromptExportChange } from './build-prompt-export-change';
+import { readRepoPrompt } from './read-repo-prompt';
 import { toPromptExportBranch } from './to-prompt-export-branch';
 import { writePromptExportState } from './write-prompt-export-state';
 
@@ -72,9 +74,30 @@ type PromptChangeInput = PromptApproval & { readonly text: PromptExportText };
 
 async function readPromptChange(
   repo: DefinitionsRepo,
-  revision: string,
+  baseRevision: string,
   input: PromptChangeInput,
 ): Promise<DefinitionsChange> {
+  const source =
+    input.source === undefined ? null : await readRepoPrompt(repo, input.promptID, baseRevision);
+
+  const parent = source?.pullRequest?.revision;
+  const revision = parent ?? baseRevision;
+
+  const stale =
+    input.source &&
+    source &&
+    (source.hash !== input.source.hash ||
+      (parent ?? null) !== input.source.revision ||
+      (source.pullRequest?.number ?? null) !== input.source.number);
+
+  const applied = stale && source?.pullRequest ? await probeApplied(repo, revision, input) : false;
+
+  if (stale && !applied) {
+    throw new Error(
+      'The prompt changed in the definitions repository. Read it again before editing.',
+    );
+  }
+
   const manifest = await repo.readFile(manifestPath, revision);
 
   if (manifest === null) {
@@ -83,9 +106,11 @@ async function readPromptChange(
 
   const sizes = await repo.readFileSizes(revision);
 
+  const checked = source ? { ...input, baseHash: source.hash } : input;
+
   const change =
     input.promptID === 'persona'
-      ? await readPersonaChange(repo, revision, input, sizes)
+      ? await readPersonaChange(repo, revision, checked, sizes)
       : buildPromptExportChange({ ...input, promptID: input.promptID, manifest, sizes });
 
   // The seed refuses the whole snapshot when one file fails to parse, so a change that leaves the
@@ -101,7 +126,35 @@ async function readPromptChange(
     null,
   );
 
-  return change;
+  return parent === undefined ? change : { ...change, parentRevision: parent };
+}
+
+async function probeApplied(
+  repo: DefinitionsRepo,
+  revision: string,
+  input: PromptChangeInput,
+): Promise<boolean> {
+  if (input.promptID !== 'persona') {
+    const text = await repo.readFile(manifestPath, revision);
+
+    const entry = z.record(z.string(), z.string());
+
+    const parsed = z
+      .object({ prompts: z.record(z.string(), entry) })
+      .safeParse(Bun.YAML.parse(text ?? ''));
+
+    if (!parsed.success || !isDeepStrictEqual(parsed.data.prompts[input.promptID], input.entry)) {
+      return false;
+    }
+  }
+
+  for (const file of input.files) {
+    if ((await repo.readFile(file.path, revision)) !== file.text) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 async function readPersonaChange(

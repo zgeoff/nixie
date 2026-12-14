@@ -348,16 +348,11 @@ interface TaskDefinitionExportRow {
   readonly updated_sequence: number;
 }
 
-interface SkillExportRow {
-  readonly approval_id: string;
-  readonly state: Exclude<DefinitionsExportState, 'exporting'>;
+interface SkillExportRow extends ExportRow {
   readonly base_hash: string | null;
-  readonly pull_request_number: number;
-  readonly pull_request_url: string;
-  readonly updated_at: number;
 }
 
-interface PromptExportRow {
+interface ExportRow {
   readonly approval_id: string;
   readonly state: Exclude<DefinitionsExportState, 'exporting'>;
   readonly pull_request_number: number;
@@ -386,11 +381,14 @@ export interface DefinitionsRepo {
     revision: string,
   ) => Promise<PullRequestRef>;
 
-  readonly readOpenPullRequest: (branch: string) => Promise<PullRequestRef | null>;
+  readonly readOpenPullRequest: (
+    branch: string,
+  ) => Promise<(PullRequestRef & { readonly revision: string }) | null>;
   readonly closePullRequest: (pullRequestNumber: number) => Promise<void>;
 }
 
 export interface DefinitionsChange {
+  readonly parentRevision?: string;
   readonly branch: string;
   readonly title: string;
   readonly message: string;
@@ -571,7 +569,7 @@ export type DefinitionsTables = CheckedTables<
     written_skills: WrittenSkillRow;
     skill_exports: SkillExportRow;
     skill_export_attempts: ExportAttemptRow;
-    prompt_exports: PromptExportRow;
+    prompt_exports: ExportRow;
     prompt_export_attempts: ExportAttemptRow;
     rule_versions: RuleVersionRow;
     rules: RuleRow;
