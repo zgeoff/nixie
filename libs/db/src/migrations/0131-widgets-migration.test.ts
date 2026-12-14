@@ -63,7 +63,18 @@ test('it rolls back the widget tables and region reset together if clearing layo
 
   expect(run).rejects.toThrow('reset failed');
   expect(regions.rows).toStrictEqual([{ region: 'next' }]);
-  expect(layouts.rows).toHaveLength(1);
+
+  expect(layouts.rows).toStrictEqual([
+    {
+      saved_id: 'day',
+      device_id: 'desk',
+      name: 'Morning',
+      layout_sequence: 1,
+      regions: '{}',
+      saved_at: 20,
+    },
+  ]);
+
   expect(tables.rows).toStrictEqual([]);
 });
 
