@@ -108,7 +108,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit --ignore=GHSA-2xp8-p559-r942 --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-4x64-245j-54h4 --ignore=GHSA-9j36-46c5-8qff --ignore=GHSA-c6wh-w8c3-cv3g --ignore=GHSA-c859-jr93-m5j4 --ignore=GHSA-g3hv-75wg-m249",
+    "audit": "bun audit --ignore=GHSA-2xp8-p559-r942 --ignore=GHSA-4x64-245j-54h4 --ignore=GHSA-9j36-46c5-8qff",
     "boundaries": "turbo boundaries",
     "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run ci:contract:check-forgettable-kinds && bun run test && bun run test:heavy && bun run test:browser && bun run test:e2e && bun run test:e2e-browser",
     "deadcode": "bash scripts/run-knip.sh",
@@ -188,7 +188,7 @@
     "@zgeoff/bun-test-react": "0.3.0",
     "@zgeoff/chex": "catalog:",
     "@zgeoff/commitlint-config": "0.1.2",
-    "@zgeoff/diet": "0.3.12",
+    "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.2",
     "@zgeoff/oxlint-config": "0.15.5",
     "@zgeoff/rig": "catalog:",
@@ -196,7 +196,7 @@
     "knip": "6.53.0",
     "lefthook": "2.3.2",
     "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
+    "oxlint": "1.96.0",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "turbo": "2.11.14",
     "typescript": "catalog:"
