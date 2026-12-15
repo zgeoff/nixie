@@ -2,7 +2,7 @@
   "name": "@heynixie/distribution-personal",
   "version": "0.0.0",
   "private": true,
-  "description": "Notebook, reminders and voice",
+  "description": "Notebook and reminders",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -13,6 +13,8 @@
   "dependencies": {
     "@heynixie/core": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
+    "@heynixie/notebook": "workspace:*",
+    "@heynixie/reminders": "workspace:*",
     "zod": "catalog:"
   }
 }
