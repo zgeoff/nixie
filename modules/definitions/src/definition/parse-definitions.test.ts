@@ -632,6 +632,26 @@ test.each([
   ).toThrowWithMessage(Error, message);
 });
 
+test('it loads a rule whose condition compares an argument to a word that was once a tool name', () => {
+  const files = new Map([
+    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
+    ['persona.md', new TextEncoder().encode('# Persona\n')],
+    [
+      'rules/web.yaml',
+      new TextEncoder().encode(
+        'ask-images:\n  outcome: ask\n  note: Ask before an image search.\n  tools: [web.search]\n  cel: args.query == "search" || args.kind == \'listen\'\n',
+      ),
+    ],
+  ]);
+
+  const parsed = parseDefinitions(
+    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+    buildTestTaskSeed(),
+  );
+
+  expect(parsed.rules.map((entry) => entry.rule.id)).toStrictEqual(['ask-images']);
+});
+
 test('it leaves budget files unapplied in a format 4 repo', () => {
   const files = new Map([
     ['nixie.yaml', new TextEncoder().encode('format: 4\n')],

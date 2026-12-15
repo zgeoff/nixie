@@ -44,13 +44,22 @@ export function parseRuleDefinitions(
 function collectRuleToolUses(entry: RuleFileEntry): ToolNameUse[] {
   const lists = [entry.rule.tools, ...(entry.rule.except ?? []).map((block) => block.tools)];
   const cel = entry.rule.cel ?? '';
-
-  const compared = [...renamedToolNames.keys()].filter(
-    (from) => cel.includes(`"${from}"`) || cel.includes(`'${from}'`),
-  );
+  const compared = [...renamedToolNames.keys()].filter((from) => isToolComparedTo(cel, from));
 
   return [...lists.flatMap((listed) => listed ?? []), ...compared].map((tool) => ({
     path: entry.path,
     tool,
   }));
+}
+
+// Only a comparison with the `tool` variable names a tool. An old name such as "search" is also an
+// ordinary word, and a condition on an argument that holds it must still load.
+function isToolComparedTo(cel: string, name: string): boolean {
+  const quoted = `(["'])${RegExp.escape(name)}\\1`;
+
+  return (
+    new RegExp(`\\btool\\s*[!=]=\\s*${quoted}`, 'u').test(cel) ||
+    new RegExp(`${quoted}\\s*[!=]=\\s*tool\\b`, 'u').test(cel) ||
+    new RegExp(`\\btool\\s+in\\s*\\[[^\\]]*${quoted}`, 'u').test(cel)
+  );
 }
