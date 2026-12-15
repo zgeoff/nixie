@@ -32,6 +32,9 @@ export function readDevicePreviewBuild(): Promise<string> {
       'tsconfig.base.json',
       'bun.lock',
     ],
+
+    // Panda scans all web sources for styles, but library tests contribute no assets.
+    exclude: ['libs/*/src/**/*.test.{ts,tsx}'],
     write: async (folder) => {
       const web = join(repoRoot, 'apps', 'web');
       const script = join(web, 'src/run-device-preview-build.ts');

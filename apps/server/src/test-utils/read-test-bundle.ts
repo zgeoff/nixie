@@ -73,6 +73,12 @@ function writeBundleTemplate(isTestBuild: boolean): Promise<string> {
       'tsconfig.base.json',
       'bun.lock',
     ],
+
+    // Panda scans web tests for styles. Other test suites are not bundle inputs.
+    exclude: [
+      'apps/{server,backup-job,model-gateway}/src/**/*.test.{ts,tsx}',
+      '{modules,libs,adapters,guests}/*/src/**/*.test.{ts,tsx}',
+    ],
     write: async (building) => {
       const bundle = await writeReleaseBundle(join(building, 'out'), isTestBuild);
 
