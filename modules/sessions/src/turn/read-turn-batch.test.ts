@@ -11,34 +11,6 @@ async function setupTest() {
   return { log: tasks.context.log, context: tasks.context };
 }
 
-test('it acknowledges every change covered by the opening even beyond the message limit', async () => {
-  const ctx = await setupTest();
-
-  const records = await writeRecords(
-    ctx.log,
-    Array.from({ length: 66 }, (_, index) => ({
-      kind: 'conversation.surroundings',
-      thread: 'conversation',
-      definitions: { snapshotHash: 'sha256:test' },
-      payload: { version: index + 1, hasCompany: index % 2 === 0 },
-    })),
-  );
-
-  const batch = await readTurnBatch(ctx.context, records, {
-    times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
-    view: buildMockTaskMessageView(),
-    imageBudget: { bytes: 24 * 1024, count: 100 },
-    surroundingsVersion: 65,
-  });
-
-  expect(batch.records).toStrictEqual(records);
-  expect(batch.silent).toStrictEqual(records.slice(0, 65));
-
-  expect(batch.messages.map((message) => message.text)).toStrictEqual([
-    expect.stringContaining('turned off ‘I have company’.'),
-  ]);
-});
-
 test('it takes the oldest 64 records of a longer inbox', async () => {
   const ctx = await setupTest();
 

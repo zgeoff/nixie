@@ -10,6 +10,7 @@ export type TasksTestRecordKind =
   | 'call.handed_off'
   | 'call.heard_cut'
   | 'call.closing'
+  | 'conversation.surroundings'
   | 'device.page_event'
   | 'device.status_changed'
   | 'ops.closed'
