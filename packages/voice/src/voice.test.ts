@@ -56,7 +56,6 @@ async function setupTest() {
 
   return {
     app,
-    calls,
     stop,
     speech,
     answering,
@@ -85,7 +84,11 @@ test('it runs an unrelated operation on a call and then hangs up its own line', 
 
   expect(line.transcript.end).toBe('assistant');
   expect(line.report?.runs.map((run) => run.kind)).toStrictEqual(['stopped']);
-  expect(ctx.calls.failures).toStrictEqual([]);
+
+  expect(() => {
+    ctx.answering.close();
+  }).not.toThrow();
+
   expect(ctx.trail(line.id)).toStrictEqual(['seeds.find:done', 'voice.hangUp:done']);
 });
 
@@ -230,4 +233,25 @@ test('it stops waiting for a caller who never speaks once the call is stopped', 
   const report = await answered.promise;
 
   expect(report).toStrictEqual({ call: 'line-silent', runs: [], end: 'stopped' });
+});
+
+test('it reports a failed call when the listener closes', async () => {
+  const ctx = await setupTest();
+
+  const calls = voice(ctx.speech);
+
+  const failing = new Error('call setup failed');
+
+  ctx.answering.close();
+
+  const answering = calls.listen(() => Promise.reject(failing), ctx.stop.signal);
+  const line = ctx.speech.ring('+15550134', [ctx.program(['seeds.find', { crop: 'kale' }])]);
+
+  const transcript = await line.done;
+
+  expect(transcript.end).toBe('stopped');
+
+  expect(() => {
+    answering.close();
+  }).toThrow(new AggregateError([failing], 'voice calls failed'));
 });

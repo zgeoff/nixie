@@ -1,7 +1,7 @@
 import { feature, operation } from '@heynixie/core';
 import type { Execute } from '@heynixie/core';
 import { z } from 'zod';
-import type { Call, CallReport, Line, Speech } from './types.ts';
+import type { Call, CallReport, Line, Listener, Speech } from './types.ts';
 
 const hangUpInput = z.object({}).strict();
 const hangUpOutput = z.object({ call: z.string(), ended: z.boolean() });
@@ -74,15 +74,26 @@ export function voice(speech: Speech) {
     }
   };
 
-  const listen = (onCall: (call: Call) => Promise<unknown>, signal: AbortSignal) => {
+  // closing the listener reports every call failure, so the host's stop report carries them
+  const listen = (onCall: (call: Call) => Promise<unknown>, signal: AbortSignal): Listener => {
     signal.throwIfAborted();
 
-    return speech.answer((line) => {
+    const answering = speech.answer((line) => {
       void runCall(line, onCall);
     });
+
+    return {
+      close: () => {
+        answering.close();
+
+        if (failures.length > 0) {
+          throw new AggregateError(failures.splice(0), 'voice calls failed');
+        }
+      },
+    };
   };
 
-  return Object.assign(feature('voice', 'Phone calls', { hangUp, ring }), { listen, failures });
+  return Object.assign(feature('voice', 'Phone calls', { hangUp, ring }), { listen });
 }
 
 async function talk(current: LiveCall, execute: Execute, stop: AbortSignal): Promise<CallReport> {
