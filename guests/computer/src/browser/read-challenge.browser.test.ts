@@ -166,7 +166,6 @@ async function setupTest() {
       await views[0]?.tabs.get(tab)?.page.bringToFront();
     },
 
-    // the origin of the test site, as a page on it reports it
     origin: `http://pages.test:${String(site.port)}`,
     open: (path: string) =>
       send({
