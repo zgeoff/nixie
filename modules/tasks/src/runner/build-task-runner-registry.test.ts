@@ -16,6 +16,7 @@ import { conversationTaskID } from '../utils/conversation-task-id';
 import { buildTaskRunnerRegistry } from './build-task-runner-registry';
 import { conversationRunner } from './conversation-runner';
 import { sandboxRunner } from './sandbox-runner';
+import type { TaskRunnerResolution } from './types';
 
 async function setupTest() {
   const tasks = await startTestTasks();
@@ -156,6 +157,54 @@ test('it resolves a started task with no stored runner to the default runner', a
     status: 'found',
     definition: sandboxRunner,
   });
+});
+
+test('it resolves a mixed list past the first hundred creation records', async () => {
+  const ctx = await setupTest();
+  const starter = await seedConversationStep(ctx.context);
+
+  const ids = Array.from({ length: 100 }, (_, index) => `batch${String(index).padStart(5, '0')}`);
+
+  await withWriteTransaction(ctx.writer, (tx) =>
+    writeRecordsInTransaction(
+      tx,
+      ctx.context.log,
+      ids.map((taskID) => ({
+        kind: 'task.created',
+        definitions: ctx.context.definitions(),
+        thread: taskID,
+        payload: taskCreatedCodec.encode({
+          taskID,
+          isConversation: false,
+          state: 'ready',
+          startedBy: conversationTaskID,
+        }),
+      })),
+    ),
+  );
+
+  const watcherID = await ctx.seed.watcherTask(starter.claim);
+
+  const registry = buildTaskRunnerRegistry({
+    definitions: [conversationRunner, sandboxRunner],
+    defaultRunner: sandboxRunner,
+  });
+
+  const resolved = await registry.resolveMany(ctx.context, [
+    watcherID,
+    conversationTaskID,
+    ...ids,
+    'nosuchtask',
+  ]);
+
+  expect(resolved).toStrictEqual(
+    new Map<string, TaskRunnerResolution>([
+      [watcherID, { status: 'unknown', key: 'watcher' }],
+      [conversationTaskID, { status: 'found', definition: conversationRunner }],
+      ...ids.map((id) => [id, { status: 'found', definition: sandboxRunner }] as const),
+      ['nosuchtask', { status: 'none' }],
+    ]),
+  );
 });
 
 test('it resolves a fixed task to the definition that lists it', async () => {

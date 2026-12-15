@@ -1,10 +1,13 @@
 import type { JSONObject } from '@heynixie/log/records';
+import type { TaskControl } from '@heynixie/task-control';
+import { pickResolvedControls } from '../runner/pick-resolved-controls';
 import type { TaskRunnerDefinition } from '../runner/types';
 import type { TasksContext } from '../types';
 
 export interface ListedRunnerView {
   // the key of the runner that runs the task, or '' when none does
   readonly runner: string;
+  readonly controls: readonly TaskControl[];
   readonly fields: JSONObject;
 }
 
@@ -14,12 +17,12 @@ export async function readListedRunnerFields(
   context: Pick<TasksContext, 'log' | 'runners'>,
   taskIDs: readonly string[],
 ): Promise<ReadonlyMap<string, ListedRunnerView>> {
-  const keys = new Map<string, string>();
+  const views = new Map<string, ListedRunnerView>();
   const definitions = new Map<string, { definition: TaskRunnerDefinition; taskIDs: string[] }>();
 
-  for (const taskID of taskIDs) {
-    const resolution = await context.runners.resolve(context, taskID);
+  const resolutions = await context.runners.resolveMany(context, taskIDs);
 
+  for (const [taskID, resolution] of resolutions) {
     if (resolution.status === 'found') {
       const entry = definitions.get(resolution.definition.key) ?? {
         definition: resolution.definition,
@@ -28,33 +31,26 @@ export async function readListedRunnerFields(
 
       entry.taskIDs.push(taskID);
       definitions.set(resolution.definition.key, entry);
-      keys.set(taskID, resolution.definition.key);
     } else {
       const key = resolution.status === 'unknown' ? resolution.key : '';
 
-      keys.set(taskID, key);
+      views.set(taskID, { runner: key, controls: pickResolvedControls(resolution), fields: {} });
     }
   }
-
-  const fields = new Map<string, JSONObject>();
 
   for (const entry of definitions.values()) {
     const read = await readEntryFields(context, entry);
 
     for (const taskID of entry.taskIDs) {
-      fields.set(taskID, {
-        ...buildLimitsField(entry.definition),
-        ...read.get(taskID),
+      views.set(taskID, {
+        runner: entry.definition.key,
+        controls: entry.definition.controls,
+        fields: { ...buildLimitsField(entry.definition), ...read.get(taskID) },
       });
     }
   }
 
-  return new Map(
-    taskIDs.map((taskID) => [
-      taskID,
-      { runner: keys.get(taskID) ?? '', fields: fields.get(taskID) ?? {} },
-    ]),
-  );
+  return views;
 }
 
 interface RunnerEntry {
