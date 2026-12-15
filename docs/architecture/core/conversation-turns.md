@@ -75,8 +75,8 @@ On success the host commits the model's answer, the summary and a fresh transcri
 transaction, so a stop at any point leaves either the old transcript or the whole new one. Only then
 does it discard the superseded transcript's keys.
 
-A step can ask for one summary. A summary request that the instruction pushes past the frame the
-guest reads fails the compaction too. When a summary fails, the turn continues on the existing
+A step asks for at most one summary. A summary request that the instruction pushes past the frame
+the guest reads fails the compaction too. When a summary fails, the turn continues on the existing
 transcript, and the next turn start tries again. The host checks the threshold only at the start of
 a turn, so a summary never cuts into a turn's tool rounds. A turn that grows past the window between
 tool rounds overflows, and the host recovers as [Overflow](#overflow) says.
@@ -98,7 +98,7 @@ avoid that. The opening replays no note of the events in that span, because the 
 events that still matter. The summary instruction tells the model that its newest exchanges may
 follow the summary word for word, which stays true when `recent_tokens` is 0 or no exchange fits.
 
-The `compaction` section of the config sets each limit:
+Set each limit in the `compaction` section of the config:
 
 | Field            | Default | Sets                                                                        |
 | ---------------- | ------- | --------------------------------------------------------------------------- |
@@ -124,11 +124,11 @@ carries, whole and with their images, the turn's messages that an earlier step a
 model still sees the request it is answering. A turn that overflowed after earlier tool rounds can
 redo work, and the event log still holds each result.
 
-A retry is a request like any other, so a task that has sent its last allowed request ends with the
-limit outcome and does not rebuild. A rebuild keeps the newest summary and the turns after it, so it
-drops the recent exchanges that a compaction repeats after its summary. An overflow rebuilds even an
-opening past the result retention period, so the notice still shows and the turn's inputs still
-carry over.
+A retry counts against a task's request limit, so a task that has sent its last allowed request ends
+with the limit outcome and does not rebuild. A rebuild keeps the newest summary and the turns after
+it, so it drops the recent exchanges that a compaction repeats after its summary. When an overflow
+hits a transcript old enough for the result retention rule to replace it, the host still records the
+reason `overflow` and carries the turn's inputs.
 
 The first request on a rebuilt transcript holds no earlier tool result. If it overflows too, the
 turn's own input is larger than the model's window, such as a long message, its images, or an

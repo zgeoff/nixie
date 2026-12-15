@@ -28,9 +28,9 @@ question and for a follow-up.
 - overflow: when the model API refuses a request for its size, nixie opens a new transcript and
   sends the request again, and the turn's group shows the line "session rebuilt from the log · the
   request overflowed the model window". If the first request on that transcript overflows too, the
-  conversation waits for you, and its step error names the profile and its `context_window`. No
-  target drives this path: the scripted model on `local` never refuses a request for its size, so
-  name it in `done` as a path you could not drive.
+  conversation waits for you, and its step error names the profile and its `context_window`. You
+  can't drive this path on any target: the scripted model on `local` never refuses a request for its
+  size, so name it in `done` as a path you could not drive.
 - audio: an audio message shows an "Audio" list under its text, with each file's name and length.
   The turn's details name each listen call with its question.
 - forget: each message and reply has a "Forget" button, which erases it from the conversation.
