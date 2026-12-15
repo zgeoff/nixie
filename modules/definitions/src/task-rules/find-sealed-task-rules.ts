@@ -3,7 +3,7 @@ import type { Rule } from '@heynixie/policy/rules';
 import { parseSealedRule } from '@heynixie/policy/rules';
 import { z } from 'zod';
 import type { TaskRulesBody } from './task-rules-body-schema';
-import { storedTaskRulesBodySchema } from './task-rules-body-schema';
+import { taskRulesBodySchema } from './task-rules-body-schema';
 
 interface SealedRuleChange {
   readonly ruleID: string;
@@ -16,7 +16,7 @@ export interface SealedTaskRules {
   readonly changes: readonly SealedRuleChange[];
 }
 
-const erasableSchema = z.object({ body: storedTaskRulesBodySchema });
+const erasableSchema = z.object({ body: taskRulesBodySchema });
 
 // The body of a job's rule change proposal whose sealed fields are readable, or null for an erased
 // record or a rule this release no longer reads.

@@ -1,20 +1,9 @@
 import { expect, test } from 'bun:test';
-import { hasRetiredEffect, parseSealedRule } from './parse-sealed-rule';
-
-test('it catches a retired effect in either part of a rule before approval', () => {
-  expect(hasRetiredEffect({ outcome: 'ask', effects: ['note'] })).toBe(true);
-  expect(hasRetiredEffect({ outcome: 'ask', except: [{ effects: ['note'] }] })).toBe(true);
-  expect(hasRetiredEffect({ outcome: 'ask', note: 'Read a note.' })).toBe(false);
-});
-
-test('it reads a previously sealed rule with the retired note effect', () => {
-  expect(parseSealedRule({ outcome: 'allow', effects: ['note'] })).toStrictEqual({
-    outcome: 'allow',
-    effects: ['note'],
-  });
-});
+import { parseSealedRule } from './parse-sealed-rule';
 
 test.each([
+  ['the retired effect note', { outcome: 'allow', effects: ['note'] }],
+  ['a retired effect in an exception', { outcome: 'allow', except: [{ effects: ['note'] }] }],
   ['the retired field definitions', { outcome: 'allow', definitions: ['inbox-triage'] }],
   ['the retired field jobs', { outcome: 'allow', jobs: ['inbox-triage'] }],
   ['the retired context job', { outcome: 'allow', contexts: ['job'] }],

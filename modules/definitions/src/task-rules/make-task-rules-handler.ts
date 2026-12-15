@@ -1,7 +1,7 @@
 import type { Log, LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Rule, RuleGroupNames } from '@heynixie/policy/rules';
-import { hasRetiredEffect, renderRule, ruleGroupNames, toRuleForm } from '@heynixie/policy/rules';
+import { renderRule, ruleGroupNames, toRuleForm } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -138,11 +138,7 @@ async function writeApproval(
   const sealed = findSealedTaskRules(record);
   const seeding = context.readSeed();
 
-  if (
-    sealed === null ||
-    sealed.body.task.tools.some((tool) => tool.effects.includes('note')) ||
-    sealed.changes.some((change) => change.after !== null && hasRetiredEffect(change.after))
-  ) {
+  if (sealed === null) {
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' } };
   }
 

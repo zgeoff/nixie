@@ -1,7 +1,7 @@
 import type { PlacesSeedPlan } from '@heynixie/policy/place';
 import { applyPlacesSeedPlan, readPlaceRefs } from '@heynixie/policy/place';
 import type { EffectOverride } from '@heynixie/policy/rules';
-import { hasRetiredEffect, pickLegacyRuleIDs } from '@heynixie/policy/rules';
+import { pickLegacyRuleIDs } from '@heynixie/policy/rules';
 import type { Transaction } from 'kysely';
 import { addSeededRules } from '../rule/add-seeded-rules';
 import { readSnapshotLegacy } from '../snapshot/read-snapshot-policy';
@@ -46,7 +46,14 @@ export async function readSeedPolicy(
 
   // Check only the rules that survived the merge. Older versions remain readable for replay.
   const retired = input.rules
-    .filter((entry) => hasRetiredEffect(entry.rule.rule))
+    .filter((entry) => {
+      const rule = entry.rule.rule;
+
+      return (
+        rule.effects?.includes('note') === true ||
+        rule.except?.some((block) => block.effects?.includes('note') === true) === true
+      );
+    })
     .map((entry) => entry.ruleID);
 
   if (retired.length > 0) {

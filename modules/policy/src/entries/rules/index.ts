@@ -45,7 +45,7 @@ export type {
 } from '../../rule/parse-rule-files';
 
 export { parseRuleFiles } from '../../rule/parse-rule-files';
-export { hasRetiredEffect, parseSealedRule } from '../../rule/parse-sealed-rule';
+export { parseSealedRule } from '../../rule/parse-sealed-rule';
 export type { PolicyRecordKind } from '../../policy/policy-record-kind';
 export { pickRuleChange } from '../../rule/pick-rule-change';
 export type { RuleVerdict } from '../../rule/pick-rule-outcome';
