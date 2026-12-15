@@ -17,9 +17,9 @@ export async function readDefinitionBriefs(
     return briefs;
   }
 
-  const versions = await readDefinitionTaskVersions(context);
+  const versions = await readDefinitionTaskVersions(context, { taskIDs });
 
-  for (const entry of versions.filter((version) => taskIDs.includes(version.taskID))) {
+  for (const entry of versions) {
     const runs = await readRunRows(context.log.writer.db, entry.taskID);
 
     const open = runs.find((run) => run.ended === null);

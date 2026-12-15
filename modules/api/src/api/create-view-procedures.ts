@@ -176,9 +176,11 @@ async function readPageTasks(context: APIContext, runs: readonly TaskRun[]) {
     return [];
   }
 
-  const messaging = await readTaskDirectory(context, {
-    directory: context.settings.taskDirectory,
-  });
+  const messaging = await readTaskDirectory(
+    context,
+    { directory: context.settings.taskDirectory },
+    { taskIDs },
+  );
 
   const knownIDs = new Set(messaging.directory.map((profile) => profile.taskID));
 
