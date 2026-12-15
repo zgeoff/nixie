@@ -27,9 +27,9 @@ how the user decides what to do about an unknown outcome, see [Actions](../core/
 ## The phone
 
 The server uses the `phone` section to enable the tools, the send connector and the poller together.
-The server registers the phone as a text source before opening the log. With the phone off, the
-trigger core holds pending text matches for live targets. Install the phone's projections and
-register its erasure handler even when the phone is off so an interrupted forget can finish.
+When the phone is on, pass its text source to the trigger core. When the phone is off, the trigger
+core holds pending text matches for live targets. Even with the phone off, install its projections
+and register its erasure handler so an interrupted forget can finish.
 
 The server validates the phone number and Twilio identifiers at startup, including values read
 through settings references. The Twilio adapter uses a request function bound to the configured
