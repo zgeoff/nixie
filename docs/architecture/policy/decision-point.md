@@ -14,8 +14,9 @@ flowchart TD
 ```
 
 An effect describes what a tool does, such as read or send. A destination is what the call reaches,
-such as a site or address. A place is a directory entry for one or more destinations. It carries a
-mark, `known` or `self`, which a rule's keywords read, and it grants nothing by itself.
+such as a site or address. A place is a directory entry for one or more destinations. A known place
+and one of the user's own carry a mark that a rule's keywords read, a blocked place sits in the deny
+rule `place-blocked`, and no place grants anything by itself.
 
 Before changing tool authorization, trace the affected call from dispatch to its policy verdict. If
 your change affects queued work, trace how nixie checks policy before attempting the action.
@@ -54,8 +55,9 @@ decide every destination, so the same call to the same destinations gets the sam
 
 - An allow rule covers a call only when every destination the call declares matches one of the
   rule's destinations, or when the rule lists none. A rule that lists destinations also covers a
-  call that declares none, except a place rule, which covers only a call to the places it lists. A
-  tool whose declaration requires a destination never gets an allow when its call lands on none.
+  call that declares none, except the old `place-read` and `place-act` allow rules that
+  [place rules](#place-rules) describes. A tool whose declaration requires a destination never gets
+  an allow when its call lands on none.
 - An ask or deny rule catches a call when any destination matches.
 - Nixie checks the recipient of a reply as it would for any send. For mail the assistant received,
   the recipient is the sender. For mail the assistant sent, it is the first recipient of that mail.
@@ -93,11 +95,12 @@ keywords `@known` and `@owner` read in any rule, and a mark grants nothing by it
 user blocked sit in the deny rule `place-blocked`. The same rule with the suffix `-personal` holds
 addresses, numbers and handles, which stay out of the definitions repo.
 
-Every other rule is an ordinary rule, including `place-read`, `place-act` and `place-limits` when an
-earlier release wrote them. Nixie seeds and exports each as it would any rule, and the user can edit
-or delete it. One reading stays: an allow rule with the ID `place-read` or `place-act`, or either
-with the suffix `-personal`, covers no call that names no place, so an upgrade adds no allow that
-the user never wrote. Every other allow rule with destinations covers such a call.
+Every other rule is an ordinary rule that nixie seeds and exports as it would any rule, and the user
+can edit or delete it. That includes `place-read`, `place-act` and `place-limits` when an earlier
+release wrote them. Those older allow rules, `place-read` and `place-act` and either with the suffix
+`-personal`, keep one narrower reading: they cover only a call that names a place, so an upgrade
+adds no allow that the user never wrote. Every other allow rule with destinations also covers a call
+that names no place.
 
 Ordinary rule precedence applies to `place-blocked`: a deny rule beats an ask rule, and an ask rule
 beats an allow rule. Blocking a place narrows `place-blocked` and needs no tap. Lifting a block and

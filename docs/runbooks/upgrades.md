@@ -6,8 +6,8 @@ older release's compatibility with the database, configuration and shared format
 [release compatibility](../architecture/platform/releases.md#database-upgrades-and-rollback).
 
 nixie reads definitions and config only as the running release defines them. Change the definitions
-repo as soon as the new release runs, because the release before it may refuse what the new one
-needs.
+repo when the new release runs, because the release before it may refuse what the new one needs. A
+step below says when to change something earlier.
 
 ## Upgrade
 
