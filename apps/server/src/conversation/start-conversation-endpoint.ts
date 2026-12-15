@@ -52,7 +52,7 @@ import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
-import { buildToolGroups } from '../feature/build-tool-groups';
+import type { Contribution } from '../feature/types';
 import { buildForgetRetryTool } from '../forget/build-forget-retry-tool';
 import { buildForgetStuckTool } from '../forget/build-forget-stuck-tool';
 import { buildContactTool } from '../place/build-contact-tool';
@@ -77,6 +77,7 @@ import { collectConversationToolNames } from './collect-conversation-tool-names'
 import { makeDeviceFetching } from './make-device-fetching';
 import { readToolGroups } from './read-tool-groups';
 import { requireStepHeld } from './require-step-held';
+import { toolGroup } from './tool-group';
 import type { ConversationEndpointTools } from './types';
 
 export interface ConversationEndpoint {
@@ -96,6 +97,7 @@ export interface ConversationEndpoint {
 
 export async function startConversationEndpoint(
   options: Pick<ServerParts, 'cleanup' | 'config' | 'log'> & {
+    readonly contributions: readonly Contribution[];
     readonly context: ServerParts['apiContext'];
   },
   tools: ConversationEndpointTools,
@@ -423,7 +425,7 @@ export async function startConversationEndpoint(
   registryHolder.current = registry;
 
   const toolGroups: ToolGroupContext = {
-    featureGroups: buildToolGroups(options.config),
+    featureGroups: toolGroup.collect(options.contributions),
     ownerName: options.config.owner.name,
     serverDescriptions: Object.fromEntries(
       Object.entries(options.config.mcp?.servers ?? {}).flatMap(([serverID, server]) =>

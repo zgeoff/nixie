@@ -289,6 +289,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
 
       return startConversationEndpoint(
         {
+          contributions: parts.get('context').contributions,
           config: options.config,
           context: parts.get('context').apiContext,
           cleanup: options.cleanup,

@@ -19,6 +19,7 @@ import type {
   ConversationSearch,
 } from '../conversation/types';
 import type { StartedErasureRunner } from '../erasure/start-erasure-runner';
+import type { Contribution } from '../feature/types';
 import type { ServerMail } from '../mail/create-server-mail';
 import type { PhonePart } from '../phone/start-phone-part';
 import type { ServerResetControl } from '../server/build-server-reset';
@@ -38,6 +39,7 @@ export interface ServerPartValues {
   readonly inputs: ServerInputs;
   readonly state: ServerParts['state'];
   readonly context: Pick<ServerParts, 'apiContext' | 'inForce' | 'spendContext'> & {
+    readonly contributions: readonly Contribution[];
     readonly coding: ServerCoding | null;
     readonly mail: ServerMail | null;
   };

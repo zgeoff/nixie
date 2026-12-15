@@ -3,14 +3,13 @@ import { readDefinitionTaskInTransaction } from '@heynixie/tasks/task';
 import type { TriggerCoreContext } from '@heynixie/triggers/source';
 import { readOwnerEmails } from '../mail/read-owner-emails';
 import type { ServerParts } from '../types';
-import { buildServerWakeSources } from './build-server-wake-sources';
 
 // What the core of the trigger sources gives each source: where it delivers, and how it reads and
 // retires what it woke.
 export function buildTriggerCore(parts: ServerParts): TriggerCoreContext {
   return {
     log: parts.context.log,
-    wakeSources: buildServerWakeSources(parts.config),
+    wakeSources: parts.wakeSources,
     clock: parts.context.clock,
     definitions: parts.context.definitions,
     logEvent: parts.log,

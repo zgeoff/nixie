@@ -23,7 +23,7 @@ import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
-import { buildBodyFieldReaders } from '../feature/build-body-field-readers';
+import { collectContributions } from '../feature/collect-contributions';
 import { listFeaturesOn } from '../feature/list-features-on';
 import { createServerMail } from '../mail/create-server-mail';
 import { listChatChannels } from '../place/list-chat-channels';
@@ -35,6 +35,7 @@ import { createServerContext } from '../server/create-server-context';
 import { startHTTPServer } from '../server/start-http-server';
 import { fillSpendLists } from '../spend/fill-spend-lists';
 import { buildServerTaskRunners } from '../task/build-server-task-runners';
+import { buildServerWakeSources } from '../triggers/build-server-wake-sources';
 import { startTurnInputs } from '../turn/start-turn-inputs';
 import type { AnyPartDeclaration } from '../types';
 import { buildAPIGate } from '../utils/build-api-gate';
@@ -66,8 +67,11 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         testGatewayURL: NIXIE_TEST_BUILD ? (options.harness?.atcURL ?? null) : null,
       });
 
+      const features = listFeaturesOn(options.config);
+      const contributions = collectContributions(features, options.config);
+
       const context = await createServerContext(options.writer, options.secrets.deploymentKey, {
-        bodyFieldReaders: buildBodyFieldReaders(options.config),
+        contributions,
         runSettings: buildRunSettings({
           models: options.config.models,
           credentials: options.credentials,
@@ -81,7 +85,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         }),
         taskRunLimits: buildTaskRunLimits(options.config.models.limits.taskRun.default),
         defaultZone: options.config.time.default_zone,
-        features: listFeaturesOn(options.config),
+        features,
         ...(options.spend === null
           ? {}
           : {
@@ -133,6 +137,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
 
       return {
         ...context,
+        contributions,
         coding,
         mail,
         apiContext: {
@@ -298,6 +303,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         state: parts.get('state'),
         context: context.apiContext,
         apiContext: context.apiContext,
+        wakeSources: buildServerWakeSources(context.contributions),
         spendContext: context.spendContext,
         inForce: context.inForce,
         tools,

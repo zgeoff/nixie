@@ -22,7 +22,7 @@ import {
   createTestTaskInState,
 } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
-import { buildBodyFieldReaders } from '../feature/build-body-field-readers';
+import { buildMailContributions } from '../mail/build-mail-contributions';
 import { startTestLog } from '../test-utils/start-test-log';
 import { createServerContext } from './create-server-context';
 
@@ -40,14 +40,13 @@ async function setupTest() {
   stack.defer(() => started.writer.stop());
 
   const server = await createServerContext(started.writer, started.deploymentKey, {
-    bodyFieldReaders: buildBodyFieldReaders({
-      mail: {},
-      wake_rules: { reply_expiry: 604_800_000 },
+    contributions: buildMailContributions({
+      wake_rules: { window: 900_000, reply_expiry: 604_800_000 },
     }),
     runSettings: buildTestRunSettings(),
     taskRunLimits: { turns: 25, dollars: 2 },
     defaultZone: 'UTC',
-    features: [],
+    features: ['mail'],
     runners: buildTestTaskRunners(),
   });
 

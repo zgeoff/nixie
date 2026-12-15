@@ -5,7 +5,6 @@ export { deploymentConfigSchema } from './deployment/deployment-config-schema';
 export { loadDeploymentConfig } from './deployment/load-deployment-config';
 export { erasableDescriptors } from './erasure/erasable-descriptors';
 export { fillComputerLists } from './computer/fill-computer-lists';
-export { buildBodyFieldReaders } from './feature/build-body-field-readers';
 export { fillDefinitionSections } from './feature/fill-definition-sections';
 export { fillProposalKinds } from './feature/fill-proposal-kinds';
 export { fillInboxKinds } from './feature/fill-inbox-kinds';

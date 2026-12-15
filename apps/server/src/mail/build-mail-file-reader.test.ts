@@ -2,12 +2,19 @@ import { expect, test } from 'bun:test';
 import type { BodyFieldReader } from '@heynixie/api';
 import { seedCodeRunFiles } from '@heynixie/connectors/test-utils';
 import { startTestMemory } from '@heynixie/memory/test-utils';
-import { buildBodyFieldReaders } from '../feature/build-body-field-readers';
+import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import { collectContributions } from '../feature/collect-contributions';
+import { listFeaturesOn } from '../feature/list-features-on';
+import { bodyFieldReader } from '../server/body-field-reader';
+import { writeBootFiles } from '../test-utils/write-boot-files';
+import { buildMailContributions } from './build-mail-contributions';
 
 async function setupTest() {
   const memory = await startTestMemory();
 
-  const configured = buildBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+  const configured = bodyFieldReader.collect(
+    buildMailContributions({ wake_rules: { window: 900_000, reply_expiry: 604_800_000 } }),
+  );
 
   return {
     memory,
@@ -84,7 +91,14 @@ test('it lists each file of a mail send by name and size on the card', async () 
 test('it adds no field to a mail send while the mail section is absent', async () => {
   const ctx = await setupTest();
 
-  const disabled = buildBodyFieldReaders({ wake_rules: { reply_expiry: 604_800_000 } });
+  const files = await writeBootFiles(ctx.memory.log.writer.dataDir, 'http://127.0.0.1:9', {
+    config: [],
+    secrets: [],
+  });
+
+  const config = await loadDeploymentConfig(files.configPath);
+
+  const disabled = bodyFieldReader.collect(collectContributions(listFeaturesOn(config), config));
 
   const fields = await ctx.readFields(
     {
