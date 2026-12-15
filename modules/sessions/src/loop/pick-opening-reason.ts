@@ -58,17 +58,24 @@ export function pickOpeningReason(
     return { reason: 'age', isNotice: false };
   }
 
-  if (pickOverflow(records) === 'rebuild') {
+  const overflow = pickOverflow(records);
+
+  if (overflow === 'rebuild') {
     return { reason: 'overflow', isNotice: true };
   }
 
-  if (!facts.isTurnStart) {
+  // A turn that waits for you to choose a larger model must see the choice, though it is mid-turn.
+  if (!facts.isTurnStart && overflow !== 'wait') {
     return null;
   }
 
   const opened = modelTranscriptOpenedCodec.decode(opening.payload);
 
-  if (opened.systemHash !== facts.systemHash || opened.toolsHash !== facts.toolsHash) {
+  // inside a turn, a tool search can change the tools, so only the turn's start compares them
+  const isDefinitionsChanged =
+    opened.systemHash !== facts.systemHash || opened.toolsHash !== facts.toolsHash;
+
+  if (facts.isTurnStart && isDefinitionsChanged) {
     return { reason: 'definitions', isNotice: false };
   }
 

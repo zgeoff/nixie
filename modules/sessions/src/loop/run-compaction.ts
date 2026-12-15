@@ -15,9 +15,11 @@ import { collectImageBytes } from './collect-image-bytes';
 import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
 import { isImageUpdate } from './is-image-update';
+import { pickFrameOverflow } from './pick-frame-overflow';
 import { pickSummaryText } from './pick-summary-text';
 import { readTranscriptImages } from './read-transcript-images';
 import { runModelRequest } from './run-model-request';
+import { toFrameInput } from './to-frame-input';
 import type { LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeCompactionRecords } from './write-compaction-records';
@@ -72,6 +74,25 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
 
   const images = await readTranscriptImages(loop, built.images);
 
+  const sentImages = collectImageBytes(images, built.images);
+
+  // The instruction can push a transcript that fits the turn's frame past the guest's limit. That
+  // fails the compaction, and the turn goes on with the transcript it has.
+  const over = pickFrameOverflow(loop, {
+    profile: run.turnProfile,
+    input: toFrameInput(input, sentImages),
+  });
+
+  if (over !== null) {
+    await writeCompactionFailed(
+      loop,
+      plan,
+      `the compaction request holds ${String(over.frameBytes)} bytes, more than the ${String(over.limitBytes)} bytes the guest reads in one frame`,
+    );
+
+    return { kind: 'failed' };
+  }
+
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.compaction.before');
   }
@@ -80,7 +101,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     purpose: 'compaction',
     input,
     inputHash: hashText(serializeInput(input)),
-    images: collectImageBytes(images, built.images),
+    images: sentImages,
   });
 
   const end = sent.end;
@@ -98,6 +119,33 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
   await writeCompactionFailed(loop, plan, `the compaction request failed: ${pickEndError(end)}`);
 
   return { kind: 'failed' };
+}
+
+// The failure count starts again after each summary and each rebuild notice, and the step may have
+// written a notice since it read its marks, so the count is read again here.
+async function writeCompactionFailed(
+  loop: LoopStep,
+  plan: CompactionPlan,
+  message: string,
+): Promise<void> {
+  const run = loop.step.run;
+
+  const marks = await readSessionMarks(run.context, loop.step.input.taskID, run.sinceSequence);
+
+  await writeStepRecords(loop, [
+    buildModelRecord(
+      { definitions: run.context.definitions, model: run.model },
+      modelCompactionFailedCodec,
+      {
+        payload: {
+          trigger: 'threshold',
+          failures: marks.compactionFailures + 1,
+          ...(plan.contextSize === null ? {} : { contextSize: plan.contextSize }),
+        },
+        message,
+      },
+    ),
+  ]);
 }
 
 async function runCompactionAnswer(
@@ -146,33 +194,6 @@ async function runCompactionAnswer(
   }
 
   return { kind: 'summarized' };
-}
-
-// The failure count starts again after each summary and each rebuild notice, and the step may have
-// written a notice since it read its marks, so the count is read again here.
-async function writeCompactionFailed(
-  loop: LoopStep,
-  plan: CompactionPlan,
-  message: string,
-): Promise<void> {
-  const run = loop.step.run;
-
-  const marks = await readSessionMarks(run.context, loop.step.input.taskID, run.sinceSequence);
-
-  await writeStepRecords(loop, [
-    buildModelRecord(
-      { definitions: run.context.definitions, model: run.model },
-      modelCompactionFailedCodec,
-      {
-        payload: {
-          trigger: 'threshold',
-          failures: marks.compactionFailures + 1,
-          ...(plan.contextSize === null ? {} : { contextSize: plan.contextSize }),
-        },
-        message,
-      },
-    ),
-  ]);
 }
 
 function pickEndError(end: Parameters<typeof writeUnansweredEnd>[2]): string {

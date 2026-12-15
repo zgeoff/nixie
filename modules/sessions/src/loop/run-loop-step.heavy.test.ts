@@ -914,7 +914,7 @@ test('it rebuilds for an overflow after a tool round with no model call, keeps t
       ['model.request_ended', { outcome: 'failed', error: 'overflow' }],
       ['model.transcript_opened', { reason: 'overflow' }],
       ['model.session_opened', { kind: 'rebuild', reason: 'overflow' }],
-      ['model.input_added', { source: 'inbox', read: [] }],
+      ['model.input_added', { source: 'inbox', read: [expect.any(Number)] }],
       ['model.request_started', { purpose: 'turn' }],
       ['model.message', { stop: 'end' }],
       ['model.turn_ended', { outcome: 'finished' }],
@@ -922,6 +922,73 @@ test('it rebuilds for an overflow after a tool round with no model call, keeps t
     sent: 3,
     hasOwnerMessage: true,
     hasResult: false,
+  });
+});
+
+test('it carries the whole message of the turn, with its image, onto the transcript that an overflow after a tool round rebuilds', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: buildMockLoopCallAnswer([{ name: 'notes_read', input: { query: 'bed 3' } }]),
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  // longer than the 30,000 tokens that a rebuild keeps of the recent turns
+  const text = `What grows in bed 3? ${'Please look closely. '.repeat(7000)}The end.`;
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      thread: 'conversation',
+      definitions: ctx.context.definitions(),
+      payload: { images: [{ mediaType: 'image/png' }] },
+      erasable: { text },
+      attachments: [new Uint8Array(6).fill(3)],
+    },
+  ]);
+
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const [first, , rebuilt] = started.scripted.sent;
+
+  invariant(first?.type === 'request' && rebuilt?.type === 'request', 'the guest got the turn');
+
+  const inputs = await ctx.readKinds(['model.input_added']);
+
+  const carried = inputs.filter((record) => record.payload['source'] === 'inbox');
+
+  const sent = (frame: typeof first) =>
+    JSON.stringify(frame.input.messages.filter((message) => message.role === 'user'));
+
+  expect({
+    hasWholeText: sent(rebuilt).includes('The end.'),
+    images: sent(rebuilt).split('"type":"image"').length - 1,
+    sameInput: carried.map((record) => record.payload['read']),
+    results: rebuilt.input.messages.filter((message) => message.role === 'result').length,
+  }).toStrictEqual({
+    hasWholeText: true,
+    images: 1,
+    sameInput: [expect.any(Array), expect.any(Array)],
+    results: 0,
+  });
+
+  const [, copy] = carried;
+
+  invariant(copy !== undefined, 'the rebuild carried the input');
+
+  const copied = await ctx.readAttachments(copy.sequence);
+
+  expect(copied).toMatchObject({
+    status: 'readable',
+    attachments: [new Uint8Array(6).fill(3)],
   });
 });
 

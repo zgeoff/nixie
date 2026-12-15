@@ -30,7 +30,13 @@ export async function writeCompactionRecords(
   loop: LoopStep,
   answer: CompactionAnswer,
 ): Promise<number | null> {
-  const opening = await readOpeningMessages(loop, { kind: 'compaction' }, answer.summary);
+  const opening = await readOpeningMessages(
+    loop,
+    { kind: 'compaction' },
+    {
+      summary: answer.summary,
+    },
+  );
 
   const sent = pickCarriedOpening(collectTranscript(loop.records));
 

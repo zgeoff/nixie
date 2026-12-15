@@ -12,6 +12,7 @@ import { collectSkillsSeen } from './collect-skills-seen';
 import { collectToolLoads } from './collect-tool-loads';
 import { collectTranscript } from './collect-transcript';
 import { collectTurnStepKeys } from './collect-turn-step-keys';
+import { isWholeResultStored } from './is-whole-result-stored';
 import { requireStepUncut } from './require-step-uncut';
 import type { AnswerFrame, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
@@ -78,7 +79,7 @@ async function writeToolInput(
 
   const capped = buildCappedResult(rendered.message, {
     tokens: run.compaction.toolResultTokens,
-    eventID: written.sequence,
+    eventID: isWholeResultStored(written.settled) ? written.sequence : null,
   });
 
   const message = loads === null ? capped : { ...capped, loads };

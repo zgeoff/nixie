@@ -3,6 +3,7 @@ import { isLoopToolSearch } from '../utils/is-loop-tool-search';
 import { buildLoopStepError } from './build-loop-step-error';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTurnRecords } from './collect-turn-records';
+import { isRequestDue } from './is-request-due';
 import { pickCompaction } from './pick-compaction';
 import { pickCompactionFacts } from './pick-compaction-facts';
 import { pickCompactionRefusal } from './pick-compaction-refusal';
@@ -62,8 +63,9 @@ async function runCompactedRequest(loop: LoopStep, start: SessionStart | null): 
   }
 
   // The stored overflow asks the opening for a rebuild, and an overflow that no rebuild shrinks
-  // waits for you, so the step goes through both again.
-  if (!isRequestStopped(loop)) {
+  // waits for you, so the step goes through both again. A step that a kill cut decides the same
+  // way, whatever the request limit says.
+  if (isRetryDue(loop)) {
     await runLoopTurn(loop);
   }
 }
@@ -102,6 +104,7 @@ function buildOverflowAfterCompaction(loop: LoopStep): Error {
 
   return buildLoopStepError(loop, 'overflow_after_compaction', {
     isWaitingForOwner: true,
+    causeText: `The newest message or tool result is larger than the context window of profile ${profile}, which is ${String(window)} tokens. Choose a model with a larger window for the profile, or forget the oversized record.`,
     detail: `the request overflowed the context window of profile ${profile}, which sets context_window to ${String(window)} tokens, right after nixie shortened the transcript. The newest message or tool result is larger than the model's window. Choose a model with a larger window for the profile, or forget the oversized record.`,
   });
 }
@@ -111,4 +114,13 @@ function isRequestStopped(loop: LoopStep): boolean {
   const state = { kind: 'needs_request', openRequest: null } as const;
 
   return pickTurnEnd(state, collectTurnRecords(loop.records), pickTurnFacts(loop)) !== null;
+}
+
+function isRetryDue(loop: LoopStep): boolean {
+  const state = { kind: 'needs_request', openRequest: null } as const;
+
+  return isRequestDue(state, loop.records, {
+    turn: pickTurnFacts(loop),
+    compaction: pickCompactionFacts(loop),
+  });
 }

@@ -10,6 +10,7 @@ import type { SessionStart } from '../types';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { buildTranscriptOpened } from './build-transcript-opened';
 import type { OpeningReason } from './pick-opening-reason';
+import { readCarriedInputs } from './read-carried-inputs';
 import { readOpeningMessages } from './read-opening-messages';
 import type { LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
@@ -27,7 +28,16 @@ export async function writeOpening(
   const source = { definitions: run.context.definitions, model: run.model };
   const start = pickOpeningStart(loop, reason);
 
-  const opening = await readOpeningMessages(loop, start);
+  // A transcript that replaces one inside a turn keeps the turn's earlier inbox inputs whole, which
+  // the recent turns could only hold as bounded text.
+  const carried =
+    reason.reason === 'overflow' || reason.reason === 'profile'
+      ? await readCarriedInputs(loop)
+      : { inputs: [], firstRead: null };
+
+  const options = carried.firstRead === null ? {} : { beforeSequence: carried.firstRead };
+
+  const opening = await readOpeningMessages(loop, start, options);
 
   const definitions = run.getDefinitions();
 
@@ -53,6 +63,7 @@ export async function writeOpening(
       sources: opening.sources,
     }),
     ...notice,
+    ...carried.inputs,
   ]);
 
   const [record] = written ?? [];

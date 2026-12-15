@@ -53,6 +53,9 @@ interface RunnerOptions {
   // the loop profile's image limit, which keeps its default unless a test gives one
   readonly images?: ImageTally;
 
+  // the loop profile's model, which stays claude-test-1 unless a test gives one
+  readonly model?: string;
+
   // the most bytes of one frame to the guest, which keeps the decoder's limit unless a test gives one
   readonly frameLimitBytes?: number;
 }
@@ -218,7 +221,7 @@ async function setupTest() {
       };
 
       const profile = buildMockLoopProfile({
-        model: 'claude-test-1',
+        model: options.model ?? 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',
         effort: 'medium',
         ...(options.images === undefined ? {} : { images: options.images }),
@@ -1082,6 +1085,12 @@ test('it holds the turn with overflow_after_compaction when the request after a 
     ['task.step_errored', { reason: 'overflow_after_compaction', nextState: 'waiting' }],
   ]);
 
+  expect(records.at(-1)?.payload['cause']).toStrictEqual(
+    expect.stringMatching(
+      /^The newest message or tool result is larger than the context window of profile \S+, which is \d+ tokens\. Choose a model with a larger window.*forget the oversized record\.$/u,
+    ),
+  );
+
   expect(records.at(-1)?.erasable).toMatchObject({
     status: 'readable',
     fields: {
@@ -1090,6 +1099,102 @@ test('it holds the turn with overflow_after_compaction when the request after a 
       ),
     },
   });
+});
+
+test('it opens a new transcript and sends the turn when you choose another model after the request after a rebuild overflowed', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
+  ]);
+
+  await ctx.sendMessage(first.runner, 'What grows in bed 3?');
+  await first.runner.stop();
+
+  const second = await ctx.startRunner([{ kind: 'answer', answer: buildMockLoopAnswer('Kale.') }], {
+    model: 'claude-test-2',
+  });
+
+  await ctx.sendMessage(second.runner, 'Did that arrive?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.transcript_opened',
+    'model.turn_ended',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.transcript_opened', { reason: 'first' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.transcript_opened', { reason: 'overflow' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['task.step_errored', { reason: 'overflow_after_compaction' }],
+    ['model.transcript_opened', { reason: 'profile' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished' }],
+  ]);
+});
+
+test('it holds the turn with overflow_after_compaction when an interrupt stops the turn as the request after a rebuild overflows', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
+  ]);
+
+  const interrupt = new AbortController();
+
+  const sent = { requests: 0 };
+
+  setFaultPointHandler((id, fault) => {
+    if (id === 'loop.request.failed' && fault.id === 'conversation') {
+      sent.requests += 1;
+
+      if (sent.requests === 2) {
+        interrupt.abort();
+      }
+    }
+
+    return Promise.resolve();
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'What grows in bed 3?' },
+    },
+  ]);
+
+  await runNextStep(ctx.context, (input) =>
+    started.runner.runStep({ ...input, interrupt: interrupt.signal }),
+  );
+
+  const records = await ctx.readKinds(['task.step_errored', 'model.turn_ended']);
+
+  expect(records.map((record) => [record.kind, record.payload['reason'] ?? null])).toStrictEqual([
+    ['task.step_errored', 'overflow_after_compaction'],
+  ]);
 });
 
 test('it sends no request and holds the turn when the next step finds the first request after a rebuild overflowed', async () => {
@@ -1218,6 +1323,41 @@ test('it writes a failed compaction at the threshold and sends the turn on the t
     ['model.compaction_failed', { trigger: 'threshold', failures: 1, contextSize: 170_020 }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.turn_ended', { outcome: 'finished', turns: 2 }],
+  ]);
+});
+
+test('it writes a failed compaction when the instruction pushes the request past the frame limit, and sends the turn on the transcript it has', async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    ],
+    { frameLimitBytes: 4000 },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.compaction_failed',
+    'model.turn_ended',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished' }],
+    ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished', turns: 1 }],
   ]);
 });
 

@@ -158,6 +158,38 @@ test.each<[string, LogRecord[], Partial<OpeningFacts>, OpeningReason | null]>([
     null,
   ],
   [
+    'a changed model after the first request of a transcript that an overflow opened overflowed',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1, reason: 'overflow' }),
+      buildMockInputAddedRecord({ sequence: 2 }),
+      buildMockRequestStartedRecord({ sequence: 3 }),
+      buildMockRequestEndedRecord({
+        sequence: 4,
+        request: 3,
+        outcome: 'failed',
+        error: 'overflow',
+      }),
+    ],
+    { isTurnStart: false, model: 'a-larger-model' },
+    { reason: 'profile', isNotice: false },
+  ],
+  [
+    'a changed prompt after the first request of a transcript that an overflow opened overflowed',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1, reason: 'overflow' }),
+      buildMockInputAddedRecord({ sequence: 2 }),
+      buildMockRequestStartedRecord({ sequence: 3 }),
+      buildMockRequestEndedRecord({
+        sequence: 4,
+        request: 3,
+        outcome: 'failed',
+        error: 'overflow',
+      }),
+    ],
+    { isTurnStart: false, systemHash: 'ef'.repeat(32) },
+    null,
+  ],
+  [
     'an opening younger than the expiry age',
     [
       buildMockTranscriptOpenedRecord({
