@@ -7,6 +7,7 @@ import { writeStepCommit } from '../step/write-step-commit';
 import { writeStepError } from '../step/write-step-error';
 import { seedConversationStep } from '../test-utils/seed-conversation-step';
 import { seedDefinitionTask } from '../test-utils/seed-definition-task';
+import { seedEndedDefinitionRun } from '../test-utils/seed-ended-definition-run';
 import { seedOpenDefinitionRun } from '../test-utils/seed-open-definition-run';
 import { seedTask } from '../test-utils/seed-task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
@@ -560,6 +561,72 @@ test('it lists the task of a definition in force with the name, the brief and th
       wakeable: false,
       definitionID: 'water-the-tomatoes',
       newestRunEnd: null,
+    },
+  ]);
+});
+
+test('it shows the newest run of each job even when an older run reported', async () => {
+  const ctx = await setupTest();
+
+  const beds = await seedDefinitionTask(ctx, {
+    definitionID: 'check-beds',
+    definitionHash: 'beds-1',
+    version: { name: 'Beds', brief: 'Count the beds.', model: 'fast' },
+  });
+
+  const soil = await seedDefinitionTask(ctx, {
+    definitionID: 'check-soil',
+    definitionHash: 'soil-1',
+    version: { name: 'Soil', brief: 'Check the soil.', model: 'fast' },
+  });
+
+  await seedEndedDefinitionRun(ctx.context, {
+    taskID: beds,
+    definitionID: 'check-beds',
+    definitionHash: 'beds-1',
+  });
+
+  await seedEndedDefinitionRun(ctx.context, {
+    taskID: soil,
+    definitionID: 'check-soil',
+    definitionHash: 'soil-1',
+  });
+
+  await seedOpenDefinitionRun(ctx.context, {
+    taskID: beds,
+    definitionID: 'check-beds',
+    definitionHash: 'beds-1',
+  });
+
+  const directory = await readTaskDirectory(ctx.context, { directory: [] });
+  const tasks = await readTaskList(ctx.context, directory, { callerID: null, limit: 10 });
+
+  expect(tasks).toStrictEqual([
+    {
+      id: beds,
+      name: 'Beds',
+      state: 'running',
+      isPauseRequested: false,
+      brief: 'Count the beds.',
+      updatedSequence: expect.toBeNumber(),
+      lastActivityAt: expect.toBeDate(),
+      model: 'fast',
+      wakeable: false,
+      definitionID: 'check-beds',
+      newestRunEnd: null,
+    },
+    {
+      id: soil,
+      name: 'Soil',
+      state: 'ready',
+      isPauseRequested: false,
+      brief: 'Check the soil.',
+      updatedSequence: expect.toBeNumber(),
+      lastActivityAt: expect.toBeDate(),
+      model: 'fast',
+      wakeable: false,
+      definitionID: 'check-soil',
+      newestRunEnd: 'reported',
     },
   ]);
 });
