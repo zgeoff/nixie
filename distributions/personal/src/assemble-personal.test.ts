@@ -233,7 +233,10 @@ test('it fails and stops a run that guesses an operation the distribution lacks'
     const purchasing: unknown = Reflect.get(api, 'purchasing');
     const buy: unknown = typeof purchasing === 'object' ? Reflect.get(purchasing ?? {}, 'buy') : 0;
 
-    return typeof buy === 'function' ? await Reflect.apply(buy, undefined, [{}]) : 'no buy';
+    const bought: unknown =
+      typeof buy === 'function' ? await Reflect.apply(buy, undefined, [{}]) : 'no buy';
+
+    return bought;
   });
 
   expect(run).toStrictEqual({

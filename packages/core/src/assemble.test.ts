@@ -237,7 +237,10 @@ test('it fails invalid input at dispatch even when the caller skips the types', 
   const run = await ctx.caller.run(async (api) => {
     const find: unknown = api.garden.find;
 
-    return typeof find === 'function' ? await Reflect.apply(find, undefined, [{ bed: 3 }]) : null;
+    const found: unknown =
+      typeof find === 'function' ? await Reflect.apply(find, undefined, [{ bed: 3 }]) : null;
+
+    return found;
   });
 
   expect(run).toMatchObject({ kind: 'stopped', steps: [{ outcome: 'failed' }] });

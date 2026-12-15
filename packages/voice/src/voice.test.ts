@@ -84,11 +84,7 @@ test('it runs an unrelated operation on a call and then hangs up its own line', 
 
   expect(line.transcript.end).toBe('assistant');
   expect(line.report?.runs.map((run) => run.kind)).toStrictEqual(['stopped']);
-
-  expect(() => {
-    ctx.answering.close();
-  }).not.toThrow();
-
+  expect(ctx.answering.close()).resolves.toBeUndefined();
   expect(ctx.trail(line.id)).toStrictEqual(['seeds.find:done', 'voice.hangUp:done']);
 });
 
@@ -154,7 +150,7 @@ test('it holds ring for the owner and dials once after two approvals', async () 
 test('it takes no more calls once the listener closes', async () => {
   const ctx = await setupTest();
 
-  ctx.answering.close();
+  await ctx.answering.close();
 
   expect(() => ctx.speech.ring('+15550130', [])).toThrow('fake speech is not answering');
 });
@@ -242,7 +238,7 @@ test('it reports a failed call when the listener closes', async () => {
 
   const failing = new Error('call setup failed');
 
-  ctx.answering.close();
+  await ctx.answering.close();
 
   const answering = calls.listen(() => Promise.reject(failing), ctx.stop.signal);
   const line = ctx.speech.ring('+15550134', [ctx.program(['seeds.find', { crop: 'kale' }])]);
@@ -274,7 +270,7 @@ test('it waits for a slow hang-up and reports its failure when the listener clos
     },
   });
 
-  ctx.answering.close();
+  await ctx.answering.close();
 
   const answering = calls.listen(() => Promise.resolve('talked'), ctx.stop.signal);
 

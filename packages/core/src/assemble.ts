@@ -102,6 +102,9 @@ function collectOperations(features: readonly Feature[]): Map<string, Registered
         throw new Error(`operation name "${item.name}.${name}" is not allowed`);
       }
 
+      // a feature's record of operations is any-typed so each keeps its own schemas; dispatch
+      // reaches an operation only through those schemas
+      // oxlint-disable-next-line typescript/no-unsafe-assignment
       operations.set(`${item.name}.${name}`, { feature: item, name, operation });
     }
   }
@@ -189,7 +192,8 @@ function buildIndex(visible: Map<string, Registered>): IndexEntry[] {
 
 // The client's shape comes from the features' schemas. Every name, a guessed one included, goes
 // through the bridge, so dispatch applies the same checks a model's program meets; the overload
-// states the typed shape the features declare.
+// states the typed shape the features declare, which only the caller's type parameter names.
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
 function buildClient<C>(bridge: Bridge): C;
 
 function buildClient(bridge: Bridge): object {
@@ -210,26 +214,22 @@ function buildClient(bridge: Bridge): object {
         }
 
         // a missing then keeps the client from looking like a promise to await
-        if (typeof featureName !== 'string' || featureName === 'then') {
-          return;
-        }
+        return typeof featureName === 'string' && featureName !== 'then'
+          ? new Proxy(
+              {},
+              {
+                get(_inner, operationName) {
+                  return typeof operationName === 'string' && operationName !== 'then'
+                    ? async (input: unknown): Promise<unknown> => {
+                        const result = await bridge.call(`${featureName}.${operationName}`, input);
 
-        return new Proxy(
-          {},
-          {
-            get(_inner, operationName) {
-              if (typeof operationName !== 'string' || operationName === 'then') {
-                return;
-              }
-
-              return async (input: unknown): Promise<unknown> => {
-                const result = await bridge.call(`${featureName}.${operationName}`, input);
-
-                return result;
-              };
-            },
-          },
-        );
+                        return result;
+                      }
+                    : undefined;
+                },
+              },
+            )
+          : undefined;
       },
     },
   );

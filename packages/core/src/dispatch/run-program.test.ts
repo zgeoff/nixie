@@ -217,9 +217,11 @@ test('it records one failed step when describe gets a name that cannot be shown 
   const ctx = setupTest();
   const app = assemble({ policy: () => 'allow', features: [ctx.apiary] });
 
-  const run = await app
-    .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await Reflect.apply(api.describe, undefined, [{ toString: 42 }]));
+  const run = await app.forActor({ id: 'keeper', role: 'owner' }).run(async (api) => {
+    const described: unknown = await Reflect.apply(api.describe, undefined, [{ toString: 42 }]);
+
+    return described;
+  });
 
   expect(run).toStrictEqual({
     kind: 'stopped',

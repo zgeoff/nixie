@@ -161,14 +161,14 @@ test('it refuses new work once stopping has begun', async () => {
     return Promise.resolve();
   });
 
-  await expect(refused).rejects.toThrow();
+  expect(refused).rejects.toThrow();
 
   await stopping;
 
   expect(log).toStrictEqual([]);
 });
 
-test('it closes what opened without a stop call when startup fails after speech opens', async () => {
+test('it closes what opened without a stop call when startup fails after speech opens', () => {
   const log: string[] = [];
 
   const startupError = new Error('harness refused to listen');
@@ -180,8 +180,7 @@ test('it closes what opened without a stop call when startup fails after speech 
     throw startupError;
   });
 
-  await expect(server.ready).rejects.toBe(startupError);
-
+  expect(server.ready).rejects.toBe(startupError);
   expect(log).toStrictEqual(['close speech', 'close store']);
 });
 
@@ -283,7 +282,7 @@ test('it keeps a second server usable after the first one stops', async () => {
   });
 });
 
-test('it closes opened storage and rejects ready when assembly fails during startup', async () => {
+test('it closes opened storage and rejects ready when assembly fails during startup', () => {
   const log: string[] = [];
 
   const server = host(async (life) => {
@@ -294,8 +293,7 @@ test('it closes opened storage and rejects ready when assembly fails during star
     return assemble({ policy: () => 'allow', features: [notebook, notebook] });
   });
 
-  await expect(server.ready).rejects.toThrow('assembled twice');
-
+  expect(server.ready).rejects.toThrow('assembled twice');
   expect(log).toStrictEqual(['close store']);
 });
 

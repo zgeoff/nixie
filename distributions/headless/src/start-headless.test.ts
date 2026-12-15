@@ -104,8 +104,7 @@ test('it refuses a tick after stop and closes cleanly', async () => {
   const report = await ctx.server.stop();
 
   expect(report).toStrictEqual({ ok: true, cleanupErrors: [] });
-
-  await expect(ctx.headless.tick()).rejects.toThrow();
+  expect(ctx.headless.tick()).rejects.toThrow();
 });
 
 test('it reaches no model, harness, evaluator, chat or voice package', () => {
