@@ -65,7 +65,7 @@ export function buildTestConversationTools(reply: PageReply): TestConversationTo
             readTaskNames: () => readTaskNames(context),
             readCore: () =>
               buildProposalCoreDeps(
-                { ...context, bodyFieldReaders: [] },
+                { ...context, bodyFieldReaders: [], entryChangeReaders: [] },
                 {
                   readMemory: () => null,
                   runInForceSeed: () => Promise.resolve(),

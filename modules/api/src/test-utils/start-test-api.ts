@@ -154,10 +154,9 @@ interface TestAPIOptions {
   // context holds.
   readonly extend?: (
     base: Pick<APIContext, 'log' | 'clock'> & { readonly contextClock: FakeClock },
-  ) => Partial<Pick<APIContext, 'bodyFieldReaders'>> &
+  ) => Partial<Pick<APIContext, 'bodyFieldReaders' | 'entryChangeReaders'>> &
     Pick<
       APIContext,
-      | 'entryChangeReaders'
       | 'readFeatureProcedures'
       | 'readVaultBinder'
       | 'readVaultLock'
@@ -422,6 +421,7 @@ async function createTestContext(
     settings,
     features: deps.features,
     bodyFieldReaders: [],
+    entryChangeReaders: [],
     passkeys: createPasskeyState(),
     clients: createClientRegistry({ clock }),
 

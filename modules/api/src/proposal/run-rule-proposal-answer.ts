@@ -34,7 +34,7 @@ export async function runRuleProposalAnswer(
   const parts = caller === undefined ? context : { runInForceSeed: context.runInForceSeed, caller };
 
   const settlement = await answerLegacyProposal(
-    { ...context, bodyFieldReaders: [] },
+    { ...context, bodyFieldReaders: [], entryChangeReaders: [] },
     parts,
     'rule_change',
     {

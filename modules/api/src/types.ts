@@ -210,7 +210,7 @@ export type EntryChangeReader = NonNullable<ActionHandlerDeps['probeEntryChanged
 
 export interface APIContext extends TasksContext {
   readonly bodyFieldReaders: readonly BodyFieldReader[];
-  readonly entryChangeReaders?: readonly EntryChangeReader[];
+  readonly entryChangeReaders: readonly EntryChangeReader[];
   readonly settings: APISettings;
 
   // Absent, the server holds no stored files, so no file ID names one and the list is empty.

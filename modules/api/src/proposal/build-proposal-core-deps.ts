@@ -81,7 +81,7 @@ export function buildProposalCoreDeps(
           context.bodyFieldReaders,
         ),
       probeEntryChanged: (db, request) =>
-        probeEntryChanged(db, request, context.entryChangeReaders ?? []),
+        probeEntryChanged(db, request, context.entryChangeReaders),
       buildEditedInput,
       writeThreadRecord,
       ...(parts.readPlaces === undefined ? {} : { readPlaces: parts.readPlaces }),

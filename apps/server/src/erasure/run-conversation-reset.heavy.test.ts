@@ -29,6 +29,7 @@ async function setupTest() {
     ...server.context,
     settings: defaultAPISettings,
     bodyFieldReaders: [],
+    entryChangeReaders: [],
     readZone: () => Promise.resolve('UTC'),
     features: [],
     passkeys: createPasskeyState(),
