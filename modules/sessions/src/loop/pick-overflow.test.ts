@@ -90,6 +90,22 @@ test.each<[string, LogRecord[], OverflowNeed | null]>([
     'wait',
   ],
   [
+    'an overflow on the first request that reached the model after a rebuild, past a request a stop left unsent',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1, reason: 'overflow' }),
+      buildMockRequestStartedRecord({ sequence: 2 }),
+      buildMockRequestEndedRecord({ sequence: 3, request: 2, outcome: 'interrupted' }),
+      buildMockRequestStartedRecord({ sequence: 4 }),
+      buildMockRequestEndedRecord({
+        sequence: 5,
+        request: 4,
+        outcome: 'failed',
+        error: 'overflow',
+      }),
+    ],
+    'wait',
+  ],
+  [
     'an overflowed compaction request with no turn request after it',
     [
       buildMockTranscriptOpenedRecord({ sequence: 1 }),

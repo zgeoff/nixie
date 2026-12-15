@@ -79,10 +79,8 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
 
   // The instruction can push a transcript that fits the turn's frame past the guest's limit. That
   // fails the compaction, and the turn goes on with the transcript it has.
-  const over = pickFrameOverflow(loop, {
-    profile: run.turnProfile,
-    input: toFrameInput(input, sentImages),
-  });
+  const frame = toFrameInput(input, sentImages);
+  const over = pickFrameOverflow(loop, { profile: run.turnProfile, input: frame });
 
   if (over !== null) {
     await writeCompactionFailed(
@@ -103,6 +101,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     input,
     inputHash: hashText(serializeInput(input)),
     images: sentImages,
+    frame,
   });
 
   const end = sent.end;

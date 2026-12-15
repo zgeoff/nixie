@@ -25,6 +25,9 @@ export interface ModelRequest {
 
   // the bytes in base64 of each image the input sends, in the order of its image blocks
   readonly images: readonly string[];
+
+  // the input as the guest's frame holds it, when the caller built it and checked its size already
+  readonly frame?: FrameInput;
 }
 
 export interface SentRequest {
@@ -52,10 +55,12 @@ export async function runModelRequest(
 
   const body = {
     profile: run.turnProfile,
-    input: toFrameInput(model.input, model.images),
+    input: model.frame ?? toFrameInput(model.input, model.images),
   };
 
-  requireFrameWithinLimit(loop, body.input);
+  if (model.frame === undefined) {
+    requireFrameWithinLimit(loop, body.input);
+  }
 
   const request = await writeRequestStart(loop, {
     purpose: model.purpose,

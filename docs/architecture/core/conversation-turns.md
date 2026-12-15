@@ -59,14 +59,17 @@ The host can start a turn by asking for a summary when the latest reported conte
 configured share of the model's context window. It counts cached and uncached input and the answer,
 so tokens the provider reports for images count too.
 
-The summary request is the turn's own request with the compaction instruction appended: the same
-cache key, system prompt, tools and messages, so the provider reads the transcript from its prompt
-cache. The instruction is a user message after the last message, or one more text block when the
-last message is already a user message. Tools stay in the request, and an answer that calls a tool
-fails the compaction. On success the host commits the model's answer, the summary and a fresh
-transcript opening together. Only then can it discard the superseded transcript's keys. The model
-keeps the same prompt and tools through compaction and can reuse loaded tools without another
-search. The host checks for changes to the prompt and tools together at the start of the next turn.
+The summary request is the transcript as the last request sent it, with that request's answer and
+the compaction instruction appended: the same cache key, system prompt, tools and messages, so the
+provider reads the transcript from its prompt cache. The host has not yet stored the new messages
+that started the turn, so the summary leaves them out, and the transcript that the compaction opens
+takes them after the summary. The instruction is a user message after the last message, or one more
+text block when the last message is already a user message. Tools stay in the request, and an answer
+that calls a tool fails the compaction. On success the host commits the model's answer, the summary
+and a fresh transcript opening together. Only then can it discard the superseded transcript's keys.
+The model keeps the same prompt and tools through compaction and can reuse loaded tools without
+another search. The host checks for changes to the prompt and tools together at the start of the
+next turn.
 
 A step can ask for one summary. A summary request that the instruction pushes past the frame the
 guest reads fails the compaction too. When a summary fails, the turn continues on the existing
@@ -112,6 +115,9 @@ turn's request again with the unread inbox on the new transcript. The new transc
 whole and with their images, the turn's messages that an earlier step already read, so the model
 still sees the request it is answering. A turn that overflowed after earlier tool rounds can redo
 work, and the event log still holds each result.
+
+A retry is a request like any other, so a task that has sent its last allowed request ends with the
+limit outcome and does not rebuild.
 
 A rebuild keeps the newest summary and the turns after it, so it drops the recent exchanges that a
 compaction repeats after its summary. It also comes before the expiry age, so an overflow on an old

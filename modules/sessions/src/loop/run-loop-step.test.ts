@@ -822,7 +822,7 @@ test("it sums up a transcript at the threshold before the turn's request, and se
   ]);
 });
 
-test("it sends the compaction the turn's own request with the instruction after it, and the next request the summary, the recent exchange and the new message", async () => {
+test("it sends the compaction the transcript's last request and answer with the instruction after it, and the next request the summary, the recent exchange and the new message", async () => {
   const ctx = await setupTest();
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
