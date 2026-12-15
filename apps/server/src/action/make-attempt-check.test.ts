@@ -42,7 +42,7 @@ interface RunnerActionInput {
   stepKey?: string;
 }
 
-async function setupTest() {
+async function setupTest(pinnedName = 'board.pin') {
   const actions = await startTestActions();
 
   const tool: ToolDefinition = defineTool({
@@ -94,7 +94,7 @@ async function setupTest() {
   });
 
   const pinned: ToolDefinition = defineTool({
-    name: 'board.pin',
+    name: pinnedName,
     description: 'Pins a note to the shared board.',
     input: z.looseObject({ text: z.string() }),
     output: z.looseObject({}),
@@ -108,7 +108,7 @@ async function setupTest() {
     },
     pinHash: 'pin-2',
     definitionsHash: 'snapshot-2',
-    run: () => Promise.reject(new Error('board.pin runs as an action, never inside the turn')),
+    run: () => Promise.reject(new Error('A pinned send runs as an action, never inside the turn')),
   });
 
   const rules: RuleEntry[] = [];
@@ -139,7 +139,7 @@ async function setupTest() {
           readProjects: () => {
             throw new Error('An attempt must check the hosts the user approved.');
           },
-        }),
+        }).filter((entry) => entry.name !== pinnedName),
         buildMockVariantToolDefinition({
           execution: 'queued',
           declaration: { effects: ['send'] },
@@ -253,7 +253,7 @@ async function setupTest() {
             callID: 'call-pin',
             runID: 'run-1',
             toolUseID: 'toolu_1',
-            tool: 'board.pin',
+            tool: pinnedName,
             model: 'claude-test-1',
             profile: 'chat-direct',
             pinHash: version.pinHash,
@@ -266,14 +266,17 @@ async function setupTest() {
             stage: 9,
             rule: { id: 'allow-board', revision: 1 },
             inputs: {
-              toolList: ['board.pin'],
+              toolList: [pinnedName],
               context: 'task',
               definitionID: 'board-notes',
               sources: ['task'],
               turnMessageSequence: null,
             },
           },
-          erasable: { input: { text: 'Boat is ready' }, destinations: [] },
+          erasable: {
+            input: { text: 'Boat is ready' },
+            destinations: [{ value: 'board.example' }],
+          },
         },
       ]);
 
@@ -281,7 +284,7 @@ async function setupTest() {
 
       const queued = await queueTestAction(actions.context, {
         step,
-        tool: 'board.pin',
+        tool: pinnedName,
         actionHash: 'sha256:pin-1',
         arguments: { text: 'Boat is ready' },
         decision: { outcome: 'allow', stage: 9, rule: { id: 'allow-board', revision: 1 } },
@@ -293,7 +296,7 @@ async function setupTest() {
       rules.push({
         id: 'allow-board',
         revision: 1,
-        rule: { id: 'allow-board', outcome: 'allow', tools: ['board.pin'] },
+        rule: { id: 'allow-board', outcome: 'allow', tools: [pinnedName] },
       });
 
       const answered = covered ?? version;
@@ -908,6 +911,16 @@ test('it denies an attempt on the queued arguments, which an approval edited, wh
     rule: { id: 'deny-banned', revision: 1 },
     message: 'rule deny-banned (r1)',
   });
+});
+
+test('it applies the pinned send declaration even when the tool shares a display name', async () => {
+  const ctx = await setupTest('widget.publish');
+
+  ctx.rules.push(buildRuleEntry('deny-send', { outcome: 'deny', effects: ['send'] }));
+
+  const verdict = await ctx.queuePinnedCall({ pinHash: 'pin-2', definitionsHash: 'snapshot-2' });
+
+  expect(verdict.kind).toBe('deny');
 });
 
 test('it lets a call run that its rule allowed, when its tool still has the pin and declaration it loaded', async () => {
