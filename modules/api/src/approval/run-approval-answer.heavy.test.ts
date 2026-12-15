@@ -44,7 +44,7 @@ async function setupTest() {
       Promise.resolve({
         kind: 'ask',
         cause: call.cause ?? 'no_rule',
-        destinations: (call.destinations ?? []).map((value) => ({ value })),
+        destinations: call.destinations ?? [],
         proposalID: check.proposalID,
         proposal: {
           definitions: api.context.definitions(),
