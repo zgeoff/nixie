@@ -140,20 +140,24 @@ function createCaller<C>(options: CallerOptions): Caller<C> {
   const index = buildIndex(options.visible);
 
   const execute = Object.assign(
-    (request: ExecuteRequest, signal?: AbortSignal): Promise<Run> => {
+    async (request: ExecuteRequest, signal?: AbortSignal): Promise<Run> => {
       const evaluate = options.evaluate;
 
       if (evaluate === undefined) {
-        return Promise.resolve({ kind: 'stopped', steps: [], reason: 'no evaluator' });
+        return { kind: 'stopped', steps: [], reason: 'no evaluator' };
       }
 
       if (new TextEncoder().encode(request.code).length > options.limits.maxCodeBytes) {
-        return Promise.resolve({ kind: 'stopped', steps: [], reason: 'code limit' });
+        return { kind: 'stopped', steps: [], reason: 'code limit' };
       }
 
-      return runAdmitted(options, signal, (bridge, runSignal) =>
+      // awaiting into a value keeps a throw from the request a rejection and keeps the run's
+      // settle timing, without the return-await that the lint refuses outside a try
+      const run = await runAdmitted(options, signal, (bridge, runSignal) =>
         evaluate(request.code, bridge, { signal: runSignal, limits: options.limits }),
       );
+
+      return run;
     },
     { index },
   ) satisfies Execute;
@@ -189,7 +193,13 @@ function buildIndex(visible: Map<string, Registered>): IndexEntry[] {
 function buildClient<C>(bridge: Bridge): C;
 
 function buildClient(bridge: Bridge): object {
-  const describe = (feature: unknown): Promise<unknown> => bridge.call('describe', feature);
+  // each client call settles a tick after the bridge's own promise, so a program that returns a
+  // call's result gives dispatch's in-flight check the same order it always had
+  const describe = async (feature: unknown): Promise<unknown> => {
+    const result = await bridge.call('describe', feature);
+
+    return result;
+  };
 
   return new Proxy(
     {},
@@ -212,8 +222,11 @@ function buildClient(bridge: Bridge): object {
                 return;
               }
 
-              return (input: unknown): Promise<unknown> =>
-                bridge.call(`${featureName}.${operationName}`, input);
+              return async (input: unknown): Promise<unknown> => {
+                const result = await bridge.call(`${featureName}.${operationName}`, input);
+
+                return result;
+              };
             },
           },
         );
@@ -232,18 +245,22 @@ async function runAdmitted<T>(
   const admit = options.admit;
 
   if (admit === undefined) {
-    return runProgram(options, outerSignal, program);
+    const run = await runProgram(options, outerSignal, program);
+
+    return run;
   }
 
   let admitted = false;
 
   try {
-    return await admit((hostSignal) => {
+    return await admit(async (hostSignal) => {
       admitted = true;
 
       const signals = outerSignal === undefined ? [hostSignal] : [outerSignal, hostSignal];
 
-      return runProgram(options, AbortSignal.any(signals), program);
+      const run = await runProgram(options, AbortSignal.any(signals), program);
+
+      return run;
     });
   } catch (error) {
     if (admitted) {

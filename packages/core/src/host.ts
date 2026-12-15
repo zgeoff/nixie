@@ -127,7 +127,10 @@ async function runAdmitted<T>(
 ): Promise<T> {
   await Promise.resolve();
 
-  return work(signal);
+  // awaiting into a value settles the work as a plain promise would, whatever its then does
+  const result = await work(signal);
+
+  return result;
 }
 
 async function runStartup<T>(

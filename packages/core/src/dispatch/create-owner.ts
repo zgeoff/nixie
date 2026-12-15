@@ -96,11 +96,19 @@ export function createOwner(options: OwnerOptions): Owner {
     const admit = options.admit;
 
     if (admit === undefined) {
-      return decide(pending, answer, new AbortController().signal);
+      const receipt = await decide(pending, answer, new AbortController().signal);
+
+      return receipt;
     }
 
     try {
-      return await admit((signal) => decide(pending, answer, signal));
+      // an async callback keeps the decision a tick behind, so an admit that races it settles
+      // in the same order it always did
+      return await admit(async (signal) => {
+        const receipt = await decide(pending, answer, signal);
+
+        return receipt;
+      });
     } catch {
       return undefined;
     }
