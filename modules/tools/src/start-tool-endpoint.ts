@@ -45,7 +45,9 @@ export async function startToolEndpoint(options: ToolEndpointOptions): Promise<T
     readDeclarations: async (tools) => {
       await options.registry.prepareTaskRun(tools);
 
-      return readToolDeclarations({ tools }, callOptions);
+      const listing = await readToolDeclarations({ tools }, callOptions);
+
+      return listing.declarations;
     },
     startRun: async (run) => {
       // a source lists its servers first, so the run reads the newest pins; it never rejects

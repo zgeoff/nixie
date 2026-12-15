@@ -104,9 +104,6 @@ export interface ConversationEndpointTools {
   readonly readStore: () => ConversationMemoryStore | null;
   readonly readNotebook: () => NotebookToolStore | null;
 
-  // the tools that a run leaves out of its list; none before the connections start
-  readonly readHeldBackTools: () => Promise<readonly string[]>;
-
   // the tools held back and the connections that are not forgotten, from one read; none before the
   // connections start
   readonly readConnectionScope: () => Promise<ConnectionScope>;

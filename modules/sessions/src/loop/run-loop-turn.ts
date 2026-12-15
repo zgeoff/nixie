@@ -9,7 +9,7 @@ import { pickCompactionFacts } from './pick-compaction-facts';
 import { pickCompactionRefusal } from './pick-compaction-refusal';
 import { pickTurnEnd } from './pick-turn-end';
 import { pickTurnFacts } from './pick-turn-facts';
-import { readLoopSystemPrompt } from './read-loop-system-prompt';
+import { renderLoopSystemPrompt } from './render-loop-system-prompt';
 import { requireImagesWithinLimit } from './require-images-within-limit';
 import type { CompactionEnd } from './run-compaction';
 import { runCompaction } from './run-compaction';
@@ -33,10 +33,11 @@ export async function runLoopTurn(loop: LoopStep): Promise<void> {
 async function readOpeningDefinitions(loop: LoopStep): Promise<OpeningDefinitions> {
   const toolSearch = isLoopToolSearch(loop.step.run.profile);
 
-  const tools = await loop.step.run.endpoint.readTools(loop.token, toolSearch);
-  const system = await readLoopSystemPrompt(loop.step);
+  const listing = await loop.step.run.endpoint.readTools(loop.token, toolSearch);
 
-  return { system, tools };
+  const system = renderLoopSystemPrompt(loop.step, listing.groups);
+
+  return { system, tools: listing.tools };
 }
 
 // `start` is how the step opened the transcript, or null when it opened none.

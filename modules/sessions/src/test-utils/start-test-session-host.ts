@@ -118,6 +118,7 @@ export async function startTestSessionHost(
     logger: () => {},
     socketDir,
     registry,
+    toolGroups: { ownerName: 'the owner', serverDescriptions: {} },
     decide:
       options.tools === undefined
         ? decideDenyAll

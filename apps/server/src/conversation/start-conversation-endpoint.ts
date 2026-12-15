@@ -41,7 +41,7 @@ import {
 } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolEndpoint, ToolRegistry } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
-import type { ToolGroupContext, ToolGroupLine } from '@heynixie/tools/groups';
+import type { ToolGroupContext } from '@heynixie/tools/groups';
 import {
   buildToolRegistry,
   buildToolTextValues,
@@ -72,9 +72,7 @@ import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
 import { buildLogReaders } from './build-log-readers';
 import { buildModelListTool } from './build-model-list-tool';
-import { collectConversationToolNames } from './collect-conversation-tool-names';
 import { makeDeviceFetching } from './make-device-fetching';
-import { readToolGroups } from './read-tool-groups';
 import { requireStepHeld } from './require-step-held';
 import type { ConversationEndpointTools } from './types';
 
@@ -88,9 +86,6 @@ export interface ConversationEndpoint {
 
   // the action queue's connectors for the queued tools that only the endpoint can build
   readonly connectors: ReadonlyMap<string, ActionConnector>;
-
-  // one line for each group of tools that the conversation loads with a search
-  readonly readToolGroups: () => Promise<readonly ToolGroupLine[]>;
 }
 
 export async function startConversationEndpoint(
@@ -506,16 +501,6 @@ export async function startConversationEndpoint(
     definitions: [...definitions, ...tools.testTools],
     taskBounds: bounds,
     readToolNames: () => registry.toolNames,
-    readToolGroups: () =>
-      readToolGroups({
-        listed: collectConversationToolNames(
-          definitions.map((definition) => definition.name),
-          Object.keys(options.config.mcp?.servers ?? {}),
-        ),
-        registry,
-        readHeldBackTools: tools.readHeldBackTools,
-        context: toolGroups,
-      }),
     connectors: new Map(connectorEntries),
   };
 }
