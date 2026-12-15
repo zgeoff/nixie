@@ -28,7 +28,16 @@ test('it keeps each server’s own mailbox and phone sources when another server
   ]);
 });
 
-test('it holds a stored text with the phone off and wakes once after the phone returns', async () => {
+test.each([
+  { title: 'holds a text while the phone is off', prior: [], enabled: false, wakes: 0 },
+  {
+    title: 'wakes for a held text after the phone returns',
+    prior: [false],
+    enabled: true,
+    wakes: 1,
+  },
+  { title: 'does not wake twice for a held text', prior: [false, true], enabled: true, wakes: 0 },
+])('it $title', async (row) => {
   const ctx = await setupTest();
 
   await ctx.seed.conversationStep();
@@ -58,9 +67,15 @@ test('it holds a stored text with the phone off and wakes once after the phone r
 
   ctx.clock.advance(60_000);
 
-  const off = await runWakeFlush(inactive, { liveSources: [] });
-  const on = await runWakeFlush(active, { liveSources: [] });
-  const again = await runWakeFlush(active, { liveSources: [] });
+  for (const enabled of row.prior) {
+    const previous = enabled ? active : inactive;
 
-  expect([off, on, again]).toStrictEqual([0, 1, 0]);
+    await runWakeFlush(previous, { liveSources: [] });
+  }
+
+  const current = row.enabled ? active : inactive;
+
+  const wakes = await runWakeFlush(current, { liveSources: [] });
+
+  expect(wakes).toBe(row.wakes);
 });
