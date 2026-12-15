@@ -24,9 +24,14 @@
       "plug": {
         "dependencies": { "allow": ["core"] }
       },
+      // a link joins features a distribution chooses, such as a payment source to a checkout, so a
+      // distribution drops the relationship by dropping the link
+      "link": {
+        "dependencies": { "allow": ["core", "feature"] }
+      },
       // a distribution chooses its features, plugs and the links between them
       "distribution": {
-        "dependencies": { "allow": ["core", "feature", "plug"] }
+        "dependencies": { "allow": ["core", "feature", "plug", "link"] }
       }
     }
   }
