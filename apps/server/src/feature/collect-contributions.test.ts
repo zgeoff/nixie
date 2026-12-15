@@ -22,6 +22,8 @@ async function setupTest() {
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
   const files = await writeBootFiles(directory, 'http://127.0.0.1:9', {
+    isGoogleOff: true,
+    isDevicesOff: true,
     config: [
       'mail:',
       '  address: assistant@museum.example.org',
@@ -45,7 +47,7 @@ test.each([
   { enabled: ['devices', 'google'], count: 3 },
   { enabled: [], count: 1 },
   { enabled: ['mail'], count: 2 },
-] as const)('it supplies $count readers with $enabled enabled', async (row) => {
+] as const)('it sets the number of readers to $count with $enabled enabled', async (row) => {
   const ctx = await setupTest();
 
   const selected = collectContributions(row.enabled, ctx.config);
