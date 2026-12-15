@@ -467,7 +467,15 @@ test('it queues a one-time approval of an earlier browser card without counting 
     ),
   );
 
-  expect(outcome.status).toBe('done');
+  expect(outcome).toStrictEqual({
+    status: 'done',
+    result: { proposalID: row.id, state: 'approved' },
+    usedBy: 'action-1',
+    detail: null,
+    otherStakes: [],
+    afterCommit: expect.any(Function),
+  });
+
   expect(ctx.queuedTools).toStrictEqual(['computer.browser_click']);
   expect(ctx.answeredRecords[0]?.payload?.['groupHash']).toBeUndefined();
 });

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { RuleCall } from '@heynixie/policy/rules';
-import { isRuleMatch } from '@heynixie/policy/rules';
+import { isRuleMatch, toolShapes } from '@heynixie/policy/rules';
 import { buildProposedRule } from './build-proposed-rule';
 import type { ProposedRuleCall } from './build-proposed-rule';
 
@@ -39,6 +39,8 @@ function setupTest() {
 test.each(['computer.browser_click', 'computer.browser_fill'])(
   'it skips previously recorded approvals of %s even when every control number matches',
   (tool) => {
+    toolShapes.set([{ kind: 'temporary', tools: [tool] }]);
+
     const ctx = setupTest();
 
     const call = ctx.call({

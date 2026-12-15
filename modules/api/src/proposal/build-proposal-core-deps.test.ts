@@ -6,6 +6,7 @@ import {
 } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { Rule } from '@heynixie/policy/rules';
+import { toolShapes } from '@heynixie/policy/rules';
 import { readScenarioRunner } from '@heynixie/policy/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestRules } from '../test-utils';
@@ -39,6 +40,8 @@ async function setupTest() {
 test.each(['computer.browser_click', 'computer.browser_fill'])(
   'it refuses to save an old automatic suggestion for %s',
   async (tool) => {
+    toolShapes.set([{ kind: 'temporary', tools: [tool] }]);
+
     const ctx = await setupTest();
 
     const proposed = await ctx.proposeRule({
