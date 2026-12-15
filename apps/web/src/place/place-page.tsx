@@ -23,8 +23,9 @@ export function PlacePage(props: PlacePageProps): ReactNode {
         {props.navigation}
       </header>
       <p>
-        The websites, addresses, mail domains and numbers nixie deals with, each at one level. A
-        raise to Act, an unblock and a key that covers subdomains ask for your passkey.
+        The websites, addresses, mail domains and numbers nixie deals with, each known or blocked.
+        Your rules decide what a known place may do. Marking a place known here and unblocking one
+        ask for your passkey.
       </p>
       <PlaceList />
     </main>

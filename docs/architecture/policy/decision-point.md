@@ -81,25 +81,28 @@ The outcome of a rule decides how its patterns match. An allow rule reads a patt
 covers every destination, email addresses included, and `*@example.org` covers each address at that
 domain. A deny or ask rule also catches a destination that its pattern names as a place, such as
 `evil.example` for `https://www.Evil.example:8443/x`, so it can only catch more. A place rule reads
-its patterns as places alone. A read or fetch needs no destinations: `allow-reads` lists none, so a
-read goes anywhere that no deny rule blocks.
+its patterns as places alone, and only `place-blocked` and `place-blocked-personal` are place rules.
+A read or fetch needs no destinations: `allow-reads` lists none, so a read goes anywhere that no
+deny rule blocks.
 
 ## Place rules
 
-Nixie keeps the levels of places in rules, so the rules stay the one place that says what a place
-may do. The places the user blocked sit in the deny rule `place-blocked`. The places the user trusts
-to read sit in the allow rule `place-read`, which covers reading effects. The places the user trusts
-to act sit in `place-act`, which lists `@owner` and covers every effect but a spend, adding an
-origin to an account, creating an account and installing a package. The same three rules with the
-suffix `-personal` hold addresses, numbers and handles, which stay out of the definitions repo. A
-place that sits at a lower level than a place that covers it also sits in the ask rule
-`place-limits`, with the effects that the covering place would add, so the narrower place asks where
-it asked before.
+The places list is a contact list. A place is known, blocked or one of the user's own, and the rules
+decide what nixie may do at each. A known place and one of the user's own carry a mark that the
+keywords `@known` and `@owner` read in any rule, and a mark grants nothing by itself. The places the
+user blocked sit in the deny rule `place-blocked`. The same rule with the suffix `-personal` holds
+addresses, numbers and handles, which stay out of the definitions repo.
 
-Ordinary rule precedence applies to place rules: a deny rule beats an ask rule, an ask rule beats an
-allow rule, and a deny or an ask rule beats `place-act`. Blocking a place narrows `place-blocked`
-and needs no tap. Trusting a place, lifting a block and marking a place known widen a rule, so they
-take a passkey check that the window covers. See [approvals](approvals.md).
+Every other rule is an ordinary rule, including `place-read`, `place-act` and `place-limits` when an
+earlier release wrote them. Nixie matches, seeds and exports each as it would any rule, and the user
+can edit or delete it.
+
+Ordinary rule precedence applies to `place-blocked`: a deny rule beats an ask rule, and an ask rule
+beats an allow rule. Blocking a place narrows `place-blocked` and needs no tap. Lifting a block and
+marking a place known from the places page widen what `@known` covers, so they take a passkey check
+that the window covers. Marking a place known from an approval card takes no tap, because the user's
+rules decide what a known place may do, and a rule that widens `@known` still takes one. See
+[approvals](approvals.md).
 
 ## Permission to act
 

@@ -30,7 +30,7 @@ reply that starts a coding task and send a message as the [chat map](feature-cha
 Mark the repository's host as known first, or the start waits on a card:
 
 ```wringer
-bun verify action trust-site --domain example.net
+bun verify action mark-site-known --domain example.net
 bun verify action script-reply --text 'I asked to start the session.' --coding-task '{"name":"Login fix","brief":"Fix the login test.","repo":{"url":"https://example.net/acme/app.git","ref":"main"}}'
 bun verify proposals --tool coding.start
 ```

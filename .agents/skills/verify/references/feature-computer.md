@@ -3,8 +3,8 @@
 The assistant has a computer of its own: a shell, a browser and a desktop in the computer sandbox.
 The model writes and reads files in the shell, opens and drives pages in the browser, takes
 screenshots and clicks the screen. A call that only reads runs at once, and a screen act that sends
-to a site waits for the user's approval, unless the places directory trusts the site to act. The
-computer page shows the desktop live, and the user can take it over and hand it back.
+to a site waits for the user's approval, unless a rule that you wrote allows the call. The computer
+page shows the desktop live, and the user can take it over and hand it back.
 
 ## Sub-features
 
@@ -17,9 +17,9 @@ computer page shows the desktop live, and the user can take it over and hand it 
   and what the assistant wants to do. "Allow once" approves this attempt. The browser can reuse a
   control number, so check that nixie never offers "Always allow" for these calls.
 - screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits on a
-  card. Check the site and click point on the card. For site trust, expand "Remember a permission"
-  as the [places map](feature-places.md) describes. Expect a screenshot with the result when it fits
-  and the next request still includes it.
+  card. Check the site and click point on the card. To mark the site known, expand "Remember a
+  permission" as the [places map](feature-places.md) describes. Expect a screenshot with the result
+  when it fits and the next request still includes it.
 - turn-details: in the conversation, expand "Tools" in the turn's details. Check each call's region
   for its name, input, result and "Forget this result".
 - watch: on `/computer`, check the desktop image and the status. Check whether the computer is
