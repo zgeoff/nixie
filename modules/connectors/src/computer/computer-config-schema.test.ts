@@ -22,7 +22,7 @@ test('it takes a configured ask expiry', () => {
   });
 });
 
-test.each(['en-AU', 'zh-cmn-Hans'])('it takes a configured locale %p', (locale) => {
+test.each(['en-AU', 'zh-cmn-Hans', 'i-klingon'])('it takes a configured locale %p', (locale) => {
   expect(computerConfigSchema.parse({ locale })).toStrictEqual({
     idle_hand_back_minutes: 30,
     handover_expiry_minutes: 60,
@@ -30,9 +30,12 @@ test.each(['en-AU', 'zh-cmn-Hans'])('it takes a configured locale %p', (locale) 
   });
 });
 
-test('it refuses a locale that is not a language tag', () => {
-  expect(computerConfigSchema.safeParse({ locale: 'Australia/Melbourne' }).success).toBeFalse();
-});
+test.each(['Australia/Melbourne', 'en-u'])(
+  'it refuses a locale %p that is not well formed',
+  (locale) => {
+    expect(computerConfigSchema.safeParse({ locale }).success).toBeFalse();
+  },
+);
 
 test.each([0, -1, 1.5])('it refuses an idle hand-back of %p minutes', (minutes) => {
   expect(computerConfigSchema.safeParse({ idle_hand_back_minutes: minutes }).success).toBeFalse();
