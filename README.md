@@ -52,6 +52,9 @@ const run = await app
 
 `run` is a receipt list and a result: `{ kind: 'done', steps: [...], result: 3 }`.
 
+To build an assistant of your own from the package tarballs, with a host, owner approval and a model
+harness, follow [Build an assistant with the nixie packages](docs/getting-started.md).
+
 ## Checks
 
 CI runs `bun run` with `deadcode`, `format:check`, `lint:full`, `typecheck`, `boundaries` and
