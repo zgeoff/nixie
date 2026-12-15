@@ -90,7 +90,7 @@ test('it keeps ring out of a call, both in describe and when the call guesses th
   const ctx = await setupTest();
 
   const named = z.object({ name: z.string() });
-  const description = z.object({ operations: z.array(named) });
+  const description = z.object({ summary: z.string(), operations: z.array(named) });
 
   const line = await ctx.ring('+15550112', [
     ctx.program(['describe', 'voice']),
@@ -102,7 +102,9 @@ test('it keeps ring out of a call, both in describe and when the call guesses th
   const described = description.parse(describeResult);
 
   expect(ctx.trail(line.id)).toStrictEqual(['describe:done', 'voice.ring:failed']);
+  expect(described.summary).toBe('Phone calls');
   expect(described.operations.map((item) => item.name)).toStrictEqual(['hangUp']);
+  expect(JSON.stringify(describeResult)).not.toMatch(/\bring\b/iu);
   expect(ctx.speech.dialed).toStrictEqual([]);
   expect(ctx.app.owner.pending()).toStrictEqual([]);
 });

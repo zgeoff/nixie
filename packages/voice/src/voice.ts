@@ -63,12 +63,9 @@ export function voice(speech: Speech) {
     });
   };
 
-  return Object.assign(
-    feature('voice', 'Hang up the current call or ring a number', { hangUp, ring }),
-    {
-      listen,
-    },
-  );
+  return Object.assign(feature('voice', 'Phone calls', { hangUp, ring }), {
+    listen,
+  });
 }
 
 async function talk(line: Line, execute: Execute, signal: AbortSignal): Promise<CallReport> {
