@@ -416,8 +416,8 @@ test('#defaultAPISettings gives the window a default of 10 minutes', () => {
   expect(defaultAPISettings.passkeyWindowMs).toBe(10 * 60_000);
 });
 
-test('#alwaysAskKinds lists adding and removing a passkey and a vault secret reveal, and nothing else', () => {
-  expect([...alwaysAskKinds]).toStrictEqual(['register', 'revoke', 'locked_answer']);
+test('#alwaysAskKinds requires fresh taps for passkey changes, vault secrets and the client lock', () => {
+  expect([...alwaysAskKinds]).toStrictEqual(['register', 'revoke', 'locked_answer', 'client_lock']);
 });
 
 test('#passkeys.window reports an open window for an answer and never for adding or removing a passkey', async () => {

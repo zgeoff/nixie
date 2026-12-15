@@ -24,6 +24,7 @@ const closingPayload = z.object({ proposalID: z.string() });
 // approval is a note of its own.
 const answerSteps: ReadonlyMap<RecordKind, PromptProposalStep> = new Map([
   ['prompts.override_exported', 'exported'],
+  ['prompts.override_export_failed', 'export_failed'],
 ]);
 
 export async function readPromptProposalAnswers(

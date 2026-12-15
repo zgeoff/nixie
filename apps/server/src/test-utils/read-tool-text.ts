@@ -9,7 +9,6 @@ import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestClient } from './create-test-client';
-import { sendClientMessage } from './send-client-message';
 import { startInProcessNixie } from './start-in-process-nixie';
 
 const listedToolSchema = z.object({
@@ -18,10 +17,12 @@ const listedToolSchema = z.object({
   inputSchema: z.record(z.string(), z.json()),
 });
 
-// Starts nixie with every feature that adds a tool, and reads the tools that a conversation turn
-// lists, filled as the registry fills them, with whether the session loads each one. The tools that
-// only a call's thread lists join them, read from a turn of a live call.
-export async function readToolText() {
+interface ToolTextOptions {
+  readonly hasStarterRules: boolean;
+}
+
+// Enable every feature that adds a tool.
+export async function startToolTextNixie(options: ToolTextOptions) {
   const speech = buildFakeSpeechLayer();
 
   // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
@@ -32,7 +33,10 @@ export async function readToolText() {
   );
 
   const nixie = await startInProcessNixie({
+    features: ['code', 'computer', 'devices', 'google', 'mcp'],
     isLoopToolSearch: true,
+
+    hasStarterRules: options.hasStarterRules,
     extraConfig: [
       'coding:',
       '  atc:',
@@ -104,13 +108,28 @@ export async function readToolText() {
     },
   });
 
+  return { nixie, speech };
+}
+
+// Read the tools of a conversation and a live call, including which ones the session loads.
+export async function readToolText() {
+  const startedServer = await startToolTextNixie({ hasStarterRules: false });
+
+  const nixie = startedServer.nixie;
+  const speech = startedServer.speech;
+
   const api = await createTestClient(nixie);
 
   const held = Promise.withResolvers<undefined>();
 
   nixie.guest.addReplies({ text: 'Hello.', gate: () => held.promise });
 
-  const sent = sendClientMessage(api.client, { text: 'Hi.' }, 'Hello.');
+  await api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Hi.',
+    thread: 'conversation',
+  });
 
   // The turn's token lists its tools only while the turn runs, so the reply holds it open.
   await waitForCondition(() =>
@@ -123,13 +142,11 @@ export async function readToolText() {
 
   invariant(turn);
 
-  const turnTools = await nixie.readTools(turn);
+  const turnTools = await nixie.readTools(turn).finally(() => {
+    held.resolve(undefined);
+  });
 
   const listed = z.array(listedToolSchema).parse(turnTools);
-
-  held.resolve(undefined);
-
-  await sent;
 
   const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
 

@@ -8,6 +8,7 @@ import {
   dropLiveStream,
   followTestDevice,
   readRecordEvents,
+  seedPasskey,
 } from '@heynixie/api/test-utils';
 import { seedImage } from '@heynixie/connectors/test-utils';
 import { clientHeaderName, contract, sessionCookieName } from '@heynixie/contract';
@@ -15,8 +16,8 @@ import {
   buildTestFetching,
   makeDeviceToolCaller,
   seedDevicePackage,
+  seedWidget,
 } from '@heynixie/devices/test-utils';
-import type { JSONObject } from '@heynixie/log/records';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
@@ -52,6 +53,7 @@ async function setupTest() {
   };
 
   const call = makeDeviceToolCaller({
+    readProjects: () => api.projects,
     log: api.context.log,
     definitions: api.context.definitions,
     clock: api.context.clock,
@@ -63,10 +65,11 @@ async function setupTest() {
     }).fetching,
   });
 
-  // a device whose screen is on and follows its stream, with a layout of one region that holds
-  // markdown, and the ID the stream gave that content
-  const startRegionDevice = async (content?: JSONObject) => {
-    const device = await enrol('device', 'desk panel');
+  const startRegionDevice = async (
+    content?: Parameters<typeof seedWidget>[1],
+    scope: 'device' | 'full' = 'device',
+  ) => {
+    const device = await enrol(scope, 'desk panel');
     const row = await readDeviceByIdentity(api.writer.db, device.sessionID);
 
     invariant(row, 'the enrolled device has its row');
@@ -90,14 +93,17 @@ async function setupTest() {
       regions: [{ name: 'pond', column: 1, row: 1 }],
     });
 
+    const instance = await seedWidget({ call }, content ?? { html: '<p>Ripples</p>' });
+
     await call('device.region', {
       device: row.deviceID,
       region: 'pond',
-      content: content ?? { kind: 'markdown', markdown: 'Ripples' },
+      instance,
     });
 
     let shown: string | null = null;
     let frame: string | null = null;
+    let page: { id: string; inputKey: string } | undefined;
 
     while (shown === null) {
       const next = await events.next();
@@ -109,12 +115,16 @@ async function setupTest() {
 
       shown = region?.shown ?? null;
       frame = region?.content?.kind === 'html' ? region.content.frame : null;
+      page = region?.content?.kind === 'html' ? region.content.page : undefined;
     }
 
     return {
       client: device.client,
+      sessionID: device.sessionID,
+      instance,
       deviceID: row.deviceID,
       shown,
+      page,
       frame,
       events,
       stop: () => {
@@ -126,6 +136,7 @@ async function setupTest() {
   return {
     ...api,
     ownerClient,
+    owner,
     enrol,
     call,
     startRegionDevice,
@@ -813,6 +824,7 @@ test('it lets a device session reach only the paths of its own device', async ()
 
   expect(reached.filter((entry) => entry.isReached).map((entry) => entry.path)).toStrictEqual([
     '/rpc/devices/resize',
+    '/rpc/devices/pageStatus',
     '/rpc/devices/pageError',
     '/rpc/devices/pageEvent',
     '/rpc/devices/pageData',
@@ -1315,6 +1327,245 @@ test('it hands the device the ID of the content of each region', async () => {
   expect(region.shown).toBeString();
 });
 
+test('it leaves a full session’s last seen time alone when its page reports status', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice({ html: '<output></output>' }, 'full');
+
+  invariant(region.page);
+
+  const before = await ctx.readLastSeen(region.sessionID);
+
+  ctx.clock.advance(60_000);
+
+  await region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  const after = await ctx.readLastSeen(region.sessionID);
+
+  region.stop();
+
+  expect(after).toBe(before);
+});
+
+test('it distinguishes the inputs a mounted page received from the ones just saved', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice({ html: '<output></output>', inputs: { count: 1 } });
+
+  invariant(region.page);
+
+  const report = { page: region.page.id, view: crypto.randomUUID() };
+  const instance = region.instance;
+
+  await region.client.devices.pageStatus({
+    ...report,
+    status: { inputKey: region.page.inputKey, handlers: ['onMessage'] },
+  });
+
+  await region.client.devices.pageError({
+    region: 'pond',
+    shown: region.shown,
+    message: 'The label is missing',
+  });
+
+  await ctx.call('widget.set_inputs', { instance, inputs: { count: 2 } });
+
+  const read = await ctx.call('widget.read', { instance });
+
+  region.stop();
+
+  invariant(read.status === 'ok');
+
+  const at = new Date(ctx.clock.now()).toISOString();
+
+  expect(read.result).toStrictEqual({
+    widget: expect.toBeString(),
+    name: expect.toBeString(),
+    instance,
+    placements: [{ device: region.deviceID, region: 'pond', layout: null }],
+    retired: false,
+    inputs: { count: 2 },
+    live: [
+      {
+        device: region.deviceID,
+        region: 'pond',
+        revision: region.shown.split('.')[1] ?? '',
+        inputs: { count: 1 },
+        handlers: ['onMessage'],
+        reportedAt: at,
+        errors: [{ message: 'The label is missing', at }],
+      },
+    ],
+  });
+});
+
+test.each([
+  { offset: 0, handlers: ['onMessage'], more: { next: 1 } },
+  { offset: 1, handlers: [], more: {} },
+])('it reads one reporting view at offset $offset', async (row) => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+
+  invariant(region.page);
+
+  await region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: ['onMessage'] },
+  });
+
+  await region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  const read = await ctx.call('widget.read', {
+    instance: region.instance,
+    limit: 1,
+    offset: row.offset,
+  });
+
+  region.stop();
+
+  invariant(read.status === 'ok');
+
+  expect(read.result).toStrictEqual({
+    widget: expect.toBeString(),
+    name: expect.toBeString(),
+    instance: region.instance,
+    inputs: {},
+    retired: false,
+    placements: [{ device: region.deviceID, region: 'pond', layout: null }],
+    live: [
+      {
+        device: region.deviceID,
+        region: 'pond',
+        revision: region.shown.split('.')[1] ?? '',
+        inputs: {},
+        handlers: row.handlers,
+        reportedAt: new Date(ctx.clock.now()).toISOString(),
+        errors: [],
+      },
+    ],
+    ...row.more,
+  });
+});
+
+test('it counts only the mounted views that report an input handler and drops them on unmount', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+
+  invariant(region.page);
+
+  const first = { page: region.page.id, view: crypto.randomUUID() };
+  const second = { page: region.page.id, view: crypto.randomUUID() };
+
+  await region.client.devices.pageStatus({
+    ...first,
+    status: { inputKey: region.page.inputKey, handlers: ['onInputsChanged'] },
+  });
+
+  await region.client.devices.pageStatus({
+    ...second,
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  await region.client.devices.pageStatus({ ...second, status: null });
+
+  const saved = await ctx.call('widget.set_inputs', {
+    instance: region.instance,
+    inputs: { colour: 'green' },
+  });
+
+  region.stop();
+
+  invariant(saved.status === 'ok');
+
+  expect(saved.result).toStrictEqual({
+    instance: region.instance,
+    inputs: { colour: 'green' },
+    mounted: 1,
+    listening: 1,
+  });
+});
+
+test('it counts a mounted view without an input handler separately from listeners', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+
+  invariant(region.page);
+
+  await region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: ['onMessage'] },
+  });
+
+  const saved = await ctx.call('widget.set_inputs', {
+    instance: region.instance,
+    inputs: { value: 4 },
+  });
+
+  region.stop();
+
+  invariant(saved.status === 'ok');
+
+  expect(saved.result).toStrictEqual({
+    instance: region.instance,
+    inputs: { value: 4 },
+    mounted: 1,
+    listening: 0,
+  });
+});
+
+test('it refuses a report for a different device', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+  const other = await ctx.enrol('device', 'Kitchen display');
+
+  invariant(region.page);
+
+  const result = other.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  await Promise.allSettled([result]);
+
+  const reports = ctx.streams.readViews(region.instance);
+
+  region.stop();
+
+  expect(result).rejects.toMatchObject({ code: 'STALE' });
+  expect(reports).toStrictEqual([]);
+});
+
+test('it refuses a report for inputs the screen never received', async () => {
+  const ctx = await setupTest();
+  const region = await ctx.startRegionDevice();
+
+  invariant(region.page);
+
+  const result = region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: crypto.randomUUID(), handlers: [] },
+  });
+
+  await Promise.allSettled([result]);
+
+  const reports = ctx.streams.readViews(region.instance);
+
+  region.stop();
+
+  expect(result).rejects.toMatchObject({ code: 'STALE' });
+  expect(reports).toStrictEqual([]);
+});
+
 test('it keeps an error that a device reports for the content its region shows, for device.preview', async () => {
   const ctx = await setupTest();
   const region = await ctx.startRegionDevice();
@@ -1356,7 +1607,7 @@ test('it refuses an error for content that its region no longer shows, and keeps
 
 test('it keeps an event that a page sends, with its data, on the conversation thread', async () => {
   const ctx = await setupTest();
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
 
   await page.client.devices.pageEvent({
     region: 'pond',
@@ -1380,6 +1631,8 @@ test('it keeps an event that a page sends, with its data, on the conversation th
       deviceName: 'desk panel',
       region: 'pond',
       shown: page.shown ?? '',
+      instance: page.instance,
+      revision: expect.any(String),
       name: 'touched',
       wake: false,
     },
@@ -1389,7 +1642,7 @@ test('it keeps an event that a page sends, with its data, on the conversation th
 
 test('it refuses an event for content that its region no longer shows, and keeps nothing', async () => {
   const ctx = await setupTest();
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
 
   const refused = page.client.devices.pageEvent({
     region: 'pond',
@@ -1414,12 +1667,16 @@ test('it refuses an event from a region that shows no page', async () => {
   const ctx = await setupTest();
   const region = await ctx.startRegionDevice();
 
+  await ctx.call('device.region', { device: region.deviceID, region: 'pond', instance: null });
+
   const refused = region.client.devices.pageEvent({
     region: 'pond',
     shown: region.shown ?? '',
     name: 'touched',
     wake: false,
   });
+
+  await Promise.allSettled([refused]);
 
   expect(refused).rejects.toMatchObject({ code: 'STALE' });
 
@@ -1428,7 +1685,7 @@ test('it refuses an event from a region that shows no page', async () => {
 
 test('it refuses an event with data past 2 KiB', async () => {
   const ctx = await setupTest();
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
 
   const refused = page.client.devices.pageEvent({
     region: 'pond',
@@ -1461,7 +1718,7 @@ test('it wakes the conversation with an event that asks for it, when the convers
 
   await createConversationTask(ctx.context);
 
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
 
   await page.client.devices.pageEvent({
     region: 'pond',
@@ -1480,10 +1737,67 @@ test('it wakes the conversation with an event that asks for it, when the convers
   expect(event?.record.payload['wake']).toBe(true);
 });
 
+test('it refuses a widget status report once the client locks', async () => {
+  const ctx = await setupTest();
+
+  await seedPasskey(ctx.context, { caller: ctx.owner.caller });
+
+  const region = await ctx.startRegionDevice({ html: '<output></output>' }, 'full');
+
+  invariant(region.page);
+
+  await region.client.sessions.lock({});
+
+  const result = region.client.devices.pageStatus({
+    page: region.page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: region.page.inputKey, handlers: [] },
+  });
+
+  await Promise.allSettled([result]);
+
+  region.stop();
+
+  expect(result).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+});
+
+test('it stops serving a full session’s frame when the browser locks', async () => {
+  const ctx = await setupTest();
+
+  await seedPasskey(ctx.context, { caller: ctx.owner.caller });
+
+  const page = await ctx.startRegionDevice(
+    { html: '<p>Reeds</p>', files: [{ path: 'theme.css', body: 'p{color:green}' }] },
+    'full',
+  );
+
+  const base = `${ctx.url}/rpc/device/frames/${page.frame ?? ''}`;
+
+  const readStatuses = async () => {
+    const frame = await fetch(`${base}/index.html?entry`);
+    const asset = await fetch(`${base}/theme.css`);
+
+    await frame.body?.cancel();
+    await asset.body?.cancel();
+
+    return [frame.status, asset.status];
+  };
+
+  const before = await readStatuses();
+
+  await page.client.sessions.lock({});
+
+  const after = await readStatuses();
+
+  page.stop();
+
+  expect({ before, after }).toStrictEqual({ before: [200, 200], after: [404, 404] });
+});
+
 test('it serves a page by its frame ticket with no session and no client header', async () => {
   const ctx = await setupTest();
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
-  const response = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}`);
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
+  const response = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}/index.html?entry`);
 
   page.stop();
 
@@ -1504,26 +1818,32 @@ test('it serves a page by its frame ticket with no session and no client header'
 
 test('it names its own origin in the policy of a frame', async () => {
   const ctx = await setupTest();
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
 
-  const response = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}`, {
-    headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'nixie.test' },
-  });
+  const response = await fetch(
+    `${ctx.url}/rpc/device/frames/${page.frame ?? ''}/index.html?entry`,
+    {
+      headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'nixie.test' },
+    },
+  );
 
   page.stop();
 
   expect(response.headers.get('content-security-policy')).toContain(
-    'img-src https://nixie.test/rpc/device/images/ data:',
+    `img-src https://nixie.test/rpc/device/images/ https://nixie.test/rpc/device/frames/${page.frame}/ data:`,
   );
 });
 
 test('it ignores a forwarded host that could add to the policy', async () => {
   const ctx = await setupTest();
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
 
-  const response = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}`, {
-    headers: { 'x-forwarded-host': 'evil.test; connect-src *' },
-  });
+  const response = await fetch(
+    `${ctx.url}/rpc/device/frames/${page.frame ?? ''}/index.html?entry`,
+    {
+      headers: { 'x-forwarded-host': 'evil.test; connect-src *' },
+    },
+  );
 
   page.stop();
 
@@ -1539,15 +1859,16 @@ test('it answers 404 for a frame ticket that nobody issued', async () => {
 
 test('it answers 404 for a frame ticket once new content replaced the page', async () => {
   const ctx = await setupTest();
-  const page = await ctx.startRegionDevice({ kind: 'html', html: '<p>ripples</p>' });
+  const page = await ctx.startRegionDevice({ html: '<p>ripples</p>' });
+  const replacement = await seedWidget(ctx, { html: '<p>other</p>' });
 
   await ctx.call('device.region', {
     device: page.deviceID,
     region: 'pond',
-    content: { kind: 'html', html: '<p>other</p>' },
+    instance: replacement,
   });
 
-  const response = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}`);
+  const response = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}/index.html?entry`);
 
   page.stop();
 
@@ -1564,19 +1885,18 @@ test('it serves a declared image by its image ticket and no other image', async 
   });
 
   const page = await ctx.startRegionDevice({
-    kind: 'html',
     html: '<p>ripples</p>',
     images: ['k3x9m2p7qa'],
   });
 
-  const framed = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}`);
+  const framed = await fetch(`${ctx.url}/rpc/device/frames/${page.frame ?? ''}/index.html?entry`);
   const frame = await framed.text();
 
   const found = /"k3x9m2p7qa":"[^"]*\/rpc\/device\/images\/(?<ticket>[^"]+)"/u.exec(frame);
   const ticket = found?.groups?.['ticket'] ?? '';
 
   const image = await fetch(`${ctx.url}/rpc/device/images/${ticket}`);
-  const other = await fetch(`${ctx.url}/rpc/device/images/${page.frame ?? ''}`);
+  const other = await fetch(`${ctx.url}/rpc/device/images/${page.frame ?? ''}/index.html?entry`);
 
   page.stop();
 
@@ -1664,7 +1984,6 @@ test('it answers a page the fetch that its region declared, and refuses the othe
   const ctx = await setupTest();
 
   const page = await ctx.startRegionDevice({
-    kind: 'html',
     html: '<p>tides</p>',
     fetches: [{ url: 'https://tides.example/today' }],
   });
@@ -1718,7 +2037,6 @@ test('it answers a refused fetch to the page as REFUSED', async () => {
   const ctx = await setupTest();
 
   const page = await ctx.startRegionDevice({
-    kind: 'html',
     html: '<p>tides</p>',
     fetches: [{ url: 'https://tides.example/today' }],
   });

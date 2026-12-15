@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import type { DeviceEvent } from '@heynixie/contract';
 import { waitForCondition } from '@heynixie/testing';
 import { deviceStore } from '../mocks/device-store';
 import { brokenImage } from '../mocks/mock-device-procedures';
@@ -548,20 +549,18 @@ test('it sends to the server the event that a page in a frame raises', async () 
   ]);
 });
 
-test('it hands a message from the assistant to the page, and again to a page that loads again', async () => {
+test('it delivers only the transient message sent on each connection', async () => {
   const ctx = await setupTest();
 
   ctx.serveFrame('f1', `<script>nixie.onMessage((data) => nixie.send('echo', data));</script>`);
 
-  deviceStore.messageHolder.messages = [
-    {
-      kind: 'message',
-      region: 'pond',
-      shown: 'sh1',
-      data: { text: 'hello' },
-      retain: true,
-    },
-  ];
+  const first = Promise.withResolvers<Extract<DeviceEvent, { kind: 'message' }> | null>();
+
+  onTestFinished(() => {
+    first.resolve(null);
+  });
+
+  deviceStore.messageHolder.next = first.promise;
 
   deviceStore.layoutHolder.layout = {
     columns: ['1fr'],
@@ -583,20 +582,32 @@ test('it hands a message from the assistant to the page, and again to a page tha
 
   await ctx.switchScreenOn();
 
-  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 1, {
-    timeoutMs: 8000,
+  await waitForPage(ctx.view, `document.querySelector('iframe[title="Page pond"]') !== null`);
+
+  first.resolve({ kind: 'message', region: 'pond', shown: 'sh1', data: { text: 'hello' } });
+
+  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 1);
+
+  const second = Promise.withResolvers<Extract<DeviceEvent, { kind: 'message' }> | null>();
+
+  onTestFinished(() => {
+    second.resolve(null);
   });
 
-  // the screen stays on across a reload, so the page's frame loads again at once
+  deviceStore.messageHolder.next = second.promise;
+
+  // The screen stays on across a reload, so the page's frame loads again at once.
   await ctx.view.navigate(`${ctx.appURL}/device`);
 
-  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 2, {
-    timeoutMs: 8000,
-  });
+  await waitForPage(ctx.view, `document.querySelector('iframe[title="Page pond"]') !== null`);
+
+  second.resolve({ kind: 'message', region: 'pond', shown: 'sh1', data: { text: 'goodbye' } });
+
+  await waitForCondition(() => deviceStore.pageEvents.findMany().length === 2);
 
   expect(deviceStore.pageEvents.findMany().map((event) => event.data)).toStrictEqual([
     { text: 'hello' },
-    { text: 'hello' },
+    { text: 'goodbye' },
   ]);
 });
 
@@ -635,4 +646,59 @@ test('it reports to the server an error that a page in a frame raises', async ()
   expect(
     deviceStore.pageErrors.findMany().map((error) => [error.region, error.shown, error.message]),
   ).toStrictEqual([['pond', 'sh1', expect.stringContaining('x is undefined')]]);
+});
+
+test('it reports the mounted widget’s inputs and the handlers it registers after load', async () => {
+  const ctx = await setupTest();
+
+  const page = { id: crypto.randomUUID(), inputKey: crypto.randomUUID() };
+
+  ctx.serveFrame(
+    'river',
+    `<script>
+    nixie.onMessage(() => {});
+    nixie.onData(() => {});
+    window.addEventListener('load', () => nixie.onInputsChanged(() => {}));
+  </script>`,
+  );
+
+  deviceStore.layoutHolder.layout = {
+    columns: ['1fr'],
+    rows: ['1fr'],
+    regions: [
+      {
+        name: 'gauge',
+        column: 1,
+        row: 1,
+        columnSpan: 1,
+        rowSpan: 1,
+        background: null,
+        content: { kind: 'html', frame: 'river', images: [], inputs: { depth: 3 }, page },
+        shown: 'sh2',
+        until: null,
+      },
+    ],
+  };
+
+  await ctx.switchScreenOn();
+
+  await waitForCondition(() => deviceStore.pageStatuses.at(-1)?.status?.inputKey === page.inputKey);
+
+  const first = deviceStore.pageStatuses.at(-1);
+
+  await ctx.view.evaluate(
+    `(document.querySelector('iframe[title="Page gauge"]').contentWindow.postMessage({ nixie: true, type: 'inspect' }, '*'), true)`,
+  );
+
+  await waitForCondition(() => deviceStore.pageStatuses.length === 2);
+
+  const repeated = deviceStore.pageStatuses.at(-1);
+
+  expect(first).toStrictEqual({
+    page: page.id,
+    view: expect.toBeString(),
+    status: { inputKey: page.inputKey, handlers: ['onInputsChanged', 'onMessage', 'onData'] },
+  });
+
+  expect(repeated).toStrictEqual(first);
 });

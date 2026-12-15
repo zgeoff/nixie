@@ -2,6 +2,7 @@ import { buildGuardedForms, hasMarkedForm, scrubMarkedText } from '@heynixie/egr
 import type { GuardedValue } from '@heynixie/egress/credential';
 import type { VaultGuard } from '../types';
 import type { SecretHolder, SecretHolderReader } from './make-secret-holder-reader';
+import { pickRequestOrigin } from './pick-request-origin';
 
 // Keeps each vault secret out of what the model reads and out of a URL that leaves for another site.
 // A password shorter than the minimum is never matched, as the one minimum of every scrub says.
@@ -34,6 +35,18 @@ export function createVaultGuard(holders: SecretHolderReader, minChars: number):
       const found = await holders.read();
 
       return pickURLRefusal(url, found, minChars);
+    },
+    probeBrowserSecret: async (text) => {
+      const found = await holders.read();
+
+      const origin = pickRequestOrigin(text);
+
+      return found.some(
+        (holder) =>
+          !holder.isCardCode &&
+          (holder.part !== 'password' || !holder.origins.includes(origin)) &&
+          isCarried(text, holder, minChars),
+      );
     },
   };
 }

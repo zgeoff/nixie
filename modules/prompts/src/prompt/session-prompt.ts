@@ -17,10 +17,13 @@ export const sessionPrompt: PromptEntry<SessionContext> = {
       text: '{{ skillCatalog }}\n\n',
       isShown: (context) => context.skillCatalog !== null,
     },
+    placementReminder: {
+      text: '\n- Set a reminder for anything owed by a time, theirs or yours.',
+      isShown: (context) => context.canSetReminder !== false,
+    },
     placement: {
       text: `Where you put things:
-- Store a fact in memory: something about {{ owner.name }}, a deal between you, something that happened, or something about you. One fact per item.
-- Set a reminder for anything owed by a time, theirs or yours.
+- Store a fact in memory: something about {{ owner.name }}, a deal between you, something that happened, or something about you. One fact per item.{{ parts.placementReminder }}
 - Write a procedure into a skill for that job.
 - Keep a stretch of the conversation as a moment when you'll want its exact words later.
 - Write a note for research, a long thought, or a page you work from. When a fact, a deadline or a procedure turns up in a note, put it in its own place as well.`,

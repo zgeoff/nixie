@@ -296,7 +296,13 @@ function answerPullList(call: MockCall): Response {
 
   return answerJSON(
     githubContract.listPulls,
-    listed.map((pull) => toPullJSON(pull)),
+    listed.map((pull) => {
+      const ref = githubStore.refs.findFirst((item) =>
+        item.where({ repository: pull.repository, branch: pull.head }),
+      );
+
+      return Object.assign(toPullJSON(pull), { head: { sha: ref?.sha ?? 'missing' } });
+    }),
   );
 }
 

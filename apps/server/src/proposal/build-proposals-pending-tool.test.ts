@@ -17,19 +17,7 @@ async function setupTest() {
   const api = await createTestClient(nixie);
 
   // An ask rule holds each memory write, so the call waits as an action proposal
-  const propose = async (text: string) => {
-    nixie.guest.addReplies(
-      {
-        toolUse: {
-          name: 'memory.remember',
-          input: { gist: 'a gist', topic: 'a topic', text, eventIDs: ['1'] },
-        },
-      },
-      { text: 'Noted.' },
-    );
-
-    await sendClientMessage(api.client, { text: `Note down: ${text}` }, 'Noted.');
-
+  const readProposal = async () => {
     const listed = await api.client.approvals.listItems();
 
     const newest = listed.items.at(-1);
@@ -56,7 +44,23 @@ async function setupTest() {
     };
   };
 
-  return { nixie, api, propose, readLastResult };
+  const propose = async (text: string) => {
+    nixie.guest.addReplies(
+      {
+        toolUse: {
+          name: 'memory.remember',
+          input: { gist: 'a gist', topic: 'a topic', text, eventIDs: ['1'] },
+        },
+      },
+      { text: 'Noted.' },
+    );
+
+    await sendClientMessage(api.client, { text: `Note down: ${text}` }, 'Noted.');
+
+    return readProposal();
+  };
+
+  return { nixie, api, propose, readLastResult, readProposal };
 }
 
 test('it lists a held memory write of the conversation as an action proposal with the line of its card', async () => {
@@ -103,16 +107,34 @@ test("it lists none of the conversation's proposals under tasks when it started 
 
 test('it lists a card as not seen yet until the user had it on screen, then as seen with the time', async () => {
   const ctx = await setupTest();
-  const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposal.list_pending', input: { by: 'me' } } },
+    {
+      toolUses: [
+        {
+          name: 'memory.remember',
+          input: {
+            gist: 'a hobby',
+            topic: 'ceramics',
+            text: 'Collects blue pottery',
+            eventIDs: ['1'],
+          },
+        },
+        { name: 'proposal.list_pending', input: { by: 'me' } },
+      ],
+    },
     { text: 'One waits.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'What waits?' }, 'One waits.');
+  await sendClientMessage(
+    ctx.api.client,
+    { text: 'I collect blue pottery. Save that and list pending cards.' },
+    'One waits.',
+  );
 
   const before = ctx.readLastResult();
+
+  const proposed = await ctx.readProposal();
 
   await ctx.api.client.approvals.markSeen({ proposalID: proposed.proposalID });
 
@@ -125,9 +147,18 @@ test('it lists a card as not seen yet until the user had it on screen, then as s
 
   const after = ctx.readLastResult();
 
-  expect(before).toMatchObject({ result: { proposals: [{ seen: 'not seen yet' }] } });
+  expect(before).toMatchObject({
+    result: { proposals: [{ shortID: proposed.shortID, seen: 'not seen yet' }] },
+  });
 
   expect(after).toMatchObject({
-    result: { proposals: [{ seen: expect.stringMatching(/^seen \d{4}-\d{2}-\d{2}T[\d:.]+Z$/u) }] },
+    result: {
+      proposals: [
+        {
+          shortID: proposed.shortID,
+          seen: expect.stringMatching(/^seen \d{4}-\d{2}-\d{2}T[\d:.]+Z$/u),
+        },
+      ],
+    },
   });
 });

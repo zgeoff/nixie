@@ -68,6 +68,9 @@ function RegionBody(props: RegionBodyProps): ReactNode {
     return props.shown === null ? null : (
       <PageRegion
         frame={content.frame}
+        page={content.page}
+        entry={content.entry}
+        inputs={content.inputs}
         key={`${props.shown}/${content.frame}`}
         messages={props.messages}
         notices={props.notices}

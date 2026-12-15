@@ -69,13 +69,13 @@ You can use patterns and these keywords in a rule's destinations.
 | `@assistant` | it matches the assistant's configured mailbox address                           |
 | `@task`      | the definition of the task run that makes the call names it in its destinations |
 
-Nixie treats `@self` in older rules as `@owner`. Both match the assistant's mailbox only if a
-directory entry marked `self` covers that address. If the user hasn't configured a mailbox for the
-assistant, `@assistant` matches nothing.
+Nixie reads `@self` as `@owner`, because rules that nixie stored before `@owner` existed still hold
+it. Both match the assistant's mailbox only if a directory entry marked `self` covers that address.
+If the user hasn't configured a mailbox for the assistant, `@assistant` matches nothing.
 
 `@task` covers nothing for a call made outside a task run, and a task definition's destinations give
-no permission unless a rule names `@task`. A pattern that starts with `@` and is no keyword fails
-the rules file's check.
+no permission unless a rule names `@task`. A pattern that starts with `@` and is neither a keyword
+nor `@self` fails the rules file's check.
 
 The outcome of a rule decides how its patterns match. An allow rule reads a pattern as text, so `*`
 covers every destination, email addresses included, and `*@example.org` covers each address at that
@@ -114,29 +114,20 @@ declaration requires a destination, the evaluator needs one before allowing the 
 model decides whether the user asked for a call: the user's rules are the consent, as
 [decision 0059](../../decisions/0059-the-rules-are-the-consent.md) records.
 
-A memory write is an ordinary call. The
-[starter rule `allow-memory-writes`](../../../deploy/compose/definitions/rules/starter.yaml) names
-the memory tools it allows. An unpin declares the `note` effect, so `allow-notes` allows it. A call
-that no rule allows asks as an action proposal like any other. To allow a self-note write but not a
-write about the user, check the call's `subject` argument in a rule.
+You can grant two tools different permissions even when both declare `write`. In the
+[starter rules](../../../deploy/compose/definitions/rules/starter.yaml), keep `draft-widgets` and
+remove `manage-displays` to let the assistant edit a widget but ask before publishing it. Check for
+other rules that allow the same call. A destination filter alone still allows a write with no
+destination, so name the tools you mean to allow.
 
-## Rules from an earlier release
+When the assistant publishes a widget with a feed, places it in a region or restores a layout with
+feeds, one rule must cover `write`, `fetch` and every source host, even with the screen offline. To
+save a preview, the assistant needs `read` and `write` together. To view it, the assistant needs
+only `read`.
 
-An allow rule that lists no destinations and covers an effect beyond read and fetch once let a send
-or a write reach only the places the user knows, the user's own places and the places of the task
-run. The seed keeps that meaning for such a rule while the snapshot lists its ID: the rule covers a
-call with such an effect as if it held `@known`, `@self` and `@task`, and covers a call that only
-reads or fetches as written. The snapshot lists these rules when the snapshot in force before it
-listed them or came from before the marks, and it lists none once every such rule names its
-destinations, so a rule written after that means what it says. The seed logs
-`definitions.rules_read_with_old_destinations` with the IDs, and the rolling rules export writes the
-destinations into each rule's file.
-
-A snapshot from before the marks holds a level for each place and no place rule. A call that runs
-under such a snapshot decides under the place rules that those levels stand for, and the seed writes
-the same rules once, as changes of nixie's own, when it first replaces such a snapshot. A place rule
-that the definitions repo already holds stays as the repo wrote it, and the seed logs
-`definitions.place_rule_kept`.
+The assistant can pin and unpin memories under `allow-memory-writes`. Both calls declare
+`memory_write`. To allow the assistant to write about itself alone, check the call's `subject`
+argument in a rule.
 
 ## Recorded decisions and attempts
 

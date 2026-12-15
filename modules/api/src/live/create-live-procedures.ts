@@ -1,4 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import { streamWhileOpen } from '../client-lock/stream-while-open';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
@@ -44,14 +45,19 @@ export function createLiveProcedures(context: APIContext) {
         throw options.errors.FORBIDDEN();
       }
 
-      return streamLivePage(context, caller, {
-        head,
-        afterSequence: input.afterSequence,
-        lastEventID: options.lastEventId,
-        thread: input.thread,
-        clipPayloads: input.clipPayloads,
+      return streamWhileOpen(context, {
+        identityID: caller.identityID,
         signal: options.signal,
-        buildUnauthorized: options.errors.UNAUTHORIZED,
+        open: (signal) =>
+          streamLivePage(context, caller, {
+            head,
+            afterSequence: input.afterSequence,
+            lastEventID: options.lastEventId,
+            thread: input.thread,
+            clipPayloads: input.clipPayloads,
+            signal,
+            buildUnauthorized: options.errors.UNAUTHORIZED,
+          }),
       });
     }),
   };

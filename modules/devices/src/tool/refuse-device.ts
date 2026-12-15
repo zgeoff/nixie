@@ -24,7 +24,9 @@ const messages: Readonly<Record<string, string>> = {
   FETCHES_UNAVAILABLE: 'This nixie has no fetch sandbox, so a page can declare no fetch.',
   BAD_FETCH:
     'A declared fetch is not a public https URL, or two of them name the same URL. Each URL needs a host that is no address of a private network.',
-  NOT_A_PAGE: 'This region does not show a page. device.region with kind html puts one there.',
+  PLACEMENT_CHANGED: 'The layout or widget changed. Read the region and try again.',
+  WIDGET_CHANGED: 'The widget changed. Check its publication with widget.read before placing it.',
+  NOT_A_PAGE: 'This region does not show a page. Use device.region to place a widget.',
 };
 
 // A refusal that changed nothing: the code, and a sentence that says why. A detail replaces the

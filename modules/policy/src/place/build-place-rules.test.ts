@@ -49,7 +49,7 @@ test('#buildPlaceRules lets place-act cover every effect but a purchase, an orig
 
   expect(effects).toStrictEqual([...listPlaceActEffects()]);
 
-  const never = new Set(['spend', 'account_origin', 'account_create', 'install_package']);
+  const never = new Set(['spend', 'account_origin', 'account_create', 'install_package', 'note']);
 
   expect(effects.filter((effect) => never.has(effect))).toStrictEqual([]);
 });

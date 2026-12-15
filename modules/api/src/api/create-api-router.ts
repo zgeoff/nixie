@@ -31,6 +31,7 @@ import { createSessionProcedures } from '../session/create-session-procedures';
 import { createSpendOffProcedures } from '../session/create-spend-off-procedures';
 import { createVaultOffProcedures } from '../session/create-vault-off-procedures';
 import { createWalletOffProcedures } from '../session/create-wallet-off-procedures';
+import { createSurroundingsProcedures } from '../surroundings/create-surroundings-procedures';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { createBackupProcedures } from './create-backup-procedures';
@@ -98,6 +99,7 @@ export function createAPIRouter(
       signOut: createSignOutProcedure(context),
       ...createSessionProcedures(context),
     },
+    surroundings: createSurroundingsProcedures(context),
     tasks: { ...createTaskProcedures(context), ...views.tasks },
     triggers: views.triggers,
   });

@@ -11,6 +11,7 @@ import {
   buildTaskUndefineTool,
   buildTasksDefinitionsTool,
   checkPromptProposal,
+  readPromptSource,
 } from '@heynixie/definitions';
 import type { DeviceToolOptions } from '@heynixie/devices';
 import {
@@ -24,15 +25,9 @@ import { buildMcpServersTool } from '@heynixie/mcp';
 import { buildRelatedMemoryLookup } from '@heynixie/memory';
 import { buildNotebookTools } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
-import { buildPromptReadTool, buildPromptWriteTool } from '@heynixie/prompts';
-import {
-  buildReminderCancelTool,
-  buildReminderSetTool,
-  buildReminderSkipTool,
-  buildReminderSnoozeTool,
-  buildReminderUpdateTool,
-  buildRemindersListTool,
-} from '@heynixie/reminders';
+import type { PromptTarget } from '@heynixie/prompts';
+import { buildPromptEditTool, buildPromptReadTool } from '@heynixie/prompts';
+import { buildReminderTools } from '@heynixie/reminders';
 import { buildSilentEndTool } from '@heynixie/sessions/turn';
 import { readCoveringSkills } from '@heynixie/skills';
 import { buildTaskStartTool } from '@heynixie/tasks/runner';
@@ -127,6 +122,8 @@ export async function startConversationEndpoint(
     tools.vendor,
   );
 
+  const repo = tools.vendor?.repo;
+
   const promptContext = {
     log: options.context.log,
     clock: options.context.clock,
@@ -137,9 +134,31 @@ export async function startConversationEndpoint(
 
   // An approved override reaches the definitions only through the export's pull request, so
   // without the export the model gets no tool to propose one.
-  const prompts = tools.isPromptExported
-    ? [buildPromptReadTool(promptContext), buildPromptWriteTool(promptContext)]
-    : [buildPromptReadTool(promptContext)];
+  const readSource = async (id: PromptTarget) => {
+    invariant(repo);
+
+    const start = performance.now();
+
+    try {
+      return await readPromptSource(options.context.log.writer.db, repo, id);
+    } catch (error) {
+      options.log('prompts.read_failed', { id, ...toErrorFields(error) }, 'error');
+      throw error;
+    } finally {
+      const durationMs = performance.now() - start;
+
+      if (durationMs > 1000) {
+        options.log('prompts.read_slow', { id, durationMs }, 'warn');
+      }
+    }
+  };
+
+  const editable = { ...promptContext, readSource };
+
+  const prompts =
+    repo === undefined
+      ? [buildPromptReadTool(promptContext)]
+      : [buildPromptReadTool(editable), buildPromptEditTool(editable)];
 
   const messaging = buildTaskMessaging(options.config);
 
@@ -178,6 +197,7 @@ export async function startConversationEndpoint(
   }, options.config.time.default_zone);
 
   const definitionToolOptions = {
+    remindersEnabled: options.config.reminders !== null,
     relatedMemory,
     readDefinitions: tools.readDefinitions,
     connections: { readUsable: tools.readToolConnections },
@@ -188,27 +208,23 @@ export async function startConversationEndpoint(
     ),
   };
 
-  const reminders = {
-    log: options.context.log,
-    definitions: options.context.definitions,
-    readZone: definitionToolOptions.readZone,
-    minGapMinutes: options.config.reminders.min_gap_minutes,
-    relatedMemory,
-  };
+  const reminders =
+    options.config.reminders === null
+      ? null
+      : buildReminderTools({
+          log: options.context.log,
+          definitions: options.context.definitions,
+          readZone: definitionToolOptions.readZone,
+          minGapMinutes: options.config.reminders.min_gap_minutes,
+          relatedMemory,
+        });
 
   const definitionTools = [
     buildTasksDefinitionsTool(definitionToolOptions),
     buildTasksRunsTool(options.context, messaging),
     buildTaskDefineTool(definitionToolOptions),
     buildTaskUndefineTool(definitionToolOptions),
-    buildReminderSetTool(reminders),
-    buildReminderUpdateTool(reminders),
-    buildReminderCancelTool(reminders),
-    buildReminderSnoozeTool(reminders),
-    buildReminderSkipTool(reminders),
   ];
-
-  const remindersList = buildRemindersListTool(reminders);
 
   // A task gets the skill tools with the skills its start names, so a start may name none of them
   // as a tool. The tools that list or change the task definitions and the tools that change the
@@ -219,6 +235,7 @@ export async function startConversationEndpoint(
     [
       ...skills,
       ...definitionTools,
+      ...(reminders?.conversationOnly ?? []),
       ...tools.computer.filter((tool) => handoverToolNames.some((name) => name === tool.name)),
     ],
     options.context.runSettings.reportDefaults,
@@ -296,6 +313,15 @@ export async function startConversationEndpoint(
           definitions: options.context.definitions,
           clock: options.context.clock,
           streams: deviceStreams,
+          readProjects: () => {
+            const projects = tools.readProjects();
+
+            if (!projects) {
+              throw new Error('a tool call ran before project storage started');
+            }
+
+            return projects;
+          },
           readCallSession: makeReadCallSession(options.context.log),
           fetching,
           ...(tools.render === null
@@ -360,7 +386,8 @@ export async function startConversationEndpoint(
     ...devices,
     ...tools.ringTools,
     ...definitionTools,
-    remindersList,
+    ...(reminders?.conversationOnly ?? []),
+    ...(reminders?.availableToTasks ?? []),
     buildContactTool(requirePlaces),
     buildPlacesProposeTool(requirePlaces),
     buildPlacesNarrowTool(requirePlaces),

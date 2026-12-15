@@ -9,6 +9,8 @@ test.each([
   { tool: 'phone.forget', outcome: 'allow' },
   { tool: 'image.forget', outcome: 'allow' },
   { tool: 'forget.message', outcome: 'ask' },
+  { tool: 'device.layout_remove', outcome: 'ask' },
+  { tool: 'forget.retry', outcome: 'allow' },
   { tool: 'drive.trash', outcome: 'ask' },
   { tool: 'archive.remove', outcome: 'ask' },
 ])('it applies the starter delete rules to $tool with outcome $outcome', async (row) => {
@@ -25,9 +27,9 @@ test.each([
   expect(result.decision.outcome).toBe(row.outcome);
 });
 
-test('it allows a sandbox task start with memory read and no persona, under the starter rule for notes', async () => {
+test('it allows a sandbox task start with memory read and no persona, under the starter task rule', async () => {
   const decide = readStarterDecisionPoint(() => ({
-    effects: ['note'],
+    effects: ['write'],
     destinations: [],
     amount: null,
     content: ['name', 'brief'],
@@ -42,7 +44,7 @@ test('it allows a sandbox task start with memory read and no persona, under the 
     }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-notes' } });
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-tasks' } });
 });
 
 test('it allows computer.take_back, under the starter rule for taking the computer back', async () => {
@@ -61,9 +63,9 @@ test('it allows computer.take_back, under the starter rule for taking the comput
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-take-back' } });
 });
 
-test('it allows a sandbox task start that keeps the persona, under the starter rule for notes', async () => {
+test('it allows a sandbox task start that keeps the persona, under the starter task rule', async () => {
   const decide = readStarterDecisionPoint(() => ({
-    effects: ['note'],
+    effects: ['write'],
     destinations: [],
     amount: null,
     content: ['name', 'brief'],
@@ -78,12 +80,12 @@ test('it allows a sandbox task start that keeps the persona, under the starter r
     }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-notes' } });
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-tasks' } });
 });
 
-test('it allows task.close with no approval, under the starter rule for notes', async () => {
+test('it allows task.close with no approval, under the starter task rule', async () => {
   const decide = readStarterDecisionPoint(() => ({
-    effects: ['note'],
+    effects: ['write'],
     destinations: [],
     amount: null,
     content: [],
@@ -98,7 +100,7 @@ test('it allows task.close with no approval, under the starter rule for notes', 
     }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-notes' } });
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-tasks' } });
 });
 
 test.each([

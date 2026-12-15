@@ -38,6 +38,10 @@ async function setupTest() {
 
   const view = new Bun.WebView({ backend: 'chrome' });
 
+  onTestFinished(async () => {
+    await view.cdp('Emulation.clearDeviceMetricsOverride');
+  });
+
   onTestFinished(() => {
     view.close();
   });
@@ -134,8 +138,13 @@ test('it checks again in the browser when the server render gets no cookie that 
     { timeout: 10_000 },
   );
 
-  expect(ctx.api.requests.slice(0, 2)).toStrictEqual([
+  expect(ctx.api.requests.slice(0, 3)).toStrictEqual([
     { authorization: null, cookie: null, path: '/rpc/conversation/read' },
+    {
+      authorization: null,
+      cookie: `nixie_session=${session.token}`,
+      path: '/rpc/sessions/lockState',
+    },
     {
       authorization: null,
       cookie: `nixie_session=${session.token}`,
@@ -213,6 +222,7 @@ test('it shows the enrolment form once the browser finds that it holds no sessio
 
   expect(ctx.api.requests).toStrictEqual([
     { authorization: null, cookie: null, path: '/rpc/conversation/read' },
+    { authorization: null, cookie: null, path: '/rpc/sessions/lockState' },
     { authorization: null, cookie: null, path: '/rpc/conversation/read' },
   ]);
 });
@@ -278,6 +288,9 @@ test('it shows a reminder with its note and the time it was set for', async () =
   setupBrowserTimeZone('Europe/Lisbon');
 
   const ctx = await setupTest();
+
+  await ctx.view.cdp('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Lisbon' });
+
   const session = await store.sessions.create({});
 
   await store.records.create({
@@ -555,6 +568,53 @@ test('it keeps a dismissed toast hidden after a reload of the conversation, and 
   ).toBe('pending');
 });
 
+test('it keeps the permission summary under the pointer when the approval expands on a phone', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+
+  const row = await store.approvalRows.create({
+    sentence: 'Send the studio timetable.',
+    choices: ['approve', 'always_allow', 'defer', 'decline'],
+    ruleHash: 'sha256:rule',
+    ruleSentence: 'Allow mail.send to workshops@example.org.',
+  });
+
+  await store.records.create({
+    kind: 'policy.action_proposed',
+    proposal: { proposalID: row.proposalID, shortID: row.shortID },
+  });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    deviceScaleFactor: 1,
+    height: 780,
+    mobile: false,
+    width: 360,
+  });
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+
+  const disclosure = 'aside[aria-label="Approval"] details[aria-label="Remember a permission"]';
+  const summary = `${disclosure} > summary`;
+
+  await waitForPage(ctx.view, `document.querySelector('${summary}') !== null`);
+
+  const position = `document.querySelector('${summary}').getBoundingClientRect().top`;
+
+  const top = await ctx.view.evaluate(position);
+
+  await ctx.view.click(summary);
+
+  await waitForPage(ctx.view, `document.querySelector('${disclosure}').open`);
+
+  const expandedTop = await ctx.view.evaluate(position);
+
+  expect(expandedTop).toBe(top);
+
+  expect(
+    store.approvalRows.findFirst((query) => query.where({ proposalID: row.proposalID }))?.state,
+  ).toBe('pending');
+});
+
 test('it lets the Menu button take a click while a toast is open on a short screen', async () => {
   const ctx = await setupTest();
   const session = await store.sessions.create({});
@@ -583,6 +643,23 @@ test('it lets the Menu button take a click while a toast is open on a short scre
     10_000,
   );
 
+  const fitsScreen = await runInPage(
+    ctx.view,
+    (selector: string) => {
+      const toast = document.querySelector(selector);
+
+      if (toast === null) {
+        return false;
+      }
+
+      const rect = toast.getBoundingClientRect();
+
+      return rect.left >= 0 && rect.right <= innerWidth && toast.scrollWidth <= toast.clientWidth;
+    },
+    'aside[aria-label="Approval"]',
+    z.boolean(),
+  );
+
   const topmostIsMenu = await ctx.view.evaluate(
     `(() => {
       const rect = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
@@ -591,6 +668,7 @@ test('it lets the Menu button take a click while a toast is open on a short scre
     })()`,
   );
 
+  expect(fitsScreen).toBe(true);
   expect(topmostIsMenu).toBe(true);
 });
 
@@ -614,14 +692,16 @@ test('it keeps the switch for what the model was sent on across a reload of the 
   await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
 
   const transcriptSwitch = `[...document.querySelectorAll('label')].find((label) => label.textContent.includes('Show what the model was sent'))?.querySelector('input')`;
+  const checkbox = 'input[type=checkbox]:not([role=switch])';
 
   await waitForPage(
     ctx.view,
-    `${transcriptSwitch}?.disabled === false && document.querySelectorAll('input[type=checkbox]').length === 1`,
+    `${transcriptSwitch}?.disabled === false &&
+      ${transcriptSwitch} === document.querySelector('${checkbox}')`,
     10_000,
   );
 
-  await ctx.view.click('input[type=checkbox]');
+  await ctx.view.click(checkbox);
 
   await waitForPage(ctx.view, `${transcriptSwitch}?.checked === true`);
 

@@ -93,6 +93,13 @@ export interface NixieTables {
     readonly result: string;
     readonly recorded_at: number;
   };
+  readonly client_locks: {
+    readonly identity_id: string;
+    readonly generation: number;
+    readonly is_manual: number;
+    readonly idle_ms: number | null;
+    readonly idle_until_ms: number | null;
+  };
   readonly closed_rule_proposals: {
     readonly proposal_hash: string;
   };
@@ -234,6 +241,15 @@ export interface NixieTables {
     readonly layout_sequence: number;
     readonly regions: string;
     readonly saved_at: number;
+  };
+  readonly device_widgets: {
+    readonly widget_id: string;
+    readonly draft: string;
+    readonly published: string | null;
+    readonly name: Uint8Array<ArrayBuffer>;
+    readonly bundle: Uint8Array<ArrayBuffer> | null;
+    readonly call_sequence: number | null;
+    readonly retired: number;
   };
   readonly devices: {
     readonly device_id: string;
@@ -633,11 +649,49 @@ export interface NixieTables {
     readonly name_sequence: number | null;
     readonly last_used_at: number | null;
   };
+  readonly project_blobs: {
+    readonly blob_id: string;
+    readonly sealed: Uint8Array<ArrayBuffer>;
+  };
+  readonly project_copies: {
+    readonly project_id: string;
+    readonly sequence: number;
+  };
+  readonly project_pending: {
+    readonly stage_id: string;
+    readonly key_id: string | null;
+    readonly blob_ids: string;
+  };
+  readonly project_pins: {
+    readonly project_id: string;
+    readonly reference: string;
+    readonly revision: string;
+  };
+  readonly project_revisions: {
+    readonly revision: string;
+    readonly project_id: string;
+    readonly operation: string;
+    readonly sequence: number;
+    readonly manifest: Uint8Array<ArrayBuffer>;
+  };
+  readonly project_versions: {
+    readonly blob_id: string;
+    readonly project_id: string;
+    readonly digest: string;
+    readonly size: number;
+  };
   readonly projection_changes: {
     readonly sequence: number;
     readonly projection: string;
     readonly row_key: string;
     readonly row: string | null;
+  };
+  readonly projects: {
+    readonly project_id: string;
+    readonly scope: string;
+    readonly key_id: string;
+    readonly head: string;
+    readonly state: string;
   };
   readonly prompt_approvals: {
     readonly approval_id: string;
@@ -1242,6 +1296,12 @@ export interface NixieTables {
     readonly bytes: number;
     readonly stored_at: number;
     readonly fetch_url: string | null;
+  };
+  readonly widget_instances: {
+    readonly instance_id: string;
+    readonly widget_id: string;
+    readonly state: Uint8Array<ArrayBuffer>;
+    readonly retired: number;
   };
   readonly written_skills: {
     readonly approval_id: string;

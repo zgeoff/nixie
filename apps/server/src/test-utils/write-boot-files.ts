@@ -65,14 +65,14 @@ export interface BootFileExtras {
 
   // skills that the first seed reads, which put the definitions at format 4 as well
   readonly skills?: readonly BootSkill[];
+  readonly conversationSkills?: readonly string[];
 
   // the text of a rules file beside the starter rules, for a test whose calls the starter rules ask about
   readonly extraRulesText?: string;
 
   readonly isBackupOn?: boolean;
 
-  // the test build turns every feature on; a suite of a nixie with neither the computer nor the code
-  // tool leaves their sections out
+  // Omit the default sections for these features. A test can still supply its own config.
   readonly isComputerOff?: boolean;
   readonly isCodeOff?: boolean;
   readonly isGoogleOff?: boolean;
@@ -122,6 +122,7 @@ export async function writeBootFiles(
     taskDefinitions: extras.taskDefinitions ?? [],
     voiceYaml: extras.voiceYaml ?? null,
     skills: extras.skills ?? [],
+    conversationSkills: extras.conversationSkills,
     extraRulesText: extras.extraRulesText ?? null,
   });
 
@@ -156,6 +157,7 @@ interface DefinitionsFiles {
   readonly taskDefinitions: readonly BootTaskDefinition[];
   readonly voiceYaml: string | null;
   readonly skills: readonly BootSkill[];
+  readonly conversationSkills: readonly string[] | undefined;
   readonly extraRulesText: string | null;
 }
 
@@ -166,7 +168,13 @@ async function writeDefinitions(definitionsDir: string, files: DefinitionsFiles)
       : 5;
 
   await mkdir(definitionsDir);
-  await writeFile(join(definitionsDir, 'nixie.yaml'), `format: ${String(format)}\n`);
+
+  const list =
+    files.conversationSkills === undefined
+      ? ''
+      : `skills: ${JSON.stringify(files.conversationSkills)}\n`;
+
+  await writeFile(join(definitionsDir, 'nixie.yaml'), `format: ${String(format)}\n${list}`);
   await writeFile(join(definitionsDir, 'persona.md'), 'You are nixie.\n');
 
   if (files.hasStarterRules) {
@@ -248,10 +256,10 @@ async function writeManifest(path: string, extras: BootFileExtras): Promise<void
 
   const manifest = {
     fetch: `ghcr.io/example/nixie-fetch@sha256:${'f'.repeat(64)}`,
-    ...(extras.isCodeOff === true
+    ...(extras.isCodeOff === true && !hasSection(extras, 'code')
       ? {}
       : { code: `ghcr.io/example/nixie-code@sha256:${'d'.repeat(64)}` }),
-    ...(extras.isComputerOff === true
+    ...(extras.isComputerOff === true && !hasSection(extras, 'computer')
       ? {}
       : { computer: `ghcr.io/example/nixie-computer@sha256:${'a'.repeat(64)}` }),
     render: `ghcr.io/example/nixie-render@sha256:${'b'.repeat(64)}`,
@@ -259,6 +267,10 @@ async function writeManifest(path: string, extras: BootFileExtras): Promise<void
   };
 
   await writeFile(path, JSON.stringify(manifest));
+}
+
+function hasSection(extras: BootFileExtras, name: string): boolean {
+  return extras.config.some((line) => line.startsWith(`${name}:`));
 }
 
 async function writeStubSops(path: string): Promise<void> {
@@ -285,11 +297,11 @@ function buildConfigLines(
     ...buildModelsLines(modelURL, extras),
     'imp:',
     `  url: ${extras.impd?.url ?? 'http://127.0.0.1:7070'}`,
-    ...(extras.isComputerOff === true ? [] : ['computer: {}']),
-    ...(extras.isCodeOff === true ? [] : ['code: {}']),
-    ...(extras.isGoogleOff === true || extras.config.includes('google:') ? [] : ['google: {}']),
-    ...(extras.isDevicesOff === true || extras.config.includes('devices:') ? [] : ['devices: {}']),
-    ...(extras.isMcpOff === true || extras.config.includes('mcp:') ? [] : ['mcp: {}']),
+    ...(extras.isComputerOff === true || hasSection(extras, 'computer') ? [] : ['computer: {}']),
+    ...(extras.isCodeOff === true || hasSection(extras, 'code') ? [] : ['code: {}']),
+    ...(extras.isGoogleOff === true || hasSection(extras, 'google') ? [] : ['google: {}']),
+    ...(extras.isDevicesOff === true || hasSection(extras, 'devices') ? [] : ['devices: {}']),
+    ...(extras.isMcpOff === true || hasSection(extras, 'mcp') ? [] : ['mcp: {}']),
     'definitions:',
     `  source: { kind: path, path: ${join(directory, 'definitions')} }`,
   ];

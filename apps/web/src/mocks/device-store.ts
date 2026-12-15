@@ -1,4 +1,4 @@
-import type { DeviceEvent } from '@heynixie/contract';
+import type { ContractInputs, ContractOutputs, DeviceEvent } from '@heynixie/contract';
 import { Collection } from '@msw/data';
 import { z } from 'zod';
 
@@ -50,14 +50,34 @@ const layoutHolder: { layout: Extract<DeviceEvent, { kind: 'layout' }>['layout']
   layout: null,
 };
 
-// the messages the stream sends to a device right after its layout, which a test sets
-const messageHolder: { messages: readonly Extract<DeviceEvent, { kind: 'message' }>[] } = {
-  messages: [],
+const messageHolder: { next: Promise<Extract<DeviceEvent, { kind: 'message' }> | null> | null } = {
+  next: null,
 };
 
+const retiredInstance = z.object({ instance: z.string(), name: z.string() });
+
+const retiredWidgets = new Collection({
+  schema: z.object({
+    widget: z.string(),
+    name: z.string(),
+    instances: z.array(retiredInstance),
+  }),
+});
+
+interface WidgetVersion {
+  readonly detail: ContractOutputs['devices']['readWidget'];
+  readonly source: Record<string, string>;
+}
+
+const pageStatuses: ContractInputs['devices']['pageStatus'][] = [];
+const widgetVersions: WidgetVersion[] = [];
+
 export const deviceStore = {
+  widgetVersions,
+  retiredWidgets,
   resizes,
   pageErrors,
+  pageStatuses,
   pageEvents,
   layoutHolder,
   messageHolder,
@@ -70,14 +90,20 @@ export const deviceStore = {
     screenSwitches.findFirst((query) => query.where({ sessionID }))?.isOn ??
     screenSessions.findFirst((query) => query.where({ sessionID })) === undefined,
   reset: (): void => {
+    widgetVersions.length = 0;
+
+    retiredWidgets.clear();
     resizes.clear();
     pageErrors.clear();
+
+    pageStatuses.length = 0;
+
     pageEvents.clear();
     sessionsWithoutDevice.clear();
     screenSessions.clear();
     screenSwitches.clear();
 
     layoutHolder.layout = null;
-    messageHolder.messages = [];
+    messageHolder.next = null;
   },
 };

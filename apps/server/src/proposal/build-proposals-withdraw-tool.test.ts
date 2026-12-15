@@ -13,11 +13,6 @@ function setupTest() {
       const answerSchema = z.object({ content: z.array(textBlock) });
 
       const nixie = await startInProcessNixie({
-        isGoogleOff: true,
-        isDevicesOff: true,
-        isMcpOff: true,
-        isComputerOff: true,
-        isCodeOff: true,
         extraRulesText: 'ask-memory-writes:\n  outcome: ask\n  effects: [memory_write]\n',
       });
 
@@ -47,8 +42,8 @@ function setupTest() {
         return { proposalID: newest.proposal.proposalID, shortID: newest.proposal.shortID };
       };
 
-      const readLastResult = () => {
-        const last = nixie.toolResults.at(-1);
+      const readResult = (index: number) => {
+        const last = nixie.toolResults.at(index);
 
         invariant(last);
 
@@ -64,7 +59,7 @@ function setupTest() {
         };
       };
 
-      return { nixie, api, propose, readLastResult };
+      return { nixie, api, propose, readResult };
     },
   };
 }
@@ -76,22 +71,22 @@ test('it withdraws an open proposal of the caller by its short ID, and the list 
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
-    { text: 'Withdrawn.' },
-  );
-
-  await sendClientMessage(ctx.api.client, { text: 'Never mind that one.' }, 'Withdrawn.');
-
-  const withdrawn = ctx.readLastResult();
-
-  ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposal.list_pending', input: {} } },
+    {
+      toolUses: [
+        { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } },
+        { name: 'proposal.list_pending', input: {} },
+      ],
+    },
     { text: 'Nothing waits.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'What waits?' }, 'Nothing waits.');
+  await sendClientMessage(
+    ctx.api.client,
+    { text: 'Withdraw it and list what remains.' },
+    'Nothing waits.',
+  );
 
-  expect([withdrawn.result, ctx.readLastResult().result]).toStrictEqual([
+  expect([ctx.readResult(-2).result, ctx.readResult(-1).result]).toStrictEqual([
     { status: 'withdrawn' },
     { proposals: [] },
   ]);
@@ -104,14 +99,19 @@ test('it says a proposal is closed when the caller withdraws it a second time', 
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
-    { text: 'Withdrawn.' },
-    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
+    {
+      toolUses: [
+        { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } },
+        { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } },
+      ],
+    },
     { text: 'Closed already.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'Never mind.' }, 'Withdrawn.');
-  await sendClientMessage(ctx.api.client, { text: 'Again.' }, 'Closed already.');
+  await sendClientMessage(ctx.api.client, { text: 'Withdraw it twice.' }, 'Closed already.');
 
-  expect(ctx.readLastResult().result).toStrictEqual({ status: 'closed' });
+  expect([ctx.readResult(-2).result, ctx.readResult(-1).result]).toStrictEqual([
+    { status: 'withdrawn' },
+    { status: 'closed' },
+  ]);
 });

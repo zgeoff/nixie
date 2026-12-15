@@ -1,7 +1,16 @@
+import type { ComputerReply } from '@heynixie/wire/computer';
 import type { BrowserContext, Page } from 'playwright-core';
+
+export type BrowserScanResult = 'blockedbyclient' | 'failed' | null;
 
 export interface Tab {
   readonly page: Page;
+
+  // A later navigation can start before the earlier scan finishes.
+  navigation: { refusal: Extract<ComputerReply, { kind: 'failed' }> | null };
+
+  // Only the fill in this tab waits for its outstanding scans.
+  fillScans: Set<Promise<BrowserScanResult>> | null;
 
   // the status of the tab's last navigation
   status: number;

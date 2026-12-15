@@ -2,6 +2,7 @@ import type { FeatureID } from '@heynixie/contract';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { LockNow } from '../client-lock/lock-now';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { isFeatureOn } from '../features/is-feature-on';
 import { useFeatures } from '../features/use-features';
@@ -32,7 +33,7 @@ const entries = [
   { exact: false, label: 'Device view', to: '/device-view', feature: 'devices' },
   { exact: false, label: 'Notebook', to: '/notebook' },
   { exact: false, label: 'Definitions', to: '/definitions' },
-  { exact: false, label: 'Reminders', to: '/reminders' },
+  { exact: false, label: 'Reminders', to: '/reminders', feature: 'reminders' },
   { exact: false, label: 'Spending', to: '/spend', feature: 'spend' },
   { exact: false, label: 'Vault', to: '/vault', feature: 'vault' },
   { exact: false, label: 'Wallet', to: '/wallet', feature: 'wallet' },
@@ -179,6 +180,7 @@ export function AppShell(props: AppShellProps): ReactNode {
             </Link>
           ))}
         </nav>
+        <LockNow className={menuButton} />
         <button
           aria-expanded={isOpen}
           aria-haspopup="dialog"

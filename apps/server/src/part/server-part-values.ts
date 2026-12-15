@@ -8,6 +8,7 @@ import type { DeviceStreams } from '@heynixie/devices';
 import type { Mcp } from '@heynixie/mcp';
 import type { LogIndex, StartedMemoryStore } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
+import type { Projects } from '@heynixie/projects';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { ServerCoding } from '../coding/create-server-coding';
@@ -87,6 +88,7 @@ export interface ServerPartValues {
   readonly turn_input_work: void;
   readonly memory: StartedMemoryStore;
   readonly notebook: NotebookStore;
+  readonly projects: Projects;
 
   readonly definitions_seed: SeedResult;
   readonly start_record: void;

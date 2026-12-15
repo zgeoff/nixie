@@ -1,8 +1,9 @@
 # notices
 
-The notices page turns web push notices on for the browser that shows it. When something waits for
-the user and no client shows nixie, nixie sends each subscribed browser a notice with a count, and a
-tap opens the proposals.
+The user can turn on web push notices for the current browser on the Notices page. When something
+waits for the user and no client shows nixie, nixie sends each subscribed browser a notice with a
+count. The user can tap the notice to open the proposals. When the user enables
+[automatic locking](feature-client-lock.md), nixie hides the count even while the browser is open.
 
 ## Sub-features
 

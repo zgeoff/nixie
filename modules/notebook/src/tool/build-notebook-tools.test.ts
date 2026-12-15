@@ -14,6 +14,21 @@ test('it builds the 13 tools under their names', async () => {
   ]);
 });
 
+test('it reuses the notebook schemas but builds fresh handlers for each tool set', async () => {
+  const ctx = await startTestNotebook();
+
+  const first = buildNotebookTools(() => ctx.notebook);
+  const second = buildNotebookTools(() => ctx.notebook, 'Europe/Paris');
+
+  const mismatches = first.filter((tool, index) => {
+    const other = second[index];
+
+    return tool.input !== other?.input || tool.output !== other.output || tool.run === other.run;
+  });
+
+  expect(mismatches.map((tool) => tool.name)).toStrictEqual([]);
+});
+
 test.each([
   'notebook.write',
   'notebook.edit',
@@ -22,12 +37,12 @@ test.each([
   'notebook.unlink',
   'notebook.retire',
   'notebook.unretire',
-])('it declares the note effect and a direct run for %s', async (name) => {
+])('it declares the write effect and a direct run for %s', async (name) => {
   const ctx = await startTestNotebook();
 
   const tool = buildNotebookTools(() => ctx.notebook).find((entry) => entry.name === name);
 
-  expect([tool?.declaration.effects, tool?.execution]).toStrictEqual([['note'], 'direct']);
+  expect([tool?.declaration.effects, tool?.execution]).toStrictEqual([['write'], 'direct']);
 });
 
 test('it treats a permanent note forget as a delete in the calling step', async () => {

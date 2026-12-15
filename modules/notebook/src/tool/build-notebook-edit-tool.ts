@@ -49,6 +49,13 @@ const inputSchema = z.strictObject({
     ),
 });
 
+const outputSchema = z.strictObject({
+  note: z.string().exactOptional(),
+  version: wholeNumber().exactOptional(),
+  currentVersion: wholeNumber().exactOptional(),
+  ...refusalOutput,
+});
+
 export function buildNotebookEditTool(
   readStore: () => NotebookToolStore,
   zone = 'UTC',
@@ -65,14 +72,9 @@ export function buildNotebookEditTool(
       'no version never goes stale, so 2 tasks can append to one note. A refused edit ' +
       'changes nothing. For checklist items use notebook.edit_checklist.',
     input: inputSchema,
-    output: z.strictObject({
-      note: z.string().exactOptional(),
-      version: wholeNumber().exactOptional(),
-      currentVersion: wholeNumber().exactOptional(),
-      ...refusalOutput,
-    }),
+    output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['body', 'changes', 'append', 'title', 'tags'],

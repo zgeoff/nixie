@@ -261,6 +261,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'code_run',
       'memory',
       'notebook',
+      'projects',
       'server_parts',
       'definitions_exports',
       'erasure',
@@ -327,6 +328,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             nowMs: () => parts.get('context').apiContext.clock.now(),
             stuckAfterMs: options.config.erasure.stuckAfterMs,
           }),
+          readProjects: () => parts.find('projects'),
           deviceStreams: parts.find('device_streams'),
           deviceFetch: buildDeviceFetch(parts.get('web_fetch')),
           search: parts.find('web_search'),
@@ -384,7 +386,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
                   source: buildGitHubSkillSource(parts.get('web_fetch').readSkillPage),
                   repo: buildGitHubDefinitionsRepo(definitionsExport.repo),
                 },
-          isPromptExported: definitionsExport !== null,
           callTools:
             calls === null
               ? []

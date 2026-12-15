@@ -88,6 +88,47 @@ async function setupTest() {
     queuedTools,
     queued,
     answeredRecords,
+    writeBrowserCard: async (tool: string, input: Record<string, string | boolean>) => {
+      const proposed = buildActionProposalInput({
+        definitions: { snapshotHash: 'snapshot-1' },
+        thread: 'conversation',
+        callSequence: 1,
+        tool,
+        effects: ['send'],
+        cause: 'no_rule',
+        input,
+        destinations: [{ value: 'studio.test' }],
+      });
+
+      const [stored] = await writeRecords(started.log, [
+        {
+          ...proposed.record,
+          kind: 'policy.action_proposed',
+          payload: {
+            ...proposed.record.payload,
+            rule: { hash: 'old-hash' },
+            groupHash: 'old-group',
+          },
+          erasable: {
+            ...proposed.record.erasable,
+            ruleSentence: 'Run this control again.',
+            ruleID: 'old-rule',
+            rule: { outcome: 'allow', tools: [tool], destinations: ['studio.test'] },
+          },
+        },
+      ]);
+
+      invariant(stored);
+
+      return buildMockSharedProposal({
+        id: proposed.proposalID,
+        thread: 'conversation',
+        createdSequence: stored.sequence,
+        actionHash: proposed.actionHash,
+        ruleHash: 'old-hash',
+      });
+    },
+    handler,
     approveMail: async (request: MailApproval) => {
       const input = {
         to: 'sam@example.org',
@@ -139,8 +180,26 @@ async function setupTest() {
     approveCall: async (
       tool: string,
       input: Record<string, string>,
-      effect: 'coding_start' | 'delete',
+      effect: 'coding_start' | 'delete' | 'write',
+      pinHash?: string,
     ) => {
+      const [called] = await writeRecords(started.log, [
+        {
+          kind: 'tool_called',
+          definitions: { snapshotHash: 'snapshot-1' },
+          thread: 'conversation',
+          payload: {
+            tool,
+            callID: 'call',
+            runID: 'run',
+            toolUseID: null,
+            ...(pinHash === undefined ? {} : { pinHash }),
+          },
+        },
+      ]);
+
+      invariant(called);
+
       // the call hashes by the tool's own name, and the proposal names the variant it picked
       const actionHash = buildActionHash({
         tool: tool.split('/')[0] ?? tool,
@@ -151,7 +210,7 @@ async function setupTest() {
       const proposed = buildActionProposalInput({
         definitions: { snapshotHash: 'snapshot-1' },
         thread: 'conversation',
-        callSequence: 1,
+        callSequence: called.sequence,
         tool,
         actionHash,
         effects: [effect],
@@ -366,6 +425,79 @@ async function setupTest() {
   };
 }
 
+test.each(['computer.browser_click', 'computer.browser_fill'])(
+  'it keeps the place offer without the obsolete rule on an older %s card',
+  async (tool) => {
+    const ctx = await setupTest();
+    const row = await ctx.writeBrowserCard(tool, { tab: 't7', element: 'E6' });
+    const cards = await ctx.handler.readBodies(ctx.writer.db, [row]);
+
+    expect(cards.get(row.id)).toStrictEqual({
+      fields: { tab: 't7', element: 'E6' },
+      sentence: `Run ${tool} to studio.test (send).`,
+      approveLabel: `Run ${tool} to studio.test`,
+      ruleSentence: null,
+      place: { words: 'studio.test', readHash: expect.any(String), actHash: expect.any(String) },
+    });
+  },
+);
+
+test('it refuses a standing rule offered by an earlier browser card', async () => {
+  const ctx = await setupTest();
+  const row = await ctx.writeBrowserCard('computer.browser_click', { tab: 't7', element: 'E6' });
+
+  const outcome = await withWriteTransaction(ctx.writer, (tx) =>
+    ctx.handler.approve(
+      { tx, guard: () => Promise.resolve(), settle: () => Promise.resolve() },
+      row,
+      {
+        proposalID: row.id,
+        actionHash: row.actionHash,
+        choice: 'always_allow',
+        ruleHash: 'old-hash',
+        identityID: 'identity-1',
+      },
+    ),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'refused',
+    refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' },
+  });
+
+  expect(ctx.queuedTools).toStrictEqual([]);
+});
+
+test('it queues a one-time approval of an earlier browser card without counting it towards a suggestion', async () => {
+  const ctx = await setupTest();
+  const row = await ctx.writeBrowserCard('computer.browser_click', { tab: 't7', element: 'E6' });
+
+  const outcome = await withWriteTransaction(ctx.writer, (tx) =>
+    ctx.handler.approve(
+      { tx, guard: () => Promise.resolve(), settle: () => Promise.resolve() },
+      row,
+      {
+        proposalID: row.id,
+        actionHash: row.actionHash,
+        choice: 'approve',
+        identityID: 'identity-1',
+      },
+    ),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'done',
+    result: { proposalID: row.id, state: 'approved' },
+    usedBy: 'action-1',
+    detail: null,
+    otherStakes: [],
+    afterCommit: expect.any(Function),
+  });
+
+  expect(ctx.queuedTools).toStrictEqual(['computer.browser_click']);
+  expect(ctx.answeredRecords[0]?.payload?.['groupHash']).toBeUndefined();
+});
+
 test('it names the budget that caused the question and its reset on the card', async () => {
   const ctx = await setupTest();
 
@@ -416,6 +548,17 @@ test.each([
   const outcome = await ctx.approveCall(row.tool, { [row.field]: '981' }, 'delete');
 
   expect(outcome.status).toBe('done');
+  expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
+});
+
+test.each([
+  { tool: 'widget.publish', pin: 'pin-1', inStep: false },
+  { tool: 'widget.publish', pin: undefined, inStep: true },
+])('it routes $tool with pin $pin after approval', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', row.pin);
+
   expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
 });
 

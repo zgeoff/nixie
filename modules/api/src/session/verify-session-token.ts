@@ -2,6 +2,7 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import { writeRefusal } from '../refusal/write-refusal';
 import type { APIContext, APITables, Identity } from '../types';
 import { deriveSecretHash } from '../utils/derive-secret-hash';
+import { readClientLock } from '../utils/read-client-lock';
 import { isReadOnlyToken } from './is-read-only-token';
 import { isSessionLive } from './is-session-live';
 
@@ -12,6 +13,7 @@ const unknownTokenID = 'unknown-token';
 export async function verifySessionToken(
   context: APIContext,
   token: string | undefined,
+  access: 'private' | 'passive' | 'lock' = 'private',
 ): Promise<Identity | null> {
   if (token === undefined || token === '') {
     return null;
@@ -34,7 +36,15 @@ export async function verifySessionToken(
     return null;
   }
 
-  const lastSeenAt = await updateLastSeen(context, row);
+  if (access !== 'lock' && row.scope === 'full') {
+    const state = await readClientLock(context.log.writer.db, row.identity_id, context.clock);
+
+    if (state.locked) {
+      return null;
+    }
+  }
+
+  const lastSeenAt = access === 'private' ? await updateLastSeen(context, row) : row.last_seen_at;
 
   return {
     identityID: row.identity_id,

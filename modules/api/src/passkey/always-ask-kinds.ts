@@ -7,4 +7,5 @@ export const alwaysAskKinds: ReadonlySet<ChallengeFor['kind']> = new Set([
   'register',
   'revoke',
   'locked_answer',
+  'client_lock',
 ]);

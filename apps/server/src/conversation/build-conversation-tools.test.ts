@@ -187,7 +187,7 @@ test('it fails a memory call that runs before the memory store starts', async ()
   ).rejects.toThrowWithMessage(Error, 'a tool call ran before the memory store started');
 });
 
-test('it allows the time tool, the log reader, each memory tool but export, the 4 memory writes and a write tool under the starter rules', async () => {
+test('it allows the named memory tools and asks for an unrelated write under the starter rules', async () => {
   const ctx = await setupTest();
 
   const registry = buildToolRegistry(
@@ -287,7 +287,7 @@ test('it allows the time tool, the log reader, each memory tool but export, the 
   const written = await decide(buildPolicyCall({ tool: 'files.write', toolList }));
 
   expect(written).toMatchObject({
-    decision: { outcome: 'allow', stage: 7, rule: { id: 'allow-service-writes' } },
+    decision: { outcome: 'ask', stage: 9, cause: 'no_rule' },
   });
 });
 

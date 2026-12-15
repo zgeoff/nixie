@@ -1,4 +1,5 @@
 import type { Log } from '@heynixie/log/records';
+import type { ProjectStore } from '@heynixie/projects';
 import { deviceLayoutSetCodec } from '../record/device-layout-set-codec';
 import { readScreenRecord } from '../screen/read-screen-record';
 import type { DeviceTables, LayoutView, RegionView } from '../types';
@@ -10,6 +11,7 @@ export async function readLayout(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   deviceID: string,
   nowMs: number,
+  previewProjects?: ProjectStore,
 ): Promise<LayoutView | null> {
   const db = log.writer.db.$extendTables<DeviceTables>();
 
@@ -48,7 +50,9 @@ export async function readLayout(
       return {
         ...region,
         shown:
-          pointer === undefined ? null : await readRegionState(log, pointer.shown_sequence, nowMs),
+          pointer === undefined
+            ? null
+            : await readRegionState(log, pointer.shown_sequence, nowMs, previewProjects),
       };
     }),
   );

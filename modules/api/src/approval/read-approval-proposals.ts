@@ -1,13 +1,9 @@
 import type { ApprovedCall } from '@heynixie/actions';
 import { readApprovedCalls } from '@heynixie/actions';
 import type { ProposalCoreDeps, SharedProposal } from '@heynixie/proposals';
-import {
-  pickPasskeyChoices,
-  pickProposalChoices,
-  readFreshTap,
-  readProposalsByID,
-} from '@heynixie/proposals';
+import { pickPasskeyChoices, readFreshTap, readProposalsByID } from '@heynixie/proposals';
 import type { APIContext, APITables, Identity } from '../types';
+import { pickCardChoices } from './pick-card-choices';
 import { readApprovalBodies } from './read-approval-bodies';
 import { readApprovalChains } from './read-approval-chains';
 import { toApprovalRow } from './to-approval-row';
@@ -77,11 +73,7 @@ export async function readApprovalProposals(
           body,
           task: taskID === null ? null : { id: taskID, name: directory.get(taskID) ?? taskID },
           chain: taskID === null ? [] : (chains.get(row.id) ?? []),
-          choices: isOpen
-            ? pickProposalChoices(row).filter(
-                (choice) => freshTaps.get(row.id) !== true || choice !== 'always_allow',
-              )
-            : [],
+          choices: isOpen ? pickCardChoices(row, body, freshTaps.get(row.id) === true) : [],
           passkeyChoices: isOpen ? [...pickPasskeyChoices(row)] : [],
           isFreshTap: freshTaps.get(row.id) === true,
           answeredOn: row.answeredBy === null ? null : (labels.get(row.answeredBy) ?? null),

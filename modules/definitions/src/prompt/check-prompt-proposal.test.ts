@@ -215,10 +215,8 @@ test('it accepts a template whose smallest nixie.yaml sits within the size limit
   ).toStrictEqual([]);
 });
 
-test('it refuses an entry that overrides nothing', () => {
-  expect(checkPromptProposal({ id: 'compaction', entry: {}, files: [] })).toStrictEqual([
-    { path: 'nixie.yaml', reason: 'prompts.compaction overrides no part and no template' },
-  ]);
+test('it accepts an empty entry to reset the last override', () => {
+  expect(checkPromptProposal({ id: 'compaction', entry: {}, files: [] })).toStrictEqual([]);
 });
 
 test('it reports the problems that the definitions parse reports for the same entry and files', () => {

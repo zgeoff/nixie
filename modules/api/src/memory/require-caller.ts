@@ -6,8 +6,9 @@ export async function requireCaller(
   context: APIContext,
   sessionToken: string | undefined,
   buildUnauthorized: () => Error,
+  access: 'private' | 'passive' = 'private',
 ): Promise<Identity> {
-  const caller = await verifySessionToken(context, sessionToken);
+  const caller = await verifySessionToken(context, sessionToken, access);
 
   if (caller === null) {
     throw buildUnauthorized();

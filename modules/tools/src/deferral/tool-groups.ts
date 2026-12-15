@@ -33,7 +33,7 @@ const leading: readonly ToolGroup[] = [
   },
   {
     id: 'devices',
-    names: ['device.'],
+    names: ['device.', 'widget.'],
     buildText: (ownerName) => `${ownerName}'s screens, to show things on.`,
   },
   {

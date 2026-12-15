@@ -10,10 +10,10 @@ server:
 models:
   profiles:
     chat:
-      harness: agent-sdk
+      api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: x-api-key
+      context_window: 1000000
       model: claude-opus-5-5
       effort: medium
       # Anthropic's list prices for Claude Opus 5.5, in US dollars per million tokens, from

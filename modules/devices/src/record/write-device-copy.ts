@@ -4,6 +4,8 @@ import { readErasures } from '@heynixie/log/erasure';
 import type { Log, WriteTransaction } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { ToolResultRefusedError } from '@heynixie/tools/definition';
+import { writeProjectCopy } from '../widget/edit/write-project-copy';
+import type { WidgetTables } from '../widget/types';
 
 interface DeviceCopy {
   readonly sources: readonly number[];
@@ -43,6 +45,25 @@ export async function writeDeviceCopy(
     entries.some((entry) => entry.record.erasable.status !== 'readable')
   ) {
     throw new ToolResultRefusedError('A source of the device content is no longer available.');
+  }
+
+  for (const entry of entries) {
+    const instance = entry.record.payload['instance'];
+
+    if (entry.record.kind === 'device.region_shown' && typeof instance === 'string') {
+      const held = await tx
+        .$extendTables<WidgetTables>()
+        .selectFrom('widget_instances')
+        .select('widget_id')
+        .where('instance_id', '=', instance)
+        .executeTakeFirst();
+
+      if (!held) {
+        throw new ToolResultRefusedError('The source widget was forgotten.');
+      }
+
+      await writeProjectCopy(tx, held.widget_id, result);
+    }
   }
 
   for (const sequence of sequences) {

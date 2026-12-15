@@ -15,7 +15,9 @@ import { pickRegionRefusal } from './pick-region-refusal';
 import type { PageFault, RegionRefusal } from './pick-region-refusal';
 import type { regionInput } from './region-input';
 
-type RegionArguments = z.output<typeof regionInput>;
+type RegionArguments = Omit<z.output<typeof regionInput>, 'instance'> & {
+  readonly content: unknown;
+};
 
 export type RegionCall =
   | { readonly status: 'invalid'; readonly message: string }

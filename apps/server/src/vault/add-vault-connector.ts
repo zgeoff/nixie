@@ -1,13 +1,13 @@
 import { accountQueuedToolNames } from '@heynixie/vault';
-import type { ActionsWithCoding } from '../coding/add-coding-connectors';
+import type { ActionConnectors } from '../types';
 import type { VaultPart } from './start-vault-part';
 
 // The queued account tools need the computer and the vault, so the part adds their connector after
 // the queue is built. Without a vault, the actions gain nothing.
-export function addVaultConnector(
-  actions: ActionsWithCoding,
+export function addVaultConnector<Actions extends ActionConnectors>(
+  actions: Actions,
   vault: VaultPart | null | undefined,
-): ActionsWithCoding {
+): Actions {
   if (vault === null || vault === undefined) {
     return actions;
   }

@@ -7,7 +7,6 @@ import { writeReleaseBundle } from '../release/write-release-bundle';
 
 export interface TestBundle extends ReleaseBundle {
   readonly entry: string;
-  readonly mainText: string;
 }
 
 const bundles = new Map<boolean, Promise<TestBundle>>();
@@ -43,14 +42,16 @@ async function readBundleFiles(isTestBuild: boolean): Promise<TestBundle> {
 
   const entry = join(directory, 'out', 'main.js');
 
-  const [bundle, mainText] = await Promise.all([
+  // The preload keeps this result for the worker's lifetime. Check that main.js is
+  // readable here and let only the tests that inspect its source load the text.
+  const [bundle] = await Promise.all([
     Bun.file(join(directory, 'bundle.json'))
       .json()
       .then((value: unknown) => bundleSchema.parse(value)),
-    Bun.file(entry).text(),
+    Bun.file(entry).slice(0, 1).bytes(),
   ]);
 
-  return { ...bundle, entry, mainText };
+  return { ...bundle, entry };
 }
 
 const repoRoot = join(import.meta.dir, '..', '..', '..', '..');
@@ -72,6 +73,12 @@ function writeBundleTemplate(isTestBuild: boolean): Promise<string> {
       '*/*/package.json',
       'tsconfig.base.json',
       'bun.lock',
+    ],
+
+    // Panda scans web tests for styles. Other test suites are not bundle inputs.
+    exclude: [
+      'apps/{server,backup-job,model-gateway}/src/**/*.test.{ts,tsx}',
+      '{modules,libs,adapters,guests}/*/src/**/*.test.{ts,tsx}',
     ],
     write: async (building) => {
       const bundle = await writeReleaseBundle(join(building, 'out'), isTestBuild);

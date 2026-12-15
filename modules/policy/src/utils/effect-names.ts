@@ -8,15 +8,10 @@ export const effectNames = [
   // drawn image
   'fetch',
 
-  // writes inside nixie, such as a note or a message to the user, or reads a file on the
-  // assistant's computer
-  'note',
-
   // creates, edits, retires or pins a memory item
   'memory_write',
 
-  // changes data that can be restored, in the user's outside service or in nixie, such as a mail
-  // wake rule
+  // creates or changes data in nixie or an outside service
   'write',
 
   // removes data for good, in an outside service or in nixie's own records
@@ -75,3 +70,6 @@ export const effectNames = [
   // writes decrypted personal data out of nixie to a place the user picks
   'export',
 ] as const;
+
+// Older rules, proposals and snapshots can still describe a call as a note.
+export const storedEffectNames = [...effectNames, 'note'] as const;

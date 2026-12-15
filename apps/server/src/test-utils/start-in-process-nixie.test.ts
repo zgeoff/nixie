@@ -14,6 +14,32 @@ test('it starts nixie in the test process and reaches ready', async () => {
   expect(ready).toMatchObject({ event: 'ready', level: 'info' });
 });
 
+test('it keeps reminders on when the config omits their section', async () => {
+  const nixie = await startInProcessNixie();
+  const api = await createTestClient(nixie);
+  const status = await api.client.nixie.read();
+
+  expect(status.features).toStrictEqual(['reminders']);
+});
+
+test('it enables the requested features alongside reminders', async () => {
+  const nixie = await startInProcessNixie({
+    features: ['code', 'devices', 'mcp'],
+    extraConfig: ['computer: {}', 'mcp: {}'],
+  });
+
+  const api = await createTestClient(nixie);
+  const status = await api.client.nixie.read();
+
+  expect(status.features.toSorted()).toStrictEqual([
+    'code',
+    'computer',
+    'devices',
+    'mcp',
+    'reminders',
+  ]);
+});
+
 test('it seeds the migrated data before nixie first starts', async () => {
   const seeded: string[] = [];
 

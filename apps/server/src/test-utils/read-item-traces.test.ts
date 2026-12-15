@@ -48,11 +48,6 @@ async function setupTest(texts: readonly string[] = []) {
         await data.writer.stop();
       }
     },
-    isGoogleOff: true,
-    isDevicesOff: true,
-    isMcpOff: true,
-    isComputerOff: true,
-    isCodeOff: true,
   });
 
   return { nixie, items };

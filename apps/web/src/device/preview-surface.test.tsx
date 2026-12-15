@@ -42,6 +42,24 @@ function setupTest() {
   };
 }
 
+test('it keeps a long relative entry path separate from the frame ticket', () => {
+  const ctx = setupTest();
+  const entry = `gallery/${'d'.repeat(120)} report.html`;
+
+  const rendered = ctx.region({
+    kind: 'html',
+    frame: '/rpc/device/frames/example',
+    entry,
+    images: [],
+    inputs: {},
+  });
+
+  expect(rendered.getByTestId('page-garden')).toHaveAttribute(
+    'src',
+    `/rpc/device/frames/example/gallery/${'d'.repeat(120)}%20report.html`,
+  );
+});
+
 test('it leaves unsupported regions blank without a live device feed', () => {
   const ctx = setupTest();
   const rendered = ctx.region({ kind: 'unsupported' });

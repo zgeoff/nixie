@@ -7,14 +7,12 @@ import type { PreviewPageInput } from './types';
 // The browser renders the same layout the live device receives. Local frame paths replace
 // the tickets that only a connected device can use.
 export function buildPreviewPage(input: PreviewPageInput): RenderFile[] {
-  const pages = buildPreviewPages(input);
-
-  const frames = new Map(
-    [...pages].map(([region, file]) => [region, { frame: file.path, images: [] }] as const),
-  );
+  const built = buildPreviewPages(input);
 
   const surface =
-    input.surface.kind === 'blocks' ? input.surface : toLayoutState(input.surface.layout, frames);
+    input.surface.kind === 'blocks'
+      ? input.surface
+      : toLayoutState(input.surface.layout, built.frames);
 
   const images = Object.fromEntries([...input.images].map(([image, file]) => [image, file.path]));
 
@@ -44,7 +42,7 @@ export function buildPreviewPage(input: PreviewPageInput): RenderFile[] {
       base64: Buffer.from(html).toString('base64'),
     },
     ...input.images.values(),
-    ...pages.values(),
+    ...built.files,
     ...[...(input.packages?.values() ?? [])].flat(),
     ...input.assets,
   ];

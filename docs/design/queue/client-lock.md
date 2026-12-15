@@ -65,8 +65,8 @@ await client.unlock({ generation: 7, assertion }); // → { locked: false, gener
 
 - Start covered while checking session state. Verify with two tabs, a second signed-in client,
   suspended tabs, reload, offline lock and browser history navigation.
-- Keep the lock distinct from the [company setting](others-present.md). A companion message cannot
-  unlock the client. Locking never implies that anyone else is present.
+- Keep the lock distinct from the [company setting](others-present.md). A message from the assistant
+  cannot unlock the client. Locking never implies that anyone else is present.
 - On a signed-in client, cover Device View too. Stop displaying the computer and release local
   control. Preserve unrelated device enrolment and all background work.
 - A pending lock hides content in that browser. Until the server acknowledges it, another

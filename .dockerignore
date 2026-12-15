@@ -2,6 +2,7 @@
 # credentials or agent state.
 **/node_modules
 **/dist
+**/*.tsbuildinfo
 .git
 .worktrees
 .claude

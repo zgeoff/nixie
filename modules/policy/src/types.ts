@@ -2,13 +2,13 @@ import type { ContentSource, DecisionFault, JSONObject } from '@heynixie/log/rec
 import type { z } from 'zod';
 import type { PlaceEntry } from './place/types';
 import type { DestinationFacts } from './rule/is-rule-destination-match';
-import type { ruleBodySchema } from './rule/rule-body-schema';
+import type { storedRuleBodySchema } from './rule/rule-body-schema';
 import type { ruleSources } from './rule/rule-sources';
-import type { effectNames } from './utils/effect-names';
+import type { storedEffectNames } from './utils/effect-names';
 
-export type Effect = (typeof effectNames)[number];
+export type Effect = (typeof storedEffectNames)[number];
 
-type RuleBody = z.output<typeof ruleBodySchema>;
+type RuleBody = z.output<typeof storedRuleBodySchema>;
 
 export type Rule = Readonly<{ id: string } & RuleBody>;
 
@@ -190,10 +190,6 @@ export interface PolicyInputs {
   readonly rules: readonly RuleEntry[];
   readonly places: readonly PolicyPlace[];
   readonly tools: ReadonlyMap<string, EffectDeclaration>;
-
-  // The allow rules, by ID, that hold no destinations and that an older release read as the 3
-  // keywords for a call that does more than read. The snapshot of the seed lists them.
-  readonly legacyRules?: readonly string[];
 }
 
 // The stage a decision point is running, which a fault wrapper reads when the point throws or stalls.

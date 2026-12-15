@@ -53,6 +53,7 @@ test.each([
   ['a tool with no effects', 'mcp/tracker.yaml', 'item_get:\n  destinations: [to]\n'],
   ['a tool with an empty effects list', 'mcp/tracker.yaml', 'item_get:\n  effects: []\n'],
   ['an unknown effect', 'mcp/tracker.yaml', 'item_get:\n  effects: [explode]\n'],
+  ['the retired note effect', 'mcp/tracker.yaml', 'item_get:\n  effects: [note]\n'],
   ['an unknown field', 'mcp/tracker.yaml', 'item_get:\n  effects: [read]\n  results: {}\n'],
   [
     'a reconcile that names both a key and a check',

@@ -20,6 +20,8 @@ the user sees it only the next time they open the device.
   the content area. During a call, it shows the call bar too.
 - devices: in "Devices", the user can get a code or remove another device, even after its session
   expires. The user sees "This browser" beside the current device, with no button to remove it.
+- widgets: the user can expand a widget in "Devices" to check its revision, instance inputs,
+  placements and source files. A file opens as plain text.
 
 ## How a user reaches it
 
@@ -62,6 +64,16 @@ bun verify browser click --role button --name 'Remove hall display'
 bun verify browser snapshot
 bun verify browser click --role button --name 'Confirm removal'
 bun verify db query "select name from devices"
+```
+
+To check a widget, publish it and then edit a file without publishing again. In "Devices", open the
+widget and the file. Choose "View draft" and reopen the file. Compare the two versions and check
+that the published revision in the database stayed the same.
+
+```wringer
+bun verify browser goto /add-device
+bun verify browser snapshot
+bun verify db query "select widget_id, draft, published from device_widgets"
 ```
 
 ## Gotchas

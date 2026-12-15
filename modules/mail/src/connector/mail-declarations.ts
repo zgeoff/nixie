@@ -56,7 +56,7 @@ export const mailDeclarations = {
     results: {},
   },
   wakeSet: {
-    effects: ['note'],
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: [],
@@ -76,7 +76,7 @@ export const mailDeclarations = {
     results: { rules: 'owner_data' },
   },
   wakeCancel: {
-    effects: ['note'],
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: [],

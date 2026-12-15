@@ -12,11 +12,10 @@ import invariant from 'tiny-invariant';
 import { createPathSource } from '../definition/create-path-source';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import { runSeed } from '../rule/run-seed';
+import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
 import { checkSkillFiles } from '../skill/check-skill-files';
 import { readSnapshotPolicy } from '../snapshot/read-snapshot-policy';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
-import { buildTestToolDeclaration } from '../test-utils/build-test-tool-declaration';
-import { seedLegacyToolNamesSeedRecord } from '../test-utils/seed-legacy-tool-names-seed-record';
 import { useStubSection } from '../test-utils/use-stub-section';
 import { writeWrittenSkill } from '../written/write-written-skill';
 import { writeWrittenSkillState } from '../written/write-written-skill-state';
@@ -54,6 +53,72 @@ async function setupTest() {
     source: createPathSource({ directory: root }),
   };
 }
+
+test('it refuses retired effects in runtime rules on either seed until the owner replaces them', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+
+  const options = {
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => ({ rules: [], tools: [] }),
+  };
+
+  const first = await runSeed(options);
+
+  invariant(first.status === 'seeded');
+
+  const context = {
+    log: ctx.log,
+    clock: ctx.writer.clock,
+    definitions: () => ({ snapshotHash: first.inForce.snapshotHash }),
+  };
+
+  await withWriteTransaction(ctx.writer, async (tx) => {
+    await writeRuntimeRuleInTransaction(tx, context, {
+      ruleID: 'deny-edits',
+      rule: { outcome: 'deny', effects: ['note'] },
+      changedBy: 'owner',
+      reason: 'Keep the notebook unchanged.',
+    });
+
+    await writeRuntimeRuleInTransaction(tx, context, {
+      ruleID: 'allow-reads',
+      rule: { outcome: 'allow', except: [{ effects: ['note'] }] },
+      changedBy: 'owner',
+      reason: 'Exclude edits.',
+    });
+  });
+
+  for (const result of [await runSeed(options), await runInForceSeed(options)]) {
+    expect(result.status).toBe('refused');
+
+    invariant(result.status === 'refused');
+
+    expect(result.error.message).toContain('note');
+    expect(result.error.message).toContain('deny-edits');
+    expect(result.error.message).toContain('allow-reads');
+    expect(result.inForce?.snapshotHash).toBe(first.inForce.snapshotHash);
+  }
+
+  await withWriteTransaction(ctx.writer, async (tx) => {
+    for (const ruleID of ['deny-edits', 'allow-reads']) {
+      await writeRuntimeRuleInTransaction(tx, context, {
+        ruleID,
+        rule: { outcome: 'ask', effects: ['write'] },
+        changedBy: 'owner',
+        reason: 'Review edits.',
+      });
+    }
+  });
+
+  const replacement = await runSeed(options);
+
+  expect(replacement.status).toBe('seeded');
+});
 
 test('it puts an approved skill in force at once, on the revision in force', async () => {
   const ctx = await setupTest();
@@ -572,40 +637,4 @@ test('it lists each account that is you in the snapshot as a place at self, and 
       { placeID: 'account-c', mark: 'self' },
     ],
   });
-});
-
-test('it seeds again, with nothing to change, from a seed record that holds an override and a budget under the old tool names', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 5\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-  await mkdir(join(ctx.root, 'effects'));
-  await mkdir(join(ctx.root, 'budgets'));
-  await writeFile(join(ctx.root, 'effects', 'web.yaml'), 'web.fetch:\n  remove: [send]\n');
-
-  await writeFile(
-    join(ctx.root, 'budgets', 'search.yaml'),
-    'web.search-day:\n  counts: tool:web.search\n  limit: 8\n  period: day\n',
-  );
-
-  const policy = { rules: [], tools: [buildTestToolDeclaration('web.fetch')] };
-
-  const first = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => policy,
-  });
-
-  invariant(first.inForce);
-
-  await seedLegacyToolNamesSeedRecord(ctx.log, {
-    sequence: first.inForce.recordSequence,
-    effects: { 'web.fetch': 'web_fetch' },
-    budget: { id: 'search-day', counts: 'tool:search' },
-  });
-
-  const again = await runInForceSeed({ log: ctx.log, buildPolicy: () => policy });
-
-  expect(again.status).toBe('unchanged');
 });

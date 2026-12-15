@@ -12,6 +12,7 @@ import {
 } from '@heynixie/tasks/task';
 import { seedConversationStep, seedDefinitionTask, useStubHold } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { writeTriggerDeferral } from '../arm/write-trigger-deferral';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';
 import {
   buildTestArmedDefinition,
@@ -45,9 +46,11 @@ async function setupTest() {
   const buildSource = (
     readLast: () => Promise<number | null> = readLastMessageAt,
     conversationClockMs?: number,
+    readConversationOffAt?: ((dueMs: number) => Promise<boolean>) | null,
   ) =>
     buildScheduleSource({
       ...(conversationClockMs === undefined ? {} : { conversationClockMs }),
+      ...(readConversationOffAt === undefined ? {} : { readConversationOffAt }),
       db: triggers.writer.db,
       clock: triggers.clock,
       readZone: (zone) => {
@@ -273,6 +276,98 @@ test('it holds the clock through a pause and a spending stop and yields to queue
   const inbox = await readInbox(ctx.context, 'conversation');
 
   expect(inbox.map((record) => record.kind)).toStrictEqual(['owner_message']);
+});
+
+test('it keeps task schedules running while conversation schedules are off', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+  await seedDefinitionTask(ctx, { definitionID: 'workshop', definitionHash: 'hash-1' });
+
+  const trigger = triggerSchema.parse({ schedule: { every: { minutes: 5 } } });
+
+  await seedArmedDefinitions(ctx, [
+    buildTestArmedDefinition({ definitionID: 'workshop', trigger }),
+    buildTestArmedDefinition({ definitionID: 'reminder:studio', target: 'conversation', trigger }),
+  ]);
+
+  await ctx.startSource(ctx.buildSource(undefined, undefined, null));
+  await ctx.settle();
+  await ctx.advance(300_000);
+
+  const outcomes = await ctx.readOutcomes();
+
+  expect(outcomes.map((entry) => entry.payload['definitionID'])).toStrictEqual(['workshop']);
+});
+
+test('it skips a recurring slot due while off and delivers the next one', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const resume = ctx.clock.now() + 360_000;
+
+  await seedArmedDefinitions(ctx, [
+    buildTestArmedDefinition({
+      definitionID: 'reminder:kiln',
+      target: 'conversation',
+      trigger: triggerSchema.parse({ schedule: { every: { minutes: 5 } } }),
+    }),
+  ]);
+
+  ctx.clock.advance(360_000);
+
+  await ctx.startSource(
+    ctx.buildSource(undefined, undefined, (due) => Promise.resolve(due < resume)),
+  );
+
+  await ctx.settle();
+  await ctx.advance(240_000);
+
+  const outcomes = await ctx.readOutcomes();
+
+  expect(outcomes).toMatchObject([
+    { kind: 'trigger.skipped', payload: { reason: 'feature_off' } },
+    { kind: 'trigger.fired', payload: { scheduledFor: '2027-03-09T00:10:00.000Z' } },
+  ]);
+});
+
+test('it checks the end of a snooze when the original slot fell during the gap', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const start = ctx.clock.now();
+  const definitionID = 'reminder:glaze';
+
+  await seedArmedDefinitions(ctx, [
+    buildTestArmedDefinition({
+      definitionID,
+      target: 'conversation',
+      trigger: triggerSchema.parse({ schedule: { every: { minutes: 5 } } }),
+    }),
+  ]);
+
+  await withWriteTransaction(ctx.writer, (tx) =>
+    writeTriggerDeferral(tx, ctx.context, {
+      definitionID,
+      slotMs: start + 300_000,
+      untilMs: start + 420_000,
+    }),
+  );
+
+  ctx.clock.advance(360_000);
+
+  await ctx.startSource(
+    ctx.buildSource(undefined, undefined, (due) => Promise.resolve(due < start + 360_000)),
+  );
+
+  await ctx.settle();
+  await ctx.advance(60_000);
+
+  const outcomes = await ctx.readOutcomes();
+
+  expect(outcomes.map((entry) => entry.kind)).toStrictEqual(['trigger.fired']);
 });
 
 test('it fires a slot within 60 seconds as a fire that is not a catch-up', async () => {

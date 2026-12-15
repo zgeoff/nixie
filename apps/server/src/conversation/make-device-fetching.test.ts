@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildDeviceTools, startPageFetches } from '@heynixie/devices';
-import { startTestDevices } from '@heynixie/devices/test-utils';
+import { seedWidget, startTestDevices } from '@heynixie/devices/test-utils';
 import type { RuleEntry } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { waitForCondition } from '@heynixie/testing';
@@ -23,6 +23,7 @@ async function setupTest(rules: readonly RuleEntry[]) {
   await ctx.seed.layout(device.deviceID);
 
   const tools = buildDeviceTools({
+    readProjects: () => ctx.projects,
     log: ctx.log,
     definitions: ctx.definitions,
     clock: ctx.clock,
@@ -61,20 +62,23 @@ async function setupTest(rules: readonly RuleEntry[]) {
   return {
     ...ctx,
     device,
-    showPage: (url: string) =>
-      runToolCall(
+    showPage: async (url: string) => {
+      const instance = await seedWidget(ctx, { html: '<p>tides</p>', fetches: [{ url }] });
+
+      return runToolCall(
         {
           tool: 'device.region',
           input: {
             device: device.deviceID,
             region: 'pond',
-            content: { kind: 'html', html: '<p>tides</p>', fetches: [{ url }] },
+            instance,
           },
           toolUseID: 'toolu_1',
         },
         run,
         toolOptions,
-      ),
+      );
+    },
     readPond: async () => {
       const layout = await ctx.readLayout(device.deviceID);
 
@@ -108,7 +112,7 @@ test('it neither shows the page nor sends a request when a rule denies the host 
       rule: {
         id: 'deny-tides',
         outcome: 'deny',
-        effects: ['read'],
+        effects: ['fetch'],
         destinations: ['tides.example'],
       },
     },
@@ -130,7 +134,7 @@ test('it fetches the page that a rule allows the host of, as the control of the 
       rule: {
         id: 'allow-tides',
         outcome: 'allow',
-        effects: ['note', 'read'],
+        effects: ['write', 'fetch'],
         destinations: ['tides.example'],
       },
     },

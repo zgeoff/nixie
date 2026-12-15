@@ -277,6 +277,7 @@ export const controlRoutes = {
         'message',
         'install',
         'package',
+        'place',
         'approve',
       ]),
       text: z.string().min(1),

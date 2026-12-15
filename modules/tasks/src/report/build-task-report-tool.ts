@@ -51,7 +51,7 @@ export function buildTaskReportTool(
     }),
     output: z.strictObject({ reportID: z.string() }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['summary', 'fields'],

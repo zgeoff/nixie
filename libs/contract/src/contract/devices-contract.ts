@@ -27,6 +27,11 @@ export const devicePagePaths = {
 export const pageEventDataLimitBytes = 2048;
 export const pageMessageLimitBytes = 16 * 1024;
 
+export const pageStatusSchema = z.object({
+  inputKey: z.uuid(),
+  handlers: z.array(z.enum(['onInputsChanged', 'onMessage', 'onData'])).max(3),
+});
+
 export const pixelsSchema = z.object({
   width: z.int().min(1).max(20_000),
   height: z.int().min(1).max(20_000),
@@ -79,16 +84,11 @@ export const deviceEventSchema = z.discriminatedUnion('kind', [
   // A declared fetch of a page refreshed, so the page's nixie.onData fires for its URL
   z.object({ kind: z.literal('data'), region: z.string(), shown: z.string(), url: z.string() }),
 
-  // A message that the assistant sent into a page region, which the device hands to the page. The
-  // server sends each region's retained message again when a stream opens.
   z.object({
     kind: z.literal('message'),
     region: z.string(),
     shown: z.string(),
     data: pageDataSchema,
-
-    // true for the page's state, which the device hands to the page again each time it loads
-    retain: z.boolean(),
   }),
 ]);
 
@@ -109,7 +109,74 @@ const listedDevice = z.object({
   current: z.boolean(),
 });
 
+const retiredInstance = z.object({ instance: z.string().min(1), name: z.string() });
+
+const retiredWidget = z.object({
+  widget: z.string().min(1),
+  name: z.string(),
+  instances: z.array(retiredInstance),
+});
+
+const widgetID = z.string().min(1);
+
+const widgetReadErrors = {
+  STALE: { message: 'The widget or file is no longer available. Refresh the widget list.' },
+};
+
+const widgetFile = z.object({
+  path: z.string(),
+  mediaType: z.string(),
+  size: z.int().nonnegative(),
+  text: z.boolean(),
+});
+
+const widgetPlacement = z.object({
+  device: z.string(),
+  region: z.string(),
+  layout: z.string().nullable(),
+});
+
+const widgetInstance = z.object({
+  instance: widgetID,
+  name: z.string(),
+  inputs: z.record(z.string(), pageDataSchema),
+  placements: z.array(widgetPlacement),
+});
+
+const widgetSummary = z.object({ widget: widgetID, name: z.string() });
+
+const widgetDetails = widgetSummary.extend({
+  description: z.string().nullable(),
+  draft: widgetID,
+  published: widgetID.nullable(),
+  revision: widgetID,
+  files: z.array(widgetFile),
+  instances: z.array(widgetInstance),
+});
+
 export const devicesContract = {
+  listWidgets: signedIn
+    .errors(featureOffErrors)
+    .output(z.object({ widgets: z.array(widgetSummary) })),
+  readWidget: signedIn
+    .errors(featureOffErrors)
+    .errors(widgetReadErrors)
+    .input(z.object({ widget: widgetID, revision: widgetID.exactOptional() }))
+    .output(widgetDetails),
+  readWidgetSource: signedIn
+    .errors(featureOffErrors)
+    .errors(widgetReadErrors)
+    .input(z.object({ widget: widgetID, revision: widgetID, path: z.string().min(1) }))
+    .output(z.object({ body: z.string() })),
+  listRetiredWidgets: signedIn
+    .errors(featureOffErrors)
+    .output(z.object({ widgets: z.array(retiredWidget) })),
+  forgetWidget: signedIn
+    .errors(featureOffErrors)
+    .errors(reusedIDErrors)
+    .errors({ STALE: { message: 'The project or its instances changed. Check the list again.' } })
+    .input(z.object({ clientActionID: z.uuid(), preview: retiredWidget }))
+    .output(z.object({ status: z.literal('started') })),
   list: signedIn.errors(featureOffErrors).output(z.object({ devices: z.array(listedDevice) })),
 
   register: signedIn
@@ -119,6 +186,11 @@ export const devicesContract = {
     .output(z.object({ deviceID: z.string() })),
 
   resize: ownDevice.input(pixelsSchema).output(z.object({})),
+
+  pageStatus: ownDevice
+    .errors({ STALE: { message: 'This page is no longer current.' } })
+    .input(z.object({ page: z.uuid(), view: z.uuid(), status: pageStatusSchema.nullable() }))
+    .output(z.object({})),
 
   // An error that a region's content raised on the device, such as an uncaught error. The call
   // names the content by its shown ID, and returns STALE with no change when the region shows

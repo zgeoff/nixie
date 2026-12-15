@@ -1,7 +1,7 @@
 import type { CheckedTables } from '@heynixie/db/migration';
 
 // `ring` says that nixie is calling, and only a ring sends it
-export type NoticeSentence = 'items' | 'nothing' | 'stop' | 'ring';
+export type NoticeSentence = 'items' | 'nothing' | 'stop' | 'ring' | 'private';
 
 export type NoticeLevel = 'quiet' | 'loud';
 
@@ -33,6 +33,7 @@ export interface PushTarget {
 // A stored subscription. Each write of its endpoint gives the row a new generation, so a removal
 // that names a generation never takes away a row that a later write replaced.
 export interface StoredPushTarget extends PushTarget {
+  readonly isPrivate?: boolean;
   readonly generation: string;
 }
 
@@ -54,6 +55,13 @@ export interface PushSender {
 // mapped types, because Kysely's table map needs the index signature an interface lacks
 export type ChannelTables = CheckedTables<
   Readonly<{
+    client_locks: {
+      readonly identity_id: string;
+      readonly idle_ms: number | null;
+      readonly is_manual: number;
+      readonly idle_until_ms: number | null;
+      readonly generation: number;
+    };
     push_subscriptions: {
       readonly endpoint: string;
       readonly identity_id: string;

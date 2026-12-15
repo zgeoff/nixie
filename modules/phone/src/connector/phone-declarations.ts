@@ -33,7 +33,7 @@ export const phoneDeclarations = {
     results: { text: 'owner_data', status: 'owner_data' },
   },
   wakeSet: {
-    effects: ['note'],
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: [],
@@ -53,7 +53,7 @@ export const phoneDeclarations = {
     results: { rules: 'owner_data' },
   },
   wakeCancel: {
-    effects: ['note'],
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: [],

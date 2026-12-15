@@ -37,7 +37,15 @@ export function PreviewSurface(props: PreviewData): ReactNode {
             }
 
             if (content.kind === 'html') {
-              return <PageFrame region={region.name} source={content.frame} />;
+              const source =
+                content.entry === undefined
+                  ? content.frame
+                  : `${content.frame}/${content.entry
+                      .split('/')
+                      .map((segment) => encodeURIComponent(segment))
+                      .join('/')}`;
+
+              return <PageFrame region={region.name} source={source} />;
             }
 
             if (content.kind === 'unsupported') {

@@ -31,6 +31,7 @@ export interface LiveFeedOptions {
 
   // reads again every read under these topics
   readonly invalidate: (topics: readonly LiveTopic[]) => void;
+  readonly onDisconnect?: () => void;
 }
 
 const unavailableAfterFailures = 3;
@@ -119,6 +120,10 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       },
       onChanged: options.invalidate,
       onAttempt: (failures) => {
+        if (!connection.controller.signal.aborted) {
+          options.onDisconnect?.();
+        }
+
         if (failures >= unavailableAfterFailures) {
           setAvailable(false);
         }

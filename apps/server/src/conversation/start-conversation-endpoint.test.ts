@@ -1,8 +1,14 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
+import {
+  createMockGitHubRepo,
+  githubAPIURL,
+  writeMockBranchFile,
+} from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
+import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { kagiAPIURL, kagiStore } from '@heynixie/search-kagi/mocks';
 import { waitForCondition } from '@heynixie/testing';
+import { toSDKToolName } from '@heynixie/tools/names';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
@@ -21,7 +27,7 @@ function setupTest() {
 
   return {
     clock,
-    startNixie: () => startInProcessNixie(),
+    startNixie: startInProcessNixie,
 
     // a nixie whose writer, and each wait that reads it, runs on the clock that only the test moves
     startNixieOnClock: (options: Pick<InProcessNixieOptions, 'extraConfig' | 'extraSecrets'>) =>
@@ -141,7 +147,16 @@ test.each([
   );
 });
 
-test('it refuses a prompt.write proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
+test('it refuses a prompt.edit proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
+  await createMockGitHubRepo({ repository: 'harbour/definitions', base: 'main', token: 'token-a' });
+
+  await writeMockBranchFile({
+    repository: 'harbour/definitions',
+    branch: 'main',
+    path: 'nixie.yaml',
+    text: 'format: 3\n',
+  });
+
   const nixie = await startInProcessNixie({
     extraDefinitions: [
       'export:',
@@ -156,11 +171,12 @@ test('it refuses a prompt.write proposal whose template reads a path the prompt 
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt.write',
+        name: 'prompt.edit',
         input: {
           id: 'compaction',
-          entry: { _template: '{{ parts.instruction }}\n{{ owner.birthday }}' },
-          files: [],
+          version: buildPromptVersion('compaction', undefined),
+          part: '_template',
+          body: '{{ parts.instruction }}\n{{ owner.birthday }}',
           reason: 'Greet the owner on the day.',
         },
       },
@@ -178,7 +194,7 @@ test('it refuses a prompt.write proposal whose template reads a path the prompt 
 
   const pending = await runHostCommand(nixie.configPath, ['prompt-pending']);
 
-  expect(written.name).toBe('prompt.write');
+  expect(written.name).toBe('prompt.edit');
 
   expect(answer).toMatchObject({
     isError: true,
@@ -288,13 +304,10 @@ test('it rejects impossible dates in one-off and repeating reminder calls', asyn
 
   ctx.guest.addReplies(
     {
-      toolUse: {
-        name: 'reminder.set',
-        input: { ...reminder, trigger: { at: '2027-02-29T08:00:00' } },
-      },
-    },
-    {
-      toolUse: { name: 'reminder.set', input: { ...reminder, trigger: { schedule: { repeat } } } },
+      toolUses: [
+        { name: 'reminder.set', input: { ...reminder, trigger: { at: '2027-02-29T08:00:00' } } },
+        { name: 'reminder.set', input: { ...reminder, trigger: { schedule: { repeat } } } },
+      ],
     },
     { text: 'Invalid dates.' },
   );
@@ -447,7 +460,7 @@ test('it holds a started task waiting with its message unread, and never fails i
 test('it closes a started task from the conversation with task.close, and shows the model no sandbox', async () => {
   const base = setupTest();
 
-  const ctx = await base.startNixie();
+  const ctx = await base.startNixie({ features: ['code', 'computer'] });
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -475,34 +488,20 @@ test('it closes a started task from the conversation with task.close, and shows 
     return page.records.some((record) => record.kind === 'task.step_committed');
   });
 
+  const tools: { readonly name: string }[] = [];
+
   ctx.guest.addKindReplies(
     'conversation',
-    { toolUse: { name: 'task.close', input: { taskID: garden.taskID } } },
-    { text: 'Closed it.', gate: () => held.promise },
+    {
+      toolUse: { name: 'task.close', input: { taskID: garden.taskID } },
+      onTools: (declarations) => {
+        tools.push(...declarations);
+      },
+    },
+    { text: 'Closed it.' },
   );
 
-  const held = Promise.withResolvers<undefined>();
-
-  const sent = sendClientMessage(
-    api.client,
-    { text: 'You can drop the garden plan.' },
-    'Closed it.',
-  );
-
-  // The turn's token lists its tools only while the turn runs, so the reply holds it open.
-  await waitForCondition(() => ctx.toolResults.some((result) => result.name === 'task.close'));
-
-  const lastTurn = ctx.guest.received.findLast(
-    (received) => received.owner === 'conversation' && received.frame.type === 'turn',
-  );
-
-  invariant(lastTurn);
-
-  const tools = await ctx.readTools(lastTurn);
-
-  held.resolve(undefined);
-
-  await sent;
+  await sendClientMessage(api.client, { text: 'You can drop the garden plan.' }, 'Closed it.');
 
   const closeResult = ctx.toolResults.at(-1);
 
@@ -559,10 +558,7 @@ test('it closes a started task from the conversation with task.close, and shows 
     ]),
   ];
 
-  expect(tools.map((tool) => z.object({ name: z.string() }).parse(tool).name)).toContain(
-    'task.close',
-  );
-
+  expect(tools.map((tool) => tool.name)).toContain(toSDKToolName('task.close'));
   expect(sandboxIDs.length).toBeGreaterThan(1);
   expect(sandboxIDs.filter((sandboxID) => shown.includes(sandboxID))).toStrictEqual([]);
 });
@@ -971,6 +967,41 @@ test('it counts a search that Kagi fails against the daily cap, and refuses the 
   expect(day.spentMicros).toBe(0);
 });
 
+test('it offers no reminder tools or directions to use them with reminders off', async () => {
+  const ctx = await startInProcessNixie({ extraConfig: ['reminders: null'] });
+  const api = await createTestClient(ctx);
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.guest.addReplies({ text: 'Ready.', gate: () => gate.promise });
+
+  await api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Hello.',
+    thread: 'conversation',
+  });
+
+  await waitForCondition(() => ctx.guest.turns.length === 1);
+
+  const [received] = ctx.guest.received;
+
+  invariant(received);
+
+  const tools = await ctx.readTools(received);
+
+  gate.resolve();
+
+  const text = JSON.stringify(tools);
+
+  expect(text).toContain('"name":"task.define"');
+  expect(text).not.toContain('reminder.');
+
+  invariant(received.frame.type === 'turn');
+
+  expect(received.frame.systemPrompt).not.toContain('Set a reminder for anything owed');
+});
+
 test('it offers no search tool when the configuration names no search credential', async () => {
   const nixie = await startInProcessNixie();
   const api = await createTestClient(nixie);
@@ -1000,7 +1031,11 @@ test('it offers no search tool when the configuration names no search credential
 });
 
 test('it lets no registered tool run a call that no rule in force allows', async () => {
-  const ctx = await startInProcessNixie({ hasStarterRules: false });
+  const ctx = await startInProcessNixie({
+    features: ['code', 'computer', 'devices', 'google', 'mcp'],
+    hasStarterRules: false,
+  });
+
   const api = await createTestClient(ctx);
 
   const gate = Promise.withResolvers<void>();

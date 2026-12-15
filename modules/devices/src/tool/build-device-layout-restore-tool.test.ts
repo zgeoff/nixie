@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import { startTestDevices } from '../test-utils';
+import { seedWidget } from '../test-utils/seed-widget';
 
 async function setupTest() {
   const ctx = await startTestDevices();
@@ -71,6 +72,38 @@ test('it refuses an unknown name and lists the saved names', async () => {
   });
 });
 
+test('it adds a fetch for each distinct source host only when the saved layout needs one', async () => {
+  const ctx = await startTestDevices({ fetching: { allowedHosts: [] } });
+  const screen = await ctx.seed.screenOnDevice();
+
+  const device = screen.deviceID;
+
+  ctx.streams.open(device, { width: 640, height: 480, pixelRatio: 1 });
+
+  await ctx.seed.layout(device);
+  await ctx.call('device.layout_save', { device, name: 'empty' });
+
+  const instance = await seedWidget(ctx, {
+    html: '<output></output>',
+    fetches: [
+      { url: 'https://market.example/open' },
+      { url: 'https://market.example/close' },
+      { url: 'https://weather.example/today' },
+    ],
+  });
+
+  await ctx.call('device.region', { device, region: 'pond', instance });
+  await ctx.call('device.layout_save', { device, name: 'reports' });
+
+  const empty = await ctx.prepare('device.layout_restore', { device, name: 'empty' });
+  const reports = await ctx.prepare('device.layout_restore', { device, name: 'reports' });
+
+  expect([empty, reports]).toStrictEqual([
+    { destinations: [] },
+    { destinations: ['market.example', 'weather.example'], effects: ['write', 'fetch'] },
+  ]);
+});
+
 test('it restores the grid and every region content in one call', async () => {
   const ctx = await setupTest();
 
@@ -84,16 +117,20 @@ test('it restores the grid and every region content in one call', async () => {
     ],
   });
 
+  const instance1 = await seedWidget(ctx, { html: 'Bins go out tonight' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance: instance1,
   });
+
+  const instance2 = await seedWidget(ctx, { html: '<time>08:00</time>' });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'clock',
-    content: { kind: 'live', live: 'clock', format: 'HH:mm' },
+    instance: instance2,
   });
 
   const before = await ctx.readLayout(ctx.device.deviceID);
@@ -107,10 +144,12 @@ test('it restores the grid and every region content in one call', async () => {
     regions: [{ name: 'garden', column: 1, row: 1 }],
   });
 
+  const instance3 = await seedWidget(ctx, { html: 'Water the pots' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'garden',
-    content: { kind: 'markdown', markdown: 'Water the pots' },
+    instance: instance3,
   });
 
   const outcome = await ctx.call('device.layout_restore', {
@@ -160,16 +199,20 @@ test('it leaves a region empty and names it when a forget erased its content', a
 
   await ctx.seed.layout(ctx.device.deviceID);
 
+  const instance4 = await seedWidget(ctx, { html: 'Bins go out tonight' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'Bins go out tonight' },
+    instance: instance4,
   });
+
+  const instance5 = await seedWidget(ctx, { html: '<time>08:00</time>' });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'clock',
-    content: { kind: 'live', live: 'clock', format: 'HH:mm' },
+    instance: instance5,
   });
 
   const saved = await ctx.readLayout(ctx.device.deviceID);
@@ -197,7 +240,7 @@ test('it leaves a region empty and names it when a forget erased its content', a
         emptied: ['note'],
       },
     },
-    [null, null, 'live'],
+    [null, null, 'html'],
   ]);
 });
 
@@ -206,25 +249,29 @@ test('it restores a layout over a layout that holds the same region names', asyn
 
   await ctx.seed.layout(ctx.device.deviceID);
 
+  const instance6 = await seedWidget(ctx, { html: 'first' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'first' },
+    instance: instance6,
   });
 
   await ctx.call('device.layout_save', { device: ctx.device.deviceID, name: 'evening' });
 
+  const instance7 = await seedWidget(ctx, { html: 'second' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'second' },
+    instance: instance7,
   });
 
   await ctx.call('device.layout_restore', { device: ctx.device.deviceID, name: 'evening' });
 
   const after = await ctx.readLayout(ctx.device.deviceID);
 
-  expect(after?.regions[1]?.shown?.content).toStrictEqual({ kind: 'markdown', markdown: 'first' });
+  expect(after?.regions[1]?.shown?.content).toMatchObject({ kind: 'html', html: 'first' });
 });
 
 test('it saves the earlier content that shows when a newer overlay ran out, and restores it', async () => {
@@ -232,16 +279,20 @@ test('it saves the earlier content that shows when a newer overlay ran out, and 
 
   await ctx.seed.layout(ctx.device.deviceID);
 
-  await ctx.call('device.region', {
-    device: ctx.device.deviceID,
-    region: 'note',
-    content: { kind: 'markdown', markdown: 'base' },
-  });
+  const instance8 = await seedWidget(ctx, { html: 'base' });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'overlay' },
+    instance: instance8,
+  });
+
+  const instance9 = await seedWidget(ctx, { html: 'overlay' });
+
+  await ctx.call('device.region', {
+    device: ctx.device.deviceID,
+    region: 'note',
+    instance: instance9,
     minutes: 10,
     // oxlint-disable-next-line unicorn/no-thenable -- the tool's input is named then
     then: 'previous',
@@ -251,17 +302,19 @@ test('it saves the earlier content that shows when a newer overlay ran out, and 
 
   await ctx.call('device.layout_save', { device: ctx.device.deviceID, name: 'evening' });
 
+  const instance10 = await seedWidget(ctx, { html: 'later' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'later' },
+    instance: instance10,
   });
 
   await ctx.call('device.layout_restore', { device: ctx.device.deviceID, name: 'evening' });
 
   const after = await ctx.readLayout(ctx.device.deviceID);
 
-  expect(after?.regions[1]?.shown?.content).toStrictEqual({ kind: 'markdown', markdown: 'base' });
+  expect(after?.regions[1]?.shown?.content).toMatchObject({ kind: 'html', html: 'base' });
 });
 
 test('it leaves a region blank and names it when the overlay it saved ran out', async () => {
@@ -269,16 +322,20 @@ test('it leaves a region blank and names it when the overlay it saved ran out', 
 
   await ctx.seed.layout(ctx.device.deviceID);
 
-  await ctx.call('device.region', {
-    device: ctx.device.deviceID,
-    region: 'note',
-    content: { kind: 'markdown', markdown: 'base' },
-  });
+  const instance11 = await seedWidget(ctx, { html: 'base' });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'overlay' },
+    instance: instance11,
+  });
+
+  const instance12 = await seedWidget(ctx, { html: 'overlay' });
+
+  await ctx.call('device.region', {
+    device: ctx.device.deviceID,
+    region: 'note',
+    instance: instance12,
     minutes: 10,
     // oxlint-disable-next-line unicorn/no-thenable -- the tool's input is named then
     then: 'previous',
@@ -314,18 +371,21 @@ test('it names a region emptied when the content under an expired overlay was fo
 
   await ctx.seed.layout(ctx.device.deviceID);
 
+  const instance13 = await seedWidget(ctx, { html: 'base' });
+
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'base' },
+    instance: instance13,
   });
 
   const base = await ctx.readLayout(ctx.device.deviceID);
+  const instance14 = await seedWidget(ctx, { html: 'overlay' });
 
   await ctx.call('device.region', {
     device: ctx.device.deviceID,
     region: 'note',
-    content: { kind: 'markdown', markdown: 'overlay' },
+    instance: instance14,
     minutes: 10,
     // oxlint-disable-next-line unicorn/no-thenable -- the tool's input is named then
     then: 'previous',

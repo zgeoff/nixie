@@ -7,6 +7,7 @@ import type { SessionFrame } from '../types';
 import { pickEnvelopeLabel } from './pick-envelope-label';
 
 export interface SessionPromptValues {
+  readonly canSetReminder?: boolean;
   readonly taskID: string;
   readonly conversationClockEnabled?: boolean;
 
@@ -29,6 +30,7 @@ export function renderSessionPrompt(frame: SessionFrame, values: SessionPromptVa
   const owner = { name: values.ownerName };
 
   const session = {
+    canSetReminder: values.canSetReminder !== false,
     persona: values.persona,
     skillCatalog: values.skillCatalog,
     owner,

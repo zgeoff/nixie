@@ -16,7 +16,9 @@ import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
   const origin = 'https://nixie.example.org';
-  const card = { number: '4929111122223333', expiry: '12/31', code: '58173' };
+
+  // The scan includes checkout URLs, so a five-digit test code can match a random port.
+  const card = { number: '4929111122223333', expiry: '12/31', code: '58173608291437' };
 
   // the form body of each payment that the checkout took
   const taken: string[] = [];

@@ -59,9 +59,17 @@ export function buildGitHubDefinitionsRepo(options: GitHubDefinitionsOptions): D
     },
 
     writePullRequest: async (change, revision) => {
-      const commit = await writeChangeCommit(send, revision, change);
+      if (change.parentRevision !== undefined) {
+        const open = await readBranchPullRequest(send, options, change.branch);
 
-      await writeBranch(send, change.branch, commit);
+        if (open?.revision !== change.parentRevision) {
+          throw new Error('The pull request changed. Read the prompt again before editing.');
+        }
+      }
+
+      const commit = await writeChangeCommit(send, change.parentRevision ?? revision, change);
+
+      await writeBranch(send, change.branch, commit, change.parentRevision);
 
       return writeOpenPullRequest(send, options, change);
     },
@@ -177,6 +185,23 @@ async function readWholeTree(
   return tree.tree;
 }
 
+async function readBranchPullRequest(
+  send: GitHubSender,
+  options: GitHubDefinitionsOptions,
+  branch: string,
+): Promise<(PullRequestRef & { readonly revision: string }) | null> {
+  const [owner] = options.repository.split('/');
+
+  const [found] = await send(githubContract.listPulls, {
+    params: {},
+    query: { state: 'open', head: `${owner}:${branch}`, base: options.base },
+  });
+
+  return found === undefined
+    ? null
+    : { number: found.number, url: found.html_url, revision: found.head.sha };
+}
+
 async function writeChangeCommit(
   send: GitHubSender,
   revision: string,
@@ -203,8 +228,17 @@ async function writeChangeCommit(
   return commit.sha;
 }
 
-async function writeBranch(send: GitHubSender, branch: string, commit: string): Promise<void> {
+async function writeBranch(
+  send: GitHubSender,
+  branch: string,
+  commit: string,
+  parentRevision: string | undefined,
+): Promise<void> {
   const existing = await allowMissing(send(githubContract.readRef, { params: { branch } }));
+
+  if (parentRevision !== undefined && existing?.object.sha !== parentRevision) {
+    throw new Error('The pull request changed. Read the prompt again before editing.');
+  }
 
   if (existing === null) {
     await send(githubContract.createRef, {
@@ -215,7 +249,10 @@ async function writeBranch(send: GitHubSender, branch: string, commit: string): 
     return;
   }
 
-  await send(githubContract.updateRef, { params: { branch }, body: { sha: commit, force: true } });
+  await send(githubContract.updateRef, {
+    params: { branch },
+    body: { sha: commit, force: parentRevision === undefined },
+  });
 }
 
 async function writeOpenPullRequest(
@@ -224,6 +261,10 @@ async function writeOpenPullRequest(
   change: DefinitionsChange,
 ): Promise<PullRequestRef> {
   const found = await readBranchPullRequest(send, options, change.branch);
+
+  if (found === null && change.parentRevision !== undefined) {
+    throw new Error('The pull request closed while the prompt was being edited.');
+  }
 
   const pull =
     found === null
@@ -237,19 +278,4 @@ async function writeOpenPullRequest(
         });
 
   return { number: pull.number, url: pull.html_url };
-}
-
-async function readBranchPullRequest(
-  send: GitHubSender,
-  options: GitHubDefinitionsOptions,
-  branch: string,
-): Promise<PullRequestRef | null> {
-  const [owner] = options.repository.split('/');
-
-  const [found] = await send(githubContract.listPulls, {
-    params: {},
-    query: { state: 'open', head: `${owner}:${branch}`, base: options.base },
-  });
-
-  return found === undefined ? null : { number: found.number, url: found.html_url };
 }

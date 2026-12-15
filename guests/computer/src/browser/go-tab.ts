@@ -3,6 +3,7 @@ import { canBeBotChallenge, findBotChallenge } from '@heynixie/wire/fetch';
 import type { Response } from 'playwright-core';
 import { z } from 'zod';
 import type { Landing } from './pick-landed-status';
+import { settleErrorPage } from './settle-error-page';
 import type { Tab } from './types';
 
 export type PageLimits = Extract<ComputerRequest, { op: 'open' }>['limits'];
@@ -44,11 +45,13 @@ export async function goTab(
       landing: await settleResponse(tab, () => latest.response ?? first, limits),
     };
   } catch (error) {
-    await settleErrorPage(tab, error);
+    if (error instanceof Error && error.message.includes('net::ERR_')) {
+      await settleErrorPage(tab);
+    }
 
     return {
       kind: 'failed',
-      reply: {
+      reply: tab.navigation.refusal ?? {
         kind: 'failed',
         ok: false,
         reason: 'failed',
@@ -146,18 +149,4 @@ function buildMarkupScanScript(bodyBytes: number): string {
   }
   return { url, markup: markup.slice(0, cap) };
 })()`;
-}
-
-const settleErrorPageMs = 5000;
-
-// Chromium commits an error page after a load it refused, and a navigation that starts before the
-// commit is interrupted by it.
-async function settleErrorPage(tab: Tab, error: unknown): Promise<void> {
-  if (!(error instanceof Error) || !error.message.includes('net::ERR_')) {
-    return;
-  }
-
-  await tab.page
-    .waitForURL((url) => url.protocol === 'chrome-error:', { timeout: settleErrorPageMs })
-    .catch(() => {});
 }

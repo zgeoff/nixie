@@ -23,6 +23,9 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
   const [feed] = useState(() =>
     createLiveFeed({
       client: nixie.client,
+      onDisconnect: () => {
+        globalThis.dispatchEvent(new Event('nixie-disconnected'));
+      },
       startTimer,
       invalidate: (topics) => {
         for (const topic of topics) {

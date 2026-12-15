@@ -16,6 +16,7 @@ import { parseProposedPlaces } from '../place/parse-proposed-places';
 import type { PlaceContext } from '../place/place-context';
 import { parseSealedRule } from '../rule/parse-sealed-rule';
 import type { Rule } from '../types';
+import { isTemporaryTarget } from '../utils/is-temporary-target';
 import { actionAnsweredCodec } from './action-answered-codec';
 import { actionProposedCodec } from './action-proposed-codec';
 import { buildActionProposalSentence } from './build-action-proposal-sentence';
@@ -65,6 +66,8 @@ export interface HeldActionFacts {
 }
 
 export interface BodyFieldsRequest {
+  readonly effects?: readonly string[];
+  readonly destinations?: readonly string[];
   readonly tool: string;
   readonly thread: string | null;
   readonly input: JSONObject;
@@ -252,6 +255,8 @@ async function readBody(
   const read = await deps.readBodyFields?.(db, {
     tool: payload.tool,
     thread: row.thread,
+    effects: payload.effects,
+    destinations: erasable.destinations.map((destination) => destination.value),
     input: toJSONObject(erasable.input),
     callSequence: payload.callSequence,
     ...toExpectations(payload),
@@ -299,7 +304,7 @@ function toBody(
       ),
       ...(extra.status === 'fields' ? extra.fields : {}),
     },
-    ruleSentence: erasable.ruleSentence ?? null,
+    ruleSentence: isTemporaryTarget(payload.tool) ? null : (erasable.ruleSentence ?? null),
     ...(payload.conditionErrors === undefined || payload.conditionErrors.length === 0
       ? {}
       : { conditionErrors: payload.conditionErrors.map((error) => ({ ...error })) }),
@@ -399,8 +404,9 @@ async function writeAnswer(
   invariant(proposed, 'an action proposal has its record');
 
   const payload = actionProposedCodec.decode(proposed.payload);
-  const rule = answer.choice === 'always_allow' ? findRule(proposed) : null;
-  const groupHash = answer.choice === 'always_allow' ? undefined : payload.groupHash;
+  const isTemporary = isTemporaryTarget(payload.tool);
+  const rule = answer.choice === 'always_allow' && !isTemporary ? findRule(proposed) : null;
+  const groupHash = answer.choice === 'always_allow' || isTemporary ? undefined : payload.groupHash;
 
   if (answer.choice === 'always_allow' && rule === null) {
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' } };

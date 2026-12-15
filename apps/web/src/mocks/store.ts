@@ -9,20 +9,9 @@ import { mockSequence } from './mock-sequence';
 import { passkeyChecks, passkeyRows } from './passkey-rows';
 import { placeRows } from './place-rows';
 import { resetSubStores } from './reset-sub-stores';
+import { sessionRows as sessions } from './session-rows';
 import { taskRows } from './task-rows';
 import { unknownOutcomeRows } from './unknown-outcome-rows';
-
-const sessions = new Collection({
-  schema: z.object({
-    createdAt: z.date().default(() => faker.date.recent()),
-    deviceID: z.string().default(() => faker.string.alphanumeric(10)),
-    deviceName: z.string().default(() => faker.commerce.productName()),
-    lastUsedAt: z.date().default(() => faker.date.recent()),
-    revokedAt: z.date().nullable().default(null),
-    sessionID: z.uuid().default(() => faker.string.uuid()),
-    token: z.string().default(() => faker.string.alphanumeric(43)),
-  }),
-});
 
 const enrolmentCodes = new Collection({
   schema: z.object({

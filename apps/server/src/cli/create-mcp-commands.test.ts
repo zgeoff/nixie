@@ -3,7 +3,7 @@ import { runHostCommand } from '../test-utils/run-host-command';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 async function setupTest() {
-  const nixie = await startInProcessNixie();
+  const nixie = await startInProcessNixie({ features: ['mcp'] });
 
   await nixie.waitForLogEvent('ready');
 

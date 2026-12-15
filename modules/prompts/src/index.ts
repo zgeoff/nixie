@@ -1,5 +1,5 @@
 export { buildPromptReadTool } from './prompt/build-prompt-read-tool';
-export { buildPromptWriteTool } from './prompt/build-prompt-write-tool';
+export { buildPromptEditTool } from './prompt/build-prompt-edit-tool';
 export type { PromptOverrideProblem } from './prompt/check-prompt-override';
 export { checkPromptOverride } from './prompt/check-prompt-override';
 export type { PromptWithoutSafety } from './prompt/collect-prompts-without-safety';
@@ -33,6 +33,7 @@ export type {
   PromptContexts,
   PromptID,
   PromptTarget,
+  PromptSource,
   PromptOverride,
   PromptOverrides,
   PromptPartFile,
@@ -51,3 +52,4 @@ export { untilConventions } from './prompt/until-conventions';
 export type { PromptExport } from './prompt/write-prompt-export-record';
 export { writePromptExportRecord } from './prompt/write-prompt-export-record';
 export { promptsRecordTopics } from './prompt/prompts-record-topics';
+export { buildPromptOverrideHash } from './prompt/build-prompt-override-hash';

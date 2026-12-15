@@ -5,7 +5,9 @@ import { createTestClient, sendClientMessage, startInProcessNixie } from '../tes
 import { collectHostHeldNames } from './collect-host-held-names';
 
 async function setupTest() {
-  const nixie = await startInProcessNixie({ hasStarterRules: false });
+  const nixie = await startInProcessNixie({
+    hasStarterRules: false,
+  });
 
   await nixie.waitForLogEvent('ready');
 

@@ -7,6 +7,7 @@ import { readLayout } from '../layout/read-layout';
 import { devicePageEventCodec } from '../record/device-page-event-codec';
 import type { DeviceStreams } from '../stream/create-device-streams';
 import type { Device } from '../types';
+import { validateWidgetEvent } from '../widget/validate-widget-event';
 import { probeWakeRoom } from './probe-wake-room';
 
 export interface PageEventSink {
@@ -23,7 +24,10 @@ export interface PageEventSink {
   readonly writeEvent: (tx: WriteTransaction, input: RecordInput) => Promise<void>;
 
   // called with the reason, once for each event that a limit dropped
-  readonly onDrop: (reason: 'region_rate' | 'unknown_region', region: string) => void;
+  readonly onDrop: (
+    reason: 'region_rate' | 'unknown_region' | 'invalid_event',
+    region: string,
+  ) => void;
 }
 
 export interface PageEventReport {
@@ -64,6 +68,15 @@ export async function recordPageEvent(
       return 'dropped';
     }
 
+    const widget = region.shown.content.widget;
+
+    if (
+      widget !== undefined &&
+      validateWidgetEvent(widget.events, report.name, report.data ?? null).length > 0
+    ) {
+      return 'invalid_event';
+    }
+
     const hasRoom = report.wake
       ? await probeWakeRoom(inTransaction, device.deviceID, nowMs)
       : false;
@@ -78,6 +91,7 @@ export async function recordPageEvent(
         deviceName: current.name,
         region: report.region,
         shown: report.shown,
+        ...(widget === undefined ? {} : { instance: widget.instance, revision: widget.revision }),
         name: report.name,
         wake: report.wake && hasRoom,
       }),
@@ -86,6 +100,12 @@ export async function recordPageEvent(
 
     return 'recorded';
   });
+
+  if (outcome === 'invalid_event') {
+    sink.onDrop('invalid_event', report.region);
+
+    return 'dropped';
+  }
 
   if (outcome === 'dropped') {
     sink.onDrop('region_rate', report.region);

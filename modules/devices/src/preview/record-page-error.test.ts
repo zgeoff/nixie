@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startTestDevices } from '../test-utils';
+import { seedWidget, startTestDevices } from '../test-utils';
 import { recordPageError } from './record-page-error';
 
 async function setupTest() {
@@ -15,10 +15,12 @@ async function setupTest() {
     regions: [{ name: 'pond', column: 1, row: 1 }],
   });
 
+  const instance = await seedWidget(ctx, { html: '<p>Ripples</p>' });
+
   await ctx.call('device.region', {
     device: device.deviceID,
     region: 'pond',
-    content: { kind: 'markdown', markdown: 'Ripples' },
+    instance,
   });
 
   const layout = await ctx.readLayout(device.deviceID);

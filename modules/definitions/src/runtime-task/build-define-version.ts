@@ -118,12 +118,10 @@ function formatFault(fault: SeedFault): readonly string[] {
   return fault.reasons.length === 0 ? [fault.fault] : fault.reasons;
 }
 
-// A tool that a release renamed is still held, so it refuses nothing.
 function formatWarning(warning: TaskDefinitionWarning): readonly string[] {
   return match(warning)
     .with({ kind: 'field_unknown' }, (found) => [`the field ${found.field} is unknown`])
     .with({ kind: 'tool_dropped' }, (found) => [formatUnknownTool(found.tool)])
-    .with({ kind: 'tool_renamed' }, () => [])
     .with({ kind: 'log_ignored' }, () => [])
     .exhaustive();
 }

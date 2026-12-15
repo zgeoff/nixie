@@ -28,8 +28,16 @@ export function makeDeviceToolCaller(options: DeviceToolOptions) {
       run: { ...run, thread },
     };
 
-    return findTool(tools, tool).run(
-      { callID: 'call-1', tool, input: structuredClone(input), toolUseID: null },
+    const selected = findTool(tools, tool);
+
+    const resolved = await selected.resolveInput?.(input, context);
+
+    if (resolved?.status === 'error') {
+      return resolved;
+    }
+
+    return selected.run(
+      { callID: 'call-1', tool, input: structuredClone(resolved?.input ?? input), toolUseID: null },
       context,
     );
   };

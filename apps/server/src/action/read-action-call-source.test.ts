@@ -1,18 +1,12 @@
 import { expect, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 import { waitForCondition } from '@heynixie/testing';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
+import type { InProcessNixieOptions } from '../test-utils/start-in-process-nixie';
 
-async function setupTest() {
+async function setupTest(options: Pick<InProcessNixieOptions, 'taskDefinitions'> = {}) {
   const nixie = await startInProcessNixie({
     hasStarterRules: false,
-    beforeStart: async (files) => {
-      const definitions = join(dirname(files.configPath), 'definitions');
-
-      await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
-      await mkdir(join(definitions, 'rules'));
-    },
+    ...options,
   });
 
   await nixie.waitForLogEvent('ready');
@@ -44,16 +38,16 @@ test('it shows the owner an approved task.define that the define refused as fail
 
   ctx.nixie.guest.addReplies(
     {
-      toolUse: {
-        name: 'task.define',
-        input: { name: 'Water the tomatoes', brief: 'Water them.', trigger },
-      },
-    },
-    {
-      toolUse: {
-        name: 'task.define',
-        input: { name: 'Water the tomatoes', brief: 'Water them well.', trigger },
-      },
+      toolUses: [
+        {
+          name: 'task.define',
+          input: { name: 'Water the tomatoes', brief: 'Water them.', trigger },
+        },
+        {
+          name: 'task.define',
+          input: { name: 'Water the tomatoes', brief: 'Water them well.', trigger },
+        },
+      ],
     },
     { text: 'I asked you first.' },
     { text: 'Done.' },
@@ -85,7 +79,24 @@ test('it shows the owner an approved task.define that the define refused as fail
 });
 
 test('it tells the next turn that the approved task.define failed, with the refusal it returned', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({
+    taskDefinitions: [
+      {
+        id: 'feed-the-cat',
+        yaml: [
+          'name: Feed the cat',
+          'brief: Feed her.',
+          'enabled: false',
+          'trigger:',
+          '  schedule:',
+          '    every:',
+          '      minutes: 1440',
+          '',
+        ].join('\n'),
+        instructions: 'Check the water bowl.\n',
+      },
+    ],
+  });
 
   const trigger = {
     schedule: { repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'] }, zone: 'owner' },
@@ -95,17 +106,11 @@ test('it tells the next turn that the approved task.define failed, with the refu
     {
       toolUse: {
         name: 'task.define',
-        input: { name: 'Feed the cat', brief: 'Feed her.', trigger },
-      },
-    },
-    {
-      toolUse: {
-        name: 'task.define',
         input: { name: 'Feed the cat', brief: 'Feed her twice.', trigger },
       },
     },
     { text: 'I asked you first.' },
-    { text: 'One of them was refused.' },
+    { text: 'It was refused.' },
   );
 
   await sendClientMessage(ctx.api.client, { text: 'Hello there.' }, 'I asked you first.');

@@ -7,5 +7,6 @@ export const promptsRecordTopics = {
   'prompts.override_approved': ['approvals'],
   'prompts.override_rejected': ['approvals'],
   'prompts.override_lapsed': ['approvals'],
+  'prompts.override_export_failed': ['approvals'],
   'prompts.override_exported': [],
 } as const satisfies Record<PromptsRecordKind, readonly LiveTopic[]>;

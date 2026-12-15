@@ -19,6 +19,7 @@ import { memoryConfigSchema } from '@heynixie/memory';
 import { collectGatewayPriceIssues, collectMissingPriceIssues, planLogin } from '@heynixie/models';
 import { notebookConfigSchema } from '@heynixie/notebook';
 import { policyConfigSchema } from '@heynixie/policy/rules';
+import { projectConfigSchema } from '@heynixie/projects';
 import { quietHoursSchema } from '@heynixie/proposals';
 import { remindersConfigSchema } from '@heynixie/reminders';
 import { skillsConfigSchema } from '@heynixie/skills';
@@ -70,10 +71,11 @@ export const deploymentConfigSchema = z
       })
       .optional(),
     tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),
-    reminders: remindersConfigSchema.default(remindersConfigSchema.parse({})),
+    reminders: remindersConfigSchema.nullable().default(remindersConfigSchema.parse({})),
     actions: actionsConfigSchema.default(actionsConfigSchema.parse({})),
     memory: memoryConfigSchema.default(memoryConfigSchema.parse({})),
     notebook: notebookConfigSchema.default(notebookConfigSchema.parse({})),
+    projects: projectConfigSchema.default(projectConfigSchema.parse({})),
     forget_notices: forgetNoticesConfigSchema.default(forgetNoticesConfigSchema.parse({})),
     model_credential: modelCredentialConfigSchema.optional(),
     erasure: erasureConfigSchema.default(erasureConfigSchema.parse({})),

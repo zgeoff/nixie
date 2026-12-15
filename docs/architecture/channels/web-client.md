@@ -70,19 +70,35 @@ Use the same web components for the live screen and `device.preview`. Both choos
 first, then a layout with content or a background, then the idle scene. The live screen keeps a
 covered layout mounted so its pages keep their state. A preview draws only the visible content.
 
-When adding a region type, put its appearance in the shared grid. Supply live data, interactions and
-error reporting from the device view. Supply a fixed time, the device's time zone, its theme and
-local files from the preview. Older devices that omit the theme get a light preview. Both paths use
-the same Markdown, text fitting and image placement.
+The assistant can place one widget instance in several regions. Each view has its own local state.
+Keep the instance ID in the layout so restoring a saved layout uses the current publication and
+inputs. Update the inputs in place. When the assistant publishes a revision, replace the frame and
+reject events from the previous one.
 
-The server build packages a standalone browser script and stylesheet beside the server. For each
-preview the server sends those files, the screen data and the files the screen needs to the render
-sandbox. A page gets its retained message and the last replies to its declared fetches. The browser
-waits for images, frames and fonts and fits the text before the sandbox takes the picture.
+The assistant uses `widget.read` to compare saved inputs with the last inputs each mounted view
+received. The browser reports which handlers the page registered. The server matches each report to
+inputs it sent on that device stream and includes the region’s recent errors. With
+`widget.set_inputs`, the assistant learns how many views reported and how many listen for input
+changes. A listener can still fail to redraw the page.
 
-A preview needs the connected device's dimensions and pixel ratio. It can differ from the live
-screen when fonts differ or when a page has changed since the last retained update. You can’t tell
-from a successful preview whether the device displayed the content.
+The server keeps reports in memory and drops them when the view closes, the stream ends or the
+region changes to another page. Several tabs can share a device stream, so the server expires a
+silent view even when another tab keeps the stream open.
+
+The assistant edits a private project and previews the draft before publishing it. Check the draft
+against every active instance, including those off screen. If an input no longer fits, leave every
+screen on the previous publication. The assistant can change the inputs and retry.
+
+Use the shared grid for both previews and live screens. A preview loads its assets from one revision
+and uses sample or retained data. It makes no live requests. A whole-screen preview needs the
+connected device's dimensions and pixel ratio. The sandbox waits for images, frames and fonts before
+taking the picture. Use the preview to check what the sandbox drew.
+
+Send a transient message only to mounted views. Tell the assistant how many placements the server
+tried to reach. Only an event from the widget can confirm that its code acted on the message.
+
+See the [client API](api.md) for device access and
+[the upgrade guide](../../runbooks/upgrades.md#upgrade) for the one-time layout reset.
 
 ## Conversation and activity
 

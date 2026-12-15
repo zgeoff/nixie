@@ -5,6 +5,8 @@ import { cutResultLists } from './cut-result-lists';
 import type { NotebookToolStore } from './notebook-tool-store';
 import { ownerData, untrusted } from './one-line-pattern';
 
+const inputSchema = z.strictObject({});
+
 const outputSchema = z.strictObject({
   dangling: z.array(z.unknown()),
   danglingCount: wholeNumber(),
@@ -17,7 +19,7 @@ export function buildNotebookCheckTool(readStore: () => NotebookToolStore): Tool
       'Lists broken links, including links to forgotten items and erased events, and returns ' +
       'their total count. You see up to 50, oldest edit first. Use notebook.unlink to remove ' +
       'broken links, then check again for more.',
-    input: z.strictObject({}),
+    input: inputSchema,
     output: outputSchema,
     declaration: {
       effects: ['read'],

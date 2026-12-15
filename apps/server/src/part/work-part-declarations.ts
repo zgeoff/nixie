@@ -29,6 +29,7 @@ import { buildServerMailContext } from '../mail/build-server-mail-context';
 import { makePlaceSeed } from '../place/make-place-seed';
 import { queueCheckRunner } from '../queue/queue-check-runner';
 import { startQueueCheckTask } from '../queue/start-queue-check-task';
+import { readRemindersOffAt } from '../reminder/read-reminders-off-at';
 import { runServerReminderMoves } from '../reminder/run-server-reminder-moves';
 import { buildLoopSettings } from '../sandbox/build-loop-settings';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
@@ -72,6 +73,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         parts.context,
         {
           tools: parts.tools.definitions.map((definition) => definition.name),
+          remindersOff: parts.config.reminders === null,
           personaVersion: parts.inForce.read()?.personaVersion ?? null,
         },
         undefined,
@@ -181,8 +183,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const parts = reader.get('server_parts');
       const writer = parts.context.log.writer;
       const conversationClockMs = findConversationClockMs(parts.config);
+      const startedAtMs = parts.context.clock.now();
 
       const scheduleSource = buildScheduleSource({
+        readConversationOffAt:
+          parts.config.reminders === null
+            ? null
+            : (dueMs) => readRemindersOffAt(writer, dueMs, startedAtMs),
         ...(conversationClockMs === undefined ? {} : { conversationClockMs }),
         db: writer.db,
         clock: parts.context.clock,

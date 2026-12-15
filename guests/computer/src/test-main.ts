@@ -58,7 +58,7 @@ const commandEnv = { ...buildProxyEnv(Object.fromEntries(hostEnv), bridgeURL), H
 
 const browser = browserModule.makeBrowserHandler({
   home,
-  gate: channel,
+  gate: channel.browser,
   resolveHost: () => Promise.resolve(['127.0.0.1']),
   checkAddress: () => true,
   timeZone: process.env['NIXIE_TIME_ZONE'] ?? 'UTC',

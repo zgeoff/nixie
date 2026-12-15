@@ -7,6 +7,14 @@ import { linkTargetInput, linkTypeInput, ownerData, refusalOutput } from './one-
 import { pickLinkTarget } from './pick-link-target';
 import { refuseNote } from './refuse-note';
 
+const inputSchema = z.strictObject({
+  from: linkSourceInput,
+  to: linkTargetInput,
+  type: linkTypeInput,
+});
+
+const outputSchema = z.strictObject({ unlinked: z.boolean().exactOptional(), ...refusalOutput });
+
 export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): ToolDefinition {
   return defineTool({
     name: 'notebook.unlink',
@@ -14,10 +22,10 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
       'Removes the link of one type from a note to a target, and returns unlinked false when ' +
       'there was no such link. Use it when a link no longer holds, or to clear a dangling ' +
       'link that notebook.check lists. It changes no version of any note.',
-    input: z.strictObject({ from: linkSourceInput, to: linkTargetInput, type: linkTypeInput }),
-    output: z.strictObject({ unlinked: z.boolean().exactOptional(), ...refusalOutput }),
+    input: inputSchema,
+    output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

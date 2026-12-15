@@ -1,13 +1,12 @@
 import type { BudgetDefinition } from '@heynixie/policy/budget';
 import type { PlaceFileEntry } from '@heynixie/policy/place';
-import { collectPlaceFileRules, formatPlaceKey, parsePlaceFile } from '@heynixie/policy/place';
-import type { EffectOverride, RuleFileEntry } from '@heynixie/policy/rules';
-import { toRuleForm } from '@heynixie/policy/rules';
-import type { PlaceTrustWarning } from '../place-rules/place-trust-warning';
+import { parsePlaceFile } from '@heynixie/policy/place';
+import type { EffectOverride } from '@heynixie/policy/rules';
 import { parseRuleDefinitions } from '../rule/parse-rule-definitions';
 import { definitionSections } from '../section/definition-sections';
 import type { DefinitionSection } from '../section/definition-sections';
 import { manifestSchema } from '../skill/manifest-schema';
+import { moduleSkills } from '../skill/module-skills';
 import { parseConversationSkills } from '../skill/parse-conversation-skills';
 import { parseSkills } from '../skill/parse-skills';
 import { parseTaskDefinitions } from '../task/parse-task-definitions';
@@ -20,7 +19,7 @@ import type { ParseProblem } from '../utils/definitions-parse-error';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 import { formatManifestIssue } from '../utils/format-manifest-issue';
 import { manifestPath } from '../utils/manifest-path';
-import { manifestPromptsSchema, retiredPromptIDs } from '../utils/manifest-prompts-schema';
+import { manifestPromptsSchema } from '../utils/manifest-prompts-schema';
 import type { ManifestPrompts } from '../utils/parse-prompt-overrides';
 import { parsePromptOverrides } from '../utils/parse-prompt-overrides';
 import { parseBudgetDefinitions } from './parse-budget-definitions';
@@ -52,21 +51,20 @@ export function parseDefinitions(
   const budgets =
     formatVersion >= definitionsFormats.budgets
       ? parseBudgetDefinitions(texts, overrides.partFiles)
-      : { budgets: [], paths: new Set<string>(), warnings: [], toolRenames: [] };
+      : { budgets: [], paths: new Set<string>(), warnings: [] };
 
   const rules =
     formatVersion >= definitionsFormats.rules
       ? parseRuleDefinitions(texts, overrides.partFiles)
-      : { rules: [], paths: new Set<string>(), warnings: [], toolRenames: [] };
+      : { rules: [], paths: new Set<string>(), warnings: [] };
 
   const effects =
     formatVersion >= definitionsFormats.effects
       ? parseEffectDefinitions(texts, overrides.partFiles)
-      : { effects: new Map<string, EffectOverride>(), paths: new Set<string>(), toolRenames: [] };
+      : { effects: new Map<string, EffectOverride>(), paths: new Set<string>() };
 
   const placesText = formatVersion >= definitionsFormats.places ? texts.get(placesPath) : undefined;
   const places = parsePlaces(placesText);
-  const placeRules = collectPlaceRules(places, rules.rules);
   const readSections = sections.filter((section) => formatVersion >= section.minFormat);
 
   const parsedSections = readSections.map((section) => ({
@@ -102,11 +100,10 @@ export function parseDefinitions(
 
   const taskDefinitions =
     tasks !== null && formatVersion >= definitionsFormats.tasks
-      ? parseTaskDefinitions(
-          taskTexts,
-          tasks,
-          skills.map((skill) => skill.name),
-        )
+      ? parseTaskDefinitions(taskTexts, tasks, [
+          ...skills.map((skill) => skill.name),
+          ...moduleSkills.names(),
+        ])
       : { definitions: [], warnings: [], faults: [], paths: new Set<string>() };
 
   if (taskDefinitions.faults.length > 0) {
@@ -139,16 +136,13 @@ export function parseDefinitions(
   return {
     formatVersion,
     persona,
-    skills,
+    skills: [...skills, ...moduleSkills.select(conversationSkills, taskDefinitions.definitions)],
     conversationSkills,
     prompts: overrides.prompts,
-    rules: [...rules.rules, ...placeRules.entries],
-    placeTrusts: placeRules.trusts,
+    rules: rules.rules,
     budgets: budgets.budgets.map((entry) => toDefinitionBudget(entry.budget)),
     ruleWarnings: rules.warnings,
     budgetWarnings: budgets.warnings,
-    toolRenames: [...budgets.toolRenames, ...rules.toolRenames, ...effects.toolRenames],
-    retiredPromptKeys: manifest.retiredPromptKeys,
     effects: effects.effects,
     places,
     tasks: taskDefinitions.definitions,
@@ -214,9 +208,6 @@ function toNotTextProblem(path: string): ParseProblem {
 interface Manifest {
   readonly format: number;
   readonly prompts: ManifestPrompts | undefined;
-
-  // the dotted path of each retired prompt key the manifest holds, which the parse drops
-  readonly retiredPromptKeys: readonly string[];
 }
 
 function parseManifest(text: string | undefined): Manifest {
@@ -236,11 +227,7 @@ function parseManifest(text: string | undefined): Manifest {
       ? manifestPromptsSchema.optional().parse(findManifestField(manifest, 'prompts'))
       : undefined;
 
-    return {
-      format: result.data.format,
-      prompts,
-      retiredPromptKeys: getRetiredPromptKeys(findManifestField(manifest, 'prompts')),
-    };
+    return { format: result.data.format, prompts };
   }
 
   const format = findManifestField(manifest, 'format');
@@ -281,16 +268,6 @@ function findManifestField(manifest: unknown, field: string): unknown {
     : undefined;
 }
 
-// Reads the raw prompts field, so a retired key is named under every readable format, including
-// format 2, which ignores the rest of the prompts map.
-function getRetiredPromptKeys(prompts: unknown): readonly string[] {
-  if (prompts === null || typeof prompts !== 'object' || Array.isArray(prompts)) {
-    return [];
-  }
-
-  return retiredPromptIDs.filter((id) => id in prompts).map((id) => `prompts.${id}`);
-}
-
 function parsePersona(text: string | undefined): string {
   if (text === undefined) {
     throw new DefinitionsParseError([
@@ -319,30 +296,6 @@ function parsePlaces(text: string | undefined): readonly PlaceFileEntry[] {
   }
 
   return parsed.places;
-}
-
-interface PlaceFileRules {
-  readonly entries: readonly RuleFileEntry[];
-  readonly trusts: readonly PlaceTrustWarning[];
-}
-
-// A trust of places.yaml other than known is a place rule. A rules file that holds the rule's ID
-// wins, and the entry's trust is then left out.
-function collectPlaceRules(
-  places: readonly PlaceFileEntry[],
-  repoRules: readonly RuleFileEntry[],
-): PlaceFileRules {
-  const held = new Set(repoRules.map((entry) => entry.rule.id));
-
-  const entries = [...collectPlaceFileRules(places)].flatMap(([id, body]) =>
-    held.has(id) ? [] : [{ path: placesPath, rule: toRuleForm({ id, ...body }) }],
-  );
-
-  const trusts = places.flatMap((entry) =>
-    entry.trust === 'known' ? [] : [{ place: formatPlaceKey(entry.key), trust: entry.trust }],
-  );
-
-  return { entries, trusts };
 }
 
 interface SectionProblemInput {

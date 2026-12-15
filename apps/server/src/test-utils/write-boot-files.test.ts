@@ -393,6 +393,20 @@ test.each([
   },
 );
 
+test('it can list a module skill without copying its files into the definitions', async () => {
+  const ctx = await setupTest();
+
+  await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    conversationSkills: ['devices:widgets'],
+  });
+
+  const manifest = await readFile(join(ctx.directory, 'definitions', 'nixie.yaml'), 'utf8');
+
+  expect(Bun.YAML.parse(manifest)).toStrictEqual({ format: 2, skills: ['devices:widgets'] });
+});
+
 test('it writes the tools a skill covers into its frontmatter', async () => {
   const ctx = await setupTest();
 
@@ -440,7 +454,7 @@ test.each([
     computer: { idle_hand_back_minutes: 30, handover_expiry_minutes: 60 },
     code: {},
     google: { gmail: { poll_interval: 120_000 }, break_notice: 172_800_000 },
-    features: ['computer', 'code', 'devices', 'google', 'mcp'],
+    features: ['computer', 'code', 'devices', 'google', 'mcp', 'reminders'],
   },
   {
     title: 'google off',
@@ -448,7 +462,7 @@ test.each([
     computer: { idle_hand_back_minutes: 30, handover_expiry_minutes: 60 },
     code: {},
     google: undefined,
-    features: ['computer', 'code', 'devices', 'mcp'],
+    features: ['computer', 'code', 'devices', 'mcp', 'reminders'],
   },
   {
     title: 'the computer off',
@@ -456,7 +470,7 @@ test.each([
     computer: undefined,
     code: {},
     google: { gmail: { poll_interval: 120_000 }, break_notice: 172_800_000 },
-    features: ['code', 'devices', 'google', 'mcp'],
+    features: ['code', 'devices', 'google', 'mcp', 'reminders'],
   },
   {
     title: 'the code tool off',
@@ -464,7 +478,7 @@ test.each([
     computer: { idle_hand_back_minutes: 30, handover_expiry_minutes: 60 },
     code: undefined,
     google: { gmail: { poll_interval: 120_000 }, break_notice: 172_800_000 },
-    features: ['computer', 'devices', 'google', 'mcp'],
+    features: ['computer', 'devices', 'google', 'mcp', 'reminders'],
   },
 ])('it writes a configuration with $title, and these features on: $features', async (row) => {
   const ctx = await setupTest();
@@ -497,6 +511,11 @@ test.each([
     has: { computer: false, code: false },
   },
   { title: 'the computer', extras: { isComputerOff: true }, has: { computer: false, code: true } },
+  {
+    title: 'the computer with an explicit code section',
+    extras: { isComputerOff: true, isCodeOff: true, config: ['code: {}'] },
+    has: { computer: false, code: true },
+  },
   { title: 'every feature', extras: {}, has: { computer: true, code: true } },
 ])('it leaves out the sandbox image of a feature that is off: $title', async (row) => {
   const ctx = await setupTest();

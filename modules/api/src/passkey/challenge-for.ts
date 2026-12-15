@@ -9,6 +9,12 @@ export type RequestedChallengeFor = RequestedCheck;
 // the vault is bound by a keyed digest of its request, so no secret and no label sits in memory or
 // in a record.
 export type ChallengeFor =
+  | {
+      readonly kind: 'client_lock';
+      readonly generation: number;
+      readonly operation: 'unlock' | 'configure';
+      readonly idleMs: number | null;
+    }
   | Exclude<RequestedCheck, { kind: 'vault_write' | 'locked_answer' | 'register' }>
   | {
       readonly kind: 'register';

@@ -13,6 +13,7 @@ interface Calls {
 }
 
 interface SetupOptions {
+  readonly isCovered?: () => boolean;
   readonly microphoneError?: Error;
 
   // the error each connect fails with, in order; null is a connect that works
@@ -110,6 +111,7 @@ function setupTest(options: SetupOptions = {}) {
     environment: stub.environment,
     startTimer: timer.startTimer,
     now: () => 1000,
+    isCovered: options.isCovered,
   });
 
   const readCalls = (): Calls => record;
@@ -637,6 +639,21 @@ test('#dispose stops the microphone and the peer of a call that is still open', 
   ctx.session.dispose();
 
   expect([ctx.peers[0]?.isClosed(), ctx.stoppedTracks()]).toStrictEqual([true, 1]);
+});
+
+test('it drops a disconnected call without trying to reconnect through a locked browser', async () => {
+  let covered = false;
+  const ctx = setupTest({ isCovered: () => covered });
+
+  await ctx.session.start();
+
+  covered = true;
+  ctx.peers[0]?.emitConnectionState('failed');
+
+  expect([ctx.session.getSnapshot().phase, ctx.readCalls().connects]).toStrictEqual([
+    'ended',
+    ['c1'],
+  ]);
 });
 
 test('#observe reconnects on a new peer when the connection failed', async () => {

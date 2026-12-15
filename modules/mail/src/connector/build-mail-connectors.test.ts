@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { claimAction, readUnknownOutcomes, runActionAttempt } from '@heynixie/actions';
 import { buildActionSeeder } from '@heynixie/actions/test-utils';
 import type { JSONObject, LogTables } from '@heynixie/log/records';
 import { readRecords, removeRecordKey } from '@heynixie/log/records';
@@ -27,6 +28,13 @@ async function setupTest() {
 
   return {
     ...mail,
+    runNext: async (connectors: ReturnType<typeof buildMailConnectors>) => {
+      const lease = await claimAction(mail.tasks, { holder: 'runner', leaseMs: 60_000 });
+
+      invariant(lease);
+
+      await runActionAttempt(mail.tasks, lease, { connectors, leaseMs: 60_000 });
+    },
     queueSend: async (tool: string, args: JSONObject) => {
       const action = await actionSeed.action({ step: starter.claim, tool, arguments: args });
 
@@ -97,6 +105,77 @@ test('it sends the mail from the assistant and writes the sent mail with its rep
   expect(rules.map((rule) => [rule.origin, rule.target, rule.expiresAt])).toStrictEqual([
     ['reply', { kind: 'conversation' }, ctx.clock.now() + 2 * 86_400_000],
   ]);
+});
+
+test('it shows the original sender when the assistant reads sent mail after changing address', async () => {
+  const ctx = await setupTest();
+
+  const original = 'dispatch@nixie.example.org';
+
+  const connectors = buildMailConnectors(
+    { ...ctx.context, settings: { ...ctx.context.settings, address: original } },
+    ctx.host,
+  );
+
+  const attempt = await ctx.queueSend('mail.send', {
+    to: ['inbox@workshop.example.org'],
+    subject: 'Print order',
+    text: 'Please use blue paper.',
+  });
+
+  const sent = await connectors.get('mail.send')?.run(attempt);
+
+  invariant(sent?.kind === 'success');
+
+  const opened = await ctx.callTool('mail.read', { message: sent.result['message'] });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { from: original } });
+});
+
+test('it keeps the acknowledged sender when the first local write fails', async () => {
+  const ctx = await setupTest();
+
+  const original = 'press@nixie.example.org';
+  const failure = { pending: true };
+
+  const connectors = buildMailConnectors(
+    {
+      ...ctx.context,
+      settings: { ...ctx.context.settings, address: original },
+      definitions: () => {
+        if (failure.pending) {
+          failure.pending = false;
+          throw new Error('write interrupted');
+        }
+
+        return ctx.context.definitions();
+      },
+    },
+    ctx.host,
+  );
+
+  const attempt = await ctx.queueSend('mail.send', {
+    to: ['inbox@workshop.example.org'],
+    subject: 'Proof',
+    text: 'Use the second draft.',
+    replyWake: 'off',
+  });
+
+  const connector = connectors.get('mail.send');
+
+  invariant(connector);
+
+  const failed = await connector.run(attempt).catch((error: unknown) => error);
+
+  invariant(failed instanceof Error && failed.message === 'write interrupted');
+
+  const found = await ctx.connectors.get('mail.send')?.check?.(attempt);
+
+  invariant(found?.kind === 'found');
+
+  const opened = await ctx.callTool('mail.read', { message: found.result['message'] });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { from: original } });
 });
 
 test('it registers no reply rule for a send with the reply wake off', async () => {
@@ -247,6 +326,87 @@ test('it finds a send at the host by its Message-ID, and writes its record and r
   expect(first).toMatchObject({ kind: 'found' });
   expect(second).toStrictEqual(first);
   expect(rules).toHaveLength(1);
+});
+
+test('it reads a recovered message without recording the checking address as the sender', async () => {
+  const ctx = await setupTest();
+
+  const attempt = await ctx.queueSend('mail.send', {
+    to: ['desk@archive.example.org'],
+    subject: 'Catalogue',
+    text: 'Please send a copy.',
+  });
+
+  const connectors = buildMailConnectors(
+    { ...ctx.context, settings: { ...ctx.context.settings, address: 'lookup@nixie.example.org' } },
+    { ...ctx.host, readSentTexts: () => Promise.resolve({ hostMessageID: 'stored-mail' }) },
+  );
+
+  const found = await connectors.get('mail.send')?.check?.(attempt);
+
+  invariant(found?.kind === 'found');
+
+  const opened = await ctx.callTool('mail.read', { message: found.result['message'] });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { from: ctx.context.settings.address } });
+});
+
+test.each([
+  {
+    tool: 'mail.send',
+    queue: (ctx: Awaited<ReturnType<typeof setupTest>>) =>
+      ctx.queueSend('mail.send', {
+        to: ['desk@museum.example.org'],
+        subject: 'Exhibition',
+        text: 'Please reserve two places.',
+      }),
+  },
+  {
+    tool: 'mail.reply',
+    queue: async (ctx: Awaited<ReturnType<typeof setupTest>>) => {
+      const received = await ctx.receive({
+        from: 'desk@museum.example.org',
+        subject: 'Exhibition',
+        text: 'How many places would you like?',
+      });
+
+      return ctx.queueSend('mail.reply', { message: received.shortID, text: 'Two, please.' });
+    },
+  },
+])('it asks the user when the host cannot find an uncertain $tool', async (row) => {
+  const ctx = await setupTest();
+  const attempt = await row.queue(ctx);
+
+  const connectors = buildMailConnectors(ctx.context, {
+    ...ctx.host,
+    send: async (mail) => {
+      await ctx.host.send(mail);
+
+      throw new Error('connection lost');
+    },
+    readSentTexts: () => Promise.resolve(null),
+  });
+
+  await ctx.runNext(connectors);
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runNext(connectors);
+
+  const outcomes = await readUnknownOutcomes(ctx.tasks.log);
+
+  expect(
+    outcomes.map((outcome) => ({
+      actionID: outcome.actionID,
+      tool: outcome.tool,
+      ownerReason: outcome.ownerReason,
+    })),
+  ).toStrictEqual([{ actionID: attempt.actionID, tool: row.tool, ownerReason: 'not_found_ask' }]);
+
+  const next = await claimAction(ctx.tasks, { holder: 'runner', leaseMs: 60_000 });
+
+  expect(next).toBeNull();
+  expect(ctx.host.readSent()).toHaveLength(1);
 });
 
 test('it finds nothing at the host for a send that never went out', async () => {

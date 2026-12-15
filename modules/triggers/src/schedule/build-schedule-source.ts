@@ -14,6 +14,10 @@ export interface ScheduleSourceInput {
   readonly readZone: ReadZone;
   readonly conversationClockMs?: number;
 
+  // Null suspends conversation schedules. On restart check the effective due time,
+  // including a snooze, before delivering a late slot.
+  readonly readConversationOffAt?: ((dueMs: number) => Promise<boolean>) | null;
+
   // the time of the newest owner message, or null when there is none
   readonly readLastMessageAt: () => Promise<number | null>;
 }
@@ -68,15 +72,26 @@ async function runScheduleTick(input: ScheduleSourceInput, context: TriggerConte
   const events: ScheduleTriggerEvent[] = [];
 
   for (const row of rows) {
+    if (row.target === 'conversation' && input.readConversationOffAt === null) {
+      continue;
+    }
+
     const zoneName = 'at' in row.trigger ? 'owner' : row.trigger.schedule.zone;
 
     const zone = await input.readZone(zoneName);
 
     const event = pickScheduleEvent({ row, zone, nowMs, lastMessageAtMs });
 
-    if (event !== null) {
-      events.push(event);
+    if (event === null) {
+      continue;
     }
+
+    const slotMs = Date.parse(event.scheduledFor);
+    const dueMs = row.hold?.slot === slotMs ? row.hold.until : slotMs;
+    const skip = row.target === 'conversation' ? await input.readConversationOffAt?.(dueMs) : false;
+    const delivery = skip === true ? { ...event, skip: 'feature_off' as const } : event;
+
+    events.push(delivery);
   }
 
   const intervalMs = input.conversationClockMs;

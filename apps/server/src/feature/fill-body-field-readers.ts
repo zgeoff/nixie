@@ -1,6 +1,7 @@
 import type { BodyFieldReader } from '@heynixie/api';
 import { bodyFieldReaders } from '@heynixie/api';
 import { buildCodeRunBodyFields } from '@heynixie/connectors/code';
+import { buildBrowserBodyFields } from '@heynixie/connectors/computer';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readGoogleBodyFields } from '@heynixie/google';
 import { readMailBodyFields } from '@heynixie/mail';
@@ -34,6 +35,7 @@ export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
         ]),
     ...(config.devices === undefined ? [] : [readPackageBodyFields]),
     (_log: unknown, request: BodyFieldsRequest) => Promise.resolve(buildCodeRunBodyFields(request)),
+    (_log: unknown, request: BodyFieldsRequest) => Promise.resolve(buildBrowserBodyFields(request)),
     ...(config.vault === undefined ? [] : [readVaultBodyFields]),
     ...(config.wallet === undefined ? [] : [readWalletBodyFields]),
     ...(config.mail === undefined || config.wake_rules === undefined

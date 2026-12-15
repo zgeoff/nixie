@@ -7,6 +7,8 @@ question and for a follow-up.
 
 ## Sub-features
 
+- Tap “I have company” to tell the assistant when other people are around. When you turn the switch
+  on or off, nixie wakes only the main conversation. The assistant can finish silently.
 - turn: the "Conversation" list shows the message after "You", a collapsed group with the turn's
   details, then the reply after "nixie". The spinner "nixie is working" shows while the turn runs.
 - turn-details: the collapsed group names the session, the tools the turn called, its token count
@@ -31,10 +33,27 @@ question and for a follow-up.
 
 ## How a user reaches it
 
+- Open the main conversation and tap “I have company” beside the transcript checkbox.
 - Open `/`, the "Conversation" link of the main navigation, type into "Message" and press "Send".
 - Press "Audio" and choose a file, then send the message.
 
 ## How to drive it
+
+On `local`, start with “I have company” off. Queue a reply before each tap. Check what the model
+received before and after the change.
+
+```wringer
+bun verify browser goto /
+bun verify model received --text 'has company'
+bun verify action script-reply --text 'The kettle is on.'
+bun verify browser click --role switch --name 'I have company'
+bun verify browser snapshot --until-text 'The kettle is on.'
+bun verify model received --text 'has company'
+bun verify db query "select payload from records where kind = 'conversation.surroundings' order by sequence desc limit 1"
+```
+
+Reload the page and check that the switch matches the saved choice. To test turning the switch off,
+queue a different reply. Search for “turned off ‘I have company’” before and after the tap.
 
 On `local`, queue the reply first, then send the message the way a user does, and read the records
 the turn wrote. `data.records` holds your message, then the reply:

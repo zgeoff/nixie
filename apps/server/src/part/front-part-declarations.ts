@@ -96,6 +96,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             }),
         settings: {
           ...defaultAPISettings,
+          agentName: options.config.agent.names[0] ?? defaultAPISettings.agentName,
           isBackupEnabled: options.config.backup.isEnabled,
           ...(options.config.channels?.push === undefined
             ? {}
@@ -214,6 +215,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       'definitions_exports',
       'calls',
       'device_streams',
+      'projects',
       'vault',
       'wallet',
       'connections',
@@ -243,7 +245,9 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
               ...(calls === null
                 ? {}
                 : { calls: (api) => createCallsProcedures(calls.context, api) }),
-              ...(streams === null ? {} : buildDevicesFeatureProcedures(streams)),
+              ...(streams === null
+                ? {}
+                : buildDevicesFeatureProcedures(streams, () => parts.find('projects'))),
               ...(vault === null ? {} : buildVaultFeatureProcedures(vault.service)),
               ...(wallet === null ? {} : buildWalletFeatureProcedures(wallet.procedures)),
             };

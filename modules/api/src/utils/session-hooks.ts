@@ -34,6 +34,7 @@ export interface SessionHook {
 
   // when a session signs itself out, before its revocation
   readonly onSigningOut?: (context: APIContext, identityID: string) => Promise<void>;
+  readonly onManualLock?: (context: APIContext, identityID: string) => Promise<void>;
 }
 
 let added: readonly SessionHook[] = [];

@@ -3,6 +3,8 @@ import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 export interface RenderedPageEvent {
   readonly deviceName: string;
+  readonly instance?: string;
+  readonly revision?: string;
   readonly region: string;
   readonly name: string;
 
@@ -22,8 +24,13 @@ export function renderPageEvent(
     ...(event.data === null ? {} : { data: event.data }),
   });
 
+  const placement =
+    event.instance === undefined || event.revision === undefined
+      ? ''
+      : `, instance ${event.instance}, revision ${event.revision}`;
+
   return [
-    `a page event from ${event.deviceName}, region ${event.region}`,
+    `a page event from ${event.deviceName}, region ${event.region}${placement}`,
     ...renderFenced({
       tag: 'tool-result',
       attributes: { source: 'untrusted' },

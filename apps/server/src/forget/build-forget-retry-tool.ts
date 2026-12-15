@@ -16,7 +16,7 @@ export function buildForgetRetryTool(readPort: () => ErasureStuckPort | null): T
     input: z.strictObject({}),
     output: stuckForgetsOutput,
     declaration: {
-      effects: ['note'],
+      effects: ['delete'],
       destinations: [],
       amount: null,
       content: [],

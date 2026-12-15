@@ -1,7 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createDeviceSession } from '@heynixie/api/test-utils';
 import { readDeviceByIdentity } from '@heynixie/devices';
-import { makeDeviceToolCaller, startTestDevicesAPI } from '@heynixie/devices/test-utils';
+import {
+  makeDeviceToolCaller,
+  seedWidget,
+  startTestDevicesAPI,
+} from '@heynixie/devices/test-utils';
 import { startTestSite } from '@heynixie/egress/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import {
@@ -53,6 +57,7 @@ async function setupTest(theme: 'light' | 'dark') {
 
   const call = makeDeviceToolCaller({
     ...api.context,
+    readProjects: () => api.projects,
     streams: api.streams,
     readCallSession: () => Promise.resolve(null),
     preview: {
@@ -89,41 +94,33 @@ async function setupTest(theme: 'light' | 'dark') {
     },
   });
 
-  const rect = z.array(z.number()).length(4);
-
-  const measurements = z.object({
-    layout: z.array(z.json()),
-    lines: z.array(rect),
-    label: z.string(),
-    theme: z.string(),
-    href: z.string().nullable(),
+  const region = z.object({
+    name: z.string(),
+    rect: z.array(z.number()),
+    background: z.string(),
+    frame: z.array(z.number()),
   });
+
+  const measurements = z.object({ theme: z.string(), regions: z.array(region) });
 
   return {
     device,
     call,
     readScreen: async () => {
-      await waitForPage(view, `document.querySelector('[data-live="clock"]') !== null`);
+      await waitForPage(view, `document.querySelectorAll('[data-region] iframe').length === 3`);
 
-      const result = await view.evaluate(`(async () => {
-        await document.fonts.ready;
-        const bounds = rect => [rect.x, rect.y, rect.width, rect.height];
-        const measure = element => {
-          const style = getComputedStyle(element);
-          return [bounds(element.getBoundingClientRect()), element.textContent,
-            style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight, style.color, style.backgroundColor];
+      const result = await view.evaluate(`(() => {
+        const bounds = element => {
+          const rect = element.getBoundingClientRect();
+          return [rect.x, rect.y, rect.width, rect.height];
         };
-        const range = document.createRange();
-        range.selectNodeContents(document.querySelector('[data-region="note"] p'));
-        const link = document.querySelector('[data-region="key"] a');
-        return {
-          layout: ['[data-region="note"]', '[data-region="clock"]', '[data-region="key"]',
-            'h1', 'strong', '[data-live="clock"]', '[data-region="key"] a'].map(selector => measure(document.querySelector(selector))),
-          lines: Array.from(range.getClientRects(), bounds),
-          label: link.textContent,
-          theme: document.documentElement.dataset.theme,
-          href: link.getAttribute('href'),
-        };
+        const regions = Array.from(document.querySelectorAll('[data-region]'), element => ({
+          name: element.dataset.region,
+          rect: bounds(element),
+          background: getComputedStyle(element).backgroundColor,
+          frame: bounds(element.querySelector('iframe')),
+        }));
+        return { theme: document.documentElement.dataset.theme, regions };
       })()`);
 
       return measurements.parse(result);
@@ -132,7 +129,7 @@ async function setupTest(theme: 'light' | 'dark') {
 }
 
 test.each(['light', 'dark'] as const)(
-  'it fits headings, bold text, wrapped lines, links and a clock as the live device does in %s mode',
+  'it fits widget frames to the same regions on the live screen and in a %s preview',
   async (theme) => {
     const ctx = await setupTest(theme);
 
@@ -149,29 +146,13 @@ test.each(['light', 'dark'] as const)(
       ],
     });
 
-    await ctx.call('device.region', {
-      device,
-      region: 'note',
-      content: {
-        kind: 'markdown',
-        markdown:
-          '# The crossing\n\nTake the **early ferry** across the channel and follow the lighthouse trail to the old stone pier.',
-      },
-    });
+    const note = await seedWidget(ctx, { html: '<h1>Crossing</h1>' });
+    const key = await seedWidget(ctx, { html: '<p>Map</p>' });
+    const clock = await seedWidget(ctx, { html: '<time>08:00</time>' });
 
-    const url = 'https://walks.example/map';
-
-    await ctx.call('device.region', {
-      device,
-      region: 'key',
-      content: { kind: 'markdown', markdown: `[Trail map](${url})` },
-    });
-
-    await ctx.call('device.region', {
-      device,
-      region: 'clock',
-      content: { kind: 'live', live: 'clock', format: 'HH:mm' },
-    });
+    await ctx.call('device.region', { device, region: 'note', instance: note });
+    await ctx.call('device.region', { device, region: 'key', instance: key });
+    await ctx.call('device.region', { device, region: 'clock', instance: clock });
 
     const live = await ctx.readScreen();
 
@@ -179,12 +160,8 @@ test.each(['light', 'dark'] as const)(
 
     const preview = await ctx.readScreen();
 
-    // Inline bold text can create several rectangles on one line.
-    const lineTops = new Set(live.lines.map((line) => line[1]));
-
-    expect(lineTops.size).toBeGreaterThan(1);
     expect(live.theme).toBe(theme);
-    expect([live.label, live.href]).toStrictEqual(['Trail map', url]);
-    expect(preview).toStrictEqual({ ...live, href: null });
+    expect(live.regions.map((item) => item.name)).toStrictEqual(['note', 'clock', 'key']);
+    expect(preview).toStrictEqual(live);
   },
 );

@@ -20,6 +20,16 @@ const unretireDescription =
   'it when a retired note matters again, such as research you pick back up. Unretiring a ' +
   'note that is not retired changes nothing.';
 
+const inputSchema = z.strictObject({ note: noteIDInput });
+
+const outputSchema = z.strictObject({
+  note: z.string().exactOptional(),
+  title: z.string().exactOptional(),
+  isRetired: z.boolean().exactOptional(),
+  retiredAt: z.string().nullable().exactOptional(),
+  ...refusalOutput,
+});
+
 export function buildNotebookRetireTool(
   readStore: () => NotebookToolStore,
   isRetired: boolean,
@@ -27,16 +37,10 @@ export function buildNotebookRetireTool(
   return defineTool({
     name: isRetired ? 'notebook.retire' : 'notebook.unretire',
     description: isRetired ? retireDescription : unretireDescription,
-    input: z.strictObject({ note: noteIDInput }),
-    output: z.strictObject({
-      note: z.string().exactOptional(),
-      title: z.string().exactOptional(),
-      isRetired: z.boolean().exactOptional(),
-      retiredAt: z.string().nullable().exactOptional(),
-      ...refusalOutput,
-    }),
+    input: inputSchema,
+    output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

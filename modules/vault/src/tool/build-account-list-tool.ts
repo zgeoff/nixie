@@ -38,7 +38,7 @@ export function buildAccountListTool(options: AccountToolOptions): ToolDefinitio
     input: z.strictObject({}),
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['read'],
       destinations: [],
       amount: null,
       content: [],

@@ -16,6 +16,9 @@ export function toRenderedPageEvent(
 
   return {
     deviceName: event.deviceName,
+    ...(event.instance === undefined || event.revision === undefined
+      ? {}
+      : { instance: event.instance, revision: event.revision }),
     region: event.region,
     name: event.name,
     data: data?.success === true ? data.data : null,

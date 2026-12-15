@@ -5,6 +5,7 @@ import { isForgettableKind } from './is-forgettable-kind';
 import { mockAdminProcedures } from './mock-admin-procedures';
 import { mockApprovalProcedures } from './mock-approval-procedures';
 import { mockCallsProcedures } from './mock-calls-procedures';
+import { mockClientLockProcedures } from './mock-client-lock-procedures';
 import { mockComputerProcedures } from './mock-computer-procedures';
 import { mockConnectionProcedures } from './mock-connection-procedures';
 import { mockDefinitionProcedures } from './mock-definition-procedures';
@@ -39,6 +40,7 @@ import { readMockTaskList } from './read-mock-task-list';
 import { readMockTriggerReport } from './read-mock-trigger-report';
 import { requireMockSession } from './require-mock-session';
 import { store } from './store';
+import { surroundingsRows } from './surroundings-rows';
 import { toClippedLogRecord } from './to-clipped-log-record';
 import { toLogRecord } from './to-log-record';
 import { writeMockForget } from './write-mock-forget';
@@ -72,6 +74,34 @@ export const mockAPIRouter = os.router({
   files: mockFileProcedures,
   images: mockImageProcedures,
   reminders: mockReminderProcedures,
+  surroundings: {
+    read: os.surroundings.read.handler((options) => {
+      requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      return {
+        agentName: 'Aster',
+        ...(surroundingsRows.all().at(-1) ?? { hasCompany: false, version: 0 }),
+      };
+    }),
+    set: os.surroundings.set.handler(async (options) => {
+      requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      const current = surroundingsRows.all().at(-1) ?? { hasCompany: false, version: 0 };
+
+      if (
+        options.input.version !== current.version ||
+        options.input.hasCompany === current.hasCompany
+      ) {
+        return current;
+      }
+
+      const next = { hasCompany: options.input.hasCompany, version: current.version + 1 };
+
+      await surroundingsRows.create(next);
+
+      return next;
+    }),
+  },
   conversation: {
     read: os.conversation.read.handler((options) => {
       requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
@@ -238,6 +268,7 @@ export const mockAPIRouter = os.router({
   records: { readPayload: mockReadPayloadProcedure },
   rules: { ...mockRuleProcedures, ...mockMandateProcedures },
   sessions: {
+    ...mockClientLockProcedures,
     enrol: os.sessions.enrol.handler(async (options) => {
       const input = options.input;
       const code = findUsableCode(input.code, input.clientActionID);

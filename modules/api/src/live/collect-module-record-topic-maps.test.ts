@@ -9,7 +9,8 @@ import { startMemoryStore } from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
 import { buildNotebookMemory, defaultNotebookSettings, startNotebook } from '@heynixie/notebook';
 import { buildNotebookToolCaller } from '@heynixie/notebook/test-utils';
-import { buildPromptWriteTool } from '@heynixie/prompts';
+import { buildPromptEditTool } from '@heynixie/prompts';
+import { buildPromptVersion } from '@heynixie/prompts/test-utils';
 import { createConversationTask, createTask } from '@heynixie/tasks/task';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import {
@@ -96,12 +97,21 @@ async function setupTest() {
         topics: topicsByKind.get(entry.record.kind),
       }));
     },
-    promptWriteTool: buildPromptWriteTool({
+    promptEditTool: buildPromptEditTool({
+      readSource: () =>
+        Promise.resolve({
+          approvalID: null,
+          hash: null,
+          pullRequest: null,
+          override: undefined,
+          persona: undefined,
+        }),
       log: api.context.log,
       clock: api.context.clock,
       readInForce: () => ({
         snapshotHash: 'sha256:test',
         personaVersion: 'persona-a',
+        persona: 'Sketch landscapes.',
         prompts: {},
       }),
       checkProposal: () => [],
@@ -341,14 +351,15 @@ test('it sends a changed event with the approvals topic when a prompt override i
   const ctx = await setupTest();
   const changes = await ctx.follow();
 
-  await ctx.promptWriteTool.run(
+  await ctx.promptEditTool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt.write',
+      tool: 'prompt.edit',
       input: {
         id: 'compaction',
-        entry: { safety: 'prompts/compaction-safety.md' },
-        files: [{ path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' }],
+        version: buildPromptVersion('compaction', undefined),
+        part: 'safety',
+        body: 'Answer with the summary alone.\n',
         reason: 'The summaries ramble past the word target.',
       },
     }),

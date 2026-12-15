@@ -25,36 +25,61 @@ test('it adds the Google reader of card fields when the google section is there'
   setupTest();
   fillBodyFieldReaders({ google: {} });
 
-  expect(bodyFieldReaders.list()).toHaveLength(2);
+  expect(bodyFieldReaders.list()).toHaveLength(3);
 });
 
 test('it adds the reader of a package install card when the devices section is there', () => {
   setupTest();
   fillBodyFieldReaders({ devices: {} });
 
-  expect(bodyFieldReaders.list()).toHaveLength(2);
-});
-
-test('it holds both readers beside the code run reader when both sections are there', () => {
-  setupTest();
-  fillBodyFieldReaders({ google: {}, devices: {} });
-
   expect(bodyFieldReaders.list()).toHaveLength(3);
 });
 
-test('it leaves only the code run reader when every section is absent', () => {
+test('it holds both readers beside the code and browser readers when both sections are there', () => {
+  setupTest();
+  fillBodyFieldReaders({ google: {}, devices: {} });
+
+  expect(bodyFieldReaders.list()).toHaveLength(4);
+});
+
+test('it keeps the code and browser readers when every section is absent', () => {
   setupTest();
   fillBodyFieldReaders({ google: {}, devices: {} });
   fillBodyFieldReaders({});
 
-  expect(bodyFieldReaders.list()).toHaveLength(1);
+  expect(bodyFieldReaders.list()).toHaveLength(2);
 });
 
 test('it adds the reader of a mail send card when the mail section is there', () => {
   setupTest();
   fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
 
-  expect(bodyFieldReaders.list()).toHaveLength(2);
+  expect(bodyFieldReaders.list()).toHaveLength(3);
+});
+
+test('it shows the browser action and one-time choice even if the computer is off', async () => {
+  const ctx = setupTest();
+
+  const api = await ctx.startAPI();
+
+  const card = await seedActionProposal(api.api.context, {
+    tool: 'computer.browser_fill',
+    effects: ['send'],
+    input: { tab: 't1', element: 'E2', submit: true, value: 'Sculpture' },
+    destinations: ['studio.test'],
+  });
+
+  const read = await api.client.approvals.readProposals({ proposalIDs: [card.shortID] });
+
+  expect(read.proposals.map((entry) => entry.body)).toStrictEqual([
+    {
+      sentence: 'Fill in a field and submit the form on studio.test.',
+      approveLabel: 'Allow once',
+      fields: { Text: 'Sculpture', Target: 'Control E2 in tab t1' },
+      place: { words: 'studio.test', readHash: expect.any(String), actHash: expect.any(String) },
+      ruleSentence: null,
+    },
+  ]);
 });
 
 test('it gives the card of a code.run proposal its sandbox, network, skills and file paths from every source', async () => {

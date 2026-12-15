@@ -15,6 +15,7 @@ export const liveTopicSchema = z.enum([
   'notebook',
   'rules',
   'spend',
+  'surroundings',
   'tasks',
   'triggers',
   'vault',

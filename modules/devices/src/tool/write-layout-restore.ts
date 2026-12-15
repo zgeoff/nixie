@@ -3,6 +3,7 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/r
 import invariant from 'tiny-invariant';
 import { pickLayoutRestore } from '../layout/pick-layout-restore';
 import { pickSavedLayout } from '../layout/pick-saved-layout';
+import { readLayoutBindings } from '../layout/read-layout-bindings';
 import { readLayoutRestoreInput } from '../layout/read-layout-restore-input';
 import { readSavedLayouts } from '../layout/read-saved-layouts';
 import { deviceLayoutRestoredCodec } from '../record/device-layout-restored-codec';
@@ -14,6 +15,7 @@ interface LayoutRestoreWrite {
   readonly deviceID: string;
   readonly thread: string;
   readonly name: string;
+  readonly placements: Awaited<ReturnType<typeof readLayoutBindings>>;
 }
 
 export type LayoutRestoreOutcome =
@@ -25,6 +27,7 @@ export type LayoutRestoreOutcome =
       // the regions that come back blank, because their content was forgotten or ran out
       readonly emptied: readonly string[];
     }
+  | { readonly status: 'changed' }
   | { readonly status: 'unknown'; readonly names: readonly string[] };
 
 // Puts a saved layout back in one transaction: the grid under a new layout record, so a call queued
@@ -46,6 +49,12 @@ export async function writeLayoutRestore(
 
       if (choice.status === 'unknown') {
         return choice;
+      }
+
+      const current = await readLayoutBindings(inTransaction, choice.layout, nowMs);
+
+      if (JSON.stringify(current) !== JSON.stringify(write.placements)) {
+        return { status: 'changed' };
       }
 
       const restoreInput = await readLayoutRestoreInput(inTransaction, choice.layout, nowMs);

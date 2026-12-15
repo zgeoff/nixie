@@ -81,7 +81,7 @@ function setupTest() {
     },
 
     // a nixie whose definitions hold one job that lists a skill and fires every 5 minutes
-    startSkillJob: async (config: Pick<InProcessNixieOptions, 'isCodeOff'>) => {
+    startSkillJob: async (config: Pick<InProcessNixieOptions, 'features'> = {}) => {
       const clock = createFakeClock({ startMs: Date.parse('2027-03-08T21:15:00.000Z') });
 
       const nixie = await startInProcessNixie({
@@ -128,7 +128,6 @@ function setupTest() {
       const toolNames = ['task.list', 'task.message', 'task.report', 'code.run'];
 
       const nixie = await startInProcessNixie({
-        isCodeOff: true,
         clock,
         skills: [
           { name: 'tide-tables', description: 'Reads a tide table.', body: '# Tides\nRead it.' },
@@ -1068,7 +1067,7 @@ test('it gives a job run that lists a skill the skill tools alone, and names no 
 
   const base = setupTest();
 
-  const ctx = await base.startSkillJob({ isCodeOff: true });
+  const ctx = await base.startSkillJob();
 
   // The step's token lists the run's tools only while the step runs, so the reply holds it open.
   ctx.nixie.guest.addKindReplies('worker', { text: 'Watering.', gate: () => held.promise });
@@ -1137,7 +1136,7 @@ test('it gives a job run that lists a skill the code tool beside the skill tools
 
   const base = setupTest();
 
-  const ctx = await base.startSkillJob({});
+  const ctx = await base.startSkillJob({ features: ['code'] });
 
   // The step's token lists the run's tools only while the step runs, so the reply holds it open.
   ctx.nixie.guest.addKindReplies('worker', { text: 'Watering.', gate: () => held.promise });

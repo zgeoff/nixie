@@ -118,10 +118,6 @@ test('it checks both against the last release and appends the images to the note
         `${ctx.runnerTemp}/config-schema.json`,
       ],
     },
-    {
-      name: 'gh',
-      argv: ['release', 'edit', 'v0.59.0', '--notes-file', `${ctx.runnerTemp}/body.md`],
-    },
   ]);
 
   expect(readFileSync(join(ctx.runnerTemp, 'released-config.schema.json'), 'utf8')).toBe(
@@ -270,10 +266,6 @@ test('it runs both checks with nothing to compare before the first release', asy
         '--summary',
         `${ctx.runnerTemp}/config-schema.json`,
       ],
-    },
-    {
-      name: 'gh',
-      argv: ['release', 'edit', 'v0.1.0', '--notes-file', `${ctx.runnerTemp}/body.md`],
     },
   ]);
 });

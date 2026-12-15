@@ -19,6 +19,7 @@ export const mailSentCodec = defineRecordCodec('mail.sent', mailSentSchema);
 const sentAttachmentSchema = z.object({ name: z.string(), bytes: z.int() });
 
 export const mailSentFieldsSchema = z.object({
+  from: z.string().exactOptional(),
   to: z.array(z.string()),
   subject: z.string(),
   text: z.string(),

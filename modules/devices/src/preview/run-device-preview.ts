@@ -5,7 +5,6 @@ import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';
 import { readScreenState } from '../screen/read-screen-state';
 import type { PageError } from '../stream/create-page-errors';
-import { probePageMessageForgotten } from '../stream/probe-page-message-forgotten';
 import type { DevicePreviewOptions, DeviceToolOptions } from '../tool/device-tool-options';
 import type { Device, LayoutView, ScreenPixels } from '../types';
 import { buildFetchReplies } from './build-fetch-replies';
@@ -21,37 +20,55 @@ interface PreviewPicture extends ToolImage {
   readonly hasPhoto: boolean;
 }
 
-export interface DevicePreview {
+type PreviewResult =
+  | { readonly picture: PreviewPicture }
+  | { readonly picture: null; readonly message: string };
+
+export type DevicePreview = PreviewResult & {
   // null while the device is offline, which holds no size
   readonly pixels: ScreenPixels | null;
   readonly errors: readonly PageError[];
+};
 
-  // null when the preview has no picture, whatever the reason
-  readonly picture: PreviewPicture | null;
-}
-
-// What the device's screen looks like now, and the errors its regions reported. The picture comes
-// from the render sandbox, which draws the layout at the device's size, and a render that cannot
-// run or fails leaves it null.
+// Only the device reports region errors. The sandbox draws a fresh picture from saved state.
 export async function runDevicePreview(
   options: DeviceToolOptions,
   device: Device,
 ): Promise<DevicePreview> {
   const nowMs = options.clock.now();
 
-  const layout = await readLayout(options.log, device.deviceID, nowMs);
+  const layout = await readLayout(
+    options.log,
+    device.deviceID,
+    nowMs,
+    options.readProjects?.().forScope('widgets'),
+  );
 
   const pixels = options.streams.readPixels(device.deviceID);
   const errors = options.streams.errors.read(device.deviceID, collectShownIDs(layout));
 
-  if (options.preview === undefined || pixels === null) {
-    return { pixels, errors, picture: null };
+  if (pixels === null) {
+    return {
+      pixels,
+      errors,
+      picture: null,
+      message: 'The device is offline. Try again when it reconnects.',
+    };
+  }
+
+  if (options.preview === undefined) {
+    return {
+      pixels,
+      errors,
+      picture: null,
+      message: 'No preview renderer is configured. Ask the owner to enable it.',
+    };
   }
 
   return {
     pixels,
     errors,
-    picture: await drawPicture(options, options.preview, device, { layout, pixels, nowMs }),
+    ...(await drawPicture(options, options.preview, device, { layout, pixels, nowMs })),
   };
 }
 
@@ -66,26 +83,12 @@ async function drawPicture(
   preview: DevicePreviewOptions,
   device: Device,
   inputs: PictureInputs,
-): Promise<PreviewPicture | null> {
+): Promise<PreviewResult> {
   const state = await readScreenState(options.log, device, inputs.nowMs);
 
   const surface = pickDeviceSurface(state, inputs.layout);
 
   const images = await readPreviewImages(options.log, collectSurfaceImages(surface));
-
-  const messages = options.streams.messages.readRetained(
-    device.deviceID,
-    collectShownIDs(inputs.layout),
-  );
-
-  const forgotten = await Promise.all(
-    messages.map((message) => probePageMessageForgotten(options.log, message)),
-  );
-
-  const retainedMessages = messages.filter((_message, index) => forgotten[index] === false);
-
-  const retained = new Map(retainedMessages.map((message) => [message.region, message.data]));
-
   const packages = await readPreviewPackages(options.log, collectPagePackages(inputs.layout));
 
   const fetchReplies = buildFetchReplies(
@@ -100,7 +103,6 @@ async function drawPicture(
       assets: preview.assets,
       surface,
       images: images.files,
-      retained,
       packages,
       fetchReplies,
       nowMs: inputs.nowMs,
@@ -110,13 +112,22 @@ async function drawPicture(
   });
 
   if (outcome.kind === 'failed') {
-    return null;
+    return {
+      picture: null,
+      message:
+        outcome.reason.trim().slice(0, 2000) ||
+        'The renderer gave no reason. Try the preview again.',
+    };
   }
 
   // The picture keeps the device's exact size. One past the byte limit that the model takes has no
   // room, so the preview has no picture.
   if (outcome.png.byteLength > imageLimits.bytes) {
-    return null;
+    return {
+      picture: null,
+      message:
+        'The preview exceeds the image limit. Ask the owner to lower the display resolution.',
+    };
   }
 
   const sources = images.sources;
@@ -131,12 +142,6 @@ async function drawPicture(
         }
       }
     }
-
-    for (const message of retainedMessages) {
-      if (message.callSequence !== undefined) {
-        sources.push(message.callSequence);
-      }
-    }
   } else if (surface.blocks.length > 0) {
     const sequence = state.kind === 'show' ? device.shownSequence : device.idleSequence;
 
@@ -146,10 +151,12 @@ async function drawPicture(
   }
 
   return {
-    mediaType: 'image/png',
-    bytes: outcome.png,
-    sources,
-    hasPhoto: images.hasPhoto,
-    imageUUIDs: images.uuids,
+    picture: {
+      mediaType: 'image/png',
+      bytes: outcome.png,
+      sources,
+      hasPhoto: images.hasPhoto,
+      imageUUIDs: images.uuids,
+    },
   };
 }

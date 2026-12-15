@@ -1,5 +1,136 @@
 # Changelog
 
+## [0.174.1](https://github.com/zgeoff/nixie/compare/v0.174.0...v0.174.1) (2026-12-15)
+
+
+### Performance Improvements
+
+* **server:** avoid retaining bundle text in test workers ([#2075](https://github.com/zgeoff/nixie/issues/2075)) ([929be65](https://github.com/zgeoff/nixie/commit/929be65a3de1fe1da9e12bfdce7c0b6848bb4b5b))
+
+## [0.174.0](https://github.com/zgeoff/nixie/compare/v0.173.2...v0.174.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove the code that keeps older releases' meanings ([#2087](https://github.com/zgeoff/nixie/issues/2087))
+* **policy:** split note permissions by tool and effect ([#2089](https://github.com/zgeoff/nixie/issues/2089))
+
+### Features
+
+* **policy:** split note permissions by tool and effect ([#2089](https://github.com/zgeoff/nixie/issues/2089)) ([f626b6b](https://github.com/zgeoff/nixie/commit/f626b6b8fcb57a083c5b05f5eaddfa7af7b17920))
+
+
+### Code Refactoring
+
+* remove the code that keeps older releases' meanings ([#2087](https://github.com/zgeoff/nixie/issues/2087)) ([d468159](https://github.com/zgeoff/nixie/commit/d4681591554c79b8870cc5defe46d467f011d634))
+
+## [0.173.2](https://github.com/zgeoff/nixie/compare/v0.173.1...v0.173.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **computer:** allow site tokens and report blocked browser requests ([#2086](https://github.com/zgeoff/nixie/issues/2086)) ([a0aa49b](https://github.com/zgeoff/nixie/commit/a0aa49b29aa93fdc5f84c97bda894ddd57a8374d))
+
+## [0.173.1](https://github.com/zgeoff/nixie/compare/v0.173.0...v0.173.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **mail:** ask before retrying an unconfirmed send or reply ([#2069](https://github.com/zgeoff/nixie/issues/2069)) ([acb5170](https://github.com/zgeoff/nixie/commit/acb51709541dbc41b5faeec8d17e826a68469f88))
+
+## [0.173.0](https://github.com/zgeoff/nixie/compare/v0.172.0...v0.173.0) (2026-12-14)
+
+
+### Features
+
+* **devices:** report live widget inputs and listeners ([#2059](https://github.com/zgeoff/nixie/issues/2059)) ([18b3d60](https://github.com/zgeoff/nixie/commit/18b3d60b2788a3d15f34c6c15e899c8fc72d64af))
+* **skills:** let modules supply read-only skills for selected runs ([#2055](https://github.com/zgeoff/nixie/issues/2055)) ([13e7954](https://github.com/zgeoff/nixie/commit/13e795445fa945bdf2f5669556307d6072a77863))
+
+
+### Bug Fixes
+
+* **actions:** show the full history of an uncertain action ([#2062](https://github.com/zgeoff/nixie/issues/2062)) ([ff98442](https://github.com/zgeoff/nixie/commit/ff98442c6ef06da272dbd48c572ab9019348da24))
+* **devices:** explain why a device preview has no picture ([#2053](https://github.com/zgeoff/nixie/issues/2053)) ([fb4f080](https://github.com/zgeoff/nixie/commit/fb4f08025584b4582003bd85562aad441d8584a5))
+* **mail:** remember the sender when reading sent messages ([#2064](https://github.com/zgeoff/nixie/issues/2064)) ([cb54b2d](https://github.com/zgeoff/nixie/commit/cb54b2d4ff679787dbd446d02ae0411376876a14))
+* **render:** flush large preview replies through one writer ([#2052](https://github.com/zgeoff/nixie/issues/2052)) ([3ad8759](https://github.com/zgeoff/nixie/commit/3ad8759c49fb4eaf6c2960157b840becd404402c))
+* **sessions:** keep the prompt and tools together across compaction ([#2066](https://github.com/zgeoff/nixie/issues/2066)) ([031b45f](https://github.com/zgeoff/nixie/commit/031b45f5321b5dee655c4e07e33abfbb3d8fc6ae))
+
+
+### Performance Improvements
+
+* **notebook:** reuse fixed tool schemas across registries ([#2050](https://github.com/zgeoff/nixie/issues/2050)) ([faaca0b](https://github.com/zgeoff/nixie/commit/faaca0b8b6e8292e37048f6226eb1027546c203b))
+* reuse compiler build info for repeat type checks ([#2054](https://github.com/zgeoff/nixie/issues/2054)) ([4c0d792](https://github.com/zgeoff/nixie/commit/4c0d79214b43176cd2073a8a295a232a38c86d6b))
+* **sessions:** render the system prompt once per loop step ([#2065](https://github.com/zgeoff/nixie/issues/2065)) ([ecd41ec](https://github.com/zgeoff/nixie/commit/ecd41ec7e6ed9b591a38c6a027f5de91c47ed785))
+
+## [0.172.0](https://github.com/zgeoff/nixie/compare/v0.171.0...v0.172.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **reminders:** turn reminders off with an explicit null ([#2060](https://github.com/zgeoff/nixie/issues/2060))
+
+### Features
+
+* **reminders:** turn reminders off with an explicit null ([#2060](https://github.com/zgeoff/nixie/issues/2060)) ([d2619cc](https://github.com/zgeoff/nixie/commit/d2619cc8bb2240b0b1d6e45f66cc0803a578b0a8))
+
+## [0.171.0](https://github.com/zgeoff/nixie/compare/v0.170.1...v0.171.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client:** lock a browser session and reopen it with a passkey ([#2039](https://github.com/zgeoff/nixie/issues/2039))
+* **devices:** publish reusable widgets and place instances in layouts ([#2040](https://github.com/zgeoff/nixie/issues/2040))
+* **projects:** keep private files and revisions on the host ([#2031](https://github.com/zgeoff/nixie/issues/2031))
+* **deploy:** Update the server, web and backup images together. Remove harness and auth_header from the reference chat profile and set api and context_window.
+
+### Features
+
+* **client:** lock a browser session and reopen it with a passkey ([#2039](https://github.com/zgeoff/nixie/issues/2039)) ([68a66c7](https://github.com/zgeoff/nixie/commit/68a66c7290151c3719c9cb7009123cfa46237768))
+* **conversation:** let the user share when others are around ([#2032](https://github.com/zgeoff/nixie/issues/2032)) ([d9d92b8](https://github.com/zgeoff/nixie/commit/d9d92b83b75fe15ab4dfa48fc855ebef8f16302f))
+* **deploy:** use the loop in compose and kubernetes ([#2030](https://github.com/zgeoff/nixie/issues/2030)) ([c2534ba](https://github.com/zgeoff/nixie/commit/c2534bac29fcab530b7e1f6f4bc25d426100c8b6))
+* **devices:** publish reusable widgets and place instances in layouts ([#2040](https://github.com/zgeoff/nixie/issues/2040)) ([3d07a8f](https://github.com/zgeoff/nixie/commit/3d07a8f13d3680e9249ba91732a1ccb6f6b2963a))
+* **projects:** keep private files and revisions on the host ([#2031](https://github.com/zgeoff/nixie/issues/2031)) ([226ebaf](https://github.com/zgeoff/nixie/commit/226ebaf0a28b99ebc062b7af7c3ee95210cfa218))
+
+
+### Bug Fixes
+
+* **ci:** resume tagged releases and stabilize guest cleanup tests ([#2045](https://github.com/zgeoff/nixie/issues/2045)) ([9b43998](https://github.com/zgeoff/nixie/commit/9b439986d19397de3e95652c9fd58f6f6dde81f9))
+* **memory:** index tool results by parent to speed up recall ([#2042](https://github.com/zgeoff/nixie/issues/2042)) ([fcb4d90](https://github.com/zgeoff/nixie/commit/fcb4d907a52e0c1398c61b2d0e6b7771f644003e))
+
+## [0.170.1](https://github.com/zgeoff/nixie/compare/v0.170.0...v0.170.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **test-utils:** read the tools sent to the active loop step ([#2041](https://github.com/zgeoff/nixie/issues/2041)) ([3518fca](https://github.com/zgeoff/nixie/commit/3518fcaeaad8aea156adecf6aae38bfec03c6883))
+
+## [0.170.0](https://github.com/zgeoff/nixie/compare/v0.169.0...v0.170.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **prompts:** edit versioned prompt text without choosing file paths ([#2033](https://github.com/zgeoff/nixie/issues/2033))
+* **models:** Remove harness from every profile, set api and context_window in place of context_tokens, and remove the conversation image from the sandbox manifest. Clients should stop reading isKept on replies.
+* **calls:** Remove models.roles.call and the old voice configuration. To enable calls, select grok-voice, use a dedicated credential and specify the model, voice and price in voice/voice.yaml. Clients must use the audio relay.
+* **images:** tool results no longer include isShown or roomLeft. Use the image limits on each model profile to bound individual requests.
+
+### Features
+
+* **calls:** let grok voice answer directly through the call relay ([#2014](https://github.com/zgeoff/nixie/issues/2014)) ([e732209](https://github.com/zgeoff/nixie/commit/e732209ca5c0fdd6924653e6a1f4534228f47441))
+* **calls:** retire the hand-off runner and use native speech ([#2028](https://github.com/zgeoff/nixie/issues/2028)) ([aa7fa53](https://github.com/zgeoff/nixie/commit/aa7fa53302e747e489c243f7f2a198b5d58efb1e))
+* **prompts:** edit versioned prompt text without choosing file paths ([#2033](https://github.com/zgeoff/nixie/issues/2033)) ([77bc4d1](https://github.com/zgeoff/nixie/commit/77bc4d1c7bd45cd75a61726fd1aa2ef6a420894b))
+
+
+### Bug Fixes
+
+* **sessions:** resume interrupted tool calls after a forget ([#2037](https://github.com/zgeoff/nixie/issues/2037)) ([ef6c306](https://github.com/zgeoff/nixie/commit/ef6c30678247630202c5446a19ac4c6d7a3ebfd4))
+
+
+### Code Refactoring
+
+* **images:** remove session image caps ([#2027](https://github.com/zgeoff/nixie/issues/2027)) ([352800b](https://github.com/zgeoff/nixie/commit/352800bfc99d6f8ee8bb3de74cf87224f0462605))
+* **models:** run every model profile on the loop ([#2029](https://github.com/zgeoff/nixie/issues/2029)) ([0a3021c](https://github.com/zgeoff/nixie/commit/0a3021ce8cfab01fae0118bb1d0aceefdb549f45))
+
 ## [0.169.0](https://github.com/zgeoff/nixie/compare/v0.168.1...v0.169.0) (2026-12-13)
 
 

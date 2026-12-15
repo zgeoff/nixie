@@ -33,10 +33,14 @@ function setupTest(
 
   const readPages = async (
     cursor: string | null,
-    pages: number,
+    until: number | 'first-event',
     bound: readonly BoundSession[] = [],
   ) => {
     const controller = new AbortController();
+
+    onTestFinished(() => {
+      controller.abort();
+    });
 
     const collected: { cursor: string; events: readonly SessionEvent[] }[] = [];
 
@@ -45,7 +49,7 @@ function setupTest(
     )) {
       collected.push(page);
 
-      if (collected.length === pages) {
+      if (until === 'first-event' ? page.events.length > 0 : collected.length === until) {
         controller.abort();
       }
     }
@@ -836,10 +840,18 @@ test('it yields a note that reaches the trail after the read caught up, from the
 
   ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a' });
 
-  const pending = ctx.readPages('g0', 2, [{ id: 'cloud.3f9a1c2e.a', state: 'running' }]);
+  const pending = ctx.readPages('g0', 'first-event', [
+    { id: 'cloud.3f9a1c2e.a', state: 'running' },
+  ]);
 
   await waitForCondition(() =>
     ctx.gateway.calls.some((call) => call.procedure === 'events.stream'),
+  );
+
+  // Let one quiet wait trigger a probe before the note arrives. The stream can yield
+  // more empty pages while the gateway delivers the note.
+  await waitForCondition(
+    () => ctx.gateway.calls.filter((call) => call.procedure === 'events.read').length >= 2,
   );
 
   ctx.gateway.emit({
@@ -853,18 +865,27 @@ test('it yields a note that reaches the trail after the read caught up, from the
 
   const pages = await pending;
 
-  expect(pages[1]).toStrictEqual({
-    cursor: 'g1',
-    events: [
-      {
-        kind: 'note',
-        label: 'progress',
-        text: 'Halfway there.',
-        session: 'cloud.3f9a1c2e.a',
-        eventKey: 'cloud.3f9a1c2e|d1',
-        at: '1970-01-01T00:00:00.001Z',
-      },
-    ],
+  const quiet = pages.slice(0, -1);
+
+  expect({ quiet, note: pages.at(-1) }).toStrictEqual({
+    quiet: expect.toSatisfy(
+      (items: typeof quiet) =>
+        items.length >= 2 &&
+        items.every((page) => page.cursor === 'g0' && page.events.length === 0),
+    ),
+    note: {
+      cursor: 'g1',
+      events: [
+        {
+          kind: 'note',
+          label: 'progress',
+          text: 'Halfway there.',
+          session: 'cloud.3f9a1c2e.a',
+          eventKey: 'cloud.3f9a1c2e|d1',
+          at: '1970-01-01T00:00:00.001Z',
+        },
+      ],
+    },
   });
 });
 

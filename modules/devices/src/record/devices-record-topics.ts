@@ -3,6 +3,7 @@ import type { DevicesRecordKind } from './devices-record-kind';
 
 // The topics each record kind changes, which the server registers with the log.
 export const devicesRecordTopics = {
+  'widget.changed': [],
   'device.shown': [],
   'device.idle_set': [],
   'device.capability_changed': [],

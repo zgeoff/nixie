@@ -27,11 +27,25 @@ what must stop and which stored records must remain usable when the feature is o
 
 ## The switch
 
-The server enables a feature when its section is present and non-null in the validated config, even
-if the section is empty. To turn a feature off, omit its section, turn off features that depend on
-it and restart. `images: null` turns images off too. The API reports `spend` for `spendStop`.
-Without `spendStop`, the server requires local prices for profiles used by tasks or selectable
-models, and refuses loop profiles that use a ChatGPT plan because the gateway holds the login.
+Enable a feature with a non-null config section, even an empty one. To disable it, omit the section
+and disable any dependent features. Images also accept `images: null`. [Reminders](#reminders) are
+the exception. Restart the server after each config change.
+
+The API reports `spend` for `spendStop`. Without `spendStop`, the server requires local prices for
+profiles used by tasks or selectable models, and refuses loop profiles that use a ChatGPT plan
+because the gateway holds the login.
+
+### Reminders
+
+Set `reminders: null` to disable reminders. Omit it to enable them. While reminders are off, the
+assistant has no reminder tools and the user cannot list or cancel reminders. Past notices remain
+readable. Scheduled tasks and the conversation clock keep running.
+
+For overdue reminders, nixie checks the last server start at or before the deadline. A snooze moves
+that deadline. If reminders were off then, nixie skips missed occurrences and keeps future ones.
+Otherwise the usual [catch-up rules](../core/triggers.md#schedule-slots) apply.
+
+### Startup dependencies
 
 The planner leaves out parts whose feature is off. Declare a hard dependency on another feature in
 `requires` and name the part in `needs`. The planner refuses a selected part if the dependency lacks
@@ -39,10 +53,9 @@ that declaration or the required feature is off. The config validator also enfor
 dependency on the computer and the wallet's dependency on both.
 
 In a core part, declare optional parts in `uses` and look them up when needed. The planner rejects a
-core part that lists an optional part in `needs`. A lookup returns `null` if the optional part is
-absent or has yet to start. With `uses`, the lookup is allowed before the optional part starts. For
-planned parts, the graph rejects undeclared reads, unknown dependency names and cycles in hard
-dependencies.
+core part that lists an optional part in `needs`. With `uses`, you can look up an optional part
+before it starts. The lookup returns `null` if the part is absent or has yet to start. For planned
+parts, the graph rejects undeclared reads, unknown dependency names and cycles in hard dependencies.
 
 ## Live work
 

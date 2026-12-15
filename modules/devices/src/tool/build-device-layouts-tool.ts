@@ -3,8 +3,8 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readSavedLayouts } from '../layout/read-saved-layouts';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 import { savedLayoutInput } from './saved-layout-input';
 
@@ -24,7 +24,8 @@ export function buildDeviceLayoutsTool(options: DeviceToolOptions): ToolDefiniti
     input: z.strictObject({ device: savedLayoutInput.device }),
     output: outputSchema,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['read'],
       results: {
         device: 'owner_data',
         layouts: 'owner_data',

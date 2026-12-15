@@ -2,7 +2,7 @@ import { createShortID } from '@heynixie/db/database';
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Rule, RuleGroupNames } from '@heynixie/policy/rules';
-import { parseSealedRule, ruleGroupNames } from '@heynixie/policy/rules';
+import { isTemporaryTarget, parseSealedRule, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -43,7 +43,7 @@ export function makeProposedRuleHandler(deps: ProposedRuleHandlerDeps): Proposal
       return new Map(
         rows.map((row) => [
           row.id,
-          toBody(records.get(row.createdSequence), answeredAt, groupNames),
+          toBody(records.get(row.createdSequence), answeredAt, groupNames, row),
         ]),
       );
     },
@@ -81,8 +81,9 @@ function toBody(
   record: LogRecord | undefined,
   answeredAt: ReadonlyMap<string, number>,
   groupNames: RuleGroupNames,
+  row: SharedProposal,
 ): ProposalBody | null {
-  const rule = record === undefined ? null : findSealedRule(record);
+  const rule = record === undefined ? null : findSealedRule(record, row);
 
   if (record === undefined || rule === null) {
     return null;
@@ -114,10 +115,23 @@ const erasableSchema = z.object({ rule: z.unknown() });
 
 // The proposed rule of a record whose sealed fields are readable, or null for an erased record or
 // a rule this release no longer reads.
-function findSealedRule(record: LogRecord): Omit<Rule, 'id'> | null {
-  return record.erasable.status === 'readable'
-    ? parseSealedRule(erasableSchema.parse(record.erasable.fields).rule)
-    : null;
+function findSealedRule(record: LogRecord, row: SharedProposal): Omit<Rule, 'id'> | null {
+  if (record.erasable.status !== 'readable') {
+    return null;
+  }
+
+  const rule = parseSealedRule(erasableSchema.parse(record.erasable.fields).rule);
+  const isOpen = row.state === 'pending' || row.state === 'deferred';
+
+  if (
+    isOpen &&
+    rule?.tools?.some(isTemporaryTarget) === true &&
+    ruleProposedCodec.decode(record.payload).editOf === null
+  ) {
+    return null;
+  }
+
+  return rule;
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', {
@@ -152,7 +166,7 @@ async function writeApproval(
 
   invariant(record, 'a proposed rule has its record');
 
-  const rule = findSealedRule(record);
+  const rule = findSealedRule(record, row);
 
   if (rule === null) {
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' } };

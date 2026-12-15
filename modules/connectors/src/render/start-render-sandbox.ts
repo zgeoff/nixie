@@ -28,6 +28,7 @@ export type RenderOutcome =
       readonly kind: 'picture';
       readonly png: Uint8Array<ArrayBuffer>;
       readonly refused: readonly string[];
+      readonly errors?: readonly string[];
     }
   | { readonly kind: 'failed'; readonly reason: string };
 
@@ -197,6 +198,7 @@ async function readPicture(
           kind: 'picture',
           png: new Uint8Array(Buffer.from(reply.base64, 'base64')),
           refused: reply.refused,
+          ...(reply.errors === undefined ? {} : { errors: reply.errors }),
         };
   } catch (error) {
     await stopOrGiveUp(stream, limit);

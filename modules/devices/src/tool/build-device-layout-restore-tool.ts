@@ -1,14 +1,31 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineResolvedTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
+import { readLayoutBindings } from '../layout/read-layout-bindings';
+import { readSavedLayouts } from '../layout/read-saved-layouts';
+import { buildPreparedDisplay } from './build-prepared-display';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
 import { formatSavedNames } from './format-saved-names';
-import { noteDeclaration } from './note-declaration';
 import { pickLayoutRefusal } from './pick-layout-refusal';
 import { refuseDevice } from './refuse-device';
 import { savedLayoutInput } from './saved-layout-input';
 import { writeLayoutRestore } from './write-layout-restore';
+
+const inputSchema = z.strictObject({
+  device: savedLayoutInput.device,
+  name: savedLayoutInput.name,
+});
+
+const binding = z.object({
+  region: z.string(),
+  instance: z.string(),
+  revision: z.string(),
+  hosts: z.array(z.string()),
+});
+
+const resolvedSchema = inputSchema.extend({ placements: z.array(binding) });
 
 const outputSchema = z.strictObject({
   device: z.string().exactOptional(),
@@ -22,19 +39,51 @@ const outputSchema = z.strictObject({
 });
 
 export function buildDeviceLayoutRestoreTool(options: DeviceToolOptions): ToolDefinition {
-  return defineTool({
+  return defineResolvedTool({
     name: 'device.layout_restore',
     description:
-      'Puts a saved layout back on a device in one call, with its grid and what each region ' +
-      'showed when it was saved, in place of the layout the device holds. Use it to switch ' +
+      'Puts a saved layout back on a device in one call, with its grid and the latest inputs and code of each widget it ' +
+      'referenced when saved, in place of the layout the device holds. Use it to switch ' +
       'to a layout that device.layout_save kept, and find the names with ' +
       'device.list_layouts. A region whose content was forgotten, or whose minutes ran out, ' +
       'since the save comes back blank, and emptied names it. It refuses a device that is ' +
       'offline or has its screen off.',
-    input: z.strictObject({ device: savedLayoutInput.device, name: savedLayoutInput.name }),
+    input: inputSchema,
+    runInput: resolvedSchema,
+    resolveInput: async (input) => {
+      const parsed = inputSchema.safeParse(input);
+
+      if (!parsed.success) {
+        return { status: 'error', message: z.prettifyError(parsed.error) };
+      }
+
+      const saved = await readSavedLayouts(options.log.writer.db, parsed.data.device);
+
+      const layout = saved.find((item) => item.name === parsed.data.name);
+
+      return {
+        status: 'ok',
+        input: {
+          ...input,
+          placements: await readLayoutBindings(options.log, layout, options.clock.now()),
+        },
+      };
+    },
+    prepare: (input) => {
+      const parsed = resolvedSchema.safeParse(input);
+
+      if (!parsed.success) {
+        return Promise.resolve(refuseDevice('INVALID', z.prettifyError(parsed.error)));
+      }
+
+      const destinations = [...new Set(parsed.data.placements.flatMap((item) => item.hosts))];
+
+      return Promise.resolve(buildPreparedDisplay(destinations));
+    },
     output: outputSchema,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['write'],
       results: {
         device: 'owner_data',
         name: 'owner_data',
@@ -67,7 +116,12 @@ export function buildDeviceLayoutRestoreTool(options: DeviceToolOptions): ToolDe
         deviceID: device.deviceID,
         thread: context.run.thread,
         name: input.name,
+        placements: input.placements,
       });
+
+      if (outcome.status === 'changed') {
+        return { status: 'ok', ...refuseDevice('PLACEMENT_CHANGED') };
+      }
 
       if (outcome.status === 'unknown') {
         return {

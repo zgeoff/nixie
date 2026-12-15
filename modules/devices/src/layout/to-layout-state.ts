@@ -1,5 +1,6 @@
 import type { RegionEventContent } from '@heynixie/contract';
 import type { IssuedTickets } from '../stream/create-page-tickets';
+import type { PageTarget } from '../stream/create-page-views';
 import type { LayoutState, LayoutView, ShownRegion } from '../types';
 
 // The layout as the device stream carries it: the grid, and each region's content and end. A page
@@ -8,6 +9,7 @@ import type { LayoutState, LayoutView, ShownRegion } from '../types';
 export function toLayoutState(
   layout: LayoutView | null,
   tickets: ReadonlyMap<string, IssuedTickets> = new Map(),
+  pages: ReadonlyMap<string, PageTarget> = new Map(),
 ): LayoutState {
   if (layout === null) {
     return { kind: 'layout', layout: null };
@@ -28,7 +30,7 @@ export function toLayoutState(
           columnSpan: region.columnSpan,
           rowSpan: region.rowSpan,
           background: region.background,
-          content: toEventContent(region.shown, tickets.get(region.name)),
+          content: toEventContent(region.shown, tickets.get(region.name), pages.get(region.name)),
           shown: region.shown?.shownID ?? null,
           until: untilMs === null ? null : new Date(untilMs).toISOString(),
         };
@@ -40,6 +42,7 @@ export function toLayoutState(
 function toEventContent(
   shown: ShownRegion | null,
   tickets: IssuedTickets | undefined,
+  page: PageTarget | undefined,
 ): RegionEventContent | null {
   if (shown === null) {
     return null;
@@ -51,5 +54,13 @@ function toEventContent(
 
   return tickets === undefined
     ? null
-    : { kind: 'html', frame: tickets.frame, images: [...tickets.images] };
+    : {
+        kind: 'html',
+        frame: tickets.frame,
+        ...(page === undefined ? {} : { page }),
+        images: [...tickets.images],
+        ...(shown.content.widget === undefined
+          ? {}
+          : { inputs: shown.content.widget.inputs, entry: shown.content.widget.entry }),
+      };
 }

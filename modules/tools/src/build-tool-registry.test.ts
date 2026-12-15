@@ -41,6 +41,19 @@ test('it refuses a send tool that runs direct', () => {
   ).toThrowWithMessage(Error, 'the tool gmail_send runs direct, but its effects make it queued');
 });
 
+test('it keeps a pinned write queued even when a built-in has the same name', () => {
+  const definition = buildMockJsonToolDefinition({
+    name: 'widget.publish',
+    execution: 'queued',
+    pinHash: 'pin-1',
+    declaration: { effects: ['write'] },
+  });
+
+  const registry = buildToolRegistry([definition], testToolTextValues);
+
+  expect(registry.findTool('widget.publish')?.definition.execution).toBe('queued');
+});
+
 test('it refuses a read tool that runs queued', () => {
   expect(() =>
     buildToolRegistry(

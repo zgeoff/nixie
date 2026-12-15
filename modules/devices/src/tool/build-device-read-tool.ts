@@ -1,37 +1,34 @@
-import { regionContentSchema } from '@heynixie/contract';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readLayout } from '../layout/read-layout';
 import { writeDeviceCopy } from '../record/write-device-copy';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 import { regionInput } from './region-input';
-import { toStoredContent } from './to-stored-content';
 
 export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition {
   return defineTool({
     name: 'device.read',
     description:
-      'Reads the content currently assigned to one region, even offline. Use it before editing ' +
-      'with device.region. A blank region returns null. For a page you get its original HTML ' +
-      'and declarations. Use device.preview to see the screen.',
+      'Reads the widget instance in one region, even offline. Use widget.read for its files and inputs. A blank region returns null.',
     input: regionInput.pick({ device: true, region: true }),
     output: z.strictObject({
       device: z.string().exactOptional(),
       region: z.string().exactOptional(),
-      content: regionContentSchema.nullable().exactOptional(),
+      instance: z.string().nullable().exactOptional(),
       refused: z.string().exactOptional(),
       message: z.string().exactOptional(),
     }),
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['read'],
       results: {
         device: 'owner_data',
         region: 'owner_data',
-        content: 'untrusted',
+        instance: 'owner_data',
         refused: 'owner_data',
         message: 'owner_data',
       },
@@ -59,12 +56,16 @@ export function buildDeviceReadTool(options: DeviceToolOptions): ToolDefinition 
       }
 
       const shown = region.shown;
-      const content = shown === null ? null : toStoredContent(shown.content);
+      const widget = shown?.content.kind === 'html' ? shown.content.widget : undefined;
       const sources = shown === null ? [] : [shown.sequence, shown.callSequence ?? shown.sequence];
 
       return {
         status: 'ok',
-        result: { device: device.deviceID, region: region.name, content },
+        result: {
+          device: device.deviceID,
+          region: region.name,
+          instance: widget?.instance ?? null,
+        },
         writeBeside: (tx, result) => writeDeviceCopy(tx, options.log, result, { sources }),
       };
     },

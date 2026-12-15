@@ -77,7 +77,7 @@ function setupTest() {
               target: z.string(),
             }),
           declaration: {
-            effects: ['note'],
+            effects: ['schedule'],
             destinations: [],
             amount: null,
             content: ['name', 'brief'],

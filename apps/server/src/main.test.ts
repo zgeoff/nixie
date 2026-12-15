@@ -907,14 +907,7 @@ test('it starts a fresh transcript after reset without the earlier message', asy
 });
 
 test('it forgets every memory item through a reset of the memories, and keeps the conversation', async () => {
-  const ctx = await startInProcessNixie({
-    isGoogleOff: true,
-    isDevicesOff: true,
-    isMcpOff: true,
-    isComputerOff: true,
-    isCodeOff: true,
-  });
-
+  const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
   await createApprovedItems(ctx, api.client, ['Brother Tomas keeps goats']);
@@ -949,14 +942,7 @@ test('it forgets every memory item through a reset of the memories, and keeps th
 });
 
 test('it shreds the conversation through a reset of the conversations, and keeps every memory item', async () => {
-  const ctx = await startInProcessNixie({
-    isGoogleOff: true,
-    isDevicesOff: true,
-    isMcpOff: true,
-    isComputerOff: true,
-    isCodeOff: true,
-  });
-
+  const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
   await createApprovedItems(ctx, api.client, ['Aunt Mira bakes on Sundays']);
@@ -1015,7 +1001,10 @@ test('it shreds the conversation through a reset of the conversations, and keeps
 });
 
 test('it names each tool of the conversation as service.action, with no clash in the SDK names', async () => {
-  const ctx = await setupTest();
+  const ctx = await startInProcessNixie({
+    features: ['code', 'computer', 'devices', 'google', 'mcp'],
+  });
+
   const api = await createTestClient(ctx);
 
   const gate = Promise.withResolvers<void>();

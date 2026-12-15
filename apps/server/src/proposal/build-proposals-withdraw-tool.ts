@@ -21,7 +21,7 @@ export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinit
     }),
     output: z.strictObject({ status: z.enum(['withdrawn', 'closed']) }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

@@ -18,7 +18,7 @@ export interface ListedReminder {
 
   // the trigger in words
   readonly rendered: string;
-  readonly state: ReminderState;
+  readonly state: Exclude<ReminderState, 'cancelled'>;
 
   // ISO in UTC; null when none is left
   readonly next: string | null;
@@ -35,7 +35,7 @@ export interface ReminderListOptions {
   readonly beforeSequence?: number | undefined;
 }
 
-// The active reminders and the one-offs that fired in the last 24 hours, the newest set first. A
+// The active reminders and the one-offs that fired or were skipped in the last 24 hours. A
 // reminder whose version is gone is left out, because it has no text to show.
 export async function readReminderList(
   db: Kysely<unknown>,
@@ -59,7 +59,7 @@ export async function readReminderList(
       eb.or([
         eb('reminders.state', '=', 'active'),
         eb.and([
-          eb('reminders.state', '=', 'fired'),
+          eb('reminders.state', 'in', ['fired', 'skipped']),
           eb('reminders.fired_at', '>=', options.now - dayMs),
         ]),
       ]),
@@ -71,6 +71,10 @@ export async function readReminderList(
   const listed: ListedReminder[] = [];
 
   for (const row of rows) {
+    if (row.state === 'cancelled') {
+      continue;
+    }
+
     const trigger = triggerSchema.parse(JSON.parse(row.trigger));
     const zoneName = 'at' in trigger ? 'owner' : trigger.schedule.zone;
 

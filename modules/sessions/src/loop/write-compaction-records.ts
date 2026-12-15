@@ -10,10 +10,9 @@ import {
 import invariant from 'tiny-invariant';
 import type { MessageAnswer } from './build-message-record';
 import { buildMessageRecord } from './build-message-record';
-import type { OpeningDefinitions } from './build-transcript-opened';
 import { buildTranscriptOpened } from './build-transcript-opened';
 import { collectTranscript } from './collect-transcript';
-import { pickOpeningTools } from './pick-opening-tools';
+import { pickCompactionOpening } from './pick-compaction-opening';
 import { readOpeningMessages } from './read-opening-messages';
 import type { LoopStep } from './types';
 import { writeStepRecords } from './write-step-records';
@@ -23,7 +22,6 @@ export interface CompactionAnswer extends MessageAnswer {
   readonly summary: string;
   readonly trigger: 'threshold' | 'overflow';
   readonly contextSize: number | null;
-  readonly sent: OpeningDefinitions;
 }
 
 // The 3 records share one transaction. The summary holds the request's usage and dollars, which the
@@ -35,7 +33,7 @@ export async function writeCompactionRecords(
 ): Promise<number | null> {
   const opening = await readOpeningMessages(loop, { kind: 'compaction' }, answer.summary);
 
-  const tools = pickOpeningTools(collectTranscript(loop.records));
+  const sent = pickCompactionOpening(collectTranscript(loop.records));
 
   const written = await writeStepRecords(
     loop,
@@ -46,7 +44,8 @@ export async function writeCompactionRecords(
         buildTranscriptOpened(loop, {
           reason: 'compaction',
           summary: getSummarySequence(records),
-          sent: { ...answer.sent, tools },
+          surroundingsVersion: opening.record.status['surroundings'],
+          sent,
           messages: opening.messages,
           sources: opening.sources,
         }),

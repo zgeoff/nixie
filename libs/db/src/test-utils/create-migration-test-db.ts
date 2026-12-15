@@ -61,9 +61,8 @@ export async function createMigrationTestDB(
 
 const repoRoot = join(import.meta.dir, '..', '..', '..', '..');
 
-// Running every migration costs a test about 250 ms, so each count of migrations is built once into
-// a template, and each test copies it. A worker looks each template up once: the lookup hashes every
-// input file.
+// Each test copies the template for its migration count. A worker looks each template up once
+// because the lookup hashes every input file.
 const templates = new Map<number, Promise<string>>();
 
 function readMigrationTemplate(count: number): Promise<string> {
@@ -77,6 +76,8 @@ function readMigrationTemplate(count: number): Promise<string> {
     name: `nixie-db-${String(count)}-migrations`,
     root: repoRoot,
     inputs: ['libs/db/src/**/*', 'bun.lock'],
+    exclude: ['libs/db/src/**/*.test.{ts,tsx}'],
+    writeInTempDir: true,
     write: (building) => writeMigratedDB(building, count),
   });
 

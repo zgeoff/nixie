@@ -1,5 +1,15 @@
-import type { LoopHostFrame, ModelAnswer, ModelCallUsage } from '@heynixie/wire/loop';
+import type {
+  LoopHostFrame,
+  ModelAnswer,
+  ModelCallUsage,
+  ToolDeclaration,
+} from '@heynixie/wire/loop';
 import { jsonObjectSchema } from '@heynixie/wire/loop';
+
+interface StubToolUse {
+  readonly name: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
 
 export type StubGuestReply =
   | {
@@ -16,11 +26,10 @@ export type StubGuestReply =
       readonly isReasoningLast?: boolean;
     }
   | {
-      readonly toolUse: {
-        readonly name: string;
-        readonly input: Readonly<Record<string, unknown>>;
-      };
+      readonly toolUse: StubToolUse;
+      readonly onTools?: (tools: readonly ToolDeclaration[]) => void;
     }
+  | { readonly toolUses: readonly [StubToolUse, ...StubToolUse[]] }
   | { readonly overflow: 'blocking_limit' | 'prompt_too_long' }
   | { readonly modelAuthRefusal: string }
   | { readonly failure: string; readonly usage?: ModelCallUsage };
@@ -59,9 +68,13 @@ export async function runStubGuestTurn(
     outputTokens: 1,
   };
 
-  if ('toolUse' in reply) {
-    const name = reply.toolUse.name;
-    const input = jsonObjectSchema.parse(reply.toolUse.input);
+  if ('toolUse' in reply || 'toolUses' in reply) {
+    if ('toolUse' in reply) {
+      reply.onTools?.(frame.input.tools);
+    }
+
+    const calls = 'toolUse' in reply ? [reply.toolUse] : reply.toolUses;
+    const id = `test-${String(frame.request)}`;
 
     return {
       type: 'answer',
@@ -70,7 +83,12 @@ export async function runStubGuestTurn(
       message: {
         role: 'assistant',
         source,
-        content: [{ type: 'call', id: `test-${String(frame.request)}`, name, input }],
+        content: calls.map((call, index) => ({
+          type: 'call' as const,
+          id: index === 0 ? id : `${id}-${String(index)}`,
+          name: call.name,
+          input: jsonObjectSchema.parse(call.input),
+        })),
       },
     };
   }

@@ -1,9 +1,11 @@
 import { voiceDefinitionSection } from '@heynixie/calls';
-import { definitionSections } from '@heynixie/definitions';
+import { definitionSections, moduleSkills } from '@heynixie/definitions';
 import type { DefinitionSection } from '@heynixie/definitions';
+import { widgetSkill } from '@heynixie/devices';
 import { mcpDefinitionSection } from '@heynixie/mcp';
 
 interface DefinitionSectionsConfig {
+  readonly devices?: unknown;
   readonly voice?: unknown;
   readonly mcp?: unknown;
 }
@@ -16,6 +18,7 @@ export function fillDefinitionSections(config: DefinitionSectionsConfig): void {
     ...(config.mcp === undefined ? [] : [mcpDefinitionSection]),
   ];
 
+  moduleSkills.set([{ ...widgetSkill, isEnabled: config.devices !== undefined }]);
   definitionSections.set(sections);
   definitionSections.setKeptFolders([mcpDefinitionSection.folder]);
 }

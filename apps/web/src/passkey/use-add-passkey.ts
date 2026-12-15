@@ -20,6 +20,9 @@ export function useAddPasskey(): PasskeyAdder {
 
   const mutation = useMutation({
     mutationFn: (input: PasskeyAddInput) => writePasskeyAdd(nixie.client, input),
+    onSuccess: () => {
+      globalThis.dispatchEvent(new Event('nixie-session-changed'));
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.passkeys.key() }),
   });
 

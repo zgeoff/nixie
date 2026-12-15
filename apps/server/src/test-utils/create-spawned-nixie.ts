@@ -330,7 +330,9 @@ function buildBootExtras(options: SpawnedNixieOptions) {
     ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
     ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
-    ...toExactOptional(pick(options, ['conversationContextTokens', 'loopImages'])),
+    ...toExactOptional(
+      pick(options, ['conversationContextTokens', 'loopImages', 'conversationSkills']),
+    ),
     ...(options.isLoopGuestScripted === true ? { isLoopGuestScripted: true } : {}),
     ...(options.isLoopToolSearch === true ? { isLoopToolSearch: true } : {}),
     ...(options.impd === undefined ? {} : { impd: options.impd }),

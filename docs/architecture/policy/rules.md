@@ -80,10 +80,9 @@ approval because it treats those edits as authorized. This holds for the repo on
 still approve an increase in permissions that a change inside nixie proposes. In otherwise valid
 rule files, nixie skips an allow with an unknown top-level field and drops the field from an ask or
 deny. Keep that distinction so a release cannot grant wider authority by ignoring a restriction it
-does not understand. Nixie refuses a rules file that uses a retired name: the field `definitions` or
-`jobs`, the context `job`, or the condition variable `definition`. Each fault gives the rename, such
-as `rename definitions to tasks`. Nixie also refuses a rules file with a destination that starts
-with `@` and is no keyword, and the fault names it.
+does not understand. Nixie also refuses a rules file with a destination that starts with `@` and is
+neither a keyword nor `@self`, and the fault names it. The
+[decision point](decision-point.md#destinations) lists the keywords and what `@self` means.
 
 Nixie gives a change made inside nixie priority over the repo entry with the same ID, even if the
 change removes the rule. The one exception is a job's rule change, which a seed retires when the
@@ -101,20 +100,24 @@ settle the conflict.
 ## Proposed rules
 
 Create a rule and approve the action when nixie accepts the user's **Always allow** choice on an
-action proposal. A rule for an action with no destination lists `@task`, so the tool reaches no
+action proposal. For an action with no destination, list `@task` in the rule so the tool reaches no
 destination of its own.
 
 Nixie can separately suggest a standing allow rule after enough recent one-time approvals of calls
 recorded with the ask reason `no_rule`. Nixie groups those calls by tool name and variant, call
 context, and destination set, so approvals for one set of recipients do not count for another.
 Within each group, nixie skips a new suggestion if the user declined a call in the window, a
-suggestion is still open, or the wait after a declined or lapsed suggestion has yet to end. If the
+suggestion is still open, or nixie is still waiting after a declined or lapsed suggestion. If the
 user later declines a call in the group, nixie withdraws the group's open suggestion. Nixie skips
 forgotten examples and uses shared scalar arguments as checks, leaving out lists and declared free
 text.
 
+Never offer **Always allow** or suggest a standing rule for a browser click or form fill. The
+browser can assign the same element number to a different control the next time it reads the page.
+The user can still trust the site through [Places](./approvals.md#the-action-hash).
+
 Keep references to the approved examples with a suggestion. When a user edits a pending or deferred
-proposal, nixie checks the proposal's hash and replaces it in the same transaction. Nixie keeps the
+proposal, nixie checks its hash and replaces the proposal in the same transaction. Nixie keeps the
 references and requires approval of the replacement. Nixie keeps the proposed rule in erasable
 fields and refuses approval if it can no longer read the rule.
 

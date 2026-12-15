@@ -67,18 +67,13 @@ in permissions that comes from inside nixie. See [rules](../policy/rules.md).
 
 ## Places
 
-`places.yaml` lists sites and mail domains, each with the trust `known`, `read`, `act` or `blocked`.
-The seed adds each entry to the directory with the mark `known`, or with no mark for a blocked
-entry, and reads the trust into the place rules: `read` into `place-read`, `act` into `place-read`
-and `place-act`, and `blocked` into `place-blocked`. A rules file that holds a place rule's ID wins
-over the file's entries, and `known` takes no rule. The seed logs `definitions.place_trust_moved`
-for each entry whose trust is a place rule, because that trust belongs in a rules file. An address,
-a number or a handle never comes from the repo.
+`places.yaml` lists sites and mail domains, each with an optional `name`. The seed adds each entry
+to the directory with the mark `known`. A place rule belongs in a rules file, and the seed refuses a
+`places.yaml` that holds any other field, such as `trust`. An address, a number or a handle never
+comes from the repo.
 
 The snapshot lists each marked place by its ID and mark, never its key, so a call decides under the
-marks it started with. The snapshot also lists the
-[rules from an earlier release](../policy/decision-point.md#rules-from-an-earlier-release) that keep
-their old meaning.
+marks it started with.
 
 ## Task definitions
 
@@ -89,10 +84,11 @@ tools, list them in the declaration.
 
 When adding validation, keep the rules for unknown fields and unavailable tools distinct. If the
 task parser finds an unknown field, have it report the field and skip that definition so the rest
-can load. Have the parser map former tool names to available replacements and warn when it drops an
-unavailable tool. A missing skill or step, an invalid call cap or a bad declaration can cause nixie
-to refuse the whole seed. Give a one-time trigger in a file an explicit offset. In conversation, the
-user can give a local time because nixie resolves it in the user's zone before saving.
+can load. Have the parser warn when it drops an unavailable tool. A missing skill or step, an
+invalid call cap or a bad declaration can cause nixie to refuse the whole seed, and so can a rule or
+budget file that names a tool by an old name, because such a rule or budget would match no call.
+Give a one-time trigger in a file an explicit offset. In conversation, the user can give a local
+time because nixie resolves it in the user's zone before saving.
 
 The version hash covers the ID, parsed declaration, instructions and named step. Editing a YAML
 comment leaves the version intact. For each task run, nixie reads the stored definition version by
@@ -140,6 +136,13 @@ descriptions from the catalog. The `skill.read` tool refuses names outside the c
 skills and paths outside the skill folder. Reading a skill grants no tools or permissions. nixie
 treats the returned text and file paths as untrusted.
 
+The user can enable a read-only skill bundled with a module's tools. They list the skill's qualified
+name in `nixie.yaml` for the conversation or in `task.yaml` for a job. For example, the user adds
+`devices:widgets` to `skills` to give the assistant the widget page API. When the user first lists
+skills for the conversation, they must include any other skills the conversation needs. A personal
+skill named `widgets` stays separate. When the user switches devices off, nixie skips the bundled
+skill and accepts its name in both lists.
+
 The assistant can give a task any skill it can read by listing its name in `task.start` under
 `skills`. Omit `skills` to give the task none. A task can read only the skills on its list. If a
 skill disappears, the task sees the missing name in its catalog and reports it. A task with skills
@@ -156,13 +159,12 @@ while the name is free. The user keeps the files and history. The assistant cann
 user supplied or installed. Rules that ask about or deny `skill.write` also cover `skill.edit` and
 `skill.retire`. To allow those tools by name, list them explicitly.
 
-A skill written inside nixie takes effect when the rules allow the write, and an ask rule holds the
-write as an action proposal. The starter rule `allow-notes` allows skill and prompt writes, so an
-upgraded deployment needs no change unless the user removed that rule. A written skill in force
-takes precedence over a source skill of the same name. When you vendor a skill, nixie opens a pull
-request with the upstream files and lock entry. nixie refuses to overwrite a skill that the repo
-holds without a lock entry. The seed can put the vendored version in force after reading it from the
-source.
+You can allow the assistant to edit skills and ask before it edits the prompt. Keep the starter rule
+`allow-skills` and change the outcome of `allow-prompts` to `ask`. You can review the proposed
+prompt edit in an action proposal. A written skill in force takes precedence over a source skill of
+the same name. When you vendor a skill, nixie opens a pull request with the upstream files and lock
+entry. nixie refuses to overwrite a skill that the repo holds without a lock entry. The seed can put
+the vendored version in force after reading it from the source.
 
 ### Covered tools
 
@@ -204,11 +206,25 @@ missing files and references to values outside the registry's contract, includin
 itself or a later part. nixie can accept an override that replaces the built-in safety part or omits
 it from the layout. If nixie accepts such an override, it can log the change.
 
-The assistant can read the shared persona with `prompt.read` and propose a replacement through
-`prompt.write`. Both take `persona` as the ID. Pass an empty entry and one nonblank file,
-`persona.md`, to `prompt.write`. If the version in the definitions repository has changed since the
-last seed, the exporter refuses to overwrite it. For guidance that only the text conversation needs,
-use the optional `conversation` part of the session prompt instead.
+To change one part, the layout or the shared persona, the assistant reads the text and version with
+`prompt.read`. The assistant passes the pending version to `prompt.edit` when one exists and the
+live version otherwise. nixie refuses an edit if the version changed or it cannot check the
+repository. The assistant can reset a part or the layout to its built-in text without losing other
+overrides.
+
+The assistant sees proposed text separately from the text in use. Before export, nixie reads the
+queued edit. While a pull request is open, nixie reads its latest commit and adds edits to the same
+branch. After the user closes or merges the pull request, nixie compares the base branch with the
+live definitions. If they differ for this prompt, the assistant sees the version awaiting promotion
+and can propose a further change in a new pull request.
+
+nixie writes each overridden part to `prompts/<prompt>/<part>.md` and keeps the layout in the
+manifest. If the user chose other paths for a prompt, nixie reads the files at those paths until the
+assistant edits that prompt. In the same pull request, nixie updates the manifest and removes old
+files under `prompts/` that nixie no longer reads for any prompt.
+
+The assistant edits the shared persona in `persona.md`. For guidance that only the text conversation
+needs, the assistant edits the `conversation` part of the session prompt.
 
 nixie refuses a proposal that fails validation. The exporter uses the definitions parser to check
 the resulting manifest and part files but skips validation of task declarations. When the rules

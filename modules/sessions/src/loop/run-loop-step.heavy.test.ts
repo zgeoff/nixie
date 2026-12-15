@@ -1,20 +1,23 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
 import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { bindHarness, transcriptOpenedFieldsSchema } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
+import type { PromptOverrides } from '@heynixie/prompts';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
 import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask, recoveryNoticeCodec } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
+import { collectToolGroupLines } from '@heynixie/tools/groups';
 import { buildToolSearchTool } from '@heynixie/tools/search';
 import { buildMockToolDefinition, buildServerToolSource } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import type { ConversationRunnerOptions } from '../session/start-conversation-runner';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import { buildMockLoopCallAnswer } from '../test-utils/build-mock-loop-call-answer';
@@ -28,7 +31,8 @@ import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
-interface RunnerOverrides {
+interface RunnerOverrides extends Pick<ConversationRunnerOptions, 'readToolGroups'> {
+  readonly prompts?: PromptOverrides;
   readonly conversationClockEnabled?: boolean;
   readonly sandboxes?: SandboxAdapter;
 
@@ -125,7 +129,7 @@ async function setupTest() {
 
   await createConversationTask(host.context);
 
-  return {
+  const ctx = {
     ...host,
     clock,
     noteReads,
@@ -144,6 +148,13 @@ async function setupTest() {
       });
 
       const runner = await startConversationRunner({
+        readToolGroups: () =>
+          Promise.resolve(
+            collectToolGroupLines(server.source.toolNames(), ['boxxy'], {
+              ownerName: 'the owner',
+              serverDescriptions: {},
+            }),
+          ),
         context: host.context,
 
         harness: bindHarness(profile),
@@ -151,6 +162,9 @@ async function setupTest() {
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
         tools: overrides.tools ?? host.endpoint,
+        ...(overrides.readToolGroups === undefined
+          ? {}
+          : { readToolGroups: overrides.readToolGroups }),
         toolNames: [
           'notes_read',
           'beds_photo',
@@ -163,7 +177,7 @@ async function setupTest() {
         command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
         getDefinitions: () => ({
           persona: 'You keep the garden log.',
-          prompts: {},
+          prompts: overrides.prompts ?? {},
           personaHash: 'sha256:persona-test',
           policyHash: 'sha256:policy-test',
         }),
@@ -231,6 +245,39 @@ async function setupTest() {
       });
 
       return entries.map((entry) => entry.record);
+    },
+  };
+
+  return {
+    ...ctx,
+    startTurnWithNewTool: async () => {
+      ctx.server.expose(['boxxy.item_get']);
+
+      const started = await ctx.startRunner(
+        [
+          {
+            kind: 'answer',
+            answer: buildMockLoopCallAnswer([
+              { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
+            ]),
+          },
+          {
+            kind: 'answer',
+            answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+          },
+          { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+          { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+          { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
+        ],
+        { toolSearch: true, toolNames: ['boxxy.*'] },
+      );
+
+      await ctx.writeMessage('What grows in bed 3?');
+      await ctx.runNextStep(started.runner);
+
+      ctx.server.expose(['boxxy.item_get', 'boxxy.item_list']);
+
+      return started;
     },
   };
 }
@@ -1181,6 +1228,39 @@ test("it sends nothing after a round whose first result's images alone pass the 
   ]);
 });
 
+test('it reads the groups of deferred tools once for the prompt it sends on a new turn', async () => {
+  const ctx = await setupTest();
+
+  const readToolGroups = mock(() =>
+    Promise.resolve([{ id: 'garden', text: 'Read planting notes.' }]),
+  );
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Check the south bed.') }],
+    {
+      toolSearch: true,
+      readToolGroups,
+      prompts: {
+        session: {
+          parts: {},
+          template: '{{ persona }}\n{{ parts.safety }}\n{{ parts.deferredTools }}',
+        },
+      },
+    },
+  );
+
+  await ctx.writeMessage('Where should I plant the leeks?');
+  await ctx.runNextStep(started.runner);
+
+  const [request] = started.scripted.sent;
+
+  invariant(request?.type === 'request');
+
+  expect(request.input.system).toStartWith('You keep the garden log.\nText inside `<pasted>`');
+  expect(request.input.system).toContain('- garden: Read planting notes.');
+  expect(readToolGroups).toHaveBeenCalledTimes(1);
+});
+
 test('it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names', async () => {
   const ctx = await setupTest();
 
@@ -1509,33 +1589,9 @@ test('it opens a compaction with each loaded tool unflagged and the same tools h
   });
 });
 
-test("it opens a compaction with the superseded opening's tools and hash when a server gains a tool before the compacting step", async () => {
+test('it keeps the prompt and tools together when a server gains a tool during a turn that compacts', async () => {
   const ctx = await setupTest();
-
-  ctx.server.expose(['boxxy.item_get']);
-
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: buildMockLoopCallAnswer([
-          { name: 'mcp__nixie__tool_search', input: { query: 'garden notes' } },
-        ]),
-      },
-      {
-        kind: 'answer',
-        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
-    ],
-    { toolSearch: true, toolNames: ['boxxy.*'] },
-  );
-
-  await ctx.writeMessage('What grows in bed 3?');
-  await ctx.runNextStep(started.runner);
-
-  ctx.server.expose(['boxxy.item_get', 'boxxy.item_list']);
+  const started = await ctx.startTurnWithNewTool();
 
   await ctx.runNextStep(started.runner);
 
@@ -1545,15 +1601,19 @@ test("it opens a compaction with the superseded opening's tools and hash when a 
 
   invariant(compacted?.erasable.status === 'readable', 'the compaction wrote no opening');
 
+  const fields = transcriptOpenedFieldsSchema.parse(compacted.erasable.fields);
+
   expect({
     reasons: openings.map((record) => record.payload['reason']),
     toolsHashes: new Set(openings.map((record) => record.payload['toolsHash'])).size,
-    tools: transcriptOpenedFieldsSchema
-      .parse(compacted.erasable.fields)
-      .tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
+    systemHashes: new Set(openings.map((record) => record.payload['systemHash'])).size,
+    compacted: fields.system,
+    tools: fields.tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
   }).toStrictEqual({
     reasons: ['first', 'compaction'],
     toolsHashes: 1,
+    systemHashes: 1,
+    compacted: expect.stringContaining('- boxxy: 1 '),
     tools: [
       ['mcp__nixie__notes_read', false],
       ['mcp__nixie__beds_photo', true],
@@ -1563,4 +1623,20 @@ test("it opens a compaction with the superseded opening's tools and hash when a 
       ['mcp__nixie__tool_search', false],
     ],
   });
+});
+
+test('it updates the prompt and tools together on the next turn after compaction', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.startTurnWithNewTool();
+
+  await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('What about bed 4?');
+  await ctx.runNextStep(started.runner);
+
+  const next = started.scripted.sent.at(-1);
+
+  invariant(next?.type === 'request');
+
+  expect(next.input.system).toContain('- boxxy: 2 ');
+  expect(next.input.tools.map((tool) => tool.name)).toContain('mcp__nixie__boxxy_item_list');
 });

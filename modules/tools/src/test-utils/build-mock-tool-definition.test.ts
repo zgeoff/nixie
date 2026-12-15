@@ -18,12 +18,12 @@ test('it builds a tool that the registry takes, with a query in and a text out',
 test('it takes the schemas and the effects that a test names', () => {
   const input = z.strictObject({ title: z.string() });
   const output = z.strictObject({ text: z.string(), id: z.string() });
-  const declaration = { effects: ['note'], results: { id: 'owner_data' } } as const;
+  const declaration = { effects: ['schedule'], results: { id: 'owner_data' } } as const;
   const tool = buildMockToolDefinition({ name: 'notes.write', input, output, declaration });
   const registry = buildToolRegistry([tool], null);
 
   expect(registry.findTool('notes.write')?.definition.declaration).toMatchObject({
-    effects: ['note'],
+    effects: ['schedule'],
     results: { text: 'owner_data', id: 'owner_data' },
   });
 });

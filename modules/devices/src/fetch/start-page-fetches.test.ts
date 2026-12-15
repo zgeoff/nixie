@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
+import invariant from 'tiny-invariant';
 import { readPageData } from '../page/read-page-data';
-import { startTestDevices } from '../test-utils';
+import { seedWidget, startTestDevices } from '../test-utils';
 import { startPageFetches } from './start-page-fetches';
 
 async function setupTest() {
@@ -65,12 +66,14 @@ async function setupTest() {
     waitForSleep: () => waitForCondition(() => ctx.clock.countPending() > 0),
     readDataStatus,
     start,
-    showPage: (refreshMinutes: number) =>
-      ctx.call('device.region', {
-        device: device.deviceID,
-        region: 'pond',
-        content: { kind: 'html', html: '<p>tides</p>', fetches: [{ url, refreshMinutes }] },
-      }),
+    showPage: async (refreshMinutes: number) => {
+      const instance = await seedWidget(ctx, {
+        html: '<p>tides</p>',
+        fetches: [{ url, refreshMinutes }],
+      });
+
+      return ctx.call('device.region', { device: device.deviceID, region: 'pond', instance });
+    },
   };
 }
 
@@ -242,30 +245,24 @@ test('it ends a fetch that redirects within its host to a URL that holds a secre
   expect(errors).toMatchObject([{ message: expect.stringContaining('holds a secret') }]);
 });
 
-test('it never sends a declared URL that holds a secret', async () => {
+test('it refuses a source containing a secret at publication before any fetch starts', async () => {
   const ctx = await setupTest();
 
-  const secretURL = 'https://tides.example/today?key=sk-test-secret';
-
-  ctx.start();
-
-  await ctx.call('device.region', {
-    device: ctx.device.deviceID,
-    region: 'pond',
-    content: { kind: 'html', html: '<p>tides</p>', fetches: [{ url: secretURL }] },
+  const draft = await ctx.call('widget.write', {
+    name: 'Tides',
+    files: [{ path: 'index.html', body: '<p>tides</p>' }],
+    sources: [{ url: 'https://tides.example/today?key=sk-test-secret' }],
   });
 
-  await waitForCondition(async () => {
-    const shown = await ctx.readShown();
+  invariant(draft.status === 'ok');
 
-    const read = await readPageData(
-      { log: ctx.log, streams: ctx.streams, nowMs: ctx.clock.now() },
-      ctx.device.deviceID,
-      { region: 'pond', shown, url: secretURL },
-    );
+  const widget = draft.result['widget'];
+  const revision = draft.result['revision'];
 
-    return read.status === 'refused';
-  });
+  invariant(typeof widget === 'string' && typeof revision === 'string');
 
+  const outcome = await ctx.call('widget.publish', { widget, revision });
+
+  expect(outcome).toMatchObject({ status: 'ok', result: { refused: 'BAD_FETCH' } });
   expect(ctx.site.requests).toStrictEqual([]);
 });

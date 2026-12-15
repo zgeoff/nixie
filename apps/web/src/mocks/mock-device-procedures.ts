@@ -19,6 +19,79 @@ export const missingImage = 'missing-image';
 export const brokenImage = 'broken-image';
 
 export const mockDeviceProcedures = {
+  listWidgets: os.devices.listWidgets.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const names = new Map(
+      deviceStore.widgetVersions.map((row) => [row.detail.widget, row.detail.name]),
+    );
+
+    return { widgets: Array.from(names, ([widget, name]) => ({ widget, name })) };
+  }),
+  readWidget: os.devices.readWidget.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const version = deviceStore.widgetVersions.find(
+      (row) =>
+        row.detail.widget === options.input.widget &&
+        row.detail.revision ===
+          (options.input.revision ?? row.detail.published ?? row.detail.draft),
+    );
+
+    if (!version) {
+      throw options.errors.STALE();
+    }
+
+    return version.detail;
+  }),
+  readWidgetSource: os.devices.readWidgetSource.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const version = deviceStore.widgetVersions.find(
+      (row) =>
+        row.detail.widget === options.input.widget &&
+        row.detail.revision === options.input.revision,
+    );
+
+    const body = version?.source[options.input.path];
+
+    if (typeof body !== 'string') {
+      throw options.errors.STALE();
+    }
+
+    return { body };
+  }),
+  listRetiredWidgets: os.devices.listRetiredWidgets.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    return { widgets: deviceStore.retiredWidgets.all() };
+  }),
+  forgetWidget: os.devices.forgetWidget.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const preview = options.input.preview;
+
+    const row = deviceStore.retiredWidgets.findFirst((query) =>
+      query.where({ widget: preview.widget }),
+    );
+
+    if (
+      !row ||
+      row.name !== preview.name ||
+      row.instances.length !== preview.instances.length ||
+      row.instances.some(
+        (item, index) =>
+          item.instance !== preview.instances[index]?.instance ||
+          item.name !== preview.instances[index]?.name,
+      )
+    ) {
+      throw options.errors.STALE();
+    }
+
+    deviceStore.retiredWidgets.delete(row);
+
+    return { status: 'started' as const };
+  }),
   list: os.devices.list.handler((options) => {
     const current = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
     const sessions = store.sessions.findMany((query) => query.where({ revokedAt: null }));
@@ -66,6 +139,18 @@ export const mockDeviceProcedures = {
       timeZone: options.input.timeZone ?? null,
       theme: options.input.theme ?? null,
     });
+
+    return {};
+  }),
+
+  pageStatus: os.devices.pageStatus.handler((options) => {
+    const session = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    if (!deviceStore.hasDevice(session.sessionID)) {
+      throw options.errors.NOT_A_DEVICE();
+    }
+
+    deviceStore.pageStatuses.push(options.input);
 
     return {};
   }),

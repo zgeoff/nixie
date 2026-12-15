@@ -31,6 +31,7 @@ import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
+import { fillDefinitionSections } from '../feature/fill-definition-sections';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';
 import { startTestLog } from '../test-utils/start-test-log';
@@ -85,7 +86,27 @@ function setupTest() {
         testToolTextValues,
       );
 
+      const call = (tool: string, input: JSONObject) => {
+        const entry = registry.findTool(tool);
+
+        invariant(entry);
+
+        return entry.definition.run(
+          { callID: 'call-1', tool, input, toolUseID: null },
+          {
+            callSequence: 1,
+            run: {
+              runID: 'run-1',
+              thread: 'conversation',
+              tools: [],
+              model: { model: 'test-model', profile: 'standard' },
+            },
+          },
+        );
+      };
+
       return {
+        call,
         root,
         parts,
         registry,
@@ -315,6 +336,84 @@ test("it reads a skill on the conversation's list for the conversation", async (
   expect(outcome).toMatchObject({ status: 'ok', result: { text: '# Tides\n' } });
 });
 
+test('it reads the selected widget skill by its qualified name', async () => {
+  const base = setupTest();
+
+  fillDefinitionSections({ devices: {} });
+
+  const ctx = await base.startSkillRegistry();
+
+  const name = 'devices:widgets';
+
+  await mkdir(ctx.root);
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\nskills: [devices:widgets]\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await runDefinitionsSeed(ctx.parts);
+
+  const version = ctx.skillContext.readInForce()?.skills[0]?.skillHash;
+
+  invariant(version !== undefined);
+
+  const read = await ctx.call('skill.read', { name });
+
+  expect(read).toStrictEqual({
+    status: 'ok',
+    result: { skill: name, version, text: expect.stringContaining('window.nixie'), files: [] },
+    skillSighting: { name, skillHash: version },
+  });
+});
+
+test('it refuses skill.edit on a bundled skill', async () => {
+  const base = setupTest();
+
+  fillDefinitionSections({ devices: {} });
+
+  const ctx = await base.startSkillRegistry();
+
+  const name = 'devices:widgets';
+
+  await mkdir(ctx.root);
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\nskills: [devices:widgets]\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await runDefinitionsSeed(ctx.parts);
+
+  const version = ctx.skillContext.readInForce()?.skills[0]?.skillHash;
+
+  invariant(version !== undefined);
+
+  const outcome = await ctx.call('skill.edit', { name, version, append: 'An extra step.' });
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'devices:widgets is a read-only module skill.',
+  });
+});
+
+test('it refuses skill.write on a bundled skill', async () => {
+  const base = setupTest();
+
+  fillDefinitionSections({ devices: {} });
+
+  const ctx = await base.startSkillRegistry();
+
+  const name = 'devices:widgets';
+
+  await mkdir(ctx.root);
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\nskills: [devices:widgets]\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await runDefinitionsSeed(ctx.parts);
+
+  const outcome = await ctx.call('skill.write', {
+    name,
+    files: [{ path: 'SKILL.md', text: 'Different.' }],
+  });
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'devices:widgets is a read-only module skill.',
+  });
+});
+
 test('it refuses a skill to a run on another thread of the endpoint', async () => {
   const base = setupTest();
 
@@ -427,14 +526,14 @@ test('it applies a skill write at once under a mandate whose rule names skill.wr
   expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
 });
 
-test('it applies a skill write at once under a mandate whose rule matches only the note effect', async () => {
+test('it applies a skill write at once under a mandate whose rule matches only the write effect', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillWrites();
 
   await ctx.startMandate({
     title: 'Take my notes',
-    rules: [{ outcome: 'allow', effects: ['note'] }],
+    rules: [{ outcome: 'allow', effects: ['write'] }],
   });
 
   await ctx.writeSkill({
@@ -453,7 +552,7 @@ test('it applies a skill write at once under a mandate whose rule matches only t
   expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
 });
 
-test('it applies a skill write at once under the starter rules, whose allow-notes rule matches the note effect', async () => {
+test('it applies a skill write at once under the starter rules, whose allow-skills rule names the tool', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillWrites();

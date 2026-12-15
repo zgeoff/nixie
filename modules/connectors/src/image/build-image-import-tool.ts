@@ -12,8 +12,8 @@ import { readCodeFileEntry } from '../code/read-code-file-entry';
 import { buildImageOutput } from './build-image-output';
 import { buildStoredImage } from './build-stored-image';
 import { convertToPng } from './convert-to-png';
+import { imageDeclaration } from './image-declaration';
 import { imageLimits } from './image-limits';
-import { noteDeclaration } from './note-declaration';
 import { refuseImage } from './refuse-image';
 import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
@@ -62,7 +62,7 @@ export function buildImageImportTool(options: ImageToolOptions): ToolDefinition 
       'picture is stored as a PNG at most 2048 pixels on its long side. A later draw from the photo sends it to the image provider.',
     input: importInput,
     output: importOutput.output,
-    declaration: { ...noteDeclaration, results: importOutput.results },
+    declaration: { ...imageDeclaration, effects: ['write'], results: importOutput.results },
     execution: 'direct',
     run: async (call, context) => {
       const input = call.input;

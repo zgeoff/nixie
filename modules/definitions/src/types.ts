@@ -10,7 +10,6 @@ import type {
 } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { Generated, Kysely, Transaction } from 'kysely';
-import type { PlaceTrustWarning } from './place-rules/place-trust-warning';
 import type { TaskDefinition, TaskDefinitionWarning } from './task/types';
 
 export interface DefinitionsSource {
@@ -55,10 +54,6 @@ export interface SnapshotPolicy {
     readonly mark: string;
     readonly nameSequence?: number;
   }[];
-
-  // The allow rules, by ID, that name no destinations and that the snapshot still reads as the 3
-  // keywords for a call that does more than read. Absent for a snapshot of a release before.
-  readonly legacyRules?: readonly string[];
 }
 
 export interface DefinitionsSnapshot {
@@ -104,16 +99,6 @@ export interface ParsedSkill extends SkillVersion {
   readonly origin: DefinitionsSkillOrigin;
 }
 
-// A file that names a tool by the name of an earlier release; a condition that compares `tool` to
-// one names the rule as well
-export interface ToolRenameWarning {
-  readonly kind: 'tool_renamed' | 'condition_names_renamed_tool';
-  readonly path: string;
-  readonly from: string;
-  readonly to: string;
-  readonly ruleID?: string;
-}
-
 export interface ParsedDefinitions {
   readonly formatVersion: number;
   readonly persona: string;
@@ -123,20 +108,14 @@ export interface ParsedDefinitions {
   readonly conversationSkills: readonly string[];
   readonly prompts: PromptOverrides;
 
-  // the dotted path of each retired memory task prompt key the manifest held, which the parse dropped
-  readonly retiredPromptKeys: readonly string[];
   readonly rules: readonly RuleFileEntry[];
   readonly budgets: readonly DefinitionBudget[];
   readonly ruleWarnings: readonly RuleFileWarning[];
   readonly budgetWarnings: readonly BudgetFileWarning[];
-  readonly toolRenames: readonly ToolRenameWarning[];
   readonly effects: ReadonlyMap<string, EffectOverride>;
 
-  // the sites and mail domains that places.yaml sets, with their levels
+  // the sites and mail domains that places.yaml lists
   readonly places: readonly PlaceFileEntry[];
-
-  // each entry of places.yaml whose trust is a place rule, which belongs in a rules file
-  readonly placeTrusts: readonly PlaceTrustWarning[];
 
   readonly tasks: readonly TaskDefinition[];
   readonly taskWarnings: readonly TaskDefinitionWarning[];
@@ -348,16 +327,11 @@ interface TaskDefinitionExportRow {
   readonly updated_sequence: number;
 }
 
-interface SkillExportRow {
-  readonly approval_id: string;
-  readonly state: Exclude<DefinitionsExportState, 'exporting'>;
+interface SkillExportRow extends ExportRow {
   readonly base_hash: string | null;
-  readonly pull_request_number: number;
-  readonly pull_request_url: string;
-  readonly updated_at: number;
 }
 
-interface PromptExportRow {
+interface ExportRow {
   readonly approval_id: string;
   readonly state: Exclude<DefinitionsExportState, 'exporting'>;
   readonly pull_request_number: number;
@@ -386,11 +360,14 @@ export interface DefinitionsRepo {
     revision: string,
   ) => Promise<PullRequestRef>;
 
-  readonly readOpenPullRequest: (branch: string) => Promise<PullRequestRef | null>;
+  readonly readOpenPullRequest: (
+    branch: string,
+  ) => Promise<(PullRequestRef & { readonly revision: string }) | null>;
   readonly closePullRequest: (pullRequestNumber: number) => Promise<void>;
 }
 
 export interface DefinitionsChange {
+  readonly parentRevision?: string;
   readonly branch: string;
   readonly title: string;
   readonly message: string;
@@ -571,7 +548,7 @@ export type DefinitionsTables = CheckedTables<
     written_skills: WrittenSkillRow;
     skill_exports: SkillExportRow;
     skill_export_attempts: ExportAttemptRow;
-    prompt_exports: PromptExportRow;
+    prompt_exports: ExportRow;
     prompt_export_attempts: ExportAttemptRow;
     rule_versions: RuleVersionRow;
     rules: RuleRow;

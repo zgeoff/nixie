@@ -5,6 +5,7 @@ import { nativeWebSocket, waitForCondition } from '@heynixie/testing';
 import { z } from 'zod';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { seedPasskey } from '../test-utils/seed-passkey';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { defaultAPISettings } from '../utils/default-api-settings';
 import { watchTicketLifetimeMs } from './create-watch-tickets';
@@ -311,6 +312,25 @@ test('it writes no record for a watch', async () => {
   const after = await ctx.readRecordCount();
 
   expect(after).toBe(before);
+});
+
+test('it closes the computer watch when the session locks', async () => {
+  const ctx = await setupTest();
+
+  await seedPasskey(ctx.context, { caller: ctx.owner.caller });
+
+  const url = await ctx.mint();
+
+  const browser = ctx.connect(url);
+
+  await browser.opened;
+  await waitForCondition(() => ctx.watches.length === 1);
+  await buildTestClient(ctx.url, ctx.owner.token).sessions.lock({});
+  await waitForCondition(() => ctx.watches[0]?.state.isEnded === true);
+
+  const closed = await browser.closed;
+
+  expect(closed.code).toBe(1008);
 });
 
 test('it ends the watch and closes the socket when its session is revoked', async () => {

@@ -5,9 +5,10 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { runDevicePreview } from '../preview/run-device-preview';
 import { writeDeviceCopy } from '../record/write-device-copy';
+import { buildPreparedPreview } from './build-prepared-preview';
+import { deviceDeclaration } from './device-declaration';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 
 const errorsSchema = z
@@ -30,14 +31,11 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
   return defineTool({
     name: 'device.preview',
     description:
-      "Shows a picture of what a device's screen shows, with its size in pixels and the last " +
-      "20 errors that each region's content reported, such as a page's script error or a " +
-      'refused fetch. Use it after device.region or device.layout to check your work. The ' +
-      "picture is a render of the same screen at the device's size, made apart from the " +
-      'device, so fonts can differ and it proves nothing about the device itself. picture ' +
-      'is unavailable when the device is offline or the render fails, and an offline device ' +
-      'still returns its errors. It refuses a device whose screen is off. Set save to true ' +
-      'to keep a rendered picture and get its image ID for file.send.',
+      "Draws a fresh picture from saved content at the device's screen size. Returns the size " +
+      'and the last 20 errors each region reported from the live device. Use it after device.region ' +
+      'or device.layout to check the layout. The picture cannot confirm what a live page displays. ' +
+      'When picture is unavailable, message explains why. An offline device still returns errors. ' +
+      'A device with its screen off refuses the call. Set save to true to get an image ID for file.send.',
     input: z.strictObject({
       device: deviceInput,
       save: z
@@ -47,7 +45,8 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
     }),
     output: outputSchema,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['read'],
       results: {
         device: 'owner_data',
         width: 'owner_data',
@@ -57,9 +56,10 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
         picture: 'untrusted',
         image: 'owner_data',
         refused: 'owner_data',
-        message: 'owner_data',
+        message: 'untrusted',
       },
     },
+    prepare: (input) => Promise.resolve(buildPreparedPreview(input)),
     execution: 'direct',
     run: async (call, context) => {
       const input = call.input;
@@ -119,6 +119,7 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
             message: error.message,
           })),
           picture: picture === null ? 'unavailable' : 'shown',
+          ...(preview.picture === null ? { message: preview.message } : {}),
           ...(stored === null ? {} : { image: stored.image }),
         },
         images: picture === null ? [] : [picture],

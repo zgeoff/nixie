@@ -1,5 +1,4 @@
 import { alwaysAskEffects } from '../effect/always-ask-effects';
-import { isReadingCall } from '../place/is-reading-call';
 import type {
   AskCause,
   ConditionError,
@@ -23,7 +22,6 @@ import { findConnectionDenial } from './find-connection-denial';
 import { getFixedRules } from './get-fixed-rules';
 import type { DestinationFacts } from './is-rule-destination-match';
 import { isRuleMatch, matchRule } from './is-rule-match';
-import { legacyDestinations } from './legacy-destinations';
 import { pickRuleOutcome } from './pick-rule-outcome';
 import { renderDenySentence } from './render-deny-sentence';
 
@@ -127,16 +125,7 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const call = input.call;
   const declaration = input.declaration;
   const progress = input.progress;
-
-  const legacy = new Set(input.inputs.legacyRules);
-
-  // an allow rule that names no destinations and that an older release read as the three keywords
-  // keeps that reading for a call that does more than read
-  const isReading = isReadingCall(declaration.effects);
-
-  const entries = [...getFixedRules(), ...input.inputs.rules].map((entry) =>
-    legacy.has(entry.id) && !isReading ? toLegacyEntry(entry) : entry,
-  );
+  const entries = [...getFixedRules(), ...input.inputs.rules];
 
   const taskDestinations =
     call.definitionHash === undefined || call.definitionHash === null
@@ -209,10 +198,6 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   progress.stage = 9;
 
   return buildDecision(run, 9, { outcome: 'ask', cause: 'no_rule' }, null);
-}
-
-function toLegacyEntry(entry: RuleEntry): RuleEntry {
-  return { ...entry, rule: { ...entry.rule, destinations: [...legacyDestinations] } };
 }
 
 function buildRuleCall(run: StageInput, facts: readonly DestinationFacts[]): RuleCall {

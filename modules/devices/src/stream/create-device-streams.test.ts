@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
 import { createDeviceStreams } from './create-device-streams';
 import type { DeviceStatusChange } from './create-device-streams';
 
@@ -190,4 +191,35 @@ test('#createDeviceStreams keeps no size for a resize of a device with no open s
   ctx.streams.resize('dk4m7q2w9x', { width: 1024, height: 768, pixelRatio: 1 });
 
   expect(ctx.streams.readPixels('dk4m7q2w9x')).toBeNull();
+});
+
+test('#createDeviceStreams drops the view immediately when a stream closes within the online grace period', () => {
+  const ctx = setupTest();
+  const stream = ctx.streams.open('panel', { width: 800, height: 800, pixelRatio: 1 });
+
+  const page = stream.views
+    .track([
+      {
+        region: 'dock',
+        shown: 'bank.active',
+        instance: 'bank',
+        revision: 'active',
+        inputs: {},
+        untilMs: null,
+      },
+    ])
+    .get('dock');
+
+  invariant(page);
+
+  ctx.streams.recordPageStatus('panel', {
+    page: page.id,
+    view: crypto.randomUUID(),
+    status: { inputKey: page.inputKey, handlers: [] },
+  });
+
+  stream.close();
+
+  expect(ctx.streams.isOnline('panel')).toBeTrue();
+  expect(ctx.streams.readViews('bank')).toStrictEqual([]);
 });

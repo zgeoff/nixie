@@ -2,6 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { FetchBackoff, FetchSandbox, RenderSandbox } from '@heynixie/connectors/web';
 import type { AddressCheck } from '@heynixie/egress/address';
 import type { Definitions, Log } from '@heynixie/log/records';
+import type { Projects } from '@heynixie/projects';
 import type { RenderFile } from '@heynixie/wire/render';
 import type { DeviceStreams } from '../stream/create-device-streams';
 
@@ -11,6 +12,7 @@ export type ReadCallSession = () => Promise<string | null>;
 // The wiring every device tool takes.
 export interface DeviceToolOptions {
   readonly log: Log;
+  readonly readProjects?: () => Projects;
   readonly definitions: () => Definitions;
   readonly clock: Clock;
   readonly streams: DeviceStreams;

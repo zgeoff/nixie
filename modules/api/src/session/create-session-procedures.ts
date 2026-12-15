@@ -1,3 +1,4 @@
+import { createClientLockProcedures } from '../client-lock/create-client-lock-procedures';
 import { writeIssuedCode } from '../enrolment/write-issued-code';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
@@ -8,6 +9,7 @@ import { requireFeature } from '../utils/require-feature';
 
 export function createSessionProcedures(context: APIContext) {
   return {
+    ...createClientLockProcedures(context),
     issueCode: apiImplementer.sessions.issueCode.handler(async (options) => {
       const caller = await requireCaller(
         context,
