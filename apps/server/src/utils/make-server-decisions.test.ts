@@ -263,18 +263,39 @@ test('it compares every former note call under the starter rules and broad custo
   ]);
 });
 
-test('it still allows cancelling an event without guests', async () => {
+test('it still allows every queued service write under its own starter rule', async () => {
   const ctx = setupTest();
-  const tool = 'calendar.cancel_event';
 
-  const result = await ctx.buildDecisions(
-    ['write'],
-    ctx.starter,
-  )(buildPolicyCall({ tool, toolList: [tool], destinations: [] }));
+  const registry = await ctx.startRegistry();
 
-  expect([result.decision.outcome, result.decision.rule?.id]).toStrictEqual([
-    'allow',
-    'allow-service-writes',
+  const writes = [...registry.declarations]
+    .filter(
+      ([tool, declaration]) =>
+        declaration.effects.includes('write') && hasQueuedEffect(declaration.effects, tool),
+    )
+    .map(([tool]) => tool)
+    .toSorted();
+
+  const decisions = await Promise.all(
+    writes.map(async (tool) => {
+      const call = buildPolicyCall({ tool, toolList: [tool], snapshot: registry.snapshot });
+
+      const result = await registry.decide(call);
+
+      return [tool, result.decision.outcome, result.decision.rule?.id];
+    }),
+  );
+
+  expect(decisions).toStrictEqual([
+    ['actions.log', 'allow', 'slice1.queue-check'],
+    ['calendar.cancel_event', 'allow', 'allow-service-writes'],
+    ['calendar.change_event', 'allow', 'allow-service-writes'],
+    ['calendar.create_event', 'allow', 'allow-service-writes'],
+    ['drive.change', 'allow', 'allow-service-writes'],
+    ['drive.create', 'allow', 'allow-service-writes'],
+    ['gmail.draft', 'allow', 'allow-service-writes'],
+    ['gmail.label', 'allow', 'allow-service-writes'],
+    ['gmail.wake_set', 'allow', 'allow-wake-rules'],
   ]);
 });
 
@@ -283,6 +304,7 @@ test.each([
   'gmail.draft',
   'calendar.create_event',
   'calendar.change_event',
+  'calendar.cancel_event',
   'drive.create',
   'drive.change',
 ])('it still allows %s within the destinations the user set for a task', async (tool) => {

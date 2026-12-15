@@ -5,7 +5,7 @@ import type {
   ToolVersion,
 } from '@heynixie/actions';
 import type { Clock } from '@heynixie/clock';
-import { pageTools, prepareDeviceDisplay, prepareDevicePreview } from '@heynixie/devices';
+import { buildPreparedDisplay, buildPreparedPreview, pageTools } from '@heynixie/devices';
 import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
 import type {
   AskCause,
@@ -54,7 +54,9 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
 
     const policyTool = pickPolicyToolName(options.registry, stored.tool, input.arguments);
     const declaration = findToolDeclaration(options.registry, policyTool);
-    const effects = pickAttemptEffects(stored, input.arguments);
+
+    const effects =
+      input.version.pinHash === undefined ? pickAttemptEffects(stored, input.arguments) : undefined;
 
     const decide = makeFaultSafeDecisionPoint(
       options.decisions((name) => findToolDeclaration(options.registry, name)),
@@ -251,11 +253,11 @@ function invariantSequence(sequence: number | null): number {
 // Looking up the widget again here could substitute hosts the user never saw.
 function pickAttemptEffects(stored: StoredCall, input: JSONObject): readonly Effect[] | undefined {
   if (stored.tool === 'device.preview') {
-    return prepareDevicePreview(input).effects;
+    return buildPreparedPreview(input).effects;
   }
 
   if (pageTools.has(stored.tool)) {
-    return prepareDeviceDisplay(stored.destinations.map((destination) => destination.value))
+    return buildPreparedDisplay(stored.destinations.map((destination) => destination.value))
       .effects;
   }
 

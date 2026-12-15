@@ -2,8 +2,9 @@ import { defineResolvedTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readWidgetPlacement } from '../widget/read-widget-placement';
+import { buildPreparedDisplay } from './build-prepared-display';
 import { clearRegion } from './clear-region';
-import { deviceDeclaration, prepareDeviceDisplay } from './device-declaration';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
 import { readRegionCall } from './read-region-call';
 import { refuseDevice } from './refuse-device';
@@ -86,7 +87,7 @@ export function buildPlacementTool(options: DeviceToolOptions): ToolDefinition {
         return refuseDevice('INVALID', found.message);
       }
 
-      return prepareDeviceDisplay(found.hosts);
+      return buildPreparedDisplay(found.hosts);
     },
     run: async (call, context) => {
       const input = call.input;

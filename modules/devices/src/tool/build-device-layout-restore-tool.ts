@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readLayoutBindings } from '../layout/read-layout-bindings';
 import { readSavedLayouts } from '../layout/read-saved-layouts';
-import { deviceDeclaration, prepareDeviceDisplay } from './device-declaration';
+import { buildPreparedDisplay } from './build-prepared-display';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
 import { formatSavedNames } from './format-saved-names';
 import { pickLayoutRefusal } from './pick-layout-refusal';
@@ -77,7 +78,7 @@ export function buildDeviceLayoutRestoreTool(options: DeviceToolOptions): ToolDe
 
       const destinations = [...new Set(parsed.data.placements.flatMap((item) => item.hosts))];
 
-      return Promise.resolve(prepareDeviceDisplay(destinations));
+      return Promise.resolve(buildPreparedDisplay(destinations));
     },
     output: outputSchema,
     declaration: {
