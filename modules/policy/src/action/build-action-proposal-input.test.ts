@@ -17,6 +17,27 @@ function setupTest() {
   return { facts };
 }
 
+test.each(['computer.browser_click', 'computer.browser_fill'])(
+  'it offers no standing rule or suggestion group for %s',
+  (tool) => {
+    const ctx = setupTest();
+
+    const proposal = buildActionProposalInput({
+      ...ctx.facts,
+      tool,
+      input: { tab: 't4', element: 'E9' },
+      cause: 'no_rule',
+      frame: { context: 'conversation', definitionID: null, sources: [] },
+    });
+
+    expect({
+      hash: proposal.ruleHash,
+      group: proposal.record.payload?.['groupHash'],
+      rule: proposal.record.erasable?.['rule'],
+    }).toStrictEqual({ hash: null, group: undefined, rule: undefined });
+  },
+);
+
 test('it records the hash of an ask with the tool, its input and its destinations', () => {
   const ctx = setupTest();
   const proposal = buildActionProposalInput(ctx.facts);

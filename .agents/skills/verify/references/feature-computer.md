@@ -9,10 +9,10 @@ computer page shows the desktop live, and the user can take it over and hand it 
 ## Sub-features
 
 - shell: `computer.write_file` and `computer.read_file` keep files under the shell's own folder.
-  Each result says whether the computer's disk was new. `computer.run` runs a command at once under
-  the starter rule `allow-shell`.
+  Check each result to see whether the computer's disk was new. `computer.run` runs a command at
+  once under the starter rule `allow-shell`.
 - browser: `computer.browser_open`, `computer.browser_navigate` and `computer.browser_reload` run at
-  once on a site that no place names, and nixie stores each page it loads.
+  once on a site outside the places directory, and nixie stores each page it loads.
 - browser controls: on a held `computer.browser_click` or `computer.browser_fill`, check the site
   and what the assistant wants to do. "Allow once" approves this attempt. The browser can reuse a
   control number, so check that nixie never offers "Always allow" for these calls.
@@ -20,14 +20,14 @@ computer page shows the desktop live, and the user can take it over and hand it 
   card. Check the site and click point on the card. For site trust, expand "Remember a permission"
   as the [places map](feature-places.md) describes. Expect a screenshot with the result when it fits
   and the next request still includes it.
-- turn-details: the conversation names each call in the turn's details. Expanded, the group "Tools"
-  holds a region per call, with its input, its result and "Forget this result".
-- watch: `/computer` shows the desktop as an image, and a status that says whether the computer is
+- turn-details: in the conversation, expand "Tools" in the turn's details. Check each call's region
+  for its name, input, result and "Forget this result".
+- watch: on `/computer`, check the desktop image and the status. Check whether the computer is
   waking and whether your input reaches it.
-- take-over: "Take over" gives the user's keys and pointer to the desktop, and the status says so.
-  "Hand back" ends it. Each writes a record that the model reads. The hand-back's input to the model
-  lists every open tab with its tab ID and site, which the record keeps in its erasable fields, not
-  in its payload.
+- take-over: press "Take over" to control the desktop with the keyboard and pointer. Check the
+  status, then press "Hand back" to return control. Nixie records both actions for the model. After
+  hand-back, check the model input for every open tab's ID and site. Check that nixie stores these
+  details only in the record's erasable fields.
 - handover: the model can ask the user to take over, for a reason, such as a page that asks for a
   CAPTCHA.
 
@@ -39,7 +39,7 @@ computer page shows the desktop live, and the user can take it over and hand it 
 
 ## How to drive it
 
-On `local`, `action use-computer` sends the user's message itself and queues the model's turn:
+On `local`, `action use-computer` sends the user's message and queues the model's turn.
 `--kind shell` writes and reads a file, `--kind browser` opens the test build's page on the host
 `pages.test`, and `--kind screen` takes a screenshot and clicks the middle of the screen. Read the
 turn on the conversation page, and each page the browser stored:
@@ -76,9 +76,9 @@ bun verify db query "select kind, payload from records where kind = 'action.outc
 bun verify model input
 ```
 
-Watch the desktop, take over and hand back. Queue 2 replies first: the hand-back starts a turn that
-asks the model twice, once for the take-over and once for the hand-back, and the input of the second
-lists the open tabs after "Tabs:".
+Watch the desktop, take over and hand back. Queue 2 replies first because nixie calls the model
+twice on hand-back, once for each action. In the second request, check for the open tabs after
+"Tabs:".
 
 ```wringer
 bun verify action script-reply --text 'I see you took over.'
@@ -90,10 +90,10 @@ bun verify db query "select kind from records where kind like 'computer.%' order
 bun verify model input
 ```
 
-Drive the rest with the other kinds of `use-computer`: `browser-two-tabs`, `browser-navigate`,
-`fetch-and-open` and `shell-processes`. `action script-reply --handover '{"reason":"<reason>"}'`
-asks the user to take over, for that reason, once you send a message as the
-[chat map](feature-chat.md) says.
+Run `use-computer` with `browser-two-tabs`, `browser-navigate`, `fetch-and-open` and
+`shell-processes` for the remaining checks. To have the model ask the user to take over, queue
+`action script-reply --handover '{"reason":"<reason>"}'`. Send a message as the
+[chat map](feature-chat.md) describes.
 
 ## Gotchas
 

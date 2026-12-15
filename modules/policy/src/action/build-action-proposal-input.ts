@@ -2,6 +2,7 @@ import { createShortID } from '@heynixie/db/database';
 import type { Definitions, JSONObject, RecordInput } from '@heynixie/log/records';
 import { buildAlwaysAllowRule } from '../rule/build-always-allow-rule';
 import type { AskCause, CallDestination, Effect, PolicyCall } from '../types';
+import { isTemporaryTarget } from '../utils/is-temporary-target';
 import { actionProposedCodec } from './action-proposed-codec';
 import { buildActionHash } from './build-action-hash';
 import { buildSuggestedRuleGroupHash } from './build-suggested-rule-group-hash';
@@ -62,7 +63,7 @@ export interface ActionProposalInput {
 // The record of an ask. Its input and destinations are erasable, so a forget removes them.
 export function buildActionProposalInput(facts: ActionProposalFacts): ActionProposalInput {
   const shortID = facts.shortID ?? createShortID();
-  const isRuleOffered = facts.cause === 'no_rule';
+  const isRuleOffered = facts.cause === 'no_rule' && !isTemporaryTarget(facts.tool);
 
   const alwaysAllow = isRuleOffered
     ? buildAlwaysAllowRule({
@@ -75,7 +76,7 @@ export function buildActionProposalInput(facts: ActionProposalFacts): ActionProp
     : null;
 
   const gap =
-    facts.cause === 'no_rule' && facts.frame !== undefined
+    isRuleOffered && facts.frame !== undefined
       ? {
           groupHash: buildSuggestedRuleGroupHash({
             tool: facts.tool,

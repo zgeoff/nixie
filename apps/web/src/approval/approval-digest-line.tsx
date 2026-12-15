@@ -20,7 +20,15 @@ export interface ApprovalDigestLineProps {
 }
 
 const line = css({ borderBottomWidth: '1px', paddingBlock: '2' });
-const summary = css({ cursor: 'pointer', overflowWrap: 'anywhere' });
+
+const summary = css({
+  cursor: 'pointer',
+  overflowWrap: 'anywhere',
+  fontWeight: 'semibold',
+  paddingBlock: '2',
+  _focusVisible: { outline: '2px solid', outlineColor: 'link' },
+});
+
 const state = css({ color: 'textMuted', fontSize: 'sm' });
 
 // One row as a line that opens to its card. A routine row also carries a checkbox for the batch.
@@ -71,6 +79,7 @@ export function ApprovalDigestLine(props: ApprovalDigestLineProps): ReactNode {
         </summary>
         <ApprovalCard
           defer={props.defer}
+          isInDigest
           item={item}
           onRefresh={props.onRefresh}
           onRuleAdded={() => {

@@ -1,11 +1,10 @@
 import { afterEach, beforeEach } from 'bun:test';
 import { toolShapes } from '../utils/tool-shapes';
 
-// The policy reads a command tool and a screen tool by the shapes that a server sets at start. A
-// test of the starter rules and of always-allow rules reads the tools of a computer, so each test
-// starts with those shapes and ends with none.
+// Policy tests run without a server to register the computer's tools.
 beforeEach(() => {
   toolShapes.set([
+    { kind: 'temporary', tools: ['computer.browser_click', 'computer.browser_fill'] },
     { kind: 'command', tool: 'computer.run', argument: 'command' },
     {
       kind: 'destination',

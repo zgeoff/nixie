@@ -11,11 +11,13 @@ page, and can also trust a place from the card of a held call.
 - places-page: `/places` shows the form "Add a place", with the textbox "Place", the radio group
   "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, a radio group
   "Level of <place>", a "Remove <place>" button, and who added it.
-- levels: a block takes no passkey. A raise to Known, Read or Act, and an unblock, take one.
-- place-rules: a site at Read sits in the rule `place-read`, a site at Act in `place-read` and
-  `place-act`, and a blocked site in `place-blocked`, as changes of the user's own.
-- one-answer: once a site is at Read, `web.fetch` and `computer.browser_open` on it both run with no
-  card, and one rule allowed both.
+- levels: block a place without a passkey. Use a passkey to unblock it or raise its level to Known,
+  Read or Act.
+- place-rules: look for a site at Read in `place-read`, a site at Act in both `place-read` and
+  `place-act`, and a blocked site in `place-blocked`. Check that nixie attributes the changes to the
+  user.
+- one-answer: at Read, check that the same rule allows both `web.fetch` and `computer.browser_open`
+  on the site without a card.
 - trust-card: under "Remember a permission", check the site before choosing "Trust this place to
   read" or "Trust this place to act". Both choices require a passkey and approve the waiting call.
   With Read, nixie adds the site to `place-read`. With Act, nixie adds it to `place-read` and
@@ -29,8 +31,8 @@ page, and can also trust a place from the card of a held call.
 
 ## How to drive it
 
-Add and remove an entry at the level Blocked, which takes no passkey, and read the directory and the
-rules after each press:
+Add a place at Blocked, then remove it. You need no passkey. Check the directory and rules after
+each change.
 
 ```wringer
 bun verify browser goto /places
@@ -42,8 +44,8 @@ bun verify db query "select domain, trust, name, removed_sequence from places"
 bun verify db query "select rule_id, rule_hash from rules where rule_id like 'place-%'"
 ```
 
-Press `Remove library.example.org` the same way. On `local`, trust the test build's site, then have
-the assistant fetch it and open it, and read each call's decision:
+Press `Remove library.example.org`. On `local`, trust the test build's site, then have the assistant
+fetch and open it. Check the decision for each call.
 
 ```wringer
 bun verify action trust-site --domain pages.test
@@ -51,10 +53,10 @@ bun verify action use-computer --kind fetch-and-open --text 'The assistant fetch
 bun verify db query "select payload, decision from records where kind = 'tool_called' order by sequence desc limit 2"
 ```
 
-For a site at Act, raise it with `action trust-site --domain pages.test --trust act`, run
-`action use-computer --kind screen`, and read the decision of the call, which names `place-act`. For
-the trust card, open a site at Read or below as the [computer map](feature-computer.md) describes.
-Run `action use-computer --kind screen` and expand "Remember a permission" on the card.
+Raise the site to Act with `action trust-site --domain pages.test --trust act`. Run
+`action use-computer --kind screen` and check for `place-act` in the decision. For the trust card,
+open a site at Read or below as the [computer map](feature-computer.md) describes. Run
+`action use-computer --kind screen` and expand "Remember a permission" on the card.
 
 ## Gotchas
 

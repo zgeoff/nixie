@@ -8,6 +8,7 @@ export interface ActionProposalSeed {
   readonly tool: string;
   readonly effects: readonly Effect[];
   readonly input: JSONObject;
+  readonly destinations?: readonly string[];
 }
 
 // The proposal that asks the owner about a call, written through the
@@ -28,7 +29,7 @@ export async function seedActionProposal(
         effects: [...seed.effects],
         cause: 'always_ask',
         input: seed.input,
-        destinations: [],
+        destinations: (seed.destinations ?? []).map((value) => ({ value })),
       },
     ),
   );

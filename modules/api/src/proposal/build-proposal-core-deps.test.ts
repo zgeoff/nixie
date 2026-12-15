@@ -36,6 +36,27 @@ async function setupTest() {
   };
 }
 
+test.each(['computer.browser_click', 'computer.browser_fill'])(
+  'it refuses to save an old automatic suggestion for %s',
+  async (tool) => {
+    const ctx = await setupTest();
+
+    const proposed = await ctx.proposeRule({
+      outcome: 'allow',
+      tools: [tool],
+      checks: [{ arg: 'element', op: 'eq', value: 'E7' }],
+      destinations: ['studio.test'],
+    });
+
+    const result = await ctx.answer(proposed.proposalID, 'approve');
+
+    expect(result).toStrictEqual({
+      status: 'refused',
+      refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' },
+    });
+  },
+);
+
 test('it allows a job the call that a proposed rule covers once the owner approves the rule', async () => {
   const ctx = await setupTest();
 

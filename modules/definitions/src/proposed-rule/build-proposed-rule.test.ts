@@ -36,6 +36,21 @@ function setupTest() {
   return { call, toRuleCall };
 }
 
+test.each(['computer.browser_click', 'computer.browser_fill'])(
+  'it skips previously recorded approvals of %s even when every control number matches',
+  (tool) => {
+    const ctx = setupTest();
+
+    const call = ctx.call({
+      tool,
+      input: { tab: 't4', element: 'E9' },
+      destinations: ['site.test'],
+    });
+
+    expect(buildProposedRule([call, call, call])).toBeNull();
+  },
+);
+
 test('it builds the narrowest rule of 3 identical calls', () => {
   const ctx = setupTest();
   const rule = buildProposedRule([ctx.call(), ctx.call(), ctx.call()]);
