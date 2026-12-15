@@ -71,6 +71,7 @@ test('it serves the mailbox from a host in memory in a test build', async () => 
     hostPollIntervalMs: 30_000,
     wake: { window: 900_000, reply_expiry: 604_800_000 },
     linkPathChars: 24,
+    textBytes: 20_000,
   });
 
   expect(changes).toMatchObject({ kind: 'changes', mails: [{ receivedAt: 1000 }] });

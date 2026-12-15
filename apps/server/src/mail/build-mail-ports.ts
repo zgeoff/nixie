@@ -1,5 +1,5 @@
 import { buildStoredFile } from '@heynixie/connectors/code';
-import { writeLinkTags, writeLinkedText } from '@heynixie/connectors/web';
+import { collectPageParts, writeLinkTags, writeLinkedText } from '@heynixie/connectors/web';
 import type { Log } from '@heynixie/log/records';
 import type { MailPorts } from '@heynixie/mail';
 import { buildMailFileReader } from './build-mail-file-reader';
@@ -12,5 +12,6 @@ export function buildMailPorts(log: Log): MailPorts {
     buildStoredFile,
     writeLinkTags: (run, request) => writeLinkTags(log, run, request),
     writeLinkedText: (run, request) => writeLinkedText(log, run, request),
+    collectParts: collectPageParts,
   };
 }

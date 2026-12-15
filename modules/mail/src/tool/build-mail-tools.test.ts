@@ -119,10 +119,14 @@ test('#mail.read opens a mail and marks it read', async () => {
     result: {
       from: matchOutsideText('hello@library.example.org'),
       to: [matchOutsideText('assistant@nixie.example.org')],
+      toTotal: 1,
       cc: [],
+      ccTotal: 0,
       subject: matchOutsideText('Your loan'),
       thread: received.threadShortID,
       text: matchOutsideText('Due on Friday.'),
+      part: 1,
+      parts: 1,
       attachments: [],
     },
     record: {
@@ -132,6 +136,8 @@ test('#mail.read opens a mail and marks it read', async () => {
       subject: 'Your loan',
       thread: received.threadShortID,
       text: 'Due on Friday.',
+      part: 1,
+      parts: 1,
       attachments: [],
     },
   });
@@ -427,6 +433,59 @@ test('#mail.read numbers each link of the text as an ID of the session, and numb
   );
 
   expect([first, second]).toMatchObject([{ result: { text } }, { result: { text } }]);
+});
+
+test('#mail.read returns a long text in parts', async () => {
+  const ctx = await setupTest();
+
+  const line = `${'x'.repeat(9999)}\n`;
+
+  const received = await ctx.receive('hello@library.example.org', 'Long', line.repeat(3));
+  const first = await ctx.callTool('mail.read', { message: received.shortID });
+  const second = await ctx.callTool('mail.read', { message: received.shortID, part: 2 });
+
+  expect(first).toMatchObject({
+    status: 'ok',
+    result: { part: 1, parts: 2, text: matchOutsideText(`${line}${line}`) },
+  });
+
+  expect(second).toMatchObject({
+    status: 'ok',
+    result: { part: 2, parts: 2, text: matchOutsideText('x'.repeat(9999)) },
+  });
+});
+
+test('#mail.read refuses a part past the last', async () => {
+  const ctx = await setupTest();
+  const received = await ctx.receive('hello@library.example.org', 'Long', 'x'.repeat(10_001));
+  const opened = await ctx.callTool('mail.read', { message: received.shortID, part: 3 });
+
+  expect(opened).toMatchObject({ status: 'error', message: expect.stringContaining('BAD_PART') });
+});
+
+test('#mail.read shows the first 50 addresses of a long list with its total', async () => {
+  const ctx = await setupTest();
+
+  const addresses = Array.from({ length: 60 }, (_, index) => `guest${String(index)}@x.example.org`);
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    to: addresses.join(', '),
+    subject: 'Party',
+    text: 'Come.',
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    result: {
+      to: addresses.slice(0, 50).map((address) => matchOutsideText(address)),
+      toTotal: 60,
+      cc: [],
+      ccTotal: 0,
+    },
+  });
 });
 
 test('it registers every tool of the module, so each result field has a source', async () => {
