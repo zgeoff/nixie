@@ -47,6 +47,9 @@ export interface McpOptions {
   readonly servers: Readonly<Record<string, ServerFacts>>;
   readonly listingTimeoutSeconds: number;
 
+  // the most characters of a tool's text result that the model gets
+  readonly resultTextChars: number;
+
   // the model names that nixie's own tools hold, which a proxied tool may not take
   readonly takenModelNames: () => ReadonlySet<string>;
   readonly onPinMoved?: OnPinMoved;
@@ -426,6 +429,7 @@ export function startMcp(options: McpOptions): Mcp {
   };
 
   const calls: ProxyCalls = {
+    resultTextChars: options.resultTextChars,
     clear,
     send: async (tool, serverName, input, pinnedHash) => {
       const serverID = tool.split('.')[0] ?? '';

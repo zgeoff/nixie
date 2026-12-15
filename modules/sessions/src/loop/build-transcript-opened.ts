@@ -14,7 +14,14 @@ export interface OpeningDefinitions {
 }
 
 export interface TranscriptOpening {
-  readonly reason: 'first' | 'compaction' | 'forget' | 'age' | 'definitions' | 'profile';
+  readonly reason:
+    | 'first'
+    | 'compaction'
+    | 'forget'
+    | 'age'
+    | 'definitions'
+    | 'profile'
+    | 'overflow';
 
   // the sequence of the summary record the opening holds, or null for none
   readonly summary: number | null;

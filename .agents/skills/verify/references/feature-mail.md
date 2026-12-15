@@ -14,6 +14,8 @@ number in place of its address.
   call, then the reply.
 - links: the model reads a link in a mail as its text with a link number and the site, and never the
   query string, which can hold a token.
+- parts: the model reads a long mail in parts and asks for another with `part`. A long recipient
+  list shows its first 50 addresses with the total. A mail under 20,000 bytes reads as one part.
 - read-state: a mail the model opened is no longer unread.
 - real-mailbox: nixie's Fastmail host sends from the deployment's real mailbox, finds the mail in
   Sent and reads it back from the inbox, and production nixie's mail source reads that inbox with no

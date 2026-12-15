@@ -160,6 +160,7 @@ export async function startTestMail(options: StartTestMailOptions = {}): Promise
       hostPollIntervalMs: 30_000,
       wake: { window: 900_000, reply_expiry: 604_800_000 },
       linkPathChars: 24,
+      textBytes: 20_000,
     },
   };
 

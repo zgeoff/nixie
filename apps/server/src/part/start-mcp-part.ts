@@ -51,6 +51,7 @@ export async function startMcpPart(
     proposalConfig,
     servers: config.servers,
     listingTimeoutSeconds: config.listingTimeoutSeconds,
+    resultTextChars: config.resultTextChars,
     takenModelNames: () =>
       new Set(
         (reader.find('tools')?.definitions ?? []).map((definition) =>

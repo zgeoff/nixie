@@ -1,12 +1,8 @@
 import { isCompactionDue } from '@heynixie/compaction';
 import type { LogRecord } from '@heynixie/log/records';
-import {
-  modelMessageCodec,
-  modelRequestEndedCodec,
-  modelTranscriptOpenedCodec,
-} from '@heynixie/models';
+import { modelMessageCodec } from '@heynixie/models';
 import { collectTranscript } from './collect-transcript';
-import { isTurnRequest } from './is-turn-request';
+import { pickOverflow } from './pick-overflow';
 import { toContextTokens } from './to-context-tokens';
 
 export interface CompactionFacts {
@@ -22,37 +18,33 @@ export interface CompactionFacts {
 
 // `contextSize` is the context of the transcript's newest answer, or null when it has none.
 export type CompactionNeed =
-  | {
-      readonly kind: 'compact';
-      readonly trigger: 'threshold' | 'overflow';
-      readonly contextSize: number | null;
-    }
+  | { readonly kind: 'compact'; readonly contextSize: number | null }
   | { readonly kind: 'overflow_after_compaction' };
 
 // Takes the thread's records back to its newest opening, in sequence order. An overflow on the first
-// turn request of a transcript that a compaction opened is one a second summary would not shrink.
+// turn request of a transcript that a rebuild opened is one that another rebuild
+// would not shrink. Any other overflow is the rebuild's to answer, so it asks for no compaction.
 export function pickCompaction(
   records: readonly LogRecord[],
   facts: CompactionFacts,
 ): CompactionNeed | null {
   const transcript = collectTranscript(records);
-  const [opening] = transcript;
 
-  if (opening === undefined) {
+  if (transcript.length === 0) {
+    return null;
+  }
+
+  const overflow = pickOverflow(records);
+
+  if (overflow === 'wait') {
+    return { kind: 'overflow_after_compaction' };
+  }
+
+  if (overflow === 'rebuild') {
     return null;
   }
 
   const contextSize = findContextSize(transcript);
-  const turnRequests = transcript.filter((record) => isTurnRequest(record));
-  const newest = turnRequests.at(-1);
-
-  if (newest !== undefined && isOverflowed(transcript, newest.sequence)) {
-    const reason = modelTranscriptOpenedCodec.decode(opening.payload).reason;
-
-    return reason === 'compaction' && turnRequests.length === 1
-      ? { kind: 'overflow_after_compaction' }
-      : { kind: 'compact', trigger: 'overflow', contextSize };
-  }
 
   if (!facts.isTurnStart || contextSize === null) {
     return null;
@@ -60,9 +52,7 @@ export function pickCompaction(
 
   const context = { size: contextSize, window: facts.contextWindow };
 
-  return isCompactionDue(context, facts.threshold)
-    ? { kind: 'compact', trigger: 'threshold', contextSize }
-    : null;
+  return isCompactionDue(context, facts.threshold) ? { kind: 'compact', contextSize } : null;
 }
 
 // A compaction's message comes before the opening it leads to, so every message of the transcript
@@ -82,16 +72,4 @@ function findContextSize(transcript: readonly LogRecord[]): number | null {
   const newest = usages.at(-1);
 
   return newest === undefined ? null : toContextTokens(newest);
-}
-
-function isOverflowed(transcript: readonly LogRecord[], request: number): boolean {
-  return transcript.some((record) => {
-    if (record.kind !== modelRequestEndedCodec.kind) {
-      return false;
-    }
-
-    const ended = modelRequestEndedCodec.decode(record.payload);
-
-    return ended.request === request && ended.error === 'overflow';
-  });
 }

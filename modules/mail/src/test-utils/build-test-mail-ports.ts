@@ -1,5 +1,6 @@
 import { parseLinkMarks } from '@heynixie/wire/text';
 import type { MailFileEntry, MailFileRead, MailPorts } from '../types';
+import { cutTestParts } from './cut-test-parts';
 
 export interface TestMailFile {
   readonly thread: string;
@@ -111,6 +112,7 @@ export function buildTestMailPorts(): TestMailPorts {
           })
           .join(''),
       ),
+    collectParts: cutTestParts,
   };
 }
 

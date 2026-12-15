@@ -894,10 +894,41 @@ test('it reads a text file of the shell and refuses a file that is not text', as
 
   expect(text).toStrictEqual({
     status: 'ok',
-    result: { path: 'a.txt', text: 'notes', isDiskNew: false },
+    result: { path: 'a.txt', text: 'notes', part: 1, parts: 1, isDiskNew: false },
   });
 
   expect(binary).toMatchObject({ refusalCode: 'NOT_TEXT' });
+});
+
+test('it reads a long file of the shell in parts', async () => {
+  const long = `${'a'.repeat(19_999)}\n${'b'.repeat(100)}`;
+
+  const ctx = await setupTest({
+    answer: () => () =>
+      Promise.resolve({
+        kind: 'file' as const,
+        ok: true as const,
+        name: 'long',
+        isDiskNew: false,
+        base64: Buffer.from(long).toString('base64'),
+      }),
+  });
+
+  const first = await ctx.call('computer.read_file', { path: 'long.txt' });
+  const second = await ctx.call('computer.read_file', { path: 'long.txt', part: 2 });
+  const missing = await ctx.call('computer.read_file', { path: 'long.txt', part: 3 });
+
+  expect(first).toMatchObject({
+    status: 'ok',
+    result: { part: 1, parts: 2, text: `${'a'.repeat(19_999)}\n` },
+  });
+
+  expect(second).toMatchObject({
+    status: 'ok',
+    result: { part: 2, parts: 2, text: 'b'.repeat(100) },
+  });
+
+  expect(missing).toMatchObject({ status: 'error', message: expect.stringContaining('BAD_PART') });
 });
 
 test('it offers the renamed browser tools and none under an old name', async () => {

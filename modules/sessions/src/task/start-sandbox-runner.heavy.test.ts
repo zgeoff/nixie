@@ -199,7 +199,12 @@ async function setupTest(
       memoryReadTools: ['memory.recall', 'moment.find'],
       skillMountTools: parts.skillMountTools ?? ['code.run'],
       skillMountToolsOff: parts.skillMountToolsOff ?? [],
-      compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },
+      compaction: {
+        threshold: 0.8,
+        headsUp: 0.7,
+        summaryTokens: 2000,
+        recentTokens: 20_000,
+      },
       defaultZone: 'UTC',
       messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: 'Robin', agentName: null },
       clearFetchPauses,
@@ -3539,7 +3544,7 @@ test('it ends a task step on the loop harness held, with no further request in t
     brief: 'Find the high tides for Saturday.',
   });
 
-  // the overflow asks for a compaction request after the turn's request, in the same step
+  // the overflow rebuilds the transcript and sends the turn again, in the same step
   const scripted = buildScriptedLoopGuest([
     {
       kind: 'answer',
@@ -3626,7 +3631,6 @@ test('it ends a task step on the loop harness held, with no further request in t
   await ctx.runNextStep(runner);
 
   const interrupted = await ctx.readKinds('task.step_interrupted');
-  const summaries = await ctx.readKinds('model.session_summarized');
 
   const [abandoned, ...later] = startedIn;
 
@@ -3636,12 +3640,10 @@ test('it ends a task step on the loop harness held, with no further request in t
       .filter((record) => record.thread === taskID)
       .map((record) => record.payload['isHeld'] ?? null),
     later: later.map((id) => id === abandoned),
-    summaries: summaries.map((record) => record.payload['trigger']),
   }).toStrictEqual({
     startsInAbandoningStep: 1,
     held: [true],
-    later: [false, false],
-    summaries: ['overflow'],
+    later: [false],
   });
 });
 
@@ -4204,7 +4206,7 @@ test.each([
   },
 );
 
-test('it meters the compaction of a task step on the loop harness once, beside each request of its turn', async () => {
+test('it meters each request of a task step on the loop harness that overflows and rebuilds, once', async () => {
   const ctx = await setupTest({});
 
   await ctx.seed.meteredTask(3);
@@ -4230,7 +4232,6 @@ test('it meters the compaction of a task step on the loop harness once, beside e
 
   const messages = await ctx.readKinds('model.message');
   const ended = await ctx.readKinds('model.request_ended');
-  const summaries = await ctx.readKinds('model.session_summarized');
   const reads = await ctx.readKinds('task.meter_read');
 
   // the prices of the router-b profile: $3 per million input tokens and $15 per million output
@@ -4242,10 +4243,9 @@ test('it meters the compaction of a task step on the loop harness once, beside e
     .map((usage) => usage.uncachedInputTokens * 3 + usage.outputTokens * 15)
     .reduce((total, micros) => total + micros, 0);
 
-  expect({
-    summaries: summaries.map((record) => record.payload['trigger']),
-    stepEnd: reads.find((read) => read.payload['reason'] === 'step_end')?.payload['countMicros'],
-  }).toStrictEqual({ summaries: ['overflow'], stepEnd: Math.ceil(pricedMicros) });
+  expect(reads.find((read) => read.payload['reason'] === 'step_end')?.payload['countMicros']).toBe(
+    Math.ceil(pricedMicros),
+  );
 });
 
 test('it settles the round that a task step on the loop harness left open in place of the report shortcut, and sends no request in that step', async () => {

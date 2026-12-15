@@ -30,6 +30,7 @@ import {
 } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startConversationRunner } from '../session/start-conversation-runner';
@@ -52,6 +53,9 @@ interface RunnerOptions {
 
   // the loop profile's image limit, which keeps its default unless a test gives one
   readonly images?: ImageTally;
+
+  // the loop profile's model, which stays claude-test-1 unless a test gives one
+  readonly model?: string;
 
   // the most bytes of one frame to the guest, which keeps the decoder's limit unless a test gives one
   readonly frameLimitBytes?: number;
@@ -218,7 +222,7 @@ async function setupTest() {
       };
 
       const profile = buildMockLoopProfile({
-        model: 'claude-test-1',
+        model: options.model ?? 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',
         effort: 'medium',
         ...(options.images === undefined ? {} : { images: options.images }),
@@ -258,7 +262,7 @@ async function setupTest() {
           },
           readShortIDs: () => Promise.resolve(new Map()),
         }),
-        compaction: { summaryTokens: 2000 },
+        compaction: { summaryTokens: 2000, recentTokens: 20_000 },
         memorySettings: { ownerName: 'the owner' },
         messaging: {
           directory: [],
@@ -818,7 +822,7 @@ test("it sums up a transcript at the threshold before the turn's request, and se
   ]);
 });
 
-test('it sends the compaction the transcript as text with no tools, and the next request the summary, the new message and nothing older', async () => {
+test("it sends the compaction the transcript's last request and answer with the instruction after it, and the next request the summary, the recent exchange and the new message", async () => {
   const ctx = await setupTest();
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
@@ -838,61 +842,53 @@ test('it sends the compaction the transcript as text with no tools, and the next
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'And bed 4?');
 
-  const [, compaction, request] = started.scripted.sent;
+  const [first, compaction, request] = started.scripted.sent;
 
-  const [first] = await ctx.readKinds(['model.message']);
+  const [firstMessage] = await ctx.readKinds(['model.message']);
+
+  invariant(
+    first?.type === 'request' && compaction?.type === 'request',
+    'the guest got 2 requests',
+  );
 
   const text = JSON.stringify(request);
+  const sentMessages = first.input.messages;
 
   expect({
-    compaction,
+    cacheKey: compaction.input.cacheKey === first.input.cacheKey,
+    system: compaction.input.system === first.input.system,
+    tools: compaction.input.tools,
+    isPrefixKept:
+      JSON.stringify(compaction.input.messages.slice(0, sentMessages.length)) ===
+      JSON.stringify(sentMessages),
+    messages: compaction.input.messages.slice(sentMessages.length),
     hasSummary: text.includes('You asked what grows in bed 3, and it holds kale.'),
     hasNewMessage: text.includes('And bed 4?'),
-    hasOldAnswer: text.includes('Bed 3 holds kale.'),
-    firstMessage: first?.erasable.status,
+    hasRecentAnswer: text.includes('Bed 3 holds kale.'),
+    firstMessage: firstMessage?.erasable.status,
   }).toStrictEqual({
-    compaction: {
-      type: 'request',
-      request: expect.any(Number),
-      profile: expect.any(Object),
-      input: {
-        cacheKey: expect.any(String),
-        system: expect.stringContaining('You keep the garden log.'),
-        tools: [],
-        messages: [
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'text',
-                text: expect.stringMatching(
-                  /<transcript-message role="user"[^]*What grows in bed 3\?[^]*<transcript-message role="assistant"[^]*Bed 3 holds kale\./u,
-                ),
-              },
-              { type: 'text', text: expect.stringContaining('compaction') },
-            ],
-          },
-        ],
-      },
-    },
+    cacheKey: true,
+    system: true,
+    tools: first.input.tools,
+    isPrefixKept: true,
+    messages: [
+      expect.objectContaining({ role: 'assistant' }),
+      { role: 'user', content: [{ type: 'text', text: expect.stringContaining('compaction') }] },
+    ],
     hasSummary: true,
     hasNewMessage: true,
-    hasOldAnswer: false,
+    hasRecentAnswer: true,
     firstMessage: 'shredded',
   });
 });
 
-test("it compacts for an overflow on a turn's first request, stores the message again on the new transcript, and never sends the input that overflowed", async () => {
+test("it rebuilds for an overflow on a turn's first request with no model call, stores the message again on the new transcript, and never sends the input that overflowed", async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
     {
       kind: 'answer',
       answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-    },
-    {
-      kind: 'answer',
-      answer: buildMockLoopAnswer('You asked what grows in bed 3.'),
     },
     { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
   ]);
@@ -906,6 +902,7 @@ test("it compacts for an overflow on a turn's first request, stores the message 
     'model.request_ended',
     'model.message',
     'model.session_summarized',
+    'model.session_opened',
     'model.turn_ended',
     'task.step_errored',
   ]);
@@ -917,40 +914,44 @@ test("it compacts for an overflow on a turn's first request, stores the message 
   expect({
     records: records.map((record) => [record.kind, record.payload]),
     isResent: turnRequests.at(0)?.payload['inputHash'] === turnRequests.at(1)?.payload['inputHash'],
+    requests: started.scripted.sent.length,
+    oldOpening: records.at(0)?.erasable.status,
   }).toMatchObject({
     records: [
       ['model.transcript_opened', { reason: 'first' }],
       ['model.input_added', { source: 'inbox', read: [expect.any(Number)] }],
       ['model.request_started', { purpose: 'turn' }],
       ['model.request_ended', { outcome: 'failed', error: 'overflow' }],
-      ['model.request_started', { purpose: 'compaction' }],
-      ['model.message', { stop: 'end' }],
-      ['model.session_summarized', { trigger: 'overflow' }],
-      ['model.transcript_opened', { reason: 'compaction' }],
+      ['model.transcript_opened', { reason: 'overflow', summary: null }],
+      ['model.session_opened', { kind: 'rebuild', reason: 'overflow' }],
       ['model.input_added', { source: 'inbox', read: records.at(1)?.payload['read'] }],
       ['model.request_started', { purpose: 'turn' }],
       ['model.message', { stop: 'end' }],
-      ['model.turn_ended', { outcome: 'finished', turns: 3 }],
+      ['model.turn_ended', { outcome: 'finished' }],
     ],
     isResent: false,
+    requests: 2,
+    oldOpening: 'shredded',
   });
 });
 
 test("it stores a compaction answer that holds no usage with no usage, and leaves the summary's spend out", async () => {
   const ctx = await setupTest();
 
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
   const { usage: _usage, ...summary } = buildMockLoopAnswer('You asked what grows in bed 3.');
 
   const started = await ctx.startRunner([
     {
       kind: 'answer',
-      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
     },
     { kind: 'answer', answer: summary },
-    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
   ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
 
   const records = await ctx.readKinds([
     'model.request_started',
@@ -967,7 +968,10 @@ test("it stores a compaction answer that holds no usage with no usage, and leave
 
   expect(
     records
-      .filter((record) => record.kind !== 'model.request_started')
+      .filter(
+        (record) =>
+          record.kind !== 'model.request_started' && record.sequence > compaction.sequence,
+      )
       .map((record) => ({
         kind: record.kind,
         request: record.payload['request'],
@@ -986,7 +990,7 @@ test("it stores a compaction answer that holds no usage with no usage, and leave
   ]);
 });
 
-test('it holds the turn with overflow_after_compaction when the request after a compaction overflows, and sends one compaction', async () => {
+test('it holds the turn with overflow_after_compaction when the request after a compaction overflows, and rebuilds once before it waits', async () => {
   const ctx = await setupTest();
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
@@ -1001,6 +1005,10 @@ test('it holds the turn with overflow_after_compaction when the request after a 
       kind: 'answer',
       answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
     },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
   ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
@@ -1011,6 +1019,7 @@ test('it holds the turn with overflow_after_compaction when the request after a 
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
     ['model.request_started', { purpose: 'turn' }],
     ['model.request_started', { purpose: 'compaction' }],
+    ['model.request_started', { purpose: 'turn' }],
     ['model.request_started', { purpose: 'turn' }],
     ['task.step_errored', { reason: 'overflow_after_compaction', nextState: 'waiting' }],
   ]);
@@ -1031,6 +1040,10 @@ test("it sends nothing and holds the turn again when the newest transcript's fir
       kind: 'answer',
       answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
     },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
   ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
@@ -1043,12 +1056,13 @@ test("it sends nothing and holds the turn again when the newest transcript's fir
     ['model.request_started', null],
     ['model.request_started', null],
     ['model.request_started', null],
+    ['model.request_started', null],
     ['task.step_errored', 'overflow_after_compaction'],
     ['task.step_errored', 'overflow_after_compaction'],
   ]);
 });
 
-test('it holds the turn with overflow_after_compaction when the compaction request itself overflows, and writes a failed compaction', async () => {
+test('it holds the turn with overflow_after_compaction when the request after a rebuild overflows, and says how to get past it', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -1058,7 +1072,7 @@ test('it holds the turn with overflow_after_compaction when the compaction reque
     },
     {
       kind: 'answer',
-      answer: { type: 'failed', error: 'overflow', detail: 'the summary input passed the window' },
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
     },
   ]);
 
@@ -1067,21 +1081,80 @@ test('it holds the turn with overflow_after_compaction when the compaction reque
   const records = await ctx.readKinds([
     'model.request_started',
     'model.request_ended',
-    'model.compaction_failed',
+    'model.transcript_opened',
+    'model.session_summarized',
     'task.step_errored',
   ]);
 
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.transcript_opened', { reason: 'first' }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.request_ended', { error: 'overflow' }],
-    ['model.request_started', { purpose: 'compaction' }],
+    ['model.transcript_opened', { reason: 'overflow' }],
+    ['model.request_started', { purpose: 'turn' }],
     ['model.request_ended', { error: 'overflow' }],
-    ['model.compaction_failed', { trigger: 'overflow', failures: 1 }],
     ['task.step_errored', { reason: 'overflow_after_compaction', nextState: 'waiting' }],
+  ]);
+
+  expect(records.at(-1)?.payload['cause']).toStrictEqual(
+    expect.stringMatching(
+      /^The newest message or tool result is larger than the context window of profile \S+, which is \d+ tokens\. Choose a model with a larger window.*forget the oversized record\.$/u,
+    ),
+  );
+
+  expect(records.at(-1)?.erasable).toMatchObject({
+    status: 'readable',
+    fields: {
+      message: expect.stringMatching(
+        /^the loop step failed: overflow_after_compaction: .*profile \S+, which sets context_window to \d+ tokens.*larger than the model's window.*larger window.*forget/su,
+      ),
+    },
+  });
+});
+
+test('it opens a new transcript and sends the turn when you choose another model after the request after a rebuild overflowed', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
+  ]);
+
+  await ctx.sendMessage(first.runner, 'What grows in bed 3?');
+  await first.runner.stop();
+
+  const second = await ctx.startRunner([{ kind: 'answer', answer: buildMockLoopAnswer('Kale.') }], {
+    model: 'claude-test-2',
+  });
+
+  await ctx.sendMessage(second.runner, 'Did that arrive?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.transcript_opened',
+    'model.turn_ended',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.transcript_opened', { reason: 'first' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.transcript_opened', { reason: 'overflow' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['task.step_errored', { reason: 'overflow_after_compaction' }],
+    ['model.transcript_opened', { reason: 'profile' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished' }],
   ]);
 });
 
-test('it sends no compaction again and holds the turn when the next step finds the compaction for an overflow overflowed', async () => {
+test('it holds the turn with overflow_after_compaction when an interrupt stops the turn as the request after a rebuild overflows', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -1091,21 +1164,118 @@ test('it sends no compaction again and holds the turn when the next step finds t
     },
     {
       kind: 'answer',
-      answer: { type: 'failed', error: 'overflow', detail: 'the summary input passed the window' },
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
     },
-    { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+  ]);
+
+  const interrupt = new AbortController();
+
+  const sent = { requests: 0 };
+
+  setFaultPointHandler((id, fault) => {
+    if (id === 'loop.request.failed' && fault.id === 'conversation') {
+      sent.requests += 1;
+
+      if (sent.requests === 2) {
+        interrupt.abort();
+      }
+    }
+
+    return Promise.resolve();
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'What grows in bed 3?' },
+    },
+  ]);
+
+  await runNextStep(ctx.context, (input) =>
+    started.runner.runStep({ ...input, interrupt: interrupt.signal }),
+  );
+
+  const records = await ctx.readKinds(['task.step_errored', 'model.turn_ended']);
+
+  expect(records.map((record) => [record.kind, record.payload['reason'] ?? null])).toStrictEqual([
+    ['task.step_errored', 'overflow_after_compaction'],
+  ]);
+});
+
+test('it sends no request and holds the turn when the next step finds the first request after a rebuild overflowed', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
   ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   await ctx.sendMessage(started.runner, 'Did that arrive?');
 
-  const records = await ctx.readKinds(['model.request_started', 'task.step_errored']);
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.transcript_opened',
+    'task.step_errored',
+  ]);
 
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.transcript_opened', { reason: 'first' }],
     ['model.request_started', { purpose: 'turn' }],
-    ['model.request_started', { purpose: 'compaction' }],
+    ['model.transcript_opened', { reason: 'overflow' }],
+    ['model.request_started', { purpose: 'turn' }],
     ['task.step_errored', { reason: 'overflow_after_compaction' }],
     ['task.step_errored', { reason: 'overflow_after_compaction' }],
+  ]);
+});
+
+test("it stores a refused compaction's end with its failure notice in one write, so a failed write leaves neither", async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'invalid_request', detail: 'messages.1: empty' },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  // the store refuses the failure notice, as a host that died before it would leave it unwritten
+  await sql`
+    CREATE TRIGGER refuse_compaction_failed BEFORE INSERT ON records
+    WHEN NEW.kind = 'model.compaction_failed'
+    BEGIN SELECT RAISE(ABORT, 'the notice was refused'); END
+  `.execute(ctx.context.log.writer.db);
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds(['model.request_started', 'model.request_ended']);
+
+  expect(
+    records.map((record) => [record.kind, record.payload['purpose'] ?? record.payload['error']]),
+  ).toStrictEqual([
+    ['model.request_started', 'turn'],
+    ['model.request_started', 'compaction'],
   ]);
 });
 
@@ -1201,6 +1371,41 @@ test('it writes a failed compaction at the threshold and sends the turn on the t
     ['model.compaction_failed', { trigger: 'threshold', failures: 1, contextSize: 170_020 }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.turn_ended', { outcome: 'finished', turns: 2 }],
+  ]);
+});
+
+test('it writes a failed compaction when the instruction pushes the request past the frame limit, and sends the turn on the transcript it has', async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    ],
+    { frameLimitBytes: 4000 },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.compaction_failed',
+    'model.turn_ended',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished' }],
+    ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished', turns: 1 }],
   ]);
 });
 
@@ -1300,77 +1505,7 @@ test('it ends a compaction whose answer calls a tool with its usage, stores no m
   ]);
 });
 
-test('it throws the failure of a compaction for an overflow as the step error', async () => {
-  const ctx = await setupTest();
-
-  const started = await ctx.startRunner([
-    {
-      kind: 'answer',
-      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-    },
-    {
-      kind: 'answer',
-      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
-    },
-  ]);
-
-  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
-
-  const records = await ctx.readKinds([
-    'model.request_started',
-    'model.compaction_failed',
-    'task.step_errored',
-  ]);
-
-  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
-    ['model.request_started', { purpose: 'turn' }],
-    ['model.request_started', { purpose: 'compaction' }],
-    ['model.compaction_failed', { trigger: 'overflow', failures: 1 }],
-    ['task.step_errored', { reason: 'model_api.overloaded' }],
-  ]);
-});
-
-test('it compacts again for an overflow whose compaction failed, on the next step', async () => {
-  const ctx = await setupTest();
-
-  const started = await ctx.startRunner([
-    {
-      kind: 'answer',
-      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-    },
-    {
-      kind: 'answer',
-      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
-    },
-    { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
-    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
-  ]);
-
-  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
-
-  ctx.clock.advance(60_000);
-
-  await ctx.runNextStep(started.runner);
-
-  const records = await ctx.readKinds([
-    'model.request_started',
-    'model.compaction_failed',
-    'model.session_summarized',
-    'model.turn_ended',
-  ]);
-
-  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
-    ['model.request_started', { purpose: 'turn' }],
-    ['model.request_started', { purpose: 'compaction' }],
-    ['model.compaction_failed', { trigger: 'overflow', failures: 1 }],
-    ['model.request_started', { purpose: 'compaction' }],
-    ['model.session_summarized', { trigger: 'overflow' }],
-    ['model.request_started', { purpose: 'turn' }],
-    ['model.turn_ended', { outcome: 'finished' }],
-  ]);
-});
-
-test("it counts a failed compaction from 1 again on a transcript whose opening wrote a forget's rebuild notice in the same step", async () => {
+test('it writes a failed compaction when the compaction request overflows, and sends the turn on the transcript it has', async () => {
   const ctx = await setupTest();
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
@@ -1382,17 +1517,50 @@ test("it counts a failed compaction from 1 again on a transcript whose opening w
     },
     {
       kind: 'answer',
-      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+      answer: { type: 'failed', error: 'overflow', detail: 'the summary input passed the window' },
     },
     { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
-    {
-      kind: 'answer',
-      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.compaction_failed',
+    'model.turn_ended',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished' }],
+    ['model.request_started', { purpose: 'compaction' }],
+    ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished', turns: 2 }],
+  ]);
+});
+
+test("it counts a failed compaction from 1 again on a transcript whose opening wrote a forget's rebuild notice in the same step", async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+  const large = { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } };
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: large },
     {
       kind: 'answer',
       answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
     },
+    { kind: 'answer', answer: large },
+    { kind: 'answer', answer: large },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 6 holds peas.') },
   ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
@@ -1401,13 +1569,14 @@ test("it counts a failed compaction from 1 again on a transcript whose opening w
   await ctx.writeTranscriptInvalidations();
   await ctx.writeForgetFinished();
   await ctx.sendMessage(started.runner, 'And bed 5?');
+  await ctx.sendMessage(started.runner, 'And bed 6?');
 
   const records = await ctx.readKinds(['model.session_opened', 'model.compaction_failed']);
 
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
     ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
     ['model.session_opened', { kind: 'rebuild', reason: 'forget' }],
-    ['model.compaction_failed', { trigger: 'overflow', failures: 1 }],
+    ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
   ]);
 });
 
@@ -1934,14 +2103,10 @@ test("it keeps the model API's reason for a refused input in the request's end a
   ]);
 });
 
-test("it keeps a compaction failure's detail, which can quote the transcript, out of the step error and its log", async () => {
+test("it keeps a failed request's detail, which can quote the transcript, out of the step error and its log", async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
-    {
-      kind: 'answer',
-      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
-    },
     {
       kind: 'answer',
       answer: {
@@ -1953,12 +2118,12 @@ test("it keeps a compaction failure's detail, which can quote the transcript, ou
   ]);
 
   const errored = await ctx.sendMessage(started.runner, 'What grows in bed 3?');
-  const [, compaction] = await ctx.readKinds(['model.request_started']);
-  const notices = await ctx.readKinds(['model.compaction_failed', 'task.step_errored']);
+  const [request] = await ctx.readKinds(['model.request_started']);
+  const notices = await ctx.readKinds(['task.step_errored']);
 
   invariant(errored?.error instanceof ModelAPIError, 'the step threw a model API error');
 
-  const detail = `the model API failed request ${compaction?.sequence} with server_error`;
+  const detail = `the model API failed request ${request?.sequence} with server_error`;
 
   expect({
     detail: errored.error.detail,
@@ -1970,7 +2135,7 @@ test("it keeps a compaction failure's detail, which can quote the transcript, ou
   }).toStrictEqual({
     detail,
     message: `the conversation turn failed: the model API refused the call with server_error: ${detail}`,
-    kinds: ['model.compaction_failed', 'task.step_errored'],
+    kinds: ['task.step_errored'],
     isQuoted: false,
   });
 });

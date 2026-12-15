@@ -41,6 +41,41 @@ test.each<[string, LogRecord[], CompactionRefusal | null]>([
     { error: 'invalid_request', request: 2 },
   ],
   [
+    'a compaction whose answer held no summary, with no turn request after it',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockRequestStartedRecord({ sequence: 2, purpose: 'compaction' }),
+      buildMockRequestEndedRecord({
+        sequence: 3,
+        request: 2,
+        outcome: 'failed',
+        error: 'unknown',
+        usage: {
+          uncachedInputTokens: 5000,
+          cacheReadTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
+          outputTokens: 20,
+        },
+      }),
+    ],
+    { error: 'no_summary', request: 2 },
+  ],
+  [
+    'a compaction that failed with an unknown error and reported no usage',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockRequestStartedRecord({ sequence: 2, purpose: 'compaction' }),
+      buildMockRequestEndedRecord({
+        sequence: 3,
+        request: 2,
+        outcome: 'failed',
+        error: 'unknown',
+      }),
+    ],
+    null,
+  ],
+  [
     'a refused compaction that a turn request came after',
     [
       buildMockTranscriptOpenedRecord({ sequence: 1 }),

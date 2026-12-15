@@ -56,6 +56,7 @@ export type FaultPointID =
   | 'loop.result.stored'
   | 'loop.round.settled'
   | 'loop.request.failed'
+  | 'loop.opening.stored'
   | 'loop.compaction.before'
   | 'loop.compaction.sent'
   | 'loop.compaction.arrived'

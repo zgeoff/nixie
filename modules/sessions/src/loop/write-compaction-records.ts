@@ -12,7 +12,7 @@ import type { MessageAnswer } from './build-message-record';
 import { buildMessageRecord } from './build-message-record';
 import { buildTranscriptOpened } from './build-transcript-opened';
 import { collectTranscript } from './collect-transcript';
-import { pickCompactionOpening } from './pick-compaction-opening';
+import { pickCarriedOpening } from './pick-carried-opening';
 import { readOpeningMessages } from './read-opening-messages';
 import type { LoopStep } from './types';
 import { writeStepRecords } from './write-step-records';
@@ -20,7 +20,6 @@ import { writeStepRecords } from './write-step-records';
 // `request` is the sequence of the compaction's model.request_started
 export interface CompactionAnswer extends MessageAnswer {
   readonly summary: string;
-  readonly trigger: 'threshold' | 'overflow';
   readonly contextSize: number | null;
 }
 
@@ -31,9 +30,15 @@ export async function writeCompactionRecords(
   loop: LoopStep,
   answer: CompactionAnswer,
 ): Promise<number | null> {
-  const opening = await readOpeningMessages(loop, { kind: 'compaction' }, answer.summary);
+  const opening = await readOpeningMessages(
+    loop,
+    { kind: 'compaction' },
+    {
+      summary: answer.summary,
+    },
+  );
 
-  const sent = pickCompactionOpening(collectTranscript(loop.records));
+  const sent = pickCarriedOpening(collectTranscript(loop.records));
 
   const written = await writeStepRecords(
     loop,
@@ -82,7 +87,7 @@ function buildSummaryRecord(loop: LoopStep, answer: CompactionAnswer): RecordInp
     {
       payload: {
         throughSequence: turnEnded?.sequence ?? 0,
-        trigger: answer.trigger,
+        trigger: 'threshold',
         ...(answer.contextSize === null ? {} : { contextSize: answer.contextSize }),
         summaryTokens: countTextTokens(answer.summary),
         isCut: false,

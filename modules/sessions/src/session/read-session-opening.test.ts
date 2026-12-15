@@ -23,6 +23,7 @@ test('it opens a first session with the status and the pinned memory, in that or
     start: { kind: 'first' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -65,6 +66,7 @@ test('it leaves a status entry with no text out of the status block and its reco
     start: { kind: 'first' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -108,6 +110,7 @@ test('it opens a rebuild with no summary with the status, the pinned memory and 
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -141,6 +144,104 @@ test('it opens a rebuild with no summary with the status, the pinned memory and 
     heldFrom: asked?.sequence,
     status: { start: 'rebuild:lost' },
   });
+});
+
+test.each<[string, number, string[], number]>([
+  [
+    'the recent turns within recent_tokens',
+    20_000,
+    ['status', 'pinned-memory', 'summary', 'recent-turns'],
+    2,
+  ],
+  ['no recent turn at recent_tokens 0', 0, ['status', 'pinned-memory', 'summary'], 0],
+])(
+  'it opens a compacted session with the summary, then %s',
+  async (_title, recentTokens, expectedTypes, expectedRecent) => {
+    const ctx = await setupTest();
+
+    await writeRecords(ctx.tasks.context.log, [
+      {
+        kind: 'owner_message',
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'conversation',
+        erasable: { text: 'Did the parcel come?' },
+      },
+      {
+        kind: 'model.reply',
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'conversation',
+        erasable: { text: 'It came at noon.' },
+      },
+    ]);
+
+    const opening = await readSessionOpening(ctx.tasks.context, {
+      taskID: 'conversation',
+      start: { kind: 'compaction' },
+      beforeSequence: Number.MAX_SAFE_INTEGER,
+      rebuildTokens: 30_000,
+      recentTokens,
+      summary: 'They waited on a parcel.',
+      brief: null,
+      isFirstSession: false,
+      inbox: [],
+      messaging: buildMockTaskMessageView().messaging,
+      times: { defaultZone: 'Australia/Sydney', now: new Date() },
+      pinnedMemory: 'Nothing is pinned in your memory.',
+      model: 'claude-test-1',
+      status: [buildStartStatus()],
+    });
+
+    const types = [
+      ...opening.blocks.join('\n').matchAll(/<system-message type="(?<type>[a-z-]+)"/gu),
+    ].map((match) => match.groups?.['type']);
+
+    expect(types).toStrictEqual(expectedTypes);
+    expect(opening.blocks.join('\n')).toInclude('They waited on a parcel.');
+    expect(opening.record.recentRecords).toBe(expectedRecent);
+  },
+);
+
+test('it holds the turns that an older summary covers in the recent turns of a compacted session', async () => {
+  const ctx = await setupTest();
+
+  const [first] = await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'Did the parcel come?' },
+    },
+    {
+      kind: 'model.session_summarized',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { throughSequence: 1 },
+      erasable: { text: 'An older summary.' },
+    },
+  ]);
+
+  const opening = await readSessionOpening(ctx.tasks.context, {
+    taskID: 'conversation',
+    start: { kind: 'compaction' },
+    beforeSequence: Number.MAX_SAFE_INTEGER,
+    rebuildTokens: 30_000,
+    recentTokens: 20_000,
+    summary: 'They waited on a parcel.',
+    brief: null,
+    isFirstSession: false,
+    inbox: [],
+    messaging: buildMockTaskMessageView().messaging,
+    times: { defaultZone: 'Australia/Sydney', now: new Date() },
+    pinnedMemory: null,
+    model: 'claude-test-1',
+    status: [buildStartStatus()],
+  });
+
+  expect(opening.blocks.join('\n')).toInclude('owner: Did the parcel come?');
+
+  invariant(first !== undefined, 'the message was written');
+
+  expect(opening.record.heldFrom).toBe(first.sequence);
 });
 
 test("it replays a task's message and the reply to it in a rebuilt session's recent turns, with the message's ID", async () => {
@@ -178,6 +279,7 @@ test("it replays a task's message and the reply to it in a rebuilt session's rec
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -221,6 +323,7 @@ test('it reports the rebuild without assuming which records a forget erased and 
     start: { kind: 'rebuild', reason: 'forget', lostSessionID: null },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -275,6 +378,7 @@ test('it opens with the newest readable summary in its slot and only the turns a
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: null },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -335,6 +439,7 @@ test('it carries the note again over the span from the oldest recent turn throug
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: null },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -353,6 +458,57 @@ test('it carries the note again over the span from the oldest recent turn throug
 
   expect(opening.blocks.at(-1)).toBe('REPLAYED NOTE');
   expect(opening.record.recentEvents).toBe(1);
+});
+
+test('it ends a compaction opening with the recent exchanges and carries no note of the events in their span', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'Did the parcel come?' },
+    },
+    {
+      kind: 'model.reply',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'It came at noon.' },
+    },
+    {
+      kind: 'model.turn_ended',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { memoryNotedThrough: 3 },
+    },
+  ]);
+
+  const readTurnNote = mock(() =>
+    Promise.resolve({ text: 'REPLAYED NOTE', throughSequence: 3, eventCount: 1, sources: [] }),
+  );
+
+  const opening = await readSessionOpening(ctx.tasks.context, {
+    taskID: 'conversation',
+    start: { kind: 'compaction' },
+    summary: 'The parcel is on its way.',
+    beforeSequence: Number.MAX_SAFE_INTEGER,
+    rebuildTokens: 30_000,
+    recentTokens: 20_000,
+    brief: null,
+    isFirstSession: false,
+    inbox: [],
+    messaging: buildMockTaskMessageView().messaging,
+    times: { defaultZone: 'Australia/Sydney', now: new Date() },
+    pinnedMemory: 'Nothing is pinned in your memory.',
+    model: 'claude-test-1',
+    status: [buildStartStatus()],
+    readTurnNote,
+  });
+
+  expect(readTurnNote).not.toHaveBeenCalled();
+  expect(opening.blocks.at(-1)).toInclude('It came at noon.');
+  expect(opening.record.recentEvents).toBe(0);
 });
 
 test('it reports the sources of the events that the replayed note lists', async () => {
@@ -378,6 +534,7 @@ test('it reports the sources of the events that the replayed note lists', async 
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: null },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -433,6 +590,7 @@ test('it starts the span where the note of the oldest kept turn started, so an e
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: null },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -462,6 +620,7 @@ test('it carries no note again for a session with no recent turn', async () => {
     start: { kind: 'first' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -484,6 +643,7 @@ test("it pins a started task's brief after the status and before the summary whe
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: {
       origin: 'message',
       messageID: 'm7k2',
@@ -519,6 +679,7 @@ test("it opens a started task's rebuilt session with the status, then the pinned
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: {
       origin: 'message',
       messageID: 'm7k2',
@@ -577,6 +738,7 @@ test("it leaves a started task's brief out of the opening when the batch holds i
     start: { kind: 'first' },
     beforeSequence: brief.sequence,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: {
       origin: 'message',
       messageID: 'm7k2',
@@ -642,6 +804,7 @@ test("it renders a started task's brief in the recent turns, in log order, and p
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: {
       origin: 'message',
       messageID: 'm7k2',
@@ -684,6 +847,7 @@ test('it pins the brief of a task of the release before in a session that is no 
     taskID: 't4m2',
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief,
     inbox: [],
     messaging: buildMockTaskMessageView().messaging,
@@ -745,6 +909,7 @@ test('it gives the same opening for two rebuilds from one log, with the clock, t
     start: { kind: 'rebuild', reason: null, lostSessionID: null },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -799,6 +964,7 @@ test('it rebuilds a session from a thread that holds a record of a kind no modul
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -856,6 +1022,7 @@ test('it rebuilds a session from a thread that holds the tool calls of another r
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -881,6 +1048,7 @@ test('it records the index counts without showing them alongside the memory inde
     start: { kind: 'first' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -916,6 +1084,7 @@ test('it leaves out the memory index block and its status lines at a budget of 0
     start: { kind: 'first' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -940,6 +1109,7 @@ test('it records zero counts without showing an empty index or its counts', asyn
     start: { kind: 'first' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: null,
     isFirstSession: false,
     inbox: [],
@@ -1023,6 +1193,7 @@ test("it opens the rebuilt session of a fire-opened definition's task run with i
     start: { kind: 'rebuild', reason: 'lost', lostSessionID: 'a-lost-session' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: buildMockDefinitionBrief(),
     briefPlace: 'pinned',
     runBlocks,
@@ -1065,6 +1236,7 @@ test("it pins a definition's brief in the opening of a compacted session", async
     start: { kind: 'compaction' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: buildMockDefinitionBrief(),
     briefPlace: 'pinned',
     isFirstSession: false,
@@ -1087,6 +1259,7 @@ test("it leaves a definition's brief out of the opening of a first session, whic
     start: { kind: 'first' },
     beforeSequence: Number.MAX_SAFE_INTEGER,
     rebuildTokens: 30_000,
+    recentTokens: 20_000,
     brief: buildMockDefinitionBrief(),
     briefPlace: 'preamble',
     isFirstSession: true,

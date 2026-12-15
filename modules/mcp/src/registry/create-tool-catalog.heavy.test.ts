@@ -10,6 +10,7 @@ async function setupTest() {
   const mcp = await startTestMcp();
 
   const calls: ProxyCalls = {
+    resultTextChars: 100_000,
     clear: () => Promise.resolve({ kind: 'cleared', pinnedHash: null }),
     send: () => Promise.resolve({ kind: 'failed', message: 'was never called' }),
   };

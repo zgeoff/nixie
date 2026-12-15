@@ -22,8 +22,13 @@ const imageBlockSchema = z.object({
 
 // A tool whose pinned form has no output schema returns `{ text }`: the text blocks joined by a
 // blank line, the image blocks as images, and a last line that counts every block the proxy drops.
-// A server's own error keeps its text.
-export function buildCallOutcome(tool: string, form: ToolForm, answer: unknown): ToolOutcome {
+// A text past the limit is cut, and so is a server's error text. Structured content is never cut.
+export function buildCallOutcome(
+  tool: string,
+  form: ToolForm,
+  answer: unknown,
+  textLimitChars: number,
+): ToolOutcome {
   const parsed = serverResultSchema.safeParse(answer);
 
   if (!parsed.success) {
@@ -46,7 +51,11 @@ export function buildCallOutcome(tool: string, form: ToolForm, answer: unknown):
   const dropped = content.length - texts.length - images.length;
 
   if (isError === true) {
-    return { status: 'ok', result: { text: texts.join('\n\n') }, isError: true };
+    return {
+      status: 'ok',
+      result: { text: cutText(texts.join('\n\n'), textLimitChars) },
+      isError: true,
+    };
   }
 
   if (form.outputSchema !== null) {
@@ -62,13 +71,27 @@ export function buildCallOutcome(tool: string, form: ToolForm, answer: unknown):
   }
 
   const lines = [
-    ...texts,
+    cutText(texts.join('\n\n'), textLimitChars),
     ...(dropped > 0 ? [`[${String(dropped)} other blocks were dropped]`] : []),
-  ];
+  ].filter((line) => line !== '');
 
   return {
     status: 'ok',
     result: { text: lines.join('\n\n') },
     ...(images.length === 0 ? {} : { images }),
   };
+}
+
+function cutText(text: string, limitChars: number): string {
+  if (text.length <= limitChars) {
+    return text;
+  }
+
+  const total = text.length.toLocaleString('en-US');
+  const shown = limitChars.toLocaleString('en-US');
+
+  // a code point past the basic plane that starts at the last kept unit would lose its second half
+  const keptChars = (text.codePointAt(limitChars - 1) ?? 0) > 0xff_ff ? limitChars - 1 : limitChars;
+
+  return `${text.slice(0, keptChars)}\n[the server returned ${total} characters; the first ${shown} are shown]`;
 }

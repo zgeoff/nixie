@@ -15,7 +15,7 @@ import { pickWaitTelling } from '../turn/pick-wait-telling';
 import { renderStateBlock } from '../turn/read-opening';
 import { readTurnBatch } from '../turn/read-turn-batch';
 import { readTurnNoteRange } from '../turn/read-turn-note-range';
-import type { MemoryRef, SessionStart, SessionStep } from '../types';
+import type { ImageTally, MemoryRef, SessionStart, SessionStep } from '../types';
 
 interface LoopTurnMarks {
   readonly pinnedCore: readonly MemoryRef[];
@@ -45,6 +45,13 @@ export interface LoopTurnInput {
 // an inbox message as the input renders it, or the preamble alone
 type RenderedMessage = Pick<InboxMessage, 'text' | 'images'>;
 
+export interface OpeningRead {
+  readonly surroundingsVersion: number | undefined;
+
+  // the images of the inputs that a rebuild carried onto the transcript
+  readonly carriedImages?: ImageTally;
+}
+
 // The preamble blocks join the first message, as in the older step. The read takes messages up to
 // the image limit and always the first. A message whose images alone pass the limit keeps its
 // markers and a notice, and sends none of its images.
@@ -52,8 +59,10 @@ export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
   start: SessionStart | null,
-  surroundingsVersion: number | undefined,
+  opening: OpeningRead,
 ): Promise<LoopTurnInput> {
+  const surroundingsVersion = opening.surroundingsVersion;
+  const carriedImages = opening.carriedImages;
   const run = step.run;
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
   const view = { messaging: run.messaging, wake: step.input.wake };
@@ -68,6 +77,8 @@ export async function readLoopTurnInput(
     times,
     view,
     imageBudget: loop.images,
+
+    ...(carriedImages === undefined ? {} : { carriedImages }),
     ...(run.frame.kind === 'conversation' ? { gaps: makeGapReader(run.context) } : {}),
     isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,

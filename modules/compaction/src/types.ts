@@ -6,6 +6,9 @@ export interface CompactionSettings {
   readonly headsUp: number;
 
   readonly summaryTokens: number;
+
+  // the most tokens of recent turns that the opening after a compaction holds beside the summary
+  readonly recentTokens: number;
 }
 
 export interface ContextSize {
