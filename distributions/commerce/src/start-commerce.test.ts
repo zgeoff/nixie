@@ -269,7 +269,7 @@ test('it offers no payment method when the source and checkout share no payment 
   });
 });
 
-test('it charges nothing and keeps the budget when a buy names a method the checkout refuses', async () => {
+test('it refuses as a value, charges nothing and keeps the budget when a buy names a method the checkout refuses', async () => {
   const ctx = await setupTest();
 
   const records = vault(ctx.store.space('records'));
@@ -303,14 +303,12 @@ test('it charges nothing and keeps the budget when a buy names a method the chec
     }),
   );
 
-  expect({
-    kind: run.kind,
-    outcome: run.steps[0]?.outcome,
-    charges: merchant.charges(),
-    usedUnits: budget.usedUnits(),
-  }).toStrictEqual({
-    kind: 'stopped',
-    outcome: 'failed',
+  expect({ run, charges: merchant.charges(), usedUnits: budget.usedUnits() }).toStrictEqual({
+    run: {
+      kind: 'done',
+      steps: [expect.objectContaining({ operation: 'purchasing.buy', outcome: 'done' })],
+      result: { outcome: 'refused', reason: expect.stringContaining('card-1 is not offered') },
+    },
     charges: [],
     usedUnits: 0,
   });
@@ -328,20 +326,19 @@ test('it settles a purchase in flight before stop closes the browser, then refus
 
   await shop.records.writeMethod({ id: 'card-1', kind: 'card', label: 'Card ending 4242' });
 
-  const buying = shop.caller.run(
-    async (api) =>
-      await api.purchasing.buy({
-        merchant: 'seed-shop.example',
-        method: 'card-1',
-        kind: 'card',
-        item: 'Seed trays',
-        amount: 12,
-      }),
+  const buying = shop.caller.run((api) =>
+    api.purchasing.buy({
+      merchant: 'seed-shop.example',
+      method: 'card-1',
+      kind: 'card',
+      item: 'Seed trays',
+      amount: 12,
+    }),
   );
 
   const stopping = server.stop();
 
-  const late = await shop.caller.run(async (api) => await api.describe('ledger'));
+  const late = await shop.caller.run((api) => api.describe('ledger'));
   const [bought, report] = await Promise.all([buying, stopping]);
 
   expect({ bought: bought.kind, report, late }).toStrictEqual({
@@ -417,7 +414,7 @@ test('it charges nothing when the payment method of a held purchase changes kind
   const answer = await shop.app.owner.answer(String(shop.app.owner.pending()[0]?.id), 'approve');
 
   expect({ answer, submitted: shop.web.submitted(), usedUnits: budget.usedUnits() }).toMatchObject({
-    answer: { kind: 'settled', receipt: { outcome: 'failed' } },
+    answer: { kind: 'settled', receipt: { outcome: 'done' } },
     submitted: [],
     usedUnits: 90,
   });

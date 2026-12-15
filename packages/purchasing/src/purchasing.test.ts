@@ -71,5 +71,8 @@ test('it returns the confirmed purchase unchanged when a subscriber edits its co
     }),
   );
 
-  expect(run).toMatchObject({ kind: 'done', result: { amount: 4, method: 'card-1' } });
+  expect(run).toMatchObject({
+    kind: 'done',
+    result: { outcome: 'bought', purchase: { amount: 4, method: 'card-1' } },
+  });
 });
