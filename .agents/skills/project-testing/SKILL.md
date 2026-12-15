@@ -108,8 +108,9 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
   only files that git tracks, so `git add` a new test file first.
 - Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
   preload refuses a bare `bun test` that names no test file. Both explain why. Use the table above
-  to check which suites CI runs. Run the imp tests separately. Set `RIG_ALLOW_WIDE_RUN=1` only where
-  a runbook's command sets it.
+  to check which suites CI runs. CI never runs the imp tests: to run one, name its `*.imp.test.ts`
+  file and follow [the imp isolation runbook](../../../docs/runbooks/imp-isolation-tests.md). Set
+  `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
 - Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
   it as friction.
 - `bun run test:related`, `bun run test <file>` and `bun run test:heavy <file>` first run
