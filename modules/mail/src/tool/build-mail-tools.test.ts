@@ -872,6 +872,23 @@ test('#mail.read cuts a huge sender, recipient and subject to 1,000 characters',
   });
 });
 
+test('#mail.read keeps an emoji whole when the subject cut falls inside it', async () => {
+  const ctx = await setupTest();
+
+  const subject = `${'S'.repeat(998)}😀${'S'.repeat(10)}`;
+  const cutSubject = `${'S'.repeat(998)}…`;
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    subject,
+    text: 'Hi.',
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { subject: cutSubject } });
+});
+
 test('#mail.read ends the text with a line when the sandbox cut the HTML text short', async () => {
   const ctx = await setupTest();
 

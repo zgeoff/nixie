@@ -229,5 +229,14 @@ async function readBodyText(
 const shownHeaderChars = 1000;
 
 function cutHeaderText(text: string): string {
-  return text.length <= shownHeaderChars ? text : `${text.slice(0, shownHeaderChars - 1)}…`;
+  if (text.length <= shownHeaderChars) {
+    return text;
+  }
+
+  const keptChars = shownHeaderChars - 1;
+
+  // a code point past the basic plane that starts at the last kept unit would lose its second half
+  const end = (text.codePointAt(keptChars - 1) ?? 0) > 0xff_ff ? keptChars - 1 : keptChars;
+
+  return `${text.slice(0, end)}…`;
 }
