@@ -29,11 +29,14 @@ if [ -n "${NIXIE_PREVIEW_MODEL_ROUTE:-}" ]; then
 
   inputs=$(printf '%s\n' "$NIXIE_PREVIEW_MODEL_ROUTE" && cat "$app/preview/config.yaml" "$route_step" | sha256sum)
 
-  if [ ! -f "$config" ] || [ "$(cat "$config.inputs" 2>/dev/null)" != "$inputs" ]; then
+  if [ ! -f "$config" ] || [ "$(cat "$config.inputs" 2> /dev/null)" != "$inputs" ]; then
     staged=$config.$$
     bun --define NIXIE_TEST_BUILD=true "$route_step" \
-      --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$staged" \
-      || { rm -f "$staged"; exit 1; }
+      --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$staged" ||
+      {
+        rm -f "$staged"
+        exit 1
+      }
     mv "$staged" "$config"
     printf '%s\n' "$inputs" > "$config.inputs.$$"
     mv "$config.inputs.$$" "$config.inputs"
