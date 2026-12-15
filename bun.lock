@@ -81,7 +81,6 @@
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/reminders": "workspace:*",
-        "zod": "catalog:",
       },
     },
     "distributions/voice": {
@@ -93,7 +92,6 @@
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/voice": "workspace:*",
-        "zod": "catalog:",
       },
     },
     "packages/browser": {

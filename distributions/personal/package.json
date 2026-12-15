@@ -19,7 +19,6 @@
     "@heynixie/core": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
     "@heynixie/notebook": "workspace:*",
-    "@heynixie/reminders": "workspace:*",
-    "zod": "catalog:"
+    "@heynixie/reminders": "workspace:*"
   }
 }
