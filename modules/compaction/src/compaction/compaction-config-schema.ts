@@ -7,6 +7,7 @@ export const compactionConfigSchema = z
     heads_up: z.number().gt(0).max(1).optional(),
     summary_tokens: z.int().min(100).default(2000),
     tool_result_tokens: z.int().min(1).default(50_000),
+    recent_tokens: z.int().min(0).default(20_000),
   })
   .refine((config) => config.heads_up === undefined || config.heads_up < config.threshold, {
     message: 'heads_up must sit under threshold',
@@ -17,6 +18,7 @@ export const compactionConfigSchema = z
     headsUp: config.heads_up ?? pickDefaultHeadsUp(config.threshold),
     summaryTokens: config.summary_tokens,
     toolResultTokens: config.tool_result_tokens,
+    recentTokens: config.recent_tokens,
   }));
 
 const defaultHeadsUp = 0.7;

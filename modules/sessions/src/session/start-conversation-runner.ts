@@ -226,6 +226,7 @@ const defaultCompaction: CompactionSettings = {
   headsUp: 0.7,
   summaryTokens: 2000,
   toolResultTokens: 50_000,
+  recentTokens: 20_000,
 };
 
 async function createRun(input: RunInput): Promise<ConversationRun> {

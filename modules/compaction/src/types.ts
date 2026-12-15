@@ -9,6 +9,9 @@ export interface CompactionSettings {
 
   // the most tokens one text block of a tool result keeps when it enters a transcript
   readonly toolResultTokens: number;
+
+  // the most tokens of recent turns that the opening after a compaction holds beside the summary
+  readonly recentTokens: number;
 }
 
 export interface ContextSize {

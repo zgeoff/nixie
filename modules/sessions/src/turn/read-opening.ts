@@ -70,6 +70,7 @@ export async function readOpening(
     ),
     ...(turn.run.sinceSequence === undefined ? {} : { afterSequence: turn.run.sinceSequence }),
     rebuildTokens: turn.run.memorySettings.rebuildTokens,
+    recentTokens: turn.run.compaction.recentTokens,
     times,
     zone: findNewestZone(turn.input.inbox),
     pinnedMemory: turn.context.pinnedMemory,

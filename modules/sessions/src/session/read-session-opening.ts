@@ -31,7 +31,12 @@ export interface SessionOpeningQuery {
   // a history before this sequence belongs to no part of the session
   readonly afterSequence?: number;
 
+  // the most tokens of recent turns a rebuilt session opens with
   readonly rebuildTokens: number;
+
+  // the most tokens of recent turns a compacted session opens with, after its summary
+  readonly recentTokens: number;
+
   readonly times: MessageTimeOptions;
 
   readonly zone?: string | null;
@@ -65,8 +70,8 @@ export interface SessionOpeningQuery {
   // mints the ID of each system message block; a step passes none, and a test fixes it
   readonly mintBlockID?: () => string;
 
-  // the text of a summary not yet stored, which the opening holds in place of the thread's newest
-  // and with no recent turns, as a compaction opens a transcript
+  // the text of a summary not yet stored, which the opening holds in place of the thread's newest,
+  // as a compaction opens a transcript. The recent turns that follow it may repeat what it covers.
   readonly summary?: string;
 }
 
@@ -114,17 +119,15 @@ export async function readSessionOpening(
   const since = query.afterSequence ?? 0;
   const summary = found !== null && found.sequence > since ? found : null;
 
-  const recent =
-    query.summary === undefined
-      ? await readRecentTurns(context, {
-          taskID: query.taskID,
-          beforeSequence: query.beforeSequence,
-          afterSequence: Math.max(since, summary?.throughSequence ?? 0),
-          tokens: query.rebuildTokens,
-          times: query.times,
-          messaging: query.messaging,
-        })
-      : [];
+  const recent = await readRecentTurns(context, {
+    taskID: query.taskID,
+    beforeSequence: query.beforeSequence,
+    afterSequence:
+      query.summary === undefined ? Math.max(since, summary?.throughSequence ?? 0) : since,
+    tokens: query.summary === undefined ? query.rebuildTokens : query.recentTokens,
+    times: query.times,
+    messaging: query.messaging,
+  });
 
   const brief = pickPinnedBrief({
     brief: query.brief,

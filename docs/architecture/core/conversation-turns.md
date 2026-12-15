@@ -73,6 +73,33 @@ guest reads fails the compaction too. When a summary fails, the turn continues o
 transcript, and the next turn start tries again. The host checks the threshold only at the start of
 a turn, never between tool rounds.
 
+Once per session, when the latest context reaches `heads_up`, the host tells the model that
+compaction is near and how many tokens are left before it, so the model can save what it wants to
+keep.
+
+The transcript that a compaction opens holds, in order:
+
+1. the status and the pinned memory;
+2. the memory index and the blocks of the open tasks;
+3. the pinned brief;
+4. the summary, followed by a cue to check each decision's note or event ID before relying on it;
+5. the newest messages and replies, word for word, up to `recent_tokens`.
+
+The newest exchanges can repeat what the summary covers, and the host does not trim the summary to
+avoid that. The summary instruction tells the model that the newest exchanges follow its summary.
+
+The `compaction` section of the config sets each limit:
+
+| Field                | Default | Sets                                                                        |
+| -------------------- | ------- | --------------------------------------------------------------------------- |
+| `threshold`          | 0.8     | the share of the context window at which a turn starts with a summary       |
+| `heads_up`           | 0.7     | the share at which the model is told that compaction is near                |
+| `summary_tokens`     | 2000    | the length of the summary the instruction asks for                          |
+| `tool_result_tokens` | 50,000  | the most tokens of a tool's own text that a result keeps                    |
+| `recent_tokens`      | 20,000  | the most tokens of recent messages and replies after a compaction's summary |
+
+Old event logs hold `model.compacted` records from an earlier design, and the web still shows them.
+
 ## Overflow
 
 When the model API refuses a turn request for its size, the host makes no model call. It opens a new
@@ -94,12 +121,13 @@ transcript at the next step, and the turn goes on.
 
 ## Tool results
 
-The host cuts the text of a tool result that passes `tool_result_tokens` (50,000 by default, counted
-as the host counts every text, across all the result's text blocks) down to its head, once, before
-the first request carries the result, so the cut never changes a request the provider has cached.
-The cut result ends with a note that says how many tokens were left out. When the event log holds
-the whole result, the note also names the event, which the model can read. A tool that stores only a
-summary of its result leaves the event out of the note. Image blocks are not cut here.
+The host cuts the tool's own text when it passes `tool_result_tokens`: a text reply, or the JSON of
+a typed result. It keeps the head, once, before the first request carries the result, so the cut
+never changes a request the provider has cached. The cut happens before the host adds a fence, a tag
+or a policy notice, so none of them is ever cut. A note follows the text and says how many tokens
+were left out. When the event log holds every token that was left out, the note names the event,
+which the model can read. When a tool stored only a summary of its result, the note says that the
+tokens are not available. Image blocks are not cut here.
 
 ## Turn input capture
 
