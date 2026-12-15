@@ -336,3 +336,33 @@ test('it rejects a feature whose required feature is missing', () => {
 
   expect(() => assemble({ policy: () => 'allow', features: [lonely] })).toThrow('requires friend');
 });
+
+test('it accepts a feature once its required feature is assembled too', () => {
+  const lonely = feature('lonely', 'Needs a friend', {}, { requires: ['friend'] });
+  const friend = feature('friend', 'Keeps company', {});
+
+  expect(() => assemble({ policy: () => 'allow', features: [lonely, friend] })).not.toThrow();
+});
+
+test.each(['garden.beds', 'garden beds', '', 'describe'])(
+  'it rejects the feature name %p before accepting work',
+  (name) => {
+    const garden = feature(name, 'Find plants', {});
+
+    expect(() => assemble({ policy: () => 'allow', features: [garden] })).toThrow('is not allowed');
+  },
+);
+
+test('it rejects an operation name containing a dot before accepting work', () => {
+  const findAll = operation({
+    help: 'Find every plant',
+    example: {},
+    input: z.object({}),
+    output: z.array(z.string()),
+    run: () => [],
+  });
+
+  const garden = feature('garden', 'Find plants', { 'find.all': findAll });
+
+  expect(() => assemble({ policy: () => 'allow', features: [garden] })).toThrow('is not allowed');
+});
