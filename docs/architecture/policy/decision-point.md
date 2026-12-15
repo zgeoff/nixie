@@ -129,24 +129,6 @@ The assistant can pin and unpin memories under `allow-memory-writes`. Both calls
 `memory_write`. To allow the assistant to write about itself alone, check the call's `subject`
 argument in a rule.
 
-## Rules from an earlier release
-
-An allow rule that lists no destinations and covers an effect beyond read and fetch once let a send
-or a write reach only the places the user knows, the user's own places and the places of the task
-run. The seed keeps that meaning for such a rule while the snapshot lists its ID: the rule covers a
-call with such an effect as if it held `@known`, `@self` and `@task`, and covers a call that only
-reads or fetches as written. The snapshot lists these rules when the snapshot in force before it
-listed them or came from before the marks, and it lists none once every such rule names its
-destinations, so a rule written after that means what it says. The seed logs
-`definitions.rules_read_with_old_destinations` with the IDs, and the rolling rules export writes the
-destinations into each rule's file.
-
-A snapshot from before the marks holds a level for each place and no place rule. A call that runs
-under such a snapshot decides under the place rules that those levels stand for, and the seed writes
-the same rules once, as changes of nixie's own, when it first replaces such a snapshot. A place rule
-that the definitions repo already holds stays as the repo wrote it, and the seed logs
-`definitions.place_rule_kept`.
-
 ## Recorded decisions and attempts
 
 Record the stage that decided the call and the evidence for the verdict, such as the rule revision

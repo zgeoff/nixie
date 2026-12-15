@@ -5,6 +5,9 @@ web client. On rollback, deploy the web client before the server. Before rolling
 older release's compatibility with the database, configuration and shared formats. See
 [release compatibility](../architecture/platform/releases.md#database-upgrades-and-rollback).
 
+nixie reads definitions and config only as the running release defines them, so update the
+definitions repo in the same deploy as the release.
+
 ## Upgrade
 
 1. Read the release notes for the target release and any releases you skip. Check for required
@@ -49,8 +52,7 @@ older release's compatibility with the database, configuration and shared format
 
    For the same release, copy `allow-package-installs` from
    [`starter.yaml`](../../deploy/compose/definitions/rules/starter.yaml) into your rules. Without
-   that rule, each `device.add_package` call asks for your approval, and nixie logs
-   `policy.package_installs_ask` at each start.
+   that rule, each `device.add_package` call asks for your approval.
 
    If you upgrade to the release in which
    [rules decide every destination](../architecture/policy/decision-point.md#destinations), do these
@@ -59,14 +61,12 @@ older release's compatibility with the database, configuration and shared format
    - Copy `allow-service-writes` and `allow-sends-within-limits` from the starter rules into your
      rules. A reply to a sender that no allow rule covers asks. To let the next reply run, mark the
      sender known or write a rule that covers them.
-   - Merge the rules export pull request, or write `destinations: ['@known', '@self', '@task']` into
-     each rule that nixie logs in `definitions.rules_read_with_old_destinations`. Until then, those
-     rules keep their
-     [old meaning](../architecture/policy/decision-point.md#rules-from-an-earlier-release).
-   - Move each trust that nixie logs in `definitions.place_trust_moved` from `places.yaml` into a
-     rules file. The first seed writes your place levels as
-     [place rules](../architecture/policy/decision-point.md#place-rules), and a few calls to a place
-     inside a broader trusted place ask where they ran.
+   - Check each allow rule that lists no `destinations`. It covers any destination. To limit it to
+     the places you know, your own places and the places of a task, write
+     `destinations: ['@known', '@self', '@task']` into it.
+   - Remove the `trust` field from each entry of `places.yaml`, because the seed refuses a file that
+     still holds it. Write a [place rule](../architecture/policy/decision-point.md#place-rules) in a
+     rules file for each trust other than known.
 
    Expect a passkey check when you trust a place from an approval card, at read as well as at act.
 
@@ -79,7 +79,7 @@ older release's compatibility with the database, configuration and shared format
    If you upgrade to the release in which memory writes go through your rules, do these steps:
 
    - Copy `allow-memory-writes` from the starter rules into your rules. Without it, each memory
-     write asks for your approval, and nixie logs `policy.memory_writes_ask` at each start.
+     write asks for your approval.
    - Read the `memory.proposals_lapsed` line that nixie logs at the first start. Each memory
      proposal that was still open lapses, and the line lists each one by its short ID and the kind
      of change, with no text. The lapse note in the conversation holds each fact's text. Ask nixie

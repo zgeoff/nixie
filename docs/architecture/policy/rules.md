@@ -80,10 +80,8 @@ approval because it treats those edits as authorized. This holds for the repo on
 still approve an increase in permissions that a change inside nixie proposes. In otherwise valid
 rule files, nixie skips an allow with an unknown top-level field and drops the field from an ask or
 deny. Keep that distinction so a release cannot grant wider authority by ignoring a restriction it
-does not understand. Nixie refuses a rules file that uses a retired name: the field `definitions` or
-`jobs`, the context `job`, or the condition variable `definition`. Each fault gives the rename, such
-as `rename definitions to tasks`. Nixie also refuses a rules file with a destination that starts
-with `@` and is no keyword, and the fault names it.
+does not understand. Nixie also refuses a rules file with a destination that starts with `@` and is
+no keyword, and the fault names it.
 
 Nixie gives a change made inside nixie priority over the repo entry with the same ID, even if the
 change removes the rule. The one exception is a job's rule change, which a seed retires when the
