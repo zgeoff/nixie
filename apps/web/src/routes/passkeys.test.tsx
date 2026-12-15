@@ -5,8 +5,8 @@ import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
 import { renderRoute } from '../test-utils/render-route';
 

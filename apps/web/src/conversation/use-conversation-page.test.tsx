@@ -3,9 +3,9 @@ import { Activity } from 'react';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { Conversation } from '../components/conversation';
 import { MemoryView } from '../components/memory-view';
-import { store } from '../mocks/store';
 import { ConversationPageSize } from '../test-utils/conversation-page-size';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 
 test('it shows no forgotten text when you come back to the conversation from the memory view', async () => {

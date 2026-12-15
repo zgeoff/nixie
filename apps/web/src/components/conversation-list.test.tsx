@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
-import { store } from '../mocks/store';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { ConversationList } from './conversation-list';
 

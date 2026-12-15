@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/contract';
-import type { ReadonlyDeep } from '../types';
+import type { ReadonlyDeep } from '../../types';
 import type { store } from './store';
 
 type StoredRecord = ReadonlyDeep<ReturnType<typeof store.records.all>[number]>;

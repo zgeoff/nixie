@@ -145,7 +145,7 @@ copied function does steps 1 to 3, which it does with the helpers in
    `view.cdp('Network.clearBrowserCookies')`. Bun sets up a view's CDP session on its first
    navigation, and `view.cdp` works only after that.
 4. In the test, when the page needs a session, create one with `store.sessions.create({})` from
-   [`mocks/store.ts`](../../../../apps/web/src/mocks/store.ts), and pass its token to
+   [`mocks/store.ts`](../../../../apps/web/src/test-utils/mocks/store.ts), and pass its token to
    [`setupSignedInBrowser(view, { appURL, token })`](../../../../apps/web/src/test-utils/setup-signed-in-browser.ts).
    The helper sets the session cookie and navigates to the app's root. Then navigate to the page
    under test.

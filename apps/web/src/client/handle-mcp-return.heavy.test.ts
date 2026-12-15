@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { mcpStore } from '../mocks/mcp-store';
-import { store } from '../mocks/store';
+import { mcpStore } from '../test-utils/mocks/mcp-store';
+import { store } from '../test-utils/mocks/store';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { handleMcpReturn } from './handle-mcp-return';
 

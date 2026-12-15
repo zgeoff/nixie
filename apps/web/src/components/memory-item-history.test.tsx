@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
-import { store } from '../mocks/store';
-import { writeMockForget } from '../mocks/write-mock-forget';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
+import { writeMockForget } from '../test-utils/mocks/write-mock-forget';
 import { render } from '../test-utils/render';
 import { MemoryItemHistory } from './memory-item-history';
 

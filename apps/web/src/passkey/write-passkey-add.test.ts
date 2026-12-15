@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { mockPasskeyCode } from '../mocks/passkey-rows';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockPasskeyCode } from '../test-utils/mocks/passkey-rows';
 import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
 import { writePasskeyAdd } from './write-passkey-add';
 

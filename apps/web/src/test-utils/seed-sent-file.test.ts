@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { store } from '../mocks/store';
+import { store } from './mocks/store';
 import { seedSentFile } from './seed-sent-file';
 
 test('it stores the call and the result of a file send as consecutive records', async () => {

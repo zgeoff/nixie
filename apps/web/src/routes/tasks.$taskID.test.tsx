@@ -2,8 +2,8 @@ import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { buildQueryUtils } from '@heynixie/contract';
 import { waitFor } from '@testing-library/react';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { renderRoute } from '../test-utils/render-route';
 
 test('it scrolls a task page to the message that its link names, behind 120 later records', async () => {

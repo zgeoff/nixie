@@ -11,8 +11,8 @@ import {
 import { act, fireEvent, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ApprovalCard } from '../approval/approval-card';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { CallProvider } from './call-provider';

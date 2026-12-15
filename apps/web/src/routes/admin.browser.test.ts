@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { adminStore } from '../mocks/admin-store';
-import { store } from '../mocks/store';
+import { adminStore } from '../test-utils/mocks/admin-store';
+import { store } from '../test-utils/mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
 import { startFrontProxy } from '../test-utils/start-front-proxy';

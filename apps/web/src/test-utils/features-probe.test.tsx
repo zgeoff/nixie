@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { SignedInPage } from '../components/signed-in-page';
-import { featureStore } from '../mocks/feature-store';
 import { createDeviceSession } from './create-device-session';
 import { FeaturesProbe } from './features-probe';
+import { featureStore } from './mocks/feature-store';
 import { render } from './render';
 
 test('it shows the features that are on once the page has read them', async () => {

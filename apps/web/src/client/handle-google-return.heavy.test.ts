@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { connectionStore } from '../mocks/connection-store';
-import { featureStore } from '../mocks/feature-store';
-import { store } from '../mocks/store';
+import { connectionStore } from '../test-utils/mocks/connection-store';
+import { featureStore } from '../test-utils/mocks/feature-store';
+import { store } from '../test-utils/mocks/store';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { handleGoogleReturn } from './handle-google-return';
 

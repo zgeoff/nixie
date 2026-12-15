@@ -11,9 +11,9 @@ import {
 import { fireEvent, within } from '@testing-library/react';
 import { waitFor } from '@zgeoff/testing';
 import { HttpResponse, http } from 'msw';
-import { store } from '../mocks/store';
 import { buildStubCallEnvironment } from '../test-utils/build-stub-call-environment';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { CallEnvironmentContext } from './call-environment';
 import { CallProvider } from './call-provider';

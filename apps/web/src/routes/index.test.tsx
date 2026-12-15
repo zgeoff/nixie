@@ -1,8 +1,8 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { renderRoute } from '../test-utils/render-route';
 
 test('it scrolls the conversation to the message that its link names, behind 120 later records', async () => {

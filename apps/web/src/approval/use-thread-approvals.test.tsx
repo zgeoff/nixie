@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
-import { store } from '../mocks/store';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { renderHook } from '../test-utils/render-hook';
 import { useThreadApprovals } from './use-thread-approvals';
 

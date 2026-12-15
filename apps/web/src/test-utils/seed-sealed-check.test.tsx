@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { store } from '../mocks/store';
-import { vaultStore } from '../mocks/vault-store';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { createDeviceSession } from './create-device-session';
+import { store } from './mocks/store';
+import { vaultStore } from './mocks/vault-store';
 import { registerStubPasskeyPrompt } from './register-stub-passkey-prompt';
 import { renderHook } from './render-hook';
 import { seedSealedCheck } from './seed-sealed-check';

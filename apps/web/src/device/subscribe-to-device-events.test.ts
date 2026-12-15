@@ -2,9 +2,9 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { server } from '../mocks/server';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
 import { subscribeToDeviceEvents } from './subscribe-to-device-events';
 
 interface Handlers {

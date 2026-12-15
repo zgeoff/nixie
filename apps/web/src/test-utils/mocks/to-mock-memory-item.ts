@@ -1,5 +1,5 @@
 import type { ContractOutputs } from '@heynixie/contract';
-import type { ReadonlyDeep } from '../types';
+import type { ReadonlyDeep } from '../../types';
 import { isMockItemShredded } from './is-mock-item-shredded';
 import type { store } from './store';
 

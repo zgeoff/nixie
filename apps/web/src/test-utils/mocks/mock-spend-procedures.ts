@@ -4,7 +4,7 @@ import type {
   SpendRaiseOutput,
   SpendSetCountInput,
   SpendSetCountOutput,
-} from '../types';
+} from '../../types';
 import { mockImplementer } from './mock-implementer';
 import { readMockSpendStop } from './read-mock-spend-stop';
 import { requireMockSession } from './require-mock-session';

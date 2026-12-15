@@ -1,11 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { network } from '@heynixie/mock-server';
 import { http } from 'msw';
-import { featureStore } from '../mocks/feature-store';
-import { pauseStore } from '../mocks/pause-store';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { FeaturesProbe } from '../test-utils/features-probe';
+import { featureStore } from '../test-utils/mocks/feature-store';
+import { pauseStore } from '../test-utils/mocks/pause-store';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { SignedInPage } from './signed-in-page';
 

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { adminStore } from '../mocks/admin-store';
-import { connectionStore } from '../mocks/connection-store';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { adminStore } from '../test-utils/mocks/admin-store';
+import { connectionStore } from '../test-utils/mocks/connection-store';
+import { store } from '../test-utils/mocks/store';
 import { renderRoute } from '../test-utils/render-route';
 
 async function setupTest() {

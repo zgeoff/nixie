@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { z } from 'zod';
-import { mockPasskeyCode } from '../mocks/passkey-rows';
-import { store } from '../mocks/store';
-import { vaultStore } from '../mocks/vault-store';
+import { mockPasskeyCode } from '../test-utils/mocks/passkey-rows';
+import { store } from '../test-utils/mocks/store';
+import { vaultStore } from '../test-utils/mocks/vault-store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
 import { startFrontProxy } from '../test-utils/start-front-proxy';

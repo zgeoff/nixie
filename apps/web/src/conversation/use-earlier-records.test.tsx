@@ -3,10 +3,10 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { renderHook } from '../test-utils/render-hook';
 import { useEarlierRecords } from './use-earlier-records';
 

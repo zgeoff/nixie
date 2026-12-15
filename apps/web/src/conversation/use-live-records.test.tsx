@@ -1,11 +1,11 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
 import { HttpResponse, delay, http } from 'msw';
-import { mockLive, publishMockActivity } from '../mocks/mock-live';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockLive, publishMockActivity } from '../test-utils/mocks/mock-live';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { renderHook } from '../test-utils/render-hook';
 import { useLiveRecords } from './use-live-records';
 

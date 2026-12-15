@@ -4,11 +4,11 @@ import { waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
 import type { LiveRecord } from '../conversation/use-live-records';
-import { mockLive, publishMockChanged } from '../mocks/mock-live';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockLive, publishMockChanged } from '../test-utils/mocks/mock-live';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { createLiveFeed, liveFallbackMs } from './create-live-feed';
 
 function setupTest() {

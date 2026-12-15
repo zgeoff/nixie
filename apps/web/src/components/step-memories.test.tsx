@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { StepMemories } from './step-memories';
 

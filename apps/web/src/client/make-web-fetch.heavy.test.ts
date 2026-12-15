@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { store } from '../mocks/store';
+import { store } from '../test-utils/mocks/store';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { makeWebFetch } from './make-web-fetch';
 

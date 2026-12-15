@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LiveConnection } from '../live/live-connection';
-import { mockLive } from '../mocks/mock-live';
-import { spendStore } from '../mocks/spend-store';
 import { buildMockSpendTrip } from '../test-utils/build-mock-spend-trip';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockLive } from '../test-utils/mocks/mock-live';
+import { spendStore } from '../test-utils/mocks/spend-store';
 import { render } from '../test-utils/render';
 import { SpendStopNotice } from './spend-stop-notice';
 

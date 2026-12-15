@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { runTaskControl } from './run-task-control';
 
 test.each([

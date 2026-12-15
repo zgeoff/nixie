@@ -3,8 +3,8 @@ import { deriveWrapKey } from '../lock/derive-wrap-key';
 import { openEntryKey } from '../lock/open-entry-key';
 import { openLockCopy } from '../lock/open-lock-copy';
 import { probeLockKeyPair } from '../lock/probe-lock-key-pair';
-import { store } from '../mocks/store';
-import { vaultStore } from '../mocks/vault-store';
+import { store } from './mocks/store';
+import { vaultStore } from './mocks/vault-store';
 import { seedMockLock } from './seed-mock-lock';
 
 async function setupTest() {

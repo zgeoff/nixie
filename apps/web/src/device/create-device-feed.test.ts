@@ -1,11 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { deviceStore } from '../mocks/device-store';
-import { endMockDeviceStreams, mockLive } from '../mocks/mock-live';
-import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { deviceStore } from '../test-utils/mocks/device-store';
+import { endMockDeviceStreams, mockLive } from '../test-utils/mocks/mock-live';
+import { store } from '../test-utils/mocks/store';
 import { createDeviceFeed } from './create-device-feed';
 
 function setupTest() {
