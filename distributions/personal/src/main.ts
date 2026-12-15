@@ -31,7 +31,7 @@ const run = await started.caller.run(async (api) => {
 
   return first === undefined
     ? []
-    : await api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
+    : api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
 });
 
 process.stdout.write(

@@ -31,9 +31,7 @@ test('it approves the held date even after the caller moves its own copy', async
 
   const run = await ctx.app
     .forActor({ id: 'grower', role: 'owner' })
-    .run(
-      async (api) => await api.nursery.sow({ tray: 'beans', on: new Date('2030-03-01T00:00:00Z') }),
-    );
+    .run((api) => api.nursery.sow({ tray: 'beans', on: new Date('2030-03-01T00:00:00Z') }));
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
   const shown = run.kind === 'held' ? run.pending.input : undefined;
@@ -57,9 +55,7 @@ test('it keeps the activity record unchanged when a reader edits what it read', 
 
   await ctx.app
     .forActor({ id: 'grower', role: 'owner' })
-    .run(
-      async (api) => await api.nursery.sow({ tray: 'beans', on: new Date('2030-03-01T00:00:00Z') }),
-    );
+    .run((api) => api.nursery.sow({ tray: 'beans', on: new Date('2030-03-01T00:00:00Z') }));
 
   const [first] = ctx.app.owner.activity();
 
@@ -98,7 +94,7 @@ test('it runs an approved step once when its handler answers the same step again
 
   const run = await app
     .forActor({ id: 'grower', role: 'owner' })
-    .run(async (api) => await api.nursery.sow({ tray: 'beans' }));
+    .run((api) => api.nursery.sow({ tray: 'beans' }));
 
   held.stepID = run.kind === 'held' ? run.pending.id : 'none';
 
@@ -130,7 +126,7 @@ test('it fails an approval when the policy now asks for a different reason', asy
 
   const run = await app
     .forActor({ id: 'grower', role: 'owner' })
-    .run(async (api) => await api.nursery.sow({ tray: 'beans' }));
+    .run((api) => api.nursery.sow({ tray: 'beans' }));
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
 

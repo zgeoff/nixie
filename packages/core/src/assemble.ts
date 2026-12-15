@@ -140,18 +140,18 @@ function createCaller<C>(options: CallerOptions): Caller<C> {
   const index = buildIndex(options.visible);
 
   const execute = Object.assign(
-    async (request: ExecuteRequest, signal?: AbortSignal): Promise<Run> => {
+    (request: ExecuteRequest, signal?: AbortSignal): Promise<Run> => {
       const evaluate = options.evaluate;
 
       if (evaluate === undefined) {
-        return { kind: 'stopped', steps: [], reason: 'no evaluator' };
+        return Promise.resolve({ kind: 'stopped', steps: [], reason: 'no evaluator' });
       }
 
       if (new TextEncoder().encode(request.code).length > options.limits.maxCodeBytes) {
-        return { kind: 'stopped', steps: [], reason: 'code limit' };
+        return Promise.resolve({ kind: 'stopped', steps: [], reason: 'code limit' });
       }
 
-      return await runAdmitted(options, signal, (bridge, runSignal) =>
+      return runAdmitted(options, signal, (bridge, runSignal) =>
         evaluate(request.code, bridge, { signal: runSignal, limits: options.limits }),
       );
     },
@@ -189,8 +189,7 @@ function buildIndex(visible: Map<string, Registered>): IndexEntry[] {
 function buildClient<C>(bridge: Bridge): C;
 
 function buildClient(bridge: Bridge): object {
-  const describe = async (feature: unknown): Promise<unknown> =>
-    await bridge.call('describe', feature);
+  const describe = (feature: unknown): Promise<unknown> => bridge.call('describe', feature);
 
   return new Proxy(
     {},
@@ -213,8 +212,8 @@ function buildClient(bridge: Bridge): object {
                 return;
               }
 
-              return async (input: unknown): Promise<unknown> =>
-                await bridge.call(`${featureName}.${operationName}`, input);
+              return (input: unknown): Promise<unknown> =>
+                bridge.call(`${featureName}.${operationName}`, input);
             },
           },
         );
@@ -233,18 +232,18 @@ async function runAdmitted<T>(
   const admit = options.admit;
 
   if (admit === undefined) {
-    return await runProgram(options, outerSignal, program);
+    return runProgram(options, outerSignal, program);
   }
 
   let admitted = false;
 
   try {
-    return await admit(async (hostSignal) => {
+    return await admit((hostSignal) => {
       admitted = true;
 
       const signals = outerSignal === undefined ? [hostSignal] : [outerSignal, hostSignal];
 
-      return await runProgram(options, AbortSignal.any(signals), program);
+      return runProgram(options, AbortSignal.any(signals), program);
     });
   } catch (error) {
     if (admitted) {

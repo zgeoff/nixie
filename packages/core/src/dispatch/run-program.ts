@@ -110,7 +110,9 @@ export async function runProgram<T>(
   const startedMs = performance.now();
 
   const timeout = new Promise<'timeout'>((resolve) => {
-    timer = setTimeout(() => resolve('timeout'), options.limits.timeoutMs);
+    timer = setTimeout(() => {
+      resolve('timeout');
+    }, options.limits.timeoutMs);
   });
 
   try {

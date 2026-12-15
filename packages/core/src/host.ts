@@ -127,7 +127,7 @@ async function runAdmitted<T>(
 ): Promise<T> {
   await Promise.resolve();
 
-  return await work(signal);
+  return work(signal);
 }
 
 async function runStartup<T>(

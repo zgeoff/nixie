@@ -389,7 +389,9 @@ test('it closes a resource still opening when startup fails beside it', async ()
   await opening.promise;
 
   // the open finishes a task later, after the failed startup has begun its stop
-  setTimeout(() => opened.resolve(), 0);
+  setTimeout(() => {
+    opened.resolve();
+  }, 0);
 
   await server.stop();
 

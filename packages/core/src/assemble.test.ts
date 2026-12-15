@@ -80,8 +80,8 @@ function setupTest(rules: Record<string, Decision | 'throw'>) {
 test('it runs the step once when two approvals arrive together', async () => {
   const ctx = setupTest({ 'garden.water': 'ask' });
 
-  const run = await ctx.caller.run(
-    async (api) => await api.garden.water({ bed: 'north', at: '2030-01-02T00:00:00Z' }),
+  const run = await ctx.caller.run((api) =>
+    api.garden.water({ bed: 'north', at: '2030-01-02T00:00:00Z' }),
   );
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
@@ -104,7 +104,7 @@ test('it approves the input as held even after the caller changes its own copy',
   const ctx = setupTest({ 'garden.water': 'ask' });
   const request = { bed: 'north', at: '2030-01-02T00:00:00Z' };
 
-  const run = await ctx.caller.run(async (api) => await api.garden.water(request));
+  const run = await ctx.caller.run((api) => api.garden.water(request));
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
 
@@ -134,8 +134,8 @@ test('it approves the input as held even after the caller changes its own copy',
 test('it settles an approval as failed when the stale check throws', async () => {
   const ctx = setupTest({ 'garden.water': 'ask' });
 
-  const run = await ctx.caller.run(
-    async (api) => await api.garden.water({ bed: 'broken', at: '2030-01-02T00:00:00Z' }),
+  const run = await ctx.caller.run((api) =>
+    api.garden.water({ bed: 'broken', at: '2030-01-02T00:00:00Z' }),
   );
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
@@ -160,7 +160,7 @@ test('it fails the step and halts the run when the policy throws', async () => {
   const run = await ctx.caller.run(async (api) => {
     await Promise.allSettled([api.garden.find({ bed: 'north' })]);
 
-    return await api.garden.find({ bed: 'south' });
+    return api.garden.find({ bed: 'south' });
   });
 
   expect(run).toStrictEqual({
@@ -173,7 +173,7 @@ test('it fails the step and halts the run when the policy throws', async () => {
 test('it stamps the activity record with the app clock', async () => {
   const ctx = setupTest({ 'garden.find': 'allow' });
 
-  await ctx.caller.run(async (api) => await api.garden.find({ bed: 'north' }));
+  await ctx.caller.run((api) => api.garden.find({ bed: 'north' }));
 
   expect(ctx.app.owner.activity().map((entry) => entry.at)).toStrictEqual([
     '2030-01-01T00:00:00.000Z',
@@ -186,7 +186,7 @@ test('it returns typed results and one receipt per call for an allowed program',
   const run = await ctx.caller.run(async (api) => {
     await api.garden.add({ name: 'Kale', bed: 'north' });
 
-    return await api.garden.find({ bed: 'north' });
+    return api.garden.find({ bed: 'north' });
   });
 
   expect(run).toStrictEqual({
@@ -221,7 +221,7 @@ test('it fails a guessed operation and refuses later calls the program makes aft
       await Promise.allSettled([Reflect.apply(dig, undefined, [{ bed: 'north' }])]);
     }
 
-    return await api.garden.find({ bed: 'north' });
+    return api.garden.find({ bed: 'north' });
   });
 
   expect(run).toStrictEqual({
@@ -247,7 +247,7 @@ test('it hides operations outside the caller scope from the index and from dispa
   const ctx = setupTest({ 'garden.add': 'allow', 'garden.find': 'allow' });
   const scoped = ctx.app.forActor({ id: 'call-1', role: 'call' }, ['garden.find']);
 
-  const run = await scoped.run(async (api) => await api.garden.add({ name: 'Kale', bed: 'north' }));
+  const run = await scoped.run((api) => api.garden.add({ name: 'Kale', bed: 'north' }));
 
   expect({ index: scoped.execute.index, run }).toStrictEqual({
     index: [{ feature: 'garden', summary: 'Find and add plants', operations: ['find'] }],
@@ -258,7 +258,7 @@ test('it hides operations outside the caller scope from the index and from dispa
 test('it stops on a denied operation', async () => {
   const ctx = setupTest({});
 
-  const run = await ctx.caller.run(async (api) => await api.garden.find({ bed: 'north' }));
+  const run = await ctx.caller.run((api) => api.garden.find({ bed: 'north' }));
 
   expect(run).toMatchObject({ kind: 'stopped', steps: [{ outcome: 'denied' }] });
 });
@@ -271,7 +271,7 @@ test('it holds an asked operation without running the rest of the program', asyn
 
     await api.garden.water({ bed: added.bed, at: '2030-01-02T00:00:00Z' });
 
-    return await api.garden.add({ name: 'Chard', bed: 'north' });
+    return api.garden.add({ name: 'Chard', bed: 'north' });
   });
 
   expect({ run, plants: ctx.plants.map((item) => item.name) }).toStrictEqual({
@@ -290,8 +290,8 @@ test('it holds an asked operation without running the rest of the program', asyn
 test('it runs an approved step once under the same step ID and reports a second answer as settled', async () => {
   const ctx = setupTest({ 'garden.water': 'ask' });
 
-  const run = await ctx.caller.run(
-    async (api) => await api.garden.water({ bed: 'north', at: '2030-01-02T00:00:00Z' }),
+  const run = await ctx.caller.run((api) =>
+    api.garden.water({ bed: 'north', at: '2030-01-02T00:00:00Z' }),
   );
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
@@ -308,8 +308,8 @@ test('it runs an approved step once under the same step ID and reports a second 
 test('it refuses an approval once the held step is stale', async () => {
   const ctx = setupTest({ 'garden.water': 'ask' });
 
-  const run = await ctx.caller.run(
-    async (api) => await api.garden.water({ bed: 'north', at: '2030-01-02T00:00:00Z' }),
+  const run = await ctx.caller.run((api) =>
+    api.garden.water({ bed: 'north', at: '2030-01-02T00:00:00Z' }),
   );
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
@@ -377,7 +377,7 @@ test('it lets a host stop cancel and drain a running program and refuse a later 
     example: {},
     input: z.object({}),
     output: z.string(),
-    run: async () => await gate.promise,
+    run: () => gate.promise,
   });
 
   const slow = feature('slow', 'Waits', { wait });
@@ -392,10 +392,10 @@ test('it lets a host stop cancel and drain a running program and refuse a later 
 
   const caller = await server.ready;
 
-  const running = caller.run(async (api) => await api.slow.wait({}));
+  const running = caller.run((api) => api.slow.wait({}));
   const stopping = server.stop();
 
-  const late = await caller.run(async (api) => await api.slow.wait({}));
+  const late = await caller.run((api) => api.slow.wait({}));
 
   events.push(`late run ${late.kind}`);
   gate.resolve('open');
@@ -430,7 +430,7 @@ test('it refuses an approval once the host stops and keeps the step held', async
   });
 
   const caller = await server.ready;
-  const run = await caller.run(async (api) => await api.garden.water({ bed: 'north' }));
+  const run = await caller.run((api) => api.garden.water({ bed: 'north' }));
 
   const stepID = run.kind === 'held' ? run.pending.id : 'none';
 

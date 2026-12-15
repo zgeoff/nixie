@@ -96,11 +96,11 @@ export function createOwner(options: OwnerOptions): Owner {
     const admit = options.admit;
 
     if (admit === undefined) {
-      return await decide(pending, answer, new AbortController().signal);
+      return decide(pending, answer, new AbortController().signal);
     }
 
     try {
-      return await admit(async (signal) => await decide(pending, answer, signal));
+      return await admit((signal) => decide(pending, answer, signal));
     } catch {
       return undefined;
     }

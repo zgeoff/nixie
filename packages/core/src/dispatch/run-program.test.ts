@@ -33,9 +33,7 @@ function setupTest() {
   const weigh = operation({
     help: 'Weigh a hive, checked by a slow scale',
     example: { hive: 'east' },
-    input: z
-      .object({ hive: z.string() })
-      .refine(async (value) => await Promise.resolve(value.hive !== '')),
+    input: z.object({ hive: z.string() }).refine((value) => Promise.resolve(value.hive !== '')),
     output: z.number(),
     run: () => 12,
   });
@@ -75,7 +73,7 @@ test('it counts each call before it starts, so concurrent calls cannot pass the 
 
   const run = await app
     .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await Promise.all([api.apiary.count({}), api.apiary.count({})]));
+    .run((api) => Promise.all([api.apiary.count({}), api.apiary.count({})]));
 
   expect({ run, calls: ctx.calls }).toStrictEqual({
     run: {
@@ -93,7 +91,7 @@ test('it refuses a queued concurrent call once an earlier call fails', async () 
 
   const run = await app
     .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await Promise.all([api.apiary.fail({}), api.apiary.count({})]));
+    .run((api) => Promise.all([api.apiary.fail({}), api.apiary.count({})]));
 
   expect({ run, calls: ctx.calls }).toStrictEqual({
     run: {
@@ -117,7 +115,7 @@ test('it records a failed step and halts when an input schema cannot check synch
       caught.push('caught');
     }
 
-    return await api.apiary.count({});
+    return api.apiary.count({});
   });
 
   expect({ run, caught, calls: ctx.calls }).toStrictEqual({
@@ -145,7 +143,7 @@ test('it records a failed step when a held input cannot be copied', async () => 
 
   const run = await app
     .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await api.alarms.keep({ label: 'swarm', onSwarm: () => 'buzz' }));
+    .run((api) => api.alarms.keep({ label: 'swarm', onSwarm: () => 'buzz' }));
 
   expect({ run, pending: app.owner.pending() }).toStrictEqual({
     run: {
@@ -161,9 +159,7 @@ test('it waits for the handler in flight before returning a timed-out run', asyn
   const ctx = setupTest();
   const app = assemble({ policy: () => 'allow', features: [ctx.apiary], limits: { timeoutMs: 5 } });
 
-  const run = await app
-    .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await api.apiary.wait({}));
+  const run = await app.forActor({ id: 'keeper', role: 'owner' }).run((api) => api.apiary.wait({}));
 
   ctx.calls.push('run returned');
 
@@ -181,9 +177,7 @@ test('it stops a run whose result is not plain data and keeps its receipts', asy
   const ctx = setupTest();
   const app = assemble({ policy: () => 'allow', features: [ctx.apiary] });
 
-  const run = await app
-    .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await api.apiary.big({}));
+  const run = await app.forActor({ id: 'keeper', role: 'owner' }).run((api) => api.apiary.big({}));
 
   expect(run).toStrictEqual({
     kind: 'stopped',
@@ -207,7 +201,7 @@ test('it records one failed step when a schema throws a value that cannot be sho
 
   const run = await app
     .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await api.scale.odd({ hive: 'east' }));
+    .run((api) => api.scale.odd({ hive: 'east' }));
 
   expect({ run, activity: app.owner.activity().length }).toStrictEqual({
     run: {
@@ -238,10 +232,10 @@ test('it stops a run that returns while a call it never awaited is still running
   const ctx = setupTest();
   const app = assemble({ policy: () => 'allow', features: [ctx.apiary] });
 
-  const run = await app.forActor({ id: 'keeper', role: 'owner' }).run(async (api) => {
+  const run = await app.forActor({ id: 'keeper', role: 'owner' }).run((api) => {
     void api.apiary.wait({});
 
-    return await Promise.resolve(1);
+    return Promise.resolve(1);
   });
 
   expect(run).toStrictEqual({
@@ -274,9 +268,7 @@ test('it reports the time limit when a handler blocks past it', async () => {
     limits: { timeoutMs: 5 },
   });
 
-  const run = await app
-    .forActor({ id: 'keeper', role: 'owner' })
-    .run(async (api) => await api.slow.busy({}));
+  const run = await app.forActor({ id: 'keeper', role: 'owner' }).run((api) => api.slow.busy({}));
 
   expect(run).toStrictEqual({
     kind: 'stopped',

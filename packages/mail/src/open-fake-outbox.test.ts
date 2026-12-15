@@ -28,5 +28,7 @@ test('it refuses a write after close', () => {
 
   ctx.outbox.close();
 
-  expect(() => ctx.outbox.write(ctx.message)).toThrow('outbox is closed');
+  expect(() => {
+    ctx.outbox.write(ctx.message);
+  }).toThrow('outbox is closed');
 });

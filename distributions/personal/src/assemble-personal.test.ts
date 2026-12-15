@@ -64,7 +64,7 @@ test('it schedules a reminder for the matching note and returns its ID with two 
 
     return first === undefined
       ? []
-      : await api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
+      : api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
   });
 
   expect(run).toStrictEqual({
@@ -101,7 +101,7 @@ test('it stores the reminder under the ID the run returned', async () => {
 
     return first === undefined
       ? []
-      : await api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
+      : api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
   });
 
   const stored = await ctx.readReminders();
@@ -121,7 +121,7 @@ test('it writes no reminder when no note has the tag', async () => {
 
     return first === undefined
       ? []
-      : await api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
+      : api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
   });
 
   const stored = await ctx.readReminders();
@@ -205,7 +205,7 @@ test('it fails and stops a run whose input is missing the tag the types require'
       await Reflect.apply(search, undefined, [{}]);
     }
 
-    return await api.notebook.save({ title: 'Never saved' });
+    return api.notebook.save({ title: 'Never saved' });
   });
 
   const notes = await ctx.readNotes();
@@ -253,7 +253,7 @@ test('it refuses later calls in a stopped run even when the program catches the 
       await Promise.allSettled([Reflect.apply(search, undefined, [{ tag: 7 }])]);
     }
 
-    return await api.notebook.save({ title: 'Saved after a caught failure' });
+    return api.notebook.save({ title: 'Saved after a caught failure' });
   });
 
   const notes = await ctx.readNotes();
@@ -270,8 +270,8 @@ test('it refuses later calls in a stopped run even when the program catches the 
 test('it fails a reminder for a time that has passed even when policy allows it', async () => {
   const ctx = await setupTest({ 'reminders.set': 'allow' });
 
-  const run = await ctx.caller.run(
-    async (api) => await api.reminders.set({ text: 'Too late', at: '2030-03-31T09:00:00Z' }),
+  const run = await ctx.caller.run((api) =>
+    api.reminders.set({ text: 'Too late', at: '2030-03-31T09:00:00Z' }),
   );
 
   const stored = await ctx.readReminders();
@@ -294,8 +294,8 @@ test('it fails a reminder for a time that has passed even when policy allows it'
 test('it refuses an operation outside the caller list', async () => {
   const ctx = await setupTest({ 'notebook.search': 'allow', 'reminders.set': 'allow' });
 
-  const run = await ctx.guest.run(
-    async (api) => await api.reminders.set({ text: 'Hidden', at: '2030-04-08T09:00:00Z' }),
+  const run = await ctx.guest.run((api) =>
+    api.reminders.set({ text: 'Hidden', at: '2030-04-08T09:00:00Z' }),
   );
 
   const stored = await ctx.readReminders();
@@ -311,7 +311,7 @@ test('it refuses an operation outside the caller list', async () => {
 
 test('it refuses another operation of a feature the caller can partly see', async () => {
   const ctx = await setupTest({ 'notebook.search': 'allow', 'notebook.save': 'allow' });
-  const run = await ctx.guest.run(async (api) => await api.notebook.save({ title: 'Hidden' }));
+  const run = await ctx.guest.run((api) => api.notebook.save({ title: 'Hidden' }));
   const notes = await ctx.readNotes();
 
   expect(run).toStrictEqual({
@@ -325,7 +325,7 @@ test('it refuses another operation of a feature the caller can partly see', asyn
 
 test('it describes only the operations in the caller list', async () => {
   const ctx = await setupTest({});
-  const run = await ctx.guest.run(async (api) => await api.describe('notebook'));
+  const run = await ctx.guest.run((api) => api.describe('notebook'));
 
   expect(run).toStrictEqual({
     kind: 'done',
@@ -347,7 +347,7 @@ test('it describes only the operations in the caller list', async () => {
 
 test('it fails describe for a feature outside the caller list', async () => {
   const ctx = await setupTest({});
-  const run = await ctx.guest.run(async (api) => await api.describe('reminders'));
+  const run = await ctx.guest.run((api) => api.describe('reminders'));
 
   expect(run).toStrictEqual({
     kind: 'stopped',
@@ -374,7 +374,7 @@ test('it records a denial and writes nothing when policy denies the reminder', a
   const run = await ctx.caller.run(async (api) => {
     const [first] = await api.notebook.search({ tag: 'orchard' });
 
-    return await api.reminders.set({ text: first?.title ?? 'none', at: '2030-04-08T09:00:00Z' });
+    return api.reminders.set({ text: first?.title ?? 'none', at: '2030-04-08T09:00:00Z' });
   });
 
   const stored = await ctx.readReminders();
@@ -429,7 +429,7 @@ test('it holds the reminder and never reaches the save after it', async () => {
 
     await api.reminders.set({ text: saved.title, at: '2030-04-08T09:00:00Z' });
 
-    return await api.notebook.save({ title: 'Reminder scheduled' });
+    return api.notebook.save({ title: 'Reminder scheduled' });
   });
 
   const notes = await ctx.readNotes();
@@ -459,7 +459,7 @@ test('it writes no reminder while the reminder is held', async () => {
   await ctx.caller.run(async (api) => {
     const saved = await api.notebook.save({ title: 'Inspect seedlings' });
 
-    return await api.reminders.set({ text: saved.title, at: '2030-04-08T09:00:00Z' });
+    return api.reminders.set({ text: saved.title, at: '2030-04-08T09:00:00Z' });
   });
 
   const stored = await ctx.readReminders();
@@ -475,7 +475,7 @@ test('it runs the held reminder once under the same step ID when the owner appro
 
     await api.reminders.set({ text: saved.title, at: '2030-04-08T09:00:00Z' });
 
-    return await api.notebook.save({ title: 'Reminder scheduled' });
+    return api.notebook.save({ title: 'Reminder scheduled' });
   });
 
   const stepID = ctx.readHeldID();
@@ -508,7 +508,7 @@ test('it never resumes the program after approval', async () => {
 
     await api.reminders.set({ text: saved.title, at: '2030-04-08T09:00:00Z' });
 
-    return await api.notebook.save({ title: 'Reminder scheduled' });
+    return api.notebook.save({ title: 'Reminder scheduled' });
   });
 
   await ctx.app.owner.answer(ctx.readHeldID(), 'approve');
@@ -523,8 +523,8 @@ test('it never resumes the program after approval', async () => {
 test('it reports a second answer as already settled and runs the reminder only once', async () => {
   const ctx = await setupTest({ 'reminders.set': 'ask' });
 
-  const run = await ctx.caller.run(
-    async (api) => await api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
+  const run = await ctx.caller.run((api) =>
+    api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
   );
 
   const stepID = ctx.readHeldID();
@@ -552,8 +552,8 @@ test('it reports a second answer as already settled and runs the reminder only o
 test('it skips the held reminder when the owner denies it', async () => {
   const ctx = await setupTest({ 'reminders.set': 'ask' });
 
-  await ctx.caller.run(
-    async (api) => await api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
+  await ctx.caller.run((api) =>
+    api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
   );
 
   const stepID = ctx.readHeldID();
@@ -572,8 +572,8 @@ test('it skips the held reminder when the owner denies it', async () => {
 test('it skips an approved reminder whose time passed while it was held', async () => {
   const ctx = await setupTest({ 'reminders.set': 'ask' });
 
-  await ctx.caller.run(
-    async (api) => await api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
+  await ctx.caller.run((api) =>
+    api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
   );
 
   const stepID = ctx.readHeldID();
@@ -598,8 +598,8 @@ test('it skips an approved reminder whose time passed while it was held', async 
 test('it denies an approved reminder when policy changed to deny while it was held', async () => {
   const ctx = await setupTest({ 'reminders.set': 'ask' });
 
-  await ctx.caller.run(
-    async (api) => await api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
+  await ctx.caller.run((api) =>
+    api.reminders.set({ text: 'Water the beds', at: '2030-04-08T09:00:00Z' }),
   );
 
   const stepID = ctx.readHeldID();
@@ -662,10 +662,8 @@ test('it stops a model program whose result is over the byte limit with the host
   });
 
   await Promise.all(
-    Array.from(
-      { length: 20 },
-      async (_, index) =>
-        await notes.put({ id: `note-${index}`, title: 'x'.repeat(1000), tag: 'orchard' }),
+    Array.from({ length: 20 }, (_, index) =>
+      notes.put({ id: `note-${index}`, title: 'x'.repeat(1000), tag: 'orchard' }),
     ),
   );
 
