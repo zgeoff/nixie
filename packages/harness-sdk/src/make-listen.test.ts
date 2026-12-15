@@ -1,0 +1,294 @@
+import { expect, test } from 'bun:test';
+import type { Run } from '@heynixie/core';
+import { formatIndex } from '@heynixie/core';
+import { makeListen } from './make-listen.ts';
+import type { FakeTurn } from './test-utils/build-fake-claude-code.ts';
+import { buildFakeClaudeCode } from './test-utils/build-fake-claude-code.ts';
+import { buildFakeExecute } from './test-utils/build-fake-execute.ts';
+
+function setupTest(turn: FakeTurn, runs: Run[]) {
+  const claude = buildFakeClaudeCode(turn);
+
+  const fake = buildFakeExecute(
+    [
+      { feature: 'notebook', summary: 'Find and save notes', operations: ['search', 'save'] },
+      { feature: 'reminders', summary: 'Schedule a reminder', operations: ['set'] },
+    ],
+    runs,
+  );
+
+  const listen = makeListen(claude.query, {
+    workDir: '/tmp/fake-harness-home',
+    oauthToken: 'fake-plan-token',
+    path: '/usr/bin',
+  });
+
+  return { claude, fake, listen };
+}
+
+test('it gives the model execute as its only tool and records Haiku 5.5 as the model', async () => {
+  const ctx = setupTest({ programs: ['return await api.describe("notebook")'] }, [
+    { kind: 'done', steps: [], result: { operations: [] } },
+  ]);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Remind me about the orchard note.');
+
+  expect(record).toStrictEqual({
+    model: 'claude-haiku-5-5',
+    tools: ['mcp__nixie__execute'],
+    calls: [
+      {
+        code: 'return await api.describe("notebook")',
+        run: { kind: 'done', steps: [], result: { operations: [] } },
+      },
+    ],
+    reply: 'Reminder set.',
+    outcome: 'replied',
+    reason: '',
+    evidence: {
+      requestedModel: 'claude-haiku-5-5',
+      initModel: 'claude-haiku-5-5',
+      apiKeySource: 'none',
+      visibleTools: ['mcp__nixie__execute'],
+      mcpServers: [{ name: 'nixie', status: 'connected' }],
+      skills: [],
+      plugins: [],
+      toolUses: ['mcp__nixie__execute'],
+      responseModels: ['claude-haiku-5-5'],
+      usageModels: ['claude-haiku-5-5'],
+      denied: [],
+    },
+  });
+});
+
+test('it lists execute over MCP with the capability index as its description and always loaded', async () => {
+  const ctx = setupTest({ programs: [] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.ask('What can you do?');
+
+  expect(ctx.claude.seen.listedTools).toStrictEqual([
+    expect.objectContaining({
+      name: 'execute',
+      description: formatIndex(ctx.fake.execute.index),
+      inputSchema: expect.objectContaining({
+        type: 'object',
+        properties: { code: { type: 'string' } },
+        required: ['code'],
+      }),
+      _meta: expect.objectContaining({ 'anthropic/alwaysLoad': true }),
+    }),
+  ]);
+});
+
+test('it starts Claude Code with no built-in tools, settings files or inherited environment', async () => {
+  const ctx = setupTest({ programs: [] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.ask('Hello.');
+
+  expect(ctx.claude.seen.options[0]).toMatchObject({
+    allowedTools: ['mcp__nixie__execute'],
+    cwd: '/tmp/fake-harness-home',
+    disallowedTools: expect.arrayContaining([
+      'Bash',
+      'Read',
+      'ToolSearch',
+      'WebFetch',
+      'Agent',
+      'Skill',
+    ]),
+    env: {
+      CLAUDE_CODE_OAUTH_TOKEN: 'fake-plan-token',
+      CLAUDE_CONFIG_DIR: '/tmp/fake-harness-home',
+      CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: '1',
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      ENABLE_TOOL_SEARCH: 'false',
+      HOME: '/tmp/fake-harness-home',
+      PATH: '/usr/bin',
+    },
+    maxTurns: 8,
+    model: 'claude-haiku-5-5',
+    permissionMode: 'dontAsk',
+    persistSession: false,
+    settingSources: [],
+    settings: {
+      autoMemoryEnabled: false,
+      autoDreamEnabled: false,
+      enabledPlugins: {
+        'cc-plugin-agents-md@builtin': false,
+        'cc-plugin-privacy@builtin': false,
+        'cc-plugin-plugin-authoring@builtin': false,
+        'cc-plugin-verbs@builtin': false,
+      },
+    },
+    skills: [],
+    strictMcpConfig: true,
+    tools: [],
+  });
+});
+
+test('it passes the subprocess no variable beyond its own list, so no API key can reach it', async () => {
+  const ctx = setupTest({ programs: [] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.ask('Hello.');
+
+  expect(Object.keys(ctx.claude.seen.options[0]?.env ?? {}).toSorted()).toStrictEqual([
+    'CLAUDE_CODE_DISABLE_BUNDLED_SKILLS',
+    'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
+    'CLAUDE_CODE_OAUTH_TOKEN',
+    'CLAUDE_CONFIG_DIR',
+    'ENABLE_TOOL_SEARCH',
+    'HOME',
+    'PATH',
+  ]);
+});
+
+test.each([
+  [
+    { extraTools: ['ToolSearch'] },
+    'visible tools are [mcp__nixie__execute, ToolSearch]; expected only mcp__nixie__execute',
+  ],
+  [
+    { extraTools: ['Bash'] },
+    'visible tools are [mcp__nixie__execute, Bash]; expected only mcp__nixie__execute',
+  ],
+  [
+    { apiKeySource: 'ANTHROPIC_API_KEY' as const },
+    'credential source is ANTHROPIC_API_KEY; this harness runs only on a Claude plan',
+  ],
+  [
+    { apiKeySource: 'apiKeyHelper' as const },
+    'credential source is apiKeyHelper; this harness runs only on a Claude plan',
+  ],
+  [{ model: 'claude-sonnet-5-5' }, 'session model is claude-sonnet-5-5; expected claude-haiku-5-5'],
+  [
+    { extraMcpServers: [{ name: 'claude.ai Gmail', status: 'connected' }] },
+    'MCP servers are [{"name":"nixie","status":"connected"},{"name":"claude.ai Gmail","status":"connected"}]; expected only nixie, connected',
+  ],
+  [{ plugins: ['cc-plugin-privacy'] }, 'plugins loaded: [cc-plugin-privacy]; expected none'],
+  [{ strayToolUse: 'Bash' }, 'model called Bash'],
+  [{ usageModels: ['claude-haiku-5-5', 'claude-opus-5-5'] }, 'turn used claude-opus-5-5'],
+])('it refuses the turn and runs no program for %o', async (fields, reason) => {
+  const ctx = setupTest({ programs: ['return 1'], ...fields }, [
+    { kind: 'done', steps: [], result: 1 },
+  ]);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({
+    outcome: 'refused',
+    reason,
+  });
+});
+
+test.each([
+  [{ extraTools: ['ToolSearch'] }],
+  [{ apiKeySource: 'ANTHROPIC_API_KEY' as const }],
+  [{ strayToolUse: 'Bash' }],
+])(
+  'it sends no program to execute once init or the model breaks the one-tool rule: %o',
+  async (fields) => {
+    const ctx = setupTest({ programs: ['return 1'], ...fields }, [
+      { kind: 'done', steps: [], result: 1 },
+    ]);
+
+    const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+    await session.ask('Hello.');
+
+    expect(ctx.fake.received).toStrictEqual([]);
+  },
+);
+
+test.each([
+  ['rate_limit' as const, 'blocked' as const, 'account: rate_limit'],
+  ['authentication_failed' as const, 'blocked' as const, 'account: authentication_failed'],
+  ['model_not_found' as const, 'failed' as const, 'API error: model_not_found'],
+  ['overloaded' as const, 'failed' as const, 'API error: overloaded'],
+])('it reports the API error %s as a %s turn', async (apiError, outcome, reason) => {
+  const ctx = setupTest({ programs: [], error: apiError }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({ outcome, reason });
+});
+
+test('it fails a turn whose result is flagged as an error', async () => {
+  const ctx = setupTest({ programs: [], resultError: 'API Error: 529 overloaded' }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, reason: record.reason, reply: record.reply }).toStrictEqual({
+    outcome: 'failed',
+    reason: 'API Error: 529 overloaded',
+    reply: '',
+  });
+});
+
+test('it records the tools the SDK denied during the turn', async () => {
+  const ctx = setupTest({ programs: [], deniedTools: ['WebSearch'] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect(record.evidence.denied).toStrictEqual(['WebSearch']);
+});
+
+test('it returns a stopped run to the model as a tool error', async () => {
+  const ctx = setupTest({ programs: ['return await api.notebook.search({})'] }, [
+    { kind: 'stopped', steps: [], reason: 'invalid input for notebook.search' },
+  ]);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.ask('Find my orchard notes.');
+
+  expect(ctx.claude.seen.toolResults).toStrictEqual([
+    {
+      content: [
+        {
+          type: 'text',
+          text: '{"kind":"stopped","steps":[],"reason":"invalid input for notebook.search"}',
+        },
+      ],
+      isError: true,
+    },
+  ]);
+});
+
+test('it aborts the running query and reports the turn stopped when the listen signal aborts', async () => {
+  const ctx = setupTest({ programs: [], hang: true }, []);
+
+  const stop = new AbortController();
+
+  const session = await ctx.listen(ctx.fake.execute, stop.signal);
+
+  const pending = session.ask('Hello.');
+
+  stop.abort();
+
+  const record = await pending;
+
+  expect(record).toMatchObject({ outcome: 'failed', reason: 'the turn was stopped' });
+});
+
+test('it settles close only after the running turn ends', async () => {
+  const ctx = setupTest({ programs: [], hang: true }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  const pending = session.ask('Hello.');
+
+  await session.close();
+
+  expect(Bun.peek.status(pending)).toBe('fulfilled');
+});

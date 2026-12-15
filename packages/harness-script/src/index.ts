@@ -1,2 +1,2 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'harness-script';
+export { makeScriptedListen, SCRIPTED_MODEL } from './make-scripted-listen.ts';
+export type * from './types.ts';
