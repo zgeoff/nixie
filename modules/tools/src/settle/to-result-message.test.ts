@@ -20,6 +20,7 @@ test('it gives a text result the text that the older harnesses read, at the plac
     },
     images: [],
     endsTurn: false,
+    cutText: '',
   });
 
   expect(toCallToolResult(settled).content).toStrictEqual([
@@ -205,6 +206,60 @@ test('it says the result ends the turn when the settled result does', () => {
 });
 
 test('it takes the mint of the fence ID from every caller, so no render mints one of its own', () => {
-  expectTypeOf(toResultMessage).parameters.toEqualTypeOf<[Settled, number, () => string]>();
-  expectTypeOf(renderResultText).parameters.toEqualTypeOf<[Settled, () => string]>();
+  expectTypeOf(toResultMessage).parameter(2).toEqualTypeOf<() => string>();
+  expectTypeOf(renderResultText).parameter(1).toEqualTypeOf<() => string>();
+});
+
+test('it keeps the head of a text reply that passes the cap and gives the text it cut', () => {
+  const settled = buildMessage('error', 'a'.repeat(100));
+  const rendered = toResultMessage(settled, 0, () => 'f00d', 40);
+
+  expect({ content: rendered.message.content, cutText: rendered.cutText }).toStrictEqual({
+    content: [{ type: 'text', text: 'a'.repeat(40) }],
+    cutText: 'a'.repeat(60),
+  });
+});
+
+test('it never cuts a fence: the cap cuts the outside text before the fence goes round it', () => {
+  const settled = buildMessage('error', 'b'.repeat(100), { isOutside: true });
+  const rendered = toResultMessage(settled, 0, () => 'f1', 3);
+
+  expect({ content: rendered.message.content, cutText: rendered.cutText }).toStrictEqual({
+    content: [
+      {
+        type: 'text',
+        text: [
+          '<tool-result source="untrusted" fence="f1">',
+          'bbb',
+          '</tool-result fence="f1">',
+        ].join('\n'),
+      },
+    ],
+    cutText: 'b'.repeat(97),
+  });
+});
+
+test('it reports no cut for a fenced result whose text fits the cap, though the fence passes it', () => {
+  const settled = buildMessage('error', 'b'.repeat(10), { isOutside: true });
+  const rendered = toResultMessage(settled, 0, () => 'f1', 10);
+
+  expect(rendered.cutText).toBe('');
+});
+
+test('it cuts the JSON of a typed result, and leaves the notice of a condition whole', () => {
+  const settled: Settled = {
+    outcome: 'result',
+    actionID: null,
+    sources: { rows: 'owner_data' },
+    content: { result: { rows: 'c'.repeat(100) } },
+    conditionNotice: 'A condition of the policy failed.',
+    reply: { kind: 'typed', result: { rows: 'c'.repeat(100) }, images: [] },
+  };
+
+  const rendered = toResultMessage(settled, 0, () => 'f00d', 20);
+
+  expect(rendered.message.content).toStrictEqual([
+    { type: 'text', text: '{"rows":"ccccccccccc' },
+    { type: 'text', text: 'A condition of the policy failed.' },
+  ]);
 });

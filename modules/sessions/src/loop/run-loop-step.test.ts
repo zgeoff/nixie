@@ -261,7 +261,7 @@ async function setupTest() {
           },
           readShortIDs: () => Promise.resolve(new Map()),
         }),
-        compaction: { summaryTokens: 2000, toolResultTokens: 50_000 },
+        compaction: { summaryTokens: 2000, toolResultTokens: 50_000, recentTokens: 20_000 },
         memorySettings: { ownerName: 'the owner' },
         messaging: {
           directory: [],
@@ -821,7 +821,7 @@ test("it sums up a transcript at the threshold before the turn's request, and se
   ]);
 });
 
-test("it sends the compaction the turn's own request with the instruction after it, and the next request the summary, the new message and nothing older", async () => {
+test("it sends the compaction the turn's own request with the instruction after it, and the next request the summary, the recent exchange and the new message", async () => {
   const ctx = await setupTest();
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
@@ -863,7 +863,7 @@ test("it sends the compaction the turn's own request with the instruction after 
     messages: compaction.input.messages.slice(sentMessages.length),
     hasSummary: text.includes('You asked what grows in bed 3, and it holds kale.'),
     hasNewMessage: text.includes('And bed 4?'),
-    hasOldAnswer: text.includes('Bed 3 holds kale.'),
+    hasRecentAnswer: text.includes('Bed 3 holds kale.'),
     firstMessage: firstMessage?.erasable.status,
   }).toStrictEqual({
     cacheKey: true,
@@ -876,7 +876,7 @@ test("it sends the compaction the turn's own request with the instruction after 
     ],
     hasSummary: true,
     hasNewMessage: true,
-    hasOldAnswer: false,
+    hasRecentAnswer: true,
     firstMessage: 'shredded',
   });
 });

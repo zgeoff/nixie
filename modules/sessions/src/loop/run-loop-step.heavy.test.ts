@@ -55,6 +55,10 @@ interface RunnerOverrides extends Pick<ConversationRunnerOptions, 'readToolGroup
   // the most tokens a text block of a tool result keeps, which stays at its default unless a test
   // gives one
   readonly toolResultTokens?: number;
+
+  // the most tokens of recent turns that a compaction opens with, which stays at its default unless
+  // a test gives one
+  readonly recentTokens?: number;
 }
 
 async function setupTest() {
@@ -199,6 +203,7 @@ async function setupTest() {
         compaction: {
           summaryTokens: 2000,
           toolResultTokens: overrides.toolResultTokens ?? 50_000,
+          recentTokens: overrides.recentTokens ?? 20_000,
         },
         memorySettings: { ownerName: 'the owner' },
         messaging: {

@@ -38,6 +38,29 @@ test.each<[string, Settled, boolean]>([
     },
     true,
   ],
+  [
+    'a text reply that a record of metadata alone replaced',
+    {
+      outcome: 'error',
+      actionID: null,
+      sources: {},
+      content: { count: 1 },
+      reply: { kind: 'text', text: 'no such note', isError: true },
+    },
+    false,
+  ],
+  [
+    'a text reply with a policy notice that the host adds and the record leaves out',
+    {
+      outcome: 'error',
+      actionID: null,
+      sources: {},
+      content: { message: 'no such note' },
+      conditionNotice: 'A condition of the policy failed.',
+      reply: { kind: 'text', text: 'no such note', isError: true },
+    },
+    true,
+  ],
 ])('#isWholeResultStored gives the answer for %s', (_title, settled, expected) => {
   expect(isWholeResultStored(settled)).toBe(expected);
 });

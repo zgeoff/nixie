@@ -3,11 +3,11 @@ import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { modelInputAddedCodec } from '@heynixie/models';
 import { testStepObservers } from '@heynixie/sandbox';
 import type { StepCallHooks } from '@heynixie/tools/definition';
-import type { KeyedResult } from '@heynixie/tools/run';
+import type { KeyedResult, RenderedResult } from '@heynixie/tools/run';
 import { toResultMessage } from '@heynixie/tools/run';
 import { pickResultLoads } from '@heynixie/tools/search';
 import { mintBlockID } from '@heynixie/wire/text';
-import { buildCappedResult } from './build-capped-result';
+import { buildCutNote } from './build-cut-note';
 import { collectSkillsSeen } from './collect-skills-seen';
 import { collectToolLoads } from './collect-tool-loads';
 import { collectTranscript } from './collect-transcript';
@@ -60,8 +60,8 @@ export function buildCallHooks(loop: LoopStep, message?: number): StepCallHooks 
 }
 
 // The input record holds the result as the model reads it, with the tools a search's result loads,
-// and the bytes of each of its images as attachments. A text block past the cap is cut here, before
-// the first request carries it, so the transcript never changes later. The result record keeps all.
+// and the bytes of each of its images as attachments. The tool's own text past the cap is cut here,
+// before the first request carries it. The result record keeps all of it.
 async function writeToolInput(
   loop: LoopStep,
   tx: WriteTransaction,
@@ -73,15 +73,21 @@ async function writeToolInput(
   }
 
   const run = loop.step.run;
-  const rendered = toResultMessage(written.settled, Number(callKey.split(':')[1]), mintBlockID);
+
+  // countTextTokens counts 4 characters to a token
+  const maxChars = run.compaction.toolResultTokens * 4;
+
+  const rendered = toResultMessage(
+    written.settled,
+    Number(callKey.split(':')[1]),
+    mintBlockID,
+    maxChars,
+  );
+
   const skillsShown = written.settled.skillsShown?.map((skill) => ({ ...skill }));
   const loads = pickResultLoads(written.tool, written.settled);
-
-  const capped = buildCappedResult(rendered.message, {
-    tokens: run.compaction.toolResultTokens,
-    eventID: isWholeResultStored(written.settled) ? written.sequence : null,
-  });
-
+  const wholeEvent = isWholeResultStored(written.settled) ? written.sequence : null;
+  const capped = placeCutNote(rendered.message, rendered.cutText, wholeEvent);
   const message = loads === null ? capped : { ...capped, loads };
 
   const payload = modelInputAddedCodec.parse({
@@ -102,4 +108,27 @@ async function writeToolInput(
       attachments: rendered.images,
     },
   ]);
+}
+
+// A result whose text the cap cut gets a note in the block after that text, so the note never sits
+// inside a fence.
+function placeCutNote(
+  message: RenderedResult['message'],
+  cutText: string,
+  eventID: number | null,
+): RenderedResult['message'] {
+  if (cutText === '') {
+    return message;
+  }
+
+  const [text, ...rest] = message.content;
+
+  return {
+    ...message,
+    content: [
+      ...(text === undefined ? [] : [text]),
+      { type: 'text', text: buildCutNote(cutText, eventID) },
+      ...rest,
+    ],
+  };
 }

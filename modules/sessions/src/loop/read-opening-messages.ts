@@ -16,7 +16,7 @@ export interface OpeningMessages {
 }
 
 // An opening holds no text of an inbox record the step has, so it renders as of that inbox. A
-// compaction passes its summary, which the opening holds with no recent turns.
+// compaction passes its summary, which the opening holds before the newest recent turns.
 export async function readOpeningMessages(
   loop: LoopStep,
   start: SessionStart,
