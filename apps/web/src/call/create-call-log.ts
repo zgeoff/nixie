@@ -1,6 +1,8 @@
+import type { Clock } from '@zgeoff/std';
+
 // The caller can save the recent playback events. Only timing, volume and fixed event names leave this buffer.
-export function createCallLog(nowMs: () => number) {
-  const started = nowMs();
+export function createCallLog(clock: Pick<Clock, 'now' | 'schedule'>) {
+  const started = clock.now();
   const entries: object[] = [];
 
   const record = (event: string, measurement?: unknown) => {
@@ -21,7 +23,10 @@ export function createCallLog(nowMs: () => number) {
       entries.splice(0, 1000);
     }
 
-    entries.push({ elapsedMs: Math.round(nowMs() - started), event, ...levels });
+    // The wall clock can step back, such as when the device syncs its time.
+    const elapsedMs = Math.max(0, Math.round(clock.now() - started));
+
+    entries.push({ elapsedMs, event, ...levels });
   };
 
   return {
@@ -36,11 +41,11 @@ export function createCallLog(nowMs: () => number) {
         new Blob([JSON.stringify(entries)], { type: 'application/json' }),
       );
 
-      link.download = `nixie-call-${nowMs()}.json`;
+      link.download = `nixie-call-${clock.now()}.json`;
 
       link.click();
 
-      setTimeout(() => {
+      clock.schedule(() => {
         URL.revokeObjectURL(link.href);
       }, 1000);
     },
