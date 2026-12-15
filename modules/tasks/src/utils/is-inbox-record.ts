@@ -4,7 +4,6 @@ import { inboxKinds } from './inbox-kinds';
 
 const coreInboxKinds: ReadonlySet<string> = new Set([
   'conversation.clock',
-  'conversation.surroundings',
   'owner_message',
   'timer.fired',
   'action.outcome',

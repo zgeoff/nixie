@@ -20,7 +20,7 @@ import {
 } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { setFaultPointHandler } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
 import {
@@ -316,16 +316,6 @@ async function setupTest() {
       return runNextStep(tasks.context, runner.runStep);
     },
     runNextStep: (runner: Runner) => runNextStep(tasks.context, runner.runStep),
-    readChanges: () => readInbox(tasks.context, conversationTaskID),
-    changeCompany: (hasCompany: boolean, version: number) =>
-      writeInboxRecords(tasks.context, [
-        {
-          kind: 'conversation.surroundings',
-          thread: 'conversation',
-          definitions: tasks.context.definitions(),
-          payload: { hasCompany, version },
-        },
-      ]),
     readAttachments: async (sequence: number) => {
       const found = await readRecordAttachments(tasks.context.log, [sequence]);
 
@@ -388,71 +378,6 @@ async function setupTest() {
     },
   };
 }
-
-test('it opens with the latest company choice once and acknowledges the pending changes', async () => {
-  const ctx = await setupTest();
-
-  const started = await ctx.startRunner([
-    { kind: 'answer', answer: buildMockLoopAnswer('Understood.') },
-  ]);
-
-  await ctx.changeCompany(true, 1);
-  await ctx.changeCompany(false, 2);
-  await ctx.changeCompany(true, 3);
-  await ctx.runNextStep(started.runner);
-
-  const request = JSON.stringify(started.scripted.sent.at(0));
-
-  expect(request.match(/The owner has company\.|I have company/gu)).toStrictEqual([
-    'The owner has company.',
-  ]);
-
-  const remaining = await ctx.readChanges();
-
-  expect(remaining).toStrictEqual([]);
-});
-
-test('it delivers changes after opening in order at the next inbox read', async () => {
-  const ctx = await setupTest();
-
-  const started = await ctx.startRunner([
-    { kind: 'answer', answer: buildMockLoopAnswer('Understood.') },
-    { kind: 'answer', answer: buildMockLoopAnswer('Thanks.') },
-  ]);
-
-  await ctx.sendMessage(started.runner, 'Hello.');
-  await ctx.changeCompany(true, 1);
-  await ctx.changeCompany(false, 2);
-  await ctx.runNextStep(started.runner);
-
-  const request = JSON.stringify(started.scripted.sent.at(1));
-
-  expect(
-    request.match(/The owner has company\.|The owner turned off ‘I have company’\./gu),
-  ).toStrictEqual(['The owner has company.', 'The owner turned off ‘I have company’.']);
-});
-
-test('it opens after compaction with the latest company choice once', async () => {
-  const ctx = await setupTest();
-
-  const full = buildMockLoopAnswer('All done.');
-
-  const started = await ctx.startRunner([
-    { kind: 'answer', answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } } },
-    { kind: 'answer', answer: buildMockLoopAnswer('The watering is done.') },
-    { kind: 'answer', answer: buildMockLoopAnswer('Thanks.') },
-  ]);
-
-  await ctx.sendMessage(started.runner, 'Water the ferns.');
-  await ctx.changeCompany(true, 1);
-  await ctx.runNextStep(started.runner);
-
-  const request = JSON.stringify(started.scripted.sent.at(2));
-
-  expect(request.match(/The owner has company\.|I have company/gu)).toStrictEqual([
-    'The owner has company.',
-  ]);
-});
 
 test('it answers a message and stores the transcript, a kept reply and a finished turn', async () => {
   const ctx = await setupTest();

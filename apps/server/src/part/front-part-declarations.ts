@@ -96,7 +96,6 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             }),
         settings: {
           ...defaultAPISettings,
-          agentName: options.config.agent.names[0] ?? defaultAPISettings.agentName,
           isBackupEnabled: options.config.backup.isEnabled,
           ...(options.config.channels?.push === undefined
             ? {}
