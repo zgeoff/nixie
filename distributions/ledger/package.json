@@ -1,0 +1,26 @@
+{
+  "name": "@heynixie/distribution-ledger",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ledger alone",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/test-utils/**"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/fixtures": "workspace:*",
+    "@heynixie/ledger": "workspace:*"
+  },
+  "devDependencies": {
+    "zod": "catalog:"
+  }
+}

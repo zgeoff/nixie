@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/evaluator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs a model-written program against the typed client within limits",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/test-utils/**"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "acorn": "catalog:",
+    "ts-pattern": "catalog:"
+  }
+}

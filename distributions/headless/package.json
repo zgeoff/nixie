@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/distribution-headless",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Mail on a clock with no model",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/test-utils/**"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit",
+    "demo": "bun src/main.ts"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/fixtures": "workspace:*",
+    "@heynixie/mail": "workspace:*",
+    "zod": "catalog:"
+  }
+}

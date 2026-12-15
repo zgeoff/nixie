@@ -1,0 +1,27 @@
+{
+  "name": "@heynixie/distribution-personal",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Notebook and reminders",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/test-utils/**"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/evaluator": "workspace:*",
+    "@heynixie/fixtures": "workspace:*",
+    "@heynixie/harness-sdk": "workspace:*",
+    "@heynixie/notebook": "workspace:*",
+    "@heynixie/reminders": "workspace:*",
+    "zod": "catalog:"
+  }
+}

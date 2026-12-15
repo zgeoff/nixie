@@ -1,0 +1,30 @@
+{
+  "name": "@heynixie/distribution-commerce",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Vault, browser, purchasing and ledger",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/test-utils/**"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/browser": "workspace:*",
+    "@heynixie/core": "workspace:*",
+    "@heynixie/fixtures": "workspace:*",
+    "@heynixie/ledger": "workspace:*",
+    "@heynixie/merchant": "workspace:*",
+    "@heynixie/purchasing": "workspace:*",
+    "@heynixie/purchasing-browser": "workspace:*",
+    "@heynixie/purchasing-ledger": "workspace:*",
+    "@heynixie/purchasing-vault": "workspace:*",
+    "@heynixie/vault": "workspace:*"
+  }
+}

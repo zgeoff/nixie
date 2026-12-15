@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/purchasing-browser",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Checks out purchases through the browser",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/browser": "workspace:*",
+    "@heynixie/purchasing": "workspace:*"
+  }
+}
