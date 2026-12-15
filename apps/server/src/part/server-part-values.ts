@@ -3,6 +3,7 @@ import type { NoticeSend } from '@heynixie/channels';
 import type { Connections, DatabaseHeldBackend } from '@heynixie/connections/runtime';
 import type { ComputerTools } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
+import type { FeatureID } from '@heynixie/contract';
 import type { DefinitionsExportSweep, SeedResult } from '@heynixie/definitions';
 import type { DeviceStreams } from '@heynixie/devices';
 import type { Mcp } from '@heynixie/mcp';
@@ -20,13 +21,11 @@ import type {
 } from '../conversation/types';
 import type { StartedErasureRunner } from '../erasure/start-erasure-runner';
 import type { ServerMail } from '../mail/create-server-mail';
-import type { PhonePart } from '../phone/start-phone-part';
 import type { ServerResetControl } from '../server/build-server-reset';
-import type { ReminderRuntime, ServerParts } from '../types';
+import type { FeatureContribution, LiveFeatures, ServerParts } from '../types';
 import type { APIGate } from '../utils/build-api-gate';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import type { VaultPart } from '../vault/start-vault-part';
-import type { WalletPart } from '../wallet/start-wallet-part';
 import type { ServerInputs } from './server-inputs';
 import type { CallsPart } from './start-calls-part';
 import type { CodeRunPart } from './start-code-run-part';
@@ -34,7 +33,7 @@ import type { GoogleToolsPart } from './start-google-tools-part';
 import type { RenderPart } from './start-render-part';
 import type { Tools } from './tools';
 
-export interface ServerPartValues {
+export interface ServerPartValues extends Record<`feature:${FeatureID}`, FeatureContribution> {
   readonly inputs: ServerInputs;
   readonly state: ServerParts['state'];
   readonly context: Pick<ServerParts, 'apiContext' | 'inForce' | 'spendContext'> & {
@@ -45,10 +44,8 @@ export interface ServerPartValues {
   readonly sandbox_adapter: Tools['adapter'];
   readonly web_fetch: Tools['webFetch'];
   readonly computer: ComputerTools;
-  readonly phone: PhonePart;
-  readonly reminders: ReminderRuntime;
+  readonly live_features: LiveFeatures;
   readonly vault: VaultPart;
-  readonly wallet: WalletPart;
   readonly vault_default_group: void;
   readonly vault_pending_sweep: void;
   readonly vault_tap_sweep: void;

@@ -61,6 +61,22 @@ If a core part needs an optional part [during startup](../code-layout.md#the-com
 return `null` while the part is still starting. With either declaration, `parts.find` returns `null`
 when the feature is off.
 
+### Shared feature definitions
+
+Register the phone, reminders and wallet once each in
+[the server's feature list](../../../apps/server/src/feature/server-features.ts). Keep the switch
+with the feature. When you move a switch into the list, remove its separate check from
+`listFeaturesOn`. The type check catches a missing switch. Check which readers the feature still
+needs for old records.
+
+Choose a tool group by where the tools belong in the conversation. Within a group, the assistant
+sees tools in registration order even when the server starts their providers in another order.
+Supply a connector for each queued tool in the same feature. If a connector is missing, the server
+refuses to start the tool endpoint.
+
+Never make a feature wait for the tool endpoint at startup. The endpoint already waits for every
+enabled feature in the list, so neither would start.
+
 ## Live work
 
 The server and `nixie sandbox-manifest --needed` use the same part filter. Startup can fail if the

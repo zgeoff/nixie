@@ -10,6 +10,7 @@ import { runServerReminderMoves } from './run-server-reminder-moves';
 export const reminderFeature = buildFeature(
   {
     id: 'reminders',
+    isEnabled: (config) => config.reminders !== null,
     history: { projections: remindersProjections, readExtraArmed: readArmedReminders },
     install: [
       {
@@ -19,9 +20,15 @@ export const reminderFeature = buildFeature(
       },
     ],
     start: startReminders,
+    contribute: (reminders) => ({
+      buildTools: (relatedMemory) => ({
+        group: 'definitions',
+        ...reminders.buildTools(relatedMemory),
+      }),
+      makeReadOffAt: reminders.makeReadOffAt,
+    }),
   },
   {
-    name: 'reminders',
     needs: ['inputs', 'context'],
     buildDependencies: (get) => [get('inputs').options.config.reminders, get('context').apiContext],
   },

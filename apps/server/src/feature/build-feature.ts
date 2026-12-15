@@ -1,10 +1,16 @@
 import type { FeatureID } from '@heynixie/contract';
+import type { RecordTopics } from '@heynixie/log/records';
 import type { ServerPartValues } from '../part/server-part-values';
-import type { AnyPartDeclaration, PartDeclaration } from '../types';
+import type { AnyPartDeclaration, FeatureContribution, PartDeclaration } from '../types';
+import type { EarlyContribution, FeatureConfig, FeatureHistory } from './types';
 
-interface Feature<History, Dependencies extends unknown[], Runtime> {
-  readonly id: FeatureID;
+interface Feature<ID extends FeatureID, History, Dependencies extends unknown[], Runtime> {
+  readonly id: ID;
+  readonly isEnabled: (config: FeatureConfig) => boolean;
   readonly history: History;
+  readonly early?: EarlyContribution;
+  readonly topics?: RecordTopics;
+  readonly contribute: (runtime: Runtime) => FeatureContribution;
   readonly install?: readonly (AnyPartDeclaration<ServerPartValues> & {
     readonly feature?: never;
   })[];
@@ -13,8 +19,7 @@ interface Feature<History, Dependencies extends unknown[], Runtime> {
 
 type PartName = keyof ServerPartValues;
 
-interface Wiring<Name extends PartName, Need extends PartName, Dependencies> {
-  readonly name: Name;
+interface Wiring<Need extends PartName, Dependencies> {
   readonly needs: readonly Need[];
   readonly requires?: readonly FeatureID[];
   readonly buildDependencies: (
@@ -23,21 +28,34 @@ interface Wiring<Name extends PartName, Need extends PartName, Dependencies> {
 }
 
 export function buildFeature<
-  History,
+  History extends FeatureHistory,
   Dependencies extends unknown[],
-  Name extends PartName,
+  ID extends FeatureID,
+  Runtime,
   Need extends PartName,
 >(
-  feature: Feature<History, Dependencies, ServerPartValues[Name]>,
-  wiring: Wiring<Name, Need, readonly [...Dependencies]>,
+  feature: Feature<ID, History, Dependencies, Runtime>,
+  wiring: Wiring<Need, readonly [...Dependencies]>,
 ) {
-  const part: PartDeclaration<ServerPartValues, Name> = {
-    name: wiring.name,
+  const part: PartDeclaration<ServerPartValues, `feature:${ID}`> = {
+    name: `feature:${feature.id}`,
     feature: feature.id,
     needs: wiring.needs,
     ...(wiring.requires === undefined ? {} : { requires: wiring.requires }),
-    start: (parts) => feature.start(...wiring.buildDependencies(parts.get)),
+    start: async (parts) => {
+      const runtime = await feature.start(...wiring.buildDependencies(parts.get));
+
+      return feature.contribute(runtime);
+    },
   };
 
-  return { history: feature.history, install: feature.install ?? [], part };
+  return {
+    id: feature.id,
+    isEnabled: feature.isEnabled,
+    history: feature.history,
+    early: feature.early ?? {},
+    topics: feature.topics ?? null,
+    install: feature.install ?? [],
+    part,
+  };
 }

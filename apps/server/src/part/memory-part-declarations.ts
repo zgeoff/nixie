@@ -27,14 +27,21 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   },
   {
     name: 'erasure',
-    needs: ['server_parts', 'conversation_imp', 'sandbox_runner', 'api_gate', 'log_index'],
-    uses: ['memory', 'phone', 'vault'],
+    needs: [
+      'server_parts',
+      'conversation_imp',
+      'sandbox_runner',
+      'api_gate',
+      'log_index',
+      'live_features',
+    ],
+    uses: ['memory', 'vault'],
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const runner = startErasureRunner(parts, reader);
-      const phone = reader.find('phone');
+      const phone = reader.get('live_features').phone;
 
-      if (phone !== null && phone !== undefined) {
+      if (phone !== null) {
         await parts.cleanup.defer(() => phone.forgetter.stop());
       }
 

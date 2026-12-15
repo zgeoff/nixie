@@ -15,7 +15,7 @@ import type { ActionQueue, ToolDefinition, ToolSource } from '@heynixie/tools/de
 import type { ConnectionScope, WrittenAsk } from '@heynixie/tools/run';
 import type { RenderPart } from '../part/start-render-part';
 import type { buildMandateTool } from '../rule/build-mandate-tool';
-import type { BuildCodingStart, ReminderRuntime } from '../types';
+import type { BuildCodingStart, LiveFeatures } from '../types';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import type { DeviceFetchingOptions } from './make-device-fetching';
 
@@ -37,7 +37,8 @@ export interface ConversationImages {
 }
 
 export interface ConversationEndpointTools {
-  readonly buildReminderTools: ReminderRuntime['buildTools'] | null;
+  readonly buildFeatureTools: LiveFeatures['buildTools'];
+  readonly canSetReminder: boolean;
   readonly webFetch: ToolDefinition;
   readonly computer: readonly ToolDefinition[];
 
@@ -52,9 +53,6 @@ export interface ConversationEndpointTools {
 
   // the tools on the assistant's own mailbox, none without a mailbox
   readonly mail: readonly ToolDefinition[];
-
-  // the tools on the assistant's own phone, none without a phone
-  readonly phone: readonly ToolDefinition[];
 
   // the tools of the Google connector, which each run leaves out while its scopes are missing
   readonly google: readonly ToolDefinition[];

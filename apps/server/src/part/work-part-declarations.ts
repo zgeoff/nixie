@@ -25,11 +25,11 @@ import invariant from 'tiny-invariant';
 import { findConversationClockMs } from '../conversation/find-conversation-clock-ms';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { startDefinitionsExports } from '../definition/start-definitions-exports';
+import { serverFeatures } from '../feature/server-features';
 import { buildServerMailContext } from '../mail/build-server-mail-context';
 import { makePlaceSeed } from '../place/make-place-seed';
 import { queueCheckRunner } from '../queue/queue-check-runner';
 import { startQueueCheckTask } from '../queue/start-queue-check-task';
-import { reminderFeature } from '../reminder/reminder-feature';
 import { buildLoopSettings } from '../sandbox/build-loop-settings';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { startSeedPoll } from '../seed/start-seed-poll';
@@ -64,8 +64,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'start_record',
-    needs: ['server_parts', 'definitions_seed', 'memory'],
-    needsIfEnabled: ['reminders'],
+    needs: ['server_parts', 'definitions_seed', 'memory', 'live_features'],
     start: makeRetriedStart('start_record', async (parts, reader) => {
       const lastAliveAtMs = await readHeartbeat(getHeartbeatPath(parts.config.server.dataDir));
 
@@ -73,7 +72,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         parts.context,
         {
           tools: parts.tools.definitions.map((definition) => definition.name),
-          remindersOff: reader.find('reminders') === null,
+          remindersOff: !reader.get('live_features').canSetReminder,
           personaVersion: parts.inForce.read()?.personaVersion ?? null,
         },
         undefined,
@@ -155,7 +154,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       );
     },
   },
-  ...reminderFeature.install,
+  ...serverFeatures.install,
   {
     name: 'conversation_task',
     needs: ['server_parts', 'start_record'],
@@ -173,9 +172,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'trigger_sources',
-    needs: ['server_parts', 'context', 'conversation_task', 'reminder_moves'],
-    needsIfEnabled: ['reminders'],
-    uses: ['phone'],
+    needs: [
+      'server_parts',
+      'context',
+      'conversation_task',
+      'live_features',
+      ...serverFeatures.installNames,
+    ],
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const writer = parts.context.log.writer;
@@ -183,7 +186,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const startedAtMs = parts.context.clock.now();
 
       const scheduleSource = buildScheduleSource({
-        readConversationOffAt: reader.find('reminders')?.makeReadOffAt(startedAtMs) ?? null,
+        readConversationOffAt: reader.get('live_features').makeReadOffAt?.(startedAtMs) ?? null,
         ...(conversationClockMs === undefined ? {} : { conversationClockMs }),
         db: writer.db,
         clock: parts.context.clock,
@@ -192,14 +195,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       });
 
       const coding = reader.get('context').coding;
-      const phone = reader.find('phone') ?? null;
       const core = buildTriggerCore(parts);
 
       const sources = await startTriggerSources(
         [
           scheduleSource,
           ...(coding === null ? [] : [buildCodingSource(coding.context, coding.adapter)]),
-          ...(phone === null ? [] : [phone.source]),
+          ...reader.get('live_features').sources,
         ],
         core,
       );
@@ -218,7 +220,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     // Reads the assistant's own mailbox, and wakes the model when mail arrives.
     name: 'mail_source',
     feature: 'mail',
-    needs: ['server_parts', 'context', 'conversation_task', 'reminder_moves'],
+    needs: ['server_parts', 'context', 'conversation_task', ...serverFeatures.installNames],
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const mail = reader.get('context').mail;
@@ -241,7 +243,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     // Polls each live Google connection for new mail, and wakes the model when some arrives.
     name: 'gmail_source',
     feature: 'google',
-    needs: ['server_parts', 'conversation_task', 'reminder_moves', 'connections', 'google_tools'],
+    needs: [
+      'server_parts',
+      'conversation_task',
+      ...serverFeatures.installNames,
+      'connections',
+      'google_tools',
+    ],
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const connections = reader.get('connections');
@@ -270,8 +278,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'sandbox_runner',
-    needs: ['inputs', 'server_parts', 'add_images', 'held_credentials'],
-    needsIfEnabled: ['reminders'],
+    needs: ['inputs', 'server_parts', 'add_images', 'held_credentials', 'live_features'],
     uses: ['memory', 'calls', 'connections'],
     start: makeRetriedStart('sandbox_runner', (parts, reader) =>
       startSandboxTaskRunner(parts, {
@@ -281,7 +288,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         loop: buildLoopSettings(
           parts.config,
           reader.get('inputs').options.harness,
-          reader.find('reminders') !== null,
+          reader.get('live_features').canSetReminder,
         ),
       }),
     ),
@@ -455,13 +462,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'notebook',
       'erasure',
       'tool_endpoint',
+      'live_features',
     ],
     uses: [
       'takeover_restart',
       'connections',
       'gmail_source',
       'calls',
-      'phone',
       'vault',
       'vault_default_group',
       'vault_pending_sweep',
@@ -487,7 +494,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         registerHarnessOperations(harness.link, parts.context, {
           calls: reader.find('calls')?.context,
           mail: reader.get('context').mail?.memory ?? null,
-          phone: reader.find('phone')?.fake ?? null,
+          phone: reader.get('live_features').phone?.fake ?? null,
           vault: reader.find('vault')?.service ?? null,
           notebook: reader.get('notebook'),
           apiContext: parts.apiContext,

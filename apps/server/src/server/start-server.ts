@@ -10,6 +10,7 @@ import type { Logger } from '@heynixie/logger';
 import type { ModelCredentials } from '@heynixie/models';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { writeMissedTurns } from '@heynixie/spend';
+import { textSources } from '@heynixie/triggers/wake';
 import { fillComputerLists } from '../computer/fill-computer-lists';
 import type { HeldSlot } from '../credential/create-held-slot';
 import type { DefinitionsExportSettings } from '../definition/resolve-definitions-export';
@@ -21,10 +22,10 @@ import { fillInputEditors } from '../feature/fill-input-editors';
 import { fillProposalKinds } from '../feature/fill-proposal-kinds';
 import { fillToolGroups } from '../feature/fill-tool-groups';
 import { listFeaturesOn } from '../feature/list-features-on';
+import { serverFeatures } from '../feature/server-features';
 import { fillMailLists } from '../mail/fill-mail-lists';
 import { registerServerRecordTopics } from '../part/register-server-record-topics';
 import type { PhoneInputs } from '../phone/create-phone-inputs';
-import { fillPhoneLists } from '../phone/fill-phone-lists';
 import type { SandboxAdapterOptions } from '../sandbox/create-sandbox-adapter';
 import type { SandboxImages } from '../sandbox/load-sandbox-manifest';
 import type { SandboxSettings } from '../sandbox/resolve-sandbox-settings';
@@ -106,17 +107,22 @@ export type ServerPartsOptions = ServerOptions & {
 export async function startServer(options: ServerOptions): Promise<Server> {
   const inputs = await loadServerInputs(options);
 
+  const features = listFeaturesOn(inputs.config);
+  const early = serverFeatures.collectBeforeLog(features);
+
   fillComputerLists(inputs.config);
-  fillBodyFieldReaders(inputs.config);
+  fillBodyFieldReaders(inputs.config, early.bodyFieldReaders);
   fillInputEditors(inputs.config);
   fillDefinitionSections(inputs.config);
   fillInboxKinds(inputs.config);
   fillProposalKinds();
-  fillPhoneLists(inputs.config);
+
+  textSources.set(early.textSources);
+
   fillMailLists(inputs.config);
   fillVaultLists(inputs.config);
   fillWalletLists();
-  fillToolGroups(inputs.config);
+  fillToolGroups(inputs.config, early.toolGroups);
   fillCodingVocabulary();
 
   const cleanup = buildCleanup();
@@ -131,7 +137,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   try {
     const writer = await startLoggedWriter(inputs.config.server.dataDir, {
       log: inputs.log,
-      features: listFeaturesOn(inputs.config),
+      features,
       cleanup,
       ...(writerClock === undefined ? {} : { clock: writerClock }),
     });
