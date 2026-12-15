@@ -257,7 +257,7 @@ export type {
 
 export { moduleSkills } from './skill/module-skills';
 export { definitionSections } from './section/definition-sections';
-export type { SectionFileProblem, SectionValues, ToolRenameWarning } from './types';
+export type { SectionFileProblem, SectionValues } from './types';
 export { readPlaceRuleLists } from './place-rules/read-place-rule-lists';
 export type { PlaceLevelContext } from './place-rules/write-place-level-in-transaction';
 
@@ -265,8 +265,6 @@ export {
   removePlaceFromRules,
   writePlaceLevelInTransaction,
 } from './place-rules/write-place-level-in-transaction';
-
-export type { LegacyPlaceRef } from './snapshot/read-snapshot-policy';
 
 export type {
   NarrowCall,

@@ -58,10 +58,7 @@ export type ConditionFault =
   | 'condition_too_large'
   | 'condition_not_allowed'
   | 'condition_type'
-  | 'condition_note_missing'
-
-  // the condition reads a variable under a name a release retired
-  | 'condition_retired_name';
+  | 'condition_note_missing';
 
 export type ConditionCheck =
   | { readonly ok: true; readonly view: ConditionView }

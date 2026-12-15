@@ -23,18 +23,15 @@ test('it reads the format version and the persona, and lists every other file un
   ).toStrictEqual({
     effects: new Map(),
     places: [],
-    placeTrusts: [],
     formatVersion: 2,
     persona: '# Persona\n',
     skills: [],
     conversationSkills: [],
     prompts: {},
-    retiredPromptKeys: [],
     rules: [],
     budgets: [],
     ruleWarnings: [],
     budgetWarnings: [],
-    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -200,18 +197,15 @@ test('it ignores the prompts map under format 2 and lists its part files as unap
   ).toStrictEqual({
     effects: new Map(),
     places: [],
-    placeTrusts: [],
     formatVersion: 2,
     persona: '# Persona\n',
     skills: [],
     conversationSkills: [],
     prompts: {},
-    retiredPromptKeys: [],
     rules: [],
     budgets: [],
     ruleWarnings: [],
     budgetWarnings: [],
-    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -259,7 +253,6 @@ test('it reads each skill under format 2, and lists none of its files as unappli
   ).toStrictEqual({
     effects: new Map(),
     places: [],
-    placeTrusts: [],
     formatVersion: 2,
     persona: '# Persona\n',
     skills: [
@@ -284,12 +277,10 @@ test('it reads each skill under format 2, and lists none of its files as unappli
     ],
     conversationSkills: ['tide-tables'],
     prompts: {},
-    retiredPromptKeys: [],
     rules: [],
     budgets: [],
     ruleWarnings: [],
     budgetWarnings: [],
-    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -434,7 +425,6 @@ test('it reads a part override from its file and a template inline under format 
   ).toStrictEqual({
     effects: new Map(),
     places: [],
-    placeTrusts: [],
     formatVersion: 3,
     persona: '# Persona\n',
     skills: [],
@@ -445,10 +435,8 @@ test('it reads a part override from its file and a template inline under format 
     },
     rules: [],
     budgets: [],
-    retiredPromptKeys: [],
     ruleWarnings: [],
     budgetWarnings: [],
-    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -730,9 +718,7 @@ test('it reads places.yaml of format 7 and leaves it out of the unapplied files'
     ['persona.md', new TextEncoder().encode('# Persona\n')],
     [
       'places.yaml',
-      new TextEncoder().encode(
-        '- place: "*.library.example.org"\n  trust: read\n  name: Library\n',
-      ),
+      new TextEncoder().encode('- place: "*.library.example.org"\n  name: Library\n'),
     ],
   ]);
 
@@ -745,7 +731,6 @@ test('it reads places.yaml of format 7 and leaves it out of the unapplied files'
     places: [
       {
         key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'read',
         name: 'Library',
       },
     ],
@@ -757,7 +742,7 @@ test('it lists places.yaml unapplied in a format before 7, and reads no place', 
   const files = new Map([
     ['nixie.yaml', new TextEncoder().encode('format: 6\n')],
     ['persona.md', new TextEncoder().encode('# Persona\n')],
-    ['places.yaml', new TextEncoder().encode('- place: example.org\n  trust: read\n')],
+    ['places.yaml', new TextEncoder().encode('- place: example.org\n')],
   ]);
 
   const parsed = parseDefinitions(
@@ -771,11 +756,11 @@ test('it lists places.yaml unapplied in a format before 7, and reads no place', 
   });
 });
 
-test('it refuses the definitions when places.yaml holds one bad line', () => {
+test('it refuses the definitions when places.yaml still holds a trust field', () => {
   const files = new Map([
     ['nixie.yaml', new TextEncoder().encode('format: 7\n')],
     ['persona.md', new TextEncoder().encode('# Persona\n')],
-    ['places.yaml', new TextEncoder().encode('- place: example.org\n  trust: loud\n')],
+    ['places.yaml', new TextEncoder().encode('- place: example.org\n  trust: read\n')],
   ]);
 
   expect(() =>
@@ -786,72 +771,22 @@ test('it refuses the definitions when places.yaml holds one bad line', () => {
   ).toThrow(/places\.yaml/u);
 });
 
-test.each([
-  { keys: ['writer'], manifest: 'writer:\n    safety: prompts/old.md\n' },
-  { keys: ['consolidator'], manifest: 'consolidator: {}\n' },
-  {
-    keys: ['writer', 'consolidator'],
-    manifest: 'writer: {}\n  consolidator:\n    safety: prompts/old.md\n',
-  },
-])('it drops the retired prompt keys $keys, keeps the other prompts and names each', (row) => {
-  const files = new Map([
-    [
-      'nixie.yaml',
-      new TextEncoder().encode(
-        `format: 3\nprompts:\n  ${row.manifest}  task:\n    safety: prompts/safety.md\n`,
-      ),
-    ],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-    ['prompts/safety.md', new TextEncoder().encode('Quote every fact.\n')],
-    ['prompts/old.md', new TextEncoder().encode('Old text.\n')],
-  ]);
-
-  const parsed = parseDefinitions(
-    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-    buildTestTaskSeed(),
-  );
-
-  expect({ keys: parsed.retiredPromptKeys, prompts: parsed.prompts }).toStrictEqual({
-    keys: row.keys.map((key) => `prompts.${key}`),
-    prompts: { task: { parts: { safety: 'Quote every fact.' }, template: null } },
-  });
-});
-
-test.each([2, 3])(
-  'it names a retired prompt key under format %i, whatever the key holds',
-  (format) => {
+test.each(['writer', 'consolidator', 'content-checker', 'retirement-checker'])(
+  'it refuses the prompt key %s like any unknown key',
+  (key) => {
     const files = new Map([
-      [
-        'nixie.yaml',
-        new TextEncoder().encode(
-          `format: ${format}\nprompts:\n  writer: 42\n  consolidator: [1]\n`,
-        ),
-      ],
+      ['nixie.yaml', new TextEncoder().encode(`format: 3\nprompts:\n  ${key}: {}\n`)],
       ['persona.md', new TextEncoder().encode('# Persona\n')],
     ]);
 
-    const parsed = parseDefinitions(
-      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-      buildTestTaskSeed(),
-    );
-
-    expect(parsed.retiredPromptKeys).toStrictEqual(['prompts.writer', 'prompts.consolidator']);
+    expect(() =>
+      parseDefinitions(
+        { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+        buildTestTaskSeed(),
+      ),
+    ).toThrow(key);
   },
 );
-
-test('it still refuses an unknown prompt key beside a retired one, and names only the unknown key', () => {
-  const files = new Map([
-    ['nixie.yaml', new TextEncoder().encode('format: 3\nprompts:\n  writer: {}\n  greeter: {}\n')],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-  ]);
-
-  expect(() =>
-    parseDefinitions(
-      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-      buildTestTaskSeed(),
-    ),
-  ).toThrow(/^(?!.*writer).*greeter/u);
-});
 
 test('it refuses the whole seed when a section reports a fault that refuses', () => {
   definitionSections.set([
@@ -922,142 +857,31 @@ function setupTest() {
   };
 }
 
-test('it reads a rule that lists tools by their old names as the rule with the new names, and warns once for each old name', () => {
+test('it reads a rule that lists a tool by its old name as written', () => {
   const ctx = setupTest();
 
   const parsed = ctx.parse({
-    'rules/web.yaml':
-      'allow-web:\n  outcome: allow\n  tools: [web_fetch, search, web.fetch, tasks.list/sandbox]\n',
+    'rules/web.yaml': 'allow-web:\n  outcome: allow\n  tools: [web_fetch]\n',
   });
 
-  expect(parsed.rules).toMatchObject([
-    { rule: { id: 'allow-web', tools: ['task.list/sandbox', 'web.fetch', 'web.search'] } },
-  ]);
-
-  expect(parsed.toolRenames).toStrictEqual([
-    { kind: 'tool_renamed', path: 'rules/web.yaml', from: 'search', to: 'web.search' },
-    {
-      kind: 'tool_renamed',
-      path: 'rules/web.yaml',
-      from: 'tasks.list/sandbox',
-      to: 'task.list/sandbox',
-    },
-    { kind: 'tool_renamed', path: 'rules/web.yaml', from: 'web_fetch', to: 'web.fetch' },
-  ]);
+  expect(parsed.rules).toMatchObject([{ rule: { id: 'allow-web', tools: ['web_fetch'] } }]);
 });
 
-test('it moves an old tool name in an except block to its current name, with a warning', () => {
+test('it reads a budget that counts a tool by its old name as written', () => {
   const ctx = setupTest();
 
   const parsed = ctx.parse({
-    'rules/web.yaml':
-      'ask-sends:\n  outcome: ask\n  effects: [send]\n  except:\n    - { tools: [web_fetch, mail.send] }\n',
-  });
-
-  expect(parsed.rules).toMatchObject([
-    { rule: { id: 'ask-sends', except: [{ tools: ['mail.send', 'web.fetch'] }] } },
-  ]);
-
-  expect(parsed.toolRenames).toStrictEqual([
-    { kind: 'tool_renamed', path: 'rules/web.yaml', from: 'web_fetch', to: 'web.fetch' },
-  ]);
-});
-
-test('it gives a rule with old tool names the form, and so the hash, of the same rule with the new names', () => {
-  const ctx = setupTest();
-
-  const old = ctx.parse({
-    'rules/web.yaml': 'allow-web:\n  outcome: allow\n  tools: [web_fetch, search]\n',
-  });
-
-  const current = ctx.parse({
-    'rules/web.yaml': 'allow-web:\n  outcome: allow\n  tools: [web.search, web.fetch]\n',
-  });
-
-  expect(old.rules.map((entry) => entry.rule)).toStrictEqual(
-    current.rules.map((entry) => entry.rule),
-  );
-
-  expect(current.toolRenames).toStrictEqual([]);
-});
-
-test('it warns that a condition names a tool by its old name, and leaves the condition as written', () => {
-  const ctx = setupTest();
-
-  const parsed = ctx.parse({
-    'rules/web.yaml':
-      'ask-web:\n  outcome: ask\n  note: Ask before a fetch.\n  cel: \'tool == "web_fetch"\'\n',
-  });
-
-  expect(parsed.rules).toMatchObject([{ rule: { cel: 'tool == "web_fetch"' } }]);
-
-  expect(parsed.toolRenames).toStrictEqual([
-    {
-      kind: 'condition_names_renamed_tool',
-      path: 'rules/web.yaml',
-      ruleID: 'ask-web',
-      from: 'web_fetch',
-      to: 'web.fetch',
-    },
-  ]);
-});
-
-test('it reads an effects override of a tool by its old name as the override of the new name, with a warning', () => {
-  const ctx = setupTest();
-
-  const parsed = ctx.parse({
-    'effects/web.yaml': 'tasks.list:\n  add: [write]\ntime.now:\n  add: [write]\n',
-  });
-
-  expect([...parsed.effects.keys()]).toStrictEqual(['task.list', 'time.now']);
-
-  expect(parsed.toolRenames).toStrictEqual([
-    { kind: 'tool_renamed', path: 'effects/web.yaml', from: 'tasks.list', to: 'task.list' },
-  ]);
-});
-
-test('it names the file that holds an old-name override in its warning, even when an earlier file names the tool in a comment', () => {
-  const ctx = setupTest();
-
-  const parsed = ctx.parse({
-    'effects/a.yaml': '# tasks.list is overridden in b.yaml\ntime.now:\n  add: [write]\n',
-    'effects/b.yaml': 'tasks.list:\n  add: [write]\n',
-  });
-
-  expect(parsed.toolRenames).toStrictEqual([
-    { kind: 'tool_renamed', path: 'effects/b.yaml', from: 'tasks.list', to: 'task.list' },
-  ]);
-});
-
-test('it reads a budget file that counts an old tool as the budget of the renamed tool, with a warning', () => {
-  const ctx = setupTest();
-
-  const parsed = ctx.parse({
-    'budgets/search.yaml':
-      'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\nmy-cap:\n  counts: tool:listen\n  limit: 2\n  period: day\n',
+    'budgets/search.yaml': 'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\n',
   });
 
   expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
-    ['my-cap', 'tool:audio.listen'],
-    ['web.search-day', 'tool:web.search'],
-  ]);
-
-  expect(parsed.toolRenames).toStrictEqual([
-    { kind: 'tool_renamed', path: 'budgets/search.yaml', from: 'listen', to: 'audio.listen' },
-    { kind: 'tool_renamed', path: 'budgets/search.yaml', from: 'search', to: 'web.search' },
+    ['search-day', 'tool:search'],
   ]);
 });
 
-test('it keeps both budgets when a renamed budget would take the ID of one that holds it', () => {
+test('it reads an effects override of a tool by its old name as written', () => {
   const ctx = setupTest();
+  const parsed = ctx.parse({ 'effects/web.yaml': 'tasks.list:\n  add: [write]\n' });
 
-  const parsed = ctx.parse({
-    'budgets/search.yaml':
-      'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\nweb.search-day:\n  counts: tool:web.fetch\n  limit: 3\n  period: day\n',
-  });
-
-  expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
-    ['search-day', 'tool:web.search'],
-    ['web.search-day', 'tool:web.fetch'],
-  ]);
+  expect([...parsed.effects.keys()]).toStrictEqual(['tasks.list']);
 });

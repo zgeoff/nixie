@@ -1559,11 +1559,10 @@ test('it lets @task in a deny rule refuse a call to a destination that the task 
   expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['deny', 3]);
 });
 
-test('it reads an allow rule with no destinations as the 3 keywords for a send, and as written for a read, while its snapshot says so', async () => {
+test('it lets an allow rule with no destinations cover a send to an unmarked address', async () => {
   const ctx = buildTestDecisionPoint({
     places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: 'known' }],
     declaration: buildTestDeclaration({ effects: ['send'], destinations: ['to'] }),
-    inputs: { legacyRules: ['allow-all'] },
     rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
   });
 
@@ -1573,34 +1572,7 @@ test('it reads an allow rule with no destinations as the 3 keywords for a send, 
     buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
   );
 
-  const reader = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['read'], destinations: ['to'] }),
-    inputs: { legacyRules: ['allow-all'] },
-    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
-  });
-
-  const reading = await reader.decide(
-    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
-  );
-
-  expect({
-    known: known.decision.outcome,
-    stranger: stranger.decision.outcome,
-    reading: reading.decision.outcome,
-  }).toStrictEqual({ known: 'allow', stranger: 'ask', reading: 'allow' });
-});
-
-test('it lets a rule with no destinations mean what it says once its snapshot lists no old rule', async () => {
-  const ctx = buildTestDecisionPoint({
-    inputs: { legacyRules: [] },
-    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
-  );
-
-  expect(decided.decision.outcome).toBe('allow');
+  expect([known.decision.outcome, stranger.decision.outcome]).toStrictEqual(['allow', 'allow']);
 });
 
 test('it lets an allow rule that lists destinations cover a call that declares none', async () => {

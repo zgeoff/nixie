@@ -5,36 +5,30 @@ import {
   readRulesInForce,
 } from '@heynixie/definitions';
 import type { LapsedMemoryProposal } from '@heynixie/memory';
-import { isAddressPattern, isToolMatch } from '@heynixie/policy/rules';
+import { isAddressPattern } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import type { ServerParts } from '../types';
-import type { Tools } from './tools';
 
 interface UpgradedMemory {
   readonly listOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
   readonly lapseOpenProposals: () => Promise<void>;
 }
 
-// Says at the start which rules in force cover email addresses, that installs and memory writes ask
-// until a rule allows them, and which memory proposals the upgrade lapsed. Rules that arrived
-// through an approval are in force too, so they are listed.
+// Says at the start which rules in force cover email addresses, and which memory proposals the
+// upgrade lapsed. Rules that arrived through an approval are in force too, so they are listed.
 export async function warnUpgradedRules(
-  parts: Pick<ServerParts, 'context' | 'log'> & { readonly tools: Pick<Tools, 'definitions'> },
+  parts: Pick<ServerParts, 'context' | 'log'>,
   memory: UpgradedMemory,
 ): Promise<void> {
   const rules = await readRulesInForce(parts.context.log.writer.db);
 
-  const memoryWriteTools = parts.tools.definitions
-    .filter((definition) => definition.declaration.effects.includes('memory_write'))
-    .map((definition) => definition.name);
+  const addressRuleIDs = collectAddressRuleIDs(rules);
 
-  const findings = collectUpgradedRules(rules, memoryWriteTools);
-
-  if (findings.addressRuleIDs.length > 0) {
+  if (addressRuleIDs.length > 0) {
     parts.log(
       'policy.rules_cover_addresses',
       {
-        ruleIDs: findings.addressRuleIDs.join(', '),
+        ruleIDs: addressRuleIDs.join(', '),
         action: 'Narrow each rule whose * pattern covers more addresses than you want',
       },
       'warn',
@@ -51,22 +45,6 @@ export async function warnUpgradedRules(
         action:
           'Narrow the destinations of each task whose * pattern covers more addresses than you want',
       },
-      'warn',
-    );
-  }
-
-  if (findings.isInstallRuleMissing) {
-    parts.log(
-      'policy.package_installs_ask',
-      { action: 'Add allow-package-installs from the starter rules, so installs stop asking' },
-      'warn',
-    );
-  }
-
-  if (findings.isMemoryRuleMissing) {
-    parts.log(
-      'policy.memory_writes_ask',
-      { action: 'Add allow-memory-writes from the starter rules, so memory writes stop asking' },
       'warn',
     );
   }
@@ -107,45 +85,14 @@ export async function warnUpgradedRules(
   await memory.lapseOpenProposals();
 }
 
-interface UpgradedRuleFindings {
-  // the allow rules with a destination pattern that holds a `*` and can match an email address
-  readonly addressRuleIDs: readonly string[];
-
-  // true when no allow rule names the package install tool, so each install asks
-  readonly isInstallRuleMissing: boolean;
-
-  // true when no allow rule names a memory tool or the memory_write effect, so each memory write
-  // asks
-  readonly isMemoryRuleMissing: boolean;
-}
-
-const installTool = 'device.add_package';
-
-// What the upgrade changed for the rules in force: a `*` pattern in an allow rule covers addresses
-// now, and an install and a memory write each need a rule that allows them.
-function collectUpgradedRules(
-  rules: readonly RuleInForceEntry[],
-  memoryWriteTools: readonly string[],
-): UpgradedRuleFindings {
-  const allowing = rules.filter((entry) => entry.rule.rule.outcome === 'allow');
-
-  return {
-    addressRuleIDs: allowing
-      .filter((entry) =>
-        (entry.rule.rule.destinations ?? []).some((pattern) => isAddressPattern(pattern)),
-      )
-      .map((entry) => entry.ruleID),
-    isInstallRuleMissing: !allowing.some((entry) =>
-      (entry.rule.rule.tools ?? []).includes(installTool),
-    ),
-    isMemoryRuleMissing: !allowing.some(
-      (entry) =>
-        (entry.rule.rule.effects ?? []).includes('memory_write') ||
-        (entry.rule.rule.tools ?? []).some((pattern) =>
-          memoryWriteTools.some((tool) => isToolMatch(pattern, tool)),
-        ),
-    ),
-  };
+// The allow rules with a destination pattern that holds a `*` and can match an email address.
+function collectAddressRuleIDs(rules: readonly RuleInForceEntry[]): readonly string[] {
+  return rules
+    .filter((entry) => entry.rule.rule.outcome === 'allow')
+    .filter((entry) =>
+      (entry.rule.rule.destinations ?? []).some((pattern) => isAddressPattern(pattern)),
+    )
+    .map((entry) => entry.ruleID);
 }
 
 // The task definitions in force whose destinations hold a `*` pattern that can match an email

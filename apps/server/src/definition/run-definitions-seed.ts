@@ -19,17 +19,10 @@ export function runDefinitionsSeed(parts: SeedParts): Promise<SeedResult> {
       onBudgetWarning: (warning) => {
         parts.log('definitions.budget_skipped', { ...warning }, 'warn');
       },
-      onToolRenamed: (warning) => {
-        parts.log('definitions.tool_renamed', { ...warning }, 'warn');
-      },
-      onRetiredPromptKey: (key) => {
-        parts.log('definitions.prompt_key_retired', { key }, 'warn');
-      },
       onTaskWarning: (warning) => {
         const event = match(warning)
           .with({ kind: 'field_unknown' }, () => 'definitions.task_skipped')
           .with({ kind: 'tool_dropped' }, () => 'definitions.task_tool_dropped')
-          .with({ kind: 'tool_renamed' }, () => 'definitions.tool_renamed')
           .with({ kind: 'log_ignored' }, () => 'definitions.task_log_ignored')
           .exhaustive();
 
@@ -37,37 +30,6 @@ export function runDefinitionsSeed(parts: SeedParts): Promise<SeedResult> {
       },
       onSectionProblem: (problem) => {
         parts.log(problem.event, { path: problem.path, reason: problem.reason }, 'warn');
-      },
-      onPlaceRuleKept: (ruleID) => {
-        parts.log(
-          'definitions.place_rule_kept',
-          { ruleID, action: 'The repo holds this place rule, so the upgrade left it as written' },
-          'warn',
-        );
-      },
-      onPlaceTrust: (warning) => {
-        parts.log(
-          'definitions.place_trust_moved',
-          {
-            place: warning.place,
-            trust: warning.trust,
-            action: 'Move this trust into a place rule of a rules file',
-          },
-          'warn',
-        );
-      },
-      onLegacyRules: (ruleIDs) => {
-        parts.log(
-          'definitions.rules_read_with_old_destinations',
-          {
-            ruleIDs: ruleIDs.join(', '),
-            action:
-              'These allow rules name no destinations, so a send or a write reaches only the ' +
-              'places you know, your own places and the places of a task. Merge the export pull ' +
-              'request, or write the destinations into each rule, to end this reading',
-          },
-          'warn',
-        );
       },
       source: parts.source,
       tasks: parts.tasks,
