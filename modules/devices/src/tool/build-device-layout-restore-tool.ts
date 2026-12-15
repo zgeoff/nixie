@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readLayoutBindings } from '../layout/read-layout-bindings';
 import { readSavedLayouts } from '../layout/read-saved-layouts';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
 import { formatSavedNames } from './format-saved-names';
-import { noteDeclaration } from './note-declaration';
 import { pickLayoutRefusal } from './pick-layout-refusal';
 import { refuseDevice } from './refuse-device';
 import { savedLayoutInput } from './saved-layout-input';
@@ -81,11 +81,12 @@ export function buildDeviceLayoutRestoreTool(options: DeviceToolOptions): ToolDe
         return Promise.resolve({ destinations });
       }
 
-      return Promise.resolve({ destinations, effects: ['note', 'read'] });
+      return Promise.resolve({ destinations, effects: ['write', 'fetch'] });
     },
     output: outputSchema,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['write'],
       results: {
         device: 'owner_data',
         name: 'owner_data',

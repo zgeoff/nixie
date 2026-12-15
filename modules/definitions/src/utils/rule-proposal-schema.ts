@@ -1,5 +1,5 @@
 import { budgetPeriods, storedBudgetCountsSchema } from '@heynixie/policy/budget';
-import { effectNames } from '@heynixie/policy/rules';
+import { storedEffectNames } from '@heynixie/policy/rules';
 import { z } from 'zod';
 
 const ruleSideSchema = z.object({ hash: z.string(), sentence: z.string() }).nullable();
@@ -37,7 +37,7 @@ export const ruleProposalSchema = z.object({
 
   // effects that leave a tool, which wait for your approval as the rules do
   effectChanges: z
-    .object({ tool: z.string(), remove: z.enum(effectNames).array() })
+    .object({ tool: z.string(), remove: z.enum(storedEffectNames).array() })
     .array()
     .default([]),
 

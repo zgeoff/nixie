@@ -92,7 +92,7 @@ test('it returns null when no rule matches the call', () => {
 });
 
 test('it gives the same verdict for the same rules in any order', () => {
-  const effects: readonly Effect[] = ['read', 'send', 'delete', 'note'];
+  const effects: readonly Effect[] = ['read', 'send', 'delete', 'write'];
 
   const fieldsArbitrary = {
     tools: fc.uniqueArray(fc.constantFrom('mail.send', 'mail.*', 'files.remove', 'task.start'), {

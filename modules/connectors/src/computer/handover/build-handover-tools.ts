@@ -47,7 +47,7 @@ function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['reason'],
@@ -91,7 +91,7 @@ function buildCancelTool(options: ComputerToolOptions): ToolDefinition {
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

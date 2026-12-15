@@ -35,7 +35,7 @@ export function buildMomentLinkTool(
     }),
     output: z.strictObject({ momentID: z.string(), version: wholeNumber() }),
     declaration: {
-      effects: ['note'],
+      effects: ['memory_write'],
       destinations: [],
       amount: null,
       content: [],

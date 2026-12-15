@@ -60,7 +60,7 @@ export function buildNotebookWriteTool(
     input: inputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['title', 'body', 'tags', 'checklist'],

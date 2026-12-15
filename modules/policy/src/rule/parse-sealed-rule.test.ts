@@ -1,5 +1,18 @@
 import { expect, test } from 'bun:test';
-import { parseSealedRule } from './parse-sealed-rule';
+import { hasRetiredEffect, parseSealedRule } from './parse-sealed-rule';
+
+test('it catches a retired effect in either part of a rule before approval', () => {
+  expect(hasRetiredEffect({ outcome: 'ask', effects: ['note'] })).toBe(true);
+  expect(hasRetiredEffect({ outcome: 'ask', except: [{ effects: ['note'] }] })).toBe(true);
+  expect(hasRetiredEffect({ outcome: 'ask', note: 'Read a note.' })).toBe(false);
+});
+
+test('it reads a previously sealed rule with the retired note effect', () => {
+  expect(parseSealedRule({ outcome: 'allow', effects: ['note'] })).toStrictEqual({
+    outcome: 'allow',
+    effects: ['note'],
+  });
+});
 
 test.each([
   ['the retired field definitions', { outcome: 'allow', definitions: ['inbox-triage'] }],

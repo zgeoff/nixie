@@ -3,9 +3,9 @@ import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
+import { deviceDeclaration } from './device-declaration';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { pickShowRefusal } from './pick-show-refusal';
 import { refuseDevice } from './refuse-device';
 import { resolveScreenImages } from './resolve-screen-images';
@@ -55,7 +55,8 @@ export function buildDeviceShowTool(options: DeviceToolOptions): ToolDefinition 
     input: showInput,
     output: showOutput,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['write'],
       content: ['content'],
       results: {
         shown: 'owner_data',

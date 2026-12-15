@@ -51,7 +51,7 @@ export function buildSkillEditTool(context: SkillToolsContext): ToolDefinition {
       related: relatedMemoryOutput.exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['body', 'changes', 'append'],

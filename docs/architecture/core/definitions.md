@@ -163,13 +163,12 @@ while the name is free. The user keeps the files and history. The assistant cann
 user supplied or installed. Rules that ask about or deny `skill.write` also cover `skill.edit` and
 `skill.retire`. To allow those tools by name, list them explicitly.
 
-A skill written inside nixie takes effect when the rules allow the write, and an ask rule holds the
-write as an action proposal. The starter rule `allow-notes` allows skill and prompt writes, so an
-upgraded deployment needs no change unless the user removed that rule. A written skill in force
-takes precedence over a source skill of the same name. When you vendor a skill, nixie opens a pull
-request with the upstream files and lock entry. nixie refuses to overwrite a skill that the repo
-holds without a lock entry. The seed can put the vendored version in force after reading it from the
-source.
+You can allow the assistant to edit skills and ask before it edits the prompt. Keep the starter rule
+`allow-skills` and change the outcome of `allow-prompts` to `ask`. You can review the proposed
+prompt edit in an action proposal. A written skill in force takes precedence over a source skill of
+the same name. When you vendor a skill, nixie opens a pull request with the upstream files and lock
+entry. nixie refuses to overwrite a skill that the repo holds without a lock entry. The seed can put
+the vendored version in force after reading it from the source.
 
 ### Covered tools
 

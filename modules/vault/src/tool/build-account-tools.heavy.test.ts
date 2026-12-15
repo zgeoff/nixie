@@ -810,7 +810,7 @@ test('it declares the sign-in tools queued, and add_origin with the effect that 
   ]);
 
   expect(declared).toStrictEqual([
-    ['account.list', 'direct', ['note']],
+    ['account.list', 'direct', ['read']],
     ['account.inspect', 'direct', ['read']],
     ['account.sign_in', 'queued', ['sign_in']],
     ['account.sign_up', 'queued', ['account_create']],

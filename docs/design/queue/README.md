@@ -15,6 +15,5 @@ to see how nixie works.
 | Devices         | [Camera, speaker and microphone](devices.md)              |
 | Forgetting      | [Forget a vault entry from a record](erasure.md)          |
 | Offsite backups | [The offsite replica](offsite-replica.md)                 |
-| Policy          | [Tool effects and standing permission](tool-effects.md)   |
 | Storage         | [Private project storage](private-storage.md)             |
 | Widgets         | [Reusable device widgets](widgets.md)                     |

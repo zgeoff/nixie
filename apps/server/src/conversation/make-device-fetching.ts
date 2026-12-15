@@ -59,7 +59,7 @@ export function makeDeviceFetching(options: DeviceFetchingOptions): DeviceFetchi
         definitionID: stored.inputs.definitionID,
         args: stored.input,
         destinations: hosts.map((host) => ({ value: host })),
-        effects: ['read'],
+        effects: ['fetch'],
         sources: stored.inputs.sources,
         at: options.clock.now(),
         turnMessageSequence: stored.inputs.turnMessageSequence,

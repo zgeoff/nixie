@@ -50,6 +50,7 @@ test.each([
 
 test.each([
   ['an unknown field', 'allow-reads:\n  outcome: allow\n  effect: [read]\n', '/allow-reads'],
+  ['the retired note effect', 'draft:\n  outcome: allow\n  effects: [note]\n', '/draft/effects/0'],
   [
     'an unknown effect',
     'allow-reads:\n  outcome: allow\n  effects: [teleport]\n',

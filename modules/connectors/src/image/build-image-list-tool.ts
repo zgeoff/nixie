@@ -3,9 +3,9 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageDeclaration } from './image-declaration';
 import { imageIDInput } from './image-id-input';
 import type { ImageTables } from './image-tables';
-import { noteDeclaration } from './note-declaration';
 import { readImageEntry } from './read-image-entry';
 import { readImageNames } from './read-image-names';
 import { readImagePrompts } from './read-image-prompts';
@@ -56,7 +56,7 @@ export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
       'images are left.',
     input: listInput,
     output: listOutput.output,
-    declaration: { ...noteDeclaration, results: listOutput.results },
+    declaration: { ...imageDeclaration, effects: ['read'], results: listOutput.results },
     execution: 'direct',
     run: async (call) => {
       const input = call.input;

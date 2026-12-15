@@ -10,6 +10,15 @@ older release's compatibility with the database, configuration and shared format
 1. Read the release notes for the target release and any releases you skip. Check for required
    deployment changes and whether you can return to the release you run now.
 
+   If your rules, task grants or tool overrides use the `note` effect, replace it before starting
+   the new server. Only historical records can still contain that effect. Compare your grants with
+   the [starter rules](../../deploy/compose/definitions/rules/starter.yaml). Name the tools in broad
+   write rules, since a destination filter still matches calls with no destination. Check broad read
+   and schedule rules too. Under the new defaults, you approve saved layout deletion.
+
+   Stop the old server before switching definitions. Start the new server with the updated rules. If
+   you roll back, restore the previous rules and server together.
+
    Before upgrading to widgets, record any layouts you want to rebuild. The upgrade clears region
    contents and saved layouts once. It keeps the grids, enrolled devices, settings and independent
    files and images. Upgrade the web client too, then reload each screen.
@@ -107,14 +116,13 @@ older release's compatibility with the database, configuration and shared format
    - To see and edit the budgets of the paid tools, set `format: 5` in your repo's `nixie.yaml` and
      copy [`budgets/paid-tools.yaml`](../../deploy/compose/definitions/budgets/paid-tools.yaml) into
      it. Without that file, nixie keeps the same amounts.
-   - Expect a skill write to apply at once, and a prompt write to open its pull request at once. The
-     starter rule `allow-notes` allows both, so you need no change unless you removed that rule. To
-     see what a skill write changed, press View on its notice in the conversation. While that
-     written skill is still in force, the view shows Undo. Press it to put back your definitions
-     repo's version, or to remove a skill the repo lacks. A server that your config adds or widens
-     applies at start, and an open or lapsed proposal for one closes at that start. A server that an
-     earlier release held after you declined it stays held: change its entry, or remove it and add
-     it again, to apply it.
+   - With the starter rules, expect a skill write to apply at once and a prompt write to open its
+     pull request at once. To see what a skill write changed, press View on its notice in the
+     conversation. While that written skill is still in force, the view shows Undo. Press it to put
+     back your definitions repo's version, or to remove a skill the repo lacks. A server that your
+     config adds or widens applies at start, and an open or lapsed proposal for one closes at that
+     start. A server that an earlier release held after you declined it stays held: change its
+     entry, or remove it and add it again, to apply it.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see

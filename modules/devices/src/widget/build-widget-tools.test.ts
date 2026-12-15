@@ -82,6 +82,13 @@ test('it defers all ten tools and registers them before storage starts', async (
 test('it prepares exactly the hosts on the specified revision and refuses the earlier draft after a replacement', async () => {
   const ctx = await setupTest();
 
+  const initial = await ctx.ctx.prepare('widget.publish', {
+    widget: ctx.widget,
+    revision: ctx.revision,
+  });
+
+  expect(initial).toStrictEqual({ destinations: [] });
+
   const next = await ctx.call('widget.edit', {
     widget: ctx.widget,
     revision: ctx.revision,
@@ -95,7 +102,7 @@ test('it prepares exactly the hosts on the specified revision and refuses the ea
     revision: next['revision'],
   });
 
-  expect(live).toStrictEqual({ destinations: ['forecast.test'], effects: ['note', 'read'] });
+  expect(live).toStrictEqual({ destinations: ['forecast.test'], effects: ['write', 'fetch'] });
 
   const stale = await ctx.ctx.prepare('widget.publish', {
     widget: ctx.widget,

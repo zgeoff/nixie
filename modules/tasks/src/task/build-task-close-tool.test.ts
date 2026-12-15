@@ -333,13 +333,13 @@ test('it sends the conversation no message for 34 closes in one step', async () 
   expect(inbox).toHaveLength(before.length);
 });
 
-test('it declares a note effect with no destination, so the starter rule allows it', async () => {
+test('it declares a write with no destination', async () => {
   const ctx = await setupTest();
 
   const tool = buildTaskCloseTool(ctx.context, buildStartedDirectory('placeholder'));
 
   expect(tool.declaration).toStrictEqual({
-    effects: ['note'],
+    effects: ['write'],
     destinations: [],
     amount: null,
     content: [],

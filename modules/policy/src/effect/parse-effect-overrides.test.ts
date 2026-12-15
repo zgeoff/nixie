@@ -14,6 +14,8 @@ test('it reads the add and remove lists of each tool', () => {
 
 test.each([
   ['an unknown effect', 'mail.draft:\n  add: [teleport]\n', 'add.0'],
+  ['adding the retired note effect', 'mail.draft:\n  add: [note]\n', 'add.0'],
+  ['removing the retired note effect', 'mail.draft:\n  remove: [note]\n', 'remove.0'],
   ['an override that changes nothing', 'mail.draft:\n  add: []\n', 'at least one effect'],
   [
     'an effect in both lists',

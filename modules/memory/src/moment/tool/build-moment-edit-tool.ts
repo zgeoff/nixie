@@ -63,7 +63,7 @@ export function buildMomentEditTool(moments: Pick<MomentStore, 'edit'>): ToolDef
       reflectionID: z.string().exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['memory_write'],
       destinations: [],
       amount: null,
       content: ['title', 'reflection'],

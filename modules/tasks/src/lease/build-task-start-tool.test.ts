@@ -40,7 +40,7 @@ async function setupTest() {
       describeInput: () =>
         z.strictObject({ runner: z.literal('atc'), name: z.string(), brief: z.string() }),
       declaration: {
-        effects: ['note'],
+        effects: ['coding_start'],
         destinations: [],
         amount: null,
         content: ['name', 'brief'],

@@ -5,9 +5,9 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { runDevicePreview } from '../preview/run-device-preview';
 import { writeDeviceCopy } from '../record/write-device-copy';
+import { deviceDeclaration } from './device-declaration';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 
 const errorsSchema = z
@@ -44,7 +44,8 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
     }),
     output: outputSchema,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['read'],
       results: {
         device: 'owner_data',
         width: 'owner_data',
@@ -56,6 +57,13 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
         refused: 'owner_data',
         message: 'untrusted',
       },
+    },
+    prepare: (input) => {
+      if (input['save'] === true) {
+        return Promise.resolve({ destinations: [], effects: ['read', 'write'] });
+      }
+
+      return Promise.resolve({ destinations: [] });
     },
     execution: 'direct',
     run: async (call, context) => {

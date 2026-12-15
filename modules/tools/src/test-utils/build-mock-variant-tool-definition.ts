@@ -10,7 +10,7 @@ export function buildMockVariantToolDefinition(
   return buildMockJsonToolDefinition({
     name: 'jobs_start',
     input: { properties: { kind: { type: 'string' } }, required: ['kind', 'query'] },
-    declaration: { effects: ['note'] },
+    declaration: { effects: ['schedule'] },
     variants: {
       pick: (input) =>
         typeof input === 'object' && input !== null && 'kind' in input && input.kind === 'risky'
@@ -18,14 +18,14 @@ export function buildMockVariantToolDefinition(
           : 'plain',
       declarations: {
         plain: {
-          effects: ['note'],
+          effects: ['schedule'],
           destinations: [],
           amount: null,
           content: [],
           results: { text: 'owner_data' },
         },
         risky: {
-          effects: ['note'],
+          effects: ['schedule'],
           destinations: [],
           amount: null,
           content: ['query'],

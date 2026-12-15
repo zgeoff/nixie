@@ -53,10 +53,10 @@ async function setupTest(maxHours = 24) {
   return { ...started, tool, call, readProposedThreads };
 }
 
-test('it declares the note effect, which only writes a proposal', async () => {
+test('it declares a write for proposing a mandate', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.tool.declaration.effects).toStrictEqual(['note']);
+  expect(ctx.tool.declaration.effects).toStrictEqual(['write']);
 });
 
 test('it writes a pending proposal and returns what the owner will see on the card', async () => {

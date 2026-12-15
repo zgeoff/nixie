@@ -36,7 +36,6 @@
           "enum": [
             "read",
             "fetch",
-            "note",
             "memory_write",
             "write",
             "delete",
@@ -239,7 +238,6 @@
                 "enum": [
                   "read",
                   "fetch",
-                  "note",
                   "memory_write",
                   "write",
                   "delete",

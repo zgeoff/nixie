@@ -2,7 +2,7 @@ import { createShortID } from '@heynixie/db/database';
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Rule, RuleGroupNames } from '@heynixie/policy/rules';
-import { parseSealedRule, ruleGroupNames } from '@heynixie/policy/rules';
+import { hasRetiredEffect, parseSealedRule, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -154,7 +154,7 @@ async function writeApproval(
 
   const rule = findSealedRule(record);
 
-  if (rule === null) {
+  if (rule === null || hasRetiredEffect(rule)) {
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' } };
   }
 

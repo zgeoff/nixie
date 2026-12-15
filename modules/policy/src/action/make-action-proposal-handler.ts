@@ -14,7 +14,7 @@ import invariant from 'tiny-invariant';
 import { buildCardPlaceOffer } from '../place/build-card-place-offer';
 import { parseProposedPlaces } from '../place/parse-proposed-places';
 import type { PlaceContext } from '../place/place-context';
-import { parseSealedRule } from '../rule/parse-sealed-rule';
+import { hasRetiredEffect, parseSealedRule } from '../rule/parse-sealed-rule';
 import type { Rule } from '../types';
 import { actionAnsweredCodec } from './action-answered-codec';
 import { actionProposedCodec } from './action-proposed-codec';
@@ -531,5 +531,5 @@ function findRule(
   const { id: _id, ...body } = fields.rule;
   const rule = parseSealedRule(body);
 
-  return rule === null ? null : { ruleID: fields.ruleID, rule };
+  return rule === null || hasRetiredEffect(rule) ? null : { ruleID: fields.ruleID, rule };
 }

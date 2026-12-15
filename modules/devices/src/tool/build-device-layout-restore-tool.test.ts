@@ -72,6 +72,38 @@ test('it refuses an unknown name and lists the saved names', async () => {
   });
 });
 
+test('it adds a fetch for each distinct source host only when the saved layout needs one', async () => {
+  const ctx = await startTestDevices({ fetching: { allowedHosts: [] } });
+  const screen = await ctx.seed.screenOnDevice();
+
+  const device = screen.deviceID;
+
+  ctx.streams.open(device, { width: 640, height: 480, pixelRatio: 1 });
+
+  await ctx.seed.layout(device);
+  await ctx.call('device.layout_save', { device, name: 'empty' });
+
+  const instance = await seedWidget(ctx, {
+    html: '<output></output>',
+    fetches: [
+      { url: 'https://market.example/open' },
+      { url: 'https://market.example/close' },
+      { url: 'https://weather.example/today' },
+    ],
+  });
+
+  await ctx.call('device.region', { device, region: 'pond', instance });
+  await ctx.call('device.layout_save', { device, name: 'reports' });
+
+  const empty = await ctx.prepare('device.layout_restore', { device, name: 'empty' });
+  const reports = await ctx.prepare('device.layout_restore', { device, name: 'reports' });
+
+  expect([empty, reports]).toStrictEqual([
+    { destinations: [] },
+    { destinations: ['market.example', 'weather.example'], effects: ['write', 'fetch'] },
+  ]);
+});
+
 test('it restores the grid and every region content in one call', async () => {
   const ctx = await setupTest();
 

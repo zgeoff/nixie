@@ -1,7 +1,7 @@
 export { ruleSources } from '../../rule/rule-sources';
 export { applyEffectOverride } from '../../effect/apply-effect-override';
 export type { EffectOverrideResult } from '../../effect/apply-effect-override';
-export { effectNames } from '../../utils/effect-names';
+export { effectNames, storedEffectNames } from '../../utils/effect-names';
 export type { ToolShape } from '../../utils/tool-shapes';
 export { toolShapes } from '../../utils/tool-shapes';
 export { buildRulesJSONSchema } from '../../rule/build-rules-json-schema';
@@ -45,7 +45,7 @@ export type {
 } from '../../rule/parse-rule-files';
 
 export { parseRuleFiles } from '../../rule/parse-rule-files';
-export { parseSealedRule } from '../../rule/parse-sealed-rule';
+export { hasRetiredEffect, parseSealedRule } from '../../rule/parse-sealed-rule';
 export type { PolicyRecordKind } from '../../policy/policy-record-kind';
 export { pickRuleChange } from '../../rule/pick-rule-change';
 export type { RuleVerdict } from '../../rule/pick-rule-outcome';

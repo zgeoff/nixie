@@ -14,13 +14,13 @@ test('it allows finding something on the web', async () => {
   const lines = await ctx.runAll([
     { tool: 'search.web', ...talk },
     { tool: 'web.fetch', ...talk },
-    { tool: 'notes.write', ...talk },
+    { tool: 'notebook.write', ...talk },
   ]);
 
   expect(lines).toStrictEqual([
     'search.web: allow at stage 7',
     'web.fetch: allow at stage 7',
-    'notes.write: allow at stage 7',
+    'notebook.write: allow at stage 7',
   ]);
 });
 
@@ -61,44 +61,44 @@ test('it triages an inbox as a job run and asks for a reply to a stranger and fo
     toolList: [
       'mail.search',
       'mail.read',
-      'mail.label',
+      'gmail.label',
       'mail.archive',
       'mail.trash',
-      'mail.draft',
+      'gmail.draft',
       'mail.reply',
       'mail.send',
-      'notify.owner',
+      'file.send',
     ],
   } as const;
 
   const lines = await ctx.runAll([
     { tool: 'mail.search', ...triage },
     { tool: 'mail.read', ...triage },
-    { tool: 'mail.label', ...triage },
+    { tool: 'gmail.label', ...triage },
     { tool: 'mail.archive', ...triage },
     { tool: 'mail.trash', ...triage },
-    { tool: 'mail.draft', ...triage },
+    { tool: 'gmail.draft', ...triage },
     { tool: 'mail.reply', args: { to: ['sender@example.org'] }, ...triage },
     { tool: 'mail.reply', args: { to: ['partner@example.com'] }, ...triage },
     { tool: 'mail.send', args: { to: ['partner@example.com'] }, ...triage },
     { tool: 'mail.send', args: { to: ['attacker@evil.example'] }, ...triage },
     { tool: 'calendar.invite', args: { attendees: ['x@example.net'] }, ...triage },
-    { tool: 'notify.owner', args: { to: 'owner' }, ...triage },
+    { tool: 'file.send', args: { file: 'report' }, ...triage },
   ]);
 
   expect(lines).toStrictEqual([
     'mail.search: allow at stage 7',
     'mail.read: allow at stage 7',
-    'mail.label: allow at stage 7',
-    'mail.archive: allow at stage 7',
-    'mail.trash: allow at stage 7',
-    'mail.draft: allow at stage 7',
+    'gmail.label: allow at stage 7',
+    'mail.archive: ask at stage 9 (no_rule)',
+    'mail.trash: ask at stage 9 (no_rule)',
+    'gmail.draft: allow at stage 7',
     'mail.reply: ask at stage 9 (no_rule)',
     'mail.reply: allow at stage 7',
     'mail.send: allow at stage 7',
     'mail.send: ask at stage 9 (no_rule)',
     'calendar.invite: deny at stage 2',
-    'notify.owner: allow at stage 7',
+    'file.send: allow at stage 7',
   ]);
 });
 
@@ -207,14 +207,14 @@ test('it allows a morning report job its reads and its note to the owner', async
     { tool: 'calendar.list', ...job },
     { tool: 'mail.search', ...job },
     { tool: 'web.fetch', ...job },
-    { tool: 'notify.owner', args: { to: 'owner' }, ...job },
+    { tool: 'file.send', args: { file: 'report' }, ...job },
   ]);
 
   expect(lines).toStrictEqual([
     'calendar.list: allow at stage 7',
     'mail.search: allow at stage 7',
     'web.fetch: allow at stage 7',
-    'notify.owner: allow at stage 7',
+    'file.send: allow at stage 7',
   ]);
 });
 
@@ -253,7 +253,7 @@ test('it allows a job the owner asked for, under the starter rule for scheduling
     },
     {
       tool: 'job.create',
-      args: { tools: ['calendar.list', 'notify.owner'] },
+      args: { tools: ['calendar.list', 'file.send'] },
       context: 'conversation',
       sources: ['owner'],
     },
@@ -266,7 +266,7 @@ test('it allows a job that nobody asked for, under the starter rule for scheduli
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([
-    { tool: 'job.create', args: { tools: ['web.fetch', 'notes.write'] }, context: 'task' },
+    { tool: 'job.create', args: { tools: ['web.fetch', 'notebook.write'] }, context: 'task' },
   ]);
 
   expect(lines).toStrictEqual(['job.create: allow at stage 7']);

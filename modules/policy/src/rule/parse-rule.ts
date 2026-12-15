@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { RuleForm } from '../types';
-import { ruleBodySchema } from './rule-body-schema';
+import { storedRuleBodySchema } from './rule-body-schema';
 import { ruleIDPattern } from './rule-id-pattern';
 import { toRuleForm } from './to-rule-form';
 
@@ -10,5 +10,5 @@ export function parseRule(value: unknown): RuleForm {
   const stored = storedRuleSchema.parse(value);
   const { id, ...body } = stored;
 
-  return toRuleForm({ id, ...ruleBodySchema.parse(body) });
+  return toRuleForm({ id, ...storedRuleBodySchema.parse(body) });
 }

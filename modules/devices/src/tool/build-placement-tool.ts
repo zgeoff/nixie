@@ -3,8 +3,8 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readWidgetPlacement } from '../widget/read-widget-placement';
 import { clearRegion } from './clear-region';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { readRegionCall } from './read-region-call';
 import { refuseDevice } from './refuse-device';
 import { regionInput } from './region-input';
@@ -28,7 +28,8 @@ export function buildPlacementTool(options: DeviceToolOptions): ToolDefinition {
       message: z.string().exactOptional(),
     }),
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['write'],
       results: {
         device: 'owner_data',
         region: 'owner_data',
@@ -86,7 +87,7 @@ export function buildPlacementTool(options: DeviceToolOptions): ToolDefinition {
       }
 
       return found.hosts.length > 0
-        ? { destinations: found.hosts, effects: ['note', 'read'] }
+        ? { destinations: found.hosts, effects: ['write', 'fetch'] }
         : { destinations: [] };
     },
     run: async (call, context) => {

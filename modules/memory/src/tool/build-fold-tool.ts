@@ -38,7 +38,7 @@ export function buildFoldTool(memory: Pick<ModelWriteStore, 'writes'>): ToolDefi
     input: foldInput,
     output: foldOutput,
     declaration: {
-      effects: ['note'],
+      effects: ['memory_write'],
       destinations: [],
       amount: null,
       content: ['topic'],

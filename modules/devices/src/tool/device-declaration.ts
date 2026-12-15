@@ -1,5 +1,4 @@
-export const noteDeclaration = {
-  effects: ['note'],
+export const deviceDeclaration = {
   destinations: [],
   amount: null,
   content: [],

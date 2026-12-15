@@ -28,7 +28,7 @@ export function buildReminderSkipTool(context: RemindersContext): ToolDefinition
       refused: reminderToolParts.refusedOutput.exactOptional(),
     }),
     declaration: {
-      ...reminderToolParts.noteDeclaration,
+      ...reminderToolParts.scheduleDeclaration,
       results: {
         reminder: 'owner_data',
         skipped: 'owner_data',

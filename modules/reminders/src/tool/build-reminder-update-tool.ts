@@ -32,7 +32,7 @@ export function buildReminderUpdateTool(context: RemindersContext): ToolDefiniti
       refused: reminderToolParts.refusedOutput.exactOptional(),
     }),
     declaration: {
-      ...reminderToolParts.noteDeclaration,
+      ...reminderToolParts.scheduleDeclaration,
       results: {
         reminder: 'owner_data',
         rendered: 'owner_data',

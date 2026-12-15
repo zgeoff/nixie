@@ -128,7 +128,7 @@ function buildReadFileTool(options: ComputerToolOptions): ToolDefinition {
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['read'],
       destinations: [],
       amount: null,
       content: [],
@@ -214,7 +214,7 @@ function buildWriteFileTool(options: ComputerToolOptions, state: ComputerState):
       refused: z.looseObject({}).exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],
@@ -284,7 +284,7 @@ function buildExportFileTool(options: ComputerToolOptions): ToolDefinition {
     input: z.strictObject({ path: computerInputSchema.path }),
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

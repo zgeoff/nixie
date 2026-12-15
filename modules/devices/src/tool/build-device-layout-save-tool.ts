@@ -2,8 +2,8 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 import { savedLayoutInput } from './saved-layout-input';
 import { writeLayoutSave } from './write-layout-save';
@@ -25,7 +25,8 @@ export function buildDeviceLayoutSaveTool(options: DeviceToolOptions): ToolDefin
       ...savedLayoutInput.refusalProperties,
     }),
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['write'],
       results: {
         device: 'owner_data',
         name: 'owner_data',

@@ -46,7 +46,7 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
     input: inputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['reason'],

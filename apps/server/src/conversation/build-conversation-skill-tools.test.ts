@@ -526,14 +526,14 @@ test('it applies a skill write at once under a mandate whose rule names skill.wr
   expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
 });
 
-test('it applies a skill write at once under a mandate whose rule matches only the note effect', async () => {
+test('it applies a skill write at once under a mandate whose rule matches only the write effect', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillWrites();
 
   await ctx.startMandate({
     title: 'Take my notes',
-    rules: [{ outcome: 'allow', effects: ['note'] }],
+    rules: [{ outcome: 'allow', effects: ['write'] }],
   });
 
   await ctx.writeSkill({
@@ -552,7 +552,7 @@ test('it applies a skill write at once under a mandate whose rule matches only t
   expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
 });
 
-test('it applies a skill write at once under the starter rules, whose allow-notes rule matches the note effect', async () => {
+test('it applies a skill write at once under the starter rules, whose allow-skills rule names the tool', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillWrites();

@@ -880,7 +880,7 @@ test("it records the call's input in the record form the tool gives", async () =
     tools: [
       buildMockJsonToolDefinition({
         name: 'notes_write',
-        declaration: { effects: ['note'] },
+        declaration: { effects: ['read'] },
         recordInput: (input) => ({ keys: Object.keys(input) }),
       }),
     ],
@@ -1009,7 +1009,7 @@ test('it gives the record form the input the model sent when the input fails the
     tools: [
       buildMockJsonToolDefinition({
         name: 'notes_write',
-        declaration: { effects: ['note'] },
+        declaration: { effects: ['read'] },
         recordInput: (input) => ({ sent: input }),
       }),
     ],
@@ -3273,7 +3273,7 @@ test('it records a variant call and its proposal, naming the tool in the call an
 
   expect(entries[2]?.record).toMatchObject({
     kind: 'policy.action_proposed',
-    payload: { tool: 'jobs_start/risky', effects: ['note'] },
+    payload: { tool: 'jobs_start/risky', effects: ['schedule'] },
     erasable: { status: 'readable', fields: { input: { kind: 'risky', query: 'a' } } },
   });
 });

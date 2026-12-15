@@ -1,7 +1,7 @@
 import type { PlaceRef } from '@heynixie/policy/place';
 import { placeLevels, toMark } from '@heynixie/policy/place';
 import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
-import { effectNames, pickLegacyRuleIDs } from '@heynixie/policy/rules';
+import { pickLegacyRuleIDs, storedEffectNames } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { readSnapshotRules } from '../rule/read-rules-in-force';
@@ -36,7 +36,7 @@ export interface SnapshotPolicyRead {
 
 const declarationSchema = z.object({
   name: z.string(),
-  effects: z.enum(effectNames).array(),
+  effects: z.enum(storedEffectNames).array(),
   destinations: z.string().array(),
   amount: z.string().nullable(),
   content: z.string().array(),

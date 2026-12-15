@@ -230,10 +230,10 @@ export const fixtureOutcomes: readonly FixtureOutcomeRow[] = [
     cause: null,
   },
   {
-    title: 'note with no destination',
+    title: 'notebook write with no destination',
     before: 'allow',
     after: 'allow',
-    ruleID: 'allow-notes',
+    ruleID: 'allow-notebook',
     cause: null,
   },
   {

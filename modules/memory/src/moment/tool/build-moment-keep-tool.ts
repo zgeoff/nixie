@@ -32,7 +32,7 @@ export function buildMomentKeepTool(
       reflection: z.enum(['pending']),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['memory_write'],
       destinations: [],
       amount: null,
       content: ['title'],
