@@ -28,7 +28,7 @@ export function makeWebFetch(options: WebFetchOptions) {
     }
 
     if (pathname === googleReturnPath && request.method === 'GET') {
-      return handleGoogleReturn(options.apiURL, options.fetch, request);
+      return handleGoogleReturn(options.apiURL, request, options.fetch);
     }
 
     const asset = await readBrowserAsset(options.clientDir, pathname);

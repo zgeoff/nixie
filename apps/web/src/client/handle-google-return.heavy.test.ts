@@ -21,14 +21,14 @@ async function setupTest() {
     handleReturn: (query: string, cookie: string | null) =>
       handleGoogleReturn(
         api.url,
+        new Request(`http://web.test/connections/google/return${query}`, {
+          headers: cookie === null ? {} : { cookie },
+        }),
         (url, init) => {
           sent.push(new URL(url).pathname);
 
           return sendTestRequest(url, init);
         },
-        new Request(`http://web.test/connections/google/return${query}`, {
-          headers: cookie === null ? {} : { cookie },
-        }),
       ),
   };
 }

@@ -1,6 +1,7 @@
 import type { ContractClient, LinkFetch } from '@heynixie/contract';
 import { buildRPCLink, clientHeaderName, sessionCookieName } from '@heynixie/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
+import { toExactOptional } from '@zgeoff/std';
 import { buildForwardHeaders } from './build-forward-headers';
 import { renderReturnError } from './render-return-error';
 
@@ -11,8 +12,8 @@ const returnHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-refe
 // prefix. The query string holds the state and the code, so nothing here logs the URL.
 export async function handleMcpReturn(
   apiURL: string,
-  send: LinkFetch,
   request: Request,
+  send?: LinkFetch,
 ): Promise<Response> {
   const query = new URL(request.url).searchParams;
 
@@ -20,14 +21,13 @@ export async function handleMcpReturn(
     sessionCookieName,
   );
 
-  const client = createORPCClient<ContractClient>(
-    buildRPCLink({
-      baseURL: apiURL,
-      fetch: send,
-      headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
-    }),
-  );
+  const linkOptions = toExactOptional({
+    baseURL: apiURL,
+    fetch: send,
+    headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
+  });
 
+  const client = createORPCClient<ContractClient>(buildRPCLink(linkOptions));
   const state = query.get('state');
 
   if (state === null || state === '') {

@@ -29,7 +29,6 @@ export async function connectTestGoogle(
 ): Promise<ConnectedGoogle> {
   const client = createORPCClient<ContractClient>(
     buildRPCLink({
-      fetch: (input, init) => fetch(input, init),
       baseURL: signedIn.url,
       headers: {
         [clientHeaderName]: 'test',

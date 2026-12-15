@@ -69,7 +69,7 @@
     "apps/web": {
       "entry": [
         "src/routes/**/*.tsx",
-        "src/start-device-preview-build.ts",
+        "src/run-device-preview-build.ts",
         "src/device/preview.tsx",
         "postcss.config.js",
         "public/service-worker.js",

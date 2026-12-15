@@ -31,7 +31,7 @@ bun add @heynixie/contract @orpc/client
 ## Usage
 
 Build a client on the link that `buildRPCLink` makes, and send the client header on every call. Give
-`buildRPCLink` your nixie's address without `/rpc`, and the `fetch` that sends each request:
+`buildRPCLink` your nixie's address without `/rpc`:
 
 ```ts
 import type { ContractClient } from '@heynixie/contract';
@@ -39,11 +39,7 @@ import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
 
 const nixie = createORPCClient<ContractClient>(
-  buildRPCLink({
-    baseURL: 'https://nixie.example.test',
-    fetch: (url, init) => fetch(url, init),
-    headers: { [clientHeaderName]: 'web' },
-  }),
+  buildRPCLink({ baseURL: 'https://nixie.example.test', headers: { [clientHeaderName]: 'web' } }),
 );
 ```
 

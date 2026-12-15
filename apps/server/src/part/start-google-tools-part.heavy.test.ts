@@ -44,7 +44,6 @@ function setupTest() {
       const returnTo = (token: string, query: string) =>
         handleGoogleReturn(
           api.url,
-          (input, init) => fetch(input, init),
           new Request(`https://nixie.example.org/connections/google/return${query}`, {
             headers: { cookie: `nixie_session=${token}` },
           }),

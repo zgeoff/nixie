@@ -140,7 +140,6 @@ test('it backs up a running server and restores it into an empty data directory 
   // The restored key store keeps the device session that enrolled before the backup.
   const restoredClient = createORPCClient<ContractClient>(
     buildRPCLink({
-      fetch: (input, init) => fetch(input, init),
       baseURL: `http://127.0.0.1:${String(listening['port'])}`,
       headers: { [clientHeaderName]: 'test', authorization: `Bearer ${api.token}` },
     }),

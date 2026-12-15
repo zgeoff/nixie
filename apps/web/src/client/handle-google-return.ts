@@ -6,6 +6,7 @@ import {
   sessionCookieName,
 } from '@heynixie/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
+import { toExactOptional } from '@zgeoff/std';
 import { z } from 'zod';
 import { buildForwardHeaders } from './build-forward-headers';
 import { handleMcpReturn } from './handle-mcp-return';
@@ -20,26 +21,26 @@ const returnHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-refe
 // holds the state and the code.
 export async function handleGoogleReturn(
   apiURL: string,
-  send: LinkFetch,
   request: Request,
+  send?: LinkFetch,
 ): Promise<Response> {
   const query = new URL(request.url).searchParams;
 
   if (query.get('state')?.startsWith(mcpSignInStatePrefix) === true) {
-    return handleMcpReturn(apiURL, send, request);
+    return handleMcpReturn(apiURL, request, send);
   }
 
   const sessionToken = new Bun.CookieMap(request.headers.get('cookie') ?? '').get(
     sessionCookieName,
   );
 
-  const client = createORPCClient<ContractClient>(
-    buildRPCLink({
-      baseURL: apiURL,
-      fetch: send,
-      headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
-    }),
-  );
+  const linkOptions = toExactOptional({
+    baseURL: apiURL,
+    fetch: send,
+    headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
+  });
+
+  const client = createORPCClient<ContractClient>(buildRPCLink(linkOptions));
 
   try {
     const nixie = await client.nixie.read();

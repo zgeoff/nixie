@@ -2,7 +2,7 @@ import { requireNoRedirect } from './require-no-redirect';
 
 export type LinkFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-export function makeLinkFetch(send: LinkFetch): LinkFetch {
+export function makeLinkFetch(send: LinkFetch = sendWithFetch): LinkFetch {
   return async (url, init) => {
     // A followed redirect would carry the session or the token to another host.
     const response = await send(url, { ...init, redirect: 'manual' });
@@ -11,4 +11,8 @@ export function makeLinkFetch(send: LinkFetch): LinkFetch {
 
     return response;
   };
+}
+
+function sendWithFetch(url: string, init: RequestInit): Promise<Response> {
+  return fetch(url, init);
 }

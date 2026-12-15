@@ -81,7 +81,7 @@ function setupTest() {
   onTestFinished(() => server.stop(true));
 
   const client = createORPCClient<RouterClient<typeof router>>(
-    buildRPCLink({ fetch: (input, init) => fetch(input, init), baseURL: server.url.origin }),
+    buildRPCLink({ baseURL: server.url.origin }),
   );
 
   const postCall = (path: string, input: unknown): Promise<Response> =>
