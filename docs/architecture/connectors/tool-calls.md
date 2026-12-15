@@ -98,6 +98,13 @@ configured model window, and the refusal lets the assistant recover with no help
 [Overflow](../core/conversation-turns.md#overflow) needs. Each tool that can return a long result
 pages it or takes narrower arguments, so the refusal is the last guard and not the usual path.
 
+An action that has already run, such as an approved call or a queued action that finished, is never
+refused as failed, because the assistant would run it again. Its result reads as done, with a note
+that it ran and its result is too long to show. The inbox applies the same limit where it shows the
+stored result of a connector action. A message, such as a tool's error text, is cut at the same
+length, with its full length at the end. A tool that cuts its own text, such as an MCP call, cuts
+until the JSON of its result fits.
+
 ## The call record
 
 Join a `tool_result` to its parent `tool_called` by record sequence. The host assigns a call ID and

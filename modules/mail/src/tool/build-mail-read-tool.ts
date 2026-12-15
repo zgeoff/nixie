@@ -25,10 +25,15 @@ const outputSchema = z.strictObject({
   part: wholeNumber(),
   parts: wholeNumber(),
   attachments: z.array(z.looseObject({})),
+  attachmentsTotal: wholeNumber(),
 });
 
 // the most addresses of one list that a result shows, which keeps a mail sent to a crowd in bounds
 const shownAddresses = 50;
+
+// the most attachments that a result lists, whose names an outside sender chose; mail.save_attachment
+// takes the number of any attachment, listed or not
+const shownAttachments = 50;
 
 // mail.read: opens one stored mail and marks it read, with its text in parts. Its sender, subject
 // and text are outside content, sealed in the result as a page is. Each link in the text reads as a
@@ -39,7 +44,7 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
     description:
       'Opens one mail of your own mailbox and marks it read, and returns who sent it, whom it ' +
       'went to, its subject, its thread, its text with each link as a link ID such as [L4], ' +
-      'and its attachments by number. A long text comes in parts, so read another part when ' +
+      'and its attachments by number, the first 50 of them when it has more. A long text comes in parts, so read another part when ' +
       'parts is more than 1. Use it after mail.list, or when a mail wakes you. To ' +
       'take an attachment, use mail.save_attachment with its number. To open a link, pass its ID as ' +
       'link to web.fetch.',
@@ -94,10 +99,6 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
         };
       }
 
-      if (row.unread === 1) {
-        await writeMailMarkedRead(context, row.short_id);
-      }
-
       const linkedText = renderLinkedMailText(body.text, tags);
 
       const parts = context.ports.collectParts(
@@ -114,13 +115,19 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
         };
       }
 
+      if (row.unread === 1) {
+        await writeMailMarkedRead(context, row.short_id);
+      }
+
       const text = parts[part - 1] ?? '';
 
-      const attachments = fields.attachments.map((attachment, index) => ({
-        attachment: index + 1,
-        name: attachment.name,
-        bytes: attachment.bytes,
-      }));
+      const attachments = fields.attachments
+        .slice(0, shownAttachments)
+        .map((attachment, index) => ({
+          attachment: index + 1,
+          name: attachment.name,
+          bytes: attachment.bytes,
+        }));
 
       return {
         status: 'ok',
@@ -139,6 +146,7 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
             ...attachment,
             name: renderOutsideText(attachment.name),
           })),
+          attachmentsTotal: fields.attachments.length,
         },
         record: {
           from: fields.from,
@@ -150,6 +158,7 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
           part,
           parts: parts.length,
           attachments,
+          attachmentsTotal: fields.attachments.length,
         },
       };
     },

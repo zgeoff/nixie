@@ -8,15 +8,12 @@ export function collectPageParts(linked: LinkedText, limitBytes: number): string
   while (start < text.length) {
     const end = pickPartEnd(linked, start, limitBytes);
 
-    if (end === start) {
-      // only a character wider than a whole part ends here, and no part can hold it
-      start += (text.codePointAt(start) ?? 0) > 0xff_ff ? 2 : 1;
-      continue;
-    }
+    // a character wider than a whole part takes a part of its own, so no text is lost
+    const stop = end === start ? start + ((text.codePointAt(start) ?? 0) > 0xff_ff ? 2 : 1) : end;
 
-    parts.push(text.slice(start, end));
+    parts.push(text.slice(start, stop));
 
-    start = end;
+    start = stop;
   }
 
   return parts.length === 0 ? [''] : parts;
@@ -31,11 +28,13 @@ function pickPartEnd(linked: LinkedText, start: number, limitBytes: number): num
   }
 
   const spanned = findTagAt(linked.tags, fittingEnd);
-  const end = spanned === null ? fittingEnd : spanned.start;
 
-  if (end === start) {
-    return end;
+  // a tag wider than a whole part takes a part of its own, because a tag never splits
+  if (spanned !== null && spanned.start <= start) {
+    return spanned.end;
   }
+
+  const end = spanned === null ? fittingEnd : spanned.start;
 
   return findLastBreak(linked, '\n', start, end) ?? findLastBreak(linked, ' ', start, end) ?? end;
 }

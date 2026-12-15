@@ -131,13 +131,16 @@ hits a transcript old enough for the result retention rule to replace it, the ho
 reason `overflow` and carries the turn's inputs.
 
 The first request on a rebuilt transcript holds no earlier tool result. A tool result over the
-[200,000-character limit](../connectors/tool-calls.md#the-calls-scope-and-result) is refused, so an
-overflow comes only from the turn's own input. If the rebuilt request overflows too, that input is
-larger than the model's window, such as a long message or its images. A second rebuild would hold
-the same input, so nixie waits for help. The step error and the conversation's error notice name the
-profile and its `context_window`, and say that the newest message or tool result is larger than the
-model's window. To get past it, choose a model with a larger window or forget the oversized record.
-A new model for the profile opens a new transcript at the next step, and the turn goes on.
+[200,000-character limit](../connectors/tool-calls.md#the-calls-scope-and-result) is refused, so no
+single result is more than that. The limit counts characters, and a model window counts tokens, so a
+window smaller than the sum of the results a request holds can still overflow, and nixie does not
+check the window against the limit. If the rebuilt request overflows too, its input is larger than
+the model's window, such as a long message, its images or several long results. A second rebuild
+would hold the same input, so nixie waits for help. The step error and the conversation's error
+notice name the profile and its `context_window`, and say that the newest message or tool result is
+larger than the model's window. To get past it, choose a model with a larger window or forget the
+oversized record. A new model for the profile opens a new transcript at the next step, and the turn
+goes on.
 
 ## Turn input capture
 

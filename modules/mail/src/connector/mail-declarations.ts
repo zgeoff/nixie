@@ -23,6 +23,7 @@ export const mailDeclarations = {
       toTotal: 'owner_data',
       cc: 'untrusted',
       ccTotal: 'owner_data',
+      attachmentsTotal: 'owner_data',
       subject: 'untrusted',
       text: 'untrusted',
       part: 'owner_data',

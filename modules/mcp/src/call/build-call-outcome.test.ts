@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { resultCeilingChars } from '@heynixie/tools/definition';
 import { buildToolForm } from '../test-utils/build-tool-form';
 import { buildCallOutcome } from './build-call-outcome';
 
@@ -164,5 +165,40 @@ test('it never cuts structured content', () => {
   expect(buildCallOutcome('tracker.item_get', form, answer, 10)).toStrictEqual({
     status: 'ok',
     result: { body: 'x'.repeat(50) },
+  });
+});
+
+test('it cuts a text whose JSON passes the ceiling before the limit, so settlement keeps its preview', () => {
+  const answer = { content: [{ type: 'text', text: '\\'.repeat(120_000) }] };
+
+  const outcome = buildCallOutcome(
+    'tracker.item_get',
+    buildToolForm({ name: 'item_get' }),
+    answer,
+    100_000,
+  );
+
+  expect(outcome).toMatchObject({ status: 'ok' });
+
+  const result = outcome.status === 'ok' ? outcome.result : null;
+
+  expect(JSON.stringify(result).length).toBeLessThanOrEqual(resultCeilingChars);
+});
+
+test('it counts only the characters of the server, never its own notice of dropped blocks', () => {
+  const answer = {
+    content: [
+      { type: 'text', text: 'abc' },
+      { type: 'resource', resource: {} },
+    ],
+  };
+
+  expect(
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 2),
+  ).toStrictEqual({
+    status: 'ok',
+    result: {
+      text: 'ab\n[the server returned 3 characters; the first 2 are shown]\n\n[1 other blocks were dropped]',
+    },
   });
 });

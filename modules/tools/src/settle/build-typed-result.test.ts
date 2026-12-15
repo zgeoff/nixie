@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { buildToolRegistry } from '../build-tool-registry';
 import { buildMockJsonToolDefinition } from '../test-utils/build-mock-json-tool-definition';
 import { testToolTextValues } from '../test-utils/test-tool-text-values';
+import { buildMessage } from './build-message';
 import { buildTypedResult } from './build-typed-result';
 import { readQueuedResult } from './read-queued-result';
 
@@ -61,7 +62,7 @@ test('it leaves the images of a result out of its size', () => {
   expect(settled.outcome).toBe('result');
 });
 
-test('it refuses a result past the ceiling of a queued action, and keeps its action ID', async () => {
+test('it settles a queued action whose result is past the ceiling as done, and says not to run it again', async () => {
   const ctx = setupTest();
 
   const settled = await readQueuedResult(
@@ -74,8 +75,39 @@ test('it refuses a result past the ceiling of a queued action, and keeps its act
   );
 
   expect(settled).toMatchObject({
-    outcome: 'error',
+    outcome: 'result',
     actionID: 'action-9',
-    reply: { kind: 'text', text: expect.stringContaining('returned a result of 200,011') },
+    reply: {
+      kind: 'typed',
+      result: { note: expect.stringContaining('ran, and its result of 200,011 characters') },
+    },
+  });
+});
+
+test('it settles an action that ran as done when its result is past the ceiling', () => {
+  const ctx = setupTest();
+
+  const settled = buildTypedResult(
+    ctx.registered,
+    { result: { text: 'a'.repeat(200_000) } },
+    'action-3',
+    true,
+  );
+
+  expect(settled).toMatchObject({
+    outcome: 'result',
+    actionID: 'action-3',
+    reply: { kind: 'typed', result: { note: expect.stringContaining('Do not run it again') } },
+  });
+});
+
+test('it cuts an error message past the ceiling and gives its length', () => {
+  const settled = buildMessage('error', 'a'.repeat(200_001));
+
+  expect(settled).toMatchObject({
+    reply: {
+      kind: 'text',
+      text: `${'a'.repeat(200_000)}\n[the message was 200,001 characters; the first 200,000 are shown]`,
+    },
   });
 });

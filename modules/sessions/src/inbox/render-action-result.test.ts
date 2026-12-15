@@ -133,3 +133,18 @@ test('it shows neither the reply nor its images once a forget shredded the resul
     images: [],
   });
 });
+
+test('it shows a result past the ceiling as a line that says the action ran', () => {
+  const record = buildMockLogRecord({
+    kind: 'action.outcome',
+    thread: 'conversation',
+    contentSource: 'untrusted',
+    erasable: { status: 'readable', fields: { result: { text: 'a'.repeat(200_000) } } },
+  });
+
+  const block = renderActionResult(record, null, () => 'fence1');
+
+  expect(block.text).toContain(
+    '[the action ran, and its result of 200,011 characters is more than the conversation can take',
+  );
+});

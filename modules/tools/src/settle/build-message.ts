@@ -1,5 +1,6 @@
 import type { ContentSource, JSONObject } from '@heynixie/log/records';
 import { buildHiddenFields } from './build-hidden-fields';
+import { resultCeilingChars } from './result-ceiling-chars';
 import type { Settled, SettledOutcome } from './types';
 
 interface MessageOptions {
@@ -14,9 +15,11 @@ interface MessageOptions {
 
 export function buildMessage(
   outcome: SettledOutcome,
-  message: string,
+  fullMessage: string,
   messageOptions: MessageOptions = {},
 ): Settled {
+  const message = cutMessage(fullMessage);
+
   return {
     outcome,
     actionID: messageOptions.actionID ?? null,
@@ -29,4 +32,16 @@ export function buildMessage(
       ...(messageOptions.isOutside === true ? { isOutside: true as const } : {}),
     },
   };
+}
+
+// A message past the ceiling of a result is cut, with the full length at its end, so a long error
+// of an outside service never reaches the model whole.
+function cutMessage(message: string): string {
+  if (message.length <= resultCeilingChars) {
+    return message;
+  }
+
+  const total = message.length.toLocaleString('en-US');
+
+  return `${message.slice(0, resultCeilingChars)}\n[the message was ${total} characters; the first ${resultCeilingChars.toLocaleString('en-US')} are shown]`;
 }

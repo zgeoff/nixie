@@ -128,6 +128,7 @@ test('#mail.read opens a mail and marks it read', async () => {
       part: 1,
       parts: 1,
       attachments: [],
+      attachmentsTotal: 0,
     },
     record: {
       from: 'hello@library.example.org',
@@ -139,6 +140,7 @@ test('#mail.read opens a mail and marks it read', async () => {
       part: 1,
       parts: 1,
       attachments: [],
+      attachmentsTotal: 0,
     },
   });
 
@@ -461,6 +463,43 @@ test('#mail.read refuses a part past the last', async () => {
   const opened = await ctx.callTool('mail.read', { message: received.shortID, part: 3 });
 
   expect(opened).toMatchObject({ status: 'error', message: expect.stringContaining('BAD_PART') });
+});
+
+test('#mail.read leaves a mail unread when the part it asks for does not exist', async () => {
+  const ctx = await setupTest();
+  const received = await ctx.receive('hello@library.example.org', 'Short', 'Due on Friday.');
+
+  await ctx.callTool('mail.read', { message: received.shortID, part: 5 });
+
+  const unread = await ctx.callTool('mail.list', { unread: true });
+
+  expect(unread).toMatchObject({
+    status: 'ok',
+    result: { mails: [{ subject: matchOutsideText('Short') }] },
+  });
+});
+
+test('#mail.read lists the first 50 attachments of a long list with its total', async () => {
+  const ctx = await setupTest();
+
+  const attachments = Array.from({ length: 60 }, (_, index) => ({
+    name: `${'n'.repeat(184)}${String(index)}.txt`,
+    content: new Uint8Array(1),
+  }));
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    subject: 'Files',
+    text: 'See the files.',
+    attachments,
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    result: { attachments: expect.toBeArrayOfSize(50), attachmentsTotal: 60 },
+  });
 });
 
 test('#mail.read shows the first 50 addresses of a long list with its total', async () => {

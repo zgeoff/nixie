@@ -47,8 +47,18 @@ test('it never ends a part at a space inside a link tag', () => {
   ]);
 });
 
-test('it leaves out a character wider than a whole part, so the cut ends', () => {
-  expect(collectPageParts({ text: 'a🌊b', tags: [] }, 3)).toStrictEqual(['a', 'b']);
+test('it gives a character wider than a whole part a part of its own', () => {
+  expect(collectPageParts({ text: 'a🌊b', tags: [] }, 3)).toStrictEqual(['a', '🌊', 'b']);
+});
+
+test('it gives a link tag wider than a whole part a part of its own, and ends', () => {
+  const text = 'a [L4 · example.org/x] b';
+
+  expect(collectPageParts({ text, tags: [{ start: 2, end: 22 }] }, 12)).toStrictEqual([
+    'a ',
+    '[L4 · example.org/x]',
+    ' b',
+  ]);
 });
 
 test('it cuts 2,000 links to one off-site host with a long name into parts that each fit the limit', () => {

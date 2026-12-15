@@ -237,6 +237,16 @@ test('it fails the call of a tool that errored, and writes the error as the resu
   });
 });
 
+test('it reports an approved call whose result is past the ceiling done, because the tool ran', async () => {
+  const ctx = await setupTest({ status: 'ok', result: { text: 'a'.repeat(200_000) } });
+  const approved = await ctx.approve({});
+
+  expect(approved).toMatchObject({
+    status: 'done',
+    result: { note: expect.stringContaining('Do not run it again') },
+  });
+});
+
 test('it reports the call refused, with its code and result, when the tool marks a refusal', async () => {
   const ctx = await setupTest({
     status: 'ok',
