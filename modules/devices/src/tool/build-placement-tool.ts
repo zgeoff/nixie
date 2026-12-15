@@ -3,7 +3,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readWidgetPlacement } from '../widget/read-widget-placement';
 import { clearRegion } from './clear-region';
-import { deviceDeclaration } from './device-declaration';
+import { deviceDeclaration, prepareDeviceDisplay } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
 import { readRegionCall } from './read-region-call';
 import { refuseDevice } from './refuse-device';
@@ -86,9 +86,7 @@ export function buildPlacementTool(options: DeviceToolOptions): ToolDefinition {
         return refuseDevice('INVALID', found.message);
       }
 
-      return found.hosts.length > 0
-        ? { destinations: found.hosts, effects: ['write', 'fetch'] }
-        : { destinations: [] };
+      return prepareDeviceDisplay(found.hosts);
     },
     run: async (call, context) => {
       const input = call.input;

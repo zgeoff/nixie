@@ -1,5 +1,6 @@
 import type { FetchBackoff, FetchSandbox } from '@heynixie/connectors/web';
 import type { DeviceFetching } from '@heynixie/devices';
+import { pageTools } from '@heynixie/devices';
 import type { AddressCheck } from '@heynixie/egress/address';
 import type { Definitions, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
@@ -29,8 +30,6 @@ export interface DeviceFetchingOptions {
   // the declaration of a tool by its name, which the registry answers once the tools are built
   readonly findDeclaration: (tool: string) => EffectDeclaration | null;
 }
-
-const pageTools = new Set(['device.region', 'device.layout_restore', 'widget.publish']);
 
 // What the device tools need to reach the web: the fetch sandbox, and a check that asks the decision
 // point again, with no card, whether the rules in force now allow the hosts of a page that an

@@ -4,7 +4,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { defineTool } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { sendWidgetMessage } from '../stream/send-widget-message';
-import { deviceDeclaration } from '../tool/device-declaration';
+import { deviceDeclaration, prepareDeviceDisplay } from '../tool/device-declaration';
 import type { DeviceToolOptions } from '../tool/device-tool-options';
 import { refuseDevice } from '../tool/refuse-device';
 import { publishWidget } from './edit/publish-widget';
@@ -209,9 +209,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
             return publication;
           }
 
-          return publication.hosts.length > 0
-            ? { destinations: publication.hosts, effects: ['write', 'fetch'] }
-            : { destinations: [] };
+          return prepareDeviceDisplay(publication.hosts);
         } catch (error) {
           return buildRefusal(error);
         }

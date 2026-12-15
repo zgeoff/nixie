@@ -879,7 +879,7 @@ test("it records the call's input in the record form the tool gives", async () =
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({
-        name: 'notes_write',
+        name: 'notes_read',
         declaration: { effects: ['read'] },
         recordInput: (input) => ({ keys: Object.keys(input) }),
       }),
@@ -887,11 +887,11 @@ test("it records the call's input in the record form the tool gives", async () =
   });
 
   await runToolCall(
-    { tool: 'notes_write', input: { query: 'buy milk' }, toolUseID: 'toolu_4' },
+    { tool: 'notes_read', input: { query: 'buy milk' }, toolUseID: 'toolu_4' },
     {
       runID: 'run-1',
       thread: 'task-1',
-      tools: ['notes_write'],
+      tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     ctx.options,
@@ -1008,7 +1008,7 @@ test('it gives the record form the input the model sent when the input fails the
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({
-        name: 'notes_write',
+        name: 'notes_read',
         declaration: { effects: ['read'] },
         recordInput: (input) => ({ sent: input }),
       }),
@@ -1016,11 +1016,11 @@ test('it gives the record form the input the model sent when the input fails the
   });
 
   await runToolCall(
-    { tool: 'notes_write', input: { query: 7 }, toolUseID: 'toolu_4' },
+    { tool: 'notes_read', input: { query: 7 }, toolUseID: 'toolu_4' },
     {
       runID: 'run-1',
       thread: 'task-1',
-      tools: ['notes_write'],
+      tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     ctx.options,

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { runDevicePreview } from '../preview/run-device-preview';
 import { writeDeviceCopy } from '../record/write-device-copy';
-import { deviceDeclaration } from './device-declaration';
+import { deviceDeclaration, prepareDevicePreview } from './device-declaration';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
 import { refuseDevice } from './refuse-device';
@@ -58,13 +58,7 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
         message: 'untrusted',
       },
     },
-    prepare: (input) => {
-      if (input['save'] === true) {
-        return Promise.resolve({ destinations: [], effects: ['read', 'write'] });
-      }
-
-      return Promise.resolve({ destinations: [] });
-    },
+    prepare: (input) => Promise.resolve(prepareDevicePreview(input)),
     execution: 'direct',
     run: async (call, context) => {
       const input = call.input;
