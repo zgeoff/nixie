@@ -40,6 +40,7 @@ export interface ServerContext {
 }
 
 export interface ServerContextOptions {
+  readonly bodyFieldReaders: APIContext['bodyFieldReaders'];
   readonly runSettings: RunSettings;
   readonly runners: TaskRunnerRegistry;
 
@@ -103,6 +104,7 @@ export async function createServerContext(
         };
 
   const apiContext: APIContext = {
+    bodyFieldReaders: options.bodyFieldReaders,
     log,
     clock: writer.clock,
     definitions,

@@ -1,12 +1,18 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { startTestMemory } from '@heynixie/memory/test-utils';
-import { bodyFieldReaders } from '../utils/body-field-readers';
+import type { BodyFieldReader } from '../types';
 import { readActionBodyFields } from './read-action-body-fields';
 
-test('it asks each reader on the list in turn and answers the first card that one gives', async () => {
+async function setupTest() {
   const memory = await startTestMemory();
 
-  bodyFieldReaders.set([
+  return { log: memory.log };
+}
+
+test('it asks each reader on the list in turn and answers the first card that one gives', async () => {
+  const ctx = await setupTest();
+
+  const readers: readonly BodyFieldReader[] = [
     (_log, request) => {
       if (request.tool === 'first.tool') {
         return Promise.resolve({ status: 'fields', fields: { from: 'first' } });
@@ -21,27 +27,24 @@ test('it asks each reader on the list in turn and answers the first card that on
 
       return Promise.resolve({ status: 'none' });
     },
-  ]);
-
-  onTestFinished(() => {
-    bodyFieldReaders.set([]);
-  });
+  ];
 
   const fields = await readActionBodyFields(
-    memory.log,
+    ctx.log,
     { tool: 'second.tool', thread: 'conversation', input: {}, callSequence: 1 },
     'UTC',
+    readers,
   );
 
   expect(fields).toStrictEqual({ status: 'fields', fields: { from: 'second' } });
 });
 
 test('it asks every reader on the list about a tool and adds no field when none owns it', async () => {
-  const memory = await startTestMemory();
+  const ctx = await setupTest();
 
   const asked: string[] = [];
 
-  bodyFieldReaders.set([
+  const readers: readonly BodyFieldReader[] = [
     (_log, request) => {
       asked.push(`first:${request.tool}`);
 
@@ -52,16 +55,13 @@ test('it asks every reader on the list about a tool and adds no field when none 
 
       return Promise.resolve({ status: 'none' });
     },
-  ]);
-
-  onTestFinished(() => {
-    bodyFieldReaders.set([]);
-  });
+  ];
 
   const fields = await readActionBodyFields(
-    memory.log,
+    ctx.log,
     { tool: 'other.tool', thread: 'conversation', input: {}, callSequence: 1 },
     'UTC',
+    readers,
   );
 
   expect([fields, asked]).toStrictEqual([

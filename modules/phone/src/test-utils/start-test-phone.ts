@@ -20,7 +20,7 @@ import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-ut
 import type { TriggerCoreContext, TriggerSource } from '@heynixie/triggers/source';
 import { startTriggerSources, triggersProjections } from '@heynixie/triggers/source';
 import { buildTestTriggerCore } from '@heynixie/triggers/test-utils';
-import { textSources } from '@heynixie/triggers/wake';
+import { buildWakeSources } from '@heynixie/triggers/wake';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildPhoneConnector } from '../connector/build-phone-connector';
@@ -130,12 +130,6 @@ export async function startTestPhone(): Promise<TestPhone> {
     },
   };
 
-  textSources.set([phoneTextSource]);
-
-  stack.defer(() => {
-    textSources.set([]);
-  });
-
   const runner = makeErasureRunner({
     log,
     definitions: buildTestDefinitions,
@@ -153,7 +147,10 @@ export async function startTestPhone(): Promise<TestPhone> {
     writer,
     clock,
     tasks,
-    core: buildTestTriggerCore(tasks, logEvent),
+    core: {
+      ...buildTestTriggerCore(tasks, logEvent),
+      wakeSources: buildWakeSources([], [phoneTextSource]),
+    },
     context,
     provider,
     source: buildPhoneSource(context),

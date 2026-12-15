@@ -32,6 +32,7 @@ async function setupTest() {
   stack.defer(() => started.writer.stop());
 
   const server = await createServerContext(started.writer, started.deploymentKey, {
+    bodyFieldReaders: [],
     runSettings: buildTestRunSettings(),
     taskRunLimits: { turns: 25, dollars: 2 },
     defaultZone: 'UTC',

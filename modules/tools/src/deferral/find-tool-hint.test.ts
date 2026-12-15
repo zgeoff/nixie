@@ -22,7 +22,9 @@ test.each([
   ['the model choices', 'model.list', 'choose a task model or an image profile.'],
   ['a tool that sits in no group', 'unlisted.tool', null],
 ])('it hints %s', (_case, name, hint) => {
-  expect(findToolHint(name, [], { ownerName: 'Robin', serverDescriptions: {} })).toBe(hint);
+  expect(
+    findToolHint(name, [], { ownerName: 'Robin', featureGroups: [], serverDescriptions: {} }),
+  ).toBe(hint);
 });
 
 test.each([
@@ -30,7 +32,11 @@ test.each([
   ['no description', {}, null],
 ])('it hints an MCP tool with %s from the config', (_case, serverDescriptions, hint) => {
   expect(
-    findToolHint('tracker.open', ['tracker'], { ownerName: 'Robin', serverDescriptions }),
+    findToolHint('tracker.open', ['tracker'], {
+      ownerName: 'Robin',
+      featureGroups: [],
+      serverDescriptions,
+    }),
   ).toBe(hint);
 });
 
@@ -38,7 +44,21 @@ test('it hints no description for an undescribed MCP server named like an inheri
   expect(
     findToolHint('constructor.run', ['constructor'], {
       ownerName: 'Robin',
+      featureGroups: [],
       serverDescriptions: {},
     }),
   ).toBeNull();
+});
+
+test('it matches only the groups supplied by the calling endpoint', () => {
+  const ordinary = { ownerName: 'Robin', featureGroups: [], serverDescriptions: {} };
+
+  const configured = {
+    ...ordinary,
+    featureGroups: [{ id: 'shelf', names: ['shelf.'], buildText: () => 'library books.' }],
+  };
+
+  expect(
+    [configured, ordinary, configured].map((context) => findToolHint('shelf.read', [], context)),
+  ).toStrictEqual(['library books.', null, 'library books.']);
 });

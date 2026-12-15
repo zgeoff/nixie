@@ -23,6 +23,7 @@ async function setupTest() {
     ...buildTestDefinitionReaders(),
     runners: buildTestTaskRunners(),
     settings: defaultAPISettings,
+    bodyFieldReaders: [],
     readZone: () => Promise.resolve('UTC'),
     features: [],
     passkeys: createPasskeyState(),

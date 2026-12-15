@@ -4,6 +4,7 @@ import { startTestAPI } from '@heynixie/api/test-utils';
 import type { Projects } from '@heynixie/projects';
 import { buildDeviceSessionHook } from '../api/build-device-session-hook';
 import { buildDevicesFeatureProcedures } from '../api/build-devices-feature-procedures';
+import { readPackageBodyFields } from '../api/read-package-body-fields';
 import { createDeviceStreams } from '../stream/create-device-streams';
 import { startTestProjects } from './start-test-projects';
 
@@ -39,6 +40,7 @@ export async function startTestDevicesAPI(...args: Parameters<StartTestAPI>): Pr
       const added = options?.extend?.(base);
 
       return {
+        bodyFieldReaders: [readPackageBodyFields, ...(added?.bodyFieldReaders ?? [])],
         readFeatureProcedures: () => ({
           ...added?.readFeatureProcedures?.(),
           ...buildDevicesFeatureProcedures(streams, () => projects),

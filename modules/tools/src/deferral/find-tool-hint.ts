@@ -16,5 +16,5 @@ export function findToolHint(
     return pickServerDescription(context, serverID);
   }
 
-  return findToolGroup(name)?.buildText(context.ownerName) ?? null;
+  return findToolGroup(name, context.featureGroups)?.buildText(context.ownerName) ?? null;
 }

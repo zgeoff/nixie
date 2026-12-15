@@ -2,7 +2,7 @@ import { buildTransactionLog, readRecords, withWriteTransaction } from '@heynixi
 import { writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
 import { match } from 'ts-pattern';
 import { arrivedFieldsSchema, triggerMailArrivedCodec } from '../record/trigger-mail-arrived-codec';
-import type { TriggerCoreContext, TriggersTables } from '../types';
+import type { TransactionLog, TriggerCoreContext, TriggersTables, WakeSources } from '../types';
 import { buildMailWokeInput } from './build-mail-woke-input';
 import type { WokeMail } from './build-mail-woke-input';
 import { collectLiveHeld } from './collect-live-held';
@@ -11,9 +11,6 @@ import { endRulesOfEndedTasks } from './end-rules-of-ended-tasks';
 import { parseMailboxKey } from './parse-mailbox-key';
 import { readHeldWakeRules } from './read-held-wake-rules';
 import { removeSpentArrivalKeys } from './remove-spent-arrival-keys';
-import type { TransactionLog } from './text-sources';
-import { textSources } from './text-sources';
-import { wakeMailSources } from './wake-mail-sources';
 
 export interface WakeFlushOptions {
   // The IDs of the sources of connection mailboxes that run. A held match of a connection at a
@@ -58,16 +55,16 @@ export async function runWakeFlush(
       return (
         mailbox === undefined ||
         match(mailbox)
-          .with({ kind: 'own' }, (own) => wakeMailSources.hasKey(own.key))
+          .with({ kind: 'own' }, (own) => core.wakeSources.mail.has(own.key))
           .with({ kind: 'connection' }, () => true)
-          .with({ kind: 'source' }, (text) => textSources.has(text.sourceID))
+          .with({ kind: 'source' }, (text) => core.wakeSources.texts.has(text.sourceID))
           .exhaustive()
       );
     });
 
     // Read in this transaction, so an arrival whose text was forgotten after the flush began
     // reaches no wake.
-    const arrivals = await readArrivals(buildTransactionLog(core.log, tx), [
+    const arrivals = await readArrivals(buildTransactionLog(core.log, tx), core.wakeSources, [
       ...new Set(rows.map((row) => row.arrived_seq)),
     ]);
 
@@ -118,6 +115,7 @@ export async function runWakeFlush(
 // erasable fields. An arrival whose fields are gone, or whose text its feature forgot, is left out.
 async function readArrivals(
   log: TransactionLog,
+  sources: WakeSources,
   sequences: readonly number[],
 ): Promise<ReadonlyMap<number, WokeMail>> {
   const records = await readRecords(log, {
@@ -138,7 +136,7 @@ async function readArrivals(
     const arrived = triggerMailArrivedCodec.decode(record.payload);
     const fields = arrivedFieldsSchema.parse(record.erasable.fields);
 
-    if (!(await probeTextHeld(log, arrived.mailbox, arrived.messageID))) {
+    if (!(await probeTextHeld(log, sources, arrived.mailbox, arrived.messageID))) {
       continue;
     }
 
@@ -160,6 +158,7 @@ async function readArrivals(
 // Whether the arrival is a mail, or a text that its feature still holds.
 async function probeTextHeld(
   log: TransactionLog,
+  sources: WakeSources,
   mailbox: string,
   messageID: string,
 ): Promise<boolean> {
@@ -169,7 +168,7 @@ async function probeTextHeld(
     return true;
   }
 
-  const held = await textSources.findSource(parsed.sourceID)?.readFields(log, messageID);
+  const held = await sources.texts.get(parsed.sourceID)?.readFields(log, messageID);
 
   return held !== null && held !== undefined;
 }

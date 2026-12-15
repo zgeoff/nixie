@@ -31,6 +31,7 @@ async function setupTest() {
   await mkdir(root);
 
   const context = await createServerContext(log.writer, log.deploymentKey, {
+    bodyFieldReaders: [],
     runSettings: buildTestRunSettings(),
     taskRunLimits: { turns: 25, dollars: 2 },
     defaultZone: 'Europe/Lisbon',

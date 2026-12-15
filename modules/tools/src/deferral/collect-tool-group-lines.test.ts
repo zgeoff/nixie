@@ -1,6 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { collectToolGroupLines } from './collect-tool-group-lines';
-import { featureToolGroups } from './feature-tool-groups';
 
 test('it gives one line for each feature whose tools are in the list, in the order of the prompt', () => {
   expect(
@@ -21,7 +20,7 @@ test('it gives one line for each feature whose tools are in the list, in the ord
         'file.send',
       ],
       ['tracker'],
-      { ownerName: 'Robin', serverDescriptions: {} },
+      { ownerName: 'Robin', featureGroups: [], serverDescriptions: {} },
     ).map((line) => line.id),
   ).toStrictEqual([
     'computer',
@@ -42,13 +41,21 @@ test('it gives one line for each feature whose tools are in the list, in the ord
 
 test('it gives no line for a feature that has no tool in the list', () => {
   expect(
-    collectToolGroupLines(['phone.send'], [], { ownerName: 'Robin', serverDescriptions: {} }),
+    collectToolGroupLines(['phone.send'], [], {
+      ownerName: 'Robin',
+      featureGroups: [],
+      serverDescriptions: {},
+    }),
   ).toStrictEqual([{ id: 'phone', text: 'your own number, to read and send texts.' }]);
 });
 
 test('it gives file.send a line of its own and no code line', () => {
   expect(
-    collectToolGroupLines(['file.send'], [], { ownerName: 'Robin', serverDescriptions: {} }),
+    collectToolGroupLines(['file.send'], [], {
+      ownerName: 'Robin',
+      featureGroups: [],
+      serverDescriptions: {},
+    }),
   ).toStrictEqual([{ id: 'files', text: 'show Robin a file or a picture under your reply.' }]);
 });
 
@@ -56,6 +63,7 @@ test('it names the person in the lines that speak of them', () => {
   expect(
     collectToolGroupLines(['gmail.read', 'device.show', 'place.list'], [], {
       ownerName: 'Robin',
+      featureGroups: [],
       serverDescriptions: {},
     }),
   ).toStrictEqual([
@@ -72,6 +80,7 @@ test('it counts the tools of an MCP server that has no description', () => {
   expect(
     collectToolGroupLines(['tracker.open', 'tracker.close', 'tracker.list'], ['tracker'], {
       ownerName: 'Robin',
+      featureGroups: [],
       serverDescriptions: {},
     }),
   ).toStrictEqual([{ id: 'tracker', text: '3 tools' }]);
@@ -81,6 +90,7 @@ test('it uses the description of an MCP server from the config', () => {
   expect(
     collectToolGroupLines(['tracker.open'], ['tracker'], {
       ownerName: 'Robin',
+      featureGroups: [],
       serverDescriptions: { tracker: 'issues and releases' },
     }),
   ).toStrictEqual([{ id: 'tracker', text: 'issues and releases' }]);
@@ -90,6 +100,7 @@ test('it puts a tool that erases for good in the forgetting group and not in its
   expect(
     collectToolGroupLines(['phone.forget', 'forget.message', 'notebook.forget'], [], {
       ownerName: 'Robin',
+      featureGroups: [],
       serverDescriptions: {},
     }).map((line) => line.id),
   ).toStrictEqual(['forgetting']);
@@ -114,7 +125,11 @@ test.each([
   'it keeps an MCP server named like a built-in group apart from it: %s',
   (_case, names, lines) => {
     expect(
-      collectToolGroupLines(names, ['google'], { ownerName: 'Robin', serverDescriptions: {} }),
+      collectToolGroupLines(names, ['google'], {
+        ownerName: 'Robin',
+        featureGroups: [],
+        serverDescriptions: {},
+      }),
     ).toStrictEqual(lines);
   },
 );
@@ -123,23 +138,17 @@ test('it counts the tools of an undescribed MCP server named like an inherited o
   expect(
     collectToolGroupLines(['constructor.run'], ['constructor'], {
       ownerName: 'Robin',
+      featureGroups: [],
       serverDescriptions: {},
     }),
   ).toStrictEqual([{ id: 'constructor', text: '1 tools' }]);
 });
 
 test('it gives a line for a group that a feature on the server sets, after the built-in groups', () => {
-  featureToolGroups.set([
-    { id: 'shelf', names: ['shelf.'], buildText: () => 'the books on the shelf.' },
-  ]);
-
-  onTestFinished(() => {
-    featureToolGroups.set([]);
-  });
-
   const lines = collectToolGroupLines(['shelf.read', 'device.show'], [], {
     ownerName: 'Robin',
     serverDescriptions: {},
+    featureGroups: [{ id: 'shelf', names: ['shelf.'], buildText: () => 'the books on the shelf.' }],
   });
 
   expect(lines).toStrictEqual([

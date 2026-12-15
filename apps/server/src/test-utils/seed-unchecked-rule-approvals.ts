@@ -26,11 +26,14 @@ export async function seedUncheckedRuleApprovals(
 
     await createConversationTask(context);
 
-    const deps = buildProposalCoreDeps(context, {
-      readMemory: () => null,
-      runInForceSeed: () =>
-        runInForceSeed({ log: context.log, buildPolicy: () => ({ rules: [], tools: [] }) }),
-    });
+    const deps = buildProposalCoreDeps(
+      { ...context, bodyFieldReaders: [] },
+      {
+        readMemory: () => null,
+        runInForceSeed: () =>
+          runInForceSeed({ log: context.log, buildPolicy: () => ({ rules: [], tools: [] }) }),
+      },
+    );
 
     const uncheckedDeps = dropRuleChecks(deps);
 

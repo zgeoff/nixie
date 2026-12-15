@@ -1,4 +1,3 @@
-import { featureToolGroups } from './feature-tool-groups';
 import { findServerOfTool } from './find-server-of-tool';
 import { findToolGroup } from './find-tool-group';
 import { pickServerDescription } from './pick-server-description';
@@ -20,7 +19,7 @@ export function collectToolGroupLines(
     const serverID = findServerOfTool(name, serverIDs);
 
     if (serverID === null) {
-      const group = findToolGroup(name);
+      const group = findToolGroup(name, context.featureGroups);
 
       if (group !== null) {
         groupIDs.add(group.id);
@@ -50,7 +49,7 @@ export function collectToolGroupLines(
 
   return [
     ...collectFixed(toolGroups.leading),
-    ...collectFixed(featureToolGroups.list()),
+    ...collectFixed(context.featureGroups),
     ...servers,
     ...collectFixed(toolGroups.trailing),
   ];

@@ -64,11 +64,15 @@ manifest lacks an image that an enabled part or a configured model profile needs
 excludes both required and optional images contributed by parts it skips. The readiness endpoint
 uses sandbox host and image reports for its dependency check.
 
-When a feature is off, skip its live registrations as well as its startup parts. The server fills
-the shared registry lists before opening the log and registers live record topics before starting
-the parts. When you omit a tool, check that prompt groups stop advertising it and inbox kinds stop
-delivering its notices. With Google off, nixie skips Gmail polling for stored connections. The
-shared wake flush skips held matches for those connections when waking tasks.
+Give each server its own tool groups, approval card readers and sources for mail and text wakes.
+Sharing these lists would let a second server change the first server's behaviour. Use the same
+groups for the conversation prompt and tool search. Keep the reader for stored `code.run` cards even
+with code execution off.
+
+When a feature is off, skip its live registrations as well as its startup parts. Register live
+record topics before starting the parts. When you omit a tool, check that the prompt no longer lists
+it and the inbox no longer delivers its notices. With Google off, nixie skips Gmail polling for
+stored connections. When waking tasks, the wake flush skips held matches for those connections.
 
 ## Callers
 

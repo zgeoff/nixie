@@ -22,6 +22,7 @@ import {
   createTestTaskInState,
 } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
+import { buildBodyFieldReaders } from '../feature/build-body-field-readers';
 import { startTestLog } from '../test-utils/start-test-log';
 import { createServerContext } from './create-server-context';
 
@@ -39,6 +40,10 @@ async function setupTest() {
   stack.defer(() => started.writer.stop());
 
   const server = await createServerContext(started.writer, started.deploymentKey, {
+    bodyFieldReaders: buildBodyFieldReaders({
+      mail: {},
+      wake_rules: { reply_expiry: 604_800_000 },
+    }),
     runSettings: buildTestRunSettings(),
     taskRunLimits: { turns: 25, dollars: 2 },
     defaultZone: 'UTC',
@@ -203,6 +208,24 @@ test('it settles the open action proposal of a task that the owner stops as with
   const state = await ctx.readProposalState(proposalID);
 
   expect(state).toBe('withdrawn');
+});
+
+test('it uses the configured mail fields when listing approvals outside HTTP', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'running');
+
+  await ctx.seed.actionProposal(task.taskID);
+
+  const deps = buildProposalCoreDeps(ctx.context, {
+    readMemory: () => null,
+    runInForceSeed: () => Promise.resolve(),
+  });
+
+  const listed = await readApprovalItems(ctx.context, deps);
+
+  expect(listed.items.map((item) => item.body.fields?.['replyWake'])).toStrictEqual([
+    '7d, the default',
+  ]);
 });
 
 test('it takes the card of a stopped task off the open list', async () => {

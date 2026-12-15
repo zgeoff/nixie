@@ -52,6 +52,7 @@ import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
+import { buildToolGroups } from '../feature/build-tool-groups';
 import { buildForgetRetryTool } from '../forget/build-forget-retry-tool';
 import { buildForgetStuckTool } from '../forget/build-forget-stuck-tool';
 import { buildContactTool } from '../place/build-contact-tool';
@@ -94,7 +95,9 @@ export interface ConversationEndpoint {
 }
 
 export async function startConversationEndpoint(
-  options: Pick<ServerParts, 'cleanup' | 'config' | 'context' | 'log'>,
+  options: Pick<ServerParts, 'cleanup' | 'config' | 'log'> & {
+    readonly context: ServerParts['apiContext'];
+  },
   tools: ConversationEndpointTools,
 ): Promise<ConversationEndpoint> {
   const time = buildTimeTool({
@@ -420,6 +423,7 @@ export async function startConversationEndpoint(
   registryHolder.current = registry;
 
   const toolGroups: ToolGroupContext = {
+    featureGroups: buildToolGroups(options.config),
     ownerName: options.config.owner.name,
     serverDescriptions: Object.fromEntries(
       Object.entries(options.config.mcp?.servers ?? {}).flatMap(([serverID, server]) =>

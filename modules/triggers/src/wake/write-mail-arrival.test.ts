@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import { readInbox } from '@heynixie/tasks/inbox';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
@@ -12,29 +12,27 @@ import {
   startTestTriggers,
 } from '../test-utils';
 import type { MessageArrivalEvent, TextArrivalEvent } from '../types';
-import { textSources } from './text-sources';
-import { wakeMailSources } from './wake-mail-sources';
+import { buildWakeSources } from './build-wake-sources';
 
 async function setupTest() {
   const triggers = await startTestTriggers();
 
   const text = buildTestTextSource();
 
+  const core = {
+    ...triggers.core,
+    wakeSources: buildWakeSources([{ source: 'mail', key: 'mail' }], [text.source]),
+  };
+
   return {
     ...triggers,
+    core,
     text,
     taskSeed: buildTaskSeeder({ context: triggers.context }),
     deliverMail: (events: readonly MessageArrivalEvent[]) =>
-      deliverTriggerBatch(triggers.core, 'mail', { cursor: null, events }),
-    deliverTexts: (events: readonly TextArrivalEvent[], sourceID = 'test-texts') => {
-      textSources.set([text.source]);
-
-      onTestFinished(() => {
-        textSources.set([]);
-      });
-
-      return deliverTriggerBatch(triggers.core, sourceID, { cursor: null, events });
-    },
+      deliverTriggerBatch(core, 'mail', { cursor: null, events }),
+    deliverTexts: (events: readonly TextArrivalEvent[], sourceID = 'test-texts') =>
+      deliverTriggerBatch(core, sourceID, { cursor: null, events }),
     readKinds: async (kind: 'trigger.mail_arrived' | 'trigger.mail_woke') => {
       const records = await readRecords(triggers.context.log, { afterSequence: 0, kinds: [kind] });
 
@@ -582,11 +580,13 @@ test('it drops a mail that arrives while the list of own mailboxes is empty, and
   await seedWakeRule(ctx, { match: {} });
 
   ctx.clock.advance(1000);
-  wakeMailSources.set([]);
 
-  const result = await ctx.deliverMail([
-    buildTestMailEvent({ payload: { receivedAt: ctx.clock.now() } }),
-  ]);
+  const disabled = { ...ctx.core, wakeSources: buildWakeSources([], []) };
+
+  const result = await deliverTriggerBatch(disabled, 'mail', {
+    cursor: null,
+    events: [buildTestMailEvent({ payload: { receivedAt: ctx.clock.now() } })],
+  });
 
   const arrived = await ctx.readKinds('trigger.mail_arrived');
   const woke = await ctx.readKinds('trigger.mail_woke');

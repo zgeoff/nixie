@@ -17,7 +17,7 @@ import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { triggersProjections } from '../projection/triggers-projections';
 import type { TriggerCoreContext } from '../types';
-import { wakeMailSources } from '../wake/wake-mail-sources';
+import { buildWakeSources } from '../wake/build-wake-sources';
 import { buildTestTriggerCore } from './build-test-trigger-core';
 
 export interface TestTriggers {
@@ -40,12 +40,6 @@ export async function startTestTriggers(): Promise<TestTriggers> {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
-
-  wakeMailSources.set([{ source: 'mail', key: 'mail' }]);
-
-  onTestFinished(() => {
-    wakeMailSources.set([]);
-  });
 
   const dataDir = await mkdtemp(join(tmpdir(), 'nixie-triggers-'));
 
@@ -89,8 +83,11 @@ export async function startTestTriggers(): Promise<TestTriggers> {
     context,
     definitionStore,
     logged,
-    core: buildTestTriggerCore(context, (event, fields) => {
-      logged.push({ event, fields });
-    }),
+    core: {
+      ...buildTestTriggerCore(context, (event, fields) => {
+        logged.push({ event, fields });
+      }),
+      wakeSources: buildWakeSources([{ source: 'mail', key: 'mail' }], []),
+    },
   };
 }

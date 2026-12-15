@@ -1,4 +1,4 @@
-import type { StoredTextFields, TextSource } from '../wake/text-sources';
+import type { StoredTextFields, TextSource } from '../types';
 
 export interface TestTextSource {
   readonly source: TextSource;

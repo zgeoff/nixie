@@ -5,9 +5,11 @@ import { match } from 'ts-pattern';
 import { arrivedFieldsSchema, triggerMailArrivedCodec } from '../record/trigger-mail-arrived-codec';
 import type {
   MessageArrivalEvent,
+  StoredTextFields,
   TextArrivalEvent,
   TriggerCoreContext,
   TriggersTables,
+  WakeSources,
 } from '../types';
 import { buildSourceKey } from '../utils/build-source-key';
 import type { WokeMail } from './build-mail-woke-input';
@@ -18,9 +20,6 @@ import { collectArrivalMatches } from './collect-arrival-matches';
 import { endRulesOfEndedTasks } from './end-rules-of-ended-tasks';
 import { pickArrivalPlan } from './pick-arrival-plan';
 import { readLiveWakeRules } from './read-live-wake-rules';
-import type { StoredTextFields } from './text-sources';
-import { textSources } from './text-sources';
-import { wakeMailSources } from './wake-mail-sources';
 
 // One mail arrival in the deliver transaction. It is dropped when its key is held, its mailbox is not
 // its source's, or no rule takes it. Otherwise the core writes one arrival record, and one wake for
@@ -40,7 +39,7 @@ export async function writeMailArrival(
     .where('source_key', '=', sourceKey)
     .executeTakeFirst();
 
-  if (key !== undefined || !isMailboxOfSource(event, sourceID)) {
+  if (key !== undefined || !isMailboxOfSource(event, sourceID, core.wakeSources)) {
     return false;
   }
 
@@ -136,19 +135,17 @@ export async function writeMailArrival(
   return true;
 }
 
-// A source of an own mailbox takes it while a feature has put it in the core's list of own
-// mailboxes, a connection's source takes its connections' mailboxes, and a text source takes the
-// mailbox of its own ID, which a feature filled in the core's list of text sources.
 function isMailboxOfSource(
   event: MessageArrivalEvent | TextArrivalEvent,
   sourceID: string,
+  sources: WakeSources,
 ): boolean {
   if (event.kind === 'text') {
-    return event.mailbox.sourceID === sourceID && textSources.has(sourceID);
+    return event.mailbox.sourceID === sourceID && sources.texts.has(sourceID);
   }
 
   return match(event.mailbox)
-    .with({ kind: 'own' }, (own) => wakeMailSources.has(sourceID, own.key))
+    .with({ kind: 'own' }, (own) => sources.mail.get(own.key) === sourceID)
     .with({ kind: 'connection' }, (connection) => connection.source === sourceID)
     .with({ kind: 'source' }, () => false)
     .exhaustive();
@@ -159,9 +156,9 @@ function readHeldText(
   core: TriggerCoreContext,
   event: TextArrivalEvent,
 ): Promise<StoredTextFields | null> {
-  const source = textSources.findSource(event.mailbox.sourceID);
+  const source = core.wakeSources.texts.get(event.mailbox.sourceID);
 
-  return source === null
+  return source === undefined
     ? Promise.resolve(null)
     : source.readFields(buildTransactionLog(core.log, tx), event.payload.messageID);
 }

@@ -1,4 +1,5 @@
 export interface ToolGroupContext {
+  readonly featureGroups: readonly ToolGroup[];
   readonly ownerName: string;
 
   // the one-line description that the config gives each MCP server, by server ID

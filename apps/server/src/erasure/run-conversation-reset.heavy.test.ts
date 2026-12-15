@@ -28,6 +28,7 @@ async function setupTest() {
   const context = {
     ...server.context,
     settings: defaultAPISettings,
+    bodyFieldReaders: [],
     readZone: () => Promise.resolve('UTC'),
     features: [],
     passkeys: createPasskeyState(),
