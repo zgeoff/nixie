@@ -235,7 +235,7 @@ export interface MailActionConnector {
   readonly reconcile: {
     readonly kind: 'check';
     readonly tool: string;
-    readonly onNotFound: 'retry';
+    readonly onNotFound: 'ask';
   };
   readonly check: (attempt: MailActionAttempt) => Promise<MailCheckResponse>;
 }

@@ -27,7 +27,7 @@ export function buildMailConnectors(
     [mailToolNames.send, mailToolNames.reply].map((tool) => [
       tool,
       {
-        reconcile: { kind: 'check', tool, onNotFound: 'retry' },
+        reconcile: { kind: 'check', tool, onNotFound: 'ask' },
         run: (attempt) => runSend(context, host, attempt),
         check: (attempt) => checkSend(context, host, attempt),
       },
