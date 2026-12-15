@@ -86,7 +86,7 @@ async function setupTest() {
       return createServerContext(started.writer, started.deploymentKey, {
         ...options,
         features,
-        contributions: collectContributions(features, config),
+        contributions: collectContributions(features, config, () => []),
       });
     },
     seed: {

@@ -1,6 +1,6 @@
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import { createShortID } from '@heynixie/db/database';
-import type { EntryFacts } from '@heynixie/vault';
+import type { CardFacts } from '../types';
 import type { PayArguments } from './pay-arguments';
 import type { PayAction } from './read-pay-action';
 import type { PayExpectation } from './types';
@@ -9,7 +9,7 @@ import type { SubmittingPurchase } from './write-purchase-submitting';
 export interface SubmittingFacts {
   readonly attempt: ActionAttempt;
   readonly expectation: PayExpectation;
-  readonly entry: EntryFacts;
+  readonly entry: CardFacts;
   readonly args: PayArguments;
   readonly action: PayAction;
   readonly now: number;

@@ -1,5 +1,5 @@
 import type { DirectResult } from '@heynixie/tools/definition';
-import type { EntryFacts } from '@heynixie/vault';
+import type { CardFacts } from '../types';
 import { refusePay } from './refuse-pay';
 import type { PayToolOptions } from './types';
 
@@ -8,14 +8,13 @@ import type { PayToolOptions } from './types';
 export async function readPayCard(
   options: PayToolOptions,
   card: string | undefined,
-): Promise<EntryFacts | DirectResult> {
+): Promise<CardFacts | DirectResult> {
   if (card !== undefined) {
     return readNamedCard(options, card);
   }
 
-  const entries = await options.service.readEntries();
+  const cards = await options.service.readEntries();
 
-  const cards = entries.filter((entry) => entry.kind === 'card' && entry.state !== 'forgotten');
   const [only] = cards;
 
   if (only === undefined) {
@@ -37,7 +36,7 @@ export async function readPayCard(
 async function readNamedCard(
   options: PayToolOptions,
   card: string,
-): Promise<EntryFacts | DirectResult> {
+): Promise<CardFacts | DirectResult> {
   const entry = await options.service.readEntryFacts(card);
 
   if (entry === null || entry.state === 'forgotten') {
@@ -51,6 +50,6 @@ async function readNamedCard(
   return entry;
 }
 
-export function isCardFacts(value: EntryFacts | DirectResult): value is EntryFacts {
+export function isCardFacts(value: CardFacts | DirectResult): value is CardFacts {
   return 'entryID' in value;
 }

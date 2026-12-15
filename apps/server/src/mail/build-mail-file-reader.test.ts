@@ -98,7 +98,9 @@ test('it adds no field to a mail send while the mail section is absent', async (
 
   const config = await loadDeploymentConfig(files.configPath);
 
-  const disabled = bodyFieldReader.collect(collectContributions(listFeaturesOn(config), config));
+  const disabled = bodyFieldReader.collect(
+    collectContributions(listFeaturesOn(config), config, () => []),
+  );
 
   const fields = await ctx.readFields(
     {

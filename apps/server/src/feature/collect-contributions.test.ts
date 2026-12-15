@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readVaultBodyFields } from '@heynixie/vault';
-import { readWalletBodyFields } from '@heynixie/wallet';
 import { toolGroup } from '../conversation/tool-group';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import { bodyFieldReader } from '../server/body-field-reader';
@@ -46,7 +45,7 @@ test.each([
   const ctx = await setupTest();
   const config = await ctx.loadConfig({ config: [], secrets: [] });
 
-  const selected = collectContributions(row.enabled, config);
+  const selected = collectContributions(row.enabled, config, () => []);
 
   expect(bodyFieldReader.collect(selected)).toHaveLength(row.count);
 });
@@ -69,6 +68,7 @@ test('it keeps card readers in declaration order when the server enables feature
   const selected = collectContributions(
     ['mail', 'wallet', 'vault', 'devices', 'google'],
     config,
+    () => [],
     providers,
   );
 
@@ -77,7 +77,7 @@ test('it keeps card readers in declaration order when the server enables feature
     readPackageBodyFields,
     ...bodyFieldReader.collect(code),
     readVaultBodyFields,
-    readWalletBodyFields,
+    expect.any(Function),
     ...bodyFieldReader.collect(mail),
   ]);
 });
@@ -86,14 +86,14 @@ test('it supplies the wallet group and card reader beside contributions from oth
   const ctx = await setupTest();
   const config = await ctx.loadConfig({ config: [], secrets: [] });
 
-  const selected = collectContributions(['wallet', 'devices', 'voice'], config);
+  const selected = collectContributions(['wallet', 'devices', 'voice'], config, () => []);
 
   expect({
     groups: toolGroup.collect(selected).map((group) => group.id),
     readers: bodyFieldReader.collect(selected),
   }).toStrictEqual({
     groups: ['calls', 'wallet'],
-    readers: [readPackageBodyFields, expect.any(Function), readWalletBodyFields],
+    readers: [readPackageBodyFields, expect.any(Function), expect.any(Function)],
   });
 });
 
@@ -124,7 +124,12 @@ test('it lets mail supply a new consumer alongside its existing wake source and 
     },
   };
 
-  const selected = collectContributions(listFeaturesOn(deployment), deployment, providers);
+  const selected = collectContributions(
+    listFeaturesOn(deployment),
+    deployment,
+    () => [],
+    providers,
+  );
 
   expect({
     windows: deliveryWindow.collect(selected),

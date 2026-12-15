@@ -226,6 +226,6 @@ test('it starts the vault before the wallet and every enabled tool provider befo
 test('it rejects the wallet before startup when its vault dependency is off', () => {
   expect(() => planParts(['wallet', 'computer'], serverPartDeclarations)).toThrowWithMessage(
     PartPlanError,
-    /wallet.*requires the vault feature/u,
+    /wallet.*requires payment cards/u,
   );
 });

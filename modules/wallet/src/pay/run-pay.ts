@@ -2,8 +2,6 @@ import { makeActionScans, refuseTabGone, sortCallResult } from '@heynixie/connec
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connectors/connector';
 import type { GuardedValue } from '@heynixie/egress/credential';
 import { scrubJSONObject } from '@heynixie/tools/definition';
-import { buildCardHeldValues, buildFillScans, cardSecretSchema } from '@heynixie/vault';
-import type { VaultGuard } from '@heynixie/vault';
 import { buildSubmitting } from './build-submitting';
 import { payArguments } from './pay-arguments';
 import type { PickedFrames } from './probe-picked-frames';
@@ -61,28 +59,24 @@ export async function runPay(
   const picked: PickedFrames = { origins: new Set(), holdsKey: false, cancel: null };
   const scans = makeActionScans(options.computer);
 
-  const filled = await options.service.fillEntry(
-    { account: expectation.account, expectedVersion: expectation.version },
-    async (sealed) => {
-      const secret = cardSecretSchema.parse(JSON.parse(sealed));
-
+  const filled = await options.service.fillCard(
+    {
+      account: expectation.account,
+      entryID: entry.entryID,
+      expectedVersion: expectation.version,
+      scans,
+      sender: { top: expectation.origin, picked: () => [...picked.origins] },
+    },
+    async (fill) => {
       await writePurchaseSubmitting(options.context, { taskID: action.taskID, submitting });
 
-      // read here, inside the call that holds the tap's key: the guest's answers run elsewhere
-      picked.holdsKey = options.service.readHeldKey(entry.entryID) !== null;
-
-      const cardScans = buildFillScans(scans, {
-        secrets: [secret.number],
-        codes: [secret.code],
-        sender: { top: expectation.origin, picked: () => [...picked.origins] },
-        guard: options.service.guard,
-      });
+      picked.holdsKey = fill.holdsKey;
 
       return {
-        secret,
+        held: fill.held,
         called: await options.computer.computer.call({
           timeoutMs: fillTimeoutMs,
-          ...cardScans,
+          ...fill.scans,
           probePickedFrames: (origins) =>
             probePickedFrames(options, { expectation, picked }, origins),
           request: {
@@ -91,9 +85,9 @@ export async function runPay(
             expectOrigin: expectation.origin,
             expectURL: expectation.url,
             fields: [
-              { role: 'card_number', value: secret.number },
-              { role: 'card_expiry', value: secret.expiry },
-              { role: 'card_code', value: secret.code },
+              { role: 'card_number', value: fill.secret.number },
+              { role: 'card_expiry', value: fill.secret.expiry },
+              { role: 'card_code', value: fill.secret.code },
             ],
             submit: { element: args.submit, expectTotal: expectation.total },
           },
@@ -110,7 +104,7 @@ export async function runPay(
     return refuseTapRequired();
   }
 
-  const held = buildCardHeldValues(expectation.account, filled.result.secret);
+  const held = filled.result.held;
   const called = filled.result.called;
 
   // the broker cancelled the fill when the guest asked for its pass, before the guest typed anything
@@ -131,13 +125,13 @@ export async function runPay(
 
     const settled = await settleUnconfirmed(options, facts, reason);
 
-    return redactPayResponse(options.service.guard, settled, held);
+    return redactPayResponse(options.service, settled, held);
   }
 
   const sorted = sortCallResult(called);
 
   if (sorted.kind === 'refused') {
-    return redactPayResponse(options.service.guard, toProviderRefusal(sorted.result), held);
+    return redactPayResponse(options.service, toProviderRefusal(sorted.result), held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -154,13 +148,13 @@ export async function runPay(
 
   const settled = await settleReply(options, sorted.reply, facts);
 
-  return redactPayResponse(options.service.guard, settled, held);
+  return redactPayResponse(options.service, settled, held);
 }
 
 // Cuts the vault's secrets, and each card value the fill typed, out of what the model and the
 // action's record read
 async function redactPayResponse(
-  guard: Pick<VaultGuard, 'readScrubber'>,
+  guard: Pick<PayToolOptions['service'], 'readScrubber'>,
   response: ProviderResponse,
   held: readonly GuardedValue[],
 ): Promise<ProviderResponse> {

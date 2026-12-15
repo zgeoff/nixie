@@ -1,6 +1,6 @@
 export type { WalletConfig } from './config/wallet-config-schema';
 export { walletConfigSchema } from './config/wallet-config-schema';
-export type { WalletContext, WalletTables } from './types';
+export type { WalletContext, WalletTables, PaymentCards } from './types';
 export type { WalletRecordKind } from './record/wallet-record-kind';
 export { walletRecordErasableDescriptor } from './erasure/wallet-record-erasable-descriptor';
 export { walletRecordTopics } from './record/wallet-record-topics';

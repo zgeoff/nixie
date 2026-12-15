@@ -17,9 +17,15 @@ export function planParts<Values>(
   featuresOn: readonly FeatureID[],
   declarations: readonly AnyPartDeclaration<Values>[],
 ): PartPlan<Values> {
-  const featureOf = new Map(
-    declarations.map((declaration) => [declaration.name, declaration.feature]),
-  );
+  const featureOf = new Map<keyof Values, FeatureID | undefined>();
+
+  for (const part of declarations) {
+    if (featureOf.has(part.name)) {
+      throw new PartPlanError(`duplicate part ${String(part.name)}`);
+    }
+
+    featureOf.set(part.name, part.feature);
+  }
 
   for (const declaration of declarations) {
     if (declaration.feature === undefined) {
@@ -71,5 +77,46 @@ export function planParts<Values>(
     parts.push(declaration);
   }
 
-  return { parts, leftOut };
+  const providers = new Map<symbol, (keyof Values)[]>();
+
+  for (const part of parts) {
+    for (const offer of part.offers ?? []) {
+      const slot = offer.slot;
+      const names = providers.get(slot.key) ?? [];
+
+      if (slot.single && names.length > 0) {
+        throw new PartPlanError(
+          `Both ${String(names[0])} and ${String(part.name)} provide ${slot.name}`,
+        );
+      }
+
+      providers.set(slot.key, [...names, part.name]);
+    }
+  }
+
+  const bound: AnyPartDeclaration<Values>[] = [];
+
+  for (const part of parts) {
+    const dependencies = new Set<keyof Values>();
+
+    for (const slot of part.consumes ?? []) {
+      if (slot.single && !providers.has(slot.key)) {
+        throw new PartPlanError(
+          `part ${String(part.name)} requires ${slot.name}, but no enabled part provides it`,
+        );
+      }
+    }
+
+    for (const slot of [...(part.consumes ?? []), ...(part.optional ?? [])]) {
+      for (const name of providers.get(slot.key) ?? []) {
+        dependencies.add(name);
+      }
+    }
+
+    const planned = dependencies.size === 0 ? part : { ...part, waitsFor: [...dependencies] };
+
+    bound.push(planned);
+  }
+
+  return { parts: bound, leftOut };
 }

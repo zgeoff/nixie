@@ -24,6 +24,7 @@ export interface Spending {
 }
 
 interface SpendingCardFacts {
+  readonly fingerprint: string | null;
   readonly account: string;
   readonly label: string;
 }
@@ -49,14 +50,8 @@ export async function readSpending(
     .where('recorded_at', '<', endsAt)
     .execute();
 
-  const fingerprints = await tables
-    .selectFrom('vault_entries')
-    .select(['account', 'fingerprint'])
-    .where('kind', '=', 'card')
-    .execute();
-
   const accountOf = new Map(
-    fingerprints.flatMap((row) =>
+    cards.flatMap((row) =>
       row.fingerprint === null ? [] : [[row.fingerprint, row.account] as const],
     ),
   );

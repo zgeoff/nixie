@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
+import { createService } from '../feature/create-service';
+import { createSlot } from '../feature/create-slot';
 import { MissingPartError } from './missing-part-error';
 import { PartCycleError } from './part-cycle-error';
 import { PartNotStartedError } from './part-not-started-error';
+import { PartPlanError } from './part-plan-error';
 import { startPartGraph } from './start-part-graph';
 
 test.each([
@@ -275,4 +278,122 @@ test('it throws when a part reads a part its declaration leaves out', () => {
     MissingPartError,
     'part writer reads part store, which its declarations leave out',
   );
+});
+
+test('it rejects duplicate enabled service providers before starting either', () => {
+  const delivery = createService<{ readonly route: string }>('delivery');
+  const started: string[] = [];
+  const offers = [delivery.from<string>((route) => ({ route }))];
+
+  expect(() =>
+    startPartGraph<{ local: string; remote: string }>([
+      {
+        name: 'local',
+        needs: [],
+        offers,
+        start: () => {
+          started.push('local');
+
+          return Promise.resolve('bus');
+        },
+      },
+      {
+        name: 'remote',
+        needs: [],
+        offers,
+        start: () => {
+          started.push('remote');
+
+          return Promise.resolve('train');
+        },
+      },
+    ]),
+  ).toThrowWithMessage(PartPlanError, /local.*remote.*delivery/u);
+
+  expect(started).toStrictEqual([]);
+});
+
+test('it detects a cycle between a service provider and a collector', () => {
+  const delivery = createService<{ readonly route: string }>('delivery');
+  const labels = createSlot<string>();
+
+  expect(() =>
+    startPartGraph<{ printer: string; dispatch: string }>([
+      {
+        name: 'printer',
+        needs: [],
+        consumes: [delivery],
+        offers: [labels.from<string>((value) => value)],
+        start: () => Promise.resolve('label'),
+      },
+      {
+        name: 'dispatch',
+        needs: [],
+        consumes: [labels],
+        offers: [delivery.from<string>((route) => ({ route }))],
+        start: () => Promise.resolve('bus'),
+      },
+    ]),
+  ).toThrowWithMessage(PartCycleError, /printer.*dispatch/u);
+});
+
+test.each([
+  { enabled: true, expected: ['train'] },
+  { enabled: false, expected: [] },
+])('it reads only the optional service it declared when enabled is $enabled', async (row) => {
+  const delivery = createService<{ readonly route: string }>('delivery');
+  const privateSlot = createSlot<string>();
+
+  const graph = startPartGraph<{ printer: readonly string[]; dispatch: string; other: string }>(
+    [
+      {
+        name: 'other',
+        needs: [],
+        offers: [privateSlot.from<string>((value) => value)],
+        start: () => Promise.resolve('secret'),
+      },
+      {
+        name: 'printer',
+        needs: [],
+        optional: [delivery],
+        start: (_parts, read) =>
+          Promise.resolve([
+            ...delivery.collect(read()).map((entry) => entry.route),
+            ...privateSlot.collect(read()),
+          ]),
+      },
+      {
+        name: 'dispatch',
+        feature: 'reminders',
+        needs: [],
+        offers: [delivery.from<string>((route) => ({ route }))],
+        start: () => Promise.resolve('train'),
+      },
+    ],
+    { features: row.enabled ? ['reminders'] : [] },
+  );
+
+  const routes = await graph.waitFor('printer');
+
+  expect(routes).toStrictEqual(row.expected);
+});
+
+test('it delivers values in declaration order even when a later contributor starts first', async () => {
+  const labels = createSlot<string>();
+  const offers = [labels.from<string>((value) => value)];
+
+  const graph = startPartGraph<{ printer: readonly string[]; first: string; second: string }>([
+    {
+      name: 'printer',
+      needs: [],
+      consumes: [labels],
+      start: (_parts, read) => Promise.resolve(labels.collect(read())),
+    },
+    { name: 'first', needs: ['second'], offers, start: () => Promise.resolve('first') },
+    { name: 'second', needs: [], offers, start: () => Promise.resolve('second') },
+  ]);
+
+  const printed = await graph.waitFor('printer');
+
+  expect(printed).toStrictEqual(['first', 'second']);
 });

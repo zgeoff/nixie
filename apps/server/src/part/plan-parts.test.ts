@@ -122,3 +122,15 @@ test('it finds null for a part that a feature left out, and starts the rest', as
 
   expect(core).toBe('core sees null');
 });
+
+test('it rejects two declarations of the same part', () => {
+  expect(() =>
+    planParts<Values>(
+      [],
+      [
+        { name: 'core', needs: [], start: () => Promise.resolve('a') },
+        { name: 'core', needs: [], start: () => Promise.resolve('b') },
+      ],
+    ),
+  ).toThrowWithMessage(PartPlanError, /duplicate part core/u);
+});

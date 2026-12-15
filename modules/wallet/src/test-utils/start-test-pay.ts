@@ -1,6 +1,7 @@
 import type { DatedRate, RateSource } from '@heynixie/budgets';
 import type { JSONObject } from '@heynixie/log/records';
 import type { ToolRun } from '@heynixie/tools/definition';
+import { buildPaymentCards } from '@heynixie/vault';
 import { startTestComputer, startTestVault } from '@heynixie/vault/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -62,10 +63,12 @@ export async function startTestPay(options: TestPayOptions) {
     readRate: (from, to) => Promise.resolve(options.rates[`${from}:${to}`] ?? null),
   };
 
+  const service = buildPaymentCards(api.vault);
+
   const wallet = buildWalletTools({
     context,
-    readEntries: () => api.vault.readEntries(),
-    pay: { service: api.vault, computer: guest.options, rates, conversionMargin: 0.03 },
+    readEntries: service.readEntries,
+    pay: { service, computer: guest.options, rates, conversionMargin: 0.03 },
   });
 
   const run: ToolRun = {

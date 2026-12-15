@@ -27,7 +27,7 @@ import type { SandboxSettings } from '../sandbox/resolve-sandbox-settings';
 import type { SpendInputs } from '../spend/create-spend-inputs';
 import { isSpendLedgerUpgrade } from '../spend/is-spend-ledger-upgrade';
 import { startSpendChecks } from '../spend/start-spend-checks';
-import type { Cleanup, ServerClock, ServerParts } from '../types';
+import type { Cleanup, ServerClock, ServerDeclarations, ServerParts } from '../types';
 import type { VaultSlot } from '../vault/create-vault-slot';
 import { fillVaultLists } from '../vault/fill-vault-lists';
 import { fillWalletLists } from '../wallet/fill-wallet-lists';
@@ -40,6 +40,7 @@ import { loadServerInputs } from './load-server-inputs';
 import { startServerWork } from './start-server-work';
 
 export type ServerOptions = ServerClock & {
+  readonly declarations?: ServerDeclarations;
   readonly configPath: string;
 
   readonly manifestPath: string;
