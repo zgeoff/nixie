@@ -4,7 +4,15 @@ import type { Tab } from './types';
 // A tab over a page, which keeps the last URLs the page requested and the last lines of its console
 // for a page dump. A line never holds a typed value: the console shows what the page logs.
 export function makeTab(page: Page): Tab {
-  const tab: Tab = { page, status: 0, requests: [], consoleLines: [], holdsCard: false };
+  const tab: Tab = {
+    page,
+    navigation: { refusal: null },
+    fillScans: null,
+    status: 0,
+    requests: [],
+    consoleLines: [],
+    holdsCard: false,
+  };
 
   page.on('request', (request) => {
     keep(tab.requests, `${request.method()} ${request.url()}`);

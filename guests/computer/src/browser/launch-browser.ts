@@ -4,7 +4,7 @@ import type { Request } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { removeBrowserSingletons } from './remove-browser-singletons';
 import { viewport } from './shoot-tab';
-import type { BrowserState, ScanGate } from './types';
+import type { BrowserScanResult, BrowserState, ScanGate, Tab } from './types';
 import { writeBrowserPreferences } from './write-browser-preferences';
 
 export interface BrowserLaunch {
@@ -84,21 +84,21 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
   await context.route('**/*', async (route) => {
     const request = route.request();
 
-    try {
-      await launch.gate.scan(request.url());
+    const tracked = await startRequest(state, request);
 
-      const content = await readRequestContent(request);
+    const scan = scanRequest(launch.gate, request, tracked?.navigation ?? null);
 
-      await launch.gate.scanText(content.text);
+    tracked?.fillScans?.add(scan);
 
-      if (content.cookies !== null) {
-        await launch.gate.scanCookies(content.cookies);
-      }
-    } catch {
-      await route.abort('blockedbyclient');
+    const refusal = await scan;
+
+    if (refusal !== null) {
+      await route.abort(refusal);
 
       return;
     }
+
+    tracked?.fillScans?.delete(scan);
 
     await route.continue();
   });
@@ -112,6 +112,88 @@ function readStringEnv(): Record<string, string> {
       value === undefined ? [] : [[name, value]],
     ),
   );
+}
+
+interface TrackedRequest {
+  readonly navigation: Tab['navigation'] | null;
+  readonly fillScans: Tab['fillScans'];
+}
+
+async function startRequest(state: BrowserState, request: Request): Promise<TrackedRequest | null> {
+  const type = request.resourceType();
+
+  if (!request.isNavigationRequest() && type !== 'fetch' && type !== 'xhr' && type !== 'ping') {
+    return null;
+  }
+
+  const tabs = [...state.tabs.values()];
+  let frame;
+
+  try {
+    frame = request.frame();
+  } catch {
+    // Chromium can send a popup's first navigation before the frame or opener exists.
+    // Only one fill can run at a time, so keep that submission unconfirmed if refused.
+    const filling = tabs.find((tab) => tab.fillScans !== null);
+
+    return request.isNavigationRequest() && filling !== undefined
+      ? { navigation: null, fillScans: filling.fillScans }
+      : null;
+  }
+
+  const page = frame.page();
+  const tab = tabs.find((entry) => entry.page === page);
+
+  if (tab !== undefined) {
+    if (request.isNavigationRequest() && tab.page.mainFrame() === frame) {
+      tab.navigation = { refusal: null };
+
+      return { navigation: tab.navigation, fillScans: tab.fillScans };
+    }
+
+    return { navigation: null, fillScans: tab.fillScans };
+  }
+
+  const filling = tabs.find((entry) => entry.fillScans !== null);
+
+  return filling !== undefined && (await page.opener()) === filling.page
+    ? { navigation: null, fillScans: filling.fillScans }
+    : null;
+}
+
+async function scanRequest(
+  gate: ScanGate,
+  request: Request,
+  navigation: Tab['navigation'] | null,
+): Promise<BrowserScanResult> {
+  try {
+    await gate.scan(request.url());
+
+    const content = await readRequestContent(request).catch(() => null);
+
+    if (content === null) {
+      return 'failed';
+    }
+
+    await gate.scanText(content.text);
+
+    if (content.cookies !== null) {
+      await gate.scanCookies(content.cookies);
+    }
+
+    return null;
+  } catch (error) {
+    if (navigation !== null) {
+      navigation.refusal = {
+        kind: 'failed',
+        ok: false,
+        reason: 'navigation_refused',
+        message: error instanceof Error ? error.message : 'the request was refused',
+      };
+    }
+
+    return 'blockedbyclient';
+  }
 }
 
 interface RequestContent {

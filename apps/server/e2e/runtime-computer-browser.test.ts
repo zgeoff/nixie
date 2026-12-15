@@ -12,6 +12,20 @@ async function setupTest() {
   const site = Bun.serve({
     port: 0,
     routes: {
+      '/start': () =>
+        new Response(`<script>location.href = "/booking?token=${buildKey('hex', 32)}"</script>`, {
+          headers: { 'content-type': 'text/html' },
+        }),
+      '/booking': () =>
+        new Response(
+          `<form method="post" action="/checkout"><input type="hidden" name="csrfToken" value="${buildKey('hex', 32)}"></form><script>document.forms[0].submit()</script>`,
+          { headers: { 'content-type': 'text/html' } },
+        ),
+      '/blocked': () =>
+        new Response(
+          `<form method="post" action="/checkout"><input type="hidden" name="memo" value="${phrase}"></form><script>document.forms[0].submit()</script>`,
+          { headers: { 'content-type': 'text/html' } },
+        ),
       '/add': () =>
         new Response('<h1>Added to cart</h1>', {
           headers: {
@@ -81,6 +95,32 @@ async function setupTest() {
       }),
   };
 }
+
+test('it follows a page navigation and submits a form when both carry a site token', async () => {
+  const ctx = await setupTest();
+
+  ctx.addNavigateReplies('add', `${ctx.siteURL}start`);
+  void ctx.send('Continue to the booking page.');
+
+  const last = await ctx.readLastRequest();
+
+  expect(ctx.checkouts).toHaveLength(1);
+  expect(last).toContain('Your basket holds one tea.');
+});
+
+test('it reports a blocked form submission when a site sends a vault password', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addVaultEntry();
+
+  ctx.addNavigateReplies('add', `${ctx.siteURL}blocked`);
+  void ctx.send('Check the booking page.');
+
+  const last = await ctx.readLastRequest();
+
+  expect(ctx.checkouts).toHaveLength(0);
+  expect(last).toContain('SECRET_REFUSED');
+});
 
 test('it opens a page on a site after the site set a cart cookie that looks like a key', async () => {
   const ctx = await setupTest();

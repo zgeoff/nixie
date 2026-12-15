@@ -214,7 +214,7 @@ test('it sends a hop frame while no request runs and waits for the answer', asyn
   ]);
 });
 
-test('it sends a Cookie header as a cookie hop and waits for the answer', async () => {
+test('it sends browser URLs, content and cookies separately and waits for each answer', async () => {
   const ctx = setupTest();
   const asks: { current: ComputerScanAsks | null } = { current: null };
 
@@ -224,19 +224,34 @@ test('it sends a Cookie header as a cookie hop and waits for the answer', async 
     },
   });
 
-  const passed = asks.current?.askScanCookies('cookie: cart=c1');
+  const address = asks.current?.askScanBrowserURL('https://studio.test/art');
+  const body = asks.current?.askScanBrowserText('theme=paint');
+  const cookies = asks.current?.askScanCookies('cookie: cart=c1');
 
   await ctx.waitForFrames(1);
   await ctx.send({ kind: 'hop-pass' });
+  await ctx.waitForFrames(2);
+  await ctx.send({ kind: 'hop-refuse', reason: 'private text' });
+  await ctx.waitForFrames(3);
+  await ctx.send({ kind: 'hop-pass' });
 
-  const settled = await Promise.allSettled([passed]);
+  const settled = await Promise.allSettled([address, body, cookies]);
 
   await ctx.close();
 
   await running;
 
-  expect(ctx.sent).toStrictEqual([{ kind: 'hop-cookies', text: 'cookie: cart=c1' }]);
-  expect(settled).toStrictEqual([{ status: 'fulfilled', value: undefined }]);
+  expect(ctx.sent).toStrictEqual([
+    { kind: 'hop-browser-url', url: 'https://studio.test/art' },
+    { kind: 'hop-browser-content', text: 'theme=paint' },
+    { kind: 'hop-cookies', text: 'cookie: cart=c1' },
+  ]);
+
+  expect(settled).toStrictEqual([
+    { status: 'fulfilled', value: undefined },
+    { status: 'rejected', reason: new Error('private text') },
+    { status: 'fulfilled', value: undefined },
+  ]);
 });
 
 test('it answers a hop from outside a request while a request is running', async () => {

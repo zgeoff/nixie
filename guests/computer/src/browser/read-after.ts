@@ -43,7 +43,7 @@ export async function readAfter(id: string, tab: Tab, after: AfterFill): Promise
     landing: null,
   });
 
-  if (read.page.url.startsWith('chrome-error:')) {
+  if (read.kind === 'failed') {
     return refuseFill('failed', after.origin, null, true);
   }
 

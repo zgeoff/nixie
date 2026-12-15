@@ -39,6 +39,8 @@ export type ComputerHandler = (
 export interface ComputerScanAsks {
   readonly askScan: AskScan;
   readonly askScanText: AskScanText;
+  readonly askScanBrowserURL: AskScan;
+  readonly askScanBrowserText: AskScanText;
   readonly askScanCookies: AskScanCookies;
   readonly askCardFramesPicked: AskCardFramesPicked;
 }
@@ -74,6 +76,8 @@ export async function runComputerGuest(
   const asks: ComputerScanAsks = {
     askScan: (url) => askServer({ kind: 'hop', url }),
     askScanText: (text) => askServer({ kind: 'hop-content', text }),
+    askScanBrowserURL: (url) => askServer({ kind: 'hop-browser-url', url }),
+    askScanBrowserText: (text) => askServer({ kind: 'hop-browser-content', text }),
     askScanCookies: (text) => askServer({ kind: 'hop-cookies', text }),
     askCardFramesPicked: (fill, origins) =>
       askServer({ kind: 'card_frames_picked', fill, origins }),

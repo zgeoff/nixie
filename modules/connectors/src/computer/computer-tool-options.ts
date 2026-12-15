@@ -15,7 +15,7 @@ export interface ComputerToolOptions {
   // the scan that refuses a URL that holds a secret
   readonly findSecret: SecretFinder;
 
-  // the scan of a request's Cookie header, which finds only the owner's own secret values
+  // the scan of browser traffic for known server values
   readonly findOwnSecret: SecretFinder;
   readonly isOwnerTyped: IsOwnerTyped;
   readonly logger: Logger;

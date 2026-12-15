@@ -15,22 +15,22 @@ export function decodeComputerGuestFrame(bytes: Uint8Array): ComputerGuestFrame 
     typeof value === 'object' &&
     value !== null &&
     'kind' in value &&
-    value.kind === 'hop' &&
+    (value.kind === 'hop' || value.kind === 'hop-browser-url') &&
     'url' in value &&
     typeof value.url === 'string'
   ) {
-    return { kind: 'hop', url: value.url };
+    return { kind: value.kind, url: value.url };
   }
 
   if (
     typeof value === 'object' &&
     value !== null &&
     'kind' in value &&
-    value.kind === 'hop-content' &&
+    (value.kind === 'hop-content' || value.kind === 'hop-browser-content') &&
     'text' in value &&
     typeof value.text === 'string'
   ) {
-    return { kind: 'hop-content', text: value.text };
+    return { kind: value.kind, text: value.text };
   }
 
   if (

@@ -25,6 +25,7 @@ export function makePageGuard(
         return scrubVault(scrubbed);
       };
     },
+    probeBrowserSecret: (scan) => readVaultGuard().probeBrowserSecret(scan),
     readURLRefusal: (url) => readVaultGuard().readURLRefusal(url),
   };
 }

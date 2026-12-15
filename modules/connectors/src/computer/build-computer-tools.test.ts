@@ -374,6 +374,26 @@ test('it opens a page in a tab the model can name and stores its text as a page'
   });
 });
 
+test.each([
+  { name: 'computer.browser_fill', input: { tab: 't1', element: 'E2', value: 'forest-pond' } },
+  { name: 'computer.screen_type', input: { text: 'forest-pond' } },
+])('it refuses a credential before asking for approval to type it with $name', async (row) => {
+  const ctx = await setupTest({ secret: 'forest-pond' });
+  const prepared = await ctx.prepare(row.name, row.input);
+
+  expect(prepared).toStrictEqual({
+    refusalCode: 'SECRET_REFUSED',
+    result: {
+      refused: {
+        code: 'SECRET_REFUSED',
+        message: 'the text may hold a secret (rule test-rule), so it was not typed',
+      },
+    },
+  });
+
+  expect(ctx.requests).toHaveLength(0);
+});
+
 test('it refuses an open whose redirect holds a secret and tells the model why', async () => {
   const ctx = await setupTest({
     secret: 'hunter2',
@@ -802,6 +822,7 @@ test('it cuts a vault secret from the result of a queued command before the acti
   const guard: SecretGuard = {
     readScrubber: () =>
       Promise.resolve((text) => text.replaceAll('hunter22', '[vault password removed: A3]')),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve(null),
   };
 
@@ -1135,6 +1156,7 @@ test('it keeps a move refusal retryable when a vault secret equals its code', as
   const guard: SecretGuard = {
     readScrubber: () =>
       Promise.resolve((text) => text.replaceAll('COMPUTER_MOVING', '[vault password removed: A3]')),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve(null),
   };
 
@@ -2192,6 +2214,7 @@ test('it keeps a vault secret that the address of a page carries out of the stor
   const guard: SecretGuard = {
     readScrubber: () =>
       Promise.resolve((text) => text.replaceAll('hunter22', '[vault password removed: A3]')),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve(null),
   };
 
@@ -2225,6 +2248,7 @@ test('it keeps a vault secret that the address of a page carries out of the stor
 test('it refuses a request whose URL the vault guard refuses', async () => {
   const guard: SecretGuard = {
     readScrubber: () => Promise.resolve((text) => text),
+    probeBrowserSecret: () => Promise.resolve(false),
     readURLRefusal: () => Promise.resolve('the URL carries a secret of the vault'),
   };
 

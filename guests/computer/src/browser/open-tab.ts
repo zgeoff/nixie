@@ -32,22 +32,23 @@ export async function openTab(
 
   const went = await goTab(tab, (options) => page.goto(request.url, options), request.limits);
 
-  if (went.kind === 'failed') {
+  const reply =
+    went.kind === 'failed'
+      ? went.reply
+      : await readTabPage(id, tab, {
+          mode: 'snapshot',
+          textBytes: request.limits.textBytes * 3,
+          isDiskNew: state.isDiskNew,
+          landing: went.landing,
+        });
+
+  if (reply.kind === 'failed') {
     state.tabs.delete(id);
 
     await page.close();
-
-    return went.reply;
+  } else {
+    state.isDiskNew = false;
   }
 
-  const isDiskNew = state.isDiskNew;
-
-  state.isDiskNew = false;
-
-  return readTabPage(id, tab, {
-    mode: 'snapshot',
-    textBytes: request.limits.textBytes * 3,
-    isDiskNew,
-    landing: went.landing,
-  });
+  return reply;
 }
