@@ -2,9 +2,7 @@ import { buildPaymentCards } from '@heynixie/vault';
 import type { ServerPartValues } from '../part/server-part-values';
 import type { PartDeclaration } from '../types';
 
-export type CardProvider = PartDeclaration<ServerPartValues, 'payment_cards'>;
-
-export const cardProvider: CardProvider = {
+export const cardProvider: PartDeclaration<ServerPartValues, 'payment_cards'> = {
   name: 'payment_cards',
   feature: 'vault',
   needs: ['vault', 'context'],

@@ -1,7 +1,7 @@
 import { waitForSettled } from '@heynixie/async';
 import { toErrorFields } from '@heynixie/logger';
 import { listFeaturesOn } from '../feature/list-features-on';
-import { serverPartDeclarations } from '../part/server-part-declarations';
+import { serverComposition } from '../part/server-part-declarations';
 import type { ServerPartValues } from '../part/server-part-values';
 import { startPartGraph } from '../part/start-part-graph';
 import type { AnyPartDeclaration, Cleanup, PartGraph } from '../types';
@@ -19,13 +19,13 @@ export async function startServerWork(options: ServerPartsOptions): Promise<Serv
     start: () => Promise.resolve({ options, work, onFailure: failed.resolve }),
   };
 
-  const graph = startPartGraph<ServerPartValues>(
-    [inputs, ...(options.composition?.declarations ?? serverPartDeclarations)],
-    {
-      signal: work.signal,
-      features: listFeaturesOn(options.config),
-    },
-  );
+  const composition = options.composition ?? serverComposition;
+
+  const graph = startPartGraph<ServerPartValues>([inputs, ...composition.declarations], {
+    signal: work.signal,
+    absent: composition.absent,
+    features: listFeaturesOn(options.config),
+  });
 
   const reset = await waitForHostCommands(graph, work, options.log);
 

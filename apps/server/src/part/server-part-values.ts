@@ -23,8 +23,7 @@ import type {
   ConversationSearch,
 } from '../conversation/types';
 import type { StartedErasureRunner } from '../erasure/start-erasure-runner';
-import type { runtimeFeatures } from '../feature/runtime-features';
-import type { Contribution } from '../feature/types';
+import type { Contribution, RuntimeFeature } from '../feature/types';
 import type { ServerMail } from '../mail/create-server-mail';
 import type { ServerResetControl } from '../server/build-server-reset';
 import type { ServerParts } from '../types';
@@ -37,13 +36,14 @@ import type { RenderPart } from './start-render-part';
 import type { Tools } from './tools';
 
 export type ServerPartValues = CorePartValues & {
-  readonly [Feature in (typeof runtimeFeatures)[number] as Feature['part']['name']]: Awaited<
+  readonly [Feature in RuntimeFeature as Feature['part']['name']]: Awaited<
     ReturnType<Feature['part']['start']>
   >;
 };
 
 export interface CorePartValues {
   readonly inputs: ServerInputs;
+  readonly contributions: readonly Contribution[];
   readonly state: ServerParts['state'];
   readonly context: Pick<ServerParts, 'apiContext' | 'inForce' | 'spendContext'> & {
     readonly contributions: readonly Contribution[];

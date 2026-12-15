@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
-import { serverProviders } from '../feature/server-providers';
+import { mailFeature, storedProposals } from '../feature/server-features';
 import type { Contribution } from '../feature/types';
 import { seedActionProposal } from '../test-utils/seed-action-proposal';
 import { bodyFieldReader } from './body-field-reader';
 
 function setupTest() {
   return {
-    startAPI: async (contributions: readonly Contribution[] = serverProviders.always.provide()) => {
+    startAPI: async (contributions: readonly Contribution[] = storedProposals.provide()) => {
       const api = await startTestAPI(undefined, {
         extend: () => ({ bodyFieldReaders: bodyFieldReader.collect(contributions) }),
       });
@@ -23,7 +23,7 @@ test('it shows each API its own mail approval fields across interleaved reads', 
   const ctx = setupTest();
 
   const enabled = await ctx.startAPI(
-    serverProviders.mail.provide({ wake_rules: { window: 900_000, reply_expiry: 3_600_000 } }),
+    mailFeature.provide({ wake_rules: { window: 900_000, reply_expiry: 3_600_000 } }),
   );
 
   const disabled = await ctx.startAPI();

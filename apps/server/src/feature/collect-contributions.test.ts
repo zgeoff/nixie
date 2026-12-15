@@ -10,11 +10,14 @@ import { bodyFieldReader } from '../server/body-field-reader';
 import type { BootFileExtras } from '../test-utils/write-boot-files';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import { buildServerWakeSources } from '../triggers/build-server-wake-sources';
+import { vaultFeature } from '../vault/vault-feature';
+import { walletFeature } from '../wallet/wallet-feature';
 import { collectContributions } from './collect-contributions';
 import { createSlot } from './create-slot';
 import { listFeaturesOn } from './list-features-on';
-import { serverProviders } from './server-providers';
-import type { ServerProviders } from './types';
+import type { serverFeatures } from './server-features';
+import { devicesFeature, googleFeature, mailFeature, storedProposals } from './server-features';
+import type { FeatureProvider, StaticFeature } from './types';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'feature-selection-'));
@@ -31,8 +34,9 @@ async function setupTest() {
 }
 
 test('it requires every registered provider in the production catalogue', () => {
-  expectTypeOf<Omit<ServerProviders, 'wallet'>>().not.toExtend<ServerProviders>();
-  expectTypeOf<ServerProviders>().toExtend<Required<ServerProviders>>();
+  expectTypeOf<(typeof serverFeatures)[number]['id']>().toEqualTypeOf<
+    'voice' | 'phone' | 'google' | 'devices' | 'vault' | 'always' | 'wallet' | 'mail'
+  >();
 });
 
 test.each([
@@ -54,16 +58,18 @@ test('it keeps card readers in declaration order when the server enables feature
   const ctx = await setupTest();
   const config = await ctx.loadConfig({ config: [], secrets: [] });
 
-  const google = serverProviders.google.provide();
-  const code = serverProviders.always.provide();
-  const mail = serverProviders.mail.provide(config);
+  const google = googleFeature.provide();
+  const code = storedProposals.provide();
+  const mail = mailFeature.provide(config);
 
-  const providers = {
-    ...serverProviders,
-    google: { provide: () => google },
-    always: { provide: () => code },
-    mail: { provide: () => mail },
-  };
+  const providers: readonly FeatureProvider[] = [
+    { ...googleFeature, provide: () => google },
+    devicesFeature,
+    { ...storedProposals, provide: () => code },
+    vaultFeature,
+    walletFeature,
+    { ...mailFeature, provide: () => mail },
+  ];
 
   const selected = collectContributions(
     ['mail', 'wallet', 'vault', 'devices', 'google'],
@@ -113,15 +119,16 @@ test('it lets mail supply a new consumer alongside its existing wake source and 
     secrets: [],
   });
 
-  const providers: ServerProviders = {
-    ...serverProviders,
-    mail: {
+  const providers: readonly StaticFeature[] = [
+    storedProposals,
+    {
+      ...mailFeature,
       provide: (config) => [
-        ...serverProviders.mail.provide(config),
+        ...mailFeature.provide(config),
         deliveryWindow.provide(config.wake_rules.reply_expiry),
       ],
     },
-  };
+  ];
 
   const selected = collectContributions(listFeaturesOn(deployment), deployment, providers);
 
@@ -130,4 +137,8 @@ test('it lets mail supply a new consumer alongside its existing wake source and 
     mail: [...buildServerWakeSources(selected).mail],
     readers: bodyFieldReader.collect(selected).length,
   }).toStrictEqual({ windows: [7_200_000], mail: [['mail', 'mail']], readers: 2 });
+});
+
+test('it gives a feature without a runtime only the deployment config', () => {
+  expectTypeOf<Parameters<StaticFeature['provide']>['length']>().toEqualTypeOf<1>();
 });

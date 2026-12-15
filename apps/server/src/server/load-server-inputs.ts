@@ -9,7 +9,7 @@ import { createHeldSlot } from '../credential/create-held-slot';
 import { resolveDefinitionsExport } from '../definition/resolve-definitions-export';
 import { readDeploymentConfig } from '../deployment/read-deployment-config';
 import { listImageNeeds } from '../part/list-image-needs';
-import { serverPartDeclarations } from '../part/server-part-declarations';
+import { serverComposition } from '../part/server-part-declarations';
 import { createPhoneInputs } from '../phone/create-phone-inputs';
 import { readPhoneSection } from '../phone/read-phone-section';
 import { loadSandboxManifest } from '../sandbox/load-sandbox-manifest';
@@ -44,7 +44,9 @@ export type ServerInputs = Pick<
 };
 
 export async function loadServerInputs(options: ServerOptions): Promise<ServerInputs> {
-  const read = await readDeploymentConfig(options.configPath, options.composition?.schema);
+  const composition = options.composition ?? serverComposition;
+
+  const read = await readDeploymentConfig(options.configPath, composition.schema);
 
   const loaded = read.config;
   const log = makeThresholdLogger(options.log, loaded.server.logLevel);
@@ -111,10 +113,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
 
   const manifest = await loadSandboxManifest(options.manifestPath);
 
-  const images = pickNeededImages(
-    manifest,
-    listImageNeeds(config, options.composition?.declarations ?? serverPartDeclarations),
-  );
+  const images = pickNeededImages(manifest, listImageNeeds(config, composition.declarations));
 
   const encoder =
     options.encoderDir === undefined ? null : await startONNXEncoder(options.encoderDir);

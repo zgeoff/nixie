@@ -11,12 +11,18 @@ import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-ut
 import type { PaymentCards } from '@heynixie/wallet';
 import { seedPurchase } from '@heynixie/wallet/test-utils';
 import invariant from 'tiny-invariant';
+import { ringDelivery } from '../call/ring-delivery';
+import { voiceFeature } from '../call/voice-feature';
+import { computerProvider } from '../computer/computer-provider';
 import type { ServerPartValues } from '../part/server-part-values';
+import { toolEndpoint } from '../part/tool-endpoint';
 import { startServer } from '../server/start-server';
 import { createTestClient } from '../test-utils/create-test-client';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import type { PartDeclaration } from '../types';
+import { walletFeature } from '../wallet/wallet-feature';
 import { buildServerComposition } from './build-server-composition';
+import { storedProposals } from './server-features';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'cards-'));
@@ -66,11 +72,29 @@ async function setupTest() {
     writeFillFailure: () => Promise.reject(new Error('no payment expected')),
   };
 
-  const composition = buildServerComposition({
+  const payment: PartDeclaration<ServerPartValues, 'payment_cards'> = {
     name: 'payment_cards',
+    feature: 'wallet',
     needs: [],
     start: () => Promise.resolve(cards),
-  });
+  };
+
+  const speech = buildFakeSpeechLayer();
+
+  const replacement: PartDeclaration<ServerPartValues, 'speech'> = {
+    name: 'speech',
+    feature: 'voice',
+    needs: [],
+    start: () => Promise.resolve({ layer: speech, fake: null }),
+  };
+
+  const buildComposition = (
+    endpoint: PartDeclaration<ServerPartValues, 'tool_endpoint'> = toolEndpoint,
+  ) =>
+    buildServerComposition({
+      features: [voiceFeature, storedProposals, walletFeature],
+      providers: [payment, replacement, ringDelivery, computerProvider, endpoint],
+    });
 
   const sandboxes = buildStubSandboxes();
 
@@ -86,7 +110,8 @@ async function setupTest() {
     directory,
     bindings,
     card,
-    composition,
+    speech,
+    buildComposition,
     options,
   };
 }
@@ -151,6 +176,9 @@ test('it starts wallet without a vault, reads spending and an approval from the 
       );
 
       seen.push(
+        context.log.projections
+          .map((projection) => projection.table)
+          .filter((table) => /^(?:phone_texts|vault_entries)$/u.test(table)),
         actions.connectors.has('wallet.pay'),
         read,
         approvals.find((approval) => approval.status === 'fields'),
@@ -160,13 +188,9 @@ test('it starts wallet without a vault, reads spending and an approval from the 
     },
   };
 
-  const declarations = ctx.composition.declarations.map((part) =>
-    part.name === 'tool_endpoint' ? endpoint : part,
-  );
-
   const started = startServer({
     ...ctx.options,
-    composition: { ...ctx.composition, declarations },
+    composition: ctx.buildComposition(endpoint),
   });
 
   await Promise.allSettled([started]);
@@ -174,6 +198,7 @@ test('it starts wallet without a vault, reads spending and an approval from the 
   expect(started).rejects.toThrow('endpoint unavailable');
 
   expect(seen).toMatchObject([
+    ['phone_texts', 'vault_entries'],
     true,
     {
       status: 'ok',
@@ -194,7 +219,7 @@ test('it serves the replacement’s cards over the wallet API with no vault conf
 
   const server = await startServer({
     ...ctx.options,
-    composition: ctx.composition,
+    composition: ctx.buildComposition(),
     log: (name, fields) => {
       events.set(name, fields ?? {});
     },
@@ -239,19 +264,6 @@ test('it serves wallet and a call together through replacement providers without
     'provider: grok-voice\nmodel: grok-voice-3.0\nvoice: eve\nprice_per_minute: 0.08\n',
   );
 
-  const speech = buildFakeSpeechLayer();
-
-  const provider: PartDeclaration<ServerPartValues, 'speech'> = {
-    name: 'speech',
-    feature: 'voice',
-    needs: [],
-    start: () => Promise.resolve({ layer: speech, fake: null }),
-  };
-
-  const declarations = ctx.composition.declarations.map((part) =>
-    part.name === 'speech' ? provider : part,
-  );
-
   const events = new Map<string, Readonly<Record<string, unknown>>>();
 
   const hooks = sessionHooks.list();
@@ -259,7 +271,7 @@ test('it serves wallet and a call together through replacement providers without
 
   const server = await startServer({
     ...ctx.options,
-    composition: { ...ctx.composition, declarations },
+    composition: ctx.buildComposition(),
     log: (name, fields) => {
       events.set(name, fields ?? {});
     },
@@ -287,6 +299,19 @@ test('it serves wallet and a call together through replacement providers without
   ]);
 
   expect(ctx.bindings).toStrictEqual([true, false]);
-  expect(speech.calls.map((call) => call.method)).toStrictEqual(['open', 'close']);
+  expect(ctx.speech.calls.map((call) => call.method)).toStrictEqual(['open', 'close']);
   expect([sessionHooks.list(), messageRecordKinds.list()]).toStrictEqual([hooks, kinds]);
+});
+
+test('it refuses an enabled feature omitted from the server before binding cards', async () => {
+  const ctx = await setupTest();
+
+  await appendFile(ctx.options.configPath, '\nvault: {}\n');
+
+  const started = startServer({ ...ctx.options, composition: ctx.buildComposition() });
+
+  await Promise.allSettled([started]);
+
+  expect(started).rejects.toThrow('this server does not include the vault feature');
+  expect(ctx.bindings).toStrictEqual([]);
 });

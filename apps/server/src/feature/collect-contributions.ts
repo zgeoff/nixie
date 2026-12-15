@@ -1,16 +1,20 @@
 import type { FeatureID } from '@heynixie/contract';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
-import { serverProviders } from './server-providers';
-import type { Contribution, ServerProviders } from './types';
+import { PartNotStartedError } from '../part/part-not-started-error';
+import type { CorePartValues } from '../part/server-part-values';
+import type { PartReader } from '../types';
+import { serverFeatures } from './server-features';
+import type { Contribution, FeatureProvider } from './types';
 
 export function collectContributions(
   enabled: readonly FeatureID[],
   config: DeploymentConfig,
-  providers: ServerProviders = serverProviders,
+  providers: readonly FeatureProvider[] = serverFeatures,
+  get: PartReader<CorePartValues>['get'] = (name) => {
+    throw new PartNotStartedError(name);
+  },
 ): readonly Contribution[] {
-  const selected = new Set<string>(enabled);
-
-  return Object.entries(providers).flatMap((entry) =>
-    entry[0] === 'always' || selected.has(entry[0]) ? entry[1].provide(config) : [],
+  return providers.flatMap((provider) =>
+    provider.id === 'always' || enabled.includes(provider.id) ? provider.provide(config, get) : [],
   );
 }

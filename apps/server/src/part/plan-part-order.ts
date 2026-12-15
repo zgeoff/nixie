@@ -1,5 +1,5 @@
 import type { AnyPartDeclaration } from '../types';
-import { MissingPartError } from './missing-part-error';
+import { checkPartDependencies } from './check-part-dependencies';
 import { PartCycleError } from './part-cycle-error';
 
 // The order that the parts start in: each part after the parts it needs, and otherwise in declared
@@ -8,19 +8,7 @@ export function planPartOrder<Values>(
   declarations: readonly AnyPartDeclaration<Values>[],
   leftOut: ReadonlySet<keyof Values>,
 ): readonly AnyPartDeclaration<Values>[] {
-  const named = new Set(declarations.map((declaration) => declaration.name));
-
-  for (const declaration of declarations) {
-    for (const name of [
-      ...declaration.needs,
-      ...(declaration.needsIfEnabled ?? []),
-      ...(declaration.uses ?? []),
-    ]) {
-      if (!named.has(name) && !leftOut.has(name)) {
-        throw new MissingPartError(String(declaration.name), String(name));
-      }
-    }
-  }
+  checkPartDependencies(declarations, leftOut);
 
   const order: AnyPartDeclaration<Values>[] = [];
   const pending = [...declarations];

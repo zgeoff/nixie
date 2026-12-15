@@ -21,15 +21,17 @@ import invariant from 'tiny-invariant';
 import { toolActions } from '../action/tool-actions';
 import { toolGroup } from '../conversation/tool-group';
 import { defineFeature } from '../feature/define-feature';
+import type { CorePartValues } from '../part/server-part-values';
 import { startCallsPart } from '../part/start-calls-part';
 import type { Tools } from '../part/tools';
+import type { AnyPartDeclaration } from '../types';
 
 interface VoiceTools {
   readonly hangUp: ToolDefinition;
   readonly ring: ToolDefinition;
 }
 
-export const voiceFeature = defineFeature({
+const runtime = defineFeature({
   id: 'voice',
   history: { projections: [callsProjection, doNotDisturbProjection] },
   provide: () => [toolGroup.provide(callToolGroup)],
@@ -66,6 +68,7 @@ export const voiceFeature = defineFeature({
 
     return {
       context: calls,
+      fake: parts.get('speech').fake,
       procedures: { calls: (api: APIContext) => createCallsProcedures(calls, api) },
       redeemAudioTicket: (ticket: string, identityID: string) =>
         redeemAudioTicket(calls, ticket, identityID),
@@ -86,6 +89,30 @@ export const voiceFeature = defineFeature({
     toolActions.ringTools.fromRuntime<VoiceTools>((voice) => voice.ring),
   ],
 });
+
+export const voiceFeature = {
+  ...runtime,
+  services: [
+    {
+      name: 'voice_steps',
+      feature: 'voice',
+      needs: ['voice', 'tools'],
+      start: (reader) => Promise.resolve(reader.get('voice').bindTools(reader.get('tools'))),
+    },
+    {
+      name: 'calls_sweep',
+      feature: 'voice',
+      needs: ['server_parts', 'runners', 'voice'],
+      start: async (reader) => {
+        const sweep = reader.get('voice').startSweep();
+
+        await reader.get('server_parts').cleanup.defer(() => sweep.stop());
+      },
+    },
+  ] satisfies readonly AnyPartDeclaration<
+    CorePartValues & { voice: Awaited<ReturnType<typeof runtime.part.start>> }
+  >[],
+};
 
 function bindSpeechTools(calls: CallsContext, tools: Tools): void {
   const direct = tools.definitions

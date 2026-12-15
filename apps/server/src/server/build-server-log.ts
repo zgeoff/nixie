@@ -22,7 +22,7 @@ import { sandboxesProjection } from '@heynixie/sandbox';
 import { spendProjections } from '@heynixie/spend';
 import { tasksProjections } from '@heynixie/tasks/task';
 import { triggersProjections } from '@heynixie/triggers/source';
-import { serverProviders } from '../feature/server-providers';
+import { runtimeFeatures } from '../feature/runtime-features';
 
 export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
   return {
@@ -34,10 +34,8 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       ...triggersProjections,
       ...codingProjections,
       mailMessagesProjection,
-      ...serverProviders.phone.history.projections,
       ...remindersProjections,
       actionsProjection,
-      ...serverProviders.voice.history.projections,
       sandboxesProjection,
       ...apiProjections,
       ...mcpProjections,
@@ -52,8 +50,7 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       proposalsProjection,
       ...spendProjections,
       ...budgetProjections,
-      ...serverProviders.vault.history.projections,
-      ...serverProviders.wallet.history.projections,
+      ...runtimeFeatures.flatMap((feature) => feature.history.projections),
     ],
   };
 }
