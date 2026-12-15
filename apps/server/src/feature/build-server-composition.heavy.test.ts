@@ -166,7 +166,9 @@ test('it starts wallet without a vault, reads spending and an approval from the 
     composition: { ...ctx.composition, declarations },
   });
 
-  await expect(started).rejects.toThrow('endpoint unavailable');
+  await Promise.allSettled([started]);
+
+  expect(started).rejects.toThrow('endpoint unavailable');
 
   expect(seen).toMatchObject([
     true,
