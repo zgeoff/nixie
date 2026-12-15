@@ -14,6 +14,7 @@ export function startHeadless(clock: Clock) {
 
     const app = assemble({
       policy,
+      clock,
       features: [mail({ space: store.space('mail'), clock, outbox })],
     });
 

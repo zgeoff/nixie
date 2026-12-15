@@ -76,7 +76,7 @@ test('it records each tick under the scheduler and each query under the owner', 
   ]);
 
   expect(ctx.headless.owner.activity({ actor: 'owner' })).toMatchObject([
-    { operation: 'mail.sent', outcome: 'done' },
+    { operation: 'mail.sent', outcome: 'done', at: '2030-04-08T10:00:00.000Z' },
   ]);
 
   await ctx.server.stop();
