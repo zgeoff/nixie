@@ -36,6 +36,21 @@ const pageBodySchema = z.strictObject({
   links: z.array(textSchema),
 });
 
+// One CAPTCHA or human check a tab shows. A widget is one a solving service can answer, with the
+// family the service names it, its sitekey and the address of the page it sits on; everything
+// else, such as a full-page interstitial, is other.
+const challengeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('widget'),
+    family: z.enum(['recaptcha_v2', 'turnstile']),
+    siteKey: textSchema,
+    pageURL: textSchema,
+  }),
+  z.strictObject({ kind: z.literal('other') }),
+]);
+
+export type ComputerChallenge = z.infer<typeof challengeSchema>;
+
 const pageReplySchema = z.strictObject({
   kind: z.literal('page'),
   ok: isOk,
@@ -43,8 +58,9 @@ const pageReplySchema = z.strictObject({
   page: pageBodySchema,
   isDiskNew: z.boolean(),
 
-  // true when the tab shows a CAPTCHA or human check, found from its frames and markers alone
-  hasChallenge: z.boolean(),
+  // the CAPTCHA or human check the tab shows, found from its frames and markers alone, or null
+  // when it shows none
+  challenge: challengeSchema.nullable(),
 
   // why the page is a bot protection's answer in place of the site's, or null; the guest finds it
   // from the status, headers and body of the navigation that loaded the page
@@ -59,7 +75,12 @@ const screenshotReplySchema = z.strictObject({
   width: numberSchema,
   height: numberSchema,
   base64: textSchema,
-  hasChallenge: z.boolean(),
+  challenge: challengeSchema.nullable(),
+});
+
+const injectedReplySchema = z.strictObject({
+  kind: z.literal('injected'),
+  tab: textSchema,
 });
 
 const scrollReplySchema = z.strictObject({
@@ -312,6 +333,7 @@ const failedReplySchema = z.strictObject({
 export const computerReplySchema = z.discriminatedUnion('kind', [
   pageReplySchema,
   screenshotReplySchema,
+  injectedReplySchema,
   scrollReplySchema,
   tabURLReplySchema,
   elementReplySchema,

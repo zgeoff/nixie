@@ -162,6 +162,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/sandbox/src/sandbox/sandbox-sizes.ts',
       'libs/contract/src/contract/error-status-map.ts',
     ],
+    capsolver: ['modules/connectors/src/computer/computer-config-schema.ts'],
   },
   names: [
     {

@@ -334,7 +334,7 @@ test('it keeps the page when an image and an embedded frame are refused', async 
     tab: 't1',
     page: { url: `${ctx.url}with-refused`, status: 200, title: 'Gallery', text: '', links: [] },
     isDiskNew: true,
-    hasChallenge: false,
+    challenge: null,
     blocked: null,
   });
 });
@@ -419,7 +419,7 @@ test('it navigates the tab again immediately after a refused form submission', a
     tab: 't1',
     page: { url: `${ctx.url}terms`, status: 200, title: 'Terms', text: 'the terms', links: [] },
     isDiskNew: false,
-    hasChallenge: false,
+    challenge: null,
     blocked: null,
   });
 });

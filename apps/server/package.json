@@ -67,6 +67,7 @@
     "@heynixie/sessions": "workspace:*",
     "@heynixie/skill-source-github": "workspace:*",
     "@heynixie/skills": "workspace:*",
+    "@heynixie/solver-capsolver": "workspace:*",
     "@heynixie/speech-xai": "workspace:*",
     "@heynixie/spend": "workspace:*",
     "@heynixie/spend-model-gateway": "workspace:*",

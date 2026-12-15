@@ -7,6 +7,16 @@ export const computerConfigSchema = z.strictObject({
   // an ask for a take-over that no one answers this long closes, as `expired`
   handover_expiry_minutes: z.number().int().positive().default(60),
 
+  // the service that answers a widget a page shows in place of a person; the key names the
+  // settings entry that holds it. Unset means a challenge reaches the assistant, which hands the
+  // computer to the user.
+  captcha_solver: z
+    .strictObject({
+      service: z.literal('capsolver'),
+      key: z.string().min(1),
+    })
+    .optional(),
+
   // the locale the browser's pages show, such as en-AU; unset keeps Chromium's own
   locale: z
     .string()

@@ -96,7 +96,10 @@ function buildNavigateTool(options: ComputerToolOptions): ToolDefinition {
 
       return {
         status: 'ok',
-        ...(await writeComputerPage(options, context.run, input.tab, outcome.reply)),
+        ...(await writeComputerPage(options, context.run, input.tab, {
+          reply: outcome.reply,
+          challengeReason: outcome.challengeReason,
+        })),
       };
     },
   });
@@ -150,7 +153,10 @@ function buildReloadTool(options: ComputerToolOptions): ToolDefinition {
 
       return {
         status: 'ok',
-        ...(await writeComputerPage(options, context.run, input.tab, outcome.reply)),
+        ...(await writeComputerPage(options, context.run, input.tab, {
+          reply: outcome.reply,
+          challengeReason: outcome.challengeReason,
+        })),
       };
     },
   });

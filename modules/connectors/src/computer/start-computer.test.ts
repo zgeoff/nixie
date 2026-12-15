@@ -20,7 +20,7 @@ function setupTest() {
           ok: true as const,
           tab: 'g1',
           isDiskNew: false,
-          hasChallenge: false,
+          challenge: null,
           blocked: null,
           page: { url: 'https://site.test/', status: 200, title: 'A', text: 'a', links: [] },
         }),

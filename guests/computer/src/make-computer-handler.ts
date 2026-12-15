@@ -22,6 +22,7 @@ export function makeComputerHandler(handlers: ComputerHandlers): ComputerHandler
         'screenFocus',
         'screenshot',
         'scroll',
+        'injectSolution',
         'act',
         'origin',
         'total',
