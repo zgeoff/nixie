@@ -18,7 +18,9 @@
   "dependencies": {
     "@heynixie/core": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
-    "@heynixie/ledger": "workspace:*",
+    "@heynixie/ledger": "workspace:*"
+  },
+  "devDependencies": {
     "zod": "catalog:"
   }
 }

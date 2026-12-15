@@ -40,11 +40,8 @@ export function startCommerce(options: CommerceOptions) {
       admit: life.run,
     });
 
-    // Remove this line to stop posting confirmed purchases to the ledger.
-    const posting = await life.take((signal) =>
-      postConfirmed(shop.confirmed, book.putOnce, signal),
-    );
+    await life.take((signal) => postConfirmed(shop.confirmed, book.putOnce, signal));
 
-    return { app, caller: app.forActor(options.actor), records, web, posting };
+    return { app, caller: app.forActor(options.actor), records, web };
   });
 }

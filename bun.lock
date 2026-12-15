@@ -34,6 +34,8 @@
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/merchant": "workspace:*",
         "@heynixie/purchasing": "workspace:*",
+      },
+      "devDependencies": {
         "zod": "catalog:",
       },
     },
@@ -70,6 +72,8 @@
         "@heynixie/core": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/ledger": "workspace:*",
+      },
+      "devDependencies": {
         "zod": "catalog:",
       },
     },

@@ -3,13 +3,20 @@ import type { Confirmed, Purchase } from '@heynixie/purchasing';
 
 export type PutOnce = (key: string, posting: LedgerPosting) => Promise<LedgerEntry>;
 
-// Each confirmed purchase becomes one entry keyed by the purchase ID, so a repeat posts nothing new.
+interface PostingFailure {
+  purchase: string;
+  error: unknown;
+}
+
+// Each confirmed purchase becomes one entry keyed by the purchase ID, so a repeat posts nothing
+// new. A failed posting never changes the purchase; closing the link waits for postings in flight
+// and reports every failure.
 export function postConfirmed(confirmed: Confirmed, putOnce: PutOnce, signal: AbortSignal) {
   signal.throwIfAborted();
 
-  const pending = new Set<Promise<void>>();
+  const failures: PostingFailure[] = [];
 
-  const failures: unknown[] = [];
+  const active = new Set<Promise<void>>();
 
   const writePosting = async (purchase: Purchase): Promise<void> => {
     try {
@@ -18,31 +25,37 @@ export function postConfirmed(confirmed: Confirmed, putOnce: PutOnce, signal: Ab
         amount: purchase.amount,
       });
     } catch (error) {
-      failures.push(error);
+      failures.push({ purchase: purchase.id, error });
     }
   };
 
-  const unsubscribe = confirmed.subscribe((purchase) => {
+  const trackPosting = async (purchase: Purchase): Promise<void> => {
     const posting = writePosting(purchase);
 
-    pending.add(posting);
-  });
+    active.add(posting);
+
+    try {
+      await posting;
+    } finally {
+      active.delete(posting);
+    }
+  };
+
+  const unsubscribe = confirmed.subscribe(trackPosting);
 
   return {
-    idle: async (): Promise<void> => {
-      const waiting = [...pending];
-
-      await Promise.all(waiting);
-
-      for (const posting of waiting) {
-        pending.delete(posting);
-      }
-    },
-    failures: (): readonly unknown[] => failures,
+    failures: (): readonly PostingFailure[] => failures,
     close: async (): Promise<void> => {
       unsubscribe();
 
-      await Promise.all(pending);
+      await Promise.all(active);
+
+      if (failures.length > 0) {
+        throw new AggregateError(
+          failures.map((failure) => failure.error),
+          `ledger posting failed for purchases ${failures.map((failure) => failure.purchase).join(', ')}`,
+        );
+      }
     },
   };
 }
