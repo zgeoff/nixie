@@ -15,6 +15,13 @@ export const purchase = z.object({
 
 export type Purchase = z.output<typeof purchase>;
 
+const buyResult = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('bought'), purchase }),
+  z.object({ outcome: z.literal('refused'), reason: z.string() }),
+]);
+
+export type BuyResult = z.output<typeof buyResult>;
+
 export type ConfirmedListener = (purchase: Purchase) => Promise<void> | void;
 
 export interface Confirmed {
@@ -82,7 +89,7 @@ export function purchasing(dependencies: PurchasingDependencies) {
   };
 
   const buy = operation({
-    help: 'Buy an item from a merchant with a payment method and its kind exactly as offers returned them. amount is in whole units and counts against the spending budget',
+    help: 'Buy an item from a merchant with a payment method and its kind exactly as offers returned them. Returns outcome bought with the purchase, or outcome refused with a reason when that method is not offered. amount is in whole units and counts against the spending budget',
     example: {
       merchant: 'seed-shop.example',
       method: 'card-1',
@@ -91,8 +98,8 @@ export function purchasing(dependencies: PurchasingDependencies) {
       amount: 12,
     },
     input: buyInput,
-    output: purchase,
-    run: async (input, ctx) => {
+    output: buyResult,
+    run: async (input, ctx): Promise<BuyResult> => {
       // Reserve before the first await: the host checks the next purchase's budget as soon as
       // this handler yields, and the reservation must already count.
       const reserved = dependencies.budget.reserve(ctx.attempt, input.amount);
@@ -102,7 +109,7 @@ export function purchasing(dependencies: PurchasingDependencies) {
         const existing = await dependencies.space.read(purchase, ctx.attempt);
 
         if (existing) {
-          return existing;
+          return { outcome: 'bought', purchase: existing };
         }
 
         const methods = await readOffers(input.merchant);
@@ -112,9 +119,12 @@ export function purchasing(dependencies: PurchasingDependencies) {
         );
 
         if (!method) {
-          throw new Error(
-            `${input.kind} method ${input.method} is not offered at ${input.merchant}; offers lists the methods both sides accept`,
-          );
+          dependencies.budget.release(ctx.attempt);
+
+          return {
+            outcome: 'refused',
+            reason: `${input.kind} method ${input.method} is not offered at ${input.merchant}; offers lists the methods both sides accept`,
+          };
         }
 
         const receipt = await dependencies.checkout.pay({ key: ctx.attempt, ...input, method });
@@ -132,7 +142,7 @@ export function purchasing(dependencies: PurchasingDependencies) {
 
         await Promise.allSettled([...listeners].map((listener) => notify(listener, { ...saved })));
 
-        return saved;
+        return { outcome: 'bought', purchase: saved };
       } catch (error) {
         if (reserved && !paid.value) {
           dependencies.budget.release(ctx.attempt);

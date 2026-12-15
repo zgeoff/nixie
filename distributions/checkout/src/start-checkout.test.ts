@@ -40,7 +40,7 @@ test('it buys with the merchant account through the merchant checkout within the
 
   expect(run).toMatchObject({
     kind: 'done',
-    result: { method: 'credit-1', amount: 10 },
+    result: { outcome: 'bought', purchase: { method: 'credit-1', amount: 10 } },
   });
 });
 

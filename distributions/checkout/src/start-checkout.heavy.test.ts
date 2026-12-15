@@ -45,7 +45,7 @@ const { caller } = await server.ready;
 const allowed = await caller.run((api) => api.purchasing.buy({ merchant: 'seed-shop.example', method: 'credit-1', kind: 'store-credit', item: 'Seed trays', amount: 5 }));
 const run = await caller.run((api) => api.purchasing.buy({ merchant: 'seed-shop.example', method: 'credit-1', kind: 'store-credit', item: 'Trowel', amount: 6 }));
 const ledger = await import('@heynixie/ledger').then(() => 'present', () => 'absent');
-console.log(JSON.stringify({ allowed: allowed.kind === 'done' ? allowed.result.confirmation : allowed.kind, kind: run.kind, usedUnits: budget.usedUnits(), ledger, stop: (await server.stop()).ok }));
+console.log(JSON.stringify({ allowed: allowed.kind === 'done' && allowed.result.outcome === 'bought' ? allowed.result.purchase.confirmation : allowed.kind, kind: run.kind, usedUnits: budget.usedUnits(), ledger, stop: (await server.stop()).ok }));
 `,
   );
 
