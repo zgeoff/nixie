@@ -1,11 +1,11 @@
 ---
 name: project-code-style
 description:
-  "nixie's code-style rules beside the shared ones: how to keep the name of a method that a library
-  calls by name, such as a driver's executeQuery, even when it starts with a banned verb; how to
-  exempt such a name; how to pass a handler such as a fetch handler without a lint failure; and how
-  to write the help text the assistant reads for an operation. Load it beside code-style before you
-  write, review or rename TypeScript in nixie, including an operation's help text."
+  "nixie's code-style rules beside the shared ones. Keep the name of a method that a library calls
+  by name, such as a driver's executeQuery, even when it starts with a banned verb. Exempt such a
+  name from the lint rule, pass a handler such as a fetch handler without a lint failure, and write
+  the help text the assistant reads for an operation. Load it beside code-style before you write,
+  review or rename TypeScript in nixie, including an operation's help text."
 metadata:
   kind: rule-set
 ---
@@ -15,10 +15,10 @@ metadata:
 ## Departures
 
 - Keep the name of a method that a library calls by that name, such as `executeQuery`, which a
-  database driver calls on its connection. Keep it even when it starts with a verb that you may not
-  use under the "Function names" section of the `code-style` skill, such as `execute`, because the
-  library never calls a renamed method. When the `zgeoff/function-verb` lint rule rejects a kept
-  name, exempt it as [The function-verb lint rule](#the-function-verb-lint-rule) says.
+  database driver calls on its connection, even when it starts with a verb that the "Function names"
+  section of the `code-style` skill bans, such as `execute`. The library never calls a renamed
+  method. When the `zgeoff/function-verb` lint rule rejects a kept name, exempt it as
+  [The function-verb lint rule](#the-function-verb-lint-rule) says.
 
 ## The function-verb lint rule
 
@@ -43,8 +43,7 @@ The assistant reads it, beside a signature built from the operation's schemas, w
 - Speak to the assistant as "you". Leave out the assistant's configured name and third-person
   pronouns such as "she" or "it", because each deployment sets them.
 - Keep the amounts in the text of an operation or a field whose job is money, such as a purchase's
-  budget. The shared reference's rule against cost covers what a call costs, and never what the
-  assistant buys or a limit it sets.
+  budget. The shared reference's rule against cost applies only to what a call costs.
 - Write the help text in the order the code-style reference gives: what the operation does and
   returns, when to use it, the operation to use instead, then its limits. This invented operation
   shows the order:
