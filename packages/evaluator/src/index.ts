@@ -1,2 +1,3 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'evaluator';
+export { SUPPORTED_SYNTAX } from './collect-problems.ts';
+export { evaluate } from './evaluate.ts';
+export { ProgramError } from './program-error.ts';
