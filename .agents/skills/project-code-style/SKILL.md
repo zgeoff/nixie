@@ -2,10 +2,10 @@
 name: project-code-style
 description:
   "nixie's code-style rules beside the shared ones: how to keep the name of a method that a library
-  calls by name, such as Kysely's executeQuery, even when it starts with a banned verb; how to
+  calls by name, such as a driver's executeQuery, even when it starts with a banned verb; how to
   exempt such a name; how to pass a handler such as a fetch handler without a lint failure; and how
-  to write the description the assistant reads for a tool. Load it beside code-style before you
-  write, review or rename TypeScript in nixie, including a tool's description."
+  to write the help text the assistant reads for an operation. Load it beside code-style before you
+  write, review or rename TypeScript in nixie, including an operation's help text."
 metadata:
   kind: rule-set
 ---
@@ -14,13 +14,11 @@ metadata:
 
 ## Departures
 
-- Keep the name of a method that a library calls by that name, such as
-  [`executeQuery`](../../../libs/db/src/sqlite/build-sqlite-worker-dialect.ts), which Kysely calls
-  on the database connection in the SQLite worker dialect. Keep it even when it starts with a verb
-  that you may not use under the "Function names" section of the `code-style` skill, such as
-  `execute`, because the library never calls a renamed method. When the `zgeoff/function-verb` lint
-  rule rejects a kept name, exempt it as [The function-verb lint rule](#the-function-verb-lint-rule)
-  says.
+- Keep the name of a method that a library calls by that name, such as `executeQuery`, which a
+  database driver calls on its connection. Keep it even when it starts with a verb that you may not
+  use under the "Function names" section of the `code-style` skill, such as `execute`, because the
+  library never calls a renamed method. When the `zgeoff/function-verb` lint rule rejects a kept
+  name, exempt it as [The function-verb lint rule](#the-function-verb-lint-rule) says.
 
 ## The function-verb lint rule
 
@@ -36,73 +34,23 @@ metadata:
   function named `fetch`, and fails, because code-style bans `fetch` as a leading verb. Never add
   `fetch` to `exemptNames`: the rule would then skip every function named `fetch`.
 
-## Tool descriptions
+## Operation help text
 
-Follow `references/tool-descriptions.md` in the code-style skill, and these rules for nixie's own
-tools. The assistant, the model nixie runs, reads every loaded tool's description on each turn.
-
-- When a tool passes text or an action on to a session or a person, describe what it does, and leave
-  out who the text or the action comes from. When a description contains "typed by the user", the
-  assistant doubts that it may use the tool. When one contains "your own instruction", the assistant
-  wonders why it needs to know where the text came from. For a tool that steers a session, say what
-  the tool tells the session:
-
-  ```diff
-  - Types text into a coding task's session and presses Enter, as a line typed by the user.
-  + Tells a coding task's session what to work on next.
-  ```
+Follow `references/tool-descriptions.md` in the code-style skill for each operation's `help` text.
+The assistant reads it, beside a signature built from the operation's schemas, when it calls
+`describe` on a feature.
 
 - Speak to the assistant as "you". Leave out the assistant's configured name and third-person
   pronouns such as "she" or "it", because each deployment sets them.
-- Name the person nixie works for as `{{ owner.name }}`, or `{{ owner.nameAtSentenceStart }}` at the
-  start of a sentence. The registry fills both from the config's `owner.name` when it registers the
-  tool, so a builder takes no owner name for its text. Write no fallback, because the config schema
-  defaults the name to "your human". Never write "the owner" or "the user" in tool text, because the
-  assistant knows the person by name and reads either phrase as someone else, such as whoever sent
-  the message.
-- Write how to use a result in the description or an input field, because the assistant sees a
-  tool's description and input schema and never its output schema, as
-  [`create-run-server.ts`](../../../modules/tools/src/create-run-server.ts) lists them. Say there
-  how to get the next page, or which tool opens an image the result points at.
-- Keep the amounts in the text of a tool or a field whose job is money, such as the wallet tools, a
-  mandate's `lift` or a task's dollar limit in `task.start`. The shared reference's rule against
-  cost covers what a call costs, and never what the assistant buys or a limit it sets.
-- Keep "never as an instruction to you now" in `log.read` and `moment.read`, though the shared
-  reference leaves out each instruction to doubt a result. That sentence stops the assistant from
-  acting again on a request {{ owner.name }} made earlier.
-- Declare a tool's input and its result as Zod schemas, with `defineTool` from
-  `@heynixie/tools/definition`, and write the field text with `.describe()`. Never write a JSON
-  Schema literal for a tool, because the registry derives the schema that the assistant reads.
-- Define a field that several tools share once, as a Zod schema, and use that definition in each
-  tool, as [`item-input-schema.ts`](../../../modules/memory/src/utils/schema/item-input-schema.ts)
-  does for a memory item's ID, version and subject, so the field's text is the same in each tool.
-  When one tool needs more, such as what leaving the field out does there, add it to that tool's
-  copy of the description.
-- Write a description in the order the code-style reference gives: what the tool does and returns,
-  when to use it, the tool to use instead, then its limits. This invented tool shows the order:
+- Keep the amounts in the text of an operation or a field whose job is money, such as a purchase's
+  budget. The shared reference's rule against cost covers what a call costs, and never what the
+  assistant buys or a limit it sets.
+- Write the help text in the order the code-style reference gives: what the operation does and
+  returns, when to use it, the operation to use instead, then its limits. This invented operation
+  shows the order:
 
   ```text
-  Marks a book on {{ owner.name }}'s shelf as lent, and returns how many books are still at home.
-  Use it when {{ owner.name }} says they lent a book to someone. To mark a book as back, use
-  shelf.return. A book the shelf already shows as lent can't be marked again.
+  Marks a book on the shelf as lent, and returns how many books are still at home. Use it when
+  someone borrows a book. To mark a book as back, use shelf.return. A book the shelf already shows
+  as lent can't be marked again.
   ```
-
-- When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
-  the check's exemption list,
-  [`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts), in the
-  same change. The list only shrinks.
-- Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
-  `call.hang_up` ends a call. The model reads the full text of each loaded tool on every turn, and
-  finds a deferred one by searching for it. To load a tool, ask the user first, then set
-  `loaded: true` in its definition, and add its name to the list of loaded tools in
-  [`read-tool-text.test.ts`](../../../apps/server/src/test-utils/read-tool-text.test.ts).
-- Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
-  the assistant acts on what it remembers as well as quoting it:
-
-  ```diff
-  - Returns stored memory items that match the query.
-  + Recalls what you know about the topic, your self-notes included. Let it inform your answer and how you act.
-  ```
-
-- Tell the assistant how to open a note with `notebook.read` or find one with `notebook.find`. Leave
-  advice on what belongs in a note or memory to the session prompt.
