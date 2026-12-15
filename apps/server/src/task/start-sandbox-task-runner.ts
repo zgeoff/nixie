@@ -1,12 +1,10 @@
-import { buildCallStepHooks } from '@heynixie/calls';
 import type { Connections } from '@heynixie/connections/runtime';
 import type { StartedMemoryStore } from '@heynixie/memory';
-import type { LoopSettings, SandboxRunner } from '@heynixie/sessions/runner';
+import type { CallStepHooks, LoopSettings, SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';
 import { buildTurnStop } from '@heynixie/spend';
 import { makeInStepActions } from '../action/make-in-step-actions';
 import { runJobConnectionStatus } from '../connection/run-job-connection-status';
-import type { CallsPart } from '../part/start-calls-part';
 import { toImageNames } from '../sandbox/to-image-names';
 import { readSkillCatalog } from '../skill/read-skill-catalog';
 import type { ServerParts } from '../types';
@@ -17,7 +15,7 @@ import { buildRunToolOptions } from './build-run-tool-options';
 // the parts the runner reads besides the server's own
 export interface SandboxTaskRunnerUses {
   readonly memory: () => StartedMemoryStore;
-  readonly calls: CallsPart | null;
+  readonly calls: CallStepHooks | null;
   readonly connections: Connections | null;
   readonly loop: LoopSettings;
 }
@@ -28,26 +26,6 @@ export async function startSandboxTaskRunner(
 ): Promise<SandboxRunner> {
   const calls = uses.calls;
   const connections = uses.connections;
-
-  if (calls?.context.speech) {
-    const direct = parts.tools.definitions
-      .filter(
-        (tool) =>
-          tool.execution === 'direct' &&
-          tool.name !== 'call.ring' &&
-          (tool.loaded === true ||
-            tool.name === 'log.read' ||
-            tool.name === 'task.start' ||
-            tool.name.startsWith('calendar.') ||
-            tool.name.startsWith('time.')),
-      )
-      .map((tool) => tool.name);
-
-    direct.push('call.hang_up');
-
-    calls.context.runtime.readTools = () =>
-      parts.tools.endpoint.readDeclarations?.(direct) ?? Promise.resolve([]);
-  }
 
   const runner = await startSandboxRunner({
     context: parts.context,
@@ -91,11 +69,7 @@ export async function startSandboxTaskRunner(
     inStepActions: makeInStepActions(parts),
     loop: uses.loop,
     log: parts.log,
-    ...(calls === null
-      ? {}
-      : {
-          calls: buildCallStepHooks(calls.context),
-        }),
+    ...(calls === null ? {} : { calls }),
   });
 
   await parts.cleanup.defer(() => runner.stop());

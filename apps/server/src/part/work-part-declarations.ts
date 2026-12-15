@@ -277,11 +277,12 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'sandbox_runner',
     needs: ['inputs', 'server_parts', 'add_images', 'held_credentials'],
-    uses: ['memory', 'calls', 'connections'],
+    needsIfEnabled: ['voice_steps'],
+    uses: ['memory', 'connections'],
     start: makeRetriedStart('sandbox_runner', (parts, reader) =>
       startSandboxTaskRunner(parts, {
         memory: () => reader.get('memory'),
-        calls: reader.find('calls'),
+        calls: reader.find('voice_steps'),
         connections: reader.find('connections') ?? null,
         loop: buildLoopSettings(parts.config, reader.get('inputs').options.harness),
       }),
@@ -299,7 +300,8 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'erasure_catch_up',
       'turn_input_work',
     ],
-    uses: ['mcp', 'calls'],
+    needsIfEnabled: ['voice_steps'],
+    uses: ['mcp'],
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const harness = reader.get('inputs').options.harness;
@@ -319,7 +321,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         [
           { definition: conversationRunner, runStep: reader.get('conversation_imp').runStep },
           { definition: sandboxRunner, runStep: reader.get('sandbox_runner').runStep },
-          ...(reader.find('calls') === null
+          ...(reader.find('voice_steps') === null
             ? []
             : [{ definition: callRunner, runStep: reader.get('sandbox_runner').runCallStep }]),
           { definition: queueCheckRunner, runStep: checkStep },
@@ -336,7 +338,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           reader.get('conversation_imp').stopCleanups();
           reader.get('sandbox_runner').stopCleanups();
         },
-        hasCalls: reader.find('calls') !== null,
+        hasCalls: reader.find('voice_steps') !== null,
         unclaimedRunners: coding === null ? [atcAdapterID] : [],
       });
 
@@ -448,6 +450,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'ready',
+    needsIfEnabled: ['voice', 'speech', 'calls_sweep'],
     needs: [
       'inputs',
       'context',
@@ -461,7 +464,6 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'takeover_restart',
       'connections',
       'gmail_source',
-      'calls',
       'phone',
       'vault',
       'vault_default_group',
@@ -486,7 +488,8 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
 
       if (NIXIE_TEST_BUILD && harness !== undefined) {
         registerHarnessOperations(harness.link, parts.context, {
-          calls: reader.find('calls')?.context,
+          calls: reader.find('voice')?.context,
+          speech: reader.find('speech')?.fake ?? null,
           mail: reader.get('context').mail?.memory ?? null,
           phone: reader.find('phone')?.fake ?? null,
           vault: reader.find('vault')?.service ?? null,

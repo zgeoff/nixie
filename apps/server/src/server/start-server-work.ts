@@ -7,6 +7,7 @@ import { startPartGraph } from '../part/start-part-graph';
 import type { AnyPartDeclaration, Cleanup, PartGraph } from '../types';
 import { buildCleanup } from './build-cleanup';
 import type { Server, ServerPartsOptions } from './start-server';
+import { waitForHostCommands } from './wait-for-host-commands';
 
 export async function startServerWork(options: ServerPartsOptions): Promise<Server> {
   const failed = Promise.withResolvers<unknown>();
@@ -23,9 +24,8 @@ export async function startServerWork(options: ServerPartsOptions): Promise<Serv
     features: listFeaturesOn(options.config),
   });
 
-  const reset = await graph.waitFor('reset');
+  const reset = await waitForHostCommands(graph, work, options.log);
 
-  await graph.waitFor('host_commands');
   await options.cleanup.defer(() => work.stop());
 
   void waitForStartFailure(graph, { work, options, onFailure: failed.resolve });

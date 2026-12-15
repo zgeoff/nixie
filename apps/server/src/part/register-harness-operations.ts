@@ -4,6 +4,7 @@ import { runActionProposalAnswer, runMandateProposalAnswer } from '@heynixie/api
 import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
 import { seedRingingCall } from '@heynixie/calls/test-utils';
+import type { FakeSpeechLayer } from '@heynixie/calls/test-utils';
 import { buildNoticePayload, writePushSubscription } from '@heynixie/channels';
 import { writePlaceLevelInTransaction } from '@heynixie/definitions';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
@@ -23,9 +24,9 @@ import type { VaultService } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildNixieOperationSchemas } from './build-nixie-operation-schemas';
 import { harnessPush } from './harness-push';
-import { harnessSpeech } from './harness-speech';
 
 export interface HarnessParts {
+  readonly speech: FakeSpeechLayer | null;
   readonly calls: CallsContext | undefined;
 
   // the in-memory hosts that a check puts mail and texts in, each null while its feature is off
@@ -132,7 +133,7 @@ export function registerHarnessOperations(
     return outcome.status === 'controlled' ? outcome.sequence : null;
   });
 
-  registerCallOperations(link, parts.calls);
+  registerCallOperations(link, parts.calls, parts.speech);
 
   link.registerOperation('deliverMail', schemas.deliverMail, (incoming) => {
     if (parts.mail === null) {
@@ -310,7 +311,11 @@ export function registerHarnessOperations(
 }
 
 // The harness starts a call as the user and connects it with no device, then plays the provider.
-function registerCallOperations(link: HarnessLink, calls: CallsContext | undefined): void {
+function registerCallOperations(
+  link: HarnessLink,
+  calls: CallsContext | undefined,
+  harnessSpeech: FakeSpeechLayer | null,
+): void {
   const schemas = buildNixieOperationSchemas();
 
   link.registerOperation('placeHarnessCall', schemas.placeHarnessCall, async () => {
