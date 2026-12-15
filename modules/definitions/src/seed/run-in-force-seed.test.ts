@@ -12,6 +12,7 @@ import invariant from 'tiny-invariant';
 import { createPathSource } from '../definition/create-path-source';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import { runSeed } from '../rule/run-seed';
+import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
 import { checkSkillFiles } from '../skill/check-skill-files';
 import { readSnapshotPolicy } from '../snapshot/read-snapshot-policy';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
@@ -54,6 +55,72 @@ async function setupTest() {
     source: createPathSource({ directory: root }),
   };
 }
+
+test('it refuses retired effects in runtime rules on either seed until the owner replaces them', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+
+  const options = {
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => ({ rules: [], tools: [] }),
+  };
+
+  const first = await runSeed(options);
+
+  invariant(first.status === 'seeded');
+
+  const context = {
+    log: ctx.log,
+    clock: ctx.writer.clock,
+    definitions: () => ({ snapshotHash: first.inForce.snapshotHash }),
+  };
+
+  await withWriteTransaction(ctx.writer, async (tx) => {
+    await writeRuntimeRuleInTransaction(tx, context, {
+      ruleID: 'deny-edits',
+      rule: { outcome: 'deny', effects: ['note'] },
+      changedBy: 'owner',
+      reason: 'Keep the notebook unchanged.',
+    });
+
+    await writeRuntimeRuleInTransaction(tx, context, {
+      ruleID: 'allow-reads',
+      rule: { outcome: 'allow', except: [{ effects: ['note'] }] },
+      changedBy: 'owner',
+      reason: 'Exclude edits.',
+    });
+  });
+
+  for (const result of [await runSeed(options), await runInForceSeed(options)]) {
+    expect(result.status).toBe('refused');
+
+    invariant(result.status === 'refused');
+
+    expect(result.error.message).toContain('note');
+    expect(result.error.message).toContain('deny-edits');
+    expect(result.error.message).toContain('allow-reads');
+    expect(result.inForce?.snapshotHash).toBe(first.inForce.snapshotHash);
+  }
+
+  await withWriteTransaction(ctx.writer, async (tx) => {
+    for (const ruleID of ['deny-edits', 'allow-reads']) {
+      await writeRuntimeRuleInTransaction(tx, context, {
+        ruleID,
+        rule: { outcome: 'ask', effects: ['write'] },
+        changedBy: 'owner',
+        reason: 'Review edits.',
+      });
+    }
+  });
+
+  const replacement = await runSeed(options);
+
+  expect(replacement.status).toBe('seeded');
+});
 
 test('it puts an approved skill in force at once, on the revision in force', async () => {
   const ctx = await setupTest();

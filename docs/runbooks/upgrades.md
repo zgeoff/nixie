@@ -16,8 +16,10 @@ older release's compatibility with the database, configuration and shared format
    write rules, since a destination filter still matches calls with no destination. Check broad read
    and schedule rules too. Under the new defaults, you approve saved layout deletion.
 
-   Stop the old server before switching definitions. Start the new server with the updated rules. If
-   you roll back, restore the previous rules and server together.
+   Check rules you edited in nixie too, including their exceptions. If any still name `note` after
+   nixie combines your rules, you get the rule IDs and nixie refuses the new snapshot. Correct those
+   rules on the old release. Stop the old server before switching definitions. Start the new server
+   with the updated rules. If you roll back, restore the previous rules and server together.
 
    Before upgrading to widgets, record any layouts you want to rebuild. The upgrade clears region
    contents and saved layouts once. It keeps the grids, enrolled devices, settings and independent

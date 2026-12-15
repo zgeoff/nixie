@@ -1,7 +1,7 @@
 import type { PlacesSeedPlan } from '@heynixie/policy/place';
 import { applyPlacesSeedPlan, readPlaceRefs } from '@heynixie/policy/place';
 import type { EffectOverride } from '@heynixie/policy/rules';
-import { pickLegacyRuleIDs } from '@heynixie/policy/rules';
+import { hasRetiredEffect, pickLegacyRuleIDs } from '@heynixie/policy/rules';
 import type { Transaction } from 'kysely';
 import { addSeededRules } from '../rule/add-seeded-rules';
 import { readSnapshotLegacy } from '../snapshot/read-snapshot-policy';
@@ -42,6 +42,18 @@ export async function readSeedPolicy(
 
   if (effects.status === 'refused') {
     return { status: 'refused', error: new Error(effects.reason) };
+  }
+
+  // Check only the rules that survived the merge. Older versions remain readable for replay.
+  const retired = input.rules
+    .filter((entry) => hasRetiredEffect(entry.rule.rule))
+    .map((entry) => entry.ruleID);
+
+  if (retired.length > 0) {
+    return {
+      status: 'refused',
+      error: new Error(`Replace the retired effect "note" in ${retired.join(', ')}.`),
+    };
   }
 
   const refs = await readPlaceRefs(tx);
