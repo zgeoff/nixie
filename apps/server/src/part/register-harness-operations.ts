@@ -204,7 +204,10 @@ export function registerHarnessOperations(
     }
 
     for (const proposal of waiting) {
-      await runActionProposalAnswer(context, { answer: 'approve', proposalID: proposal.shortID });
+      await runActionProposalAnswer(parts.apiContext, {
+        answer: 'approve',
+        proposalID: proposal.shortID,
+      });
     }
 
     return waiting.length;
@@ -229,7 +232,7 @@ export function registerHarnessOperations(
   });
 
   link.registerOperation('approveMandate', schemas.approveMandate, async () => {
-    const answers = await runMandateProposalAnswer(context, parts.runInForceSeed);
+    const answers = await runMandateProposalAnswer(parts.apiContext, parts.runInForceSeed);
 
     if (answers.refused.length > 0) {
       throw new Error(`a mandate proposal was refused: ${answers.refused.join(', ')}`);

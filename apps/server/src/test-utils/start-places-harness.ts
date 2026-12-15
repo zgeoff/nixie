@@ -40,6 +40,7 @@ export async function startPlacesHarness() {
   await writeFile(join(root, 'persona.md'), '# Persona\n');
 
   const context = await createServerContext(started.writer, started.deploymentKey, {
+    bodyFieldReaders: [],
     runSettings: buildTestRunSettings(),
     taskRunLimits: { turns: 25, dollars: 2 },
     defaultZone: 'Europe/Lisbon',

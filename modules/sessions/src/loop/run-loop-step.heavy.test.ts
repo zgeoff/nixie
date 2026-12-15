@@ -152,6 +152,7 @@ async function setupTest() {
           Promise.resolve(
             collectToolGroupLines(server.source.toolNames(), ['boxxy'], {
               ownerName: 'the owner',
+              featureGroups: [],
               serverDescriptions: {},
             }),
           ),

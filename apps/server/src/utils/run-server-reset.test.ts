@@ -32,6 +32,7 @@ async function setupTest() {
   const context = {
     ...server.context,
     settings: defaultAPISettings,
+    bodyFieldReaders: [],
     readZone: () => Promise.resolve('UTC'),
     features: [],
     passkeys: createPasskeyState(),
@@ -245,6 +246,7 @@ test('it refuses a reset before any definitions are in force, and stops no work'
     context: {
       ...server.context,
       settings: defaultAPISettings,
+      bodyFieldReaders: [],
       readZone: () => Promise.resolve('UTC'),
       features: [],
       passkeys: createPasskeyState(),

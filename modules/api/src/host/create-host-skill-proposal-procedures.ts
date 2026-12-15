@@ -83,7 +83,7 @@ function buildPendingEntry(entry: PendingSkillProposal) {
 
 function answerSkillProposal(context: SkillAnswerContext, answer: LegacyAnswer) {
   return answerLegacyProposal(
-    context,
+    { ...context, bodyFieldReaders: [] },
     { runInForceSeed: () => context.runInForceSeed() },
     'skill',
     answer,

@@ -26,7 +26,10 @@ test('it gives each deferred tool the run holds its description, argument names 
   const searchable = collectSearchableTools(
     ['mcp__nixie__phone_send', 'mcp__nixie__seeds_order'],
     ['phone.send', 'seeds.order'],
-    { registry: ctx.registry, toolGroups: { ownerName: 'Robin', serverDescriptions: {} } },
+    {
+      registry: ctx.registry,
+      toolGroups: { ownerName: 'Robin', featureGroups: [], serverDescriptions: {} },
+    },
   );
 
   expect(searchable).toStrictEqual([

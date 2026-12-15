@@ -49,7 +49,7 @@ export function collectToolGroupLines(
 
   return [
     ...collectFixed(toolGroups.leading),
-    ...collectFixed(context.featureGroups ?? []),
+    ...collectFixed(context.featureGroups),
     ...servers,
     ...collectFixed(toolGroups.trailing),
   ];

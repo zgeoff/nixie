@@ -67,6 +67,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       });
 
       const context = await createServerContext(options.writer, options.secrets.deploymentKey, {
+        bodyFieldReaders: buildBodyFieldReaders(options.config),
         runSettings: buildRunSettings({
           models: options.config.models,
           credentials: options.credentials,
@@ -136,7 +137,6 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         mail,
         apiContext: {
           ...context.apiContext,
-          bodyFieldReaders: buildBodyFieldReaders(options.config),
           logger: options.log,
 
           modelKeys: buildModelKeysPort({

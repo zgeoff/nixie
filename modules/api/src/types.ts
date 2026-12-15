@@ -207,7 +207,7 @@ export type BodyFieldReader = (
 ) => Promise<BodyFields>;
 
 export interface APIContext extends TasksContext {
-  readonly bodyFieldReaders?: readonly BodyFieldReader[];
+  readonly bodyFieldReaders: readonly BodyFieldReader[];
   readonly settings: APISettings;
 
   // Absent, the server holds no stored files, so no file ID names one and the list is empty.

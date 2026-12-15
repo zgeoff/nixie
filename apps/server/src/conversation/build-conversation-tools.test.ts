@@ -41,6 +41,7 @@ async function setupTest() {
       readCore: () =>
         buildProposalCoreDeps(
           {
+            bodyFieldReaders: [],
             log,
             clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
             definitions: () => ({ snapshotHash: 'sha256:test' }),

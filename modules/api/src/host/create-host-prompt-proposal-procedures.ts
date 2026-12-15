@@ -86,7 +86,7 @@ function buildPendingEntry(entry: PendingPromptProposal) {
 
 function answerPromptProposal(context: HostPromptContext, answer: LegacyAnswer) {
   return answerLegacyProposal(
-    context,
+    { ...context, bodyFieldReaders: [] },
     {
       runInForceSeed: () => Promise.resolve(),
       findPrompts: () => ({

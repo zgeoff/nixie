@@ -33,11 +33,16 @@ export async function runRuleProposalAnswer(
 
   const parts = caller === undefined ? context : { runInForceSeed: context.runInForceSeed, caller };
 
-  const settlement = await answerLegacyProposal(context, parts, 'rule_change', {
-    proposalID: answer.proposalID,
-    choice: answer.answer === 'approve' ? 'approve' : 'decline',
-    ...(answer.answer === 'reject' ? { note: answer.reason } : {}),
-  });
+  const settlement = await answerLegacyProposal(
+    { ...context, bodyFieldReaders: [] },
+    parts,
+    'rule_change',
+    {
+      proposalID: answer.proposalID,
+      choice: answer.answer === 'approve' ? 'approve' : 'decline',
+      ...(answer.answer === 'reject' ? { note: answer.reason } : {}),
+    },
+  );
 
   if (settlement.status === 'answered') {
     return { proposalID: answer.proposalID };

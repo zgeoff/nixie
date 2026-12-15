@@ -22,7 +22,7 @@ function setupTest() {
       isOwnTool: own.isOwnTool,
       findTool: own.findTool,
     },
-    context: { ownerName: 'Robin', serverDescriptions: {} },
+    context: { ownerName: 'Robin', featureGroups: [], serverDescriptions: {} },
     listed: ['memory.recall', 'phone.send', 'phone.read', 'gmail.read', 'image.draw', 'tracker.*'],
   };
 }
@@ -56,7 +56,11 @@ test('it uses the description that the config gives a server', async () => {
 
   const lines = await readToolGroups({
     ...ctx,
-    context: { ownerName: 'Robin', serverDescriptions: { tracker: 'issues and releases' } },
+    context: {
+      ownerName: 'Robin',
+      featureGroups: [],
+      serverDescriptions: { tracker: 'issues and releases' },
+    },
     readHeldBackTools: () => Promise.resolve([]),
   });
 

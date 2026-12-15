@@ -2,10 +2,7 @@ import { toolGroups } from './tool-groups';
 import type { ToolGroup } from './types';
 
 // The group that claims the tool, or null for a tool that sits in no group.
-export function findToolGroup(
-  name: string,
-  featureGroups: readonly ToolGroup[] = [],
-): ToolGroup | null {
+export function findToolGroup(name: string, featureGroups: readonly ToolGroup[]): ToolGroup | null {
   return (
     [...toolGroups.claimOrder, ...featureGroups].find((group) => isInGroup(group, name)) ?? null
   );

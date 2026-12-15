@@ -64,10 +64,13 @@ export function buildTestConversationTools(reply: PageReply): TestConversationTo
             clock: context.clock,
             readTaskNames: () => readTaskNames(context),
             readCore: () =>
-              buildProposalCoreDeps(context, {
-                readMemory: () => null,
-                runInForceSeed: () => Promise.resolve(),
-              }),
+              buildProposalCoreDeps(
+                { ...context, bodyFieldReaders: [] },
+                {
+                  readMemory: () => null,
+                  runInForceSeed: () => Promise.resolve(),
+                },
+              ),
           },
         },
       );

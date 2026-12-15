@@ -95,7 +95,9 @@ export interface ConversationEndpoint {
 }
 
 export async function startConversationEndpoint(
-  options: Pick<ServerParts, 'cleanup' | 'config' | 'context' | 'log'>,
+  options: Pick<ServerParts, 'cleanup' | 'config' | 'log'> & {
+    readonly context: ServerParts['apiContext'];
+  },
   tools: ConversationEndpointTools,
 ): Promise<ConversationEndpoint> {
   const time = buildTimeTool({

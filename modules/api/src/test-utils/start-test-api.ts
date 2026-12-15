@@ -154,21 +154,21 @@ interface TestAPIOptions {
   // context holds.
   readonly extend?: (
     base: Pick<APIContext, 'log' | 'clock'> & { readonly contextClock: FakeClock },
-  ) => Pick<
-    APIContext,
-    | 'bodyFieldReaders'
-    | 'readFeatureProcedures'
-    | 'readVaultBinder'
-    | 'readVaultLock'
-    | 'readLockCopyHolders'
-    | 'readRevokeGuards'
-    | 'readVaultGroupShortIDs'
-    | 'collectProposalHandlers'
-    | 'readChainSessions'
-    | 'gateway'
-    | 'modelKeys'
-    | 'files'
-  >;
+  ) => Partial<Pick<APIContext, 'bodyFieldReaders'>> &
+    Pick<
+      APIContext,
+      | 'readFeatureProcedures'
+      | 'readVaultBinder'
+      | 'readVaultLock'
+      | 'readLockCopyHolders'
+      | 'readRevokeGuards'
+      | 'readVaultGroupShortIDs'
+      | 'collectProposalHandlers'
+      | 'readChainSessions'
+      | 'gateway'
+      | 'modelKeys'
+      | 'files'
+    >;
 
   // the features that nixie.read reports as on, none when unset
   readonly features?: APIContext['features'];
@@ -420,6 +420,7 @@ async function createTestContext(
     readDefinitionVersion: readStoredVersion,
     settings,
     features: deps.features,
+    bodyFieldReaders: [],
     passkeys: createPasskeyState(),
     clients: createClientRegistry({ clock }),
 

@@ -78,6 +78,7 @@ function setupTest() {
       );
 
       const context: APIContext = {
+        bodyFieldReaders: [],
         log: {
           writer,
           deploymentKey,
@@ -274,6 +275,7 @@ function setupTest() {
           context,
           apiContext: {
             ...context,
+            bodyFieldReaders: [],
             settings: defaultAPISettings,
             readZone: () => Promise.resolve('UTC'),
             features: [],
