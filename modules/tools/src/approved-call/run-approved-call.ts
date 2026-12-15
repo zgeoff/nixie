@@ -242,7 +242,6 @@ async function tryRunApproved(
             registered,
             { ...outcome, result: omitRelatedMemory(outcome.result) },
             facts.actionID,
-            true,
           );
 
     return paid.charge === null ? settled : { ...settled, writeCharge: paid.charge };

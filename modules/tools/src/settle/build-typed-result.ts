@@ -2,14 +2,12 @@ import type { JSONObject } from '@heynixie/log/records';
 import type { DirectResult, RegisteredTool, ResultSources } from '../types';
 import { buildHiddenFields } from './build-hidden-fields';
 import { buildMessage } from './build-message';
-import { resultCeilingChars } from './result-ceiling-chars';
 import type { Settled } from './types';
 
 export function buildTypedResult(
   registered: RegisteredTool,
   typed: DirectResult,
   actionID: string | null,
-  hasRun = false,
 ): Settled {
   const result = typed.result;
 
@@ -22,23 +20,6 @@ export function buildTypedResult(
     return buildMessage(
       'error',
       `the tool ${registered.definition.name} returned a result outside its output schema: ${checked.errors}`,
-      messageOptions,
-    );
-  }
-
-  const size = JSON.stringify(result).length;
-
-  if (size > resultCeilingChars && hasRun) {
-    // the action already ran, so it is done, and the model must not run it again
-    return buildDoneUnshown(registered, size, actionID);
-  }
-
-  if (size > resultCeilingChars) {
-    const messageOptions = actionID === null ? {} : { actionID };
-
-    return buildMessage(
-      'error',
-      `the tool ${registered.definition.name} returned a result of ${size.toLocaleString('en-US')} characters, which is more than the conversation can take. Call it again for less, such as a later part or narrower arguments.`,
       messageOptions,
     );
   }
@@ -60,27 +41,6 @@ export function buildTypedResult(
     ...(typed.attachments === undefined ? {} : { attachments: typed.attachments }),
     ...(typed.writeBeside === undefined ? {} : { writeBeside: typed.writeBeside }),
   };
-}
-
-// The settled result of an action that ran and whose result is too long to show.
-function buildDoneUnshown(
-  registered: RegisteredTool,
-  size: number,
-  actionID: string | null,
-): Settled {
-  const result = { note: buildUnshownNote(registered.definition.name, size) };
-
-  return {
-    outcome: 'result',
-    actionID,
-    sources: { note: 'owner_data' },
-    content: buildHiddenFields({ result }, undefined),
-    reply: { kind: 'typed', result, images: [] },
-  };
-}
-
-function buildUnshownNote(tool: string, size: number): string {
-  return `the tool ${tool} ran, and its result of ${size.toLocaleString('en-US')} characters is more than the conversation can take, so it is not shown. Do not run it again.`;
 }
 
 // A field of the result that the declaration names no source for came from outside the tool's own

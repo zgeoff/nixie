@@ -1,6 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
-import { resultCeilingChars } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import type { InboxImage } from '@heynixie/wire/guest';
 import { imageMediaTypes } from '@heynixie/wire/loop';
@@ -51,19 +50,7 @@ function toInboxImage(image: ToolImage, blockID: string): readonly InboxImage[] 
   ];
 }
 
-// A result of a connector action is stored whole, so it is bounded where the inbox shows it. The
-// action ran, so the text says that and not to run it again.
 function toResultText(record: LogRecord, reply: ApprovedReply | null): string {
-  const text = toFullText(record, reply);
-
-  if (text.length <= resultCeilingChars) {
-    return text;
-  }
-
-  return `[the action ran, and its result of ${text.length.toLocaleString('en-US')} characters is more than the conversation can take, so it is not shown. Do not run it again.]`;
-}
-
-function toFullText(record: LogRecord, reply: ApprovedReply | null): string {
   if (record.erasable.status !== 'readable') {
     return '[a result since forgotten]';
   }

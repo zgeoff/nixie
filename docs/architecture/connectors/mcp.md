@@ -113,8 +113,7 @@ MCP has no standard paging, so the proxy cuts the joined text of a result with n
 the text of a server's error, at `resultTextChars` in the `mcp` section of the config, 100,000 by
 default. The proxy keeps the first characters and ends with one line that gives the total, such as
 `[the server returned 412,000 characters; the first 100,000 are shown]`. The assistant cannot read
-past the cut. The proxy never cuts structured content, which the
-[size check](./tool-calls.md#the-calls-scope-and-result) bounds instead.
+past the cut. The proxy never cuts structured content, because a cut would break its schema.
 
 The [action queue](../core/actions.md) uses the proxy's connector for calls with queued effects. The
 runner asks for approval again before the first attempt if the tool's pin moved, and decides the

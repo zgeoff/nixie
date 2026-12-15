@@ -27,7 +27,7 @@ export async function readQueuedResult(
     const result =
       wait.isRecovery === true ? pickRecoveredResult(registered, outcome.result) : outcome.result;
 
-    return buildTypedResult(registered, { ...outcome, result }, actionID, true);
+    return buildTypedResult(registered, { ...outcome, result }, actionID);
   }
 
   // The record codec lists no cancel, so the result record keeps it under failed and the text names it.

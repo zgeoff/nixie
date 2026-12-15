@@ -1,4 +1,4 @@
-import { buildSchemaParser, resultCeilingChars } from '@heynixie/tools/definition';
+import { buildSchemaParser } from '@heynixie/tools/definition';
 import type { ToolImage, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ToolForm } from '../types';
@@ -53,7 +53,7 @@ export function buildCallOutcome(
   if (isError === true) {
     return {
       status: 'ok',
-      result: { text: cutText(texts.join('\n\n'), '', textLimitChars) },
+      result: { text: cutText(texts.join('\n\n'), textLimitChars) },
       isError: true,
     };
   }
@@ -70,44 +70,25 @@ export function buildCallOutcome(
     return { status: 'ok', result: structuredContent, ...(images.length === 0 ? {} : { images }) };
   }
 
-  // the notice of dropped blocks is nixie's own, so the cut counts only what the server returned
-  const droppedNotice = dropped > 0 ? `\n\n[${String(dropped)} other blocks were dropped]` : '';
+  const lines = [
+    ...texts,
+    ...(dropped > 0 ? [`[${String(dropped)} other blocks were dropped]`] : []),
+  ];
 
   return {
     status: 'ok',
-    result: { text: cutText(texts.join('\n\n'), droppedNotice, textLimitChars) },
+    result: { text: cutText(lines.join('\n\n'), textLimitChars) },
     ...(images.length === 0 ? {} : { images }),
   };
 }
 
-// Keeps the head of the text that fits the limit and the ceiling of a result as JSON, which a text
-// of quotes or backslashes can pass long before the limit, and ends with the total the server
-// returned. The tail is the notice that nixie adds, which the cut never counts.
-function cutText(text: string, tail: string, limitChars: number): string {
-  if (
-    text.length <= limitChars &&
-    JSON.stringify({ text: text + tail }).length <= resultCeilingChars
-  ) {
-    return text + tail;
+function cutText(text: string, limitChars: number): string {
+  if (text.length <= limitChars) {
+    return text;
   }
 
   const total = text.length.toLocaleString('en-US');
+  const shown = limitChars.toLocaleString('en-US');
 
-  const build = (kept: number): string =>
-    `${text.slice(0, kept)}\n[the server returned ${total} characters; the first ${kept.toLocaleString('en-US')} are shown]${tail}`;
-
-  let low = 0;
-  let high = Math.min(limitChars, text.length);
-
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-
-    if (JSON.stringify({ text: build(middle) }).length <= resultCeilingChars) {
-      low = middle;
-    } else {
-      high = middle - 1;
-    }
-  }
-
-  return build(low);
+  return `${text.slice(0, limitChars)}\n[the server returned ${total} characters; the first ${shown} are shown]`;
 }

@@ -89,22 +89,6 @@ proposal, the endpoint returns the proposal's short ID. Nixie checks successful 
 against the output schema. In a tool reply, nixie wraps the typed result as untrusted text when
 every entry in its source map is untrusted. Mark untrusted fields in a mixed result.
 
-Every result passes one size check, whichever route it takes: a direct call, an approved call, a
-queued result or a stored direct result. When a typed result is longer than 200,000 characters as
-JSON, nixie refuses it with an error that names the tool and the size and tells the assistant to
-call the tool again for less, such as a later part or narrower arguments. Images do not count toward
-the size, and nixie never cuts the JSON. A result this size would take a large share of any
-configured model window, and the refusal lets the assistant recover with no help from the user, as
-[Overflow](../core/conversation-turns.md#overflow) needs. Each tool that can return a long result
-pages it or takes narrower arguments, so the refusal is the last guard and not the usual path.
-
-An action that has already run, such as an approved call or a queued action that finished, is never
-refused as failed, because the assistant would run it again. Its result reads as done, with a note
-that it ran and its result is too long to show. The inbox applies the same limit where it shows the
-stored result of a connector action. A message, such as a tool's error text, is cut at the same
-length, with its full length at the end. A tool that cuts its own text, such as an MCP call, cuts
-until the JSON of its result fits.
-
 ## The call record
 
 Join a `tool_result` to its parent `tool_called` by record sequence. The host assigns a call ID and
