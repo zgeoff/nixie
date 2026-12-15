@@ -192,6 +192,99 @@ test('it stops a run whose result is not plain data and keeps its receipts', asy
   });
 });
 
+test('it records one failed step when a schema throws a value that cannot be shown as text', async () => {
+  const odd = operation({
+    help: 'Check with a broken scale',
+    example: { hive: 'east' },
+    input: z.object({ hive: z.string() }).refine(() => {
+      throw Object.create(null);
+    }),
+    output: z.number(),
+    run: () => 1,
+  });
+
+  const app = assemble({ policy: () => 'allow', features: [feature('scale', 'Scale', { odd })] });
+
+  const run = await app
+    .forActor({ id: 'keeper', role: 'owner' })
+    .run(async (api) => await api.scale.odd({ hive: 'east' }));
+
+  expect({ run, activity: app.owner.activity().length }).toStrictEqual({
+    run: {
+      kind: 'stopped',
+      reason: 'dispatch failed: a value that cannot be shown as text',
+      steps: [expect.objectContaining({ operation: 'scale.odd', outcome: 'failed' })],
+    },
+    activity: 1,
+  });
+});
+
+test('it records one failed step when describe gets a name that cannot be shown as text', async () => {
+  const ctx = setupTest();
+  const app = assemble({ policy: () => 'allow', features: [ctx.apiary] });
+
+  const run = await app
+    .forActor({ id: 'keeper', role: 'owner' })
+    .run(async (api) => await Reflect.apply(api.describe, undefined, [{ toString: 42 }]));
+
+  expect(run).toStrictEqual({
+    kind: 'stopped',
+    reason: 'unknown feature a value that cannot be shown as text',
+    steps: [expect.objectContaining({ operation: 'describe', outcome: 'failed' })],
+  });
+});
+
+test('it stops a run that returns while a call it never awaited is still running', async () => {
+  const ctx = setupTest();
+  const app = assemble({ policy: () => 'allow', features: [ctx.apiary] });
+
+  const run = await app.forActor({ id: 'keeper', role: 'owner' }).run(async (api) => {
+    void api.apiary.wait({});
+
+    return await Promise.resolve(1);
+  });
+
+  expect(run).toStrictEqual({
+    kind: 'stopped',
+    reason: 'program returned before its calls finished',
+    steps: [expect.objectContaining({ operation: 'apiary.wait', outcome: 'done' })],
+  });
+});
+
+test('it reports the time limit when a handler blocks past it', async () => {
+  const busy = operation({
+    help: 'Count slowly',
+    example: {},
+    input: z.object({}),
+    output: z.number(),
+    run: () => {
+      const untilMs = performance.now() + 30;
+
+      while (performance.now() < untilMs) {
+        // blocks the event loop on purpose, so no timer can fire
+      }
+
+      return 1;
+    },
+  });
+
+  const app = assemble({
+    policy: () => 'allow',
+    features: [feature('slow', 'Slow', { busy })],
+    limits: { timeoutMs: 5 },
+  });
+
+  const run = await app
+    .forActor({ id: 'keeper', role: 'owner' })
+    .run(async (api) => await api.slow.busy({}));
+
+  expect(run).toStrictEqual({
+    kind: 'stopped',
+    reason: 'time limit',
+    steps: [expect.objectContaining({ operation: 'slow.busy', outcome: 'done' })],
+  });
+});
+
 test.each(['then', 'constructor', 'prototype', 'toString', 'hasOwnProperty'])(
   'it rejects the operation name %s, which a caller cannot reach',
   (name) => {

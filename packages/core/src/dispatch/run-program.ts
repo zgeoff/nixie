@@ -27,6 +27,7 @@ export async function runProgram<T>(
   let halt: Halt | undefined;
   let closed = false;
   let queue: Promise<void> = Promise.resolve();
+  let inFlight = 0;
 
   const stop = (next: Halt): RunHaltedError => {
     halt ??= next;
@@ -80,12 +81,15 @@ export async function runProgram<T>(
       const turn = Promise.withResolvers<void>();
 
       queue = turn.promise;
+      inFlight += 1;
 
       try {
         await previous;
 
         return await dispatch(path, input);
       } finally {
+        inFlight -= 1;
+
         turn.resolve();
       }
     },
@@ -103,6 +107,7 @@ export async function runProgram<T>(
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const startedMs = performance.now();
 
   const timeout = new Promise<'timeout'>((resolve) => {
     timer = setTimeout(() => resolve('timeout'), options.limits.timeoutMs);
@@ -114,18 +119,20 @@ export async function runProgram<T>(
       timeout,
     ]);
 
-    if (settled === 'timeout') {
+    // a handler that blocks the event loop keeps the timer from firing, so the clock decides too
+    const late = performance.now() - startedMs >= options.limits.timeoutMs;
+
+    if (settled === 'timeout' || (halt === undefined && late)) {
       stop({ kind: 'stopped', reason: 'time limit' });
     } else if (!settled.ok && halt === undefined) {
       stop({ kind: 'stopped', reason: `program error: ${toMessage(settled.error)}` });
+    } else if (settled.ok && halt === undefined && inFlight > 0) {
+      // a call the program never awaited could still fail; the run can't claim it is done
+      stop({ kind: 'stopped', reason: 'program returned before its calls finished' });
     } else if (settled.ok && halt === undefined) {
       const limitReason = checkResult(settled.value, options.limits.maxResultBytes);
 
       if (limitReason === undefined) {
-        closed = true;
-
-        await queue;
-
         return { kind: 'done', steps: [...steps], result: settled.value };
       }
 
@@ -243,7 +250,7 @@ function describeFeature(context: StepContext): Description {
 
   if (first === undefined) {
     finish(step, 'failed', 'unknown feature');
-    throw stop({ kind: 'stopped', reason: `unknown feature ${String(name)}` });
+    throw stop({ kind: 'stopped', reason: `unknown feature ${toMessage(name)}` });
   }
 
   const description: Description = {
