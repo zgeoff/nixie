@@ -11,6 +11,7 @@ import { vaultEntriesProjection } from '../store/vault-entries-projection';
 import { vaultGroupsProjection } from '../store/vault-groups-projection';
 import { vaultLockCopiesProjection } from '../store/vault-lock-copies-projection';
 import { vaultLockProjection } from '../store/vault-lock-projection';
+import { probeVaultEntryChanged } from '../tool/probe-vault-entry-changed';
 import type { VaultContext } from '../types';
 import type { VaultService } from '../vault-service';
 import { createVaultService } from '../vault-service';
@@ -75,6 +76,7 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
 
       return {
         ...added,
+        entryChangeReaders: [probeVaultEntryChanged, ...(added?.entryChangeReaders ?? [])],
         readVaultBinder: () => service.bind,
         readVaultLock: () => service.lockReader,
         readLockCopyHolders,

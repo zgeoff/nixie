@@ -157,6 +157,7 @@ interface TestAPIOptions {
   ) => Partial<Pick<APIContext, 'bodyFieldReaders'>> &
     Pick<
       APIContext,
+      | 'entryChangeReaders'
       | 'readFeatureProcedures'
       | 'readVaultBinder'
       | 'readVaultLock'

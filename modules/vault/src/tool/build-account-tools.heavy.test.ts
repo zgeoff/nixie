@@ -1,5 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { entryChangeReaders, runActionProposalAnswer } from '@heynixie/api';
+import { expect, test } from 'bun:test';
+import { runActionProposalAnswer } from '@heynixie/api';
 import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
@@ -23,7 +23,6 @@ import {
   startTestVault,
 } from '../test-utils';
 import { buildAccountTools } from './build-account-tools';
-import { probeVaultEntryChanged } from './probe-vault-entry-changed';
 
 type Context = Awaited<ReturnType<typeof setupTest>>;
 
@@ -176,12 +175,6 @@ async function setupTest() {
     const shortID = card.record.payload['shortID'];
 
     invariant(typeof shortID === 'string', 'the card has a short ID');
-
-    entryChangeReaders.set([probeVaultEntryChanged]);
-
-    onTestFinished(() => {
-      entryChangeReaders.set([]);
-    });
 
     return runActionProposalAnswer(api.context, {
       answer: 'approve',

@@ -29,13 +29,13 @@ import { probeEntryChanged } from './probe-entry-changed';
 import { proposalsProjection } from './proposals-projection';
 import { readActionBodyFields } from './read-action-body-fields';
 
-export type ProposalAPIContext = ProposalContext & {
-  readonly bodyFieldReaders: APIContext['bodyFieldReaders'];
-  readonly settings?: Pick<APISettings, 'approvals' | 'policy'>;
+export type ProposalAPIContext = ProposalContext &
+  Pick<APIContext, 'bodyFieldReaders' | 'entryChangeReaders'> & {
+    readonly settings?: Pick<APISettings, 'approvals' | 'policy'>;
 
-  // The handlers of the kinds of proposal that the features that are on add
-  readonly collectProposalHandlers?: APIContext['collectProposalHandlers'];
-};
+    // The handlers of the kinds of proposal that the features that are on add
+    readonly collectProposalHandlers?: APIContext['collectProposalHandlers'];
+  };
 
 export interface ProposalParts {
   readonly readMemory: ReadViewMemory;
@@ -80,7 +80,8 @@ export function buildProposalCoreDeps(
           context.settings?.approvals?.defaultZone ?? 'UTC',
           context.bodyFieldReaders,
         ),
-      probeEntryChanged,
+      probeEntryChanged: (db, request) =>
+        probeEntryChanged(db, request, context.entryChangeReaders ?? []),
       buildEditedInput,
       writeThreadRecord,
       ...(parts.readPlaces === undefined ? {} : { readPlaces: parts.readPlaces }),
