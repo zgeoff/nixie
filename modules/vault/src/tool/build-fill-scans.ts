@@ -1,6 +1,7 @@
 import type { makeActionScans } from '@heynixie/connectors/computer';
 import { buildGuardedForms, hasMarkedForm, scrubMarkedText } from '@heynixie/egress/credential';
 import type { MarkedForm } from '@heynixie/egress/credential';
+import { pickRequestOrigin } from '../guard/pick-request-origin';
 import type { VaultGuard } from '../types';
 
 type Scans = ReturnType<typeof makeActionScans>;
@@ -56,15 +57,16 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
 
     // the cookie scan refuses any stored secret, the fill's own included
     scanCookies: scans.scanCookies,
-    scanText: async (text) => {
+    scanText: async (text, source) => {
       const isOwn =
         facts.sender === undefined
           ? origins.has(pickRequestOrigin(text))
           : isSentFromPage(text, facts.sender);
 
       const checked = isOwn ? removeSecrets(text, pattern) : text;
+      const checks = source === 'browser' ? 'fill' : source;
 
-      const verdict = await scans.scanText(checked);
+      const verdict = await scans.scanText(checked, checks);
 
       if (verdict.kind === 'refuse') {
         return verdict;
@@ -84,21 +86,6 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
         : verdict;
     },
   };
-}
-
-function pickRequestOrigin(text: string): string {
-  const lines = text.split('\n');
-  const requestLine = lines[0] ?? '';
-  const requestOrigin = URL.parse(requestLine.slice(requestLine.indexOf(' ') + 1).trim())?.origin;
-
-  if (requestOrigin !== undefined && requestOrigin !== 'null') {
-    return requestOrigin;
-  }
-
-  const hostLine = lines.find((line) => line.toLowerCase().startsWith('host:'));
-  const headerHost = hostLine?.slice('host:'.length).trim();
-
-  return headerHost === undefined ? '' : (URL.parse(`http://${headerHost}`)?.origin ?? '');
 }
 
 function isSentFromPage(text: string, sender: NonNullable<FillScanFacts['sender']>): boolean {

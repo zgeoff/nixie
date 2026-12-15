@@ -4,6 +4,7 @@ import { fillRoleSchema, screenBindingSchema } from './computer-request';
 export const computerFailureReasons = [
   'stale_element',
   'page_changed',
+  'navigation_refused',
   'cross_origin_submit',
   'tab_gone',
   'tab_limit',

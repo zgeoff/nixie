@@ -162,7 +162,7 @@ export function makeBrowserHandler(
 
   const answerRequest: ComputerHandler = async (
     request,
-    _askScan,
+    askScan,
     _askScanText,
     askCardFramesPicked,
   ) => {
@@ -170,7 +170,7 @@ export function makeBrowserHandler(
       ranges.current = request.deniedRanges;
       ipv4OnlyHosts.length = 0;
 
-      const scanRefusal = await readScanRefusal(request.url, gate);
+      const scanRefusal = await readScanRefusal(request.url, { scan: askScan });
 
       if (scanRefusal !== null) {
         return scanRefusal;
@@ -344,7 +344,9 @@ async function readNow(
       landing: null,
     });
 
-    return { kind: 'browser', tab: focus.tab, text: read.page.text };
+    return read.kind === 'failed'
+      ? { kind: 'other', title: '' }
+      : { kind: 'browser', tab: focus.tab, text: read.page.text };
   } catch {
     return { kind: 'other', title: '' };
   }

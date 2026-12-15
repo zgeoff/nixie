@@ -52,11 +52,15 @@ async function setupTest() {
   ) => writer.write(encodeFrame(encodeComputerMessage(message)));
 
   const answerHop = (frame: ComputerGuestFrame): void => {
-    if (frame.kind !== 'hop' && frame.kind !== 'hop-content') {
+    if (
+      frame.kind !== 'hop' &&
+      frame.kind !== 'hop-browser-url' &&
+      frame.kind !== 'hop-browser-content'
+    ) {
       return;
     }
 
-    const text = frame.kind === 'hop' ? frame.url : frame.text;
+    const text = frame.kind === 'hop-browser-content' ? frame.text : frame.url;
     const isSecret = text.includes('synthetic-secret');
 
     const answer = isSecret
@@ -68,7 +72,7 @@ async function setupTest() {
 
   const browser = makeBrowserHandler({
     home,
-    gate: channel,
+    gate: channel.browser,
     resolveHost: () => Promise.resolve(['127.0.0.1']),
     checkAddress: () => true,
     timeZone: 'UTC',
@@ -162,6 +166,8 @@ test('it passes each scan to the server once the channel is open', async () => {
 
       return Promise.reject(new Error('holds a secret'));
     },
+    askScanBrowserURL: () => Promise.resolve(),
+    askScanBrowserText: () => Promise.resolve(),
     askScanCookies: () => Promise.resolve(),
     askCardFramesPicked: () => Promise.resolve(),
   });
@@ -193,7 +199,7 @@ test('it scans a request a page makes while no call runs, and fails it in the pa
   const framesAtReply = ctx.frames.length;
 
   await ctx.waitForFrame(
-    (frame) => frame.kind === 'hop-content' && frame.text.includes('synthetic-secret'),
+    (frame) => frame.kind === 'hop-browser-content' && frame.text.includes('synthetic-secret'),
   );
 
   await ctx.readUntilTitle('blocked');
@@ -202,5 +208,9 @@ test('it scans a request a page makes while no call runs, and fails it in the pa
 
   const kinds = new Set(afterReply.map((frame) => frame.kind));
 
-  expect([...kinds].toSorted()).toStrictEqual(['hop', 'hop-content', 'page']);
+  expect(ctx.frames.filter((frame) => frame.kind === 'hop')).toStrictEqual([
+    { kind: 'hop', url: ctx.url },
+  ]);
+
+  expect([...kinds].toSorted()).toStrictEqual(['hop-browser-content', 'hop-browser-url', 'page']);
 });

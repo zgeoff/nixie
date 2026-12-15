@@ -168,9 +168,34 @@ function withMoveGate(options: ComputerToolOptions, tool: ToolDefinition): ToolD
     prepare: async (input, context) => {
       const moving = await refuseUntilMoved(options);
 
-      return moving ?? prepare(input, context);
+      return moving ?? refuseTypedSecret(options, tool.name, input) ?? prepare(input, context);
     },
   };
+}
+
+function refuseTypedSecret(
+  options: ComputerToolOptions,
+  tool: string,
+  input: JSONObject,
+): DirectResult | null {
+  if (tool !== 'computer.browser_fill' && tool !== 'computer.screen_type') {
+    return null;
+  }
+
+  const text = tool === 'computer.browser_fill' ? input['value'] : input['text'];
+
+  if (typeof text !== 'string') {
+    return null;
+  }
+
+  const found = options.findSecret(text);
+
+  return found === null
+    ? null
+    : refuseComputer(
+        'SECRET_REFUSED',
+        `the text may hold a secret (rule ${found.rule}), so it was not typed`,
+      );
 }
 
 // The queued tools under the names they had before the browser_ prefix. No tool carries them, but
@@ -182,6 +207,12 @@ function runQueued(
   state: ComputerState,
   attempt: ComputerAttempt,
 ): Promise<DirectResult> {
+  const refusal = refuseTypedSecret(options, attempt.tool, attempt.arguments);
+
+  if (refusal !== null) {
+    return Promise.resolve(refusal);
+  }
+
   if (attempt.tool === 'computer.run') {
     return runShellCommand(options, state, { arguments: attempt.arguments });
   }

@@ -3,8 +3,7 @@ import type { Logger } from '@heynixie/logger';
 import type { ExecStream } from '@heynixie/sandbox';
 import type {
   CardFramesPicked,
-  ComputerContentHop,
-  ComputerCookieHop,
+  ComputerHopFrame,
   ComputerReply,
   VNCFrame,
 } from '@heynixie/wire/computer';
@@ -15,7 +14,6 @@ import {
   encodeVNCFrame,
   vncChunkLimitBytes,
 } from '@heynixie/wire/computer';
-import type { FetchHop } from '@heynixie/wire/fetch';
 import { match } from 'ts-pattern';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
@@ -134,6 +132,8 @@ async function pumpFrames(
       } else if (
         frame.kind === 'hop' ||
         frame.kind === 'hop-content' ||
+        frame.kind === 'hop-browser-url' ||
+        frame.kind === 'hop-browser-content' ||
         frame.kind === 'hop-cookies'
       ) {
         await answerHop(options, active.current, frame);
@@ -246,16 +246,23 @@ async function probePickedFrames(
   }
 }
 
+type ScanHop = Exclude<ComputerHopFrame, CardFramesPicked>;
+
 async function answerHop(
   options: GuestSessionOptions,
   running: ActiveCall | null,
-  frame: FetchHop | ComputerContentHop | ComputerCookieHop,
+  frame: ScanHop,
 ): Promise<void> {
   const scans = running?.call ?? options.scans;
 
   const verdict = await scanHop(options, scans, frame);
 
-  if (verdict.kind === 'refuse' && running !== null) {
+  // Browser traffic can come from any tab. The guest reports a refused navigation separately.
+  if (
+    verdict.kind === 'refuse' &&
+    running !== null &&
+    (frame.kind === 'hop' || frame.kind === 'hop-content')
+  ) {
     running.refusal = verdict.reason;
   }
 
@@ -271,12 +278,14 @@ async function answerHop(
 async function scanHop(
   options: GuestSessionOptions,
   scans: OutOfCallScans,
-  frame: FetchHop | ComputerContentHop | ComputerCookieHop,
+  frame: ScanHop,
 ): Promise<ScanVerdict> {
   try {
     return await match(frame)
       .with({ kind: 'hop' }, (hop) => scans.scan(hop.url))
       .with({ kind: 'hop-content' }, (hop) => scans.scanText(hop.text))
+      .with({ kind: 'hop-browser-url' }, (hop) => scans.scan(hop.url, 'browser'))
+      .with({ kind: 'hop-browser-content' }, (hop) => scans.scanText(hop.text, 'browser'))
       .with({ kind: 'hop-cookies' }, (hop) => scans.scanCookies(hop.text))
       .exhaustive();
   } catch (error) {

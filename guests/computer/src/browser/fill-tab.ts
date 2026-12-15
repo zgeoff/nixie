@@ -22,7 +22,7 @@ import { readFrameFields, readSubmitFacts, toOrigin } from './read-frame-fields'
 import { readPageTotal } from './read-page-total';
 import { refuseFill } from './refuse-fill';
 import { runSubmitClick } from './run-submit-click';
-import type { FillProgress, Tab } from './types';
+import type { BrowserScanResult, FillProgress, Tab } from './types';
 
 type FillRequest = Extract<ComputerRequest, { op: 'fill' }>;
 
@@ -46,7 +46,21 @@ export async function fillTab(
   const progress: FillProgress = { hasFilled: false, hasClicked: false };
   const isCard = request.fields.some((field) => isCardRole(field.role));
 
-  const reply = await runFillSafely(id, tab, request, { progress, options, isCard });
+  const scans = new Set<Promise<BrowserScanResult>>();
+
+  tab.fillScans = scans;
+
+  const result = await runFillSafely(id, tab, request, { progress, options, isCard });
+
+  tab.fillScans = null;
+
+  // The page can remove its fields before the server answers a scan of the submission.
+  const verdicts = result.kind === 'filled' ? await Promise.all(scans) : [];
+
+  const reply =
+    result.kind === 'filled' && verdicts.some((reason) => reason !== null)
+      ? refuseFill('failed', result.origin, null, true)
+      : result;
 
   if (isCard && reply.kind === 'fill-refused' && progress.hasFilled) {
     await clearCardFields(tab);

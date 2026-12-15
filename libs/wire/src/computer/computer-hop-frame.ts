@@ -1,11 +1,16 @@
 import type { FetchHop } from '../utils/fetch-hop';
 
-// Guest to server, before a request leaves the sandbox: the URL of the request, or the text of its
-// headers and body, which the server scans for a secret.
+// The terminal proxy sends a request's headers and body together.
 export interface ComputerContentHop {
   readonly kind: 'hop-content';
   readonly text: string;
 }
+
+// Chromium and its proxy send these frames for network traffic. An address the assistant asks
+// to open or navigate to goes through the ordinary URL scan first.
+type BrowserHop =
+  | { readonly kind: 'hop-browser-url'; readonly url: string }
+  | { readonly kind: 'hop-browser-content'; readonly text: string };
 
 // Guest to server, before a browser request leaves the sandbox: its Cookie header, which the browser
 // sends apart from the rest of the request. The server checks it only for the user's own secret
@@ -26,4 +31,9 @@ export interface CardFramesPicked {
   readonly origins: readonly string[];
 }
 
-export type ComputerHopFrame = FetchHop | ComputerContentHop | ComputerCookieHop | CardFramesPicked;
+export type ComputerHopFrame =
+  | FetchHop
+  | ComputerContentHop
+  | BrowserHop
+  | ComputerCookieHop
+  | CardFramesPicked;

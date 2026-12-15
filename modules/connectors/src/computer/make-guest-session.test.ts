@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ExecStream } from '@heynixie/sandbox';
 import { waitForCondition } from '@heynixie/testing';
+import { encodeComputerMessage } from '@heynixie/wire/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { makeGuestSession } from './make-guest-session';
 
@@ -35,6 +36,64 @@ function setupTest() {
 
   return { session: startSession(stream), startSession, logged };
 }
+
+test('it keeps a terminal refusal when the browser also sends refused requests', async () => {
+  const ctx = setupTest();
+  const scans: string[] = [];
+
+  const session = ctx.startSession({
+    messages: new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start: (controller) => {
+        controller.enqueue(encodeComputerMessage({ kind: 'hop', url: 'https://studio.test/' }));
+        controller.enqueue(encodeComputerMessage({ kind: 'hop-content', text: 'topic=clay' }));
+
+        controller.enqueue(
+          encodeComputerMessage({ kind: 'hop-browser-url', url: 'https://studio.test/' }),
+        );
+
+        controller.enqueue(
+          encodeComputerMessage({ kind: 'hop-browser-content', text: 'topic=clay' }),
+        );
+
+        controller.enqueue(encodeComputerMessage({ kind: 'hop-cookies', text: 'cookie: cart=c1' }));
+        controller.enqueue(encodeComputerMessage({ kind: 'failed', ok: false, reason: 'failed' }));
+        controller.close();
+      },
+    }),
+    send: () => Promise.resolve(),
+    exit: new Promise(() => {}),
+    stop: () => new Promise(() => {}),
+  });
+
+  const result = await session.exchange({
+    request: { op: 'close', tab: 't1' },
+    scan: (url, source) => {
+      scans.push(`url ${source ?? 'full'} ${url}`);
+
+      return Promise.resolve({ kind: 'refuse', reason: 'address refused' });
+    },
+    scanText: (text, source) => {
+      scans.push(`content ${source ?? 'full'} ${text}`);
+
+      return Promise.resolve({ kind: 'refuse', reason: `${source ?? 'terminal'} content refused` });
+    },
+    scanCookies: () => Promise.resolve({ kind: 'refuse', reason: 'cookies refused' }),
+    timeoutMs: 1000,
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'reply',
+    reply: { kind: 'failed', ok: false, reason: 'failed' },
+    refusal: 'terminal content refused',
+  });
+
+  expect(scans).toStrictEqual([
+    'url full https://studio.test/',
+    'content full topic=clay',
+    'url browser https://studio.test/',
+    'content browser topic=clay',
+  ]);
+});
 
 test('it closes a stream whose open the guest never received', async () => {
   const ctx = setupTest();

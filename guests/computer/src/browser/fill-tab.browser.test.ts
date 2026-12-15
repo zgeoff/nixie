@@ -28,6 +28,7 @@ async function setupTest() {
 
   const tls = { key: Bun.file(key), cert: Bun.file(cert) };
   const posted: string[] = [];
+  const refused: string[] = [];
   const driven: { state: BrowserState | null } = { state: null };
 
   const otherSite = Bun.serve({
@@ -91,6 +92,53 @@ async function setupTest() {
       '/checkout': new Response(
         `<html><title>Checkout</title><body><p>Order total: €8.00</p>
         <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/pay-fetch': new Response(
+        `<p>Order total: €8.00</p><form onsubmit="event.preventDefault();
+        fetch('/refuse-payment', {method: 'POST', body: new FormData(this)}).catch(() => {});
+        this.remove()">${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-beacon': new Response(
+        `<p>Order total: €8.00</p><form onsubmit="event.preventDefault();
+        navigator.sendBeacon('/refuse-payment', new FormData(this)); this.remove()">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-popup': new Response(
+        `<p>Order total: €8.00</p><form target="_blank" action="/refuse-payment" method="post">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-window': new Response(
+        `<p>Order total: €8.00</p><form target="receipt" action="/refuse-payment" method="post"
+        onsubmit="window.open('about:blank', 'receipt')">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/pay-frame': new Response(
+        `<p>Order total: €8.00</p><iframe name="receipt"></iframe>
+        <form target="receipt" action="/refuse-payment" method="post">
+        ${cardFields}<button>Pay</button></form>`,
+        html,
+      ),
+      '/login-xhr': new Response(
+        `<form onsubmit="event.preventDefault(); const request = new XMLHttpRequest();
+        request.open('POST', '/refuse-login'); request.send(new FormData(this)); this.remove()">
+        <input type="password" name="password"><button>Sign in</button></form>`,
+        html,
+      ),
+      '/other-tab': new Response(
+        `<script>window.channel = new BroadcastChannel('receipts');
+        channel.onmessage = () => fetch('/refuse-other').catch(() => {});</script>`,
+        html,
+      ),
+      '/pay-with-image': new Response(
+        `<p>Order total: €8.00</p><form onsubmit="event.preventDefault();
+        new BroadcastChannel('receipts').postMessage('update');
+        new Image().src = '/refuse-image'; this.remove()">
+        ${cardFields}<button>Pay</button></form>`,
         html,
       ),
       '/no-total': new Response(
@@ -440,7 +488,17 @@ async function setupTest() {
     extraArgs: ['--ignore-certificate-errors'],
     bankCheck: { settleMs: 300, timeoutMs: 2500 },
     gate: {
-      scan: () => Promise.resolve(),
+      scan: (url) => {
+        const path = new URL(url).pathname;
+
+        if (path.startsWith('/refuse-')) {
+          refused.push(path);
+
+          return Promise.reject(new Error('the request was refused'));
+        }
+
+        return Promise.resolve();
+      },
       scanText: () => Promise.resolve(),
       scanCookies: () => Promise.resolve(),
     },
@@ -569,6 +627,7 @@ async function setupTest() {
     card,
     paymentOrigin,
     posted,
+    refused,
     picked,
     readValues,
     site,
@@ -576,6 +635,73 @@ async function setupTest() {
     driven,
   };
 }
+
+test.each(['/pay-fetch', '/pay-frame', '/pay-beacon', '/pay-popup', '/pay-window'])(
+  'it leaves the payment unconfirmed when a request from %s is refused after filling',
+  async (path) => {
+    const ctx = await setupTest();
+    const page = await ctx.open(path);
+    const reply = await ctx.send(ctx.cardFillRequest(page));
+
+    expect(ctx.refused).toStrictEqual(['/refuse-payment']);
+
+    expect(reply).toStrictEqual({
+      kind: 'fill-refused',
+      ok: false,
+      reason: 'failed',
+      origin: page.origin,
+      hasFilled: true,
+      report: null,
+    });
+  },
+);
+
+test('it reports a refused sign-in request after the page removes the password field', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login-xhr');
+  const reply = await ctx.send(ctx.fillRequest(page));
+
+  expect(ctx.refused).toStrictEqual(['/refuse-login']);
+
+  expect(reply).toStrictEqual({
+    kind: 'fill-refused',
+    ok: false,
+    reason: 'failed',
+    origin: page.origin,
+    hasFilled: true,
+    report: null,
+  });
+});
+
+test('it ignores a refused image and another tab’s refused fetch during a card fill', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/other-tab');
+
+  const page = await ctx.open('/pay-with-image');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect(ctx.refused.toSorted()).toStrictEqual(['/refuse-image', '/refuse-other']);
+
+  expect(reply).toStrictEqual({
+    kind: 'filled',
+    ok: true,
+    origin: page.origin,
+    page: { url: page.url, status: 200, title: '', text: 'Order total: €8.00', links: [] },
+    filled: ['card_number', 'card_expiry', 'card_code'],
+    isNavigated: false,
+    hasPasswordField: false,
+    hasCardField: false,
+    pageTotal: '8.00 EUR',
+    bankCheck: 'none',
+    report: {
+      url: page.url,
+      frames: [{ origin: page.origin, isAllowed: true }],
+      fields: [],
+      error: null,
+    },
+  });
+});
 
 test('it fills the username and the password, presses submit and reads the page after', async () => {
   const ctx = await setupTest();

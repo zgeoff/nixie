@@ -58,6 +58,30 @@ function setupTest(
 
 test.each([
   {
+    title: 'an ordinary image width matching a stored code',
+    text: 'GET https://gallery.test/banner?w=729\n\n',
+    held: false,
+  },
+  {
+    title: 'a password sent to its own account during take-over',
+    text: 'POST https://library.example.org/login\n\npassword=fern-and-moss-12',
+    held: false,
+  },
+  {
+    title: 'a password sent to another site',
+    text: 'POST https://gallery.test/login\n\npassword=fern-and-moss-12',
+    held: true,
+  },
+])('it checks $title outside a guarded fill', async (row) => {
+  const ctx = setupTest({ heldCodes: ['729'] });
+
+  const held = await ctx.guard.probeBrowserSecret(row.text);
+
+  expect(held).toBe(row.held);
+});
+
+test.each([
+  {
     title: 'asset path',
     text: 'GET https://cdn.example.net/img/icon-581.png\nhost: cdn.example.net',
   },

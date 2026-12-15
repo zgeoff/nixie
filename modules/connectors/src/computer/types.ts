@@ -53,9 +53,9 @@ export type ScanVerdict =
   | { readonly kind: 'pass' }
   | { readonly kind: 'refuse'; readonly reason: string };
 
-export type ComputerScan = (url: string) => Promise<ScanVerdict>;
+export type ComputerScan = (text: string, source?: 'browser' | 'fill') => Promise<ScanVerdict>;
 
-// A call ends in one of these. A guest's reply carries the reason a hop was refused, if one was.
+// The guest reports a blocked navigation on the tab. A separate refusal covers an initial URL or terminal request.
 export type CallResult =
   | { readonly status: 'reply'; readonly reply: ComputerReply; readonly refusal: string | null }
 

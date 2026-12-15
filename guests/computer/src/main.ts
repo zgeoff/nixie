@@ -141,7 +141,7 @@ process.on('SIGINT', handleStop);
 
 const browser = makeBrowserHandler({
   home,
-  gate: channel,
+  gate: channel.browser,
   resolveHost: resolveHostAddresses,
   timeZone: process.env['NIXIE_TIME_ZONE'] ?? 'UTC',
   deniedRanges,
