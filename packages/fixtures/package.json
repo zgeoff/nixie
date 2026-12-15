@@ -16,7 +16,6 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/core": "workspace:*",
-    "zod": "catalog:"
+    "@heynixie/core": "workspace:*"
   }
 }
