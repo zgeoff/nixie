@@ -5,6 +5,7 @@ import { startTestLog } from '@heynixie/log/test-utils';
 import { seedPurchase } from '@heynixie/wallet/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { runtimeFeatures } from '../feature/runtime-features';
 import { buildServerLog } from './build-server-log';
 
 async function setupTest() {
@@ -127,4 +128,17 @@ test('it rebuilds phone claims and purchases without starting either feature', a
     'vault_lock_copies',
     'wallet_purchases',
   ]);
+});
+
+test('it installs each history projection that a runtime feature declares exactly once', async () => {
+  const ctx = await setupTest();
+
+  const missingOrRepeated = runtimeFeatures
+    .flatMap((feature) => feature.history.projections)
+    .filter(
+      (declared) => ctx.log.projections.filter((installed) => installed === declared).length !== 1,
+    )
+    .map((projection) => projection.table);
+
+  expect(missingOrRepeated).toStrictEqual([]);
 });
