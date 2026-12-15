@@ -74,6 +74,7 @@ slow-tests:
       - guests/computer/**
       - libs/**
       - scripts/test-utils/**
+      - testing/**
       - bunfig.toml
       - package.json
       - rig.config.ts

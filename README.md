@@ -36,7 +36,8 @@ integration tests and builds release artifacts.
 - Find deployable programs in `apps/` and sandbox programs in `guests/`.
 - Find domain code in `modules/`, integrations in `adapters/` and shared code in `libs/`.
 - Find deployment recipes in `deploy/` and preview recipes in `preview/`.
-- Find build tools in `scripts/` and verification tools in `verify/`.
+- Find build tools in `scripts/`, test-only packages in `testing/` and verification tools in
+  `verify/`.
 - Find documentation in `docs/` and spikes in `research/`.
 
 ## Documentation

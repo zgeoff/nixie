@@ -52,6 +52,9 @@ the CLI in `verify/` to start the server and web client for local checks. Packag
 with `preview/`. Keep product code independent of the spikes under `research/`, even when you
 include a spike in the workspace for type checking.
 
+Keep packages that only tests and local checks use, such as the mock server, in `testing/`. Product
+code must not import them.
+
 ## Dependency boundaries
 
 Keep an outside system's interface with the module that calls it. For example, `modules/sandbox`
