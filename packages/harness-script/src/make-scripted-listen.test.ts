@@ -69,19 +69,30 @@ test('it throws on an ask past the end of the script', async () => {
   expect(session.ask('Hello.')).rejects.toThrow('the script has no turn 1');
 });
 
-test('it sends no program after the session closes', async () => {
+test('it rejects an ask after the session closes and sends no program', async () => {
   const ctx = setupTest([]);
+
+  const session = await makeScriptedListen([[]])(ctx.execute, new AbortController().signal);
+
+  await session.close();
+
+  const asked = session.ask('Hello.');
+
+  expect(asked).rejects.toThrow('the session is closed');
+  expect(ctx.received).toStrictEqual([]);
+});
+
+test('it settles close only after the running ask ends', async () => {
+  const ctx = setupTest([{ kind: 'done', steps: [], result: 1 }]);
 
   const session = await makeScriptedListen([['return 1']])(
     ctx.execute,
     new AbortController().signal,
   );
 
-  session.close();
+  const pending = session.ask('Hello.');
 
-  const asked = session.ask('Hello.');
+  await session.close();
 
-  await Promise.allSettled([asked]);
-
-  expect(ctx.received).toStrictEqual([]);
+  expect(Bun.peek.status(pending)).toBe('fulfilled');
 });

@@ -31,18 +31,25 @@ test('it starts Claude Code with execute as the only tool, Haiku 5.5, no API key
 
   const record = await session.ask('Which garden beds do I have?');
 
-  expect(record).toMatchObject({
+  expect(record).toStrictEqual({
     outcome: 'failed',
     reason: 'the turn was stopped',
     model: 'claude-haiku-5-5',
     tools: ['mcp__nixie__execute'],
     calls: [],
+    reply: '',
     evidence: {
+      requestedModel: 'claude-haiku-5-5',
+      initModel: 'claude-haiku-5-5',
       apiKeySource: 'none',
+      visibleTools: ['mcp__nixie__execute'],
       mcpServers: [{ name: 'nixie', status: 'connected' }],
+      skills: ['doctor'],
       plugins: [],
+      toolUses: [],
       responseModels: [],
       usageModels: [],
+      denied: [],
     },
   });
 });

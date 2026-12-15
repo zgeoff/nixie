@@ -3,6 +3,7 @@ import { BUILTIN_TOOL_NAMES, createSdkMcpServer, tool } from '@anthropic-ai/clau
 import type { Execute, Run, TurnRecord } from '@heynixie/core';
 import { formatIndex } from '@heynixie/core';
 import { z } from 'zod';
+import { buildRedactedRecord } from './build-redacted-record.ts';
 import { buildTurnState } from './build-turn-state.ts';
 import { collectMessage } from './collect-message.ts';
 import { MODEL, SERVER_NAME, TOOL_NAME, VISIBLE_TOOL } from './constants.ts';
@@ -30,6 +31,10 @@ export function makeListen(query: Query, settings: HarnessSettings): SDKListen {
         await Promise.allSettled(inFlight);
       },
       ask: (text) => {
+        if (session.signal.aborted) {
+          return Promise.reject(new Error('the session is closed'));
+        }
+
         const turn = runTurn(turnContext, text);
 
         inFlight.add(turn);
@@ -49,6 +54,14 @@ interface TurnContext {
   signal: AbortSignal;
 }
 
+// Programs run only after init passed and until the turn settles; the record waits for any that
+// are still running.
+interface TurnGate {
+  open: boolean;
+  running: Set<Promise<Run>>;
+  calls: TurnRecord['calls'];
+}
+
 async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecord> {
   const turn = new AbortController();
 
@@ -62,14 +75,15 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
     turn.abort();
   }
 
-  const calls: TurnRecord['calls'] = [];
+  const gate: TurnGate = { open: false, running: new Set(), calls: [] };
   let state = buildTurnState();
 
   try {
-    const options = createSessionOptions(context, turn, calls);
+    const options = createSessionOptions(context, turn, gate);
 
     for await (const message of context.query({ prompt: text, options })) {
       state = collectMessage(state, message);
+      gate.open = state.evidence.initModel !== '' && !isSettled(state);
 
       if (isSettled(state)) {
         turn.abort();
@@ -81,22 +95,33 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
       state = { ...state, outcome: 'failed', reason: String(error) };
     }
   } finally {
-    context.signal.removeEventListener('abort', stop);
+    gate.open = false;
   }
 
   const endReason = turn.signal.aborted
     ? 'the turn was stopped'
     : 'the session ended without a result';
 
-  return {
+  // A program still running here has no one to read its result, so stop it before waiting.
+  if (gate.running.size > 0) {
+    turn.abort();
+  }
+
+  await Promise.allSettled(gate.running);
+
+  context.signal.removeEventListener('abort', stop);
+
+  const record: SDKTurnRecord = {
     model: state.evidence.initModel,
     tools: state.evidence.visibleTools,
-    calls,
+    calls: [...gate.calls],
     reply: state.reply,
     outcome: state.outcome === 'pending' ? 'failed' : state.outcome,
     reason: state.outcome === 'pending' ? endReason : state.reason,
     evidence: state.evidence,
   };
+
+  return buildRedactedRecord(record, context.settings.oauthToken);
 }
 
 const MAX_TURNS = 8;
@@ -115,24 +140,51 @@ const SYSTEM_PROMPT =
   'reach. When the request is done or cannot be done, reply to the user in one or two sentences.';
 
 // Creates the in-process execute server and the options that start Claude Code around it.
+const MAX_RESULT_CHARS = 40_000;
+
 function createSessionOptions(
   context: TurnContext,
   controller: AbortController,
-  calls: TurnRecord['calls'],
+  gate: TurnGate,
 ): Options {
   const executeTool = tool(
     TOOL_NAME,
     formatIndex(context.execute.index),
     { code: z.string() },
     async (input) => {
-      const run = await context.execute({ code: input.code }, controller.signal);
+      if (!gate.open || controller.signal.aborted) {
+        return {
+          content: [{ type: 'text' as const, text: 'This turn is closed; no program ran.' }],
+          isError: true,
+        };
+      }
 
-      calls.push({ code: input.code, run });
+      const running = context.execute({ code: input.code }, controller.signal);
 
-      return {
-        content: [{ type: 'text' as const, text: renderRun(run) }],
-        isError: run.kind === 'stopped',
-      };
+      gate.running.add(running);
+
+      try {
+        const run = await running;
+
+        gate.calls.push({ code: input.code, run });
+
+        const text = JSON.stringify(run);
+
+        // Claude Code swaps a longer result for a file path, which no tool here can read.
+        return text.length > MAX_RESULT_CHARS
+          ? {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `The run's result was ${text.length} characters, over the ${MAX_RESULT_CHARS} you can read. Return less.`,
+                },
+              ],
+              isError: true,
+            }
+          : { content: [{ type: 'text' as const, text }], isError: run.kind === 'stopped' };
+      } finally {
+        gate.running.delete(running);
+      }
     },
   );
 
@@ -172,17 +224,8 @@ function createSessionOptions(
     strictMcpConfig: true,
     systemPrompt: SYSTEM_PROMPT,
     tools: [],
+    verbatimPrompts: true,
   };
-}
-
-const MAX_RESULT_CHARS = 16_000;
-
-function renderRun(run: Run): string {
-  const text = JSON.stringify(run);
-
-  return text.length <= MAX_RESULT_CHARS
-    ? text
-    : `${text.slice(0, MAX_RESULT_CHARS)}… [cut at ${MAX_RESULT_CHARS} characters]`;
 }
 
 async function untrackTurn(

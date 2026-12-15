@@ -40,11 +40,16 @@ export function collectMessage(state: TurnState, message: SDKMessage): TurnState
       };
 
       const stray = toolUses.find((name) => name !== VISIBLE_TOOL);
+      const model = assistant.message.model;
 
       if (assistant.error !== undefined) {
         return BLOCKING_ERRORS.has(assistant.error)
           ? { ...next, outcome: 'blocked' as const, reason: `account: ${assistant.error}` }
           : { ...next, outcome: 'failed' as const, reason: `API error: ${assistant.error}` };
+      }
+
+      if (model !== MODEL) {
+        return { ...next, outcome: 'refused' as const, reason: `model ${model} answered` };
       }
 
       return stray === undefined
@@ -73,6 +78,9 @@ function collectInit(state: TurnState, init: SDKSystemMessage): TurnState {
     : { ...state, evidence, outcome: 'refused', reason };
 }
 
+// Claude Code lists this bundled skill even with bundled skills turned off. No Skill tool can call it.
+const UNREMOVABLE_SKILLS = new Set(['doctor']);
+
 // The init message arrives before the first model request, so a refusal here costs no tokens.
 function pickInitProblem(evidence: Evidence): string | undefined {
   if (evidence.apiKeySource !== 'none') {
@@ -85,6 +93,12 @@ function pickInitProblem(evidence: Evidence): string | undefined {
 
   if (evidence.initModel !== MODEL) {
     return `session model is ${evidence.initModel}; expected ${MODEL}`;
+  }
+
+  const strangeSkill = evidence.skills.find((skill) => !UNREMOVABLE_SKILLS.has(skill));
+
+  if (strangeSkill !== undefined) {
+    return `skill ${strangeSkill} loaded; expected none`;
   }
 
   if (evidence.plugins.length > 0) {
@@ -124,23 +138,31 @@ function collectResult(state: TurnState, result: SDKResultMessage): TurnState {
   }
 
   return match(result)
-    .with({ subtype: 'success', is_error: false }, (success) => ({
-      ...state,
-      evidence,
-      reply: success.result,
-      outcome: 'replied' as const,
-    }))
+    .with({ subtype: 'success', is_error: false }, (success) =>
+      state.evidence.initModel === ''
+        ? {
+            ...state,
+            evidence,
+            outcome: 'failed' as const,
+            reason: 'the result came without an init message',
+          }
+        : { ...state, evidence, reply: success.result, outcome: 'replied' as const },
+    )
     .with({ subtype: 'success', is_error: true }, (success) => ({
       ...state,
       evidence,
       outcome: 'failed' as const,
       reason: success.result,
     }))
-    .with({ subtype: P.string }, (failure) => ({
-      ...state,
-      evidence,
-      outcome: 'failed' as const,
-      reason: failure.subtype,
-    }))
+    .with({ subtype: P.not('success') }, (failure) =>
+      failure.startup_failure_reason === undefined
+        ? { ...state, evidence, outcome: 'failed' as const, reason: failure.subtype }
+        : {
+            ...state,
+            evidence,
+            outcome: 'blocked' as const,
+            reason: `startup: ${failure.startup_failure_reason}: ${failure.errors.join(' ')}`,
+          },
+    )
     .exhaustive();
 }

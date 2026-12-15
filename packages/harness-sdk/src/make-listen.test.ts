@@ -128,6 +128,7 @@ test('it starts Claude Code with no built-in tools, settings files or inherited 
     skills: [],
     strictMcpConfig: true,
     tools: [],
+    verbatimPrompts: true,
   });
 });
 
@@ -174,7 +175,9 @@ test.each([
   [{ plugins: ['cc-plugin-privacy'] }, 'plugins loaded: [cc-plugin-privacy]; expected none'],
   [{ strayToolUse: 'Bash' }, 'model called Bash'],
   [{ usageModels: ['claude-haiku-5-5', 'claude-opus-5-5'] }, 'turn used claude-opus-5-5'],
-])('it refuses the turn and runs no program for %o', async (fields, reason) => {
+  [{ answerModel: 'claude-sonnet-5-5' }, 'model claude-sonnet-5-5 answered'],
+  [{ skills: ['garden-notes'] }, 'skill garden-notes loaded; expected none'],
+])('it refuses the turn for %o', async (fields, reason) => {
   const ctx = setupTest({ programs: ['return 1'], ...fields }, [
     { kind: 'done', steps: [], result: 1 },
   ]);
@@ -191,21 +194,106 @@ test.each([
 test.each([
   [{ extraTools: ['ToolSearch'] }],
   [{ apiKeySource: 'ANTHROPIC_API_KEY' as const }],
+  [{ plugins: ['cc-plugin-privacy'] }],
+  [{ skills: ['garden-notes'] }],
   [{ strayToolUse: 'Bash' }],
+  [{ answerModel: 'claude-sonnet-5-5' }],
+  [{ model: 'claude-sonnet-5-5', callInTeardown: true }],
 ])(
-  'it sends no program to execute once init or the model breaks the one-tool rule: %o',
+  'it sends no program to execute once init or the model breaks a rule, even one the CLI sends late: %o',
   async (fields) => {
     const ctx = setupTest({ programs: ['return 1'], ...fields }, [
       { kind: 'done', steps: [], result: 1 },
     ]);
 
     const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+    const record = await session.ask('Hello.');
 
-    await session.ask('Hello.');
-
-    expect(ctx.fake.received).toStrictEqual([]);
+    expect({ received: ctx.fake.received, calls: record.calls }).toStrictEqual({
+      received: [],
+      calls: [],
+    });
   },
 );
+
+test('it accepts the doctor skill that Claude Code lists even with bundled skills off', async () => {
+  const ctx = setupTest({ programs: [], skills: ['doctor'] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect(record).toStrictEqual({
+    model: 'claude-haiku-5-5',
+    tools: ['mcp__nixie__execute'],
+    calls: [],
+    reply: 'Reminder set.',
+    outcome: 'replied',
+    reason: '',
+    evidence: {
+      requestedModel: 'claude-haiku-5-5',
+      initModel: 'claude-haiku-5-5',
+      apiKeySource: 'none',
+      visibleTools: ['mcp__nixie__execute'],
+      mcpServers: [{ name: 'nixie', status: 'connected' }],
+      skills: ['doctor'],
+      plugins: [],
+      toolUses: [],
+      responseModels: ['claude-haiku-5-5'],
+      usageModels: ['claude-haiku-5-5'],
+      denied: [],
+    },
+  });
+});
+
+test('it fails a turn whose result arrives without an init message', async () => {
+  const ctx = setupTest({ programs: [], skipInit: true }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({
+    outcome: 'failed',
+    reason: 'the result came without an init message',
+  });
+});
+
+test('it reports an ended sign-in at startup as a blocked turn with its reason', async () => {
+  const ctx = setupTest({ programs: [], startupFailure: 'org_signin_ended' }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({
+    outcome: 'blocked',
+    reason: 'startup: org_signin_ended: Sign in again to keep using Claude.',
+  });
+});
+
+test('it returns a closed turn only after its running program finishes, with that program recorded', async () => {
+  const ctx = setupTest({ programs: [], detachCall: true }, [
+    { kind: 'done', steps: [], result: 1 },
+  ]);
+
+  ctx.fake.hold();
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  const pending = session.ask('Hello.');
+
+  await ctx.fake.started;
+
+  const closing = session.close();
+
+  ctx.fake.release();
+
+  const record = await pending;
+
+  await closing;
+
+  expect(record.calls).toStrictEqual([
+    { code: 'return 1', run: { kind: 'done', steps: [], result: 1 } },
+  ]);
+});
 
 test.each([
   ['rate_limit' as const, 'blocked' as const, 'account: rate_limit'],
@@ -291,4 +379,96 @@ test('it settles close only after the running turn ends', async () => {
   await session.close();
 
   expect(Bun.peek.status(pending)).toBe('fulfilled');
+});
+
+test.each([
+  [{ throwText: 'request failed with header Bearer fake-plan-token' }],
+  [{ resultError: 'API Error: 401 for token fake-plan-token' }],
+])('it keeps the plan token out of the turn record when the CLI echoes it: %o', async (fields) => {
+  const ctx = setupTest({ programs: [], ...fields }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({
+    leaked: JSON.stringify(record).includes('fake-plan-token'),
+    redacted: record.reason.includes('[redacted]'),
+  }).toStrictEqual({ leaked: false, redacted: true });
+});
+
+test('it rejects an ask after close and starts no Claude Code session', async () => {
+  const ctx = setupTest({ programs: [] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.close();
+
+  const asked = session.ask('Hello.');
+
+  expect(asked).rejects.toThrow('the session is closed');
+  expect(ctx.claude.seen.options).toStrictEqual([]);
+});
+
+test('it hands the model a 16,000-character result whole', async () => {
+  const result = 'x'.repeat(16_000);
+  const ctx = setupTest({ programs: ['return 1'] }, [{ kind: 'done', steps: [], result }]);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.ask('Hello.');
+
+  expect(ctx.claude.seen.toolResults).toStrictEqual([
+    {
+      content: [{ type: 'text', text: JSON.stringify({ kind: 'done', steps: [], result }) }],
+      isError: false,
+    },
+  ]);
+});
+
+test('it stops a running program when Claude Code drops the turn, and still returns the record', async () => {
+  const dropped = Promise.withResolvers<undefined>();
+
+  const ctx = setupTest({ programs: [], disconnectAfter: dropped.promise }, [
+    { kind: 'done', steps: [], result: 1 },
+  ]);
+
+  ctx.fake.hold();
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  const pending = session.ask('Hello.');
+
+  await ctx.fake.started;
+
+  dropped.resolve(undefined);
+
+  const record = await pending;
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({
+    outcome: 'failed',
+    reason: 'the session ended without a result',
+  });
+});
+
+test('it tells the model a result over 40,000 characters is too long, and records the run', async () => {
+  const result = 'x'.repeat(40_000);
+  const ctx = setupTest({ programs: ['return 1'] }, [{ kind: 'done', steps: [], result }]);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ sent: ctx.claude.seen.toolResults, calls: record.calls }).toStrictEqual({
+    sent: [
+      {
+        content: [
+          {
+            type: 'text',
+            text: "The run's result was 40038 characters, over the 40000 you can read. Return less.",
+          },
+        ],
+        isError: true,
+      },
+    ],
+    calls: [{ code: 'return 1', run: { kind: 'done', steps: [], result } }],
+  });
 });
