@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { runInPage } from '@zgeoff/rig';
 import { z } from 'zod';
+import { mockLive, publishMockActivity } from '../mocks/mock-live';
 import { store } from '../mocks/store';
 import { buildMockDefinitionNotice } from '../test-utils/build-mock-definition-notice';
 import { setBrowserFiles } from '../test-utils/set-browser-files';
@@ -670,6 +671,49 @@ test('it lets the Menu button take a click while a toast is open on a short scre
 
   expect(fitsScreen).toBe(true);
   expect(topmostIsMenu).toBe(true);
+});
+
+test('it keeps the live line beside the spinner on a narrow screen and clears it with the turn', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+
+  await store.records.create({ kind: 'owner_message', message: { text: 'Where can I skate?' } });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 360,
+    height: 740,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+  await waitForPage(ctx.view, "document.querySelector('[role=progressbar]') !== null");
+
+  await waitFor(() => {
+    expect(mockLive.openedThreads.at(-1)).toBe('conversation');
+  });
+
+  publishMockActivity(
+    'conversation',
+    'Looking for an ice rink that stays open after the sun goes down…',
+  );
+
+  await waitForPage(ctx.view, "document.body.innerText.includes('Looking for an ice rink')");
+
+  const fits = await ctx.view.evaluate(
+    "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('[role=progressbar]').getBoundingClientRect().width > 0",
+  );
+
+  await store.records.create({ kind: 'model.reply', message: { text: 'Try the city rink.' } });
+
+  await waitForPage(ctx.view, "document.body.innerText.includes('Try the city rink.')");
+
+  const cleared = await ctx.view.evaluate(
+    "!document.body.innerText.includes('Looking for an ice rink')",
+  );
+
+  expect(fits).toBe(true);
+  expect(cleared).toBe(true);
 });
 
 test('it keeps the switch for what the model was sent on across a reload of the page', async () => {

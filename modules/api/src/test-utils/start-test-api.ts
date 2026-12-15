@@ -167,6 +167,7 @@ interface TestAPIOptions {
     | 'gateway'
     | 'modelKeys'
     | 'files'
+    | 'activity'
   >;
 
   // the features that nixie.read reports as on, none when unset

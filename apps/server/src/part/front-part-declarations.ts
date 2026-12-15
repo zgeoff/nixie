@@ -18,6 +18,7 @@ import {
 } from '@heynixie/vault';
 import { buildWalletFeatureProcedures } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
+import { createServerActivity } from '../activity/create-server-activity';
 import { buildModelKeysPort } from '../admin/build-model-keys-port';
 import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
@@ -229,6 +230,9 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         tools: parts.get('tools'),
         apiContext: {
           ...parts.get('context').apiContext,
+          ...createServerActivity(options, parts.get('context').apiContext, () =>
+            parts.find('server_parts'),
+          ),
           redeemAudioTicket: (ticket, identityID) => {
             const calls = parts.find('calls');
 

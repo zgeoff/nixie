@@ -21,6 +21,7 @@ export interface PageStream {
   readonly lastEventID: string | undefined;
   readonly thread: string | undefined;
   readonly clipPayloads: boolean | undefined;
+  readonly activity?: boolean | undefined;
   readonly signal: AbortSignal | undefined;
 
   readonly buildUnauthorized: () => Error;
@@ -29,6 +30,7 @@ export interface PageStream {
 type PageEvent =
   | { readonly kind: 'opened' }
   | { readonly kind: 'record'; readonly record: ContractRecord }
+  | { readonly kind: 'activity'; readonly thread: string; readonly text: string | null }
   | { readonly kind: 'changed'; readonly topics: LiveTopic[] };
 
 const batchSize = 100;
@@ -46,9 +48,29 @@ export async function* streamLivePage(
   const topics = new Set<LiveTopic>();
 
   const removed: RemovedSequences = { held: null };
+  const activity = stream.activity === true ? context.activity : undefined;
+  let onActivity: (() => void) | undefined;
+  let stopActivity: (() => void) | undefined;
+  let previous: string | null = null;
+  let pendingWrites = false;
 
   const wake = startRecordWake({
-    subscribeToChanges: (onChange) => subscribeToLiveWrites(context.log.writer, topics, onChange),
+    subscribeToChanges: (onChange) => {
+      const stopWrites = subscribeToLiveWrites(context.log.writer, topics, () => {
+        pendingWrites = true;
+
+        onChange();
+      });
+
+      onActivity = onChange;
+
+      return () => {
+        onActivity = undefined;
+
+        stopWrites();
+        stopActivity?.();
+      };
+    },
     ...(stream.signal === undefined ? {} : { signal: stream.signal }),
   });
 
@@ -57,6 +79,8 @@ export async function* streamLivePage(
 
     while (stream.signal?.aborted !== true) {
       wake.reset();
+
+      pendingWrites = false;
 
       const batch = await readBatch(context, stream.thread, cursor.after);
 
@@ -84,9 +108,24 @@ export async function* streamLivePage(
 
       yield* takeChanged(topics);
 
-      if (batch.length < batchSize) {
-        await wake.wait();
+      // A revoke may have committed while the client was consuming this batch. Drain the log
+      // before reading the current line, which has no replay cursor of its own.
+      if (batch.length === batchSize || pendingWrites) {
+        continue;
       }
+
+      if (activity !== undefined && stream.thread !== undefined && onActivity !== undefined) {
+        stopActivity ??= activity.subscribe(stream.thread, onActivity);
+
+        const text = activity.read(stream.thread);
+
+        if (text !== undefined && text !== previous) {
+          previous = text;
+          yield { kind: 'activity', thread: stream.thread, text };
+        }
+      }
+
+      await wake.wait();
     }
   } finally {
     wake.stop();

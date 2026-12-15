@@ -15,6 +15,7 @@ const workerKeySchema = z
 const rolesSchema = z.strictObject({
   conversation: profileIDSchema.optional(),
   task: profileIDSchema.optional(),
+  activity: profileIDSchema.optional(),
   worker: workerKeySchema,
   call: z
     .never({

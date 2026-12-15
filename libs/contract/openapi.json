@@ -34646,6 +34646,10 @@
                       },
                       "clipPayloads": {
                         "type": "boolean"
+                      },
+                      "activity": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "additionalProperties": false
@@ -35616,6 +35620,32 @@
                               "required": [
                                 "kind",
                                 "topics"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "activity"
+                                },
+                                "thread": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "text": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "thread",
+                                "text"
                               ],
                               "additionalProperties": false
                             },

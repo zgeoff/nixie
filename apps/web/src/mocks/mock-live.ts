@@ -6,6 +6,8 @@ const bus = new EventTarget();
 const changedType = 'changed';
 const deviceEndType = 'device-end';
 
+const activityListeners = new Set<(thread: string, text: string | null) => void>();
+
 // What the mock API's live streams have done, so a browser suite reads how the page opened them
 const openedThreads: (string | undefined)[] = [];
 
@@ -69,8 +71,27 @@ export const mockLive = {
     streams.closed = 0;
     streams.peak = 0;
     openedThreads.length = 0;
+
+    activityListeners.clear();
   },
 };
+
+export function publishMockActivity(thread: string, text: string | null): void {
+  for (const listener of activityListeners) {
+    listener(thread, text);
+  }
+}
+
+export function subscribeToMockActivity(
+  listener: (thread: string, text: string | null) => void,
+  signal: AbortSignal | undefined,
+): void {
+  activityListeners.add(listener);
+
+  signal?.addEventListener('abort', () => {
+    activityListeners.delete(listener);
+  });
+}
 
 // Tells every open live stream of the mock API that a read under these topics changed.
 export function publishMockChanged(topics: readonly LiveTopic[]): void {

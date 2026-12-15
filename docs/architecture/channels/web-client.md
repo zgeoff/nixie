@@ -108,6 +108,20 @@ read their current state from the API even when the assistant says the action is
 dismissal in the browser and use the API's state for the digest. See
 [Approvals](../policy/approvals.md) for what the user authorizes.
 
+With an [activity profile](../../guides/loop-harness.md#show-what-the-assistant-is-working-on), the
+web client shows one temporary line beside the spinner across visible tabs on the same thread. Each
+visible tab requests the line with `activity: true` on `live.follow`. Send the line as a plain text
+event without a replay cursor. Keep it out of the log and the assistant’s context.
+
+On longer turns, give the activity model the persona and a few recent tool calls and results from
+this turn. Scrub known secrets before clipping the details. Run one tool-free request in a fresh
+sandbox per update. Refresh only for new activity. The assistant keeps working even if the request
+fails.
+
+Clear the line when the user needs to approve or deny a request, forgets the source, loses access or
+leaves the thread. When work ends or the last viewer leaves, cancel the request and discard late
+replies.
+
 The jobs page lists each job's tools beside what created it, so the user can judge a job's rule
 change card against the job. An approved card for a job's rule changes offers **Undo**, which calls
 `rules.undoTaskRules` as a checked action and shows each rule that the undo left because it changed
