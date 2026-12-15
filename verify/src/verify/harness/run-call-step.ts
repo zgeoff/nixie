@@ -1,4 +1,5 @@
 import type { ContractClient } from '@heynixie/contract';
+import { isRingTurn } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -101,15 +102,6 @@ function queueConversationReplies(deps: CallStepDependencies): void {
 
 function isWakeTurn(body: NonNullable<ScriptedModelRequest['body']>): boolean {
   return isConversationTurn(body) && !isRingTurn(body);
-}
-
-const ringRequest = 'Ring me when the parcel is out for delivery.';
-
-// The turn that rings reads the request to ring, then the result of call.ring.
-function isRingTurn(body: NonNullable<ScriptedModelRequest['body']>): boolean {
-  const last = JSON.stringify(body.messages?.at(-1) ?? null);
-
-  return isConversationTurn(body) && (last.includes(ringRequest) || last.includes('ringing'));
 }
 
 const pollMs = 50;
@@ -239,7 +231,7 @@ async function ring(deps: CallStepDependencies, state: CallState): Promise<void>
     clientMessageId: crypto.randomUUID(),
     images: [],
     spans: [],
-    text: ringRequest,
+    text: 'Ring me when the parcel is out for delivery.',
     thread: 'conversation',
   });
 

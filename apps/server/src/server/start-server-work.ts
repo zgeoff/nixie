@@ -28,7 +28,11 @@ export async function startServerWork(options: ServerPartsOptions): Promise<Serv
 
   const [reset] = await Promise.all([graph.waitFor('reset'), graph.waitFor('host_commands')]).catch(
     async (error: unknown) => {
-      await work.stop();
+      try {
+        await work.stop();
+      } catch (stopError) {
+        options.log('stop.failed', toErrorFields(stopError));
+      }
 
       throw error;
     },

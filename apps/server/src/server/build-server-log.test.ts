@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { callStartedCodec, readDoNotDisturb, readRunningCall } from '@heynixie/calls';
 import { nixieSchema } from '@heynixie/db/migration';
 import { runProjectionRebuild, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
@@ -141,4 +142,46 @@ test('it installs each history projection that a runtime feature declares exactl
     .map((projection) => projection.table);
 
   expect(missingOrRepeated).toStrictEqual([]);
+});
+
+test('it rebuilds call history and do not disturb without starting the voice feature', async () => {
+  const ctx = await setupTest();
+
+  const definitions = { snapshotHash: 'sha256:ac11', personaVersion: 'p4' };
+
+  await writeRecords(ctx.log, [
+    {
+      kind: callStartedCodec.kind,
+      definitions,
+      payload: callStartedCodec.encode({
+        callID: 'orchid',
+        taskID: 'greenhouse',
+        carryingSession: 'window',
+        startedBy: 'you',
+      }),
+    },
+    { kind: 'call.do_not_disturb_set', definitions, payload: { on: true } },
+  ]);
+
+  await runProjectionRebuild(ctx.log);
+
+  const call = await readRunningCall(ctx.log.writer.db);
+  const quiet = await readDoNotDisturb(ctx.log.writer.db);
+
+  expect(call).toStrictEqual({
+    callID: 'orchid',
+    taskID: 'greenhouse',
+    state: 'connecting',
+    startedBy: 'you',
+    carryingSession: 'window',
+    startedAtMs: expect.any(Number),
+    answeredAtMs: null,
+    connectedAtMs: null,
+    endedAtMs: null,
+    endedBy: null,
+    minutes: 0,
+    rangSequence: null,
+  });
+
+  expect(quiet).toBe(true);
 });

@@ -1,7 +1,5 @@
 import type { Call, CallsContext, RingPush, SpeechLayer, VoiceConfig } from '@heynixie/calls';
 import { buildCallRuntime, readVoiceDefinitions, renderNoSummaryReport } from '@heynixie/calls';
-import type { NoticeSend } from '@heynixie/channels';
-import { readPushSubscriptions, sendRingNotice } from '@heynixie/channels';
 import type { Clock } from '@heynixie/clock';
 import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
@@ -32,9 +30,7 @@ export interface ServerCallsOptions {
   // the conversation's place in the task directory, which a call's report goes to
   readonly messaging: Pick<TaskMessaging, 'directory' | 'hopLimit'>;
 
-  // the web push sender and the client's origin that a ring links to, or null when the config has
-  // no `channels.push` section
-  readonly ring: { readonly send: NoticeSend; readonly clientURL: string } | null;
+  readonly ring: RingPush | null;
 
   // the config's quiet hours, which hold a ring unless the voice config lets it through
   readonly quietHours: QuietHours | undefined;
@@ -87,7 +83,7 @@ export function buildServerCalls(options: ServerCallsOptions): CallsContext {
     closeTask: async (tx, taskID) => {
       await writeTaskControlInTransaction(tx, options.tasks, { taskID, control: 'close' });
     },
-    ringPush: options.ring === null ? null : buildRingPush(options.ring),
+    ringPush: options.ring,
     probeQuietHours: async (nowMs) =>
       (await readQuietEndMs(
         { quietHours: options.quietHours, readZone: options.readZone },
@@ -148,21 +144,4 @@ async function writeStrandedReport(
   );
 
   return sent.status === 'sent';
-}
-
-// A ring counts the stored push subscriptions as its devices, and its notice links to the answer
-// screen of the call.
-function buildRingPush(ring: NonNullable<ServerCallsOptions['ring']>): RingPush {
-  return {
-    countDevices: async (tx) => {
-      const subscriptions = await readPushSubscriptions(tx);
-
-      return subscriptions.length;
-    },
-    send: (sent) =>
-      sendRingNotice(ring.send, {
-        link: new URL(`/call?ring=${sent.callID}`, ring.clientURL).href,
-        readSendCheck: sent.readSendCheck,
-      }),
-  };
 }

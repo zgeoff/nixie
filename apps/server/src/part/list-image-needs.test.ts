@@ -125,11 +125,11 @@ test('it fails when no enabled part supplies a required service', async () => {
     {
       name: 'computer',
       feature: 'computer',
-      needs: ['calls'],
+      needs: ['speech'],
       start: () => Promise.reject(new Error('never started')),
     },
     {
-      name: 'calls',
+      name: 'speech',
       feature: 'voice',
       needs: [],
       start: () => Promise.reject(new Error('never started')),
@@ -138,6 +138,6 @@ test('it fails when no enabled part supplies a required service', async () => {
 
   expect(() => listImageNeeds(config, declarations)).toThrowWithMessage(
     Error,
-    /computer needs calls, but no provider is enabled/u,
+    /computer needs speech, but no provider is enabled/u,
   );
 });

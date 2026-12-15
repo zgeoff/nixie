@@ -1,8 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionSettlers } from '@heynixie/actions';
+import { messageRecordKinds, sessionHooks } from '@heynixie/api';
+import { buildFakeSpeechLayer } from '@heynixie/calls/test-utils';
 import { writeTestMigratedData } from '@heynixie/log/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
@@ -81,6 +83,7 @@ async function setupTest() {
   };
 
   return {
+    directory,
     bindings,
     card,
     composition,
@@ -216,4 +219,74 @@ test('it serves the replacement’s cards over the wallet API with no vault conf
   }
 
   expect(ctx.bindings).toStrictEqual([true, false]);
+});
+
+test('it serves wallet and a call together through replacement providers without vault or push', async () => {
+  const ctx = await setupTest();
+
+  const directory = join(ctx.directory, 'definitions');
+
+  await appendFile(
+    ctx.options.configPath,
+    '\nvoice:\n  provider: grok-voice\n  credential: deployment:studio\n',
+  );
+
+  await mkdir(join(directory, 'voice'));
+  await writeFile(join(directory, 'nixie.yaml'), 'format: 5\n');
+
+  await writeFile(
+    join(directory, 'voice', 'voice.yaml'),
+    'provider: grok-voice\nmodel: grok-voice-3.0\nvoice: eve\nprice_per_minute: 0.08\n',
+  );
+
+  const speech = buildFakeSpeechLayer();
+
+  const provider: PartDeclaration<ServerPartValues, 'speech'> = {
+    name: 'speech',
+    feature: 'voice',
+    needs: [],
+    start: () => Promise.resolve({ layer: speech, fake: null }),
+  };
+
+  const declarations = ctx.composition.declarations.map((part) =>
+    part.name === 'speech' ? provider : part,
+  );
+
+  const events = new Map<string, Readonly<Record<string, unknown>>>();
+
+  const hooks = sessionHooks.list();
+  const kinds = messageRecordKinds.list();
+
+  const server = await startServer({
+    ...ctx.options,
+    composition: { ...ctx.composition, declarations },
+    log: (name, fields) => {
+      events.set(name, fields ?? {});
+    },
+  });
+
+  try {
+    await server.ready;
+
+    const api = await createTestClient({
+      waitForLogEvent: (name) => Promise.resolve(events.get(name) ?? {}),
+    });
+
+    const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
+
+    await api.client.calls.connect({ callID: started.callID });
+
+    const spending = await api.client.wallet.spending({ month: '2026-04' });
+
+    expect(spending.cards).toStrictEqual([
+      { shortID: ctx.card.account, label: 'Studio', spent: '0.00' },
+      { shortID: null, label: 'Forgotten cards', spent: '0.00' },
+    ]);
+  } finally {
+    await server.stop();
+  }
+
+  expect(ctx.bindings).toStrictEqual([true, false]);
+  expect(speech.calls.map((call) => call.method)).toStrictEqual(['open', 'close']);
+  expect([sessionHooks.list(), messageRecordKinds.list()]).toStrictEqual([hooks, kinds]);
 });
