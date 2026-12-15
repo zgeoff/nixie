@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.173.2](https://github.com/zgeoff/nixie/compare/v0.173.1...v0.173.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **computer:** allow site tokens and report blocked browser requests ([#2086](https://github.com/zgeoff/nixie/issues/2086)) ([a0aa49b](https://github.com/zgeoff/nixie/commit/a0aa49b29aa93fdc5f84c97bda894ddd57a8374d))
+
 ## [0.173.1](https://github.com/zgeoff/nixie/compare/v0.173.0...v0.173.1) (2026-12-15)
 
 
