@@ -13,6 +13,7 @@ import type { SandboxAdapter, SandboxImageKey } from '@heynixie/sandbox';
 import type { SpendContext } from '@heynixie/spend';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import type { WakeSources } from '@heynixie/triggers/wake';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { HeldSlot } from './credential/create-held-slot';
 import type { DeploymentConfig } from './deployment/deployment-config-schema';
@@ -50,6 +51,7 @@ export interface InForce {
 }
 
 export interface ServerParts {
+  readonly wakeSources: WakeSources;
   readonly config: DeploymentConfig;
   readonly images: SandboxImages;
   readonly log: Logger;

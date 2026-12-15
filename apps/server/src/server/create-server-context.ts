@@ -27,7 +27,9 @@ import type { RunSettings } from '@heynixie/tasks/runs';
 import type { TaskLimits } from '@heynixie/tasks/task';
 import { readDefinitionNextFire } from '@heynixie/triggers/source';
 import { paidToolBudgets } from '../budget/paid-tool-names';
+import type { Contribution } from '../feature/types';
 import type { InForce } from '../types';
+import { bodyFieldReader } from './body-field-reader';
 import { buildServerLog } from './build-server-log';
 import { makeReadZone } from './make-read-zone';
 
@@ -40,7 +42,7 @@ export interface ServerContext {
 }
 
 export interface ServerContextOptions {
-  readonly bodyFieldReaders: APIContext['bodyFieldReaders'];
+  readonly contributions: readonly Contribution[];
   readonly runSettings: RunSettings;
   readonly runners: TaskRunnerRegistry;
 
@@ -104,7 +106,7 @@ export async function createServerContext(
         };
 
   const apiContext: APIContext = {
-    bodyFieldReaders: options.bodyFieldReaders,
+    bodyFieldReaders: bodyFieldReader.collect(options.contributions),
     log,
     clock: writer.clock,
     definitions,
