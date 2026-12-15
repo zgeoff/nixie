@@ -63,6 +63,18 @@
         "zod": "catalog:",
       },
     },
+    "distributions/voice": {
+      "name": "@heynixie/distribution-voice",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/evaluator": "workspace:*",
+        "@heynixie/fixtures": "workspace:*",
+        "@heynixie/notebook": "workspace:*",
+        "@heynixie/voice": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "packages/browser": {
       "name": "@heynixie/browser",
       "version": "0.0.0",
@@ -280,6 +292,8 @@
     "@heynixie/distribution-ledger": ["@heynixie/distribution-ledger@workspace:distributions/ledger"],
 
     "@heynixie/distribution-personal": ["@heynixie/distribution-personal@workspace:distributions/personal"],
+
+    "@heynixie/distribution-voice": ["@heynixie/distribution-voice@workspace:distributions/voice"],
 
     "@heynixie/evaluator": ["@heynixie/evaluator@workspace:packages/evaluator"],
 
