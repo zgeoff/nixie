@@ -50,7 +50,11 @@ export function openFakeBrowser(sites: readonly FakeSite[], signal?: AbortSignal
 
   return {
     feature: feature('browser', 'Open shop pages', { visit }),
-    acceptedKinds: (host: string): string[] => getSite(host).acceptedKinds,
+    acceptedKinds: (host: string): string[] => {
+      const known = sites.some((candidate) => candidate.host === host);
+
+      return known ? getSite(host).acceptedKinds : [];
+    },
     submit: (order: OrderForm): SubmittedOrder => {
       const site = getSite(order.host);
 

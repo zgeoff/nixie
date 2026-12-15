@@ -3,13 +3,12 @@ import type { Confirmed, Purchase } from '@heynixie/purchasing';
 
 export type PutOnce = (key: string, posting: LedgerPosting) => Promise<LedgerEntry>;
 
-// Each confirmed purchase becomes one entry keyed by the purchase ID, so a repeat posts nothing new.
+// Each confirmed purchase becomes one entry keyed by the purchase ID, so a repeat posts nothing
+// new. A failed posting never changes the purchase; closing the link reports every failure.
 export function postConfirmed(confirmed: Confirmed, putOnce: PutOnce, signal: AbortSignal) {
   signal.throwIfAborted();
 
-  const pending = new Set<Promise<void>>();
-
-  const failures: unknown[] = [];
+  const failures: { purchase: string; error: unknown }[] = [];
 
   const writePosting = async (purchase: Purchase): Promise<void> => {
     try {
@@ -18,31 +17,23 @@ export function postConfirmed(confirmed: Confirmed, putOnce: PutOnce, signal: Ab
         amount: purchase.amount,
       });
     } catch (error) {
-      failures.push(error);
+      failures.push({ purchase: purchase.id, error });
     }
   };
 
-  const unsubscribe = confirmed.subscribe((purchase) => {
-    const posting = writePosting(purchase);
-
-    pending.add(posting);
-  });
+  const unsubscribe = confirmed.subscribe(writePosting);
 
   return {
-    idle: async (): Promise<void> => {
-      const waiting = [...pending];
-
-      await Promise.all(waiting);
-
-      for (const posting of waiting) {
-        pending.delete(posting);
-      }
-    },
-    failures: (): readonly unknown[] => failures,
-    close: async (): Promise<void> => {
+    failures: (): readonly { purchase: string; error: unknown }[] => failures,
+    close: (): void => {
       unsubscribe();
 
-      await Promise.all(pending);
+      if (failures.length > 0) {
+        throw new AggregateError(
+          failures.map((failure) => failure.error),
+          `ledger posting failed for purchases ${failures.map((failure) => failure.purchase).join(', ')}`,
+        );
+      }
     },
   };
 }

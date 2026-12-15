@@ -15,8 +15,10 @@ export const purchase = z.object({
 
 export type Purchase = z.output<typeof purchase>;
 
+export type ConfirmedListener = (purchase: Purchase) => Promise<void> | void;
+
 export interface Confirmed {
-  subscribe: (listener: (purchase: Purchase) => void) => () => void;
+  subscribe: (listener: ConfirmedListener) => () => void;
 }
 
 export interface PurchasingDependencies {
@@ -31,12 +33,13 @@ const merchantInput = z.object({ merchant: z.string() });
 
 const buyInput = z.object({
   merchant: z.string(),
+  method: z.string(),
   item: z.string().min(1),
   amount: z.number().int().positive(),
 });
 
 export function purchasing(dependencies: PurchasingDependencies) {
-  const listeners = new Set<(purchase: Purchase) => void>();
+  const listeners = new Set<ConfirmedListener>();
 
   const confirmed: Confirmed = {
     subscribe: (listener) => {
@@ -73,44 +76,61 @@ export function purchasing(dependencies: PurchasingDependencies) {
     },
   });
 
+  const notify = async (listener: ConfirmedListener, saved: Purchase): Promise<void> => {
+    await listener(saved);
+  };
+
   const buy = operation({
-    help: 'Buy an item from a merchant with the first offered payment method. amount is in whole units and counts against the spending budget',
-    example: { merchant: 'seed-shop.example', item: 'Seed trays', amount: 12 },
+    help: 'Buy an item from a merchant with a payment method that offers returned. amount is in whole units and counts against the spending budget',
+    example: { merchant: 'seed-shop.example', method: 'card-1', item: 'Seed trays', amount: 12 },
     input: buyInput,
     output: purchase,
     run: async (input, ctx) => {
-      const existing = await dependencies.space.read(purchase, ctx.attempt);
+      // Reserve before the first await: the host checks the next purchase's budget as soon as
+      // this handler yields, and the reservation must already count.
+      const reserved = dependencies.budget.reserve(ctx.attempt, input.amount);
+      const paid = { value: false };
 
-      if (existing) {
-        return existing;
+      try {
+        const existing = await dependencies.space.read(purchase, ctx.attempt);
+
+        if (existing) {
+          return existing;
+        }
+
+        const methods = await readOffers(input.merchant);
+
+        const method = methods.find((candidate) => candidate.id === input.method);
+
+        if (!method) {
+          throw new Error(
+            `${input.method} is not offered at ${input.merchant}; offers lists the methods both sides accept`,
+          );
+        }
+
+        const receipt = await dependencies.checkout.pay({ key: ctx.attempt, ...input, method });
+
+        paid.value = true;
+
+        const saved = await dependencies.space.putOnce(ctx.attempt, {
+          id: ctx.attempt,
+          merchant: input.merchant,
+          item: input.item,
+          amount: input.amount,
+          method: method.id,
+          confirmation: receipt.confirmation,
+        });
+
+        await Promise.allSettled([...listeners].map((listener) => notify(listener, saved)));
+
+        return saved;
+      } catch (error) {
+        if (reserved && !paid.value) {
+          dependencies.budget.release(ctx.attempt);
+        }
+
+        throw error;
       }
-
-      const methods = await readOffers(input.merchant);
-
-      const [method] = methods;
-
-      if (!method) {
-        throw new Error(
-          `no payment method that both the source and the checkout accept for ${input.merchant}`,
-        );
-      }
-
-      const receipt = await dependencies.checkout.pay({ key: ctx.attempt, ...input, method });
-
-      dependencies.budget.spend(ctx.attempt, input.amount);
-
-      const saved = await dependencies.space.putOnce(ctx.attempt, {
-        id: ctx.attempt,
-        ...input,
-        method: method.id,
-        confirmation: receipt.confirmation,
-      });
-
-      for (const listener of listeners) {
-        listener(saved);
-      }
-
-      return saved;
     },
   });
 

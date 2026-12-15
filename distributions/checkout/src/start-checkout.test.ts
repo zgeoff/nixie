@@ -33,7 +33,12 @@ test('it buys with the merchant account through the merchant checkout within the
   const ctx = await setupTest(budget);
 
   const run = await ctx.caller.run((api) =>
-    api.purchasing.buy({ merchant: 'seed-shop.example', item: 'Seed trays', amount: 10 }),
+    api.purchasing.buy({
+      merchant: 'seed-shop.example',
+      method: 'credit-1',
+      item: 'Seed trays',
+      amount: 10,
+    }),
   );
 
   expect(run).toMatchObject({ kind: 'done', result: { method: 'credit-1', amount: 10 } });
@@ -47,19 +52,26 @@ test('it holds an 11-unit purchase after real purchases fill 90 of 100 units wit
   await ctx.caller.run(async (api) => {
     await api.purchasing.buy({
       merchant: 'seed-shop.example',
+      method: 'credit-1',
       item: 'Greenhouse panel',
       amount: 50,
     });
 
     return api.purchasing.buy({
       merchant: 'seed-shop.example',
+      method: 'credit-1',
       item: 'Seed trays',
       amount: 40,
     });
   });
 
   const run = await ctx.caller.run((api) =>
-    api.purchasing.buy({ merchant: 'seed-shop.example', item: 'Trowel', amount: 11 }),
+    api.purchasing.buy({
+      merchant: 'seed-shop.example',
+      method: 'credit-1',
+      item: 'Trowel',
+      amount: 11,
+    }),
   );
 
   expect({
@@ -79,21 +91,50 @@ test('it charges once and counts the spend once when the owner approves a held o
   const ctx = await setupTest(budget);
 
   await ctx.caller.run((api) =>
-    api.purchasing.buy({ merchant: 'seed-shop.example', item: 'Trowel', amount: 11 }),
+    api.purchasing.buy({
+      merchant: 'seed-shop.example',
+      method: 'credit-1',
+      item: 'Trowel',
+      amount: 11,
+    }),
   );
 
   const stepID = String(ctx.app.owner.pending()[0]?.id);
 
-  const answers = [
-    await ctx.app.owner.answer(stepID, 'approve'),
-    await ctx.app.owner.answer(stepID, 'approve'),
-  ];
+  const answer = await ctx.app.owner.answer(stepID, 'approve');
 
   expect({
-    answers: answers.map((answer) => answer.kind),
+    answer: answer.kind,
     charges: ctx.merchant.charges().length,
     usedUnits: budget.usedUnits(),
-  }).toStrictEqual({ answers: ['settled', 'already-settled'], charges: 1, usedUnits: 101 });
+  }).toStrictEqual({ answer: 'settled', charges: 1, usedUnits: 101 });
+});
+
+test('it charges nothing more when the owner approves the same held purchase again', async () => {
+  const budget = createBudget({ limitUnits: 100, usedUnits: 90 });
+
+  const ctx = await setupTest(budget);
+
+  await ctx.caller.run((api) =>
+    api.purchasing.buy({
+      merchant: 'seed-shop.example',
+      method: 'credit-1',
+      item: 'Trowel',
+      amount: 11,
+    }),
+  );
+
+  const stepID = String(ctx.app.owner.pending()[0]?.id);
+
+  await ctx.app.owner.answer(stepID, 'approve');
+
+  const answer = await ctx.app.owner.answer(stepID, 'approve');
+
+  expect({
+    answer: answer.kind,
+    charges: ctx.merchant.charges().length,
+    usedUnits: budget.usedUnits(),
+  }).toStrictEqual({ answer: 'already-settled', charges: 1, usedUnits: 101 });
 });
 
 test('it leaves the budget unchanged when the merchant declines a purchase', async () => {
@@ -102,7 +143,12 @@ test('it leaves the budget unchanged when the merchant declines a purchase', asy
   const ctx = await setupTest(budget);
 
   const run = await ctx.caller.run((api) =>
-    api.purchasing.buy({ merchant: 'seed-shop.example', item: 'Greenhouse', amount: 70 }),
+    api.purchasing.buy({
+      merchant: 'seed-shop.example',
+      method: 'credit-1',
+      item: 'Greenhouse',
+      amount: 70,
+    }),
   );
 
   expect({ run, usedUnits: budget.usedUnits() }).toMatchObject({
@@ -149,9 +195,10 @@ const server = startCheckout({
   merchant: { host: 'seed-shop.example', account: { id: 'credit-1', kind: 'store-credit', label: 'Seed Shop credit' }, acceptedKinds: ['store-credit'] },
 });
 const { caller } = await server.ready;
-const run = await caller.run((api) => api.purchasing.buy({ merchant: 'seed-shop.example', item: 'Trowel', amount: 11 }));
+const allowed = await caller.run((api) => api.purchasing.buy({ merchant: 'seed-shop.example', method: 'credit-1', item: 'Seed trays', amount: 5 }));
+const run = await caller.run((api) => api.purchasing.buy({ merchant: 'seed-shop.example', method: 'credit-1', item: 'Trowel', amount: 6 }));
 const ledger = await import('@heynixie/ledger').then(() => 'present', () => 'absent');
-console.log(JSON.stringify({ kind: run.kind, usedUnits: budget.usedUnits(), ledger, stop: (await server.stop()).ok }));
+console.log(JSON.stringify({ allowed: allowed.kind === 'done' ? allowed.result.confirmation : allowed.kind, kind: run.kind, usedUnits: budget.usedUnits(), ledger, stop: (await server.stop()).ok }));
 `,
   );
 
@@ -159,6 +206,8 @@ console.log(JSON.stringify({ kind: run.kind, usedUnits: budget.usedUnits(), ledg
 
   expect({ exitCode: child.exitCode, stdout: child.stdout.toString().trim() }).toStrictEqual({
     exitCode: 0,
-    stdout: JSON.stringify({ kind: 'held', usedUnits: 90, ledger: 'absent', stop: true }),
+    stdout: expect.stringMatching(
+      /^\{"allowed":"merchant-[^"]+","kind":"held","usedUnits":95,"ledger":"absent","stop":true\}$/u,
+    ),
   });
 });

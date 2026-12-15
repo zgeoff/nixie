@@ -26,7 +26,8 @@ export interface Checkout {
 export interface Budget {
   limitUnits: number;
   usedUnits: () => number;
-  spend: (key: string, amountUnits: number) => void;
+  reserve: (key: string, amountUnits: number) => boolean;
+  release: (key: string) => void;
 }
 
 export interface Verdict {
