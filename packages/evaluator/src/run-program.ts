@@ -216,10 +216,6 @@ function runExpression(
 
         const input = await runExpression(argument, scope, runtime);
 
-        if (path === 'describe' && typeof input !== 'string') {
-          throw new ProgramError('fault', 'api.describe takes a feature name as a string');
-        }
-
         return runtime.callAPI(path, input);
       })
       .with({ type: 'BinaryExpression' }, async (binary) => {

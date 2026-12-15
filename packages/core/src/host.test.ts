@@ -320,3 +320,78 @@ test('it reports an assembly failure during startup as the startup error', async
     cleanupErrors: [],
   });
 });
+
+test('it gives a stop called from an abort listener the same promise and closes once', async () => {
+  const log: string[] = [];
+  const nested: Promise<unknown>[] = [];
+
+  const server = host(async (life) => {
+    await life.take(() => ({ close: () => void log.push('close store') }));
+
+    life.signal.addEventListener('abort', () => {
+      nested.push(server.stop());
+    });
+  });
+
+  await server.ready;
+
+  const first = server.stop();
+
+  await first;
+
+  expect({ same: nested[0] === first, log }).toStrictEqual({ same: true, log: ['close store'] });
+});
+
+test('it rejects ready when a stop begins while startup is still running', async () => {
+  const reached = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+
+  const server = host(async (life) => {
+    await life.take(() => ({ close: () => null }));
+
+    reached.resolve();
+
+    await gate.promise;
+
+    return 'started';
+  });
+
+  await reached.promise;
+
+  const stopping = server.stop();
+
+  gate.resolve();
+
+  await stopping;
+
+  expect(server.ready).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+test('it closes a resource still opening when startup fails beside it', async () => {
+  const log: string[] = [];
+  const opening = Promise.withResolvers<void>();
+  const opened = Promise.withResolvers<void>();
+
+  const server = host(async (life) => {
+    const late = life.take(async () => {
+      opening.resolve();
+
+      await opened.promise;
+
+      return { close: () => void log.push('close speech') };
+    });
+
+    const failing = Promise.reject(new Error('store unreachable'));
+
+    await Promise.all([late, failing]);
+  });
+
+  await opening.promise;
+
+  // the open finishes a task later, after the failed startup has begun its stop
+  setTimeout(() => opened.resolve(), 0);
+
+  await server.stop();
+
+  expect(log).toStrictEqual(['close speech']);
+});

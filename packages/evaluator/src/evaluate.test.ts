@@ -380,12 +380,12 @@ test.each([
   expect(ctx.calls).toStrictEqual([]);
 });
 
-test('it keeps api.describe with a non-string name from reaching the bridge', () => {
+test('it passes api.describe with a non-string name to the bridge, which records the step', async () => {
   const ctx = setupTest();
-  const outcome = ctx.run('return await api.describe({ name: "notebook" })');
 
-  expect(outcome).rejects.toThrow('feature name as a string');
-  expect(ctx.calls).toStrictEqual([]);
+  await Promise.allSettled([ctx.run('return await api.describe({ name: "notebook" })')]);
+
+  expect(ctx.calls).toStrictEqual([{ path: 'describe', input: { name: 'notebook' } }]);
 });
 
 test('it holds the deadline when every call settles at once and starves the timer', () => {
@@ -518,13 +518,13 @@ test('it refuses code over the byte limit', () => {
   expect(outcome).rejects.toThrow('limit is 50');
 });
 
-test('it stops the program after more api calls than maxSteps', () => {
+test('it sends every call to the bridge, which owns the step limit', async () => {
   const ctx = setupTest();
   const code = Array.from({ length: 4 }, () => 'await api.describe("notebook")').join('\n');
-  const outcome = ctx.run(code, { limits: { maxSteps: 3 } });
 
-  expect(outcome).rejects.toThrow('more than 3 api calls');
-  expect(ctx.calls).toHaveLength(3);
+  await ctx.run(code, { limits: { maxSteps: 3 } });
+
+  expect(ctx.calls).toHaveLength(4);
 });
 
 test('it ends a bridge call that never settles at the time limit', () => {
@@ -558,11 +558,11 @@ test('it stops the program when the caller aborts', () => {
   expect(outcome).rejects.toThrow('cancelled');
 });
 
-test('it refuses a result over the byte limit', () => {
+test('it returns a result over the byte limit for the host to measure', () => {
   const ctx = setupTest();
   const outcome = ctx.run(`return "${'a'.repeat(200)}"`, { limits: { maxResultBytes: 100 } });
 
-  expect(outcome).rejects.toThrow('limit is 100');
+  expect(outcome).resolves.toBe('a'.repeat(200));
 });
 
 test('it stops string doubling at the string cap', () => {

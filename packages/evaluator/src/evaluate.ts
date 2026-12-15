@@ -40,19 +40,14 @@ export async function evaluate(
   }
 
   const stop = createStop(signal, limits.timeoutMs, deadlineMs);
-  let steps = 0;
 
+  // the host counts steps and measures the result at its bridge, where each refusal gets a
+  // receipt and the agreed reason
   try {
     const value = await stop.race(
       runProgram(program, {
         async callAPI(path, input) {
           stop.check();
-
-          steps += 1;
-
-          if (steps > limits.maxSteps) {
-            throw new ProgramError('limit', `program made more than ${limits.maxSteps} api calls`);
-          }
 
           const hostInput = toHostValue(input, `the input to ${path}`);
 
@@ -72,16 +67,6 @@ export async function evaluate(
     const result = toHostValue(value, 'the program result');
 
     stop.check();
-
-    const resultBytes =
-      result === undefined ? 0 : new TextEncoder().encode(JSON.stringify(result)).byteLength;
-
-    if (resultBytes > limits.maxResultBytes) {
-      throw new ProgramError(
-        'limit',
-        `program returned ${resultBytes} bytes; the limit is ${limits.maxResultBytes}`,
-      );
-    }
 
     return result;
   } finally {

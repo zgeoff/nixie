@@ -1,8 +1,8 @@
 import type { Actor, Execute, Life } from '@heynixie/core';
-import type { Call, Listener } from '@heynixie/voice';
+import type { Call, CallListener } from '@heynixie/voice';
 
 export interface Calls {
-  listen: (onCall: (call: Call) => Promise<unknown>, signal: AbortSignal) => Listener;
+  listen: (onCall: (call: Call) => Promise<unknown>, signal: AbortSignal) => CallListener;
 }
 
 export interface Assistant {

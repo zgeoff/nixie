@@ -16,6 +16,11 @@ export interface Listener {
   close: () => void;
 }
 
+// the call listener the distribution opens; closing it waits for every call to finish
+export interface CallListener {
+  close: () => Promise<void>;
+}
+
 // the port a speech provider fills; only voice calls it
 export interface Speech {
   answer: (onLine: (line: Line) => void) => Listener;

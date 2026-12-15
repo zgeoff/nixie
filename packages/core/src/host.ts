@@ -15,6 +15,9 @@ export function host<T>(start: (life: Life) => Promise<T>): Server<T> {
 
   const admitted = new Set<Promise<unknown>>();
 
+  // resources still opening; stop waits for each to register so it can close it
+  const opening = new Set<Promise<unknown>>();
+
   let admitting = true;
   let stopping: Promise<StopReport> | undefined;
   let startup: StartupResult<T> | undefined;
@@ -24,12 +27,19 @@ export function host<T>(start: (life: Life) => Promise<T>): Server<T> {
     async take(open) {
       controller.signal.throwIfAborted();
 
-      const resource = await open(controller.signal);
+      const task = registerResource(open, controller.signal, held);
 
-      held.push(resource);
-      controller.signal.throwIfAborted();
+      opening.add(task);
 
-      return resource;
+      try {
+        const resource = await task;
+
+        controller.signal.throwIfAborted();
+
+        return resource;
+      } finally {
+        opening.delete(task);
+      }
     },
     async run(work) {
       if (!admitting) {
@@ -57,6 +67,7 @@ export function host<T>(start: (life: Life) => Promise<T>): Server<T> {
 
     startup = await installation;
 
+    await Promise.allSettled(opening);
     await Promise.allSettled(admitted);
 
     const cleanupErrors: unknown[] = [];
@@ -76,18 +87,38 @@ export function host<T>(start: (life: Life) => Promise<T>): Server<T> {
     return { ok: cleanupErrors.length === 0, cleanupErrors };
   };
 
+  // the promise is in place before shutdown starts, so a stop called from an abort listener during
+  // shutdown gets the same one
   const stop = (): Promise<StopReport> => {
-    stopping ??= shutDown();
+    if (stopping === undefined) {
+      const report = Promise.withResolvers<StopReport>();
+
+      stopping = report.promise;
+
+      report.resolve(shutDown());
+    }
 
     return stopping;
   };
 
-  const ready = readReady(installation, stop);
+  const ready = readReady(installation, stop, controller.signal);
 
   // a caller that only stops the server never reads ready, so its rejection must not go unhandled
   void ignoreRejection(ready);
 
   return { ready, stop };
+}
+
+async function registerResource<R extends Closable>(
+  open: (signal: AbortSignal) => R | Promise<R>,
+  signal: AbortSignal,
+  held: Closable[],
+): Promise<R> {
+  const resource = await open(signal);
+
+  held.push(resource);
+
+  return resource;
 }
 
 async function runAdmitted<T>(
@@ -119,8 +150,14 @@ async function runStartup<T>(
 async function readReady<T>(
   installation: Promise<StartupResult<T>>,
   stop: () => Promise<StopReport>,
+  signal: AbortSignal,
 ): Promise<T> {
   const startup = await installation;
+
+  // a stop that began during startup is closing what startup returned, so hand none of it out
+  if (startup.kind === 'ready' && signal.aborted) {
+    throw new DOMException('the host stopped during startup', 'AbortError');
+  }
 
   if (startup.kind === 'ready') {
     return startup.value;

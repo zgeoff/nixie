@@ -1,6 +1,7 @@
 import type { Answer, Life, Owner, Policy, Receipt } from '../types.ts';
 import { invokeOperation } from './invoke-operation.ts';
 import { runPolicy } from './run-policy.ts';
+import { toFrozenCopy } from './to-frozen-copy.ts';
 import { toMessage } from './to-message.ts';
 import type { Journal, Pending } from './types.ts';
 
@@ -16,7 +17,12 @@ export function createOwner(options: OwnerOptions): Owner {
   const journal = options.journal;
 
   const settle = (pending: Pending, outcome: Receipt['outcome'], reason: string, extra = {}) => {
-    const receipt: Receipt = { ...pending.step, outcome, reason };
+    const receipt: Receipt = {
+      ...pending.step,
+      input: toFrozenCopy(pending.step.input),
+      outcome,
+      reason,
+    };
 
     journal.settled.set(pending.step.id, receipt);
     journal.record({ ...receipt, actor: pending.actor.id, ...extra });
@@ -45,6 +51,12 @@ export function createOwner(options: OwnerOptions): Owner {
 
     if (verdict.decision === 'deny') {
       return settle(pending, 'denied', `policy now denies: ${verdict.reason}`);
+    }
+
+    // the owner approved the reason the policy gave then; a new reason, such as a larger
+    // overspend, was never put to them
+    if (verdict.decision === 'ask' && verdict.reason !== pending.reason) {
+      return settle(pending, 'failed', `stale: the policy now asks because ${verdict.reason}`);
     }
 
     const ctx = {
@@ -114,13 +126,16 @@ export function createOwner(options: OwnerOptions): Owner {
         return receipt === undefined ? { kind: 'unknown' } : { kind: 'already-settled', receipt };
       }
 
-      // a second answer that arrives while this one runs waits for the same receipt
-      const decision = admitDecision(pending, answer);
+      // a second answer that arrives while this one runs waits for the same receipt; the entry
+      // goes in before the handler starts, so even a handler that answers at once finds it
+      const decision = Promise.withResolvers<Receipt | undefined>();
 
-      journal.settling.set(stepID, decision);
+      journal.settling.set(stepID, decision.promise);
 
       try {
-        const receipt = await decision;
+        const receipt = await admitDecision(pending, answer);
+
+        decision.resolve(receipt);
 
         if (receipt === undefined) {
           return { kind: 'refused', reason: 'host is stopping; the step stays held' };
@@ -130,17 +145,23 @@ export function createOwner(options: OwnerOptions): Owner {
 
         return { kind: 'settled', receipt };
       } finally {
+        // waiters never hang, even if settling threw
+        decision.resolve(undefined);
         journal.settling.delete(stepID);
       }
     },
+
+    // readers get copies, so changing what they read never changes the record or a held step
     pending() {
-      return [...journal.pending.values()].map((item) => item.step);
+      return [...journal.pending.values()].map((item) => toFrozenCopy(item.step));
     },
     activity(filter = {}) {
-      return journal.entries.filter(
-        (entry) =>
-          (filter.runId === undefined || entry.runId === filter.runId) &&
-          (filter.actor === undefined || entry.actor === filter.actor),
+      return structuredClone(
+        journal.entries.filter(
+          (entry) =>
+            (filter.runId === undefined || entry.runId === filter.runId) &&
+            (filter.actor === undefined || entry.actor === filter.actor),
+        ),
       );
     },
   };

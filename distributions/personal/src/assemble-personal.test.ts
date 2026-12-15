@@ -1,5 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { Decision, Space, Store } from '@heynixie/core';
+import { evaluate } from '@heynixie/evaluator';
 import { fakeClock, openMemoryStore } from '@heynixie/fixtures';
 import type { Note } from '@heynixie/notebook';
 import { note } from '@heynixie/notebook';
@@ -621,6 +622,83 @@ test('it answers unknown for a step ID that was never held', async () => {
   const answer = await ctx.app.owner.answer('step-never-held', 'approve');
 
   expect(answer).toStrictEqual({ kind: 'unknown' });
+});
+
+test('it stops a model program at the step limit with the host reason and a receipt per step', async () => {
+  const store = await openMemoryStore();
+
+  const app = assemblePersonal({
+    store,
+    clock: fakeClock('2030-04-01T08:00:00Z'),
+    policy: () => 'allow',
+    evaluate,
+  });
+
+  const code = Array.from({ length: 21 }, () => 'await api.describe("notebook")').join('\n');
+
+  const run = await app.forActor({ id: 'assistant', role: 'member' }).execute({ code });
+
+  expect({
+    kind: run.kind,
+    steps: run.steps.length,
+    reason: run.kind === 'stopped' && run.reason,
+  }).toStrictEqual({
+    kind: 'stopped',
+    steps: 20,
+    reason: 'step limit',
+  });
+});
+
+test('it stops a model program whose result is over the byte limit with the host reason', async () => {
+  const store = await openMemoryStore();
+
+  const notes = store.space('notes');
+
+  const app = assemblePersonal({
+    store,
+    clock: fakeClock('2030-04-01T08:00:00Z'),
+    policy: () => 'allow',
+    evaluate,
+  });
+
+  await Promise.all(
+    Array.from(
+      { length: 20 },
+      async (_, index) =>
+        await notes.put({ id: `note-${index}`, title: 'x'.repeat(1000), tag: 'orchard' }),
+    ),
+  );
+
+  const run = await app
+    .forActor({ id: 'assistant', role: 'member' })
+    .execute({ code: 'return await api.notebook.search({ tag: "orchard" })' });
+
+  expect(run).toStrictEqual({
+    kind: 'stopped',
+    reason: 'result limit',
+    steps: [expect.objectContaining({ operation: 'notebook.search', outcome: 'done' })],
+  });
+});
+
+test('it records a failed step when a model program describes a feature by a number', async () => {
+  const store = await openMemoryStore();
+
+  const app = assemblePersonal({
+    store,
+    clock: fakeClock('2030-04-01T08:00:00Z'),
+    policy: () => 'allow',
+    evaluate,
+  });
+
+  const run = await app
+    .forActor({ id: 'assistant', role: 'member' })
+    .execute({ code: 'return await api.describe(42)' });
+
+  expect(run).toStrictEqual({
+    kind: 'stopped',
+    reason: 'unknown feature 42',
+    steps: [expect.objectContaining({ operation: 'describe', outcome: 'failed' })],
+  });
 });
 
 type PersonalCaller = ReturnType<ReturnType<typeof assemblePersonal>['forActor']>;

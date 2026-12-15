@@ -250,8 +250,47 @@ test('it reports a failed call when the listener closes', async () => {
   const transcript = await line.done;
 
   expect(transcript.end).toBe('stopped');
+  expect(answering.close()).rejects.toThrow(new AggregateError([failing], 'voice calls failed'));
+});
 
-  expect(() => {
-    answering.close();
-  }).toThrow(new AggregateError([failing], 'voice calls failed'));
+test('it waits for a slow hang-up and reports its failure when the listener closes', async () => {
+  const ctx = await setupTest();
+
+  const failing = new Error('line would not drop');
+
+  const release = Promise.withResolvers<void>();
+  const hangingUp = Promise.withResolvers<void>();
+  const events: string[] = [];
+
+  const calls = voice({
+    ...ctx.speech,
+    hangUp: async () => {
+      hangingUp.resolve();
+
+      await release.promise;
+
+      events.push('hang-up failed');
+      throw failing;
+    },
+  });
+
+  ctx.answering.close();
+
+  const answering = calls.listen(() => Promise.resolve('talked'), ctx.stop.signal);
+
+  void ctx.speech.ring('+15550135', []);
+
+  await hangingUp.promise;
+
+  const closing = Promise.allSettled([answering.close()]);
+
+  events.push('close started');
+  release.resolve();
+
+  const [closed] = await closing;
+
+  expect({ closed, events }).toStrictEqual({
+    closed: { status: 'rejected', reason: new AggregateError([failing], 'voice calls failed') },
+    events: ['close started', 'hang-up failed'],
+  });
 });

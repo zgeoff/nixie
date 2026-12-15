@@ -1,7 +1,7 @@
 import { feature, operation } from '@heynixie/core';
 import type { Execute } from '@heynixie/core';
 import { z } from 'zod';
-import type { Call, CallReport, Line, Listener, Speech } from './types.ts';
+import type { Call, CallListener, CallReport, Line, Speech } from './types.ts';
 
 const hangUpInput = z.object({}).strict();
 const hangUpOutput = z.object({ call: z.string(), ended: z.boolean() });
@@ -74,17 +74,25 @@ export function voice(speech: Speech) {
     }
   };
 
-  // closing the listener reports every call failure, so the host's stop report carries them
-  const listen = (onCall: (call: Call) => Promise<unknown>, signal: AbortSignal): Listener => {
+  // closing the listener waits for each call to finish, its hang-up included, then reports every
+  // call failure, so the host's stop report carries them and speech closes only after
+  const listen = (onCall: (call: Call) => Promise<unknown>, signal: AbortSignal): CallListener => {
     signal.throwIfAborted();
 
+    const running = new Set<Promise<void>>();
+
     const answering = speech.answer((line) => {
-      void runCall(line, onCall);
+      const call = runCall(line, onCall);
+
+      running.add(call);
+      void forgetWhenDone(running, call);
     });
 
     return {
-      close: () => {
+      close: async () => {
         answering.close();
+
+        await Promise.allSettled(running);
 
         if (failures.length > 0) {
           throw new AggregateError(failures.splice(0), 'voice calls failed');
@@ -133,4 +141,10 @@ async function readNext(line: Line, signal: AbortSignal): Promise<string | undef
   } finally {
     signal.removeEventListener('abort', onAbort);
   }
+}
+
+async function forgetWhenDone(running: Set<Promise<void>>, call: Promise<void>): Promise<void> {
+  await call;
+
+  running.delete(call);
 }
