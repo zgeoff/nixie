@@ -11,7 +11,7 @@ import type { SandboxStartInput } from './sandbox-start-schema';
 import type { RunnerStartPlan, StartDeclaration, TaskRunnerDefinition } from './types';
 
 const sandboxStartDeclaration: StartDeclaration = {
-  effects: ['note'],
+  effects: ['write'],
   destinations: [],
   amount: null,
   content: ['name', 'brief'],

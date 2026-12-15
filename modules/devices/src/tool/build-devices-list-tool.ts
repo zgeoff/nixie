@@ -11,8 +11,8 @@ import { readDevices } from '../device/read-devices';
 import { readLayout } from '../layout/read-layout';
 import { readScreenState } from '../screen/read-screen-state';
 import type { Device, LayoutView, ScreenState } from '../types';
+import { deviceDeclaration } from './device-declaration';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 
 const listInput = z.strictObject({});
 const listOutput = z.strictObject({ devices: z.array(z.looseObject({})).exactOptional() });
@@ -34,7 +34,7 @@ export function buildDevicesListTool(options: DeviceToolOptions): ToolDefinition
       "each region's name, kind, end time and content ID, and a blank region has no kind.",
     input: listInput,
     output: listOutput,
-    declaration: { ...noteDeclaration, results: { devices: 'owner_data' } },
+    declaration: { ...deviceDeclaration, effects: ['read'], results: { devices: 'owner_data' } },
     execution: 'direct',
     run: async (_call, context) => {
       const devices = await readDevices(options.log.writer.db);

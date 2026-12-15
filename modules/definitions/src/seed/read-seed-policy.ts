@@ -44,6 +44,25 @@ export async function readSeedPolicy(
     return { status: 'refused', error: new Error(effects.reason) };
   }
 
+  // Check only the rules that survived the merge. Older versions remain readable for replay.
+  const retired = input.rules
+    .filter((entry) => {
+      const rule = entry.rule.rule;
+
+      return (
+        rule.effects?.includes('note') === true ||
+        rule.except?.some((block) => block.effects?.includes('note') === true) === true
+      );
+    })
+    .map((entry) => entry.ruleID);
+
+  if (retired.length > 0) {
+    return {
+      status: 'refused',
+      error: new Error(`Replace the retired effect "note" in ${retired.join(', ')}.`),
+    };
+  }
+
   const refs = await readPlaceRefs(tx);
 
   const places = [

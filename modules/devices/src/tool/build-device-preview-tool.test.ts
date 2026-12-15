@@ -29,6 +29,22 @@ async function setupTest(fetching?: TestFetching) {
   return { ...ctx, device, draw, stream };
 }
 
+test('it asks for a write only when the assistant saves a preview', async () => {
+  const ctx = await setupTest();
+
+  const device = ctx.device.deviceID;
+
+  const preview = await ctx.prepare('device.preview', { device });
+  const unsaved = await ctx.prepare('device.preview', { device, save: false });
+  const saved = await ctx.prepare('device.preview', { device, save: true });
+
+  expect([preview, unsaved, saved]).toStrictEqual([
+    { destinations: [] },
+    { destinations: [] },
+    { destinations: [], effects: ['read', 'write'] },
+  ]);
+});
+
 test('it refuses a device that does not exist', async () => {
   const ctx = await setupTest();
   const outcome = await ctx.call('device.preview', { device: 'zz9plural1' });

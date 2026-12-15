@@ -29,7 +29,7 @@ export function buildReminderSetTool(context: RemindersContext): ToolDefinition 
       related: relatedMemoryOutput.exactOptional(),
     }),
     declaration: {
-      ...reminderToolParts.noteDeclaration,
+      ...reminderToolParts.scheduleDeclaration,
       results: {
         reminder: 'owner_data',
         rendered: 'owner_data',

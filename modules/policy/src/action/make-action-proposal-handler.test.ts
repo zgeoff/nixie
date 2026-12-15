@@ -139,8 +139,26 @@ async function setupTest() {
     approveCall: async (
       tool: string,
       input: Record<string, string>,
-      effect: 'coding_start' | 'delete',
+      effect: 'coding_start' | 'delete' | 'write',
+      pinHash?: string,
     ) => {
+      const [called] = await writeRecords(started.log, [
+        {
+          kind: 'tool_called',
+          definitions: { snapshotHash: 'snapshot-1' },
+          thread: 'conversation',
+          payload: {
+            tool,
+            callID: 'call',
+            runID: 'run',
+            toolUseID: null,
+            ...(pinHash === undefined ? {} : { pinHash }),
+          },
+        },
+      ]);
+
+      invariant(called);
+
       // the call hashes by the tool's own name, and the proposal names the variant it picked
       const actionHash = buildActionHash({
         tool: tool.split('/')[0] ?? tool,
@@ -151,7 +169,7 @@ async function setupTest() {
       const proposed = buildActionProposalInput({
         definitions: { snapshotHash: 'snapshot-1' },
         thread: 'conversation',
-        callSequence: 1,
+        callSequence: called.sequence,
         tool,
         actionHash,
         effects: [effect],
@@ -416,6 +434,17 @@ test.each([
   const outcome = await ctx.approveCall(row.tool, { [row.field]: '981' }, 'delete');
 
   expect(outcome.status).toBe('done');
+  expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
+});
+
+test.each([
+  { tool: 'widget.publish', pin: 'pin-1', inStep: false },
+  { tool: 'widget.publish', pin: undefined, inStep: true },
+])('it routes $tool with pin $pin after approval', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.approveCall(row.tool, { widget: 'card' }, 'write', row.pin);
+
   expect(ctx.queued).toMatchObject([{ tool: row.tool, runsInStep: row.inStep }]);
 });
 

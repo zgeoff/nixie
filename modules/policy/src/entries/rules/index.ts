@@ -1,7 +1,7 @@
 export { ruleSources } from '../../rule/rule-sources';
 export { applyEffectOverride } from '../../effect/apply-effect-override';
 export type { EffectOverrideResult } from '../../effect/apply-effect-override';
-export { effectNames } from '../../utils/effect-names';
+export { effectNames, storedEffectNames } from '../../utils/effect-names';
 export type { ToolShape } from '../../utils/tool-shapes';
 export { toolShapes } from '../../utils/tool-shapes';
 export { buildRulesJSONSchema } from '../../rule/build-rules-json-schema';

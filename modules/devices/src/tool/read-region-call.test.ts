@@ -38,7 +38,7 @@ async function setupTest() {
   };
 }
 
-test('it asks the decision point about each host that the page declares, as a read', async () => {
+test('it checks a write and a fetch for every host when placing a widget', async () => {
   const ctx = await setupTest();
 
   const device = ctx.device.deviceID;
@@ -54,9 +54,9 @@ test('it asks the decision point about each host that the page declares, as a re
 
   const prepared = await ctx.prepare('device.region', { device, region: 'pond', instance });
 
-  expect(prepared).toMatchObject({
+  expect(prepared).toStrictEqual({
     destinations: ['tides.example', 'weather.example'],
-    effects: ['note', 'read'],
+    effects: ['write', 'fetch'],
   });
 });
 
@@ -70,7 +70,7 @@ test('it leaves a page with no fetch as it was, with no destination', async () =
     instance,
   });
 
-  expect(prepared).toMatchObject({ destinations: [] });
+  expect(prepared).toStrictEqual({ destinations: [] });
 });
 
 test.each([

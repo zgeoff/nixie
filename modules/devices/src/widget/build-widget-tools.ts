@@ -4,8 +4,9 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { defineTool } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { sendWidgetMessage } from '../stream/send-widget-message';
+import { buildPreparedDisplay } from '../tool/build-prepared-display';
+import { deviceDeclaration } from '../tool/device-declaration';
 import type { DeviceToolOptions } from '../tool/device-tool-options';
-import { noteDeclaration } from '../tool/note-declaration';
 import { refuseDevice } from '../tool/refuse-device';
 import { publishWidget } from './edit/publish-widget';
 import { readPublication } from './edit/read-publication';
@@ -99,6 +100,7 @@ const results = {
 
 interface WidgetTool<Schema extends z.ZodType> {
   readonly name: string;
+  readonly effect: 'read' | 'write';
   readonly description: string;
   readonly input: Schema;
   readonly content?: readonly string[];
@@ -120,7 +122,12 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
       input: tool.input,
       output,
       execution: 'direct',
-      declaration: { ...noteDeclaration, content: tool.content ?? [], results },
+      declaration: {
+        ...deviceDeclaration,
+        effects: [tool.effect],
+        content: tool.content ?? [],
+        results,
+      },
       ...(tool.prepare ? { prepare: tool.prepare } : {}),
       run: async (call, context) => {
         const ctx = {
@@ -162,6 +169,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
   return [
     define({
       name: 'widget.write',
+      effect: 'write',
       description:
         'Creates a draft from a name and files. Use widget and its current revision to replace it, or those two fields with copyFrom to restore an earlier draft. Preview and publish separately.',
       input: writeSchema,
@@ -170,6 +178,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.edit',
+      effect: 'write',
       description:
         'Applies ordered file and metadata changes to one draft revision. Read the new revision with widget.read before the next edit.',
       input: editSchema,
@@ -178,6 +187,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.publish',
+      effect: 'write',
       description:
         'Checks the draft and all active instances. Publishes this revision everywhere at once if every check passes.',
       input: publishSchema,
@@ -200,9 +210,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
             return publication;
           }
 
-          return publication.hosts.length > 0
-            ? { destinations: publication.hosts, effects: ['note', 'read'] }
-            : { destinations: [] };
+          return buildPreparedDisplay(publication.hosts);
         } catch (error) {
           return buildRefusal(error);
         }
@@ -210,6 +218,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.instantiate',
+      effect: 'write',
       description:
         'Makes a named instance of a published widget with its own saved inputs. Place the instance on one or more screens with device.region.',
       input: instantiateSchema,
@@ -218,6 +227,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.set_inputs',
+      effect: 'write',
       description:
         'Updates saved inputs everywhere this instance appears. Replaces each supplied top-level field, including nested values and null. Set replace to true to discard omitted fields. Supply name to rename the instance. mounted counts reporting views and listening counts those with onInputsChanged. Neither confirms the update ran.',
       input: setInputsSchema,
@@ -226,6 +236,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.send',
+      effect: 'write',
       description:
         'Sends one message to each mounted view of an instance and returns the number sent. Nothing queues or replays. A send does not confirm that the page handled it.',
       input: sendSchema,
@@ -234,6 +245,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.list',
+      effect: 'read',
       description:
         'Lists widgets, or the instances and placements of one widget. Pass next as offset for another page.',
       input: listSchema,
@@ -241,6 +253,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.read',
+      effect: 'read',
       description:
         'Reads a widget manifest and files, a path in a revision, history with history:true, or saved instance inputs and placements. For an instance, live lists each reporting view’s revision, last received inputs, handlers and region errors. Pass next as offset for another page. File pages default to 16 Ki characters.',
       input: readSchema,
@@ -248,6 +261,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.preview',
+      effect: 'read',
       description:
         'Renders a draft or earlier revision with sample inputs, or a published instance with saved inputs, without contacting live data sources. Returns a picture and render errors.',
       input: previewSchema,
@@ -256,6 +270,7 @@ export function buildWidgetTools(options: DeviceToolOptions): readonly ToolDefin
     }),
     define({
       name: 'widget.retire',
+      effect: 'write',
       description:
         'Retires a detached instance or a widget without active instances. Lists what still uses it. Pass retired:false to restore it, with replacement inputs if the published schema changed.',
       input: retireSchema,

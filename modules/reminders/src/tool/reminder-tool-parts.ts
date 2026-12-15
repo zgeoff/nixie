@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 export const reminderToolParts = {
-  noteDeclaration: {
-    effects: ['note'],
+  scheduleDeclaration: {
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: [],

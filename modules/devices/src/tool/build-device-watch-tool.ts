@@ -4,9 +4,9 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { deviceWatchSetCodec } from '../record/device-watch-set-codec';
+import { deviceDeclaration } from './device-declaration';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
-import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 
 const watchInput = z.strictObject({
@@ -36,7 +36,8 @@ export function buildDeviceWatchTool(options: DeviceToolOptions): ToolDefinition
     input: watchInput,
     output: watchOutput,
     declaration: {
-      ...noteDeclaration,
+      ...deviceDeclaration,
+      effects: ['schedule'],
       results: { wake: 'owner_data', refused: 'owner_data', message: 'owner_data' },
     },
     execution: 'direct',

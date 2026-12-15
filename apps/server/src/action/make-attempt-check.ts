@@ -5,7 +5,8 @@ import type {
   ToolVersion,
 } from '@heynixie/actions';
 import type { Clock } from '@heynixie/clock';
-import type { Definitions, Log } from '@heynixie/log/records';
+import { buildPreparedDisplay, buildPreparedPreview, pageTools } from '@heynixie/devices';
+import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
 import type {
   AskCause,
   CallDestination,
@@ -21,6 +22,7 @@ import invariant from 'tiny-invariant';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import { buildReplayArguments } from './build-replay-arguments';
 import { isCallVersionMoved } from './is-call-version-moved';
+import type { StoredCall } from './read-stored-call';
 import { readStoredCall } from './read-stored-call';
 
 export interface AttemptCheckOptions {
@@ -53,6 +55,9 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
     const policyTool = pickPolicyToolName(options.registry, stored.tool, input.arguments);
     const declaration = findToolDeclaration(options.registry, policyTool);
 
+    const effects =
+      input.version.pinHash === undefined ? pickAttemptEffects(stored, input.arguments) : undefined;
+
     const decide = makeFaultSafeDecisionPoint(
       options.decisions((name) => findToolDeclaration(options.registry, name)),
     );
@@ -76,9 +81,7 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       at: options.clock.now(),
       turnMessageSequence: stored.inputs.turnMessageSequence,
       snapshot: options.definitions().snapshotHash,
-      ...(stored.inputs.effects === undefined
-        ? {}
-        : { effects: stored.inputs.effects.filter((name) => isEffect(name)) }),
+      ...(effects === undefined ? {} : { effects }),
     });
 
     // An action asks again once its tool has another pin than the one that its call, or the last
@@ -221,7 +224,7 @@ function buildVerdict(options: AttemptCheckOptions, facts: VerdictFacts): Attemp
       callSequence: invariantSequence(action.call_sequence),
       tool: facts.policyTool,
       actionHash: action.action_hash,
-      effects: facts.declaration.effects,
+      effects: facts.policy.effects ?? facts.declaration.effects,
       cause,
       input: facts.input.arguments,
       destinations: facts.destinations,
@@ -244,6 +247,21 @@ function invariantSequence(sequence: number | null): number {
   );
 
   return sequence;
+}
+
+// Use the current effects for the approved display hosts and the queued save flag.
+// Looking up the widget again here could substitute hosts the user never saw.
+function pickAttemptEffects(stored: StoredCall, input: JSONObject): readonly Effect[] | undefined {
+  if (stored.tool === 'device.preview') {
+    return buildPreparedPreview(input).effects;
+  }
+
+  if (pageTools.has(stored.tool)) {
+    return buildPreparedDisplay(stored.destinations.map((destination) => destination.value))
+      .effects;
+  }
+
+  return stored.inputs.effects?.filter(isEffect);
 }
 
 function isEffect(name: string): name is Effect {

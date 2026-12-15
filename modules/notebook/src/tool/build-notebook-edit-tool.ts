@@ -74,7 +74,7 @@ export function buildNotebookEditTool(
     input: inputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['body', 'changes', 'append', 'title', 'tags'],

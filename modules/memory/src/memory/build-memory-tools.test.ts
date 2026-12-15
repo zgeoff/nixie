@@ -144,7 +144,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
   };
 }
 
-test('it declares read for the reads, memory_write for remember, edit, retire and pin, and note for the unpin', async () => {
+test('it distinguishes reads from memory and moment changes', async () => {
   const ctx = await setupTest();
 
   const effects = [
@@ -154,6 +154,7 @@ test('it declares read for the reads, memory_write for remember, edit, retire an
     'memory.retire',
     'memory.pin',
     'memory.unpin',
+    'memory.set_fold',
     'moment.keep',
     'moment.edit',
     'moment.link',
@@ -168,11 +169,12 @@ test('it declares read for the reads, memory_write for remember, edit, retire an
     ['memory.edit', ['memory_write']],
     ['memory.retire', ['memory_write']],
     ['memory.pin', ['memory_write']],
-    ['memory.unpin', ['note']],
-    ['moment.keep', ['note']],
-    ['moment.edit', ['note']],
-    ['moment.link', ['note']],
-    ['moment.retire', ['note']],
+    ['memory.unpin', ['memory_write']],
+    ['memory.set_fold', ['memory_write']],
+    ['moment.keep', ['memory_write']],
+    ['moment.edit', ['memory_write']],
+    ['moment.link', ['memory_write']],
+    ['moment.retire', ['memory_write']],
     ['moment.find', ['read']],
     ['moment.read', ['read']],
   ]);

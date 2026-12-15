@@ -78,7 +78,7 @@ function findSealedMandate(
   }
 
   const erasable = erasableSchema.parse(record.erasable.fields);
-  const rules = findSealedMandateRules(erasable.rules);
+  const rules = findSealedMandateRules(erasable.rules, 'approval');
 
   return rules === null ? null : { title: erasable.title, rules };
 }

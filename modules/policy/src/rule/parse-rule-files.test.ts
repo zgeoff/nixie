@@ -91,6 +91,11 @@ test.each([
   ['an unknown outcome', 'allow-reads:\n  outcome: maybe\n'],
   ['an ID with capitals', 'Allow-Reads:\n  outcome: allow\n'],
   ['an empty tool list', 'allow-none:\n  outcome: allow\n  tools: []\n'],
+  ['the retired note effect', 'draft:\n  outcome: allow\n  effects: [note]\n'],
+  [
+    'a retired effect in an exception',
+    'draft:\n  outcome: allow\n  except: [{ effects: [note] }]\n',
+  ],
   [
     'a check with an unknown operator',
     'ask-x:\n  outcome: ask\n  checks:\n    - { arg: to, op: like, value: x }\n',

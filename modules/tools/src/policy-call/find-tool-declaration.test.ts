@@ -14,7 +14,7 @@ function setupTest() {
           pick: () => 'risky',
           declarations: {
             risky: {
-              effects: ['note'],
+              effects: ['schedule'],
               destinations: [],
               amount: null,
               content: ['query'],
@@ -40,7 +40,7 @@ test('it finds the declaration of a variant by the name of its tool and itself',
   const ctx = setupTest();
 
   expect(findToolDeclaration(ctx.registry, 'jobs_start/risky')).toStrictEqual({
-    effects: ['note'],
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: ['query'],

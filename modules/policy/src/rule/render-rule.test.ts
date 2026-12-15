@@ -62,8 +62,8 @@ test.each<[string, Rule, string]>([
   ],
   [
     'allow-reads',
-    { id: 'allow-reads', outcome: 'allow', effects: ['read', 'fetch', 'note'] },
-    '**Allow** a call when every effect it has is `read`, `fetch` or `note`.',
+    { id: 'allow-reads', outcome: 'allow', effects: ['read', 'fetch', 'write'] },
+    '**Allow** a call when every effect it has is `read`, `fetch` or `write`.',
   ],
   [
     'ask-deletes',
@@ -162,6 +162,11 @@ test('it renders every rule of the starter template as one sentence', async () =
 
   expect(parsed.rules.map((entry) => [entry.rule.id, renderRule(entry.rule)])).toStrictEqual([
     [
+      'allow-browser-close',
+      '**Allow** `computer.browser_close` when every effect it has is `write`.',
+    ],
+    ['allow-call-end', '**Allow** `call.hang_up` when every effect it has is `write`.'],
+    [
       'allow-coding-input',
       '**Allow** `coding.message` or `coding.steer` when every destination matches `atc:*`.',
     ],
@@ -170,23 +175,53 @@ test('it renders every rule of the starter template as one sentence', async () =
       '**Allow** `coding.spawn` or `coding.start` when every destination matches a place you know, one of your own or a destination of the task.',
     ],
     [
+      'allow-files',
+      '**Allow** `computer.export_file` or `computer.write_file` when every effect it has is `write`.',
+    ],
+    ['allow-forget-retry', '**Allow** `forget.retry` when every effect it has is `delete`.'],
+    [
+      'allow-gallery',
+      '**Allow** `image.import`, `image.name`, `image.pin` or `image.unpin` when every effect it has is `write`.',
+    ],
+    [
+      'allow-handovers',
+      '**Allow** `computer.handover` or `computer.handover_cancel` when every effect it has is `write`.',
+    ],
+    [
+      'allow-mandate-proposals',
+      '**Allow** `rule.propose_mandate` when every effect it has is `write`.',
+    ],
+    [
       'allow-memory-writes',
-      '**Allow** `memory.edit`, `memory.pin`, `memory.remember`, `memory.retire` or `memory.retopic`.',
+      '**Allow** `memory.edit`, `memory.pin`, `memory.remember`, `memory.retire`, `memory.retopic`, `memory.set_fold`, `memory.unpin`, `moment.edit`, `moment.keep`, `moment.link` or `moment.retire` when every effect it has is `memory_write`.',
     ],
     [
       'allow-narrowing',
       '**Allow** a call when every effect it has is `budget_lower` or `policy_narrow`.',
     ],
-    ['allow-notes', '**Allow** a call when every effect it has is `note`.'],
+    [
+      'allow-notebook',
+      '**Allow** `notebook.edit`, `notebook.edit_checklist`, `notebook.link`, `notebook.retire`, `notebook.unlink`, `notebook.unretire` or `notebook.write` when every effect it has is `write`.',
+    ],
     [
       'allow-package-installs',
       '**Allow** `device.add_package` when every destination matches `*`.',
     ],
     [
+      'allow-payment-cancellation',
+      '**Allow** `wallet.cancel` when every effect it has is `write`.',
+    ],
+    [
       'allow-personal-erasure',
       '**Allow** `image.forget`, `notebook.forget` or `phone.forget` when every effect it has is `delete`.',
     ],
+    [
+      'allow-preview-saving',
+      '**Allow** `device.preview` when every effect it has is `read` or `write`.',
+    ],
+    ['allow-prompts', '**Allow** `prompt.edit` when every effect it has is `write`.'],
     ['allow-reads', '**Allow** a call when every effect it has is `fetch` or `read`.'],
+    ['allow-ringing', '**Allow** `call.ring` when every effect it has is `write`.'],
     ['allow-sandboxed-code', '**Allow** a call when every effect it has is `code_run`.'],
     ['allow-scheduling', '**Allow** a call when every effect it has is `schedule`.'],
     [
@@ -195,7 +230,7 @@ test('it renders every rule of the starter template as one sentence', async () =
     ],
     [
       'allow-service-writes',
-      '**Allow** a call when every effect it has is `write` and every destination matches a place you know, one of your own or a destination of the task.',
+      '**Allow** `calendar.cancel_event`, `calendar.change_event`, `calendar.create_event`, `drive.change`, `drive.create`, `gmail.draft` or `gmail.label` when every effect it has is `write` and every destination matches a place you know, one of your own or a destination of the task.',
     ],
     ['allow-shell', '**Allow** `computer.run` when every effect it has is `computer_run`.'],
     ['allow-sign-in', '**Allow** a call when every effect it has is `sign_in`.'],
@@ -203,19 +238,39 @@ test('it renders every rule of the starter template as one sentence', async () =
       'allow-sign-ups',
       '**Allow** a call when every effect it has is `account_create` and every destination matches a place you know, one of your own or a destination of the task.',
     ],
+    ['allow-silent-end', '**Allow** `turn.end_silently` when every effect it has is `write`.'],
+    [
+      'allow-skills',
+      '**Allow** `skill.edit`, `skill.retire` or `skill.write` when every effect it has is `write`.',
+    ],
     ['allow-spending', '**Allow** `wallet.pay` when every destination matches `*`.'],
     [
       'allow-stop-started-sessions',
       '**Allow** `coding.stop` when `origin` is `started` and every destination matches `atc:*`.',
     ],
     ['allow-take-back', '**Allow** a call when every effect it has is `computer_take_back`.'],
+    [
+      'allow-tasks',
+      '**Allow** `task.close`, `task.message`, `task.report` or `task.start` when every effect it has is `write`.',
+    ],
     ['allow-wake-rules', '**Allow** `gmail.wake_set`.'],
+    ['allow-withdrawal', '**Allow** `proposal.withdraw` when every effect it has is `write`.'],
     ['ask-exports', '**Ask** before a call when it has the effect `export`.'],
     [
       'ask-permanent-deletes',
-      '**Ask** before a call when it has the effect `delete`, except when the tool is `image.forget`, `notebook.forget` or `phone.forget`.',
+      '**Ask** before a call when it has the effect `delete`, except when the tool is `forget.retry`, `image.forget`, `notebook.forget` or `phone.forget`.',
     ],
     ['ask-rotating-saved-accounts', '**Ask** before `account.rotate` when `createdBy` is `user`.'],
+    [
+      'draft-widgets',
+      '**Allow** `widget.edit`, `widget.instantiate`, `widget.retire` or `widget.write` when every effect it has is `write`.',
+    ],
+    [
+      'manage-displays',
+      '**Allow** `device.layout`, `device.layout_restore`, `device.region`, `device.set_idle`, `device.show`, `widget.publish`, `widget.send` or `widget.set_inputs` when every effect it has is `write`.',
+    ],
+    ['save-layouts', '**Allow** `device.layout_save` when every effect it has is `write`.'],
+    ['show-files', '**Allow** `file.send` when every effect it has is `write`.'],
   ]);
 });
 

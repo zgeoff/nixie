@@ -13,7 +13,7 @@ const inputDeclaration: EffectDeclaration = {
 // The calls of coding.steer and coding.message only queue their action on the coding task's
 // thread; each attempt of that action meets the decision point under the action's own declaration.
 const queueDeclaration: EffectDeclaration = {
-  effects: ['note'],
+  effects: ['write'],
   destinations: [],
   amount: null,
   content: ['text'],
@@ -82,7 +82,7 @@ export const codingDeclarations = {
     },
   },
   watch: {
-    effects: ['note'],
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: [],

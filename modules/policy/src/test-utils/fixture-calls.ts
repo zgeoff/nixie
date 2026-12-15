@@ -93,7 +93,7 @@ export const fixtureCalls: readonly FixtureCall[] = [
     effects: ['device'],
     destinations: [],
   },
-  { title: 'write with no destination', tool: 'mail.label', effects: ['write'], destinations: [] },
+  { title: 'write with no destination', tool: 'gmail.label', effects: ['write'], destinations: [] },
   { title: 'read with no destination', tool: 'mail.search', effects: ['read'], destinations: [] },
   {
     title: 'send to a known contact',
@@ -187,7 +187,12 @@ export const fixtureCalls: readonly FixtureCall[] = [
     effects: ['install_package'],
     destinations: ['https://api.example.org/a'],
   },
-  { title: 'note with no destination', tool: 'notes.write', effects: ['note'], destinations: [] },
+  {
+    title: 'notebook write with no destination',
+    tool: 'notebook.write',
+    effects: ['write'],
+    destinations: [],
+  },
   {
     title: 'read and send to a site and an address, both at act',
     tool: 'calendar.invite',
@@ -202,13 +207,13 @@ export const fixtureCalls: readonly FixtureCall[] = [
   },
   {
     title: 'write to an address at read',
-    tool: 'mail.label',
+    tool: 'gmail.label',
     effects: ['write'],
     destinations: ['ro@example.com'],
   },
   {
     title: 'write to a known contact',
-    tool: 'mail.label',
+    tool: 'gmail.label',
     effects: ['write'],
     destinations: ['sam@example.com'],
   },

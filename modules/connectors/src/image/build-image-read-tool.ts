@@ -2,8 +2,8 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageDeclaration } from './image-declaration';
 import { imageIDInput } from './image-id-input';
-import { noteDeclaration } from './note-declaration';
 import { readImageEntry } from './read-image-entry';
 import { readImagePrompts } from './read-image-prompts';
 import { refuseImage } from './refuse-image';
@@ -23,7 +23,7 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
       'file.send.',
     input: readInput,
     output: readOutput.output,
-    declaration: { ...noteDeclaration, results: readOutput.results },
+    declaration: { ...imageDeclaration, effects: ['read'], results: readOutput.results },
     execution: 'direct',
     run: async (call) => {
       const input = call.input;

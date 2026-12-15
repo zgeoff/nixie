@@ -52,8 +52,7 @@ const outputSchema = z.strictObject({
   sentences: z.array(z.string()),
 });
 
-// Declares note, because its call only writes a proposal that the owner answers on a card. The
-// conversation holds it alone, so no task or job can call it.
+// Only the conversation can propose a mandate. The owner answers the proposal on a card.
 export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
   const context = options.context;
 
@@ -63,7 +62,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
     input: mandateInputSchema,
     output: outputSchema,
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: [],

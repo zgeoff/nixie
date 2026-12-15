@@ -116,7 +116,7 @@ export const gmailDeclarations = {
     results: { rules: 'owner_data' },
   },
   wakeCancel: {
-    effects: ['note'],
+    effects: ['schedule'],
     destinations: [],
     amount: null,
     content: [],

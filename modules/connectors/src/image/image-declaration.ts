@@ -1,5 +1,4 @@
-export const noteDeclaration = {
-  effects: ['note'],
+export const imageDeclaration = {
   destinations: [],
   amount: null,
   content: [],

@@ -114,11 +114,20 @@ declaration requires a destination, the evaluator needs one before allowing the 
 model decides whether the user asked for a call: the user's rules are the consent, as
 [decision 0059](../../decisions/0059-the-rules-are-the-consent.md) records.
 
-A memory write is an ordinary call. The
-[starter rule `allow-memory-writes`](../../../deploy/compose/definitions/rules/starter.yaml) names
-the memory tools it allows. An unpin declares the `note` effect, so `allow-notes` allows it. A call
-that no rule allows asks as an action proposal like any other. To allow a self-note write but not a
-write about the user, check the call's `subject` argument in a rule.
+You can grant two tools different permissions even when both declare `write`. In the
+[starter rules](../../../deploy/compose/definitions/rules/starter.yaml), keep `draft-widgets` and
+remove `manage-displays` to let the assistant edit a widget but ask before publishing it. Check for
+other rules that allow the same call. A destination filter alone still allows a write with no
+destination, so name the tools you mean to allow.
+
+When the assistant publishes a widget with a feed, places it in a region or restores a layout with
+feeds, one rule must cover `write`, `fetch` and every source host, even with the screen offline. To
+save a preview, the assistant needs `read` and `write` together. To view it, the assistant needs
+only `read`.
+
+The assistant can pin and unpin memories under `allow-memory-writes`. Both calls declare
+`memory_write`. To allow the assistant to write about itself alone, check the call's `subject`
+argument in a rule.
 
 ## Rules from an earlier release
 

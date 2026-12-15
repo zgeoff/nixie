@@ -63,7 +63,7 @@ export function buildTaskMessageTool(
       note: z.string().exactOptional(),
     }),
     declaration: {
-      effects: ['note'],
+      effects: ['write'],
       destinations: [],
       amount: null,
       content: ['body'],
