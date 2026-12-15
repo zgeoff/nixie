@@ -1,19 +1,29 @@
-# Tool effects and standing permission
+# Split `allow-notes` into separate permissions
 
-You can let the assistant draft widgets freely and require approval to publish. Both tools declare
-`write` once nixie retires `note`. Your rules decide which calls go through.
+**Draft for review.** The starter rules let the assistant edit a notebook, rewrite its prompt,
+publish a widget without a feed and delete a saved layout. One rule, `allow-notes`, grants all four
+because every call declares `note`.
 
-- **Status:** Draft for owner review
-- **Work items:**
-  [Compare permissions](https://linear.app/zgeoff/issue/GEO-3064/compare-tool-permissions-before-retiring-the-note-effect)
-  and
-  [retire the note effect](https://linear.app/zgeoff/issue/GEO-3065/grant-tool-permissions-independently-of-the-note-effect)
-- **Decision record:**
-  [Standing consent through rules](../../decisions/0059-the-rules-are-the-consent.md)
+We retire `note` and replace `allow-notes` with narrower grants. **You can turn off prompt edits and
+keep notebook edits.** Both still run by default. Deleting a saved layout starts asking for
+approval. If you already run nixie, you review your own permission changes once before upgrading.
 
-## Shape
+## What changes with the starter rules
 
-With only the draft rule enabled, you get two different decisions.
+Every action below runs under `allow-notes` before the change.
+
+| Action                                               | New effect     | Proposed default                 |
+| ---------------------------------------------------- | -------------- | -------------------------------- |
+| Read a file or inspect a widget                      | `read`         | Allow reads                      |
+| Edit a notebook, a skill or the prompt               | `write`        | Allow each under a separate rule |
+| Draft a widget                                       | `write`        | Allow drafts                     |
+| Publish a widget without a feed or update its inputs | `write`        | Allow display changes            |
+| Set a reminder or subscribe to device changes        | `schedule`     | Allow scheduling                 |
+| Unpin a memory                                       | `memory_write` | Allow alongside pinning          |
+| Delete a saved layout                                | `delete`       | Ask before permanent deletion    |
+
+You can already name individual tools in a rule. The new defaults do that for you. Remove the
+display grant and keep the draft grant. If no other rule covers publication, you get these results.
 
 ```mermaid
 flowchart LR
@@ -23,25 +33,7 @@ flowchart LR
 
 ## Contracts
 
-### What the tool does
-
-Tools declare effects and destinations. Rules can name individual tools. Keep `@assistant` for the
-assistant's mailbox.
-
-```ts
-// The devices module supplies these facts to the policy module.
-widget.write({ name, files }); // write, no destination
-widget.publish({ widget, revision }); // write, no destination for a self-contained widget
-widget.publish({ widget, revision: withFeed }); // write + fetch to weather.example.org
-device.preview({ device }); // read
-device.preview({ device, save: true }); // read + write
-device.layout_remove({ device, name }); // delete
-```
-
-### What you allow
-
-With only these rules, you allow drafts and publication without outside data. A feed still needs
-approval. Neither rule covers both `write` and `fetch`, even if another rule allows all fetches.
+### Two independent grants
 
 ```yaml
 draft-widgets:
@@ -55,65 +47,69 @@ manage-displays:
   effects: [write]
 ```
 
-### One-time upgrade approval
+These excerpts cover widgets. A feed still needs approval under these rules. One rule must cover
+both effects and every host. A separate permission to fetch cannot fill the gap.
 
-Review the comparison and copy its result into the new server's configuration.
+```ts
+// The devices module supplies the effects and destinations for each call.
+widget.publish({ widget, revision: withFeed }); // write + fetch to weather.example.org
+device.preview({ device }); // read
+device.preview({ device, save: true }); // read + write
+```
+
+### One-time upgrade review
+
+A direct rename would let the existing service write rule authorise prompt edits. Its destination
+filter also matches calls with no destination. Limit that rule to the named service tools.
+
+1. While the old server runs, use the new release's read-only CLI to compare your installed rules,
+   task grants, places and overrides. Review new allows first, then new asks and denials. Each row
+   shows both decisions, rules, effects and destinations.
+2. Replace remaining `note` references in the entries the CLI lists. It rebuilds generated place
+   grants in memory and flags broad rules or conditions the examples cannot settle.
+3. To approve, copy the two hashes into the new server's configuration. A missing or stale pair
+   stops the first upgrade before dispatch and tells you to repeat the comparison. Only the server
+   commits the new policy. Fresh installs and later updates skip this step.
 
 ```yaml
-# The comparison prints both hashes over the effective policies, including the reviewed preparation rules.
+# Proposed setting. Both hashes include the rules for preparing calls.
 policy_upgrade: { from: '<current hash>', to: '<proposed hash>' }
 ```
 
 ## Constraints
 
-- Use the [existing decision point](../../architecture/policy/decision-point.md). One allow rule
-  must cover all effects and destinations. Deny and ask still take precedence over allow.
-- Check publication and input changes even when a screen is offline. It can reconnect later. For
-  `widget.publish`, `device.region` and `device.layout_restore`, prepare `write` alone or `write`
-  with `fetch` and every source host. Preserve extra effects from user overrides.
-- Classify notebook, skill and prompt edits as writes. Give each a separate starter rule.
-- Scope the starter service write rule to its service tools. A destination filter alone can match
-  calls with no destination. Preserve how “Always allow” uses `@task` for these calls.
-- Keep the queue check at registration and after approval. Permit direct writes and deletes only for
-  the exact built-in tools reviewed for direct execution. Preserve mandatory queues for external
-  actions and the effect-based queue decision for MCP tools.
-
-### Retire `note` without silently changing grants
-
-1. **Compare.** Build the
-   [comparison fixtures](https://linear.app/zgeoff/issue/GEO-3064/compare-tool-permissions-before-retiring-the-note-effect)
-   in policy tests. Fail on any unmapped use of `note`, including call-only tools, variants,
-   prepared calls, runner starts and queued actions. Use the reviewed cases as the contract for the
-   new declarations and starter rules.
-2. **Review your installation.** While the old server runs, use the new release's read-only CLI to
-   compare your rules, task grants, places and overrides. Show newly allowed calls first, then new
-   asks and denials. Show both effects, destinations, verdicts and deciding rules. Flag broad rules
-   and conditions the cases cannot settle for owner review.
-3. **Activate together.** The CLI rebuilds generated place grants from existing levels in memory. It
-   lists unresolved `note` references and prints hashes only after you replace them. On the first
-   upgrade, the new server checks both hashes before serving calls. A missing or stale pair stops
-   startup with instructions to rerun the comparison. Only the server commits the new seed. Fresh
-   installs and later seeds skip this check.
-4. **Preserve history.** Accept `note` only when reading older records, including proposals and
-   snapshots. Keep the
-   [existing attempt checks](../../architecture/policy/decision-point.md#recorded-decisions-and-attempts)
-   for queued calls. Treat a changed declaration as a changed pin. Re-evaluate a first attempt and
-   stop a retry. Check the runner's own action separately.
+- Keep the [current evaluator](../../architecture/policy/decision-point.md), rule precedence,
+  destination matching and the existing meaning of `@assistant` as the assistant's mailbox.
+- Check publication and input changes even when screens are offline. For `widget.publish`,
+  `device.region` and `device.layout_restore`, replace `note` with `write` and, when sources exist,
+  replace `read` with `fetch` for every source host. Keep extra effects from overrides.
+- Keep the queue checks at registration and after approval. Allow direct writes and deletes only for
+  the exact built-ins reviewed for direct execution. Keep external actions queued and preserve the
+  effect-based queue decision for MCP tools.
+- Read `note` in historical records only. Apply the
+  [existing attempt checks](../../architecture/policy/decision-point.md#recorded-decisions-and-attempts)
+  to changed declarations as for changed pins. Re-evaluate first attempts, stop retries and check
+  each runner action separately.
+- Build the
+  [tool comparison](https://linear.app/zgeoff/issue/GEO-3064/compare-tool-permissions-before-retiring-the-note-effect)
+  into policy tests. Fail on unmapped uses, including call-only tools, variants, prepared calls,
+  runner starts and queued actions. The reviewed cases specify the declarations and grants for
+  [retiring the effect](https://linear.app/zgeoff/issue/GEO-3065/grant-tool-permissions-independently-of-the-note-effect).
 
 ## Decisions
 
-- You decide permission through rules. Two tools with the same effect can have different grants.
+- Two tools can declare the same effect and have different permissions. You give
+  [standing consent through rules](../../decisions/0059-the-rules-are-the-consent.md).
 
 ## Designer's calls and assumptions
 
-- Scope rules by tool name to avoid a second list of resources.
-- Keep upgrade approval in deployment configuration so only the operator can grant it.
+- Use tool names to scope grants. Keep upgrade approval in deployment configuration so only the
+  operator can grant it.
 
 ## Accepted risks
 
-- An omitted grant can prompt the user for routine work. You see the request and can add a standing
-  rule.
-- A changed MCP override can queue a formerly direct call. Show this in the comparison so you can
+- If a missing grant interrupts routine work, you see an approval request and can add a rule.
+- An MCP override can move a direct call into the queue. Show the change during review so you can
   revise the override before switching.
 
 ## Builder decides
