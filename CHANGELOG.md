@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.174.3](https://github.com/zgeoff/nixie/compare/v0.174.2...v0.174.3) (2026-12-15)
+
+
+### Performance Improvements
+
+* **backup:** reduce startup cost for each test command ([#2102](https://github.com/zgeoff/nixie/issues/2102)) ([244dfef](https://github.com/zgeoff/nixie/commit/244dfef2679e404b135a319190f5cb28c9b0ebbd))
+
 ## [0.174.2](https://github.com/zgeoff/nixie/compare/v0.174.1...v0.174.2) (2026-12-15)
 
 
