@@ -3,11 +3,12 @@ import type { BodyFieldReader } from '@heynixie/api';
 import { seedCodeRunFiles } from '@heynixie/connectors/test-utils';
 import { startTestMemory } from '@heynixie/memory/test-utils';
 import { buildBodyFieldReaders } from '../feature/build-body-field-readers';
+import { collectProviders } from '../feature/collect-providers';
 
 async function setupTest() {
   const memory = await startTestMemory();
 
-  const configured = buildBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+  const configured = buildBodyFieldReaders(collectProviders(['mail']), 604_800_000);
 
   return {
     memory,
@@ -84,7 +85,7 @@ test('it lists each file of a mail send by name and size on the card', async () 
 test('it adds no field to a mail send while the mail section is absent', async () => {
   const ctx = await setupTest();
 
-  const disabled = buildBodyFieldReaders({ wake_rules: { reply_expiry: 604_800_000 } });
+  const disabled = buildBodyFieldReaders(collectProviders([]), 604_800_000);
 
   const fields = await ctx.readFields(
     {

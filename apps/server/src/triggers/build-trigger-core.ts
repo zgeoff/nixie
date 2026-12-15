@@ -1,6 +1,7 @@
 import { makeRetireOneShot } from '@heynixie/definitions';
 import { readDefinitionTaskInTransaction } from '@heynixie/tasks/task';
 import type { TriggerCoreContext } from '@heynixie/triggers/source';
+import { collectProviders } from '../feature/collect-providers';
 import { readOwnerEmails } from '../mail/read-owner-emails';
 import type { ServerParts } from '../types';
 import { buildServerWakeSources } from './build-server-wake-sources';
@@ -10,7 +11,7 @@ import { buildServerWakeSources } from './build-server-wake-sources';
 export function buildTriggerCore(parts: ServerParts): TriggerCoreContext {
   return {
     log: parts.context.log,
-    wakeSources: buildServerWakeSources(parts.config),
+    wakeSources: buildServerWakeSources(collectProviders(parts.apiContext.features)),
     clock: parts.context.clock,
     definitions: parts.context.definitions,
     logEvent: parts.log,
