@@ -47,15 +47,22 @@ Otherwise the usual [catch-up rules](../core/triggers.md#schedule-slots) apply.
 
 ### Startup dependencies
 
-The planner leaves out parts whose feature is off. Declare a hard dependency on another feature in
-`requires` and name the part in `needs`. The planner refuses a selected part if the dependency lacks
-that declaration or the required feature is off. The config validator also enforces the vault's
-dependency on the computer and the wallet's dependency on both.
+The planner leaves out parts whose feature is off. When a part needs another feature’s part, name
+the feature in `requires` and the part in `needs`. The planner rejects a selected part if you omit
+the required feature from `requires` or that feature is off. The config validator also enforces the
+vault's dependency on the computer and the wallet's dependency on both.
 
-In a core part, declare optional parts in `uses` and look them up when needed. The planner rejects a
-core part that lists an optional part in `needs`. With `uses`, you can look up an optional part
-before it starts. The lookup returns `null` if the part is absent or has yet to start. For planned
-parts, the graph rejects undeclared reads, unknown dependency names and cycles in hard dependencies.
+When you use `defineFeature`, put a required feature's definition in `needs`. For example, put
+`vaultFeature` in the wallet's `needs`. The planner then requires the vault and starts it before the
+wallet. The log reads each feature's `history.projections` even when the feature is off. Only
+enabled features supply their configuration and runtime contributions.
+
+Use `needsIfEnabled` when a core part needs an optional value at startup. For example, when the
+phone is on, the server waits for its connector before assembling actions. With the phone off, the
+lookup returns `null`. Use `uses` when the dependency can start later. A lookup can then return
+`null` even with the feature on. The planner rejects a core part that lists a feature part in
+`needs`, unknown dependency names and cycles in startup order. The reader rejects undeclared reads.
+See [the composition root](../code-layout.md#the-composition-root) for startup failures and cleanup.
 
 ## Live work
 

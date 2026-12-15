@@ -11,6 +11,7 @@ import type { NotebookStore } from '@heynixie/notebook';
 import type { Projects } from '@heynixie/projects';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import type { TurnInputs } from '@heynixie/turn-inputs';
+import type { collectToolActions } from '../action/collect-tool-actions';
 import type { ServerCoding } from '../coding/create-server-coding';
 import type { ConversationImp } from '../conversation/start-conversation-imp';
 import type {
@@ -19,15 +20,13 @@ import type {
   ConversationSearch,
 } from '../conversation/types';
 import type { StartedErasureRunner } from '../erasure/start-erasure-runner';
+import type { runtimeFeatures } from '../feature/runtime-features';
 import type { Contribution } from '../feature/types';
 import type { ServerMail } from '../mail/create-server-mail';
-import type { PhonePart } from '../phone/start-phone-part';
 import type { ServerResetControl } from '../server/build-server-reset';
 import type { ServerParts } from '../types';
 import type { APIGate } from '../utils/build-api-gate';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
-import type { VaultPart } from '../vault/start-vault-part';
-import type { WalletPart } from '../wallet/start-wallet-part';
 import type { ServerInputs } from './server-inputs';
 import type { CallsPart } from './start-calls-part';
 import type { CodeRunPart } from './start-code-run-part';
@@ -35,7 +34,13 @@ import type { GoogleToolsPart } from './start-google-tools-part';
 import type { RenderPart } from './start-render-part';
 import type { Tools } from './tools';
 
-export interface ServerPartValues {
+export type ServerPartValues = CorePartValues & {
+  readonly [Feature in (typeof runtimeFeatures)[number] as Feature['part']['name']]: Awaited<
+    ReturnType<Feature['part']['start']>
+  >;
+};
+
+export interface CorePartValues {
   readonly inputs: ServerInputs;
   readonly state: ServerParts['state'];
   readonly context: Pick<ServerParts, 'apiContext' | 'inForce' | 'spendContext'> & {
@@ -47,9 +52,6 @@ export interface ServerPartValues {
   readonly sandbox_adapter: Tools['adapter'];
   readonly web_fetch: Tools['webFetch'];
   readonly computer: ComputerTools;
-  readonly phone: PhonePart;
-  readonly vault: VaultPart;
-  readonly wallet: WalletPart;
   readonly vault_default_group: void;
   readonly vault_pending_sweep: void;
   readonly vault_tap_sweep: void;
@@ -58,7 +60,12 @@ export interface ServerPartValues {
   readonly web_search: ConversationSearch;
   readonly image_tools: ConversationImages;
   readonly listen_tool: ConversationListen;
-  readonly actions: Tools['actions'];
+  readonly actions: Tools['actions'] & {
+    readonly featureTools: Pick<
+      ReturnType<typeof collectToolActions>,
+      'computer' | 'communications'
+    >;
+  };
   readonly tool_endpoint: Pick<
     Tools,
     'definitions' | 'endpoint' | 'taskBounds' | 'readToolGroups'

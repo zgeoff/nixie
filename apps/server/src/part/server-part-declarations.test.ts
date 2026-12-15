@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { featureIDs } from '@heynixie/contract';
+import { PartPlanError } from './part-plan-error';
 import { planPartOrder } from './plan-part-order';
 import { planParts } from './plan-parts';
 import { serverPartDeclarations } from './server-part-declarations';
@@ -200,4 +201,31 @@ test('it starts the push notifier before the pending sweep, so the first sweepâ€
   const order = planPartOrder(plan.parts, plan.leftOut).map((declaration) => declaration.name);
 
   expect(order.indexOf('push_notices')).toBeLessThan(order.indexOf('vault_pending_sweep'));
+});
+
+test('it starts the vault before the wallet and every enabled tool provider before actions in reverse order', () => {
+  const plan = planParts(featureIDs, [
+    ...serverPartDeclarations.toReversed(),
+    { name: 'inputs', needs: [], start: () => Promise.reject(new Error('never started')) },
+  ]);
+
+  const order = planPartOrder(plan.parts, plan.leftOut).map((part) => part.name);
+
+  expect(order.filter((name) => ['vault', 'wallet', 'actions'].includes(name))).toStrictEqual([
+    'vault',
+    'wallet',
+    'actions',
+  ]);
+
+  expect(order.filter((name) => ['phone', 'actions'].includes(name))).toStrictEqual([
+    'phone',
+    'actions',
+  ]);
+});
+
+test('it rejects the wallet before startup when its vault dependency is off', () => {
+  expect(() => planParts(['wallet', 'computer'], serverPartDeclarations)).toThrowWithMessage(
+    PartPlanError,
+    /wallet.*requires the vault feature/u,
+  );
 });

@@ -380,7 +380,7 @@ export async function startConversationEndpoint(
       ? []
       : [tools.buildCodingStart({ messaging, bounds, relatedMemory })]),
     ...tools.mail,
-    ...tools.phone,
+    ...tools.communications,
     ...(options.config.mcp === undefined ? [] : [buildMcpServersTool(tools.readMcp)]),
     ...tools.google,
     ...search,
