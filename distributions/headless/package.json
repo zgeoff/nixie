@@ -13,11 +13,13 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
+    "typecheck": "tsrs --fast --noEmit",
+    "demo": "bun src/main.ts"
   },
   "dependencies": {
     "@heynixie/core": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
+    "@heynixie/mail": "workspace:*",
     "zod": "catalog:"
   }
 }

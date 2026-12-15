@@ -1,2 +1,2 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'mail';
+export { mail, message, type Message } from './mail.ts';
+export { openFakeOutbox, type Outbox } from './open-fake-outbox.ts';
