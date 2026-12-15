@@ -5,8 +5,9 @@ web client. On rollback, deploy the web client before the server. Before rolling
 older release's compatibility with the database, configuration and shared formats. See
 [release compatibility](../architecture/platform/releases.md#database-upgrades-and-rollback).
 
-nixie reads definitions and config only as the running release defines them, so update the
-definitions repo in the same deploy as the release.
+nixie reads definitions and config only as the running release defines them. Change the definitions
+repo as soon as the new release runs, because the release before it may refuse what the new one
+needs.
 
 ## Upgrade
 
@@ -63,7 +64,7 @@ definitions repo in the same deploy as the release.
      sender known or write a rule that covers them.
    - Check each allow rule that lists no `destinations`. It covers any destination. To limit it to
      the places you know, your own places and the places of a task, write
-     `destinations: ['@known', '@self', '@task']` into it.
+     `destinations: ['@known', '@owner', '@task']` into it.
    - Remove the `trust` field from each entry of `places.yaml`, because the seed refuses a file that
      still holds it. Write a [place rule](../architecture/policy/decision-point.md#place-rules) in a
      rules file for each trust other than known.

@@ -68,8 +68,9 @@ in permissions that comes from inside nixie. See [rules](../policy/rules.md).
 ## Places
 
 `places.yaml` lists sites and mail domains, each with an optional `name`. The seed adds each entry
-to the directory with the mark `known`. A place rule belongs in a rules file, and a `trust` field in
-`places.yaml` is an unknown field. An address, a number or a handle never comes from the repo.
+to the directory with the mark `known`. A place rule belongs in a rules file, and the seed refuses a
+`places.yaml` that holds any other field, such as `trust`. An address, a number or a handle never
+comes from the repo.
 
 The snapshot lists each marked place by its ID and mark, never its key, so a call decides under the
 marks it started with.

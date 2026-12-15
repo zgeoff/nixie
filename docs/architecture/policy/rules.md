@@ -81,7 +81,8 @@ still approve an increase in permissions that a change inside nixie proposes. In
 rule files, nixie skips an allow with an unknown top-level field and drops the field from an ask or
 deny. Keep that distinction so a release cannot grant wider authority by ignoring a restriction it
 does not understand. Nixie also refuses a rules file with a destination that starts with `@` and is
-no keyword, and the fault names it.
+neither a keyword nor `@self`, and the fault names it. The
+[decision point](decision-point.md#destinations) lists the keywords and what `@self` means.
 
 Nixie gives a change made inside nixie priority over the repo entry with the same ID, even if the
 change removes the rule. The one exception is a job's rule change, which a seed retires when the
