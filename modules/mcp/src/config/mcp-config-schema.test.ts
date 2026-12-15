@@ -4,6 +4,7 @@ import { buildMcpConfigSchema } from './mcp-config-schema';
 test('it defaults the listing timeout and an empty server list', () => {
   expect(buildMcpConfigSchema(false).parse({})).toStrictEqual({
     listingTimeoutSeconds: 10,
+    resultTextChars: 100_000,
     servers: {},
   });
 });

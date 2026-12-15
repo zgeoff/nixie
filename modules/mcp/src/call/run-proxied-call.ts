@@ -47,7 +47,7 @@ export async function runProxiedCall(
   return sent.kind === 'answered'
     ? {
         kind: 'answered',
-        outcome: buildCallOutcome(request.tool, request.form, sent.answer),
+        outcome: buildCallOutcome(request.tool, request.form, sent.answer, calls.resultTextChars),
       }
     : { kind: 'failed', text: `${request.tool} ${sent.message}` };
 }

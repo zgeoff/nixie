@@ -22,8 +22,13 @@ const imageBlockSchema = z.object({
 
 // A tool whose pinned form has no output schema returns `{ text }`: the text blocks joined by a
 // blank line, the image blocks as images, and a last line that counts every block the proxy drops.
-// A server's own error keeps its text.
-export function buildCallOutcome(tool: string, form: ToolForm, answer: unknown): ToolOutcome {
+// A text past the limit is cut, and so is a server's error text. Structured content is never cut.
+export function buildCallOutcome(
+  tool: string,
+  form: ToolForm,
+  answer: unknown,
+  textLimitChars: number,
+): ToolOutcome {
   const parsed = serverResultSchema.safeParse(answer);
 
   if (!parsed.success) {
@@ -46,7 +51,11 @@ export function buildCallOutcome(tool: string, form: ToolForm, answer: unknown):
   const dropped = content.length - texts.length - images.length;
 
   if (isError === true) {
-    return { status: 'ok', result: { text: texts.join('\n\n') }, isError: true };
+    return {
+      status: 'ok',
+      result: { text: cutText(texts.join('\n\n'), textLimitChars) },
+      isError: true,
+    };
   }
 
   if (form.outputSchema !== null) {
@@ -68,7 +77,18 @@ export function buildCallOutcome(tool: string, form: ToolForm, answer: unknown):
 
   return {
     status: 'ok',
-    result: { text: lines.join('\n\n') },
+    result: { text: cutText(lines.join('\n\n'), textLimitChars) },
     ...(images.length === 0 ? {} : { images }),
   };
+}
+
+function cutText(text: string, limitChars: number): string {
+  if (text.length <= limitChars) {
+    return text;
+  }
+
+  const total = text.length.toLocaleString('en-US');
+  const shown = limitChars.toLocaleString('en-US');
+
+  return `${text.slice(0, limitChars)}\n[the server returned ${total} characters; the first ${shown} are shown]`;
 }

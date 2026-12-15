@@ -5,6 +5,7 @@ import { reservedServerIDs } from './reserved-server-ids';
 
 export const serverIDPattern = /^[a-z][a-z0-9]{1,15}$/u;
 const defaultListingTimeoutSeconds = 10;
+const defaultResultTextChars = 100_000;
 
 export type McpServerConfig = z.output<ReturnType<typeof buildServerSchema>>;
 
@@ -13,6 +14,7 @@ export type McpServerConfig = z.output<ReturnType<typeof buildServerSchema>>;
 export function buildMcpConfigSchema(isTestBuild: boolean) {
   return z.strictObject({
     listingTimeoutSeconds: z.number().int().positive().default(defaultListingTimeoutSeconds),
+    resultTextChars: z.number().int().positive().default(defaultResultTextChars),
     servers: z
       .record(
         z

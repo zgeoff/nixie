@@ -5,6 +5,7 @@ import { buildProxiedTool } from './build-proxied-tool';
 
 test('it keeps the braces in a proxied tool description and in its field descriptions as written', () => {
   const calls: ProxyCalls = {
+    resultTextChars: 100_000,
     clear: () => Promise.resolve({ kind: 'cleared', pinnedHash: null }),
     send: () => Promise.resolve({ kind: 'failed', message: 'was never called' }),
   };

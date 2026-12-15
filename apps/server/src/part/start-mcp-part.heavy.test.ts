@@ -60,6 +60,7 @@ async function setupTest() {
     },
     {
       listingTimeoutSeconds: 5,
+      resultTextChars: 100_000,
       servers: { tracker: standIn.facts },
     },
     { find: () => null },

@@ -104,6 +104,7 @@ export async function startStandInMcp(options: StandInMcpOptions = {}): Promise<
       backend: held.backend,
       servers: { tracker: { ...facts, ...changed } },
       listingTimeoutSeconds: options.listingTimeoutSeconds ?? 5,
+      resultTextChars: 100_000,
       takenModelNames: () => new Set(),
       readOverrides: async () => {
         await options.holdOverrides?.();

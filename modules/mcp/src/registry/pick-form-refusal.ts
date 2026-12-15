@@ -7,6 +7,7 @@ import { buildProxiedTool } from './build-proxied-tool';
 
 // The calls of a build that only asks the registry whether it accepts the form: nothing runs.
 const checkOnlyCalls: ProxyCalls = {
+  resultTextChars: 100_000,
   clear: () => Promise.resolve({ kind: 'cleared', pinnedHash: null }),
   send: () => Promise.resolve({ kind: 'failed', message: 'was never called' }),
 };

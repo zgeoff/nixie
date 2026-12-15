@@ -11,7 +11,7 @@ test('it joins the text blocks by a blank line when the pinned form has no outpu
   };
 
   expect(
-    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer),
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 100_000),
   ).toStrictEqual({
     status: 'ok',
     result: { text: 'one\n\ntwo' },
@@ -29,7 +29,7 @@ test('it returns image blocks as images and counts every other block in a last l
   };
 
   expect(
-    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer),
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 100_000),
   ).toStrictEqual({
     status: 'ok',
     result: { text: 'one\n\n[2 other blocks were dropped]' },
@@ -41,7 +41,7 @@ test('it ignores structured content when the pinned form has no output schema', 
   const answer = { content: [{ type: 'text', text: 'one' }], structuredContent: { id: 'x' } };
 
   expect(
-    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer),
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 100_000),
   ).toStrictEqual({
     status: 'ok',
     result: { text: 'one' },
@@ -56,7 +56,7 @@ test('it returns the structured content of a tool whose pinned form has an outpu
 
   const answer = { content: [{ type: 'text', text: '{}' }], structuredContent: { id: 'x' } };
 
-  expect(buildCallOutcome('tracker.item_get', form, answer)).toStrictEqual({
+  expect(buildCallOutcome('tracker.item_get', form, answer, 100_000)).toStrictEqual({
     status: 'ok',
     result: { id: 'x' },
   });
@@ -69,7 +69,7 @@ test('it returns an error when a tool with an output schema answers with no stru
   });
 
   expect(
-    buildCallOutcome('tracker.item_get', form, { content: [{ type: 'text', text: 'x' }] }),
+    buildCallOutcome('tracker.item_get', form, { content: [{ type: 'text', text: 'x' }] }, 100_000),
   ).toStrictEqual({
     status: 'error',
     message: 'tracker.item_get answered with no structured content',
@@ -84,7 +84,7 @@ test('it keeps the text of a server error, whatever the output schema says', () 
 
   const answer = { content: [{ type: 'text', text: 'no such item' }], isError: true };
 
-  expect(buildCallOutcome('tracker.item_get', form, answer)).toStrictEqual({
+  expect(buildCallOutcome('tracker.item_get', form, answer, 100_000)).toStrictEqual({
     status: 'ok',
     result: { text: 'no such item' },
     isError: true,
@@ -93,7 +93,7 @@ test('it keeps the text of a server error, whatever the output schema says', () 
 
 test('it returns an error for an answer that is no result', () => {
   expect(
-    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), 'nope'),
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), 'nope', 100_000),
   ).toStrictEqual({
     status: 'error',
     message: 'tracker.item_get answered in a form that nixie cannot read',
@@ -112,8 +112,57 @@ test('it returns an error when structured content breaks the output schema', () 
 
   const answer = { content: [], structuredContent: { count: 'three' } };
 
-  expect(buildCallOutcome('tracker.item_get', form, answer)).toStrictEqual({
+  expect(buildCallOutcome('tracker.item_get', form, answer, 100_000)).toStrictEqual({
     status: 'error',
     message: 'tracker.item_get answered outside its output schema',
+  });
+});
+
+test('it keeps the head of a text past the limit and ends with its length', () => {
+  const answer = { content: [{ type: 'text', text: `${'a'.repeat(1000)}${'b'.repeat(1000)}` }] };
+
+  expect(
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 1000),
+  ).toStrictEqual({
+    status: 'ok',
+    result: {
+      text: `${'a'.repeat(1000)}\n[the server returned 2,000 characters; the first 1,000 are shown]`,
+    },
+  });
+});
+
+test('it keeps a text at the limit as it is', () => {
+  const answer = { content: [{ type: 'text', text: 'a'.repeat(1000) }] };
+
+  expect(
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 1000),
+  ).toStrictEqual({ status: 'ok', result: { text: 'a'.repeat(1000) } });
+});
+
+test('it cuts the text of a server error the same way', () => {
+  const answer = { content: [{ type: 'text', text: 'e'.repeat(30) }], isError: true };
+
+  expect(
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 10),
+  ).toStrictEqual({
+    status: 'ok',
+    result: {
+      text: `${'e'.repeat(10)}\n[the server returned 30 characters; the first 10 are shown]`,
+    },
+    isError: true,
+  });
+});
+
+test('it never cuts structured content', () => {
+  const form = buildToolForm({
+    name: 'item_get',
+    outputSchema: { type: 'object', properties: { body: { type: 'string' } } },
+  });
+
+  const answer = { content: [], structuredContent: { body: 'x'.repeat(50) } };
+
+  expect(buildCallOutcome('tracker.item_get', form, answer, 10)).toStrictEqual({
+    status: 'ok',
+    result: { body: 'x'.repeat(50) },
   });
 });
