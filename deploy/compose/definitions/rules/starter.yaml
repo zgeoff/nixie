@@ -134,6 +134,7 @@ allow-service-writes:
       gmail.draft,
       calendar.create_event,
       calendar.change_event,
+      calendar.cancel_event,
       drive.create,
       drive.change,
     ]

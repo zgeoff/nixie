@@ -263,6 +263,21 @@ test('it compares every former note call under the starter rules and broad custo
   ]);
 });
 
+test('it still allows cancelling an event without guests', async () => {
+  const ctx = setupTest();
+  const tool = 'calendar.cancel_event';
+
+  const result = await ctx.buildDecisions(
+    ['write'],
+    ctx.starter,
+  )(buildPolicyCall({ tool, toolList: [tool], destinations: [] }));
+
+  expect([result.decision.outcome, result.decision.rule?.id]).toStrictEqual([
+    'allow',
+    'allow-service-writes',
+  ]);
+});
+
 test.each([
   'gmail.label',
   'gmail.draft',
