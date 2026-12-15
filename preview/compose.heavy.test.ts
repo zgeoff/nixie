@@ -14,7 +14,12 @@ async function setupTest() {
   const runHealthcheck = (port: number): Promise<number> => {
     const script = String(Reflect.get(new Object(command), 3));
 
-    const child = Bun.spawn(['bun', '-e', script.replace('127.0.0.1:8080', `127.0.0.1:${port}`)], {
+    // the script also reads the report schema from the image's app folder, which is the repo here
+    const local = script
+      .replace('127.0.0.1:8080', `127.0.0.1:${port}`)
+      .replace('/app/', `${join(import.meta.dir, '..')}/`);
+
+    const child = Bun.spawn(['bun', '-e', local], {
       stdout: 'ignore',
       stderr: 'ignore',
     });
@@ -32,9 +37,10 @@ test('it checks health with a bun command, not a command that starts nixie', asy
 });
 
 test.each([
-  { name: 'ready', status: 200, body: '{"status":"ready"}', code: 0 },
-  { name: 'degraded', status: 200, body: '{"status":"degraded"}', code: 1 },
-  { name: 'unready', status: 503, body: '{"status":"unready"}', code: 1 },
+  { name: 'ready', status: 200, body: '{"status":"ready","parts":{}}', code: 0 },
+  { name: 'degraded', status: 200, body: '{"status":"degraded","parts":{}}', code: 1 },
+  { name: 'unready', status: 503, body: '{"status":"unready","parts":{}}', code: 1 },
+  { name: 'a report with no parts', status: 200, body: '{"status":"ready"}', code: 1 },
   { name: 'not JSON', status: 200, body: 'starting', code: 1 },
 ])('it exits $code when the server answers $name', async (row) => {
   const ctx = await setupTest();
@@ -63,4 +69,20 @@ test('it exits 1 when nothing listens on the server port', async () => {
   const code = await ctx.runHealthcheck(port);
 
   expect(code).toBe(1);
+});
+
+test('it gives the enrolment service the same model route as nixie', async () => {
+  const text = await Bun.file(join(import.meta.dir, 'compose.yaml')).text();
+
+  const compose: unknown = Bun.YAML.parse(text);
+  const services: unknown = Reflect.get(new Object(compose), 'services');
+
+  const route = (name: string): unknown => {
+    const service: unknown = Reflect.get(new Object(services), name);
+    const environment: unknown = Reflect.get(new Object(service), 'environment');
+
+    return Reflect.get(new Object(environment), 'NIXIE_PREVIEW_MODEL_ROUTE');
+  };
+
+  expect(route('enrol')).toBe(route('nixie'));
 });

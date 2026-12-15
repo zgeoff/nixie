@@ -213,3 +213,32 @@ test('it writes the routed config for a command other than serve when none exist
   expect(code).toBe(0);
   expect(routedText).toInclude('https://api.anthropic.com/preview-a');
 });
+
+test('it rewrites the routed config when serve follows a flag', async () => {
+  const ctx = await setupTest();
+
+  const run = (route: string, args: readonly string[]): Promise<number> => {
+    const child = Bun.spawn(['sh', ctx.script, ...args], {
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        NIXIE_PREVIEW_ROOT: ctx.root,
+        NIXIE_PREVIEW_MODEL_ROUTE: route,
+      },
+      stdout: 'ignore',
+      stderr: 'inherit',
+    });
+
+    return child.exited;
+  };
+
+  const first = await run('preview-a', ['serve']);
+  const second = await run('preview-b', ['--live', 'serve']);
+
+  const routedText = await readFile(
+    join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
+    'utf8',
+  );
+
+  expect([first, second]).toStrictEqual([0, 0]);
+  expect(routedText).toInclude('https://api.anthropic.com/preview-b');
+});

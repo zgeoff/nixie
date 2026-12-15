@@ -14,7 +14,9 @@ export async function readHealthAddress(path: string): Promise<HealthAddress> {
 
   const raw = parseYAML(path, text);
   const section = isRecord(raw) ? raw['server'] : undefined;
-  const copy = isRecord(section) ? { ...section } : (section ?? {});
+
+  // only a missing section takes the defaults; an explicit null is refused, as the full loader does
+  const copy = copySection(section);
   const server = parseServerSection(path, copy);
 
   // A server on a wildcard address answers on loopback inside its container.
@@ -29,6 +31,14 @@ function parseYAML(path: string, text: string): unknown {
   } catch {
     throw new Error(`nixie refuses the deployment configuration in ${path}: it is not YAML`);
   }
+}
+
+function copySection(section: unknown): unknown {
+  if (isRecord(section)) {
+    return { ...section };
+  }
+
+  return section === undefined ? {} : section;
 }
 
 function parseServerSection(path: string, section: unknown) {

@@ -25,7 +25,14 @@ config=$app/preview/config.yaml
 if [ -n "${NIXIE_PREVIEW_MODEL_ROUTE:-}" ]; then
   config=$state/config.yaml
 
-  if [ "${1:-serve}" = serve ] || [ ! -f "$config" ]; then
+  # serve may follow a flag, as in `--live serve`, so any argument named serve rewrites the file
+  rewrite=false
+  [ "$#" -eq 0 ] && rewrite=true
+  for arg in "$@"; do
+    [ "$arg" = serve ] && rewrite=true
+  done
+
+  if [ "$rewrite" = true ] || [ ! -f "$config" ]; then
     staged=$config.$$
     bun --define NIXIE_TEST_BUILD=true "$app/apps/server/src/run-preview-route-config.ts" \
       --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$staged" \

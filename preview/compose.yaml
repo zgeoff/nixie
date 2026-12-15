@@ -35,8 +35,9 @@ services:
         - bun
         - -e
         - |
+          const { healthReportSchema } = await import('/app/modules/ops/src/health/health-report-schema.ts');
           const response = await fetch('http://127.0.0.1:8080/health/ready', { signal: AbortSignal.timeout(3000) });
-          const report = await response.json();
+          const report = healthReportSchema.parse(await response.json());
           process.exit(report.status === 'ready' ? 0 : 1);
       interval: 5s
       timeout: 5s
@@ -52,6 +53,9 @@ services:
   enrol:
     image: nixie-preview:local
     command: ['enrol-code']
+    # the same route as nixie, so a command that finds no routed file writes the one nixie would
+    environment:
+      NIXIE_PREVIEW_MODEL_ROUTE: ${PREVIEW_MODEL_ROUTE:-}
     volumes:
       - data:/data
       - secrets:/var/lib/nixie-preview

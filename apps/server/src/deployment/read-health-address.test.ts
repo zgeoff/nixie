@@ -64,3 +64,11 @@ test('it refuses a server port that is out of range', async () => {
 
   expect(readHealthAddress(ctx.path)).rejects.toThrow(/server\.port/u);
 });
+
+test('it refuses a server section that is null, as the full loader does', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.path, 'server: null\n');
+
+  expect(readHealthAddress(ctx.path)).rejects.toThrow(/server/u);
+});

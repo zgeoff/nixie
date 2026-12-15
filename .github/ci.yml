@@ -24,6 +24,7 @@ slow-tests:
       - guests/**
       - libs/**
       - modules/**
+      - preview/**
       - scripts/**
   test-e2e:
     run-when-changed:
