@@ -10,9 +10,9 @@ model sends waits for the user's approval, unless an "Always allow" rule covers 
   window.
 - no-wake: a text from a number that no rule names is stored and wakes nothing.
 - wake: a matching text starts a turn, and the model reads it as outside content.
-- send: `phone.send` waits on the approvals page on a card that names the number. After "Always
-  allow" on the card, later sends to that number run without a card, and a send to another number
-  still waits.
+- send: on the approvals page, check the number on the `phone.send` card. Expand "Remember a
+  permission" and choose "Always allow" for that number. Check that nixie sends the next text to
+  that number without asking and still asks for another number.
 
 ## How a user reaches it
 

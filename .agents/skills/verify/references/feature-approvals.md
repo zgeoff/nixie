@@ -11,12 +11,16 @@ deletes, such as `forget.message`.
 - empty: with nothing waiting, the approvals page says so.
 - held-call: the approvals page, `/proposals`, lists the call under its risk group, such as
   "Routine", then under the task that made it, as a collapsed entry.
-- card: expanded, the entry shows the call's input, why it was held, the task, how it came about,
-  when it lapses, and the buttons "Run <tool>", "Defer" and "Decline".
+- card: expand the entry to check the input, why nixie held the call, the task and the deadline. The
+  user can approve the call once, defer it or decline it.
+- permissions: when the user can save a permission, expand "Remember a permission" to see the
+  choices. Check that the call still waits until the user chooses an answer. For site permissions,
+  see the [places map](feature-places.md). For "Always allow", see the
+  [phone map](feature-phone.md).
 - batch: each routine entry has a "Select" checkbox, and the group has "Approve selected" and
   "Approve all routine".
-- approve: "Run <tool>" settles the proposal as approved, nixie runs the call, and the model's next
-  turn reads the outcome. For `forget.message`, the erased message leaves the conversation page.
+- approve: once the user approves a call, nixie runs it and the model reads the outcome. For
+  `forget.message`, the erased message leaves the conversation page.
 - decline: "Decline" settles the proposal, and the model's next turn reads the decline.
 - links: the page links "Mandates" and "Rules", which the [mandates map](feature-mandates.md) and
   the [rules map](feature-rules.md) cover.
@@ -24,7 +28,8 @@ deletes, such as `forget.message`.
 ## How a user reaches it
 
 - The model calls a tool that an ask rule holds, during a turn of the conversation.
-- Open "Proposals" in the main navigation, expand the entry, and press "Run <tool>" or "Decline".
+- Open "Proposals" in the main navigation and expand the entry. For a browser click or fill, press
+  "Allow once" as the [computer map](feature-computer.md) describes.
 
 ## How to drive it
 

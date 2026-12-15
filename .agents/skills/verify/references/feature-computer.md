@@ -13,10 +13,13 @@ computer page shows the desktop live, and the user can take it over and hand it 
   the starter rule `allow-shell`.
 - browser: `computer.browser_open`, `computer.browser_navigate` and `computer.browser_reload` run at
   once on a site that no place names, and nixie stores each page it loads.
+- browser controls: on a held `computer.browser_click` or `computer.browser_fill`, check the site
+  and what the assistant wants to do. "Allow once" approves this attempt. The browser can reuse a
+  control number, so check that nixie never offers "Always allow" for these calls.
 - screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits on a
-  card. Check the site and click point on the card. Look for a button to run the click and buttons
-  to trust the place. Expect a screenshot with the result when it fits and the next request still
-  includes it.
+  card. Check the site and click point on the card. For site trust, expand "Remember a permission"
+  as the [places map](feature-places.md) describes. Expect a screenshot with the result when it fits
+  and the next request still includes it.
 - turn-details: the conversation names each call in the turn's details. Expanded, the group "Tools"
   holds a region per call, with its input, its result and "Forget this result".
 - watch: `/computer` shows the desktop as an image, and a status that says whether the computer is
@@ -48,9 +51,21 @@ bun verify browser snapshot --wait-ms 20000 --until-text 'The assistant opened t
 bun verify db query "select url from web_fetch_pages"
 ```
 
-Queue the reply for the turn after the answer. Read the held click on the approvals page. Approve it
-with "Run computer.screen_click to <host>" for the site and port on the card. Check that the latest
-outcome belongs to the click and the model's input includes the result.
+For browser controls, keep the tab and port from the open page. Queue each tool call with
+`action script-reply --text '<reply>' --mcp-call '{"tool":"<tool>","input":{...}}'`. Send a message
+after each queued reply as the [chat map](feature-chat.md) describes.
+
+- Give `computer.browser_navigate` the `tab` and the full `url` of `/login` on the same site. Read
+  the control numbers in the latest snapshot.
+- For `computer.browser_fill`, pass the `tab`, the email field's number as `element` and an invented
+  address as `value`. Queue a reply before pressing "Allow once". Repeat the fill to check that
+  nixie asks again.
+- For `computer.browser_click`, pass the `tab` and the sign-in button's number as `element`. Check
+  the permissions under "Remember a permission" before you answer.
+
+For a screen click, queue the reply for the turn after the answer. Read the held click on the
+approvals page. Approve it with "Run computer.screen_click to <host>" for the site and port on the
+card. Check that the latest outcome belongs to the click and the model's input includes the result.
 
 ```wringer
 bun verify action use-computer --kind screen --text 'The assistant clicked the middle of the screen.'

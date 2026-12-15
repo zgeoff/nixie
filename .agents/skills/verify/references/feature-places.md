@@ -16,15 +16,16 @@ page, and can also trust a place from the card of a held call.
   `place-act`, and a blocked site in `place-blocked`, as changes of the user's own.
 - one-answer: once a site is at Read, `web.fetch` and `computer.browser_open` on it both run with no
   card, and one rule allowed both.
-- trust-card: the card of a held call on a site offers "Trust this place to read" and "Trust this
-  place to act" beside the approval. Both take a passkey. "Trust this place to read" approves the
-  call and adds the site to `place-read`.
+- trust-card: under "Remember a permission", check the site before choosing "Trust this place to
+  read" or "Trust this place to act". Both choices require a passkey and approve the waiting call.
+  With Read, nixie adds the site to `place-read`. With Act, nixie adds it to `place-read` and
+  `place-act`.
 
 ## How a user reaches it
 
 - Open "Places" in the main navigation.
-- Expand a held call on the approvals page, as the [approvals map](feature-approvals.md) says, and
-  press a trust button.
+- Expand a held call on the approvals page, as the [approvals map](feature-approvals.md) says. Open
+  "Remember a permission" to choose a trust level.
 
 ## How to drive it
 
@@ -52,8 +53,8 @@ bun verify db query "select payload, decision from records where kind = 'tool_ca
 
 For a site at Act, raise it with `action trust-site --domain pages.test --trust act`, run
 `action use-computer --kind screen`, and read the decision of the call, which names `place-act`. For
-the trust card, run `use-computer --kind screen` on a site at Read or below, and answer its card as
-the [computer map](feature-computer.md) says.
+the trust card, open a site at Read or below as the [computer map](feature-computer.md) describes.
+Run `action use-computer --kind screen` and expand "Remember a permission" on the card.
 
 ## Gotchas
 
