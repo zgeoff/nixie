@@ -42,9 +42,10 @@ test.each([
   'it bundles every migration of the schema in number order into the $kind bundle',
   async (row) => {
     const bundle = await readTestBundle(row.isTestBuild);
+    const mainText = await Bun.file(bundle.entry).text();
 
     const positions = nixieSchema.migrations.map((migration) =>
-      bundle.mainText.indexOf(JSON.stringify(migration.name).slice(1, -1)),
+      mainText.indexOf(JSON.stringify(migration.name).slice(1, -1)),
     );
 
     expect(positions).toSatisfyAll((position: number) => position >= 0);

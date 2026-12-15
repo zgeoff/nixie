@@ -14,7 +14,7 @@ if (import.meta.main) {
   const [release, testBuild] = await Promise.all([readTestBundle(false), readTestBundle(true)]);
 
   const faults = collectSourceDirFaults(
-    { test: testBuild.mainText, release: release.mainText },
+    { test: await Bun.file(testBuild.entry).text(), release: await Bun.file(release.entry).text() },
     join(import.meta.dir, '..', '..', '..', '..', 'modules', 'sessions', 'src', 'task'),
   );
 
