@@ -21,6 +21,8 @@ test('it lets a publisher for another slot depend on actions', async () => {
   const selected = collectPublications([...runtimeFeatures, unrelated], Object.values(toolActions));
 
   expect(selected.map((publication) => publication.name)).toStrictEqual([
+    'voice',
+    'voice',
     'phone',
     'vault',
     'wallet',

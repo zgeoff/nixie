@@ -8,6 +8,8 @@ interface ToolActions {
 }
 
 export const toolActions = {
+  callTools: createSlot<ToolDefinition>(),
+  ringTools: createSlot<ToolDefinition>(),
   computer: createSlot<ToolActions>(),
   communications: createSlot<ToolActions>(),
 };

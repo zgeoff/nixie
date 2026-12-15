@@ -77,7 +77,10 @@ test.each(['web_fetch', 'actions', 'tool_endpoint'])(
 );
 
 test.each([
-  { part: 'calls', feature: 'voice' },
+  { part: 'voice', feature: 'voice' },
+  { part: 'voice_steps', feature: 'voice' },
+  { part: 'speech', feature: 'voice' },
+  { part: 'ring_delivery', feature: 'voice' },
   { part: 'calls_sweep', feature: 'voice' },
   { part: 'device_streams', feature: 'devices' },
   { part: 'device_wakes', feature: 'devices' },
@@ -94,18 +97,23 @@ test('it leaves each part of calls and devices out of the plan when the config h
   const plan = planParts(['google', 'mcp'], serverPartDeclarations);
 
   expect({
-    left: [...plan.leftOut].filter((name) => /^(?:calls|device_|render)/u.test(name)).toSorted(),
+    left: [...plan.leftOut]
+      .filter((name) => /^(?:calls|voice|speech|ring_delivery|device_|render)/u.test(name))
+      .toSorted(),
     planned: plan.parts
       .map((part) => part.name)
-      .filter((name) => /^(?:calls|device_|render)/u.test(name)),
+      .filter((name) => /^(?:calls|voice|speech|ring_delivery|device_|render)/u.test(name)),
   }).toStrictEqual({
     left: [
-      'calls',
       'calls_sweep',
       'device_show_clocks',
       'device_streams',
       'device_wakes',
       'render',
+      'ring_delivery',
+      'speech',
+      'voice',
+      'voice_steps',
     ],
     planned: [],
   });
@@ -228,4 +236,33 @@ test('it rejects the wallet before startup when its card provider is off', () =>
     PartPlanError,
     /wallet.*needs payment_cards/u,
   );
+});
+
+test('it starts speech and ring delivery before voice and waits for the call sweep before readiness with declarations reversed', () => {
+  const plan = planParts(
+    ['voice'],
+    [
+      ...serverPartDeclarations.toReversed(),
+      { name: 'inputs', needs: [], start: () => Promise.reject(new Error('never started')) },
+    ],
+  );
+
+  const order = planPartOrder(plan.parts, plan.leftOut).map((part) => part.name);
+
+  expect(order.slice(0, order.indexOf('voice'))).toIncludeAllMembers(['speech', 'ring_delivery']);
+
+  const chain: typeof order = [
+    'voice',
+    'actions',
+    'tool_endpoint',
+    'voice_steps',
+    'sandbox_runner',
+    'runners',
+    'calls_sweep',
+    'ready',
+  ];
+
+  expect(order.filter((name) => chain.includes(name))).toStrictEqual(chain);
+  expect(order.indexOf('voice_steps')).toBeLessThan(order.indexOf('http'));
+  expect(order.indexOf('voice')).toBeLessThan(order.indexOf('host_commands'));
 });

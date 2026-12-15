@@ -1,5 +1,4 @@
 import { createWatchTickets, defaultAPISettings } from '@heynixie/api';
-import { createCallsProcedures, redeemAudioTicket } from '@heynixie/calls';
 import { writeCodingChainSessions } from '@heynixie/coding';
 import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
@@ -231,12 +230,13 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   },
   {
     name: 'http',
+    needsIfEnabled: ['voice_steps'],
     needs: ['inputs', 'state', 'context', 'tools', 'api_gate'],
     uses: [
       'memory',
       'server_parts',
       'definitions_exports',
-      'calls',
+      'voice',
       'device_streams',
       'projects',
       'vault',
@@ -252,22 +252,17 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         tools: parts.get('tools'),
         apiContext: {
           ...parts.get('context').apiContext,
-          redeemAudioTicket: (ticket, identityID) => {
-            const calls = parts.find('calls');
-
-            return calls === null ? null : redeemAudioTicket(calls.context, ticket, identityID);
-          },
+          redeemAudioTicket: (ticket, identityID) =>
+            parts.find('voice')?.redeemAudioTicket(ticket, identityID) ?? null,
           readFeatureProcedures: () => {
-            const calls = parts.find('calls');
+            const voice = parts.find('voice');
             const streams = parts.find('device_streams');
             const vault = parts.find('vault');
             const wallet = parts.find('wallet');
 
             return {
               ...parts.get('context').apiContext.readFeatureProcedures?.(),
-              ...(calls === null
-                ? {}
-                : { calls: (api) => createCallsProcedures(calls.context, api) }),
+              ...voice?.procedures,
               ...(streams === null
                 ? {}
                 : buildDevicesFeatureProcedures(streams, () => parts.find('projects'))),

@@ -1,4 +1,6 @@
 import type { HostBackups } from '@heynixie/api';
+import type { RingPush, SpeechLayer } from '@heynixie/calls';
+import type { FakeSpeechLayer } from '@heynixie/calls/test-utils';
 import type { NoticeSend } from '@heynixie/channels';
 import type { Connections, DatabaseHeldBackend } from '@heynixie/connections/runtime';
 import type { ComputerTools } from '@heynixie/connectors/computer';
@@ -9,7 +11,7 @@ import type { Mcp } from '@heynixie/mcp';
 import type { LogIndex, StartedMemoryStore } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { Projects } from '@heynixie/projects';
-import type { SandboxRunner } from '@heynixie/sessions/runner';
+import type { CallStepHooks, SandboxRunner } from '@heynixie/sessions/runner';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { PaymentCards } from '@heynixie/wallet';
 import type { collectToolActions } from '../action/collect-tool-actions';
@@ -29,7 +31,6 @@ import type { ServerParts } from '../types';
 import type { APIGate } from '../utils/build-api-gate';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import type { ServerInputs } from './server-inputs';
-import type { CallsPart } from './start-calls-part';
 import type { CodeRunPart } from './start-code-run-part';
 import type { GoogleToolsPart } from './start-google-tools-part';
 import type { RenderPart } from './start-render-part';
@@ -65,7 +66,7 @@ export interface CorePartValues {
   readonly actions: Tools['actions'] & {
     readonly featureTools: Pick<
       ReturnType<typeof collectToolActions>,
-      'computer' | 'communications'
+      'computer' | 'communications' | 'callTools' | 'ringTools'
     >;
   };
   readonly tool_endpoint: Pick<
@@ -115,7 +116,9 @@ export interface CorePartValues {
   readonly sandbox_runner: SandboxRunner;
   readonly runners: void;
   readonly coding_sweep: void;
-  readonly calls: CallsPart;
+  readonly speech: { readonly layer: SpeechLayer | null; readonly fake: FakeSpeechLayer | null };
+  readonly ring_delivery: RingPush | null;
+  readonly voice_steps: CallStepHooks;
   readonly calls_sweep: void;
   readonly device_streams: DeviceStreams;
   readonly seed_poll: void;

@@ -1,4 +1,3 @@
-import { buildHangUpTool, buildRingTool, defaultRingsPerHour } from '@heynixie/calls';
 import { buildConnectionListTool } from '@heynixie/connections/runtime';
 import { buildFileSendTool } from '@heynixie/connectors/code';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
@@ -168,7 +167,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     needsIfEnabled: [
       'computer',
       'google_tools',
-      ...actionPublications.map((publication) => publication.name),
+      ...new Set(actionPublications.map((publication) => publication.name)),
     ],
     start: (parts) => {
       const options = parts.get('inputs').options;
@@ -211,7 +210,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     needs: ['inputs', 'context', 'web_fetch', 'actions', 'decisions', 'log_index'],
     uses: [
       'render',
-      'calls',
       'device_streams',
       'computer',
       'google_tools',
@@ -240,7 +238,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       );
 
       const definitionsExport = options.definitionsExport;
-      const calls = parts.find('calls');
       const google = parts.find('google_tools');
 
       return startConversationEndpoint(
@@ -342,19 +339,8 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
                   source: buildGitHubSkillSource(parts.get('web_fetch').readSkillPage),
                   repo: buildGitHubDefinitionsRepo(definitionsExport.repo),
                 },
-          callTools:
-            calls === null
-              ? []
-              : [buildHangUpTool(() => calls.context, parts.get('context').apiContext)],
-          ringTools:
-            calls === null
-              ? []
-              : [
-                  buildRingTool(
-                    () => calls.context,
-                    calls.context.voice?.rings_per_hour ?? defaultRingsPerHour,
-                  ),
-                ],
+          callTools: parts.get('actions').featureTools.callTools,
+          ringTools: parts.get('actions').featureTools.ringTools,
         },
       );
     },
