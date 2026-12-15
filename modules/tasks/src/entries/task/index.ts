@@ -201,7 +201,7 @@ export type { TaskMarkOutcome } from '../../task/write-task-mark-in-transaction'
 export { writeTaskMarkInTransaction } from '../../task/write-task-mark-in-transaction';
 export { readTaskClosedBy } from '../../task/read-task-closed-by';
 export type { TaskMark } from '../../task/read-task-mark';
-export { readTaskMark } from '../../task/read-task-mark';
+export { readTaskMarks } from '../../task/read-task-mark';
 export { taskInterruptedCodec } from '../../task/codec/task-interrupted-codec';
 export { recoveryNoticeCodec } from '../../pause/recovery-notice-codec';
 export { taskPauseRequestedCodec } from '../../pause/task-pause-requested-codec';

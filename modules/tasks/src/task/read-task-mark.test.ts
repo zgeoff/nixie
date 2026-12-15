@@ -5,7 +5,7 @@ import { seedTask } from '../test-utils/seed-task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { taskMarkSetCodec } from './codec/task-mark-set-codec';
 import { createTask } from './create-task';
-import { readTaskMark } from './read-task-mark';
+import { readTaskMark, readTaskMarks } from './read-task-mark';
 
 async function setupTest() {
   const tasks = await startTestTasks();
@@ -24,7 +24,31 @@ async function setupTest() {
   };
 }
 
-test('it reads the mark that a start gave', async () => {
+test('#readTaskMarks applies a change to only its own task in a list of marks', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.startTask('Map the route', true);
+  const second = await ctx.startTask('Check the forecast', true);
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'task.mark_set',
+      definitions: ctx.context.definitions(),
+      thread: first,
+      payload: taskMarkSetCodec.encode({ taskID: first, disposable: false }),
+    },
+  ]);
+
+  const marks = await readTaskMarks(ctx.writer.db, [second, 'conversation', first, 'nosuchtask']);
+
+  expect(marks).toStrictEqual(
+    new Map([
+      [first, { disposable: false }],
+      [second, { disposable: true }],
+    ]),
+  );
+});
+
+test('#readTaskMark reads the mark that a start gave', async () => {
   const ctx = await setupTest();
   const disposableID = await ctx.startTask('Tide tables', true);
   const keptID = await ctx.startTask('Ferry times', false);
@@ -37,7 +61,7 @@ test('it reads the mark that a start gave', async () => {
   expect(currentMark2).toStrictEqual({ disposable: false });
 });
 
-test('it reads null for the conversation and for a task that no start made', async () => {
+test('#readTaskMark reads null for the conversation and for a task that no start made', async () => {
   const ctx = await setupTest();
   const taskID = await createTask(ctx.context, 'Tidy the shelves.');
   const currentMark = await ctx.readMark('conversation');
@@ -49,14 +73,14 @@ test('it reads null for the conversation and for a task that no start made', asy
   expect(currentMark2).toBeNull();
 });
 
-test('it reads null for an unknown task', async () => {
+test('#readTaskMark reads null for an unknown task', async () => {
   const ctx = await setupTest();
   const currentMark = await ctx.readMark('nosuchtask');
 
   expect(currentMark).toBeNull();
 });
 
-test('it reads a started task whose creation record has no mark as kept', async () => {
+test('#readTaskMark reads a started task whose creation record has no mark as kept', async () => {
   const ctx = await setupTest();
 
   await writeRecords(ctx.context.log, [
@@ -79,7 +103,7 @@ test('it reads a started task whose creation record has no mark as kept', async 
   expect(currentMark).toStrictEqual({ disposable: false });
 });
 
-test('it reads the newest change of the owner over the mark of the start', async () => {
+test('#readTaskMark reads the newest change of the owner over the mark of the start', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.startTask('Tide tables', true);
 

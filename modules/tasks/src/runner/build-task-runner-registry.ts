@@ -37,6 +37,39 @@ export function buildTaskRunnerRegistry(options: TaskRunnerRegistryOptions): Tas
     ),
   );
 
+  const resolveMany: TaskRunnerRegistry['resolveMany'] = async (context, taskIDs) => {
+    const stored = await readStoredRunners(
+      context,
+      taskIDs.filter((id) => !byFixedTask.has(id)),
+    );
+
+    const resolutions = new Map<string, TaskRunnerResolution>();
+
+    for (const taskID of taskIDs) {
+      const fixed = byFixedTask.get(taskID);
+      const task = stored.get(taskID);
+
+      if (fixed !== undefined) {
+        resolutions.set(taskID, { status: 'found', definition: fixed });
+      } else if (task !== undefined && task.key !== null) {
+        const named = byKey.get(task.key);
+
+        const resolution: TaskRunnerResolution =
+          named === undefined
+            ? { status: 'unknown', key: task.key }
+            : { status: 'found', definition: named };
+
+        resolutions.set(taskID, resolution);
+      } else if (task?.usesDefault === true) {
+        resolutions.set(taskID, { status: 'found', definition: defaultRunner });
+      } else {
+        resolutions.set(taskID, { status: 'none' });
+      }
+    }
+
+    return resolutions;
+  };
+
   const resolve: ResolveTask = async (context, taskID) => {
     const fixed = byFixedTask.get(taskID);
 
@@ -44,33 +77,17 @@ export function buildTaskRunnerRegistry(options: TaskRunnerRegistryOptions): Tas
       return { status: 'found', definition: fixed };
     }
 
-    const row = await context.log.writer.db
-      .$extendTables<TasksTables>()
-      .selectFrom('tasks')
-      .select(['started_by', 'created_sequence', 'definition_id'])
-      .where('task_id', '=', taskID)
-      .executeTakeFirst();
+    const resolutions = await resolveMany(context, [taskID]);
 
-    if (row === undefined) {
-      return { status: 'none' };
-    }
+    const resolution = resolutions.get(taskID);
 
-    const key = await readStoredRunner(context, row.created_sequence);
+    invariant(resolution);
 
-    if (key !== null) {
-      const named = byKey.get(key);
-
-      return named === undefined
-        ? { status: 'unknown', key }
-        : { status: 'found', definition: named };
-    }
-
-    return row.started_by === null && row.definition_id === null
-      ? { status: 'none' }
-      : { status: 'found', definition: defaultRunner };
+    return resolution;
   };
 
   return {
+    resolveMany,
     startable: definitions.filter((definition) => isStartable(definition)),
     defaultRunner,
     resolve,
@@ -123,18 +140,48 @@ function assertDefinitions(options: TaskRunnerRegistryOptions): void {
   }
 }
 
-async function readStoredRunner(
+async function readStoredRunners(
   context: ResolveContext,
-  createdSequence: number,
-): Promise<string | null> {
-  const [created] = await readRecords(context.log, {
+  taskIDs: readonly string[],
+): Promise<ReadonlyMap<string, { key: string | null; usesDefault: boolean }>> {
+  if (taskIDs.length === 0) {
+    return new Map();
+  }
+
+  const rows = await context.log.writer.db
+    .$extendTables<TasksTables>()
+    .selectFrom('tasks')
+    .select(['task_id', 'started_by', 'created_sequence', 'definition_id'])
+    .where('task_id', 'in', taskIDs)
+    .execute();
+
+  if (rows.length === 0) {
+    return new Map();
+  }
+
+  const created = await readRecords(context.log, {
     afterSequence: 0,
-    sequences: [createdSequence],
+    sequences: rows.map((row) => row.created_sequence),
+    limit: rows.length,
   });
 
-  return created === undefined
-    ? null
-    : (taskCreatedCodec.tryDecodePartial(created.record.payload)?.runner ?? null);
+  const keys = new Map(
+    created.map((entry) => {
+      const payload = taskCreatedCodec.tryDecodePartial(entry.record.payload);
+
+      return [entry.record.sequence, payload?.runner] as const;
+    }),
+  );
+
+  return new Map(
+    rows.map((row) => [
+      row.task_id,
+      {
+        key: keys.get(row.created_sequence) ?? null,
+        usesDefault: row.started_by !== null || row.definition_id !== null,
+      },
+    ]),
+  );
 }
 
 function isStartable(definition: TaskRunnerDefinition): definition is StartableRunner {
