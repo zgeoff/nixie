@@ -265,26 +265,26 @@ test('it serves wallet and a call together through replacement providers without
     },
   });
 
-  try {
-    await server.ready;
+  onTestFinished(() => server.stop());
 
-    const api = await createTestClient({
-      waitForLogEvent: (name) => Promise.resolve(events.get(name) ?? {}),
-    });
+  await server.ready;
 
-    const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
+  const api = await createTestClient({
+    waitForLogEvent: (name) => Promise.resolve(events.get(name) ?? {}),
+  });
 
-    await api.client.calls.connect({ callID: started.callID });
+  const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-    const spending = await api.client.wallet.spending({ month: '2026-04' });
+  await api.client.calls.connect({ callID: started.callID });
 
-    expect(spending.cards).toStrictEqual([
-      { shortID: ctx.card.account, label: 'Studio', spent: '0.00' },
-      { shortID: null, label: 'Forgotten cards', spent: '0.00' },
-    ]);
-  } finally {
-    await server.stop();
-  }
+  const spending = await api.client.wallet.spending({ month: '2026-04' });
+
+  await server.stop();
+
+  expect(spending.cards).toStrictEqual([
+    { shortID: ctx.card.account, label: 'Studio', spent: '0.00' },
+    { shortID: null, label: 'Forgotten cards', spent: '0.00' },
+  ]);
 
   expect(ctx.bindings).toStrictEqual([true, false]);
   expect(speech.calls.map((call) => call.method)).toStrictEqual(['open', 'close']);
