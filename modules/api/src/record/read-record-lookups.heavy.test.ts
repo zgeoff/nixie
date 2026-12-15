@@ -56,6 +56,9 @@ test('it reads the actions each stop cancelled and the names of the started task
   ]);
 
   const step = await ctx.seed.conversationStep();
+
+  await ctx.seed.task({ starter: step.claim, name: 'Rainfall', brief: 'Check the gauge.' });
+
   const action = await ctx.seed.action({ step: step.claim });
   const stop = await writeTaskControl(ctx.context, { taskID: 'conversation', control: 'stop' });
 
@@ -92,6 +95,96 @@ test('it reads the actions each stop cancelled and the names of the started task
         taskID: 'k3x9m2p7qa',
         name: 'Garden plan',
         brief: 'Plan the beds.',
+        wakeable: true,
+        speaker: 'plain_task',
+      },
+    ],
+    voidedReplies: new Map(),
+  });
+});
+
+test('it reads both sides of the exchange and the wait but no unrelated task', async () => {
+  const ctx = await setupTest();
+  const step = await ctx.seed.conversationStep();
+
+  const starter = step.claim;
+
+  const from = await ctx.seed.task({ starter, name: 'Beds', brief: 'Count the beds.' });
+  const to = await ctx.seed.task({ starter, name: 'Seeds', brief: 'Check the seeds.' });
+  const taskID = await ctx.seed.task({ starter, name: 'Plan', brief: 'Plan the rows.' });
+  const onTaskID = await ctx.seed.task({ starter, name: 'Soil', brief: 'Check the soil.' });
+
+  await ctx.seed.task({ starter, name: 'Tools', brief: 'Count the spades.' });
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'task.exchange_limited',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        messageID: 'm7q2x9k4pa',
+        stepKey: 'conversation:1',
+        from,
+        to,
+        hops: 20,
+        waiting: { taskID, onTaskID },
+      },
+    },
+  ]);
+
+  const entries = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['task.exchange_limited'],
+  });
+
+  const lookups = await readRecordLookups(
+    ctx.context,
+    entries.map((entry) => entry.record),
+  );
+
+  expect(lookups).toStrictEqual({
+    actions: new Map(),
+    cancelledActionIDs: new Set(),
+    definitionNotices: new Map(),
+    placeNarrowings: new Map(),
+    proposals: new Map(),
+    reminders: new Map(),
+    removedSequences: new Set(),
+    expiredSequences: new Set(),
+    stopCancelledActions: new Map(),
+    taskDirectory: [
+      {
+        taskID: 'conversation',
+        name: 'Conversation',
+        brief: 'Talks with the owner and answers each message.',
+        wakeable: true,
+        speaker: 'conversation',
+      },
+      {
+        taskID: from,
+        name: 'Beds',
+        brief: 'Count the beds.',
+        wakeable: true,
+        speaker: 'plain_task',
+      },
+      {
+        taskID: to,
+        name: 'Seeds',
+        brief: 'Check the seeds.',
+        wakeable: true,
+        speaker: 'plain_task',
+      },
+      {
+        taskID,
+        name: 'Plan',
+        brief: 'Plan the rows.',
+        wakeable: true,
+        speaker: 'plain_task',
+      },
+      {
+        taskID: onTaskID,
+        name: 'Soil',
+        brief: 'Check the soil.',
         wakeable: true,
         speaker: 'plain_task',
       },
