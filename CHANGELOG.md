@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.176.0](https://github.com/zgeoff/nixie/compare/v0.175.0...v0.176.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **chat:** show an optional activity line during tool use ([#2115](https://github.com/zgeoff/nixie/issues/2115))
+
+### Features
+
+* **chat:** show an optional activity line during tool use ([#2115](https://github.com/zgeoff/nixie/issues/2115)) ([4793e41](https://github.com/zgeoff/nixie/commit/4793e413a3e2eb1a47e72e6c44d8225190ad90aa))
+* **computer:** set the browser's locale and hide its automation flag ([#2124](https://github.com/zgeoff/nixie/issues/2124)) ([a66a773](https://github.com/zgeoff/nixie/commit/a66a7733bc7e9470b544a57c6037feb85ca380d2))
+
 ## [0.175.0](https://github.com/zgeoff/nixie/compare/v0.174.3...v0.175.0) (2026-12-15)
 
 
