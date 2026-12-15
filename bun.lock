@@ -78,9 +78,12 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
+        "@heynixie/evaluator": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
+        "@heynixie/harness-sdk": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/reminders": "workspace:*",
+        "zod": "catalog:",
       },
     },
     "distributions/voice": {
