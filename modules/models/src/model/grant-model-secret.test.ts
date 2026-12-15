@@ -39,13 +39,20 @@ async function setupTest() {
     harness: bindHarness(profile),
     sandboxes: {
       probeSecret: (name: string) => Promise.resolve(held.has(name)),
-      addSecret: (secret: SecretSpec) => Promise.resolve(void added.push(secret)),
+
+      // like the broker adapter: a secret with no value must already be held
+      addSecret: (secret: SecretSpec) =>
+        secret.value === null && !held.has(secret.name)
+          ? Promise.reject(new Error(`impd holds no secret ${secret.name}`))
+          : Promise.resolve(void added.push(secret)),
     },
   };
 }
 
 test('it grants a credential the sandbox host holds under the name of its credential', async () => {
   const ctx = await setupTest();
+
+  ctx.held.add(buildHostHeldName(ctx.request));
 
   const secret = await grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
     store: ctx.credentials.store,
@@ -75,15 +82,15 @@ test('it grants the credential name when the sandbox host holds both names', asy
   expect(secret.name).toBe(buildHostHeldName(ctx.request));
 });
 
-test('it asks the sandbox host for the credential name when it holds neither name', async () => {
+test('it fails naming the credential name when the sandbox host holds neither name', async () => {
   const ctx = await setupTest();
 
-  await grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
-    store: ctx.credentials.store,
-    sandboxes: ctx.sandboxes,
-  });
-
-  expect(ctx.added).toMatchObject([{ name: buildHostHeldName(ctx.request), value: null }]);
+  expect(
+    grantModelSecret({ profile: ctx.profile, credential: null }, ctx.harness, {
+      store: ctx.credentials.store,
+      sandboxes: ctx.sandboxes,
+    }),
+  ).rejects.toThrow(`impd holds no secret ${buildHostHeldName(ctx.request)}`);
 });
 
 test('it grants the profile name when the sandbox host holds only that name', async () => {
@@ -101,6 +108,16 @@ test('it grants the profile name when the sandbox host holds only that name', as
 
 test('it grants a plan profile under the name of its profile, since its secret is the route key', async () => {
   const ctx = await setupTest();
+
+  ctx.held.add(
+    buildLegacyHostHeldName({
+      profileID: 'plan',
+      credential: 'deployment:plan',
+      heldBy: 'profile',
+      header: 'bearer',
+      host: 'chatgpt.com',
+    }),
+  );
 
   const profile = buildMockLoopProfile({
     id: 'plan',
@@ -128,6 +145,8 @@ test('it grants a plan profile under the name of its profile, since its secret i
 
 test('it gives two profiles on one credential, header and host one secret name', async () => {
   const ctx = await setupTest();
+
+  ctx.held.add(buildHostHeldName(ctx.request));
 
   const other = buildMockLoopProfile({
     id: 'sonnet',

@@ -13,7 +13,7 @@ export function collectHostHeldNames(
   models: Pick<ModelsConfig, 'profiles'>,
   credentials: Pick<ModelCredentials, 'resolveCredential'>,
 ): readonly string[] {
-  return Object.values(models.profiles)
+  const names = Object.values(models.profiles)
     .filter(
       (profile) =>
         parseStoredReference(profile.credential) === null &&
@@ -24,4 +24,7 @@ export function collectHostHeldNames(
 
       return [buildHostHeldName(request), buildLegacyHostHeldName(request)];
     });
+
+  // Profiles that share a credential share a name, and a plan profile's two names are one.
+  return [...new Set(names)];
 }

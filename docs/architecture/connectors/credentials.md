@@ -66,7 +66,10 @@ The broker holds a deployment credential under a name that nixie builds from the
 credential reference, header and host, so profiles that share all three share one secret and one
 grant. If the broker holds no secret under that name, nixie falls back to the name that earlier
 releases built from the profile's ID, so a deployment staged under the old names keeps working. A
-plan profile keeps the name built from its ID, because its secret is the key of its own route.
+ChatGPT plan profile (one with `planLogin` on the `openai-responses` API) keeps the name built from
+its ID, because its secret is the key of its own route. Stage a new shared secret and grant nixie's
+impd token access to it in one step: a token that lists only the old names cannot grant the new
+secret, and the sandbox grant fails with `not_grantable` until it can.
 [Model gateway](../policy/model-gateway.md)
 
 ## Vault entries

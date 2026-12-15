@@ -325,7 +325,15 @@ The suite takes the model API and its base URL from the credential. Pass the mod
    which resources remain from this test session before you remove anything. The tests use
    `nixie-<id>` for imps and `nixie-test-<id>` for secrets, except the scripted loop tests, which
    names its secrets `nixie-model-<hash>`, the way earlier releases of nixie named a key that impd
-   holds, one per profile. nixie still accepts that name.
+   holds, one per profile. nixie still accepts that name. nixie now names a key that impd holds from
+   its credential, so profiles that share a credential, header and host share one secret:
+
+   ```bash
+   printf '<credential>\n<header>\n<host>' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
+   ```
+
+   Here `<credential>` is the profile's `credential` value, such as `deployment:openrouter`, and
+   `<header>` is `bearer` or `x-api-key`. A ChatGPT plan profile keeps the per-profile name.
 
    Expect the inventories to differ only by resources you can attribute to this test session.
 

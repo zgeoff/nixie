@@ -86,7 +86,6 @@ test('#collectHostHeldNames names the secret of a profile the secrets file lacks
   } as const;
 
   expect(names).toStrictEqual([buildHostHeldName(request), buildLegacyHostHeldName(request)]);
-  expect(new Set(names).size).toBe(2);
 });
 
 test('#collectHostHeldNames names one secret for a plan profile, which keeps a secret of its own', () => {
@@ -100,5 +99,27 @@ test('#collectHostHeldNames names one secret for a plan profile, which keeps a s
 
   const names = collectHostHeldNames({ profiles: { plan } }, { resolveCredential: () => null });
 
-  expect(new Set(names).size).toBe(1);
+  expect(names).toHaveLength(1);
+});
+
+test('#collectHostHeldNames names one secret for profiles that share a credential, header and host', () => {
+  const first = buildMockLoopProfile({
+    id: 'first',
+    baseURL: 'https://api.example.com',
+    credential: 'deployment:shared',
+  });
+
+  const second = buildMockLoopProfile({
+    id: 'second',
+    baseURL: 'https://api.example.com',
+    credential: 'deployment:shared',
+  });
+
+  const names = collectHostHeldNames(
+    { profiles: { first, second } },
+    { resolveCredential: () => null },
+  );
+
+  // the shared name, and each profile's own
+  expect(names).toHaveLength(3);
 });
