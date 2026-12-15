@@ -42,8 +42,7 @@ export const restartSweepPartDeclarations: readonly AnyPartDeclaration<ServerPar
   },
   {
     name: 'conversation_imp',
-    needs: ['inputs', 'server_parts', 'add_images', 'held_credentials'],
-    needsIfEnabled: ['reminders'],
+    needs: ['inputs', 'server_parts', 'add_images', 'held_credentials', 'live_features'],
     uses: ['memory', 'connections'],
     start: makeRetriedStart('conversation_imp', (parts, reader) =>
       startConversationImp(
@@ -53,7 +52,7 @@ export const restartSweepPartDeclarations: readonly AnyPartDeclaration<ServerPar
         buildLoopSettings(
           parts.config,
           reader.get('inputs').options.harness,
-          reader.find('reminders') !== null,
+          reader.get('live_features').canSetReminder,
         ),
       ),
     ),

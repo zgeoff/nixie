@@ -1,5 +1,5 @@
 import type { ActionAttemptOptions } from '@heynixie/actions';
-import type { APIContext } from '@heynixie/api';
+import type { APIContext, FeatureProcedures } from '@heynixie/api';
 import type { SpeechLayer } from '@heynixie/calls';
 import type { Clock } from '@heynixie/clock';
 import type { CodingStartParts } from '@heynixie/coding';
@@ -15,10 +15,12 @@ import type { SpendContext } from '@heynixie/spend';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
+import type { TriggerSource } from '@heynixie/triggers/source';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { HeldSlot } from './credential/create-held-slot';
 import type { DeploymentConfig } from './deployment/deployment-config-schema';
 import type { Tools } from './part/tools';
+import type { PhonePart } from './phone/start-phone-part';
 import type { SandboxAdapterOptions } from './sandbox/create-sandbox-adapter';
 import type { SandboxImages } from './sandbox/load-sandbox-manifest';
 import type { SeedInputs } from './seed/build-seed-inputs';
@@ -56,6 +58,31 @@ export interface ReminderRuntime {
     relatedMemory: RelatedMemoryLookup,
   ) => ReturnType<typeof buildReminderTools>;
   readonly makeReadOffAt: (startedAtMs: number) => (dueMs: number) => Promise<boolean>;
+}
+
+export interface FeatureTools {
+  readonly group: 'computer' | 'communications' | 'definitions';
+  readonly conversationOnly?: readonly ToolDefinition[];
+  readonly availableToTasks: readonly ToolDefinition[];
+}
+
+export interface FeatureContribution {
+  readonly buildTools?: (relatedMemory: RelatedMemoryLookup) => FeatureTools;
+  readonly connectors?: ReadonlyMap<string, ActionConnector>;
+  readonly sources?: readonly TriggerSource[];
+  readonly procedures?: FeatureProcedures;
+  readonly makeReadOffAt?: ReminderRuntime['makeReadOffAt'];
+  readonly phone?: Pick<PhonePart, 'bindForget' | 'forgetter' | 'fake'>;
+}
+
+export interface LiveFeatures {
+  readonly canSetReminder: boolean;
+  readonly buildTools: (relatedMemory: RelatedMemoryLookup) => readonly FeatureTools[];
+  readonly connectors: ReadonlyMap<string, ActionConnector>;
+  readonly sources: readonly TriggerSource[];
+  readonly procedures: FeatureProcedures;
+  readonly makeReadOffAt: ReminderRuntime['makeReadOffAt'] | null;
+  readonly phone: NonNullable<FeatureContribution['phone']> | null;
 }
 
 export interface ServerParts {

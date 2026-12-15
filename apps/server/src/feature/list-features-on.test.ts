@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { FeatureID } from '@heynixie/contract';
-import type { FeatureConfig } from './list-features-on';
 import { listFeaturesOn } from './list-features-on';
+import type { FeatureConfig } from './types';
 
 test.each<{ feature: FeatureID; config: FeatureConfig; on: FeatureID[] }>([
   {

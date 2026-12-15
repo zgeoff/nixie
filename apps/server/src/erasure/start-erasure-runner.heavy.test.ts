@@ -252,7 +252,7 @@ function setupTest() {
           cleanupAndHoldSessions,
         },
         memory: { finishEvidencePurges: finishPurges },
-        phone: { bindForget: mock(() => {}) },
+        live_features: { phone: { bindForget: mock(() => {}) } },
         vault: {
           service: {
             bindForget: mock(() => {}),

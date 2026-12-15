@@ -16,7 +16,6 @@ import {
   makeVaultOffRevokeGuard,
   readLockCopyHolders,
 } from '@heynixie/vault';
-import { buildWalletFeatureProcedures } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildModelKeysPort } from '../admin/build-model-keys-port';
 import { createServerCoding } from '../coding/create-server-coding';
@@ -208,7 +207,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   },
   {
     name: 'http',
-    needs: ['inputs', 'state', 'context', 'tools', 'api_gate'],
+    needs: ['inputs', 'state', 'context', 'tools', 'api_gate', 'live_features'],
     uses: [
       'memory',
       'server_parts',
@@ -217,7 +216,6 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       'device_streams',
       'projects',
       'vault',
-      'wallet',
       'connections',
     ],
     start: async (parts) => {
@@ -238,7 +236,6 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             const calls = parts.find('calls');
             const streams = parts.find('device_streams');
             const vault = parts.find('vault');
-            const wallet = parts.find('wallet');
 
             return {
               ...parts.get('context').apiContext.readFeatureProcedures?.(),
@@ -249,7 +246,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
                 ? {}
                 : buildDevicesFeatureProcedures(streams, () => parts.find('projects'))),
               ...(vault === null ? {} : buildVaultFeatureProcedures(vault.service)),
-              ...(wallet === null ? {} : buildWalletFeatureProcedures(wallet.procedures)),
+              ...parts.get('live_features').procedures,
             };
           },
         },

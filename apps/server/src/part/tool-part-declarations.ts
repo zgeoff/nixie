@@ -3,6 +3,7 @@ import { buildConnectionListTool } from '@heynixie/connections/runtime';
 import { buildFileSendTool } from '@heynixie/connectors/code';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
+import { mergeConnectors } from '../action/merge-connectors';
 import { addCodingConnectors } from '../coding/add-coding-connectors';
 import { buildServerCodingStart } from '../coding/build-server-coding-start';
 import { buildServerCodingTools } from '../coding/build-server-coding-tools';
@@ -10,6 +11,7 @@ import { addComputerConnector } from '../computer/add-computer-connector';
 import { startConversationEndpoint } from '../conversation/start-conversation-endpoint';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
+import { serverFeatures } from '../feature/server-features';
 import { addLogForget } from '../forget/add-log-forget';
 import { buildImageForgetTool } from '../forget/build-image-forget-tool';
 import { buildLogForgetTool } from '../forget/build-log-forget-tool';
@@ -17,10 +19,7 @@ import { addGoogleConnectors } from '../google/add-google-connectors';
 import { addMailConnectors } from '../mail/add-mail-connectors';
 import { buildServerMailContext } from '../mail/build-server-mail-context';
 import { buildServerMailTools } from '../mail/build-server-mail-tools';
-import { addPhoneConnectors } from '../phone/add-phone-connectors';
-import { startPhonePart } from '../phone/start-phone-part';
 import { readPlaceContext } from '../place/read-place-context';
-import { reminderFeature } from '../reminder/reminder-feature';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { buildActions } from '../test-utils/build-actions';
 import { makeProposalHold } from '../test-utils/make-proposal-hold';
@@ -28,8 +27,6 @@ import type { AnyPartDeclaration } from '../types';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
 import { addVaultConnector } from '../vault/add-vault-connector';
 import { startVaultPart } from '../vault/start-vault-part';
-import { addWalletConnector } from '../wallet/add-wallet-connector';
-import { walletFeature } from '../wallet/wallet-feature';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
 import { makeLazyToolSource } from './make-lazy-tool-source';
@@ -107,19 +104,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         definitions: parts.get('context').apiContext.definitions,
       }),
   },
-  {
-    name: 'phone',
-    feature: 'phone',
-    needs: ['inputs', 'context'],
-    start: (parts) =>
-      Promise.resolve(
-        startPhonePart(
-          parts.get('inputs').options.phone,
-          parts.get('context').apiContext,
-          parts.get('inputs').options.log,
-        ),
-      ),
-  },
+  ...serverFeatures.parts,
   {
     name: 'vault',
     feature: 'vault',
@@ -141,8 +126,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       );
     },
   },
-  walletFeature.part,
-  reminderFeature.part,
+  serverFeatures.live,
   {
     // The sandbox that draws the preview of a device page.
     name: 'render',
@@ -199,9 +183,8 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'actions',
-    needs: ['inputs', 'context'],
-    needsIfEnabled: ['wallet'],
-    uses: ['computer', 'google_tools', 'phone', 'vault'],
+    needs: ['inputs', 'context', 'live_features'],
+    uses: ['computer', 'google_tools', 'vault'],
     start: (parts) => {
       const options = parts.get('inputs').options;
       const apiContext = parts.get('context').apiContext;
@@ -223,26 +206,28 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const mail = parts.get('context').mail;
       const mailContext = buildServerMailContext(mail, apiContext, options.log);
       const withMail = addMailConnectors(withCoding, mail, mailContext);
-      const withPhone = addPhoneConnectors(withMail, parts.find('phone'));
-      const withVault = addVaultConnector(withPhone, parts.find('vault'));
-      const withWallet = addWalletConnector(withVault, parts.find('wallet'));
+      const withVault = addVaultConnector(withMail, parts.find('vault'));
 
-      return Promise.resolve(
-        addGoogleConnectors(withWallet, parts.find('google_tools')?.actions ?? null),
+      const withGoogle = addGoogleConnectors(
+        withVault,
+        parts.find('google_tools')?.actions ?? null,
       );
+
+      return Promise.resolve({
+        ...withGoogle,
+        connectors: mergeConnectors(withGoogle.connectors, parts.get('live_features').connectors),
+      });
     },
   },
   {
     name: 'tool_endpoint',
-    needs: ['inputs', 'context', 'web_fetch', 'actions', 'decisions', 'log_index'],
-    needsIfEnabled: ['reminders', 'wallet'],
+    needs: ['inputs', 'context', 'web_fetch', 'actions', 'decisions', 'log_index', 'live_features'],
     uses: [
       'render',
       'calls',
       'device_streams',
       'computer',
       'google_tools',
-      'phone',
       'code_run',
       'memory',
       'notebook',
@@ -280,19 +265,17 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         },
         {
           webFetch: parts.get('web_fetch').tool,
-          buildReminderTools: parts.find('reminders')?.buildTools ?? null,
+          buildFeatureTools: parts.get('live_features').buildTools,
+          canSetReminder: parts.get('live_features').canSetReminder,
 
-          // the account tools drive the computer, so they come with its tools, and the wallet's
-          // tools pay in its browser
+          // the account tools drive the computer, so they come with its tools
           computer: [
             ...(parts.find('computer')?.tools ?? []),
             ...(parts.find('vault')?.accounts.tools ?? []),
-            ...(parts.find('wallet')?.tools ?? []),
           ],
           render: parts.find('render') ?? null,
           coding: buildServerCodingTools(parts.get('context')),
           mail: buildServerMailTools(mailContext, parts.get('web_fetch')),
-          phone: parts.find('phone')?.tools ?? [],
           google:
             google === null
               ? []
@@ -401,10 +384,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         readToolGroups: parts.get('tool_endpoint').readToolGroups,
         actions: {
           ...parts.get('actions'),
-          connectors: new Map([
-            ...parts.get('actions').connectors,
-            ...parts.get('tool_endpoint').connectors,
-          ]),
+          connectors: mergeConnectors(
+            parts.get('actions').connectors,
+            parts.get('tool_endpoint').connectors,
+          ),
         },
       }),
   },

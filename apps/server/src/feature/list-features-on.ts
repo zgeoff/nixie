@@ -1,30 +1,12 @@
 import { featureIDs } from '@heynixie/contract';
 import type { FeatureID } from '@heynixie/contract';
+import { serverFeatures } from './server-features';
+import type { FeatureConfig } from './types';
 
-// The parts of the deployment config that decide a feature. DeploymentConfig satisfies it.
-export interface FeatureConfig {
-  readonly computer?: unknown;
-  readonly code?: unknown;
-  readonly google?: unknown;
-  readonly mcp?: unknown;
-  readonly voice?: unknown;
-  readonly devices?: unknown;
-  readonly images: unknown;
-  readonly reminders: unknown;
-  readonly mail?: unknown;
-  readonly phone?: unknown;
-  readonly vault?: unknown;
-  readonly wallet?: unknown;
-  readonly coding?: unknown;
-  readonly spendStop?: unknown;
-  readonly search?: unknown;
-  readonly listen?: unknown;
-}
+type RegisteredID = (typeof serverFeatures.definitions)[number]['id'];
 
-// The one place that works out which features a deployment has on, from its config. A feature with
-// a section is on when its section is there.
 export function listFeaturesOn(config: FeatureConfig): readonly FeatureID[] {
-  const isOn: Record<FeatureID, boolean> = {
+  const isOn: Partial<Record<FeatureID, boolean>> = {
     computer: config.computer !== undefined,
     code: config.code !== undefined,
     devices: config.devices !== undefined,
@@ -32,16 +14,17 @@ export function listFeaturesOn(config: FeatureConfig): readonly FeatureID[] {
     mcp: config.mcp !== undefined,
     voice: config.voice !== undefined,
     images: config.images !== null,
-    reminders: config.reminders !== null,
     mail: config.mail !== undefined,
     coding: config.coding !== undefined,
     spend: config.spendStop !== undefined,
     search: config.search !== undefined,
     listen: config.listen !== undefined,
-    phone: config.phone !== undefined,
     vault: config.vault !== undefined,
-    wallet: config.wallet !== undefined,
-  };
+  } satisfies Record<Exclude<FeatureID, RegisteredID>, boolean>;
 
-  return featureIDs.filter((feature) => isOn[feature]);
+  for (const feature of serverFeatures.definitions) {
+    isOn[feature.id] = feature.isEnabled(config);
+  }
+
+  return featureIDs.filter((feature) => isOn[feature] === true);
 }

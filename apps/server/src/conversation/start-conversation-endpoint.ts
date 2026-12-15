@@ -72,6 +72,7 @@ import { buildConversationTools } from './build-conversation-tools';
 import { buildLogReaders } from './build-log-readers';
 import { buildModelListTool } from './build-model-list-tool';
 import { collectConversationToolNames } from './collect-conversation-tool-names';
+import { collectFeatureTools } from './collect-feature-tools';
 import { makeDeviceFetching } from './make-device-fetching';
 import { readToolGroups } from './read-tool-groups';
 import { requireStepHeld } from './require-step-held';
@@ -195,10 +196,10 @@ export async function startConversationEndpoint(
     return store;
   }, options.config.time.default_zone);
 
-  const reminders = tools.buildReminderTools?.(relatedMemory);
+  const features = collectFeatureTools(tools.buildFeatureTools(relatedMemory));
 
   const definitionToolOptions = {
-    remindersEnabled: reminders !== undefined,
+    remindersEnabled: tools.canSetReminder,
     relatedMemory,
     readDefinitions: tools.readDefinitions,
     connections: { readUsable: tools.readToolConnections },
@@ -225,7 +226,7 @@ export async function startConversationEndpoint(
     [
       ...skills,
       ...definitionTools,
-      ...(reminders?.conversationOnly ?? []),
+      ...features.conversationOnly,
       ...tools.computer.filter((tool) => handoverToolNames.some((name) => name === tool.name)),
     ],
     options.context.runSettings.reportDefaults,
@@ -360,12 +361,13 @@ export async function startConversationEndpoint(
     ),
     ...notebook,
     ...tools.computer,
+    ...features.computer,
     ...tools.coding,
     ...(tools.buildCodingStart === null
       ? []
       : [tools.buildCodingStart({ messaging, bounds, relatedMemory })]),
     ...tools.mail,
-    ...tools.phone,
+    ...features.communications,
     ...(options.config.mcp === undefined ? [] : [buildMcpServersTool(tools.readMcp)]),
     ...tools.google,
     ...search,
@@ -376,8 +378,7 @@ export async function startConversationEndpoint(
     ...devices,
     ...tools.ringTools,
     ...definitionTools,
-    ...(reminders?.conversationOnly ?? []),
-    ...(reminders?.availableToTasks ?? []),
+    ...features.definitions,
     buildContactTool(requirePlaces),
     buildPlacesProposeTool(requirePlaces),
     buildPlacesNarrowTool(requirePlaces),

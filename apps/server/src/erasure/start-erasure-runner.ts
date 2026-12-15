@@ -52,7 +52,12 @@ export interface ErasureRunnerValues {
     'cleanupSessions' | 'cleanupAndHoldSessions'
   >;
   readonly memory: Pick<ServerPartValues['memory'], 'finishEvidencePurges'>;
-  readonly phone: Pick<ServerPartValues['phone'], 'bindForget'>;
+  readonly live_features: {
+    readonly phone: Pick<
+      NonNullable<ServerPartValues['live_features']['phone']>,
+      'bindForget'
+    > | null;
+  };
   readonly vault: {
     readonly service: Pick<ServerPartValues['vault']['service'], 'bindForget' | 'clearSite'>;
   };
@@ -134,7 +139,7 @@ export function startErasureRunner(
   // handle.
   const forgetText = runner.register({ ...phoneTextErasableDescriptor, ...buildTextErasable() });
 
-  reader.find('phone')?.bindForget(forgetText);
+  reader.get('live_features').phone?.bindForget(forgetText);
 
   // Registered whether or not the vault is on, because a forget of an entry that a crash cut short
   // finishes at the next start. Without a vault there is no reveal or fill in flight to wait for.

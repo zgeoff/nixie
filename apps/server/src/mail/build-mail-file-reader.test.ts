@@ -7,7 +7,7 @@ import { fillBodyFieldReaders } from '../feature/fill-body-field-readers';
 async function setupTest() {
   const memory = await startTestMemory();
 
-  fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+  fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } }, []);
 
   onTestFinished(() => {
     bodyFieldReaders.set([]);
@@ -87,7 +87,7 @@ test('it lists each file of a mail send by name and size on the card', async () 
 test('it adds no field to a mail send while the mail section is absent', async () => {
   const ctx = await setupTest();
 
-  fillBodyFieldReaders({ wake_rules: { reply_expiry: 604_800_000 } });
+  fillBodyFieldReaders({ wake_rules: { reply_expiry: 604_800_000 } }, []);
 
   const fields = await ctx.readFields({
     tool: 'mail.send',
