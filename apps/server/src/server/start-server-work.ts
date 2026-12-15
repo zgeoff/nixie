@@ -23,9 +23,16 @@ export async function startServerWork(options: ServerPartsOptions): Promise<Serv
     features: listFeaturesOn(options.config),
   });
 
+  try {
+    await graph.waitFor('host_commands');
+  } catch (error) {
+    await work.stop();
+
+    throw error;
+  }
+
   const reset = await graph.waitFor('reset');
 
-  await graph.waitFor('host_commands');
   await options.cleanup.defer(() => work.stop());
 
   void waitForStartFailure(graph, { work, options, onFailure: failed.resolve });

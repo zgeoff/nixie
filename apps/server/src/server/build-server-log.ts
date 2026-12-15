@@ -1,7 +1,6 @@
 import { actionsProjection } from '@heynixie/actions';
 import { apiProjections, proposalsProjection } from '@heynixie/api';
 import { budgetProjections } from '@heynixie/budgets';
-import { callsProjection, doNotDisturbProjection } from '@heynixie/calls';
 import { codingProjections } from '@heynixie/coding';
 import {
   ruleFiresProjection,
@@ -38,8 +37,7 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       ...serverProviders.phone.history.projections,
       ...remindersProjections,
       actionsProjection,
-      callsProjection,
-      doNotDisturbProjection,
+      ...serverProviders.voice.history.projections,
       sandboxesProjection,
       ...apiProjections,
       ...mcpProjections,

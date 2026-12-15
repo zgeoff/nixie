@@ -1,6 +1,26 @@
 import { expect, test } from 'bun:test';
 import { isRingTurn } from './is-ring-turn';
 
+test('it keeps the ring reply queued for the turn that loaded the deferred ring tool', () => {
+  const body = {
+    tools: [{ name: 'mcp__nixie__task_start' }],
+    messages: [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            content: [{ type: 'tool_reference', tool_name: 'mcp__nixie__call_ring' }],
+          },
+        ],
+      },
+      { role: 'system', content: 'Tools available on demand.' },
+    ],
+  };
+
+  expect(isRingTurn(body)).toBe(true);
+});
+
 test.each([
   {
     name: 'a conversation turn whose last message asks to ring',

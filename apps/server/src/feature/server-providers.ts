@@ -1,8 +1,7 @@
-import { callToolGroup } from '@heynixie/calls';
 import { buildCodeRunBodyFields } from '@heynixie/connectors/code';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readGoogleBodyFields } from '@heynixie/google';
-import { toolGroup } from '../conversation/tool-group';
+import { voiceFeature } from '../call/voice-feature';
 import { buildGoogleToolkit } from '../google/build-google-toolkit';
 import { buildMailContributions } from '../mail/build-mail-contributions';
 import { phoneFeature } from '../phone/phone-feature';
@@ -12,7 +11,7 @@ import { walletFeature } from '../wallet/wallet-feature';
 import type { ServerProviders } from './types';
 
 export const serverProviders = {
-  voice: { provide: () => [toolGroup.provide(callToolGroup)] },
+  [voiceFeature.part.name]: voiceFeature,
   google: {
     provide: () => [
       bodyFieldReader.provide((...args) => readGoogleBodyFields(buildGoogleToolkit(), ...args)),

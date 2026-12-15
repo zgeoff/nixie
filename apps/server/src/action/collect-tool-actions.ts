@@ -17,6 +17,8 @@ export function collectToolActions(contributions: readonly Contribution[]) {
   }
 
   return {
+    callTools: toolActions.callTools.collect(contributions),
+    ringTools: toolActions.ringTools.collect(contributions),
     computer: computer.flatMap((group) => group.tools),
     communications: communications.flatMap((group) => group.tools),
     connectors: mergeConnectors(
