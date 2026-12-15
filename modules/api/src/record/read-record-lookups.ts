@@ -37,7 +37,7 @@ const namedKinds: ReadonlySet<string> = new Set([
 export async function readRecordLookups(
   context: Pick<APIContext, 'log' | 'readDefinitionNotices' | 'readDefinitionVersion' | 'settings'>,
   records: readonly LogRecord[],
-  known: { readonly removedSequences?: ReadonlySet<number> } = {},
+  known: Partial<Pick<RecordLookups, 'proposals' | 'removedSequences'>> = {},
 ): Promise<RecordLookups> {
   const failedActionIDs = records.flatMap((record) => {
     const result =
@@ -83,10 +83,11 @@ export async function readRecordLookups(
     cancelledActionIDs: await readCancelledActionIDs(context, failedActionIDs),
     definitionNotices: await readNoticesBySequence(context, records),
     placeNarrowings: await readPlaceNarrowings(context, records),
-    proposals: await readProposalsBySequence(
-      context.log.writer.db,
-      records.map((record) => record.sequence),
-    ),
+    proposals: await (known.proposals ??
+      readProposalsBySequence(
+        context.log.writer.db,
+        records.map((record) => record.sequence),
+      )),
     reminders,
     removedSequences,
     expiredSequences,
