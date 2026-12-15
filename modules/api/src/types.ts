@@ -206,6 +206,8 @@ export type BodyFieldReader = (
   defaultZone: string,
 ) => Promise<BodyFields>;
 
+// Use the supplied database handle. An answer can hold a write transaction that another handle
+// would wait on.
 export type EntryChangeReader = NonNullable<ActionHandlerDeps['probeEntryChanged']>;
 
 export interface APIContext extends TasksContext {

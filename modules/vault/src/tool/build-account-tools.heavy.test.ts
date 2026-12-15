@@ -23,6 +23,7 @@ import {
   startTestVault,
 } from '../test-utils';
 import { buildAccountTools } from './build-account-tools';
+import { probeVaultEntryChanged } from './probe-vault-entry-changed';
 
 type Context = Awaited<ReturnType<typeof setupTest>>;
 
@@ -176,10 +177,10 @@ async function setupTest() {
 
     invariant(typeof shortID === 'string', 'the card has a short ID');
 
-    return runActionProposalAnswer(api.context, {
-      answer: 'approve',
-      proposalID: shortID,
-    });
+    return runActionProposalAnswer(
+      { ...api.context, entryChangeReaders: [probeVaultEntryChanged] },
+      { answer: 'approve', proposalID: shortID },
+    );
   };
 
   const readFills = () => guest.state.requests.filter((request) => request.op === 'fill');

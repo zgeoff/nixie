@@ -154,7 +154,7 @@ interface TestAPIOptions {
   // context holds.
   readonly extend?: (
     base: Pick<APIContext, 'log' | 'clock'> & { readonly contextClock: FakeClock },
-  ) => Partial<Pick<APIContext, 'bodyFieldReaders' | 'entryChangeReaders'>> &
+  ) => Partial<Pick<APIContext, 'bodyFieldReaders'>> &
     Pick<
       APIContext,
       | 'readFeatureProcedures'

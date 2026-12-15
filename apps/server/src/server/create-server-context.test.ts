@@ -78,15 +78,8 @@ async function setupTest() {
 
   return {
     context,
-    createContext: async (sections: readonly string[]) => {
-      const directory = await mkdtemp(join(dataDir, 'config-'));
-
-      const files = await writeBootFiles(directory, 'http://127.0.0.1:9', {
-        config: sections,
-        secrets: [],
-      });
-
-      const config = await loadDeploymentConfig(files.configPath);
+    createContext: async (configPath: string) => {
+      const config = await loadDeploymentConfig(configPath);
 
       const features = listFeaturesOn(config);
 
@@ -97,6 +90,16 @@ async function setupTest() {
       });
     },
     seed: {
+      config: async (sections: readonly string[]) => {
+        const directory = await mkdtemp(join(dataDir, 'config-'));
+
+        const files = await writeBootFiles(directory, 'http://127.0.0.1:9', {
+          config: sections,
+          secrets: [],
+        });
+
+        return files.configPath;
+      },
       missingEntryProposal: () =>
         withWriteTransaction(context.log.writer, (tx) =>
           writeActionProposal(tx, context, {
@@ -214,9 +217,11 @@ async function setupTest() {
 
 test('it checks a missing vault entry only in the server that enabled the vault', async () => {
   const ctx = await setupTest();
-  const enabled = await ctx.createContext(['vault: {}']);
+  const withVault = await ctx.seed.config(['vault: {}']);
+  const withoutVault = await ctx.seed.config([]);
+  const enabled = await ctx.createContext(withVault);
   const first = await ctx.seed.missingEntryProposal();
-  const disabled = await ctx.createContext([]);
+  const disabled = await ctx.createContext(withoutVault);
   const second = await ctx.seed.missingEntryProposal();
 
   const rejectFirst = { answer: 'reject', proposalID: first, reason: null } as const;
