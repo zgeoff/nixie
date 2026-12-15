@@ -20,24 +20,23 @@ fi
 
 config=$app/preview/config.yaml
 
-# The route step costs seconds in a small container, so the server writes the routed config at each
-# start and every other command, which runs beside the server, reuses that file.
+# The route step costs seconds in a small container, so each command reuses the routed config while
+# its inputs stay the same: the route, the source config and the route step itself. The inputs file
+# records them, and any change writes the routed config again before the command runs.
 if [ -n "${NIXIE_PREVIEW_MODEL_ROUTE:-}" ]; then
   config=$state/config.yaml
+  route_step=$app/apps/server/src/run-preview-route-config.ts
 
-  # serve may follow a flag, as in `--live serve`, so any argument named serve rewrites the file
-  rewrite=false
-  [ "$#" -eq 0 ] && rewrite=true
-  for arg in "$@"; do
-    [ "$arg" = serve ] && rewrite=true
-  done
+  inputs=$(printf '%s\n' "$NIXIE_PREVIEW_MODEL_ROUTE" && cat "$app/preview/config.yaml" "$route_step" | sha256sum)
 
-  if [ "$rewrite" = true ] || [ ! -f "$config" ]; then
+  if [ ! -f "$config" ] || [ "$(cat "$config.inputs" 2>/dev/null)" != "$inputs" ]; then
     staged=$config.$$
-    bun --define NIXIE_TEST_BUILD=true "$app/apps/server/src/run-preview-route-config.ts" \
+    bun --define NIXIE_TEST_BUILD=true "$route_step" \
       --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$staged" \
       || { rm -f "$staged"; exit 1; }
     mv "$staged" "$config"
+    printf '%s\n' "$inputs" > "$config.inputs.$$"
+    mv "$config.inputs.$$" "$config.inputs"
   fi
 fi
 

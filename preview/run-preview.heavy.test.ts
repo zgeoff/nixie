@@ -30,7 +30,23 @@ async function setupTest() {
     `await Bun.write(${JSON.stringify(join(root, 'calls.json'))}, JSON.stringify(Bun.argv.slice(2)));\n`,
   );
 
-  return { root, script: join(import.meta.dir, 'run-preview.sh') };
+  const script = join(import.meta.dir, 'run-preview.sh');
+
+  const runScript = (route: string, args: readonly string[]): Promise<number> => {
+    const child = Bun.spawn(['sh', script, ...args], {
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        NIXIE_PREVIEW_ROOT: root,
+        NIXIE_PREVIEW_MODEL_ROUTE: route,
+      },
+      stdout: 'ignore',
+      stderr: 'inherit',
+    });
+
+    return child.exited;
+  };
+
+  return { root, script, runScript };
 }
 
 test('it runs nixie on the routed copy of the config when a host names a model route', async () => {
@@ -132,78 +148,40 @@ test('it runs nixie on the config as it stands when no host names a model route'
   ]);
 });
 
-test('it reuses the routed config for a command other than serve', async () => {
+test('it reuses the routed config while the route and its sources stay the same', async () => {
   const ctx = await setupTest();
 
-  const run = (command: string, route: string): Promise<number> => {
-    const child = Bun.spawn(['sh', ctx.script, command], {
-      env: {
-        PATH: process.env['PATH'] ?? '',
-        NIXIE_PREVIEW_ROOT: ctx.root,
-        NIXIE_PREVIEW_MODEL_ROUTE: route,
-      },
-      stdout: 'ignore',
-      stderr: 'inherit',
-    });
+  const routedPath = join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml');
 
-    return child.exited;
-  };
+  const served = await ctx.runScript('preview-a', ['serve']);
 
-  const served = await run('serve', 'preview-a');
-  const reused = await run('health', 'preview-b');
+  // a route step that ran again would replace this marker
+  await writeFile(routedPath, 'reused: true\n');
 
-  const routedText = await readFile(
-    join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
-    'utf8',
-  );
+  const checked = await ctx.runScript('preview-a', ['--live', 'health']);
+  const routedText = await readFile(routedPath, 'utf8');
 
-  expect([served, reused]).toStrictEqual([0, 0]);
-  expect(routedText).toInclude('https://api.anthropic.com/preview-a');
+  expect([served, checked]).toStrictEqual([0, 0]);
+  expect(routedText).toBe('reused: true\n');
 });
 
-test('it rewrites the routed config when the server starts again', async () => {
+test('it writes the routed config again when the route changes, whatever the command', async () => {
   const ctx = await setupTest();
-
-  const run = (route: string): Promise<number> => {
-    const child = Bun.spawn(['sh', ctx.script, 'serve'], {
-      env: {
-        PATH: process.env['PATH'] ?? '',
-        NIXIE_PREVIEW_ROOT: ctx.root,
-        NIXIE_PREVIEW_MODEL_ROUTE: route,
-      },
-      stdout: 'ignore',
-      stderr: 'inherit',
-    });
-
-    return child.exited;
-  };
-
-  const first = await run('preview-a');
-  const second = await run('preview-b');
+  const served = await ctx.runScript('preview-a', ['serve']);
+  const restarted = await ctx.runScript('preview-b', ['--live']);
 
   const routedText = await readFile(
     join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
     'utf8',
   );
 
-  expect([first, second]).toStrictEqual([0, 0]);
+  expect([served, restarted]).toStrictEqual([0, 0]);
   expect(routedText).toInclude('https://api.anthropic.com/preview-b');
 });
 
 test('it writes the routed config for a command other than serve when none exists', async () => {
   const ctx = await setupTest();
-
-  const child = Bun.spawn(['sh', ctx.script, 'enrol-code'], {
-    env: {
-      PATH: process.env['PATH'] ?? '',
-      NIXIE_PREVIEW_ROOT: ctx.root,
-      NIXIE_PREVIEW_MODEL_ROUTE: 'preview-a',
-    },
-    stdout: 'ignore',
-    stderr: 'inherit',
-  });
-
-  const code = await child.exited;
+  const code = await ctx.runScript('preview-a', ['enrol-code']);
 
   const routedText = await readFile(
     join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
@@ -212,33 +190,4 @@ test('it writes the routed config for a command other than serve when none exist
 
   expect(code).toBe(0);
   expect(routedText).toInclude('https://api.anthropic.com/preview-a');
-});
-
-test('it rewrites the routed config when serve follows a flag', async () => {
-  const ctx = await setupTest();
-
-  const run = (route: string, args: readonly string[]): Promise<number> => {
-    const child = Bun.spawn(['sh', ctx.script, ...args], {
-      env: {
-        PATH: process.env['PATH'] ?? '',
-        NIXIE_PREVIEW_ROOT: ctx.root,
-        NIXIE_PREVIEW_MODEL_ROUTE: route,
-      },
-      stdout: 'ignore',
-      stderr: 'inherit',
-    });
-
-    return child.exited;
-  };
-
-  const first = await run('preview-a', ['serve']);
-  const second = await run('preview-b', ['--live', 'serve']);
-
-  const routedText = await readFile(
-    join(ctx.root, 'var', 'lib', 'nixie-preview', 'config.yaml'),
-    'utf8',
-  );
-
-  expect([first, second]).toStrictEqual([0, 0]);
-  expect(routedText).toInclude('https://api.anthropic.com/preview-b');
 });
