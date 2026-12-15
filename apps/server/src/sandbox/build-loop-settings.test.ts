@@ -9,7 +9,6 @@ import { buildLoopSettings } from './build-loop-settings';
 function setupTest() {
   return {
     config: {
-      reminders: { min_gap_minutes: 15 },
       models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
       erasure: { stuckAfterMs: 300_000, expireAfterMs: 86_400_000 },
     },
@@ -19,7 +18,7 @@ function setupTest() {
 
 test('it starts the loop guest in the sandbox, with the limits of the config, when no harness scripts one', () => {
   const ctx = setupTest();
-  const settings = buildLoopSettings(ctx.config, undefined);
+  const settings = buildLoopSettings(ctx.config, undefined, true);
 
   expect(settings).toStrictEqual({
     startGuest: startLoopGuest,
@@ -33,7 +32,7 @@ test('it starts the loop guest in the sandbox, with the limits of the config, wh
 test('it starts the scripted guest of a test build whose crash harness scripts one', () => {
   const ctx = setupTest();
   const loopGuest = buildScriptedLoopGuest([]);
-  const settings = buildLoopSettings(ctx.config, { loopGuest, loopGuestArgv: null });
+  const settings = buildLoopSettings(ctx.config, { loopGuest, loopGuestArgv: null }, false);
 
   expect(settings.startGuest).toBe(loopGuest.startGuest);
 });
@@ -47,10 +46,14 @@ test("it starts the guest's bundle in the sandbox in place of its source when th
   const startInStub = sandbox.spawn;
   const spawned: SpawnSpec[] = [];
 
-  const settings = buildLoopSettings(ctx.config, {
-    loopGuest: null,
-    loopGuestArgv: ['/usr/bin/bun', '/tmp/loop-bundle/main.js'],
-  });
+  const settings = buildLoopSettings(
+    ctx.config,
+    {
+      loopGuest: null,
+      loopGuestArgv: ['/usr/bin/bun', '/tmp/loop-bundle/main.js'],
+    },
+    false,
+  );
 
   const guest = await settings.startGuest(
     {

@@ -4,6 +4,62 @@ import { PartCycleError } from './part-cycle-error';
 import { PartNotStartedError } from './part-not-started-error';
 import { startPartGraph } from './start-part-graph';
 
+test.each([
+  { enabled: true, expected: 'active' },
+  { enabled: false, expected: null },
+])('it waits for a later optional part when enabled is $enabled', async (row) => {
+  const graph = startPartGraph<{ endpoint: string | null; provider: string }>(
+    [
+      {
+        name: 'endpoint',
+        needs: [],
+        needsIfEnabled: ['provider'],
+        start: (parts) => Promise.resolve(parts.find('provider')),
+      },
+      {
+        name: 'provider',
+        feature: 'reminders',
+        needs: [],
+        start: () => Promise.resolve('active'),
+      },
+    ],
+    { features: row.enabled ? ['reminders'] : [] },
+  );
+
+  const endpoint = await graph.waitFor('endpoint');
+
+  expect(endpoint).toBe(row.expected);
+});
+
+test('it rejects a failed optional provider before starting its eager consumer', async () => {
+  const started: string[] = [];
+
+  const graph = startPartGraph<{ endpoint: void; provider: void }>([
+    {
+      name: 'endpoint',
+      needs: [],
+      needsIfEnabled: ['provider'],
+      start: () => {
+        started.push('endpoint');
+
+        return Promise.resolve();
+      },
+    },
+    {
+      name: 'provider',
+      feature: 'reminders',
+      needs: [],
+      start: () => Promise.reject(new Error('cannot open the calendar')),
+    },
+  ]);
+
+  expect(graph.waitFor('endpoint')).rejects.toThrowWithMessage(Error, 'cannot open the calendar');
+
+  await expect(graph.done).toReject();
+
+  expect(started).toStrictEqual([]);
+});
+
 test('it starts each part after the parts it needs, whatever order they are declared in', async () => {
   const started: string[] = [];
 

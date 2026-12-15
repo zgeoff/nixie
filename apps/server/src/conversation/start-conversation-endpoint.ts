@@ -27,7 +27,6 @@ import { buildNotebookTools } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
 import type { PromptTarget } from '@heynixie/prompts';
 import { buildPromptEditTool, buildPromptReadTool } from '@heynixie/prompts';
-import { buildReminderTools } from '@heynixie/reminders';
 import { buildSilentEndTool } from '@heynixie/sessions/turn';
 import { readCoveringSkills } from '@heynixie/skills';
 import { buildTaskStartTool } from '@heynixie/tasks/runner';
@@ -196,8 +195,10 @@ export async function startConversationEndpoint(
     return store;
   }, options.config.time.default_zone);
 
+  const reminders = tools.buildReminderTools?.(relatedMemory);
+
   const definitionToolOptions = {
-    remindersEnabled: options.config.reminders !== null,
+    remindersEnabled: reminders !== undefined,
     relatedMemory,
     readDefinitions: tools.readDefinitions,
     connections: { readUsable: tools.readToolConnections },
@@ -207,17 +208,6 @@ export async function startConversationEndpoint(
       options.config.time.default_zone,
     ),
   };
-
-  const reminders =
-    options.config.reminders === null
-      ? null
-      : buildReminderTools({
-          log: options.context.log,
-          definitions: options.context.definitions,
-          readZone: definitionToolOptions.readZone,
-          minGapMinutes: options.config.reminders.min_gap_minutes,
-          relatedMemory,
-        });
 
   const definitionTools = [
     buildTasksDefinitionsTool(definitionToolOptions),

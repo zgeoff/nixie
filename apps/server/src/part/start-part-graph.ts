@@ -107,7 +107,11 @@ function buildPartReader<Values, Name extends keyof Values>(
   declaration: PartDeclaration<Values, Name>,
   state: GraphState<Values>,
 ): PartReader<Values> {
-  const declared = new Set<keyof Values>([...declaration.needs, ...(declaration.uses ?? [])]);
+  const declared = new Set<keyof Values>([
+    ...declaration.needs,
+    ...(declaration.needsIfEnabled ?? []),
+    ...(declaration.uses ?? []),
+  ]);
 
   const requireDeclared = (name: keyof Values): void => {
     if (!declared.has(name)) {

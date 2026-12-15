@@ -22,7 +22,7 @@ import type { StartedErasureRunner } from '../erasure/start-erasure-runner';
 import type { ServerMail } from '../mail/create-server-mail';
 import type { PhonePart } from '../phone/start-phone-part';
 import type { ServerResetControl } from '../server/build-server-reset';
-import type { ServerParts } from '../types';
+import type { ReminderRuntime, ServerParts } from '../types';
 import type { APIGate } from '../utils/build-api-gate';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import type { VaultPart } from '../vault/start-vault-part';
@@ -46,6 +46,7 @@ export interface ServerPartValues {
   readonly web_fetch: Tools['webFetch'];
   readonly computer: ComputerTools;
   readonly phone: PhonePart;
+  readonly reminders: ReminderRuntime;
   readonly vault: VaultPart;
   readonly wallet: WalletPart;
   readonly vault_default_group: void;

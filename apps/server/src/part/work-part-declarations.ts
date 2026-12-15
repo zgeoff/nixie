@@ -29,8 +29,7 @@ import { buildServerMailContext } from '../mail/build-server-mail-context';
 import { makePlaceSeed } from '../place/make-place-seed';
 import { queueCheckRunner } from '../queue/queue-check-runner';
 import { startQueueCheckTask } from '../queue/start-queue-check-task';
-import { readRemindersOffAt } from '../reminder/read-reminders-off-at';
-import { runServerReminderMoves } from '../reminder/run-server-reminder-moves';
+import { reminderFeature } from '../reminder/reminder-feature';
 import { buildLoopSettings } from '../sandbox/build-loop-settings';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { startSeedPoll } from '../seed/start-seed-poll';
@@ -66,6 +65,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'start_record',
     needs: ['server_parts', 'definitions_seed', 'memory'],
+    needsIfEnabled: ['reminders'],
     start: makeRetriedStart('start_record', async (parts, reader) => {
       const lastAliveAtMs = await readHeartbeat(getHeartbeatPath(parts.config.server.dataDir));
 
@@ -73,7 +73,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         parts.context,
         {
           tools: parts.tools.definitions.map((definition) => definition.name),
-          remindersOff: parts.config.reminders === null,
+          remindersOff: reader.find('reminders') === null,
           personaVersion: parts.inForce.read()?.personaVersion ?? null,
         },
         undefined,
@@ -155,11 +155,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       );
     },
   },
-  {
-    name: 'reminder_moves',
-    needs: ['server_parts', 'definitions_seed', 'conversation_task'],
-    start: (reader) => runServerReminderMoves(reader.get('server_parts')),
-  },
+  ...reminderFeature.install,
   {
     name: 'conversation_task',
     needs: ['server_parts', 'start_record'],
@@ -178,6 +174,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'trigger_sources',
     needs: ['server_parts', 'context', 'conversation_task', 'reminder_moves'],
+    needsIfEnabled: ['reminders'],
     uses: ['phone'],
     start: async (reader) => {
       const parts = reader.get('server_parts');
@@ -186,10 +183,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const startedAtMs = parts.context.clock.now();
 
       const scheduleSource = buildScheduleSource({
-        readConversationOffAt:
-          parts.config.reminders === null
-            ? null
-            : (dueMs) => readRemindersOffAt(writer, dueMs, startedAtMs),
+        readConversationOffAt: reader.find('reminders')?.makeReadOffAt(startedAtMs) ?? null,
         ...(conversationClockMs === undefined ? {} : { conversationClockMs }),
         db: writer.db,
         clock: parts.context.clock,
@@ -277,13 +271,18 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'sandbox_runner',
     needs: ['inputs', 'server_parts', 'add_images', 'held_credentials'],
+    needsIfEnabled: ['reminders'],
     uses: ['memory', 'calls', 'connections'],
     start: makeRetriedStart('sandbox_runner', (parts, reader) =>
       startSandboxTaskRunner(parts, {
         memory: () => reader.get('memory'),
         calls: reader.find('calls'),
         connections: reader.find('connections') ?? null,
-        loop: buildLoopSettings(parts.config, reader.get('inputs').options.harness),
+        loop: buildLoopSettings(
+          parts.config,
+          reader.get('inputs').options.harness,
+          reader.find('reminders') !== null,
+        ),
       }),
     ),
   },

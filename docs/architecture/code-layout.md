@@ -107,8 +107,16 @@ parts for features that are off and the image requirements those parts declare. 
 dependency on another feature in `requires`. For parts that will start, the planner rejects a
 `requires` entry for a disabled feature and a core part's `needs` entry for a feature part.
 
-Use `needs` for a value that must exist during startup and `uses` for a dependency that need not
-start first. For planned parts, the graph rejects undeclared dependency names and cycles in `needs`.
+When you add an [optional feature](platform/feature-switches.md), separate its history, installation
+and live services. Keep readers for past records available before startup. Register migrations as
+core parts when they must finish even with the feature off. Start live services only when the
+feature is on.
+
+Use `needs` for a value that must exist during startup. Use `needsIfEnabled` when you need the value
+at startup only if the feature is on. For example, when reminders are on, the tool endpoint waits
+for them so it includes the reminder tools. Use `uses` when you can read the value later. The server
+rejects cycles in `needs` and `needsIfEnabled` among the parts it plans to start.
+
 Declare each part you read. The part reader rejects undeclared reads and synchronous required reads
 before the requested parts finish starting. Use an optional read when the requested part can be
 absent or still waiting to start. During startup, wait only for earlier parts because the server

@@ -37,9 +37,13 @@ because the gateway holds the login.
 
 ### Reminders
 
-Set `reminders: null` to disable reminders. Omit it to enable them. While reminders are off, the
-assistant has no reminder tools and the user cannot list or cancel reminders. Past notices remain
-readable. Scheduled tasks and the conversation clock keep running.
+Set `reminders: null` to disable reminders. Omit the `reminders` section to enable them. While
+reminders are off, the assistant has no reminder tools and the user cannot list or cancel reminders.
+Past notices remain readable. Scheduled tasks and the conversation clock keep running.
+
+Even with reminders off, keep the projections that rebuild reminders. When replacing the schedule,
+include active reminders even if reminders are off. Finish moving old definitions before starting
+the scheduler, or the scheduler could fire twice for the same slot.
 
 For overdue reminders, nixie checks the last server start at or before the deadline. A snooze moves
 that deadline. If reminders were off then, nixie skips missed occurrences and keeps future ones.
@@ -47,15 +51,15 @@ Otherwise the usual [catch-up rules](../core/triggers.md#schedule-slots) apply.
 
 ### Startup dependencies
 
-The planner leaves out parts whose feature is off. Declare a hard dependency on another feature in
-`requires` and name the part in `needs`. The planner refuses a selected part if the dependency lacks
-that declaration or the required feature is off. The config validator also enforces the vault's
-dependency on the computer and the wallet's dependency on both.
+The planner leaves out parts whose feature is off. When a feature needs another feature's part to
+start, name the feature in `requires` and the part in `needs`. The planner refuses a selected part
+if the required feature is off or missing from `requires`. The config validator also enforces the
+vault's dependency on the computer and the wallet's dependency on both.
 
-In a core part, declare optional parts in `uses` and look them up when needed. The planner rejects a
-core part that lists an optional part in `needs`. With `uses`, you can look up an optional part
-before it starts. The lookup returns `null` if the part is absent or has yet to start. For planned
-parts, the graph rejects undeclared reads, unknown dependency names and cycles in hard dependencies.
+If a core part needs an optional part [during startup](../code-layout.md#the-composition-root), use
+`needsIfEnabled` to wait for it when its feature is on. Use `uses` for a later lookup that can
+return `null` while the part is still starting. With either declaration, `parts.find` returns `null`
+when the feature is off.
 
 ## Live work
 
