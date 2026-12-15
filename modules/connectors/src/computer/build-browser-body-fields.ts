@@ -35,7 +35,7 @@ function buildBrowserSentence(request: BodyFieldsRequest): string {
       : `Fill in a field${site}.`;
   }
 
-  if (request.effects?.includes('fetch') && !request.effects.includes('send')) {
+  if (request.effects?.includes('fetch') === true && !request.effects.includes('send')) {
     if (origin === undefined) {
       return 'Follow a link.';
     }

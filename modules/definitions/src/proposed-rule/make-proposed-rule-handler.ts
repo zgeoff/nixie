@@ -125,7 +125,7 @@ function findSealedRule(record: LogRecord, row: SharedProposal): Omit<Rule, 'id'
 
   if (
     isOpen &&
-    rule?.tools?.some(isTemporaryTarget) &&
+    rule?.tools?.some(isTemporaryTarget) === true &&
     ruleProposedCodec.decode(record.payload).editOf === null
   ) {
     return null;
