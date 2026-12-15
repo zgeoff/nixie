@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.173.1](https://github.com/zgeoff/nixie/compare/v0.173.0...v0.173.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **mail:** ask before retrying an unconfirmed send or reply ([#2069](https://github.com/zgeoff/nixie/issues/2069)) ([acb5170](https://github.com/zgeoff/nixie/commit/acb51709541dbc41b5faeec8d17e826a68469f88))
+
 ## [0.173.0](https://github.com/zgeoff/nixie/compare/v0.172.0...v0.173.0) (2026-12-14)
 
 
