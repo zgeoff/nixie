@@ -206,6 +206,13 @@ test('it runs the pages in the locale it is given', async () => {
   expect(language).toBe('en-NZ');
 });
 
+test('it hides from the pages the flag that marks the browser driven', async () => {
+  const ctx = await setupTest();
+  const isDriven = await ctx.page.evaluate('navigator.webdriver');
+
+  expect(isDriven).toBeFalse();
+});
+
 test('it opens a page on a profile that another host locked', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'launch-browser-lock-'));
   const xvfb = await startXvfb();

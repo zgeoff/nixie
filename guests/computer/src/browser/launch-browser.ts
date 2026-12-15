@@ -13,7 +13,6 @@ export interface BrowserLaunch {
   readonly gate: ScanGate;
   readonly timeZone: string;
 
-  // the locale the pages see, such as en-AU; unset keeps Chromium's own
   readonly locale?: string;
 
   // true for the test build, which has no display; false opens Chromium on `display`

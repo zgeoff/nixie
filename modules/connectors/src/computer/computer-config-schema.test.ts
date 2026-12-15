@@ -22,18 +22,11 @@ test('it takes a configured ask expiry', () => {
   });
 });
 
-test('it keeps no locale of its own', () => {
-  expect(computerConfigSchema.parse({})).toStrictEqual({
+test.each(['en-AU', 'zh-cmn-Hans'])('it takes a configured locale %p', (locale) => {
+  expect(computerConfigSchema.parse({ locale })).toStrictEqual({
     idle_hand_back_minutes: 30,
     handover_expiry_minutes: 60,
-  });
-});
-
-test('it takes a configured locale', () => {
-  expect(computerConfigSchema.parse({ locale: 'en-AU' })).toStrictEqual({
-    idle_hand_back_minutes: 30,
-    handover_expiry_minutes: 60,
-    locale: 'en-AU',
+    locale,
   });
 });
 

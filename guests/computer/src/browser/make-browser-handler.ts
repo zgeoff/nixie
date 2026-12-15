@@ -42,7 +42,6 @@ export interface BrowserHandlerOptions {
   readonly deniedRanges: readonly string[];
   readonly timeZone: string;
 
-  // the locale the pages see, such as en-AU; unset keeps Chromium's own
   readonly locale?: string;
 
   // the guest's scan channel, which scans every request Chromium makes, in a call or between calls

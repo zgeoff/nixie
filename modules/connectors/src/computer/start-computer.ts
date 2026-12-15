@@ -39,7 +39,7 @@ export interface ComputerOptions {
   // the time zone the browser's pages see
   readonly timeZone: string;
 
-  // the locale the browser's pages show; unset keeps Chromium's own
+  // the locale the browser's pages show
   readonly locale?: string;
 
   // The scans of a request that no call made, such as a page's own request while nobody calls a

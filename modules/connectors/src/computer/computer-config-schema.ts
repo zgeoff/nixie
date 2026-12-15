@@ -14,10 +14,8 @@ export const computerConfigSchema = z.strictObject({
     .optional(),
 });
 
+// a BCP 47 tag's shape: a language, then subtags such as a script, a region or a variant. The
+// built-in validators reject some registered tags, such as zh-cmn-Hans, so check only the shape.
 function isLocale(value: string): boolean {
-  try {
-    return Intl.getCanonicalLocales(value).length === 1;
-  } catch {
-    return false;
-  }
+  return /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/u.test(value);
 }
