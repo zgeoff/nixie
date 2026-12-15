@@ -264,4 +264,5 @@ test('it starts speech and ring delivery before voice and waits for the call swe
 
   expect(order.filter((name) => chain.includes(name))).toStrictEqual(chain);
   expect(order.indexOf('voice_steps')).toBeLessThan(order.indexOf('http'));
+  expect(order.indexOf('voice')).toBeLessThan(order.indexOf('host_commands'));
 });
