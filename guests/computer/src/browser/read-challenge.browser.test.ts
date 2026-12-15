@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { ComputerRequest } from '@heynixie/wire/computer';
 import { makeStubDriver } from '../screen/make-stub-driver';
 import { makeBrowserHandler } from './make-browser-handler';
-import { isChallengeFrameURL } from './probe-challenge';
+import { isChallengeFrameURL } from './read-challenge';
 import type { BrowserState } from './types';
 
 async function setupTest() {
@@ -48,7 +48,10 @@ async function setupTest() {
         ],
         [
           '/turnstile-widget',
-          new Response('<html><body><div class="cf-turnstile"></div></body></html>', html),
+          new Response(
+            '<html><body><div class="cf-turnstile" data-sitekey="t"></div></body></html>',
+            html,
+          ),
         ],
         [
           '/interstitial',
@@ -77,6 +80,23 @@ async function setupTest() {
           '/widget-inside',
           new Response(
             '<html><body><div class="g-recaptcha" data-sitekey="k"></div></body></html>',
+            html,
+          ),
+        ],
+        [
+          '/recaptcha-answered',
+          new Response(
+            '<html><body><div class="g-recaptcha" data-sitekey="k"></div>' +
+              '<textarea id="g-recaptcha-response">already-answer</textarea></body></html>',
+            html,
+          ),
+        ],
+        [
+          '/recaptcha-inject',
+          new Response(
+            '<html><head><script>function solved(token) { globalThis.solvedCalled = token; }</script></head>' +
+              '<body><div class="g-recaptcha" data-sitekey="k" data-callback="solved"></div>' +
+              '<textarea id="g-recaptcha-response"></textarea></body></html>',
             html,
           ),
         ],
@@ -138,6 +158,9 @@ async function setupTest() {
   return {
     send,
 
+    // reads a value out of the page a tab shows, as a check of what the page holds
+    evaluate: (tab: string, script: string) => views[0]?.tabs.get(tab)?.page.evaluate(script),
+
     // brings a tab to the front of the browser, as a person's switch to it does
     switchTo: async (tab: string) => {
       await views[0]?.tabs.get(tab)?.page.bringToFront();
@@ -177,21 +200,21 @@ test('it finds no challenge on a plain page', async () => {
   const ctx = await setupTest();
   const reply = await ctx.open('/plain');
 
-  expect(reply).toMatchObject({ kind: 'page', hasChallenge: false });
+  expect(reply).toMatchObject({ kind: 'page', challenge: null });
 });
 
 test('it finds no challenge in an ordinary form that is named like one', async () => {
   const ctx = await setupTest();
   const reply = await ctx.open('/ordinary-form');
 
-  expect(reply).toMatchObject({ kind: 'page', hasChallenge: false });
+  expect(reply).toMatchObject({ kind: 'page', challenge: null });
 });
 
 test('it finds no challenge in words that only talk about one', async () => {
   const ctx = await setupTest();
   const reply = await ctx.open('/words-only');
 
-  expect(reply).toMatchObject({ kind: 'page', hasChallenge: false });
+  expect(reply).toMatchObject({ kind: 'page', challenge: null });
 });
 
 test.each([
@@ -209,11 +232,59 @@ test.each([
   const read = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
   const shot = await ctx.send({ op: 'screenshot', tab: 't1' });
 
-  expect([opened, read, shot]).toMatchObject([
-    { kind: 'page', hasChallenge: true },
-    { kind: 'page', hasChallenge: true },
-    { kind: 'screenshot', hasChallenge: true },
-  ]);
+  expect(opened).toMatchObject({ kind: 'page', challenge: expect.anything() });
+  expect(read).toMatchObject({ kind: 'page', challenge: expect.anything() });
+  expect(shot).toMatchObject({ kind: 'screenshot', challenge: expect.anything() });
+});
+
+test('it reports a solvable widget with its family and sitekey', async () => {
+  const ctx = await setupTest();
+  const recaptcha = await ctx.open('/recaptcha-widget');
+  const turnstile = await ctx.open('/turnstile-widget');
+  const framed = await ctx.open('/own-frame-widget');
+
+  expect(recaptcha).toMatchObject({
+    challenge: { kind: 'widget', family: 'recaptcha_v2', siteKey: 'k' },
+  });
+
+  expect(turnstile).toMatchObject({
+    challenge: { kind: 'widget', family: 'turnstile', siteKey: 't' },
+  });
+
+  expect(framed).toMatchObject({
+    challenge: { kind: 'widget', family: 'recaptcha_v2', siteKey: 'k' },
+  });
+});
+
+test('it counts a widget that already holds a token as answered', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.open('/recaptcha-answered');
+
+  expect(reply).toMatchObject({ kind: 'page', challenge: null });
+});
+
+test('it injects a solved token into the response field and the page callback', async () => {
+  const ctx = await setupTest();
+
+  // the screen tools build the driver, and with it the view of the browser, on their first call
+  await ctx.send({ op: 'desktopShot' });
+
+  const opened = await ctx.open('/recaptcha-inject');
+
+  expect(opened).toMatchObject({
+    challenge: { kind: 'widget', family: 'recaptcha_v2', siteKey: 'k' },
+  });
+
+  const injected = await ctx.send({ op: 'injectSolution', tab: 't1', token: 'tok-9' });
+
+  expect(injected).toStrictEqual({ kind: 'injected', tab: 't1' });
+
+  const held = await ctx.evaluate(
+    't1',
+    '({ field: document.getElementById("g-recaptcha-response").value, called: globalThis.solvedCalled })',
+  );
+
+  expect(held).toStrictEqual({ field: 'tok-9', called: 'tok-9' });
 });
 
 test('it checks the tab it is asked about, not the one opened last', async () => {
@@ -226,11 +297,9 @@ test('it checks the tab it is asked about, not the one opened last', async () =>
   const second = await ctx.send({ op: 'read', tab: 't2', mode: 'text' });
   const shotOfFirst = await ctx.send({ op: 'screenshot', tab: 't1' });
 
-  expect([first, second, shotOfFirst]).toMatchObject([
-    { hasChallenge: false },
-    { hasChallenge: true },
-    { hasChallenge: false },
-  ]);
+  expect(first).toMatchObject({ kind: 'page', challenge: null });
+  expect(second).toMatchObject({ kind: 'page', challenge: expect.anything() });
+  expect(shotOfFirst).toMatchObject({ kind: 'screenshot', challenge: null });
 });
 
 test('it finds the challenge of a tab it switches back to, on read and screenshot', async () => {
@@ -248,9 +317,7 @@ test('it finds the challenge of a tab it switches back to, on read and screensho
   const read = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
   const shot = await ctx.send({ op: 'screenshot', tab: 't1' });
 
-  expect([plain, read, shot]).toMatchObject([
-    { kind: 'screenshot', hasChallenge: false },
-    { kind: 'page', hasChallenge: true },
-    { kind: 'screenshot', hasChallenge: true },
-  ]);
+  expect(plain).toMatchObject({ kind: 'screenshot', challenge: null });
+  expect(read).toMatchObject({ kind: 'page', challenge: expect.anything() });
+  expect(shot).toMatchObject({ kind: 'screenshot', challenge: expect.anything() });
 });

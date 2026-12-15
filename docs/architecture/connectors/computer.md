@@ -129,6 +129,19 @@ confirming that the session still holds control. Keep encoding negotiation withi
 parse. If framing fails, the relay closes the stream because unknown bytes could contain clipboard
 text.
 
+## Captcha solving
+
+When a tab shows a widget a solving service can answer, the connector asks the configured service,
+sends the guest the token to inject, and reads the page again, so the tool result shows the answered
+page with no challenge line. The composition root reads the service's key from the deployment's
+settings, and the key never enters the sandbox. The service's prepaid balance is the only spend
+limit; nixie keeps none of its own.
+
+The solver is on when the `computer.captcha_solver` config section is present. CapSolver answers
+reCAPTCHA v2 and Turnstile widgets; every other challenge a tab shows counts as other. When no
+solver is configured, the challenge is not a widget, or the service returns no token, the result
+carries the challenge line with the reason it went unsolved. Handover stays the fallback.
+
 ## Take-over and handover
 
 While a take-over is pending, stop admitting guarded changes and wait for calls that are running or

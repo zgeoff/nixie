@@ -14,6 +14,7 @@ import { defaultBankCheckTimes } from './await-bank-check';
 import { downloadTabFile } from './download-tab-file';
 import type { FillOptions } from './fill-tab';
 import { fillTab } from './fill-tab';
+import { injectSolutionToken } from './inject-solution-token';
 import { inspectTab } from './inspect-tab';
 import { launchBrowser } from './launch-browser';
 import { navigateTab } from './navigate-tab';
@@ -465,6 +466,17 @@ async function handleRequest(
       }
 
       return shootTab(shot.tab, tab, shot.control);
+    })
+    .with({ op: 'injectSolution' }, (inject) => {
+      const tab = state.tabs.get(inject.tab);
+
+      if (tab === undefined) {
+        return Promise.resolve(tabGone);
+      }
+
+      return injectSolutionToken(tab.page, inject.token).then(
+        () => ({ kind: 'injected', tab: inject.tab }) as const,
+      );
     })
     .with({ op: 'scroll' }, (scroll) => {
       const tab = state.tabs.get(scroll.tab);

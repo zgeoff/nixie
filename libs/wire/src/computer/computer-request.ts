@@ -57,6 +57,13 @@ const screenshotSchema = z.strictObject({
 // to is 'up', 'down' or a control ID such as E12
 const scrollSchema = z.strictObject({ op: z.literal('scroll'), tab: z.string(), to: z.string() });
 
+// puts a solved widget's token into the page the tab shows
+const injectSolutionSchema = z.strictObject({
+  op: z.literal('injectSolution'),
+  tab: z.string(),
+  token: z.string(),
+});
+
 // Reads the address a tab holds, with no page text, for the decision about a call that names it
 const tabURLSchema = z.strictObject({ op: z.literal('tabURL'), tab: z.string() });
 
@@ -208,6 +215,7 @@ export const computerRequestSchema = z.discriminatedUnion('op', [
   readSchema,
   screenshotSchema,
   scrollSchema,
+  injectSolutionSchema,
   tabURLSchema,
   elementSchema,
   screenFocusSchema,

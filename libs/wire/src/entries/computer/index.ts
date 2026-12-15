@@ -2,6 +2,7 @@ export type {
   ClickedElement,
   ComputerFailureReason,
   ComputerFocus,
+  ComputerChallenge,
   ComputerReply,
   FillRefusalReason,
   FillReply,

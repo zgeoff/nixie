@@ -6,10 +6,19 @@ import { refuseFetchURL } from '../page/refuse-fetch-url';
 import type { SecretScan } from '../page/secret-scan';
 import { noSecretGuard } from '../utils/secret-guard';
 import type { ComputerToolOptions } from './computer-tool-options';
+import type { ChallengeReason } from './finish-challenge';
+import { finishChallenge } from './finish-challenge';
 import type { CallResult, ComputerScan, ScanVerdict } from './types';
 
 export type ComputerOutcome =
-  | { readonly kind: 'reply'; readonly reply: Exclude<ComputerReply, { kind: 'failed' }> }
+  | {
+      readonly kind: 'reply';
+      readonly reply: Exclude<ComputerReply, { kind: 'failed' }>;
+
+      // why a challenge the tab showed reached the result instead of being solved; absent when the
+      // tab showed none or the solver answered it
+      readonly challengeReason?: ChallengeReason;
+    }
   | { readonly kind: 'refused'; readonly result: DirectResult };
 
 export interface ComputerCallInput {
@@ -30,8 +39,18 @@ export function refuseComputer(
   return { result: { refused: { code, message, ...fields } }, refusalCode: code };
 }
 
-// Sends one request to the computer and sorts the answer into a reply or a refusal.
+// Sends one request to the computer and sorts the answer into a reply or a refusal. A tab that
+// shows a widget a solver can answer is solved first, out of the assistant's sight.
 export async function runComputerCall(
+  options: ComputerToolOptions,
+  input: ComputerCallInput,
+): Promise<ComputerOutcome> {
+  const outcome = await sendComputerCall(options, input);
+
+  return finishChallenge(options, input, outcome, sendComputerCall);
+}
+
+async function sendComputerCall(
   options: ComputerToolOptions,
   input: ComputerCallInput,
 ): Promise<ComputerOutcome> {

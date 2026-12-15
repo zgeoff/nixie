@@ -233,9 +233,10 @@ interface NameException {
   readonly reason: string;
 }
 
-// The paths that belong to one feature, keyed by its ID. A feature's own name is no leak inside them:
-// they are the feature's own code that a core package hosts.
-type OwnedPaths = Readonly<Partial<Record<FeatureID, readonly string[]>>>;
+// The paths that belong to one feature, keyed by its ID, or to one adapter, keyed by its system
+// name. A feature's own name is no leak inside its paths: they are its own code that a core
+// package hosts, and an adapter's system name is no leak in the config that names it.
+type OwnedPaths = Readonly<Partial<Record<FeatureID | 'capsolver', readonly string[]>>>;
 
 export interface LeakExceptions {
   readonly owned: OwnedPaths;

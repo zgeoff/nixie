@@ -15,6 +15,7 @@ import { buildActionKey } from './computer-state';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { filledTabNotes } from './filled-tab-notes';
 import { findURLHost } from './find-url-host';
+import { buildChallengeField } from './handover/build-challenge-field';
 import type { ClickReach } from './pick-click-reach';
 import { pickClickReach } from './pick-click-reach';
 import { refuseTabGone } from './refuse-tab-gone';
@@ -29,7 +30,9 @@ import type { ComputerAttempt } from './types';
 
 const queuedNote = [
   ' A tab that moved to another URL before it runs refuses it with PAGE_CHANGED. The result ',
-  'holds the page text after the act, with fresh control IDs.',
+  'holds the page text after the act, with fresh control IDs. When the page the act lands on ',
+  'shows a CAPTCHA, challenge says so, and reading the tab again can clear it; computer.handover ',
+  'leaves it for {{ owner.name }} to solve.',
 ].join('');
 
 const actOutput = z.strictObject({
@@ -39,6 +42,7 @@ const actOutput = z.strictObject({
   title: z.string().exactOptional(),
   text: z.string().exactOptional(),
   isDiskNew: z.boolean().exactOptional(),
+  challenge: z.string().exactOptional(),
   refused: z.looseObject({}).exactOptional(),
 });
 
@@ -49,6 +53,7 @@ const actResults = {
   title: 'untrusted',
   text: 'untrusted',
   isDiskNew: 'owner_data',
+  challenge: 'owner_data',
   refused: 'untrusted',
 } as const;
 
@@ -304,6 +309,7 @@ export async function runBrowserAct(
       title: sorted.reply.page.title,
       text: sorted.reply.page.text,
       isDiskNew: sorted.reply.isDiskNew,
+      ...buildChallengeField(sorted.reply.challenge, sorted.challengeReason),
     },
   };
 }

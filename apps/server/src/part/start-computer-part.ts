@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { ComputerTools } from '@heynixie/connectors/computer';
+import type { ComputerTools, computerConfigSchema } from '@heynixie/connectors/computer';
 import {
   buildComputerTools,
   makeHandoverRecords,
@@ -14,7 +14,10 @@ import { makeOwnerTypedCheck } from '@heynixie/memory';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox } from '@heynixie/sandbox';
 import { makeOwnValueFinder, makeSecretFinder } from '@heynixie/secret-scan';
+import { makeCapsolverSolver } from '@heynixie/solver-capsolver';
+import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import type { z } from 'zod';
 import { makeBlockedPlaceFinder } from '../place/make-blocked-place-finder';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
 import type { ServerPartsOptions } from '../server/start-server';
@@ -25,7 +28,7 @@ export interface ComputerPartInputs {
     ServerPartsOptions,
     'sandbox' | 'images' | 'config' | 'cleanup' | 'log' | 'harness' | 'vaultSlot'
   > & {
-    readonly secrets: Pick<Secrets, 'ownValues'>;
+    readonly secrets: Pick<Secrets, 'ownValues' | 'readSetting'>;
   };
   readonly adapter: SandboxAdapter;
   readonly log: Log;
@@ -76,6 +79,15 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     logger: options.log,
   });
 
+  const solver =
+    computerConfig.captcha_solver === undefined
+      ? undefined
+      : makeCapsolverSolver({
+          key: readCaptchaSolverKey(computerConfig.captcha_solver, options.secrets),
+          fetch: globalThis.fetch,
+          clock: systemClock,
+        });
+
   const computer = startComputer({
     adapter: inputs.adapter,
     image: getSandboxImage(options.images, 'computer').name,
@@ -107,6 +119,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
 
   return buildComputerTools({
     computer,
+    ...(solver === undefined ? {} : { solver }),
     log: inputs.log,
     findSecret,
     findOwnSecret,
@@ -122,4 +135,19 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
         webFetch.secretOwnValueMinChars,
       ),
   });
+}
+
+type CaptchaSolverSection = NonNullable<z.infer<typeof computerConfigSchema>['captcha_solver']>;
+
+// Replaces the section's key reference with the value of the settings entry it names. The error
+// quotes no value.
+function readCaptchaSolverKey(
+  section: CaptchaSolverSection,
+  secrets: Pick<Secrets, 'readSetting'>,
+): string {
+  if (!section.key.startsWith('deployment:')) {
+    return section.key;
+  }
+
+  return secrets.readSetting(section.key, 'computer.captcha_solver.key');
 }

@@ -28,6 +28,7 @@ import { encodeTestImage } from '../test-utils/encode-test-image';
 import { startTestLog } from '../test-utils/start-test-log';
 import type { SecretGuard } from '../utils/secret-guard';
 import { buildComputerTools } from './build-computer-tools';
+import type { CaptchaSolver } from './captcha-solver';
 import { startComputer } from './start-computer';
 
 interface Replies {
@@ -47,6 +48,9 @@ interface Replies {
 interface SetupOptions {
   readonly answer?: (replies: Replies) => ComputerHandler;
   readonly secret?: string;
+
+  // the solver the computer's tools call for a widget a page shows
+  readonly solver?: CaptchaSolver;
   readonly guard?: SecretGuard;
   readonly imageLongEdge?: number;
   readonly turnWaitMs?: number;
@@ -68,7 +72,7 @@ async function setupTest(options: SetupOptions) {
       ok: true as const,
       tab: 'g1',
       isDiskNew: false,
-      hasChallenge: false,
+      challenge: null,
       blocked: null,
       page: {
         url: 'https://site.test/form',
@@ -96,7 +100,7 @@ async function setupTest(options: SetupOptions) {
       url: 'https://site.test/form',
       width: 120,
       height: 30,
-      hasChallenge: false,
+      challenge: null,
       base64:
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
     },
@@ -227,6 +231,7 @@ async function setupTest(options: SetupOptions) {
 
   const built = buildComputerTools({
     computer,
+    ...(options.solver === undefined ? {} : { solver: options.solver }),
     log,
     ...(guard === undefined ? {} : { readGuard: () => guard }),
     findSecret: (text) =>
@@ -1874,7 +1879,8 @@ test('it ends the ask when the user takes over', async () => {
 
 test('it carries a line outside the page text when an opened tab shows a challenge', async () => {
   const ctx = await setupTest({
-    answer: (replies) => () => Promise.resolve({ ...replies.page, hasChallenge: true }),
+    answer: (replies) => () =>
+      Promise.resolve({ ...replies.page, challenge: { kind: 'other' } as const }),
   });
 
   const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
@@ -1888,13 +1894,102 @@ test('it carries a line outside the page text when an opened tab shows a challen
   });
 });
 
+test('it solves a widget a page shows and shows the answered page', async () => {
+  const solved: { family: string; siteKey: string }[] = [];
+
+  const solver: CaptchaSolver = {
+    solveWidget: (widget) => {
+      solved.push({ family: widget.family, siteKey: widget.siteKey });
+
+      return Promise.resolve({ kind: 'solved', token: 'tok-1' });
+    },
+  };
+
+  const ctx = await setupTest({
+    solver,
+    answer: (replies) => (request) => {
+      if (request.op === 'injectSolution') {
+        return Promise.resolve({ kind: 'injected', tab: request.tab } as const);
+      }
+
+      const answer: ComputerReply =
+        request.op === 'read'
+          ? {
+              ...replies.page,
+              page: { ...replies.page.page, text: 'Name [E1 textbox "Name"] solved' },
+            }
+          : {
+              ...replies.page,
+              challenge: {
+                kind: 'widget',
+                family: 'recaptcha_v2',
+                siteKey: 'k1',
+                pageURL: 'https://site.test/form',
+              } as const,
+            };
+
+      return Promise.resolve(answer);
+    },
+  });
+
+  const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      tab: 't1',
+      url: 'https://site.test/form',
+      status: 200,
+      title: 'A form',
+      page: expect.stringMatching(/^[a-z][\da-z]{9}$/u),
+      part: 1,
+      parts: 1,
+      text: 'Name [E1 textbox "Name"] solved',
+      isDiskNew: false,
+    },
+  });
+
+  expect(solved).toStrictEqual([{ family: 'recaptcha_v2', siteKey: 'k1' }]);
+  expect(ctx.requests.at(-1)).toMatchObject({ op: 'read', tab: 'g1' });
+});
+
+test('it carries the challenge line with its reason when the solver fails', async () => {
+  const solver: CaptchaSolver = {
+    solveWidget: () => Promise.resolve({ kind: 'failed' }),
+  };
+
+  const ctx = await setupTest({
+    solver,
+    answer: (replies) => () =>
+      Promise.resolve({
+        ...replies.page,
+        challenge: {
+          kind: 'widget',
+          family: 'turnstile',
+          siteKey: 'k1',
+          pageURL: 'https://site.test/form',
+        } as const,
+      }),
+  });
+
+  const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { challenge: expect.stringContaining('The solver failed to answer it') },
+  });
+});
+
 test('it carries the challenge line on a read and a screenshot of a tab that shows one', async () => {
   const ctx = await setupTest({
     answer: (replies) => (request) => {
       const reply =
         request.op === 'screenshot'
-          ? { ...replies.shot, hasChallenge: true }
-          : { ...replies.page, hasChallenge: request.op === 'read' };
+          ? { ...replies.shot, challenge: { kind: 'other' } as const }
+          : {
+              ...replies.page,
+              challenge: request.op === 'read' ? ({ kind: 'other' } as const) : null,
+            };
 
       return Promise.resolve(reply);
     },
@@ -1934,7 +2029,8 @@ test('it tells the tab with a challenge from the tab without when the model read
       return Promise.resolve({
         ...replies.page,
         tab: request.op === 'read' ? request.tab : 'g1',
-        hasChallenge: request.op === 'read' && request.tab === 'g2',
+        challenge:
+          request.op === 'read' && request.tab === 'g2' ? ({ kind: 'other' } as const) : null,
       });
     },
   });

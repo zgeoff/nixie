@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { buildSnapshotScript } from './build-snapshot-script';
 import type { Landing } from './pick-landed-status';
 import { pickLandedStatus } from './pick-landed-status';
-import { probeChallenge } from './probe-challenge';
+import { readChallenge } from './read-challenge';
 import { settleErrorPage } from './settle-error-page';
 import type { Tab } from './types';
 
@@ -67,7 +67,7 @@ export async function readTabPage(id: string, tab: Tab, options: ReadOptions): P
     tab: id,
     page: { url: page.url, status: landed.status, title: page.title, text, links: page.links },
     isDiskNew: options.isDiskNew,
-    hasChallenge: await probeChallenge(tab.page),
+    challenge: await readChallenge(tab.page),
     blocked: landed.blocked,
   };
 }
