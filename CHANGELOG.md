@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.178.0](https://github.com/zgeoff/nixie/compare/v0.177.0...v0.178.0) (2026-12-15)
+
+
+### Features
+
+* **computer:** solve captcha widgets through capsolver ([#2130](https://github.com/zgeoff/nixie/issues/2130)) ([e64cfea](https://github.com/zgeoff/nixie/commit/e64cfeaee5922dd5f664ce22a18b8fcc2155e584))
+
 ## [0.177.0](https://github.com/zgeoff/nixie/compare/v0.176.0...v0.177.0) (2026-12-15)
 
 
