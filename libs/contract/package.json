@@ -15,7 +15,7 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
-    "openapi": "bun src/run-openapi-document.ts",
+    "openapi": "bun ../../scripts/openapi/write-openapi-document.ts",
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {

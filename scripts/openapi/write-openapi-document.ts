@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import { buildOpenAPIDocument } from './contract/build-openapi-document';
+import { buildOpenAPIDocument } from '../../libs/contract/src/contract/build-openapi-document.ts';
 
-const path = join(import.meta.dir, '..', 'openapi.json');
+const path = join(import.meta.dir, '..', '..', 'libs', 'contract', 'openapi.json');
 
 const document = await buildOpenAPIDocument();
 
