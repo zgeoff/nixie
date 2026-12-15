@@ -14,7 +14,7 @@
       "distributions/*"
     ],
     "catalog": {
-      "@anthropic-ai/claude-agent-sdk": "0.3.339",
+      "@anthropic-ai/claude-agent-sdk": "0.3.337",
       "@zgeoff/chex": "0.10.4",
       "@zgeoff/rig": "0.3.20",
       "@zgeoff/std": "0.8.2",
@@ -26,7 +26,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit --ignore=GHSA-2xp8-p559-r942 --ignore=GHSA-4x64-245j-54h4 --ignore=GHSA-9j36-46c5-8qff",
+    "audit": "bun audit",
     "boundaries": "turbo boundaries",
     "deadcode": "bash scripts/run-knip.sh",
     "format": "oxfmt . && format-codemod --quiet .",
