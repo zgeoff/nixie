@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { network } from '@heynixie/mock-server';
 import {
   Outlet,
@@ -8,7 +8,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -696,5 +696,70 @@ test('it times a call by the clock it is given', async () => {
 
   const callTime = await rendered.findByLabelText('Call time');
 
-  expect(callTime).toHaveTextContent('0:00');
+  act(() => {
+    clock.advance(65_000);
+  });
+
+  expect(callTime).toHaveTextContent('1:05');
+});
+
+test('it frees a saved call log once the clock it is given passes a second', async () => {
+  await createDeviceSession();
+
+  const answered: unknown[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: {
+          callID: 'r1',
+          state: answered.length === 0 ? 'ringing' : 'live',
+          thread: 'rt1',
+          endedBy: null,
+          reconnect: null,
+        },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', async (options) => {
+      const body = await options.request.json();
+
+      answered.push(body);
+
+      return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
+    }),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
+    ),
+  );
+
+  const clock = createFakeClock({ startMs: Date.parse('2031-02-03T04:05:06.000Z') });
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1', clock);
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  await rendered.findByLabelText('Call time');
+
+  // happy-dom follows a clicked link as a page load, so the test stops the click.
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const revoked = spyOn(URL, 'revokeObjectURL');
+
+  onTestFinished(() => {
+    click.mockRestore();
+    revoked.mockRestore();
+  });
+
+  fireEvent.click(rendered.getByRole('button', { name: 'Save call log' }));
+
+  act(() => {
+    clock.advance(1000);
+  });
+
+  expect(revoked).toHaveBeenCalledTimes(1);
 });

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { startPlatformTimer } from '../utils/start-platform-timer';
 import { useNixieClient } from '../utils/use-nixie-client';
 
 const tickMs = 1000;
@@ -16,10 +15,10 @@ export function useNow(): number {
     const tick = (): void => {
       setNowMs(clock.now());
 
-      timer.stop = startPlatformTimer(tick, tickMs);
+      timer.stop = clock.schedule(tick, tickMs);
     };
 
-    timer.stop = startPlatformTimer(tick, tickMs);
+    timer.stop = clock.schedule(tick, tickMs);
 
     return () => {
       timer.stop();

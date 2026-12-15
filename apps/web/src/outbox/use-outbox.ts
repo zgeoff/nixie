@@ -34,8 +34,6 @@ export interface OutboxEntry {
 export interface OutboxOptions {
   readonly startTimer?: StartTimer;
 
-  readonly now?: () => number;
-
   readonly resetSequence?: number | undefined;
 }
 
@@ -48,7 +46,7 @@ export function useOutbox(
   const nixie = useNixieClient();
   const client = nixie.client;
   const startTimer = options.startTimer ?? startPlatformTimer;
-  const now = options.now ?? nixie.clock.now;
+  const now = nixie.clock.now;
   const resetSequence = options.resetSequence;
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [discarded, setDiscarded] = useState<readonly string[]>([]);

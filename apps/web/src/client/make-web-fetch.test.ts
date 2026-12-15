@@ -42,3 +42,24 @@ test('it probes the API through the fetch it is given', async () => {
   expect(sent).toHaveLength(1);
   expect(sent[0]).toStartWith(`${webOrigin}/rpc/`);
 });
+
+test('it answers the return route of a Google consent through the fetch it is given', async () => {
+  const sent: string[] = [];
+
+  const webFetch = makeWebFetch({
+    apiURL: webOrigin,
+    fetch: (url, init) => {
+      sent.push(new URL(url).pathname);
+
+      return sendTestRequest(url, init);
+    },
+    clientDir: join(import.meta.dir, '../../public'),
+    startFetch: () => new Response('missing', { status: 404 }),
+  });
+
+  await webFetch(
+    new Request('https://web.example.test/connections/google/return?state=abc&code=4'),
+  );
+
+  expect(sent).toStrictEqual(['/rpc/nixie/read']);
+});
