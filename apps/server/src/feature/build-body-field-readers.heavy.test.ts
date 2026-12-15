@@ -1,13 +1,20 @@
 import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
+import type { FeatureID } from '@heynixie/contract';
+import { readPackageBodyFields } from '@heynixie/devices';
+import { readWalletBodyFields } from '@heynixie/wallet';
 import { seedActionProposal } from '../test-utils/seed-action-proposal';
 import { buildBodyFieldReaders } from './build-body-field-readers';
+import { collectProviders } from './collect-providers';
+import { serverProviders } from './server-providers';
 
 function setupTest() {
   return {
-    startAPI: async (config: Parameters<typeof buildBodyFieldReaders>[0] = {}) => {
+    startAPI: async (features: readonly FeatureID[] = [], replyExpiryMs = 604_800_000) => {
       const api = await startTestAPI(undefined, {
-        extend: () => ({ bodyFieldReaders: buildBodyFieldReaders(config) }),
+        extend: () => ({
+          bodyFieldReaders: buildBodyFieldReaders(collectProviders(features), replyExpiryMs),
+        }),
       });
 
       const owner = await createDeviceSession(api.context, 'laptop');
@@ -17,10 +24,26 @@ function setupTest() {
   };
 }
 
+test('it places another provider’s reader after existing readers', () => {
+  const catalogue = {
+    ...serverProviders,
+    search: { buildBodyFieldReader: () => readPackageBodyFields },
+  };
+
+  const providers = collectProviders(['search', 'wallet'], catalogue);
+  const readers = buildBodyFieldReaders(providers, 3_600_000);
+
+  expect(readers).toStrictEqual([
+    expect.any(Function),
+    readWalletBodyFields,
+    readPackageBodyFields,
+  ]);
+});
+
 test('it shows each API its own mail approval fields across interleaved reads', async () => {
   const ctx = setupTest();
 
-  const enabled = await ctx.startAPI({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+  const enabled = await ctx.startAPI(['mail'], 3_600_000);
   const disabled = await ctx.startAPI();
 
   const input = { to: ['desk@example.test'], subject: 'Inventory', text: 'How many pallets?' };
@@ -44,20 +67,23 @@ test('it shows each API its own mail approval fields across interleaved reads', 
   ]);
 
   expect(results.map((result) => result.proposals[0]?.body?.fields?.['replyWake'])).toStrictEqual([
-    '7d, the default',
+    '1h, the default',
     undefined,
-    '7d, the default',
+    '1h, the default',
   ]);
 });
 
 test.each([
-  { config: { google: {} }, count: 2 },
-  { config: { devices: {} }, count: 2 },
-  { config: { devices: {}, google: {} }, count: 3 },
-  { config: {}, count: 1 },
-  { config: { mail: {}, wake_rules: { reply_expiry: 604_800_000 } }, count: 2 },
-])('it supplies $count readers for $config', (row) => {
-  expect(buildBodyFieldReaders(row.config)).toHaveLength(row.count);
+  { features: ['google'], count: 2 },
+  { features: ['devices'], count: 2 },
+  { features: ['devices', 'google'], count: 3 },
+  { features: [], count: 1 },
+  { features: ['mail'], count: 2 },
+  { features: ['wallet'], count: 2 },
+] as const)('it supplies $count readers for $features', (row) => {
+  expect(buildBodyFieldReaders(collectProviders(row.features), 604_800_000)).toHaveLength(
+    row.count,
+  );
 });
 
 test('it gives the card of a code.run proposal its sandbox, network, skills and file paths from every source', async () => {

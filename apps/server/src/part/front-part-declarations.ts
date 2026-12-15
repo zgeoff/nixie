@@ -24,6 +24,7 @@ import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
 import { buildBodyFieldReaders } from '../feature/build-body-field-readers';
+import { collectProviders } from '../feature/collect-providers';
 import { listFeaturesOn } from '../feature/list-features-on';
 import { createServerMail } from '../mail/create-server-mail';
 import { listChatChannels } from '../place/list-chat-channels';
@@ -66,8 +67,13 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         testGatewayURL: NIXIE_TEST_BUILD ? (options.harness?.atcURL ?? null) : null,
       });
 
+      const features = listFeaturesOn(options.config);
+
       const context = await createServerContext(options.writer, options.secrets.deploymentKey, {
-        bodyFieldReaders: buildBodyFieldReaders(options.config),
+        bodyFieldReaders: buildBodyFieldReaders(
+          collectProviders(features),
+          options.config.wake_rules.reply_expiry,
+        ),
         runSettings: buildRunSettings({
           models: options.config.models,
           credentials: options.credentials,
@@ -81,7 +87,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         }),
         taskRunLimits: buildTaskRunLimits(options.config.models.limits.taskRun.default),
         defaultZone: options.config.time.default_zone,
-        features: listFeaturesOn(options.config),
+        features,
         ...(options.spend === null
           ? {}
           : {

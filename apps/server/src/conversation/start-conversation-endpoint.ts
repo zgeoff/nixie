@@ -53,6 +53,7 @@ import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { buildToolGroups } from '../feature/build-tool-groups';
+import { collectProviders } from '../feature/collect-providers';
 import { buildForgetRetryTool } from '../forget/build-forget-retry-tool';
 import { buildForgetStuckTool } from '../forget/build-forget-stuck-tool';
 import { buildContactTool } from '../place/build-contact-tool';
@@ -423,7 +424,7 @@ export async function startConversationEndpoint(
   registryHolder.current = registry;
 
   const toolGroups: ToolGroupContext = {
-    featureGroups: buildToolGroups(options.config),
+    featureGroups: buildToolGroups(collectProviders(options.context.features)),
     ownerName: options.config.owner.name,
     serverDescriptions: Object.fromEntries(
       Object.entries(options.config.mcp?.servers ?? {}).flatMap(([serverID, server]) =>
