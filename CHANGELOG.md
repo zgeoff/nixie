@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.174.1](https://github.com/zgeoff/nixie/compare/v0.174.0...v0.174.1) (2026-12-15)
+
+
+### Performance Improvements
+
+* **server:** avoid retaining bundle text in test workers ([#2075](https://github.com/zgeoff/nixie/issues/2075)) ([929be65](https://github.com/zgeoff/nixie/commit/929be65a3de1fe1da9e12bfdce7c0b6848bb4b5b))
+
 ## [0.174.0](https://github.com/zgeoff/nixie/compare/v0.173.2...v0.174.0) (2026-12-15)
 
 
