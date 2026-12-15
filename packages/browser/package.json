@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/browser",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Simulated browser sessions",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "zod": "catalog:"
+  }
+}

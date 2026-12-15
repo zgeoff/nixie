@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "description": "In-memory store, fake clock and fixed policies for trials",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "zod": "catalog:"
+  }
+}

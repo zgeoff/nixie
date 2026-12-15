@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed features, dispatch, policy, receipts and the resource host",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

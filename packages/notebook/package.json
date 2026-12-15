@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/notebook",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Find and save notes",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "zod": "catalog:"
+  }
+}
