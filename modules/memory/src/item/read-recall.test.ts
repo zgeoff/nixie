@@ -568,6 +568,107 @@ test('it leaves a retired item out unless asked for retired items', async () => 
   expect(withRetired.items).toMatchObject([{ state: 'retired', text: 'Lives on Elm Street' }]);
 });
 
+test.each([false, true])(
+  'it keeps the right versions for two edited items with includeHistory set to %s',
+  async (includeHistory) => {
+    const ctx = await setupTest();
+
+    const west = await ctx.memory.store.remember({
+      text: 'The west bed has peas.',
+      provenance: buildMockProvenance(),
+    });
+
+    const east = await ctx.memory.store.remember({
+      text: 'The east bed has kale.',
+      provenance: buildMockProvenance(),
+    });
+
+    await ctx.memory.store.remember({
+      target: west,
+      text: 'The west bed has beans.',
+      provenance: buildMockProvenance(),
+    });
+
+    const spring = await ctx.memory.store.remember({
+      target: east,
+      text: 'The east bed has chard.',
+      provenance: buildMockProvenance(),
+    });
+
+    await ctx.memory.store.remember({
+      target: spring,
+      text: 'The east bed has leeks.',
+      provenance: buildMockProvenance(),
+    });
+
+    const result = await ctx.memory.store.recall({
+      itemIDs: [east.itemID, west.itemID],
+      includeHistory,
+    });
+
+    const created = {
+      version: 1,
+      change: 'created',
+      state: 'active',
+      origin: 'owner',
+      source: 'owner',
+      recordedAt: expect.toBeNumber(),
+      evidenceQuote: null,
+      image: null,
+      model: null,
+      approval: null,
+      sources: [],
+      isBridge: false,
+    } as const;
+
+    const edited = { ...created, change: 'edited', version: 2 } as const;
+    const beans = { ...edited, text: 'The west bed has beans.' };
+    const leeks = { ...edited, version: 3, text: 'The east bed has leeks.' };
+
+    const common = {
+      shortID: expect.toBeString(),
+      firstRecordedAtMs: expect.toBeNumber(),
+      topic: 'owner',
+      isPinned: false,
+      subject: 'owner',
+      triggers: [],
+    } as const;
+
+    expect(result).toStrictEqual({
+      items: [
+        {
+          ...common,
+          ...leeks,
+          itemID: east.itemID,
+          revision: 3,
+          gist: 'The east bed has leeks.',
+          ...(includeHistory && {
+            history: [
+              { ...created, text: 'The east bed has kale.' },
+              { ...edited, text: 'The east bed has chard.' },
+              leeks,
+            ],
+            labelHistory: [],
+          }),
+        },
+        {
+          ...common,
+          ...beans,
+          itemID: west.itemID,
+          revision: 2,
+          gist: 'The west bed has beans.',
+          ...(includeHistory && {
+            history: [{ ...created, text: 'The west bed has peas.' }, beans],
+            labelHistory: [],
+          }),
+        },
+      ],
+      next: null,
+      omitted: { items: [], count: 0, versions: 0 },
+    });
+  },
+);
+
 test('it returns every version of an item with its history', async () => {
   const ctx = await setupTest();
 

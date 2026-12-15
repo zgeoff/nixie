@@ -1,10 +1,10 @@
 import type { Kysely } from 'kysely';
 import { findImageSource } from '../image/find-image-source';
 import { isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';
+import type { BridgeMarks } from '../item-key/read-bridge-marks';
 import { readItemKeys } from '../item-key/read-item-keys';
 import { buildDerivedLabels } from '../label/build-derived-labels';
 import { itemLabelsCodec } from '../label/item-labels-codec';
-import type { LabelEntries } from '../label/make-label-entries';
 import { showSources } from '../source/show-sources';
 import type {
   LabelRevision,
@@ -67,7 +67,16 @@ export async function readDeliverableItems(
     .map((row) => toDeliveredRow(row, now))
     .filter((row) => query.states.includes(row.state));
 
+  if (rows.length === 0) {
+    return [];
+  }
+
   const byID = new Map(rows.map((row) => [row.item_id, row]));
+
+  const itemIDs = [...byID.keys()];
+
+  const opened = await readOpenedVersions(parts, db, itemIDs, query.includeHistory);
+  const marks = await readBridgeMarks(db, itemIDs);
 
   const items = await Promise.all(
     query.itemIDs.map((itemID) => {
@@ -75,7 +84,12 @@ export async function readDeliverableItems(
 
       return row === undefined
         ? Promise.resolve(null)
-        : readItem(parts, db, { row, includeHistory: query.includeHistory, labels: parts.labels });
+        : readItem(parts, db, {
+            row,
+            includeHistory: query.includeHistory,
+            opened: opened.get(itemID) ?? [],
+            marks,
+          });
     }),
   );
 
@@ -88,34 +102,44 @@ function toDeliveredRow(row: MemoryItemRow, now: number): MemoryItemRow {
   return isItemLapsed(row, now) ? { ...row, state: 'retired', is_pinned: 0 } : row;
 }
 
-interface ItemToRead {
-  readonly row: MemoryItemRow;
-  readonly includeHistory: boolean;
-
-  readonly labels: LabelEntries;
+interface ApprovableVersionRow extends MemoryVersionRow {
+  readonly proposal_operation: ProposalOperationKind | null;
+  readonly review_reason: string | null;
 }
 
-async function readItem(
+interface OpenedVersion {
+  readonly row: ApprovableVersionRow;
+  readonly value: Extract<VersionValue, { status: 'readable' }>;
+}
+
+async function readOpenedVersions(
   parts: StoreParts,
   db: Kysely<unknown>,
-  item: ItemToRead,
-): Promise<RecalledItem | null> {
+  itemIDs: readonly string[],
+  includeHistory: boolean,
+): Promise<ReadonlyMap<string, readonly OpenedVersion[]>> {
   // The first date belongs on an edit only if the original still opens under the delivery lock.
   const versions = await db
     .$extendTables<MemoryTables>()
     .selectFrom('memory_versions')
+    .innerJoin('memory_items', 'memory_items.item_id', 'memory_versions.item_id')
     .leftJoin('memory_proposals', 'memory_proposals.proposal_id', 'memory_versions.proposal_id')
     .selectAll('memory_versions')
     .select(['memory_proposals.operation as proposal_operation', 'memory_proposals.review_reason'])
-    .where('memory_versions.item_id', '=', item.row.item_id)
-    .$if(!item.includeHistory, (query) =>
-      query.where('memory_versions.version', 'in', [1, item.row.version]),
+    .where('memory_versions.item_id', 'in', itemIDs)
+    .$if(!includeHistory, (query) =>
+      query.where((eb) =>
+        eb.or([
+          eb('memory_versions.version', '=', 1),
+          eb('memory_versions.version', '=', eb.ref('memory_items.version')),
+        ]),
+      ),
     )
+    .orderBy('memory_versions.item_id')
     .orderBy('memory_versions.version')
     .execute();
 
   const values = await readVersionValues(parts.context.log, db, versions);
-  const marks = await readBridgeMarks(db, [item.row.item_id]);
 
   const opened = versions.flatMap((version, index) => {
     const value = values[index];
@@ -123,6 +147,22 @@ async function readItem(
     return value?.status === 'readable' ? [{ row: version, value }] : [];
   });
 
+  return Map.groupBy(opened, (entry) => entry.row.item_id);
+}
+
+interface ItemToRead {
+  readonly row: MemoryItemRow;
+  readonly includeHistory: boolean;
+  readonly opened: readonly OpenedVersion[];
+  readonly marks: BridgeMarks;
+}
+
+async function readItem(
+  parts: StoreParts,
+  db: Kysely<unknown>,
+  item: ItemToRead,
+): Promise<RecalledItem | null> {
+  const opened = item.opened;
   const first = opened.at(0)?.row;
 
   const selected = item.includeHistory
@@ -137,7 +177,7 @@ async function readItem(
   try {
     const readable = selected.map((entry, index) =>
       readVersion(entry.row, entry.value, {
-        isBridge: isBridgeVersion(marks, entry.row.item_id, entry.row.version),
+        isBridge: isBridgeVersion(item.marks, entry.row.item_id, entry.row.version),
         sources: shown[index] ?? [],
       }),
     );
@@ -149,7 +189,7 @@ async function readItem(
     }
 
     const subject = getRowSubject(item.row);
-    const labels = item.labels.find(item.row.item_id) ?? buildDerivedLabels(current.text, subject);
+    const labels = parts.labels.find(item.row.item_id) ?? buildDerivedLabels(current.text, subject);
 
     return {
       itemID: item.row.item_id,
@@ -172,11 +212,6 @@ async function readItem(
   } catch {
     return null;
   }
-}
-
-interface ApprovableVersionRow extends MemoryVersionRow {
-  readonly proposal_operation: ProposalOperationKind | null;
-  readonly review_reason: string | null;
 }
 
 interface ShownExtras {
