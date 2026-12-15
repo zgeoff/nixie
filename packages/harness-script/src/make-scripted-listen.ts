@@ -1,6 +1,5 @@
-import type { Execute, Run } from '@heynixie/core';
+import type { Execute, Listen, Run, Session, TurnRecord } from '@heynixie/core';
 import { match } from 'ts-pattern';
-import type { Listen, Session, TurnRecord } from './types.ts';
 
 // A repeatable stand-in for a model. Each ask takes the next turn's program bodies and sends them
 // through execute in order, the way a model would, and stops at the first run that is not done.
