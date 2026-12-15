@@ -7,6 +7,7 @@ import type {
   App,
   Caller,
   Client,
+  Clock,
   Decision,
   Description,
   Evaluate,
@@ -35,7 +36,12 @@ interface AssembleOptions<Fs extends readonly Feature[]> {
   features: Fs;
   evaluate?: Evaluate;
   limits?: Partial<Limits>;
+
+  // stamps the activity record; defaults to the system clock
+  clock?: Clock;
 }
+
+const systemClock: Clock = { now: () => new Date() };
 
 // Checks the features fit together and returns the app. Throws before accepting any work when a
 // name is reused or malformed, or a required feature is missing.
@@ -44,7 +50,7 @@ export function assemble<const Fs extends readonly Feature[]>(
 ): App<Client<Fs>> {
   const operations = collectOperations(options.features);
   const limits = { ...defaultLimits, ...options.limits };
-  const ledger = createLedger();
+  const ledger = createLedger(options.clock ?? systemClock);
 
   return {
     forActor(actor, only) {
@@ -119,19 +125,21 @@ interface Pending {
 interface Ledger {
   entries: ActivityEntry[];
   pending: Map<string, Pending>;
+  settling: Map<string, Promise<Receipt>>;
   settled: Map<string, Receipt>;
-  record: (entry: ActivityEntry) => void;
+  record: (entry: Omit<ActivityEntry, 'at'>) => void;
 }
 
-function createLedger(): Ledger {
+function createLedger(clock: Clock): Ledger {
   const entries: ActivityEntry[] = [];
 
   return {
     entries,
     pending: new Map(),
+    settling: new Map(),
     settled: new Map(),
     record(entry) {
-      entries.push(entry);
+      entries.push({ ...entry, at: clock.now().toISOString() });
     },
   };
 }
@@ -287,7 +295,6 @@ async function runProgram<T>(
     options.ledger.record({
       ...receipt,
       actor: options.actor.id,
-      at: new Date().toISOString(),
       ...extra,
     });
 
@@ -330,11 +337,16 @@ async function runProgram<T>(
 
       const resolved: Step = { ...step, input: parsed.data };
 
-      const verdict = readDecision(options.policy, {
+      const verdict = runPolicy(options.policy, {
         actor: options.actor,
         operation: path,
         input: parsed.data,
       });
+
+      if (!verdict.ok) {
+        finish(resolved, 'failed', verdict.reason, { error: verdict.reason });
+        throw stop({ kind: 'stopped', reason: verdict.reason });
+      }
 
       if (verdict.decision === 'deny') {
         finish(resolved, 'denied', verdict.reason);
@@ -444,6 +456,19 @@ function describeFeature(
   return description;
 }
 
+type PolicyResult =
+  | { ok: true; decision: Decision; reason: string }
+  | { ok: false; reason: string };
+
+// A policy that throws fails the step like a handler error, so the run halts with a receipt.
+function runPolicy(policy: Policy, attempt: Parameters<Policy>[0]): PolicyResult {
+  try {
+    return { ok: true, ...readDecision(policy, attempt) };
+  } catch (error) {
+    return { ok: false, reason: `policy failed: ${toMessage(error)}` };
+  }
+}
+
 function readDecision(
   policy: Policy,
   attempt: Parameters<Policy>[0],
@@ -453,6 +478,10 @@ function readDecision(
   return typeof verdict === 'string'
     ? { decision: verdict, reason: `policy: ${verdict}` }
     : verdict;
+}
+
+function toMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 type Invoked = { ok: true; value: unknown } | { ok: false; reason: string };
@@ -473,10 +502,6 @@ async function invokeOperation(
   } catch (error) {
     return { ok: false, reason: `handler failed: ${toMessage(error)}` };
   }
-}
-
-function toMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
@@ -502,27 +527,17 @@ function createOwner(options: OwnerOptions): Owner {
     const receipt: Receipt = { ...pending.step, outcome, reason };
 
     ledger.settled.set(pending.step.id, receipt);
-    ledger.record({ ...receipt, actor: pending.actor.id, at: new Date().toISOString(), ...extra });
+    ledger.record({ ...receipt, actor: pending.actor.id, ...extra });
 
     return { kind: 'settled' as const, receipt };
   };
 
-  return {
-    async answer(stepID, answer): Promise<Answer> {
-      const pending = ledger.pending.get(stepID);
+  const decide = async (pending: Pending, answer: 'approve' | 'deny'): Promise<Receipt> => {
+    if (answer === 'deny') {
+      return settle(pending, 'denied', 'owner denied').receipt;
+    }
 
-      if (pending === undefined) {
-        const receipt = ledger.settled.get(stepID);
-
-        return receipt === undefined ? { kind: 'unknown' } : { kind: 'already-settled', receipt };
-      }
-
-      ledger.pending.delete(stepID);
-
-      if (answer === 'deny') {
-        return settle(pending, 'denied', 'owner denied');
-      }
-
+    try {
       const verdict = readDecision(options.policy, {
         actor: pending.actor,
         operation: pending.step.operation,
@@ -530,7 +545,7 @@ function createOwner(options: OwnerOptions): Owner {
       });
 
       if (verdict.decision === 'deny') {
-        return settle(pending, 'denied', `policy now denies: ${verdict.reason}`);
+        return settle(pending, 'denied', `policy now denies: ${verdict.reason}`).receipt;
       }
 
       const ctx = {
@@ -543,14 +558,50 @@ function createOwner(options: OwnerOptions): Owner {
       const stale = pending.registered.operation.stale?.(pending.step.input, ctx);
 
       if (stale !== undefined) {
-        return settle(pending, 'failed', `stale: ${stale}`);
+        return settle(pending, 'failed', `stale: ${stale}`).receipt;
       }
 
       const outcome = await invokeOperation(pending.registered.operation, pending.step, ctx);
 
-      return outcome.ok
+      const settled = outcome.ok
         ? settle(pending, 'done', 'owner approved', { result: outcome.value })
         : settle(pending, 'failed', outcome.reason, { error: outcome.reason });
+
+      return settled.receipt;
+    } catch (error) {
+      const reason = `approval check failed: ${toMessage(error)}`;
+
+      return settle(pending, 'failed', reason, { error: reason }).receipt;
+    }
+  };
+
+  return {
+    async answer(stepID, answer): Promise<Answer> {
+      const settling = ledger.settling.get(stepID);
+
+      if (settling !== undefined) {
+        return { kind: 'already-settled', receipt: await settling };
+      }
+
+      const pending = ledger.pending.get(stepID);
+
+      if (pending === undefined) {
+        const receipt = ledger.settled.get(stepID);
+
+        return receipt === undefined ? { kind: 'unknown' } : { kind: 'already-settled', receipt };
+      }
+
+      // a second answer that arrives while this one runs waits for the same receipt
+      const decision = decide(pending, answer);
+
+      ledger.settling.set(stepID, decision);
+
+      try {
+        return { kind: 'settled', receipt: await decision };
+      } finally {
+        ledger.pending.delete(stepID);
+        ledger.settling.delete(stepID);
+      }
     },
     pending() {
       return [...ledger.pending.values()].map((item) => item.step);

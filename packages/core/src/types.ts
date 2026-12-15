@@ -192,3 +192,24 @@ export interface Server<T> {
   ready: Promise<T>;
   stop: () => Promise<StopReport>;
 }
+
+export interface TurnCall {
+  code: string;
+  run: Run;
+}
+
+// What a harness records for one user request: the model it used, the tools the model could call,
+// each execute call with its run, and the final reply.
+export interface TurnRecord {
+  model: string;
+  tools: string[];
+  calls: TurnCall[];
+  reply: string;
+}
+
+export interface Session extends Closable {
+  ask: (text: string) => Promise<TurnRecord>;
+}
+
+// A harness starts a session that exposes execute as its one tool; it never names a feature.
+export type Listen = (execute: Execute, signal: AbortSignal) => Promise<Session>;

@@ -5,7 +5,8 @@ import { feature } from './feature.ts';
 import { operation } from './operation.ts';
 import type { Decision, Policy } from './types.ts';
 
-function setupTest(rules: Record<string, Decision>) {
+function setupTest(rules: Record<string, Decision | 'throw'>) {
+  const waterings = { count: 0 };
   const plant = z.object({ id: z.string(), name: z.string(), bed: z.string() });
   const bedInput = z.object({ bed: z.string() });
   const addInput = z.object({ name: z.string(), bed: z.string() });
@@ -40,17 +41,112 @@ function setupTest(rules: Record<string, Decision>) {
     example: { bed: 'north', at: '2030-01-02T00:00:00Z' },
     input: waterInput,
     output: bedInput,
-    run: (input) => ({ bed: input.bed }),
-    stale: (input) => (Date.parse(input.at) < nowMs.value ? 'due time has passed' : undefined),
+    run: async (input) => {
+      await Promise.resolve();
+
+      waterings.count += 1;
+
+      return { bed: input.bed };
+    },
+    stale: (input) => {
+      if (input.bed === 'broken') {
+        throw new Error('sensor offline');
+      }
+
+      return Date.parse(input.at) < nowMs.value ? 'due time has passed' : undefined;
+    },
   });
 
   const garden = feature('garden', 'Find and add plants', { find, add, water });
-  const policy: Policy = (attempt) => rules[attempt.operation] ?? 'deny';
-  const app = assemble({ policy, features: [garden] });
+
+  const policy: Policy = (attempt) => {
+    const rule = rules[attempt.operation] ?? 'deny';
+
+    if (rule === 'throw') {
+      throw new Error('rule store unreachable');
+    }
+
+    return rule;
+  };
+
+  const clock = { now: () => new Date(nowMs.value) };
+  const app = assemble({ policy, features: [garden], clock });
   const caller = app.forActor({ id: 'tester', role: 'owner' });
 
-  return { app, caller, plants, nowMs, garden };
+  return { app, caller, plants, nowMs, garden, waterings };
 }
+
+test('it runs the step once when two approvals arrive together', async () => {
+  const ctx = setupTest({ 'garden.water': 'ask' });
+
+  const run = await ctx.caller.run(
+    async (api) => await api.garden.water({ bed: 'north', at: '2030-01-02T00:00:00Z' }),
+  );
+
+  const stepID = run.kind === 'held' ? run.pending.id : 'none';
+
+  const answers = await Promise.all([
+    ctx.app.owner.answer(stepID, 'approve'),
+    ctx.app.owner.answer(stepID, 'approve'),
+  ]);
+
+  expect({ answers, waterings: ctx.waterings.count }).toStrictEqual({
+    answers: [
+      { kind: 'settled', receipt: expect.objectContaining({ outcome: 'done' }) },
+      { kind: 'already-settled', receipt: expect.objectContaining({ outcome: 'done' }) },
+    ],
+    waterings: 1,
+  });
+});
+
+test('it settles an approval as failed when the stale check throws', async () => {
+  const ctx = setupTest({ 'garden.water': 'ask' });
+
+  const run = await ctx.caller.run(
+    async (api) => await api.garden.water({ bed: 'broken', at: '2030-01-02T00:00:00Z' }),
+  );
+
+  const stepID = run.kind === 'held' ? run.pending.id : 'none';
+
+  const answer = await ctx.app.owner.answer(stepID, 'approve');
+
+  expect({ answer, pending: ctx.app.owner.pending() }).toStrictEqual({
+    answer: {
+      kind: 'settled',
+      receipt: expect.objectContaining({
+        outcome: 'failed',
+        reason: 'approval check failed: sensor offline',
+      }),
+    },
+    pending: [],
+  });
+});
+
+test('it fails the step and halts the run when the policy throws', async () => {
+  const ctx = setupTest({ 'garden.find': 'throw' });
+
+  const run = await ctx.caller.run(async (api) => {
+    await Promise.allSettled([api.garden.find({ bed: 'north' })]);
+
+    return await api.garden.find({ bed: 'south' });
+  });
+
+  expect(run).toStrictEqual({
+    kind: 'stopped',
+    reason: 'policy failed: rule store unreachable',
+    steps: [expect.objectContaining({ outcome: 'failed' })],
+  });
+});
+
+test('it stamps the activity record with the app clock', async () => {
+  const ctx = setupTest({ 'garden.find': 'allow' });
+
+  await ctx.caller.run(async (api) => await api.garden.find({ bed: 'north' }));
+
+  expect(ctx.app.owner.activity().map((entry) => entry.at)).toStrictEqual([
+    '2030-01-01T00:00:00.000Z',
+  ]);
+});
 
 test('it returns typed results and one receipt per call for an allowed program', async () => {
   const ctx = setupTest({ 'garden.add': 'allow', 'garden.find': 'allow' });
