@@ -42,6 +42,8 @@ export interface BrowserHandlerOptions {
   readonly deniedRanges: readonly string[];
   readonly timeZone: string;
 
+  readonly locale?: string;
+
   // the guest's scan channel, which scans every request Chromium makes, in a call or between calls
   readonly gate: ScanGate;
 
@@ -142,6 +144,7 @@ export function makeBrowserHandler(
       proxyPort: proxy.port,
       gate,
       timeZone: options.timeZone,
+      ...(options.locale === undefined ? {} : { locale: options.locale }),
       isHeadless: options.isHeadless,
       ...(options.display === undefined ? {} : { display: options.display }),
       ...(options.downloadsPath === undefined ? {} : { downloadsPath: options.downloadsPath }),

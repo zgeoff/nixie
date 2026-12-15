@@ -144,6 +144,7 @@ const browser = makeBrowserHandler({
   gate: channel.browser,
   resolveHost: resolveHostAddresses,
   timeZone: process.env['NIXIE_TIME_ZONE'] ?? 'UTC',
+  ...(process.env['NIXIE_LOCALE'] === undefined ? {} : { locale: process.env['NIXIE_LOCALE'] }),
   deniedRanges,
   isHeadless: false,
   display,
