@@ -376,9 +376,17 @@ test('it lets go of an answered request while it waits for the next frame', asyn
   const ctx = setupTest();
   const inputs: WeakRef<object>[] = [];
 
+  // Each successful deref() keeps the input alive for the rest of that job.
+  let collected = false;
+
+  const registry = new FinalizationRegistry(() => {
+    collected = true;
+  });
+
   const running = ctx.runGuest({
     request: (frameInput) => {
       inputs.push(new WeakRef(frameInput));
+      registry.register(frameInput, null);
 
       return Promise.resolve(buildMockModelAnswer('Kale.'));
     },
@@ -391,14 +399,14 @@ test('it lets go of an answered request while it waits for the next frame', asyn
   await waitForCondition(() => {
     Bun.gc(true);
 
-    return inputs[0]?.deref() === undefined;
+    return collected;
   });
+
+  expect(inputs.map((input) => input.deref())).toStrictEqual([undefined]);
 
   await ctx.endInput();
 
   await running;
-
-  expect(inputs.map((input) => input.deref())).toStrictEqual([undefined]);
 });
 
 test('it rejects a request that reuses the number of an open request', async () => {
