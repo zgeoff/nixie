@@ -1,6 +1,6 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
 import type { makeActionScans } from '@heynixie/connectors/computer';
-import type { GuardedValue } from '@heynixie/vault';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { ComputerReply, PageDump } from '@heynixie/wire/computer';
 import type { PayToolOptions } from './types';
 
@@ -40,7 +40,7 @@ export async function writePayFailure(
       report,
       dump,
     },
-    { guard: options.service.guard, extra: failure.heldSecrets },
+    failure.heldSecrets,
   );
 }
 

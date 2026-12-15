@@ -17,6 +17,9 @@ import type { WakeSources } from '@heynixie/triggers/wake';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { HeldSlot } from './credential/create-held-slot';
 import type { DeploymentConfig } from './deployment/deployment-config-schema';
+import type { Offer, Slot } from './feature/create-slot';
+import type { ReadContributions } from './feature/types';
+import type { ServerPartValues } from './part/server-part-values';
 import type { Tools } from './part/tools';
 import type { SandboxAdapterOptions } from './sandbox/create-sandbox-adapter';
 import type { SandboxImages } from './sandbox/load-sandbox-manifest';
@@ -90,7 +93,10 @@ export type ServerClock =
   | { readonly harness?: CrashHarness; readonly clock?: never }
   | { readonly harness?: never; readonly clock?: Clock };
 
+export type ServerDeclarations = readonly AnyPartDeclaration<ServerPartValues>[];
+
 export type CLIIO = ServerClock & {
+  readonly declarations?: ServerDeclarations;
   readonly log: Logger;
 
   readonly print: (text: string) => void;
@@ -193,9 +199,6 @@ export interface PartDeclaration<Values, Name extends keyof Values> {
   // feature is off. A part with no feature is core.
   readonly feature?: FeatureID;
 
-  // The other features whose parts this part needs. The plan fails when one of them is off.
-  readonly requires?: readonly FeatureID[];
-
   // The image keys this part picks for itself, so nixie adds them and refuses to start without
   // them. A part whose image comes from a harness record declares none: its profile's need
   // covers it.
@@ -206,7 +209,12 @@ export interface PartDeclaration<Values, Name extends keyof Values> {
   // absence.
   readonly optionalImages?: (config: DeploymentConfig) => readonly SandboxImageKey[];
 
-  readonly start: (parts: PartReader<Values>) => Promise<Values[Name]>;
+  readonly waitsFor?: readonly (keyof Values)[];
+  readonly consumes?: readonly Slot[];
+  readonly optional?: readonly Slot[];
+  readonly late?: readonly Slot[];
+  readonly offers?: readonly Offer<Values[Name]>[];
+  readonly start: (parts: PartReader<Values>, read: ReadContributions) => Promise<Values[Name]>;
 }
 
 export type AnyPartDeclaration<Values> = {

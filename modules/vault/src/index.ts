@@ -1,3 +1,4 @@
+export { buildPaymentCards } from './card/build-payment-cards';
 export type { VaultConfig } from './config/vault-config-schema';
 export { vaultConfigSchema } from './config/vault-config-schema';
 export { makeVaultOffRevokeGuard } from './lock/make-vault-off-revoke-guard';

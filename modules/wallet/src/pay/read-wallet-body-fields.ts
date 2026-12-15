@@ -1,8 +1,8 @@
 import type { Log } from '@heynixie/log/records';
 import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
-import { readCardSummary } from '@heynixie/vault';
 import { isSameMoney } from '@heynixie/wire/computer';
 import { z } from 'zod';
+import type { PaymentCards } from '../types';
 import { payArguments } from './pay-arguments';
 
 const windowSchema = z.object({
@@ -16,8 +16,9 @@ const windowSchema = z.object({
 // or "no total found", the cost in dollars and whether it repeats. A total that differs from the
 // declared amount shows both. The card number is never on it.
 export async function readWalletBodyFields(
-  log: Pick<Log, 'deploymentKey' | 'writer'>,
+  log: Pick<Log, 'writer' | 'deploymentKey'>,
   request: BodyFieldsRequest,
+  readSummary: PaymentCards['readCardSummary'],
 ): Promise<BodyFields> {
   const args = payArguments.safeParse(request.input);
   const window = windowSchema.safeParse(request.expectWindow);
@@ -26,7 +27,7 @@ export async function readWalletBodyFields(
     return { status: 'none' };
   }
 
-  const summary = await readCardSummary(log, window.data.account);
+  const summary = await readSummary(log, window.data.account);
 
   const label = summary?.label ?? 'forgotten';
   const merchant = URL.parse(window.data.origin)?.host ?? window.data.origin;

@@ -4,8 +4,11 @@ import type { Contribution } from './create-slot';
 
 export type { Contribution } from './create-slot';
 
+export type ReadContributions = () => readonly Contribution[];
+
 export interface FeatureProvider {
   readonly provide: (config: DeploymentConfig) => readonly Contribution[];
+  readonly connect?: (read: ReadContributions) => readonly Contribution[];
 }
 
 type ProviderID = 'voice' | 'google' | 'devices' | 'always' | 'vault' | 'wallet' | 'mail' | 'phone';

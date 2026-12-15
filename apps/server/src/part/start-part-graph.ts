@@ -1,6 +1,8 @@
 import { waitForSettled } from '@heynixie/async';
 import type { FeatureID } from '@heynixie/contract';
 import { featureIDs } from '@heynixie/contract';
+import invariant from 'tiny-invariant';
+import type { Contribution, Slot } from '../feature/create-slot';
 import type { AnyPartDeclaration, PartDeclaration, PartGraph, PartReader } from '../types';
 import { MissingPartError } from './missing-part-error';
 import { PartNotStartedError } from './part-not-started-error';
@@ -20,7 +22,7 @@ export function startPartGraph<Values>(
 ): PartGraph<Values> {
   const plan = planParts(options.features ?? featureIDs, declarations);
   const order = planPartOrder(plan.parts, plan.leftOut);
-  const state = buildGraphState(order);
+  const state = buildGraphState(plan.parts);
   const done = runParts(order, state, options);
 
   void waitForSettled(done);
@@ -32,6 +34,8 @@ export function startPartGraph<Values>(
 }
 
 interface GraphState<Values> {
+  readonly publish: (name: keyof Values, slot: Slot, value: Contribution) => void;
+  readonly collect: (slots: ReadonlySet<symbol>) => readonly Contribution[];
   readonly findStarted: <Name extends keyof Values>(
     name: Name,
   ) => { readonly value: Values[Name] } | undefined;
@@ -40,6 +44,8 @@ interface GraphState<Values> {
 }
 
 function buildGraphState<Values>(order: readonly AnyPartDeclaration<Values>[]): GraphState<Values> {
+  const outputs = new Map(order.map((part) => [part.name, new Map<symbol, Contribution[]>()]));
+
   const started: { [Name in keyof Values]?: { readonly value: Values[Name] } } = {};
   const waiters: { [Name in keyof Values]?: PromiseWithResolvers<Values[Name]> } = {};
 
@@ -57,6 +63,17 @@ function buildGraphState<Values>(order: readonly AnyPartDeclaration<Values>[]): 
   }
 
   return {
+    publish: (name, slot, value) => {
+      const entries = outputs.get(name);
+
+      invariant(entries);
+
+      entries.set(slot.key, [...(entries.get(slot.key) ?? []), value]);
+    },
+    collect: (slots) =>
+      [...outputs.values()].flatMap((entries) =>
+        [...slots].flatMap((key) => entries.get(key) ?? []),
+      ),
     findStarted: (name) => started[name],
     setStarted: (name, value) => {
       started[name] = { value };
@@ -97,7 +114,21 @@ async function startPart<Values, Name extends keyof Values>(
   declaration: PartDeclaration<Values, Name>,
   state: GraphState<Values>,
 ): Promise<void> {
-  const value = await declaration.start(buildPartReader(declaration, state));
+  const slots = new Set(
+    [
+      ...(declaration.consumes ?? []),
+      ...(declaration.optional ?? []),
+      ...(declaration.late ?? []),
+    ].map((slot) => slot.key),
+  );
+
+  const value = await declaration.start(buildPartReader(declaration, state), () =>
+    state.collect(slots),
+  );
+
+  for (const offer of declaration.offers ?? []) {
+    state.publish(declaration.name, offer.slot, offer.project(value));
+  }
 
   state.setStarted(declaration.name, value);
   state.getWaiter(declaration.name).resolve(value);

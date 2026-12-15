@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
+import { buildPaymentCards } from '@heynixie/vault';
 import { startTestVault } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { walletRecordTopics } from '../record/wallet-record-topics';
 import { walletPurchasesProjection } from '../store/wallet-purchases-projection';
 import { writePurchaseNotCharged } from '../store/write-purchase-not-charged';
 import { seedPurchase } from '../test-utils';
-import type { WalletTables } from '../types';
 import { readSpending } from './read-spending';
 import { readWalletCards } from './read-wallet-cards';
 
@@ -43,17 +43,12 @@ async function setupTest() {
     },
     readCards: async () =>
       readWalletCards({
-        entries: await api.vault.readEntries(),
+        entries: await buildPaymentCards(api.vault).readEntries(),
         db: api.writer.db,
         month,
       }),
     readFingerprint: async (account: string) => {
-      const row = await api.writer.db
-        .$extendTables<WalletTables>()
-        .selectFrom('vault_entries')
-        .select('fingerprint')
-        .where('account', '=', account)
-        .executeTakeFirst();
+      const row = await api.vault.readEntryFacts(account);
 
       invariant(typeof row?.fingerprint === 'string', 'the card has a fingerprint');
 

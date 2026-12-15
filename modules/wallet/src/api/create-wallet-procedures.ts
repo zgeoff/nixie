@@ -6,22 +6,14 @@ import { readPurchasePage } from '../read/read-purchase-page';
 import type { ListedPurchase } from '../read/read-purchase-page';
 import { readSpending } from '../read/read-spending';
 import { writePurchaseNotCharged } from '../store/write-purchase-not-charged';
-import type { WalletContext, WalletTables } from '../types';
+import type { PaymentCards, WalletContext } from '../types';
 
 const purchasePageSize = 50;
 
 export interface WalletProcedureInputs {
   readonly context: WalletContext;
 
-  // the vault's entries with their labels opened
-  readonly readEntries: () => Promise<
-    readonly {
-      readonly account: string;
-      readonly kind: string;
-      readonly state: string;
-      readonly label: string | null;
-    }[]
-  >;
+  readonly readEntries: PaymentCards['readEntries'];
 }
 
 // The wallet procedures of a nixie that has the wallet on: what nixie spent in a month, each
@@ -36,9 +28,11 @@ export function createWalletProcedures(api: APIContext, inputs: WalletProcedureI
 
       const entries = await inputs.readEntries();
 
-      const cards = entries
-        .filter((entry) => entry.kind === 'card' && entry.state !== 'forgotten')
-        .map((entry) => ({ account: entry.account, label: entry.label ?? '' }));
+      const cards = entries.map((entry) => ({
+        account: entry.account,
+        fingerprint: entry.fingerprint,
+        label: entry.label ?? '',
+      }));
 
       const spending = await readSpending(inputs.context.log.writer.db, options.input.month, cards);
 
@@ -87,13 +81,7 @@ export function createWalletProcedures(api: APIContext, inputs: WalletProcedureI
 async function readCardAccounts(
   inputs: WalletProcedureInputs,
 ): Promise<ReadonlyMap<string, string>> {
-  const rows = await inputs.context.log.writer.db
-    .$extendTables<WalletTables>()
-    .selectFrom('vault_entries')
-    .select(['account', 'fingerprint'])
-    .where('kind', '=', 'card')
-    .where('state', '!=', 'forgotten')
-    .execute();
+  const rows = await inputs.readEntries();
 
   return new Map(
     rows.flatMap((row) =>

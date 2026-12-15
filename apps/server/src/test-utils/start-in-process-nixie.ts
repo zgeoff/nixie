@@ -22,6 +22,7 @@ import invariant from 'tiny-invariant';
 import { runCLI } from '../cli/run-cli';
 import type { SandboxAdapterOptions } from '../sandbox/create-sandbox-adapter';
 import type { TestCredentialSite } from '../server/build-test-credential-checks';
+import type { ServerDeclarations } from '../types';
 import type { FetchPage } from './build-fetch-page-sandboxes';
 import { buildFetchPageSandboxes } from './build-fetch-page-sandboxes';
 import type { BootSeeder } from './build-seeder';
@@ -33,6 +34,7 @@ import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
 
 export interface InProcessNixieOptions {
+  readonly declarations?: ServerDeclarations;
   readonly extraConfig?: readonly string[];
 
   readonly extraSecrets?: readonly string[];
@@ -237,6 +239,7 @@ async function startFirstRun(
   });
 
   return startNixieRun({
+    declarations: options.declarations ?? null,
     directory,
     model,
     files,
@@ -285,6 +288,7 @@ function buildRunHost(): RunHost {
 }
 
 interface InProcessNixieFiles {
+  readonly declarations: ServerDeclarations | null;
   readonly directory: string;
   readonly model: ScriptedModel;
   readonly files: BootFiles;
@@ -315,6 +319,7 @@ function startNixieRun(start: InProcessNixieFiles): InProcessNixie {
     try {
       return await runCLI(buildServeArgs(start.files), {
         log,
+        ...(start.declarations === null ? {} : { declarations: start.declarations }),
         print: () => {},
         waitForSignal: () => stopSignal.promise,
         ...(start.credentialSite === null ? {} : { credentialSite: start.credentialSite }),

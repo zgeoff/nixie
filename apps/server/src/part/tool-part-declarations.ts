@@ -5,10 +5,12 @@ import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
 import { collectToolActions } from '../action/collect-tool-actions';
 import { mergeConnectors } from '../action/merge-connectors';
+import { toolActions } from '../action/tool-actions';
 import { addCodingConnectors } from '../coding/add-coding-connectors';
 import { buildServerCodingStart } from '../coding/build-server-coding-start';
 import { buildServerCodingTools } from '../coding/build-server-coding-tools';
 import { addComputerConnector } from '../computer/add-computer-connector';
+import { desktop } from '../computer/desktop';
 import { startConversationEndpoint } from '../conversation/start-conversation-endpoint';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
@@ -93,6 +95,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'computer',
     feature: 'computer',
+    offers: [desktop.from((computer) => computer)],
     needs: ['inputs', 'context', 'sandbox_adapter'],
     images: () => ['computer'],
     start: (parts) =>
@@ -161,12 +164,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'actions',
     needs: ['inputs', 'context'],
-    needsIfEnabled: [
-      'computer',
-      'google_tools',
-      ...runtimeFeatures.map((feature) => feature.part.name),
-    ],
-    start: (parts) => {
+    needsIfEnabled: ['google_tools'],
+    optional: [desktop],
+    consumes: [toolActions.computer, toolActions.communications],
+    start: (parts, read) => {
       const options = parts.get('inputs').options;
       const apiContext = parts.get('context').apiContext;
 
@@ -182,13 +183,18 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         buildImageForgetTool(apiContext),
       );
 
-      const withComputer = addComputerConnector(withForget, parts.find('computer'));
+      const contributions = read();
+
+      const withComputer = addComputerConnector(
+        withForget,
+        desktop.collect(contributions)[0] ?? null,
+      );
+
       const withCoding = addCodingConnectors(withComputer, parts.get('context').coding);
       const mail = parts.get('context').mail;
       const mailContext = buildServerMailContext(mail, apiContext, options.log);
       const withMail = addMailConnectors(withCoding, mail, mailContext);
       const withGoogle = addGoogleConnectors(withMail, parts.find('google_tools')?.actions ?? null);
-      const contributions = runtimeFeatures.flatMap((feature) => feature.collect(parts.find));
       const { connectors, ...featureTools } = collectToolActions(contributions);
 
       return Promise.resolve({

@@ -14,6 +14,7 @@ export function planPartOrder<Values>(
     for (const name of [
       ...declaration.needs,
       ...(declaration.needsIfEnabled ?? []),
+      ...(declaration.waitsFor ?? []),
       ...(declaration.uses ?? []),
     ]) {
       if (!named.has(name) && !leftOut.has(name)) {
@@ -42,6 +43,7 @@ function pickNextPart<Values>(
   const next = pending.findIndex(
     (declaration) =>
       declaration.needs.every((name) => placed.has(name)) &&
+      (declaration.waitsFor ?? []).every((name) => placed.has(name)) &&
       (declaration.needsIfEnabled ?? []).every((name) => leftOut.has(name) || placed.has(name)),
   );
 

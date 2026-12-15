@@ -47,22 +47,38 @@ Otherwise the usual [catch-up rules](../core/triggers.md#schedule-slots) apply.
 
 ### Startup dependencies
 
-The planner leaves out parts whose feature is off. When a part needs another feature’s part, name
-the feature in `requires` and the part in `needs`. The planner rejects a selected part if you omit
-the required feature from `requires` or that feature is off. The config validator also enforces the
-vault's dependency on the computer and the wallet's dependency on both.
+```mermaid
+flowchart LR
+  desktop[Desktop] --> vault[Vault]
+  desktop --> wallet[Wallet]
+  vault -->|Payment cards| wallet
+  vault -->|Account tools| actions[Actions]
+  wallet -->|Payment tools| actions
+  phone[Phone] -->|Text tools| actions
+```
 
-When you use `defineFeature`, put a required feature's definition in `needs`. For example, put
-`vaultFeature` in the wallet's `needs`. The planner then requires the vault and starts it before the
-wallet. The log reads each feature's `history.projections` even when the feature is off. Only
-enabled features supply their configuration and runtime contributions.
+Declare each service your feature needs in `consumes` and each service it supplies in `offers`. For
+example, the wallet uses one payment card service for approvals, spending and checkout. In the
+standard deployment the vault supplies that service. You can replace the provider without changing
+the wallet.
 
-Use `needsIfEnabled` when a core part needs an optional value at startup. For example, when the
-phone is on, the server waits for its connector before assembling actions. With the phone off, the
-lookup returns `null`. Use `uses` when the dependency can start later. A lookup can then return
-`null` even with the feature on. The planner rejects a core part that lists a feature part in
-`needs`, unknown dependency names and cycles in startup order. The reader rejects undeclared reads.
-See [the composition root](../code-layout.md#the-composition-root) for startup failures and cleanup.
+The planner skips disabled parts before it matches providers to consumers. It rejects a missing
+required service or two providers of the same service. Use `optional` when the consumer can start
+without the service but must wait for it when present.
+
+Use a collection slot when several parts can contribute. Actions wait for every enabled part that
+contributes tools to the action slots. With the phone off, actions start without the text tools.
+Consumers see contributions in declaration order, even when providers start in a different order.
+
+The server builds the approval readers before the card service starts. Declare the service in the
+context part’s `late` list so the context can start without waiting for it. In the wallet’s
+`connect` callback, register a reader that looks up the service when the user opens a payment
+approval. Looking it up while building the reader would create a cycle because the service needs the
+context.
+
+Keep each feature’s projections available while it is off so the server can replay past records. See
+[the composition root](../code-layout.md#the-composition-root) for named parts, startup failures and
+cleanup.
 
 ## Live work
 

@@ -45,64 +45,71 @@ import { approvalsSectionSchema } from './approvals-section-schema';
 import { listenSectionSchema } from './listen-section-schema';
 import { modelSections } from './model-sections';
 
-export const deploymentConfigSchema = z
-  .strictObject({
-    server: serverConfigSchema.default(serverConfigSchema.parse({})),
-    owner: ownerConfigSchema.default(ownerConfigSchema.parse({})),
-    api: apiConfigSchema.default(apiConfigSchema.parse({})),
-    ...modelSections,
-    ...sandboxSections,
-    definitions: definitionsConfigSchema,
-    web_fetch: webFetchConfigSchema.default(webFetchConfigSchema.parse({})),
-    computer: computerConfigSchema.optional(),
-    code: codeConfigSchema.optional(),
-    search: searchConfigSchema.optional(),
-    images: imagesConfigSchema.nullable().default(null),
-    listen: listenSectionSchema.optional(),
-    time: timeConfigSchema.default(timeConfigSchema.parse({})),
-    tools: toolsConfigSchema.default(toolsConfigSchema.parse({})),
-    conversation: z
-      .strictObject({
-        wake_after: buildDurationSchema()
-          .describe(
-            'How long the loop conversation waits after a turn before the clock wakes it, such as 15m. Omit to leave the clock off.',
-          )
-          .optional(),
-      })
-      .optional(),
-    tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),
-    reminders: remindersConfigSchema.nullable().default(remindersConfigSchema.parse({})),
-    actions: actionsConfigSchema.default(actionsConfigSchema.parse({})),
-    memory: memoryConfigSchema.default(memoryConfigSchema.parse({})),
-    notebook: notebookConfigSchema.default(notebookConfigSchema.parse({})),
-    projects: projectConfigSchema.default(projectConfigSchema.parse({})),
-    forget_notices: forgetNoticesConfigSchema.default(forgetNoticesConfigSchema.parse({})),
-    model_credential: modelCredentialConfigSchema.optional(),
-    erasure: erasureConfigSchema.default(erasureConfigSchema.parse({})),
-    mcp: mcpConfigSchema.optional(),
-    policy: policyConfigSchema.default(policyConfigSchema.parse({})),
-    approvals: approvalsSectionSchema.default(approvalsSectionSchema.parse({})),
-    quiet_hours: quietHoursSchema.optional(),
-    skills: skillsConfigSchema.default(skillsConfigSchema.parse({})),
-    backup: backupConfigSchema.default(backupConfigSchema.parse({})),
-    turn_input_log: turnInputLogConfigSchema.optional(),
-    spendStop: spendStopSchema.optional(),
-    display: displayConfigSchema.optional(),
-    coding: codingConfigSchema.optional(),
-    voice: voiceConfigSchema.optional(),
-    devices: devicesConfigSchema.optional(),
-    channels: channelsSectionSchema.optional(),
-    mail: mailConfigSchema.optional(),
-    phone: phoneSectionSchema.optional(),
-    vault: vaultConfigSchema.optional(),
-    wallet: walletConfigSchema.optional(),
-    google: googleConfigSchema.optional(),
-    gmail: z
-      .never({ error: 'The gmail section moved under google: write google: { gmail: { … } }' })
-      .optional(),
-    wake_rules: wakeRulesConfigSchema.default(wakeRulesConfigSchema.parse({})),
-  })
-  .superRefine((config, issues) => {
+const deploymentSections = z.strictObject({
+  server: serverConfigSchema.default(serverConfigSchema.parse({})),
+  owner: ownerConfigSchema.default(ownerConfigSchema.parse({})),
+  api: apiConfigSchema.default(apiConfigSchema.parse({})),
+  ...modelSections,
+  ...sandboxSections,
+  definitions: definitionsConfigSchema,
+  web_fetch: webFetchConfigSchema.default(webFetchConfigSchema.parse({})),
+  computer: computerConfigSchema.optional(),
+  code: codeConfigSchema.optional(),
+  search: searchConfigSchema.optional(),
+  images: imagesConfigSchema.nullable().default(null),
+  listen: listenSectionSchema.optional(),
+  time: timeConfigSchema.default(timeConfigSchema.parse({})),
+  tools: toolsConfigSchema.default(toolsConfigSchema.parse({})),
+  conversation: z
+    .strictObject({
+      wake_after: buildDurationSchema()
+        .describe(
+          'How long the loop conversation waits after a turn before the clock wakes it, such as 15m. Omit to leave the clock off.',
+        )
+        .optional(),
+    })
+    .optional(),
+  tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),
+  reminders: remindersConfigSchema.nullable().default(remindersConfigSchema.parse({})),
+  actions: actionsConfigSchema.default(actionsConfigSchema.parse({})),
+  memory: memoryConfigSchema.default(memoryConfigSchema.parse({})),
+  notebook: notebookConfigSchema.default(notebookConfigSchema.parse({})),
+  projects: projectConfigSchema.default(projectConfigSchema.parse({})),
+  forget_notices: forgetNoticesConfigSchema.default(forgetNoticesConfigSchema.parse({})),
+  model_credential: modelCredentialConfigSchema.optional(),
+  erasure: erasureConfigSchema.default(erasureConfigSchema.parse({})),
+  mcp: mcpConfigSchema.optional(),
+  policy: policyConfigSchema.default(policyConfigSchema.parse({})),
+  approvals: approvalsSectionSchema.default(approvalsSectionSchema.parse({})),
+  quiet_hours: quietHoursSchema.optional(),
+  skills: skillsConfigSchema.default(skillsConfigSchema.parse({})),
+  backup: backupConfigSchema.default(backupConfigSchema.parse({})),
+  turn_input_log: turnInputLogConfigSchema.optional(),
+  spendStop: spendStopSchema.optional(),
+  display: displayConfigSchema.optional(),
+  coding: codingConfigSchema.optional(),
+  voice: voiceConfigSchema.optional(),
+  devices: devicesConfigSchema.optional(),
+  channels: channelsSectionSchema.optional(),
+  mail: mailConfigSchema.optional(),
+  phone: phoneSectionSchema.optional(),
+  vault: vaultConfigSchema.optional(),
+  wallet: walletConfigSchema.optional(),
+  google: googleConfigSchema.optional(),
+  gmail: z
+    .never({ error: 'The gmail section moved under google: write google: { gmail: { … } }' })
+    .optional(),
+  wake_rules: wakeRulesConfigSchema.default(wakeRulesConfigSchema.parse({})),
+});
+
+export type DeploymentConfig = z.infer<typeof deploymentSections>;
+
+export const deploymentConfigSchema = buildDeploymentConfigSchema(
+  (config) => config.vault !== undefined,
+);
+
+export function buildDeploymentConfigSchema(hasCards: (config: DeploymentConfig) => boolean) {
+  return deploymentSections.superRefine((config, issues) => {
     if (config.sandbox.adapter === 'imp' && config.imp === undefined) {
       issues.addIssue({
         code: 'custom',
@@ -119,7 +126,7 @@ export const deploymentConfigSchema = z
       });
     }
 
-    if (config.wallet !== undefined && config.vault === undefined) {
+    if (config.wallet !== undefined && !hasCards(config)) {
       issues.addIssue({
         code: 'custom',
         path: ['vault'],
@@ -172,5 +179,4 @@ export const deploymentConfigSchema = z
       }
     }
   });
-
-export type DeploymentConfig = z.infer<typeof deploymentConfigSchema>;
+}

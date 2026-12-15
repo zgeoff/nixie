@@ -102,26 +102,26 @@ separate lint check.
 ## The composition root
 
 The server loads deployment inputs and starts the log writer before it builds the startup graph. A
-part is a named unit of startup that returns a value other parts can use. The server skips startup
-parts for features that are off and the image requirements those parts declare. Declare a required
-dependency on another feature in `requires`. For parts that will start, the planner rejects a
-`requires` entry for a disabled feature and a core part's `needs` entry for a feature part.
+part is a named unit of startup that returns a value other parts can use. For each disabled feature,
+the server skips both its parts and the images they need. When one feature needs a service from
+another, declare the service in the
+[startup dependencies](platform/feature-switches.md#startup-dependencies). Reserve `needs` for core
+parts and parts of the same feature.
 
-Use `needs` for a value that must exist during startup. Use `needsIfEnabled` to wait for an optional
-part when its feature is on, and `uses` when the part can start later. The graph rejects unknown
-dependency names and cycles among parts that must wait for one another. Declare each part you read.
-The part reader rejects undeclared reads. It also rejects a synchronous read of a required part
-before that part finishes starting. Use an optional read when the requested part can be absent or
-still waiting to start. During startup, wait only for earlier parts because the server starts parts
-one at a time and waiting for a later part blocks both. Give the sandbox adapter a callback to read
-the tool endpoint on demand so the endpoint can depend on services backed by the adapter without a
-startup cycle. See [startup dependencies](platform/feature-switches.md#startup-dependencies) for
-examples of optional and required parts.
+When wiring core services to named parts, use `needsIfEnabled` to wait for an optional part at
+startup. Use `uses` when the part can start later. The graph rejects unknown dependency names and
+cycles among parts that must wait for one another. Declare each part you read. The part reader
+rejects undeclared reads. It also rejects a synchronous read of a required part before that part
+finishes starting. Use an optional read when the requested part can be absent or still waiting to
+start. During startup, wait only for earlier parts because the server starts parts one at a time and
+waiting for a later part blocks both. Give the sandbox adapter a callback to read the tool endpoint
+on demand so the endpoint can depend on services backed by the adapter without a startup cycle.
 
-Use the graph's completion signal when a caller needs startup to finish. The server can bind HTTP
+When a caller needs startup to finish, wait for the graph’s `done` promise. The server can bind HTTP
 while parts are still starting. If a part throws or rejects during startup, the graph rejects
-pending waits and starts no further parts. Register cleanup as the server acquires resources so each
-cleanup stack attempts queued stops in reverse order.
+pending waits and starts no further parts. Register cleanup as the server acquires each resource.
+The server stops background work before it closes the resources that work uses. Within each group,
+the server runs cleanup callbacks in reverse order of registration.
 
 Wire test substitutes where you wire the real implementation so the module keeps calling the same
 interface. The server can select the local-process sandbox in a test build. A release build refuses

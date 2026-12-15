@@ -89,6 +89,7 @@ async function runServe(flags: CLIFlags, io: CLIIO): Promise<number> {
     sopsArgv: [flags.sops],
     ...(flags.encoder === '' ? {} : { encoderDir: flags.encoder }),
     log: io.log,
+    ...(io.declarations === undefined ? {} : { declarations: io.declarations }),
     ...(io.createSandboxAdapter === undefined
       ? {}
       : { createSandboxAdapter: io.createSandboxAdapter }),

@@ -41,6 +41,7 @@ import type { AnyPartDeclaration } from '../types';
 import { buildAPIGate } from '../utils/build-api-gate';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
 import { makeServerDecisions } from '../utils/make-server-decisions';
+import { paymentCards } from '../wallet/payment-cards';
 import { loadStartState } from './load-start-state';
 import type { ServerPartValues } from './server-part-values';
 import { startHostCommands } from './start-host-commands';
@@ -55,7 +56,8 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
     name: 'context',
     needs: ['inputs'],
     uses: ['sandbox_adapter', 'notebook', 'computer', 'erasure', 'connections', 'mcp', 'vault'],
-    start: async (parts) => {
+    late: [paymentCards],
+    start: async (parts, read) => {
       const options = parts.get('inputs').options;
 
       writeChatChannels(listChatChannels());
@@ -68,7 +70,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       });
 
       const features = listFeaturesOn(options.config);
-      const contributions = collectContributions(features, options.config);
+      const contributions = collectContributions(features, options.config, read);
 
       const context = await createServerContext(options.writer, options.secrets.deploymentKey, {
         contributions,
