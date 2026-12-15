@@ -8,7 +8,7 @@ import { buildMethodRefusal } from './build-method-refusal';
 export function createAPIHandler(router: Router<APIRequestContext>): RPCHandler<APIRequestContext> {
   return new RPCHandler(router, {
     ...buildMethodRefusal<APIRequestContext>(),
-    errorStatusMap: HANDLER_ERROR_STATUS_MAP,
+    errorStatuses: HANDLER_ERROR_STATUS_MAP,
     plugins: [new ResponseHeadersPlugin()],
     toFetchResponse: { eventStream: { keepAlive: { interval: liveStreamTiming.keepAliveMs } } },
   });

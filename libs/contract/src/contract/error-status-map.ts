@@ -1,4 +1,4 @@
-import { COMMON_ERROR_STATUS_MAP } from '@orpc/client';
+import { COMMON_ERROR_STATUSES } from '@orpc/client';
 import type { contract } from './contract';
 import type { hostContract } from './host-contract';
 
@@ -176,6 +176,6 @@ const declaredStatuses = {
 
 // oRPC answers 400 for a code that the status map of its handler leaves out.
 export const ERROR_STATUS_MAP: Readonly<Record<string, number>> = {
-  ...COMMON_ERROR_STATUS_MAP,
+  ...COMMON_ERROR_STATUSES,
   ...declaredStatuses,
 };
