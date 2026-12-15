@@ -128,6 +128,7 @@ test('it starts Claude Code with no built-in tools, settings files or inherited 
     skills: [],
     strictMcpConfig: true,
     tools: [],
+    verbatimPrompts: true,
   });
 });
 
@@ -174,7 +175,9 @@ test.each([
   [{ plugins: ['cc-plugin-privacy'] }, 'plugins loaded: [cc-plugin-privacy]; expected none'],
   [{ strayToolUse: 'Bash' }, 'model called Bash'],
   [{ usageModels: ['claude-haiku-5-5', 'claude-opus-5-5'] }, 'turn used claude-opus-5-5'],
-])('it refuses the turn and runs no program for %o', async (fields, reason) => {
+  [{ answerModel: 'claude-sonnet-5-5' }, 'model claude-sonnet-5-5 answered'],
+  [{ skills: ['garden-notes'] }, 'skill garden-notes loaded; expected none'],
+])('it refuses the turn for %o', async (fields, reason) => {
   const ctx = setupTest({ programs: ['return 1'], ...fields }, [
     { kind: 'done', steps: [], result: 1 },
   ]);
@@ -191,21 +194,89 @@ test.each([
 test.each([
   [{ extraTools: ['ToolSearch'] }],
   [{ apiKeySource: 'ANTHROPIC_API_KEY' as const }],
+  [{ plugins: ['cc-plugin-privacy'] }],
+  [{ skills: ['garden-notes'] }],
   [{ strayToolUse: 'Bash' }],
+  [{ answerModel: 'claude-sonnet-5-5' }],
+  [{ model: 'claude-sonnet-5-5', callInTeardown: true }],
 ])(
-  'it sends no program to execute once init or the model breaks the one-tool rule: %o',
+  'it sends no program to execute once init or the model breaks a rule, even one the CLI sends late: %o',
   async (fields) => {
     const ctx = setupTest({ programs: ['return 1'], ...fields }, [
       { kind: 'done', steps: [], result: 1 },
     ]);
 
     const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+    const record = await session.ask('Hello.');
 
-    await session.ask('Hello.');
-
-    expect(ctx.fake.received).toStrictEqual([]);
+    expect({ received: ctx.fake.received, calls: record.calls }).toStrictEqual({
+      received: [],
+      calls: [],
+    });
   },
 );
+
+test('it accepts the doctor skill that Claude Code lists even with bundled skills off', async () => {
+  const ctx = setupTest({ programs: [], skills: ['doctor'] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, skills: record.evidence.skills }).toStrictEqual({
+    outcome: 'replied',
+    skills: ['doctor'],
+  });
+});
+
+test('it fails a turn whose result arrives without an init message', async () => {
+  const ctx = setupTest({ programs: [], skipInit: true }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({
+    outcome: 'failed',
+    reason: 'the result came without an init message',
+  });
+});
+
+test('it reports an ended sign-in at startup as a blocked turn with its reason', async () => {
+  const ctx = setupTest({ programs: [], startupFailure: 'org_signin_ended' }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({
+    outcome: 'blocked',
+    reason: 'startup: org_signin_ended: Sign in again to keep using Claude.',
+  });
+});
+
+test('it returns a closed turn only after its running program finishes, with that program recorded', async () => {
+  const ctx = setupTest({ programs: [], detachCall: true }, [
+    { kind: 'done', steps: [], result: 1 },
+  ]);
+
+  ctx.fake.hold();
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  const pending = session.ask('Hello.');
+
+  await ctx.fake.started;
+
+  const closing = session.close();
+
+  ctx.fake.release();
+
+  const record = await pending;
+
+  await closing;
+
+  expect(record.calls).toStrictEqual([
+    { code: 'return 1', run: { kind: 'done', steps: [], result: 1 } },
+  ]);
+});
 
 test.each([
   ['rate_limit' as const, 'blocked' as const, 'account: rate_limit'],

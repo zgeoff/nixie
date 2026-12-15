@@ -49,6 +49,14 @@ interface TurnContext {
   signal: AbortSignal;
 }
 
+// Programs run only after init passed and until the turn settles; the record waits for any that
+// are still running.
+interface TurnGate {
+  open: boolean;
+  running: Set<Promise<Run>>;
+  calls: TurnRecord['calls'];
+}
+
 async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecord> {
   const turn = new AbortController();
 
@@ -62,14 +70,15 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
     turn.abort();
   }
 
-  const calls: TurnRecord['calls'] = [];
+  const gate: TurnGate = { open: false, running: new Set(), calls: [] };
   let state = buildTurnState();
 
   try {
-    const options = createSessionOptions(context, turn, calls);
+    const options = createSessionOptions(context, turn, gate);
 
     for await (const message of context.query({ prompt: text, options })) {
       state = collectMessage(state, message);
+      gate.open = state.evidence.initModel !== '' && !isSettled(state);
 
       if (isSettled(state)) {
         turn.abort();
@@ -81,8 +90,12 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
       state = { ...state, outcome: 'failed', reason: String(error) };
     }
   } finally {
+    gate.open = false;
+
     context.signal.removeEventListener('abort', stop);
   }
+
+  await Promise.allSettled(gate.running);
 
   const endReason = turn.signal.aborted
     ? 'the turn was stopped'
@@ -91,7 +104,7 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
   return {
     model: state.evidence.initModel,
     tools: state.evidence.visibleTools,
-    calls,
+    calls: [...gate.calls],
     reply: state.reply,
     outcome: state.outcome === 'pending' ? 'failed' : state.outcome,
     reason: state.outcome === 'pending' ? endReason : state.reason,
@@ -118,21 +131,36 @@ const SYSTEM_PROMPT =
 function createSessionOptions(
   context: TurnContext,
   controller: AbortController,
-  calls: TurnRecord['calls'],
+  gate: TurnGate,
 ): Options {
   const executeTool = tool(
     TOOL_NAME,
     formatIndex(context.execute.index),
     { code: z.string() },
     async (input) => {
-      const run = await context.execute({ code: input.code }, controller.signal);
+      if (!gate.open || controller.signal.aborted) {
+        return {
+          content: [{ type: 'text' as const, text: 'This turn is closed; no program ran.' }],
+          isError: true,
+        };
+      }
 
-      calls.push({ code: input.code, run });
+      const running = context.execute({ code: input.code }, controller.signal);
 
-      return {
-        content: [{ type: 'text' as const, text: renderRun(run) }],
-        isError: run.kind === 'stopped',
-      };
+      gate.running.add(running);
+
+      try {
+        const run = await running;
+
+        gate.calls.push({ code: input.code, run });
+
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify(run) }],
+          isError: run.kind === 'stopped',
+        };
+      } finally {
+        gate.running.delete(running);
+      }
     },
   );
 
@@ -172,17 +200,8 @@ function createSessionOptions(
     strictMcpConfig: true,
     systemPrompt: SYSTEM_PROMPT,
     tools: [],
+    verbatimPrompts: true,
   };
-}
-
-const MAX_RESULT_CHARS = 16_000;
-
-function renderRun(run: Run): string {
-  const text = JSON.stringify(run);
-
-  return text.length <= MAX_RESULT_CHARS
-    ? text
-    : `${text.slice(0, MAX_RESULT_CHARS)}… [cut at ${MAX_RESULT_CHARS} characters]`;
 }
 
 async function untrackTurn(

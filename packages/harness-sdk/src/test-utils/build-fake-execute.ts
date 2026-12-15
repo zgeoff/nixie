@@ -6,19 +6,36 @@ interface ReceivedProgram {
 }
 
 // An execute that answers each program with the next run from the list, and records each call.
+// Each answer waits for release, which the fake gives at once unless a test holds it.
 export function buildFakeExecute(index: IndexEntry[], runs: Run[]) {
   const received: ReceivedProgram[] = [];
   const queue = [...runs];
+  const started = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  const held = { value: false };
 
-  const answer = (request: ExecuteRequest, signal?: AbortSignal): Promise<Run> => {
+  const answer = async (request: ExecuteRequest, signal?: AbortSignal): Promise<Run> => {
     received.push({ code: request.code, aborted: signal?.aborted ?? false });
+    started.resolve(undefined);
 
-    return Promise.resolve(
-      queue.shift() ?? { kind: 'stopped', steps: [], reason: 'fake has no more runs' },
-    );
+    if (held.value) {
+      await release.promise;
+    }
+
+    return queue.shift() ?? { kind: 'stopped', steps: [], reason: 'fake has no more runs' };
   };
 
   const execute: Execute = Object.assign(answer, { index });
 
-  return { execute, received };
+  return {
+    execute,
+    received,
+    started: started.promise,
+    hold: () => {
+      held.value = true;
+    },
+    release: () => {
+      release.resolve(undefined);
+    },
+  };
 }

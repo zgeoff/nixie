@@ -9,22 +9,35 @@ export function makeScriptedListen(turns: readonly (readonly string[])[]): Liste
     const session = new AbortController();
 
     const sessionSignal = AbortSignal.any([signal, session.signal]);
+
+    const inFlight = new Set<Promise<TurnRecord>>();
+
     let asked = 0;
 
     const opened: Session = {
-      close: () => {
+      close: async () => {
         session.abort();
+
+        await Promise.allSettled(inFlight);
       },
       ask: () => {
         const programs = turns[asked];
 
         asked += 1;
 
+        if (sessionSignal.aborted) {
+          return Promise.reject(new Error('the session is closed'));
+        }
+
         if (programs === undefined) {
           return Promise.reject(new Error(`the script has no turn ${asked}`));
         }
 
-        return runPrograms(execute, programs, sessionSignal);
+        const turn = runPrograms(execute, programs, sessionSignal);
+
+        inFlight.add(turn);
+
+        return untrackTurn(turn, inFlight);
       },
     };
 
@@ -65,4 +78,15 @@ function formatReply(run: Run): string {
     .with({ kind: 'held' }, (held) => `waiting for approval of ${held.pending.operation}`)
     .with({ kind: 'stopped' }, (stopped) => `stopped: ${stopped.reason}`)
     .exhaustive();
+}
+
+async function untrackTurn(
+  turn: Promise<TurnRecord>,
+  inFlight: Set<Promise<TurnRecord>>,
+): Promise<TurnRecord> {
+  try {
+    return await turn;
+  } finally {
+    inFlight.delete(turn);
+  }
 }

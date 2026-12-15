@@ -4,6 +4,8 @@ import type {
   SDKAssistantMessageError,
   SDKMessage,
   SDKResultMessage,
+  SDKResultSuccess,
+  SDKStartupFailureReason,
   SDKSystemMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { Query, QueryParams } from '../types.ts';
@@ -26,6 +28,16 @@ export interface FakeTurn {
   // Ends the turn on an API error the way the CLI does: a success result flagged as an error.
   resultError?: string;
   deniedTools?: string[];
+  answerModel?: string;
+  skills?: string[];
+  skipInit?: boolean;
+  startupFailure?: SDKStartupFailureReason;
+
+  // Calls execute while the harness tears the refused turn down, as a late MCP request would.
+  callInTeardown?: boolean;
+
+  // Starts an execute call and waits for the abort without waiting for the call to finish.
+  detachCall?: boolean;
 }
 
 export interface FakeSeen {
@@ -78,18 +90,47 @@ async function* runFakeQuery(
   }
 
   const model = turn.model ?? params.options.model ?? '';
+  const answerModel = turn.answerModel ?? model;
   const signal = params.options.abortController?.signal;
+  const [target] = visible;
 
-  yield buildMockInit({
-    model,
-    apiKeySource: turn.apiKeySource ?? 'none',
-    tools: [...visible.map((entry) => entry.name), ...(turn.extraTools ?? [])],
-    plugins: turn.plugins ?? [],
-    mcpServers: [
-      ...clients.map((connected) => ({ name: connected.key, status: 'connected' })),
-      ...(turn.extraMcpServers ?? []),
-    ],
-  });
+  if (turn.startupFailure !== undefined) {
+    yield buildMockStartupFailure(turn.startupFailure);
+
+    return;
+  }
+
+  try {
+    if (turn.skipInit !== true) {
+      yield buildMockInit({
+        model,
+        apiKeySource: turn.apiKeySource ?? 'none',
+        tools: [...visible.map((entry) => entry.name), ...(turn.extraTools ?? [])],
+        skills: turn.skills ?? [],
+        plugins: turn.plugins ?? [],
+        mcpServers: [
+          ...clients.map((connected) => ({ name: connected.key, status: 'connected' })),
+          ...(turn.extraMcpServers ?? []),
+        ],
+      });
+    }
+  } finally {
+    if (turn.callInTeardown === true && target !== undefined) {
+      const late = await target.client.callTool(target.tool, { code: 'return 1' });
+
+      seen.toolResults.push(late);
+    }
+  }
+
+  if (turn.detachCall === true && target !== undefined) {
+    const detached = target.client.callTool(target.tool, { code: 'return 1' });
+
+    await waitForAbort(signal);
+
+    seen.toolResults.push(detached);
+
+    return;
+  }
 
   if (turn.hang === true) {
     await waitForAbort(signal);
@@ -98,30 +139,28 @@ async function* runFakeQuery(
   }
 
   if (turn.error !== undefined) {
-    yield buildMockAssistant(model, [], turn.error);
+    yield buildMockAssistant(answerModel, [], turn.error);
 
     return;
   }
 
   if (turn.strayToolUse !== undefined) {
-    yield buildMockAssistant(model, [turn.strayToolUse]);
+    yield buildMockAssistant(answerModel, [turn.strayToolUse]);
   }
-
-  const [target] = visible;
 
   for (const code of turn.programs) {
     if (target === undefined || signal?.aborted === true) {
       return;
     }
 
-    yield buildMockAssistant(model, [target.name]);
+    yield buildMockAssistant(answerModel, [target.name]);
 
     const result = await target.client.callTool(target.tool, { code });
 
     seen.toolResults.push(result);
   }
 
-  yield buildMockAssistant(model, []);
+  yield buildMockAssistant(answerModel, []);
 
   yield buildMockResult({
     usageModels: turn.usageModels ?? [model],
@@ -141,10 +180,80 @@ async function connectServer(key: string, config: McpServerConfig) {
   return { key, client };
 }
 
+function buildMockStartupFailure(reason: SDKStartupFailureReason): SDKResultMessage {
+  const success = buildMockResult({ usageModels: [], reply: '', isError: true, deniedTools: [] });
+  const { result: _result, ...rest } = success;
+
+  return {
+    ...rest,
+    subtype: 'error_during_execution',
+    errors: ['Sign in again to keep using Claude.'],
+    startup_failure_reason: reason,
+  };
+}
+
+interface MockResultFields {
+  usageModels: string[];
+  reply: string;
+  isError: boolean;
+  deniedTools: string[];
+}
+
+function buildMockResult(fields: MockResultFields): SDKResultSuccess {
+  return {
+    type: 'result',
+    subtype: 'success',
+    duration_ms: 0,
+    duration_api_ms: 0,
+    is_error: fields.isError,
+    num_turns: 1,
+    result: fields.reply,
+    stop_reason: 'end_turn',
+    total_cost_usd: 0,
+    usage: {
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+      cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
+      fallback_credit: { status: { type: 'not_applied', reason: 'not_enabled' } },
+      output_tokens_details: { thinking_tokens: 0 },
+      inference_geo: '',
+      iterations: [],
+      server_tool_use: { web_fetch_requests: 0, web_search_requests: 0 },
+      service_tier: 'standard',
+      speed: 'standard',
+    },
+    modelUsage: Object.fromEntries(
+      fields.usageModels.map((name) => [
+        name,
+        {
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadInputTokens: 0,
+          cacheCreationInputTokens: 0,
+          webSearchRequests: 0,
+          costUSD: 0,
+          contextWindow: 0,
+          maxOutputTokens: 0,
+        },
+      ]),
+    ),
+    permission_denials: fields.deniedTools.map((name, index) => ({
+      tool_name: name,
+      tool_use_id: `toolu_denied_${index}`,
+      tool_input: {},
+    })),
+    uuid: '00000000-0000-4000-8000-000000000003',
+    session_id: 'fake-session',
+  };
+}
+
 interface MockInitFields {
   model: string;
   apiKeySource: SDKSystemMessage['apiKeySource'];
   tools: string[];
+  skills: string[];
   plugins: string[];
   mcpServers: { name: string; status: string }[];
 }
@@ -162,7 +271,7 @@ function buildMockInit(fields: MockInitFields): SDKSystemMessage {
     permissionMode: 'dontAsk',
     slash_commands: [],
     output_style: 'default',
-    skills: [],
+    skills: fields.skills,
     plugins: fields.plugins.map((name) => ({ name, path: `/fake/plugins/${name}` })),
     uuid: '00000000-0000-4000-8000-000000000001',
     session_id: 'fake-session',
@@ -227,63 +336,6 @@ function buildMockAssistant(
     parent_tool_use_id: null,
     ...(error === undefined ? {} : { error }),
     uuid: '00000000-0000-4000-8000-000000000002',
-    session_id: 'fake-session',
-  };
-}
-
-interface MockResultFields {
-  usageModels: string[];
-  reply: string;
-  isError: boolean;
-  deniedTools: string[];
-}
-
-function buildMockResult(fields: MockResultFields): SDKResultMessage {
-  return {
-    type: 'result',
-    subtype: 'success',
-    duration_ms: 0,
-    duration_api_ms: 0,
-    is_error: fields.isError,
-    num_turns: 1,
-    result: fields.reply,
-    stop_reason: 'end_turn',
-    total_cost_usd: 0,
-    usage: {
-      input_tokens: 0,
-      output_tokens: 0,
-      cache_creation_input_tokens: 0,
-      cache_read_input_tokens: 0,
-      cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
-      fallback_credit: { status: { type: 'not_applied', reason: 'not_enabled' } },
-      output_tokens_details: { thinking_tokens: 0 },
-      inference_geo: '',
-      iterations: [],
-      server_tool_use: { web_fetch_requests: 0, web_search_requests: 0 },
-      service_tier: 'standard',
-      speed: 'standard',
-    },
-    modelUsage: Object.fromEntries(
-      fields.usageModels.map((name) => [
-        name,
-        {
-          inputTokens: 0,
-          outputTokens: 0,
-          cacheReadInputTokens: 0,
-          cacheCreationInputTokens: 0,
-          webSearchRequests: 0,
-          costUSD: 0,
-          contextWindow: 0,
-          maxOutputTokens: 0,
-        },
-      ]),
-    ),
-    permission_denials: fields.deniedTools.map((name, index) => ({
-      tool_name: name,
-      tool_use_id: `toolu_denied_${index}`,
-      tool_input: {},
-    })),
-    uuid: '00000000-0000-4000-8000-000000000003',
     session_id: 'fake-session',
   };
 }
