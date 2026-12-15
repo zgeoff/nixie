@@ -17,6 +17,6 @@
   },
   "dependencies": {
     "@heynixie/core": "workspace:*",
-    "zod": "catalog:"
+    "ts-pattern": "catalog:"
   }
 }
