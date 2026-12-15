@@ -11,10 +11,11 @@ export const phoneFeature = defineFeature({
   provide: () => [textSource.provide(phoneTextSource)],
   needs: ['inputs', 'context'],
   start: async (parts) => {
-    const options = parts.get('inputs').options;
+    const inputs = parts.get('inputs');
+    const options = inputs.options;
     const phone = startPhonePart(options.phone, parts.get('context').apiContext, options.log);
 
-    await options.cleanup.defer(() => phone.forgetter.stop());
+    await inputs.work.defer(() => phone.forgetter.stop());
 
     return phone;
   },

@@ -93,11 +93,16 @@ test('it starts wallet without a vault, reads spending and an approval from the 
 
   const settlers = actionSettlers.list();
   const seen: unknown[] = [];
+  const bindingsAtWorkStop: boolean[][] = [];
 
   const endpoint: PartDeclaration<ServerPartValues, 'tool_endpoint'> = {
     name: 'tool_endpoint',
-    needs: ['actions', 'context'],
+    needs: ['inputs', 'actions', 'context'],
     start: async (parts) => {
+      await parts.get('inputs').work.defer(() => {
+        bindingsAtWorkStop.push([...ctx.bindings]);
+      });
+
       const actions = parts.get('actions');
       const context = parts.get('context').apiContext;
 
@@ -172,6 +177,7 @@ test('it starts wallet without a vault, reads spending and an approval from the 
     { status: 'fields', fields: { label: 'Studio', group: 'Supplies', card: ctx.card.account } },
   ]);
 
+  expect(bindingsAtWorkStop).toStrictEqual([[true]]);
   expect(ctx.bindings).toStrictEqual([true, false]);
   expect(actionSettlers.list()).toStrictEqual(settlers);
 });

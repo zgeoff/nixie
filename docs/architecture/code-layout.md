@@ -103,20 +103,22 @@ separate lint check.
 
 The server loads deployment inputs and starts the log writer before it builds the startup graph. A
 part is a named unit of startup that returns a value other parts can use. The server skips startup
-parts for features that are off and the image requirements those parts declare. Declare a required
-dependency on another feature in `requires`. For parts that will start, the planner rejects a
-`requires` entry for a disabled feature and a core part's `needs` entry for a feature part.
+parts for features that are off and the image requirements those parts declare. Give each required
+service exactly one enabled provider. Write each core part so it starts with every optional feature
+off.
 
 Use `needs` for a value that must exist during startup. Use `needsIfEnabled` to wait for an optional
-part when its feature is on, and `uses` when the part can start later. The graph rejects unknown
+part when its feature is on, and `uses` when the part can start later. The planner rejects unknown
 dependency names and cycles among parts that must wait for one another. Declare each part you read.
 The part reader rejects undeclared reads. It also rejects a synchronous read of a required part
 before that part finishes starting. Use an optional read when the requested part can be absent or
-still waiting to start. During startup, wait only for earlier parts because the server starts parts
-one at a time and waiting for a later part blocks both. Give the sandbox adapter a callback to read
-the tool endpoint on demand so the endpoint can depend on services backed by the adapter without a
-startup cycle. See [startup dependencies](platform/feature-switches.md#startup-dependencies) for
-examples of optional and required parts.
+still waiting to start.
+
+Wait only for earlier parts during startup. The server starts one part at a time, so a later part
+cannot start until the current one returns. Give the sandbox adapter a callback to read the tool
+endpoint on demand so the endpoint can depend on services backed by the adapter without a startup
+cycle. See [startup dependencies](platform/feature-switches.md#startup-dependencies) for examples of
+optional and required parts.
 
 Use the graph's completion signal when a caller needs startup to finish. The server can bind HTTP
 while parts are still starting. If a part throws or rejects during startup, the graph rejects
