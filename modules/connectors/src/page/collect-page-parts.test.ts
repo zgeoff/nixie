@@ -51,13 +51,13 @@ test('it gives a character wider than a whole part a part of its own', () => {
   expect(collectPageParts({ text: 'a🌊b', tags: [] }, 3)).toStrictEqual(['a', '🌊', 'b']);
 });
 
-test('it gives a link tag wider than a whole part a part of its own, and ends', () => {
+test('it splits a link tag wider than a whole part like ordinary text', () => {
   const text = 'a [L4 · example.org/x] b';
 
   expect(collectPageParts({ text, tags: [{ start: 2, end: 22 }] }, 12)).toStrictEqual([
     'a ',
-    '[L4 · example.org/x]',
-    ' b',
+    '[L4 · examp',
+    'le.org/x] b',
   ]);
 });
 

@@ -29,9 +29,9 @@ function pickPartEnd(linked: LinkedText, start: number, limitBytes: number): num
 
   const spanned = findTagAt(linked.tags, fittingEnd);
 
-  // a tag wider than a whole part takes a part of its own, because a tag never splits
+  // a tag that starts before this part and is wider than a whole part splits like ordinary text
   if (spanned !== null && spanned.start <= start) {
-    return spanned.end;
+    return fittingEnd;
   }
 
   const end = spanned === null ? fittingEnd : spanned.start;

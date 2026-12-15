@@ -166,3 +166,25 @@ test('it never cuts structured content', () => {
     result: { body: 'x'.repeat(50) },
   });
 });
+
+test('it keeps a surrogate pair whole when the cut falls inside it', () => {
+  const answer = { content: [{ type: 'text', text: 'abc😀' }] };
+
+  expect(
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 4),
+  ).toStrictEqual({
+    status: 'ok',
+    result: { text: 'abc\n[the server returned 5 characters; the first 4 are shown]' },
+  });
+});
+
+test('it counts only server text against the limit and keeps the dropped-blocks notice', () => {
+  const answer = { content: [{ type: 'text', text: 'abcd' }, { type: 'resource' }] };
+
+  expect(
+    buildCallOutcome('tracker.item_get', buildToolForm({ name: 'item_get' }), answer, 4),
+  ).toStrictEqual({
+    status: 'ok',
+    result: { text: 'abcd\n\n[1 other blocks were dropped]' },
+  });
+});

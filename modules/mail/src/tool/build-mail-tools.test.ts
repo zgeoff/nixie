@@ -842,3 +842,65 @@ test('#mail.list finds an HTML-only mail by a word of its HTML', async () => {
 
   expect(listed).toMatchObject({ status: 'ok', result: { mails: [{ unread: true }] } });
 });
+
+test('#mail.read cuts a huge sender, recipient and subject to 1,000 characters', async () => {
+  const ctx = await setupTest();
+
+  const sender = `${'a'.repeat(5000)}@x.example.org`;
+  const recipient = `${'b'.repeat(5000)}@x.example.org`;
+  const cutSender = `${'a'.repeat(999)}…`;
+  const cutRecipient = `${'b'.repeat(999)}…`;
+  const cutSubject = `${'S'.repeat(999)}…`;
+
+  const received = await seedReceivedMail(ctx, {
+    from: sender,
+    to: recipient,
+    subject: 'S'.repeat(5000),
+    text: 'Hi.',
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    result: {
+      from: matchOutsideText(cutSender),
+      to: [matchOutsideText(cutRecipient)],
+      subject: matchOutsideText(cutSubject),
+    },
+    record: { from: cutSender, to: [cutRecipient], subject: cutSubject },
+  });
+});
+
+test('#mail.read ends the text with a line when the sandbox cut the HTML text short', async () => {
+  const ctx = await setupTest();
+
+  const html = '<p>Long mail</p>';
+
+  ctx.html.answer(html, {
+    kind: 'page',
+    url: 'about:blank',
+    status: 200,
+    contentType: 'text/html',
+    text: 'Long mail',
+    links: [],
+    isTruncated: true,
+    blocked: null,
+    retryAfterMs: null,
+    isGated: false,
+  });
+
+  const received = await seedReceivedMail(ctx, {
+    from: 'hello@library.example.org',
+    subject: 'Long',
+    text: '',
+    html,
+  });
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({
+    status: 'ok',
+    record: { text: 'Long mail\n\n[the rest of the mail could not be read]' },
+  });
+});

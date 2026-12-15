@@ -125,19 +125,24 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
         .slice(0, shownAttachments)
         .map((attachment, index) => ({
           attachment: index + 1,
-          name: attachment.name,
+          name: cutHeaderText(attachment.name),
           bytes: attachment.bytes,
         }));
+
+      const from = cutHeaderText(fields.from);
+      const to = fields.to.map((address) => cutHeaderText(address));
+      const cc = fields.cc.map((address) => cutHeaderText(address));
+      const subject = cutHeaderText(fields.subject);
 
       return {
         status: 'ok',
         result: {
-          from: renderOutsideText(fields.from),
-          to: fields.to.slice(0, shownAddresses).map((address) => renderOutsideText(address)),
+          from: renderOutsideText(from),
+          to: to.slice(0, shownAddresses).map((address) => renderOutsideText(address)),
           toTotal: fields.to.length,
-          cc: fields.cc.slice(0, shownAddresses).map((address) => renderOutsideText(address)),
+          cc: cc.slice(0, shownAddresses).map((address) => renderOutsideText(address)),
           ccTotal: fields.cc.length,
-          subject: renderOutsideText(fields.subject),
+          subject: renderOutsideText(subject),
           thread: row.thread_short_id,
           text: renderOutsideText(text),
           part,
@@ -149,10 +154,10 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
           attachmentsTotal: fields.attachments.length,
         },
         record: {
-          from: fields.from,
-          to: [...fields.to],
-          cc: [...fields.cc],
-          subject: fields.subject,
+          from,
+          to,
+          cc,
+          subject,
           thread: row.thread_short_id,
           text,
           part,
@@ -167,6 +172,7 @@ export function buildMailReadTool(context: MailContext, reader: MailHTMLReader):
 
 // room beside the text for any link tag, which a text part never holds less than
 const linkTagHeadroomBytes = 1024;
+const truncatedMailLine = '[the rest of the mail could not be read]';
 
 type BodyText =
   | { readonly status: 'ok'; readonly text: string }
@@ -212,5 +218,16 @@ async function readBodyText(
 
   return linked === null
     ? { status: 'error', message: 'SESSION_ENDED: the session ended before the mail opened' }
-    : { status: 'ok', text: linked };
+    : {
+        status: 'ok',
+        text: reply.isTruncated ? `${linked}\n\n${truncatedMailLine}` : linked,
+      };
+}
+
+// the most characters of one address, subject or attachment name that a result shows, because every
+// part of the text repeats them
+const shownHeaderChars = 1000;
+
+function cutHeaderText(text: string): string {
+  return text.length <= shownHeaderChars ? text : `${text.slice(0, shownHeaderChars - 1)}…`;
 }

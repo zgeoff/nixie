@@ -71,13 +71,13 @@ export function buildCallOutcome(
   }
 
   const lines = [
-    ...texts,
+    cutText(texts.join('\n\n'), textLimitChars),
     ...(dropped > 0 ? [`[${String(dropped)} other blocks were dropped]`] : []),
-  ];
+  ].filter((line) => line !== '');
 
   return {
     status: 'ok',
-    result: { text: cutText(lines.join('\n\n'), textLimitChars) },
+    result: { text: lines.join('\n\n') },
     ...(images.length === 0 ? {} : { images }),
   };
 }
@@ -90,5 +90,8 @@ function cutText(text: string, limitChars: number): string {
   const total = text.length.toLocaleString('en-US');
   const shown = limitChars.toLocaleString('en-US');
 
-  return `${text.slice(0, limitChars)}\n[the server returned ${total} characters; the first ${shown} are shown]`;
+  // a code point past the basic plane that starts at the last kept unit would lose its second half
+  const keptChars = (text.codePointAt(limitChars - 1) ?? 0) > 0xff_ff ? limitChars - 1 : limitChars;
+
+  return `${text.slice(0, keptChars)}\n[the server returned ${total} characters; the first ${shown} are shown]`;
 }
