@@ -3,7 +3,7 @@ import { parseJSONObject } from '@heynixie/log/records';
 import { checkPromptOverride } from '@heynixie/prompts';
 import { sandboxStartSchema } from '@heynixie/tasks/runner';
 import { checkCallCaps } from '@heynixie/tools/caps';
-import { collectHeldToolNames, toRenamedCallCaps } from '@heynixie/tools/names';
+import { collectCurrentToolNames } from '@heynixie/tools/names';
 import { z } from 'zod';
 import { normalizeInstructions } from '../definition/normalize-instructions';
 import { buildDefinitionHash } from './build-definition-hash';
@@ -174,7 +174,7 @@ export function parseTaskFolder(
   }
 
   const tools = collectDefinitionTools(dropped.tools);
-  const caps = toRenamedCallCaps(maxCalls.data);
+  const caps = maxCalls.data;
   const capReasons = checkCallCaps(caps, tools);
 
   if (capReasons.length > 0) {
@@ -297,7 +297,7 @@ function dropUnknownTools(
     return { tools: undefined, warnings: [] };
   }
 
-  const names = collectHeldToolNames(tools, toolNames);
+  const names = collectCurrentToolNames(tools, toolNames);
 
   return {
     tools: names.held,

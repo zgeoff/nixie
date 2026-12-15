@@ -1,5 +1,6 @@
 import type { BudgetFileEntry, BudgetFileWarning } from '@heynixie/policy/budget';
 import { parseBudgetFiles } from '@heynixie/policy/budget';
+import { collectOldToolNameProblems } from '../utils/collect-old-tool-name-problems';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 
 export interface BudgetDefinitions {
@@ -23,6 +24,18 @@ export function parseBudgetDefinitions(
 
   if (parsed.status === 'refused') {
     throw new DefinitionsParseError(parsed.problems);
+  }
+
+  const problems = collectOldToolNameProblems(
+    parsed.budgets.flatMap((entry) =>
+      entry.budget.counts.startsWith('tool:')
+        ? [{ path: entry.path, tool: entry.budget.counts.slice(5) }]
+        : [],
+    ),
+  );
+
+  if (problems.length > 0) {
+    throw new DefinitionsParseError(problems);
   }
 
   return { budgets: parsed.budgets, paths: new Set(files.keys()), warnings: parsed.warnings };

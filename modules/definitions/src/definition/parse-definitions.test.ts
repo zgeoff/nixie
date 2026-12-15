@@ -598,6 +598,40 @@ test('it parses the budgets of a format 5 repo with their hashes, and skips a ru
   expect(parsed.unapplied).toStrictEqual([]);
 });
 
+test.each([
+  [
+    'a deny rule that lists a tool',
+    'rules/shop.yaml',
+    'deny-fetch:\n  outcome: deny\n  tools: [web_fetch]\n',
+    'rules/shop.yaml: names the tool web_fetch, which is now web.fetch',
+  ],
+  [
+    'a condition that compares the tool',
+    'rules/shop.yaml',
+    'ask-fetch:\n  outcome: ask\n  note: Ask before a fetch.\n  cel: tool == "web_fetch"\n',
+    'rules/shop.yaml: names the tool web_fetch, which is now web.fetch',
+  ],
+  [
+    'a budget that counts a tool',
+    'budgets/tools.yaml',
+    'search-day:\n  counts: tool:search\n  limit: 5\n  period: day\n',
+    'budgets/tools.yaml: names the tool search, which is now web.search',
+  ],
+])('it refuses %s by an old name, and says the name to write', (_case, path, text, message) => {
+  const files = new Map([
+    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
+    ['persona.md', new TextEncoder().encode('# Persona\n')],
+    [path, new TextEncoder().encode(text)],
+  ]);
+
+  expect(() =>
+    parseDefinitions(
+      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+      buildTestTaskSeed(),
+    ),
+  ).toThrowWithMessage(Error, message);
+});
+
 test('it leaves budget files unapplied in a format 4 repo', () => {
   const files = new Map([
     ['nixie.yaml', new TextEncoder().encode('format: 4\n')],
@@ -856,28 +890,6 @@ function setupTest() {
     },
   };
 }
-
-test('it reads a rule that lists a tool by its old name as written', () => {
-  const ctx = setupTest();
-
-  const parsed = ctx.parse({
-    'rules/web.yaml': 'allow-web:\n  outcome: allow\n  tools: [web_fetch]\n',
-  });
-
-  expect(parsed.rules).toMatchObject([{ rule: { id: 'allow-web', tools: ['web_fetch'] } }]);
-});
-
-test('it reads a budget that counts a tool by its old name as written', () => {
-  const ctx = setupTest();
-
-  const parsed = ctx.parse({
-    'budgets/search.yaml': 'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\n',
-  });
-
-  expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
-    ['search-day', 'tool:search'],
-  ]);
-});
 
 test('it reads an effects override of a tool by its old name as written', () => {
   const ctx = setupTest();

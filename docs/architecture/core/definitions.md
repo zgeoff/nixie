@@ -84,9 +84,10 @@ tools, list them in the declaration.
 When adding validation, keep the rules for unknown fields and unavailable tools distinct. If the
 task parser finds an unknown field, have it report the field and skip that definition so the rest
 can load. Have the parser warn when it drops an unavailable tool. A missing skill or step, an
-invalid call cap or a bad declaration can cause nixie to refuse the whole seed. Give a one-time
-trigger in a file an explicit offset. In conversation, the user can give a local time because nixie
-resolves it in the user's zone before saving.
+invalid call cap or a bad declaration can cause nixie to refuse the whole seed, and so can a rule or
+budget file that names a tool by an old name, because such a rule or budget would match no call.
+Give a one-time trigger in a file an explicit offset. In conversation, the user can give a local
+time because nixie resolves it in the user's zone before saving.
 
 The version hash covers the ID, parsed declaration, instructions and named step. Editing a YAML
 comment leaves the version intact. For each task run, nixie reads the stored definition version by

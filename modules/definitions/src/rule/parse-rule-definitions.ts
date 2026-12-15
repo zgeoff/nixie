@@ -1,5 +1,8 @@
 import type { RuleFileEntry, RuleFileWarning } from '@heynixie/policy/rules';
 import { parseRuleFiles } from '@heynixie/policy/rules';
+import { renamedToolNames } from '@heynixie/tools/names';
+import type { ToolNameUse } from '../utils/collect-old-tool-name-problems';
+import { collectOldToolNameProblems } from '../utils/collect-old-tool-name-problems';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 
 export interface RuleDefinitions {
@@ -25,5 +28,29 @@ export function parseRuleDefinitions(
     throw new DefinitionsParseError(parsed.problems);
   }
 
+  const problems = collectOldToolNameProblems(
+    parsed.rules.flatMap((entry) => collectRuleToolUses(entry)),
+  );
+
+  if (problems.length > 0) {
+    throw new DefinitionsParseError(problems);
+  }
+
   return { rules: parsed.rules, paths: new Set(files.keys()), warnings: parsed.warnings };
+}
+
+// Each tool that a rule, or an except block of it, lists, and each old name that its condition
+// compares the tool to.
+function collectRuleToolUses(entry: RuleFileEntry): ToolNameUse[] {
+  const lists = [entry.rule.tools, ...(entry.rule.except ?? []).map((block) => block.tools)];
+  const cel = entry.rule.cel ?? '';
+
+  const compared = [...renamedToolNames.keys()].filter(
+    (from) => cel.includes(`"${from}"`) || cel.includes(`'${from}'`),
+  );
+
+  return [...lists.flatMap((listed) => listed ?? []), ...compared].map((tool) => ({
+    path: entry.path,
+    tool,
+  }));
 }

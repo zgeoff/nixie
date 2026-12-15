@@ -16,7 +16,9 @@ export function findHeldToolName(name: string, toolNames: readonly string[]): st
   return renamed === null ? null : findDirectToolName(renamed, toolNames);
 }
 
-function findDirectToolName(name: string, toolNames: readonly string[]): string | null {
+// The same lookup without the fallback to a name of an earlier release, for a file that nixie
+// reads only as the running release defines it.
+export function findDirectToolName(name: string, toolNames: readonly string[]): string | null {
   if (toolNames.includes(name)) {
     return name;
   }
