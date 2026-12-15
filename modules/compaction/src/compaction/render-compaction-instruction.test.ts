@@ -5,7 +5,6 @@ test('it renders the compaction prompt override in force inside the compaction m
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 2000,
-    recentTokens: 20_000,
     ownerName: 'Robin',
     prompts: {
       compaction: {
@@ -22,14 +21,13 @@ test('it renders the instruction as a compaction message with the word target of
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 2000,
-    recentTokens: 20_000,
     ownerName: 'Robin',
     prompts: {},
   });
 
   expect(rendered.replaceAll(/[\da-f]{12}/gu, 'BLOCKID')).toMatchInlineSnapshot(`
     "<system-message type="compaction" id="BLOCKID" at="Tue 14 Oct, 22:50, Sydney">
-    nixie is closing this session now. The next session opens with your persona, your pinned memory, a status readout and the summary you write now. The newest exchanges of this session follow the summary word for word. The memory store and the event log keep everything, and each event ID you cite stays readable there.
+    nixie is closing this session now. The next session opens with your persona, your pinned memory, a status readout and the summary you write now. Your newest exchanges may follow the summary word for word. The memory store and the event log keep everything, and each event ID you cite stays readable there.
 
     Write the summary to yourself, in your own words, in about 1400 words. Carry forward:
     1. The open threads: what Robin asked for that is not done, what you promised, what you wait on, and what is coming up for Robin.
@@ -57,7 +55,6 @@ test('it calls the owner the owner when the deployment names no one', () => {
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 2000,
-    recentTokens: 20_000,
     ownerName: 'the owner',
     prompts: {},
   });
@@ -72,22 +69,9 @@ test('it derives the word target from the token cap', () => {
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 3000,
-    recentTokens: 20_000,
     ownerName: 'the owner',
     prompts: {},
   });
 
   expect(rendered).toInclude('in about 2100 words');
-});
-
-test('it promises no newest exchanges when the next session opens with none', () => {
-  const rendered = renderCompactionInstruction({
-    at: 'Tue 14 Oct, 22:50, Sydney',
-    summaryTokens: 2000,
-    recentTokens: 0,
-    ownerName: 'Robin',
-    prompts: {},
-  });
-
-  expect(rendered).not.toInclude('newest exchanges');
 });

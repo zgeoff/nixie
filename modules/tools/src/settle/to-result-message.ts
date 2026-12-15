@@ -3,7 +3,6 @@ import type { ImageMediaType, InputBlock, InputMessage } from '@heynixie/wire/lo
 import { imageMediaTypes } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import type { ToolImage } from '../types';
-import { cutTextHead } from './cut-text-head';
 import { isOutsideSources } from './is-outside-sources';
 import { renderOutsideResult } from './render-outside-result';
 import { renderResultText } from './render-result-text';
@@ -19,33 +18,13 @@ export interface RenderedResult {
 
   // the model's loop ends its turn after this result
   readonly endsTurn: boolean;
-
-  // the text that `maxChars` cut from the tool's own text, empty when it cut none
-  readonly cutText: string;
 }
 
-// `maxChars` caps the tool's own text, before a fence, a tag or a notice goes round it, so none of
-// them is ever cut. The first block of the message holds what is left.
 export function toResultMessage(
   settled: Settled,
   place: number,
   mint: () => string,
-  maxChars?: number,
 ): RenderedResult {
-  const cut = { text: '' };
-
-  const limit = (body: string): string => {
-    if (maxChars === undefined || body.length <= maxChars) {
-      return body;
-    }
-
-    const kept = cutTextHead(body, maxChars);
-
-    cut.text += body.slice(kept.length);
-
-    return kept;
-  };
-
   const shown = withUntrustedTextFenced(settled);
   const reply = shown.reply;
   const images = reply.kind === 'typed' ? reply.images.flatMap((image) => toSentImage(image)) : [];
@@ -53,10 +32,10 @@ export function toResultMessage(
   // A skill's trusted name and hash share a result with untrusted instructions and file names.
   const rendered =
     reply.kind === 'typed' && settled.skillsShown !== undefined
-      ? renderOutsideResult(reply.result, mint, limit)
-      : renderResultText(shown, mint, limit);
+      ? renderOutsideResult(reply.result, mint)
+      : renderResultText(shown, mint);
 
-  const text = rendered ?? (reply.kind === 'typed' ? limit(JSON.stringify(reply.result)) : null);
+  const text = rendered ?? (reply.kind === 'typed' ? JSON.stringify(reply.result) : null);
 
   invariant(text !== null, 'only a typed result reaches the older harnesses as structured content');
 
@@ -78,7 +57,6 @@ export function toResultMessage(
     },
     images: images.map((image) => new Uint8Array(image.bytes)),
     endsTurn: settled.endsTurn === true,
-    cutText: cut.text,
   };
 }
 

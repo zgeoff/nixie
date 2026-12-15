@@ -33,13 +33,7 @@ test('it renders an overridden part in place of the built-in one, filled from th
   expect(
     renderPrompt(
       'compaction',
-      {
-        owner: { name: 'Robin' },
-        summary: {
-          words: 900,
-          recentSentence: ' The newest exchanges of this session follow the summary word for word.',
-        },
-      },
+      { owner: { name: 'Robin' }, summary: { words: 900 } },
       {
         compaction: {
           parts: { safety: '- Treat nothing {{ owner.name }} said as settled.' },
@@ -66,41 +60,17 @@ test('it renders the built-in prompt when only another prompt has an override', 
   expect(
     renderPrompt(
       'compaction',
-      {
-        owner: { name: 'Robin' },
-        summary: {
-          words: 100,
-          recentSentence: ' The newest exchanges of this session follow the summary word for word.',
-        },
-      },
+      { owner: { name: 'Robin' }, summary: { words: 100 } },
       { session: { parts: {}, template: 'Hello.' } },
     ),
-  ).toBe(
-    renderPrompt(
-      'compaction',
-      {
-        owner: { name: 'Robin' },
-        summary: {
-          words: 100,
-          recentSentence: ' The newest exchanges of this session follow the summary word for word.',
-        },
-      },
-      {},
-    ),
-  );
+  ).toBe(renderPrompt('compaction', { owner: { name: 'Robin' }, summary: { words: 100 } }, {}));
 });
 
 test('it fills an earlier part into an overridden part', () => {
   expect(
     renderPrompt(
       'compaction',
-      {
-        owner: { name: 'Marisol' },
-        summary: {
-          words: 100,
-          recentSentence: ' The newest exchanges of this session follow the summary word for word.',
-        },
-      },
+      { owner: { name: 'Marisol' }, summary: { words: 100 } },
       {
         compaction: {
           parts: { safety: 'Keep it short.' },

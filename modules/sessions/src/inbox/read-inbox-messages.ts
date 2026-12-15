@@ -31,9 +31,6 @@ export interface InboxRead {
   // transcript counts against the budget, so it holds back a message the images would push past it
   readonly carriedImages?: ImageTally;
 
-  // the most characters of an approved call's own result text that the read keeps
-  readonly maxResultChars?: number;
-
   // set when the reader leaves out the images of a message whose images alone pass the budget, so
   // such a message takes none of it
   readonly isOversizedLeftOut?: true;
@@ -179,7 +176,7 @@ interface MessageExtra {
 async function readInboxMessage(
   context: InboxContext,
   record: LogRecord,
-  read: Pick<InboxRead, 'times' | 'view' | 'replies' | 'maxResultChars'>,
+  read: Pick<InboxRead, 'times' | 'view' | 'replies'>,
   extra: MessageExtra,
 ): Promise<InboxMessage> {
   const gaps = extra.gaps;
@@ -190,10 +187,7 @@ async function readInboxMessage(
     context,
     record,
     read.replies?.get(record.sequence) ?? null,
-    {
-      isImageLeftOut: extra.isLeftOut,
-      ...(read.maxResultChars === undefined ? {} : { maxChars: read.maxResultChars }),
-    },
+    extra.isLeftOut,
   );
 
   const approvedAt = await readApprovalTime(context, record);

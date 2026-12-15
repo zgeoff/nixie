@@ -52,10 +52,6 @@ interface RunnerOverrides extends Pick<ConversationRunnerOptions, 'readToolGroup
   // the names the task run may call besides the test's own tools, such as a server's wildcard
   readonly toolNames?: readonly string[];
 
-  // the most tokens a text block of a tool result keeps, which stays at its default unless a test
-  // gives one
-  readonly toolResultTokens?: number;
-
   // the most tokens of recent turns that a compaction opens with, which stays at its default unless
   // a test gives one
   readonly recentTokens?: number;
@@ -202,7 +198,6 @@ async function setupTest() {
         }),
         compaction: {
           summaryTokens: 2000,
-          toolResultTokens: overrides.toolResultTokens ?? 50_000,
           recentTokens: overrides.recentTokens ?? 20_000,
         },
         memorySettings: { ownerName: 'the owner' },
@@ -776,80 +771,6 @@ test('it keeps the transcript when the next turn lists the same tools with no de
   const openings = await ctx.readKinds(['model.transcript_opened']);
 
   expect(openings.map((record) => record.payload['reason'])).toStrictEqual(['first']);
-});
-
-test('it sends a tool result past the cap as its head with a note that names the event that holds the whole result', async () => {
-  const ctx = await setupTest();
-
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: buildMockLoopCallAnswer([{ name: 'notes_read', input: { query: 'bed 3' } }]),
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
-    ],
-    { toolResultTokens: 2 },
-  );
-
-  await ctx.writeMessage('What grows in bed 3?');
-  await ctx.runNextStep(started.runner);
-  await ctx.runNextStep(started.runner);
-
-  const [, second] = started.scripted.sent;
-
-  const [result] = await ctx.readKinds(['tool_result']);
-
-  invariant(second?.type === 'request' && result !== undefined, 'the guest got the result');
-
-  expect(second.input.messages.filter((message) => message.role === 'result')).toStrictEqual([
-    {
-      role: 'result',
-      call: 0,
-      isError: false,
-      content: [
-        { type: 'text', text: '{"text":' },
-        {
-          type: 'text',
-          text: `[nixie cut the rest of this result: about 5 tokens left out. Event #${String(result.sequence)} in the event log holds the whole result.]`,
-        },
-      ],
-    },
-  ]);
-
-  expect(result.erasable).toMatchObject({ status: 'readable' });
-});
-
-test('it sends a tool result under the cap whole', async () => {
-  const ctx = await setupTest();
-
-  const started = await ctx.startRunner(
-    [
-      {
-        kind: 'answer',
-        answer: buildMockLoopCallAnswer([{ name: 'notes_read', input: { query: 'bed 3' } }]),
-      },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
-    ],
-    { toolResultTokens: 50 },
-  );
-
-  await ctx.writeMessage('What grows in bed 3?');
-  await ctx.runNextStep(started.runner);
-  await ctx.runNextStep(started.runner);
-
-  const [, second] = started.scripted.sent;
-
-  invariant(second?.type === 'request', 'the guest got the result');
-
-  expect(second.input.messages.filter((message) => message.role === 'result')).toStrictEqual([
-    {
-      role: 'result',
-      call: 0,
-      isError: false,
-      content: [{ type: 'text', text: expect.stringContaining('Bed 3 holds kale.') }],
-    },
-  ]);
 });
 
 test('it rebuilds for an overflow after a tool round with no model call, keeps the message of the turn, leaves the result out, and sends the turn on the new transcript', async () => {

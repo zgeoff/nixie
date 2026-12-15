@@ -86,7 +86,7 @@ parts in the list. In both places, you can use any path in the prompt's row.
 | Prompt       | Parts                                                                                                                  | Paths                                                                                           |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `session`    | `conversation`, `skillCatalog`, `placementReminder`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
-| `compaction` | `instruction`, `safety`                                                                                                | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`, `summary.recentSentence`            |
+| `compaction` | `instruction`, `safety`                                                                                                | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
 | `task`       | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`                                                 | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
 
 Override `placementReminder` to change the reminder instruction. In `placement`, put
@@ -111,7 +111,6 @@ Each path holds one value.
 | `owner.name`                | Your configured name, or "your human" when you set none                           |
 | `owner.nameAtSentenceStart` | Your name at a sentence start, with its first letter capitalized                  |
 | `summary.words`             | The word target of a compaction summary                                           |
-| `summary.recentSentence`    | One sentence that says the newest exchanges follow the summary, or empty text     |
 | `task.name`                 | The name of the task that the prompt runs                                         |
 | `task.brief`                | The brief of the task that the prompt runs                                        |
 | `task.reportTargetSentence` | Where to send the report for the task run, in one sentence, or empty text         |

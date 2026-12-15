@@ -321,7 +321,6 @@ function setupTest() {
           threshold: 0.8,
           headsUp: 0.7,
           summaryTokens: 2000,
-          toolResultTokens: 50_000,
           recentTokens: 20_000,
         },
         defaultZone: 'Australia/Sydney',

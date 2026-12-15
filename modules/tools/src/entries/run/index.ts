@@ -22,7 +22,6 @@ export { readRetryAfterMs } from '../../failure/read-retry-after-ms';
 export { renderFailureMessage } from '../../failure/render-failure-message';
 export { readToolDeclarations } from '../../tool-list/read-tool-declarations';
 export type { RenderedResult } from '../../settle/to-result-message';
-export { cutTextHead } from '../../settle/cut-text-head';
 export { toResultMessage } from '../../settle/to-result-message';
 export type { ToolCallRequest } from '../../run-tool-call';
 export { runToolCall } from '../../run-tool-call';

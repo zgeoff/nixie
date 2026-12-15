@@ -78,8 +78,6 @@ export async function readLoopTurnInput(
     view,
     imageBudget: loop.images,
 
-    // countTextTokens counts 4 characters to a token
-    maxResultChars: run.compaction.toolResultTokens * 4,
     ...(carriedImages === undefined ? {} : { carriedImages }),
     ...(run.frame.kind === 'conversation' ? { gaps: makeGapReader(run.context) } : {}),
     isOversizedLeftOut: true,

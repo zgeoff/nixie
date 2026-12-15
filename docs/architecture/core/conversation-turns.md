@@ -87,18 +87,17 @@ The transcript that a compaction opens holds, in order:
 
 The newest exchanges can repeat what the summary covers, and the host does not trim the summary to
 avoid that. The opening replays no note of the events in that span, because the summary holds the
-events that still matter. The summary instruction tells the model that the newest exchanges follow
-its summary, and says nothing of them when `recent_tokens` is 0.
+events that still matter. The summary instruction tells the model that its newest exchanges may
+follow the summary word for word, which stays true when `recent_tokens` is 0 or no exchange fits.
 
 The `compaction` section of the config sets each limit:
 
-| Field                | Default | Sets                                                                        |
-| -------------------- | ------- | --------------------------------------------------------------------------- |
-| `threshold`          | 0.8     | the share of the context window at which a turn starts with a summary       |
-| `heads_up`           | 0.7     | the share at which the model is told that compaction is near                |
-| `summary_tokens`     | 2000    | the length of the summary the instruction asks for                          |
-| `tool_result_tokens` | 50,000  | the most tokens of a tool's own text that a result keeps                    |
-| `recent_tokens`      | 20,000  | the most tokens of recent messages and replies after a compaction's summary |
+| Field            | Default | Sets                                                                        |
+| ---------------- | ------- | --------------------------------------------------------------------------- |
+| `threshold`      | 0.8     | the share of the context window at which a turn starts with a summary       |
+| `heads_up`       | 0.7     | the share at which the model is told that compaction is near                |
+| `summary_tokens` | 2000    | the length of the summary the instruction asks for                          |
+| `recent_tokens`  | 20,000  | the most tokens of recent messages and replies after a compaction's summary |
 
 Old event logs hold `model.compacted` records from an earlier design, and the web still shows them.
 
@@ -123,17 +122,6 @@ newest message or tool result is larger than the model's window, in the step err
 conversation's error notice. To get past it, choose a model with a larger window or forget the
 oversized record. A new model for the profile opens a new transcript at the next step, and the turn
 goes on.
-
-## Tool results
-
-The host cuts the tool's own text when it passes `tool_result_tokens`: a text reply, or the JSON of
-a typed result. It keeps the head, once, before the first request carries the result, so the cut
-never changes a request the provider has cached. The cut happens before the host adds a fence, a tag
-or a policy notice, so none of them is ever cut. A note follows the text and says how many tokens
-were left out. When the event log holds every token that was left out, the note names the event,
-which the model can read. When a tool stored only a summary of its result, the note says that the
-tokens are not available. The same cut applies to the result of an approved call that the inbox
-shows after it settles. Image blocks are not cut here.
 
 ## Turn input capture
 

@@ -68,7 +68,6 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     renderCompactionInstruction({
       at: formatMessageTime(now, null, { defaultZone: run.defaultZone, now }),
       summaryTokens: run.compaction.summaryTokens,
-      recentTokens: run.compaction.recentTokens,
       ownerName: run.memorySettings.ownerName,
       prompts: loop.step.definitions.prompts,
     }),

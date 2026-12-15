@@ -262,7 +262,7 @@ async function setupTest() {
           },
           readShortIDs: () => Promise.resolve(new Map()),
         }),
-        compaction: { summaryTokens: 2000, toolResultTokens: 50_000, recentTokens: 20_000 },
+        compaction: { summaryTokens: 2000, recentTokens: 20_000 },
         memorySettings: { ownerName: 'the owner' },
         messaging: {
           directory: [],

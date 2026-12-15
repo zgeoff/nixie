@@ -57,7 +57,6 @@ test('it reads every section, with the default of each setting the file leaves o
       threshold: 0.8,
       headsUp: 0.7,
       summaryTokens: 2000,
-      toolResultTokens: 50_000,
       recentTokens: 20_000,
     },
     sandbox: { adapter: 'imp' },
