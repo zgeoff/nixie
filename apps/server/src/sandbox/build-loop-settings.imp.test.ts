@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
-import { buildHostHeldName } from '@heynixie/credentials';
+import { buildLegacyHostHeldName } from '@heynixie/credentials';
 import { makeKeyedFetch } from '@heynixie/egress/test-utils';
 import {
   bindHarness,
@@ -76,9 +76,16 @@ function setupTest() {
     const secretValue = `nixie-test-${crypto.randomUUID()}`;
 
     // Each profile names a credential that the secrets file lacks, so nixie grants the secret that
-    // impd holds under the profile's own name, and adds none of its own for a loop profile.
+    // impd holds under the profile's own name, which still works, and adds none of its own for a loop
+    // profile.
     for (const profileID of ['scripted', 'scripted-direct']) {
-      const secretName = buildHostHeldName({ profileID, header: 'x-api-key', host: modelHost });
+      const secretName = buildLegacyHostHeldName({
+        profileID,
+        credential: '',
+        heldBy: 'profile',
+        header: 'x-api-key',
+        host: modelHost,
+      });
 
       await port.addSecret({
         name: secretName,

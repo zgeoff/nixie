@@ -4,6 +4,7 @@ export { buildTokensCost } from './session/build-tokens-cost';
 export type { ModelRecordSource } from './model/build-model-record';
 export { buildModelEventRecord, buildModelRecord } from './model/build-model-record';
 export type { ModelGrantSecret } from './model/grant-model-secret';
+export { buildModelGrantRequest } from './model/build-model-grant-request';
 export { grantModelSecret } from './model/grant-model-secret';
 export { probeStoredKeyMissing } from './model/probe-stored-key-missing';
 export { readStoredFingerprint } from './model/read-stored-fingerprint';

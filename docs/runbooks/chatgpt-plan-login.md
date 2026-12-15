@@ -120,8 +120,10 @@ answer holds no token and no email.
    printf '<route>\nbearer\nchatgpt.com' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
    ```
 
-   Expect: one line that starts with `nixie-model-`. nixie looks the secret up under this name, and
-   refuses to create a sandbox for the profile when impd lacks it
+   Expect: one line that starts with `nixie-model-`. A plan profile keeps a secret of its own,
+   because the secret is the route's key, so its name comes from the route's ID and not from the
+   credential that other profiles share. nixie looks the secret up under this name, and refuses to
+   create a sandbox for the profile when impd lacks it
    ([model secrets](../architecture/connectors/credentials.md#model-credentials)).
 
 5. Add the route key to impd as the secret `<secret_name>`. Run this as root on `<gateway_host>`,

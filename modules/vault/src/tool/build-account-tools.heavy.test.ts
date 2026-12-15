@@ -951,7 +951,7 @@ test('it lists a locked account with its label, a note that nixie cannot read it
     },
   );
 
-  expect({ listed, hasSecret: JSON.stringify(listed).includes(ctx.password) }).toStrictEqual({
+  expect({ listed, probeSecret: JSON.stringify(listed).includes(ctx.password) }).toStrictEqual({
     listed: {
       status: 'ok',
       result: {
@@ -972,7 +972,7 @@ test('it lists a locked account with its label, a note that nixie cannot read it
         ],
       },
     },
-    hasSecret: false,
+    probeSecret: false,
   });
 });
 
@@ -990,7 +990,7 @@ test('it refuses the approval of a sign-in card as a conflict when the entry was
   expect({
     answer,
     fills: ctx.readFills(),
-    hasSecret: JSON.stringify([answer, records]).includes(ctx.password),
+    probeSecret: JSON.stringify([answer, records]).includes(ctx.password),
   }).toStrictEqual({
     answer: {
       status: 'refused',
@@ -998,6 +998,6 @@ test('it refuses the approval of a sign-in card as a conflict when the entry was
       reason: 'the proposal changed since its card showed it',
     },
     fills: [],
-    hasSecret: false,
+    probeSecret: false,
   });
 });

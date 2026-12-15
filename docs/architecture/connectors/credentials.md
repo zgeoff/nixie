@@ -61,6 +61,12 @@ entry. If the model section of the secrets file lacks a referenced deployment cr
 must already hold that credential. If the database lacks a referenced credential, nixie refuses the
 grant. In the guest configuration, use a placeholder so the guest can name the permitted route
 without holding the credential value. The broker attaches the value for that route.
+
+The broker holds a deployment credential under a name that nixie builds from the profile's
+credential reference, header and host, so profiles that share all three share one secret and one
+grant. If the broker holds no secret under that name, nixie falls back to the name that earlier
+releases built from the profile's ID, so a deployment staged under the old names keeps working. A
+plan profile keeps the name built from its ID, because its secret is the key of its own route.
 [Model gateway](../policy/model-gateway.md)
 
 ## Vault entries

@@ -11,8 +11,8 @@ import { waitForAbort } from './fetch/wait-for-abort';
 import { waitForCallerAbort } from './fetch/wait-for-caller-abort';
 import type { Secrets } from './file/load-secrets';
 import { readFingerprint } from './fingerprint/read-fingerprint';
-import { buildHostHeldName } from './grant/build-host-held-name';
 import { readHeldName } from './grant/read-held-name';
+import { readHostHeldName } from './grant/read-host-held-name';
 import { createHeldCredentials } from './held/create-held-credentials';
 import type { HeldCredentials, HeldHandle } from './held/create-held-credentials';
 import { CredentialRemovedError } from './held/credential-removed-error';
@@ -92,6 +92,7 @@ export interface GrantedSecret {
 }
 
 interface GrantSandboxes {
+  readonly probeSecret: (name: string) => Promise<boolean>;
   readonly addSecret: (secret: SecretSpec) => Promise<void>;
 }
 
@@ -490,7 +491,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
       }),
     grant: async (source, sandboxes, request) => {
       if ('hostHeld' in source) {
-        const name = buildHostHeldName(request);
+        const name = await readHostHeldName(request, sandboxes);
 
         await sandboxes.addSecret({
           name,

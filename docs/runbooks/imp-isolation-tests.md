@@ -324,7 +324,8 @@ The suite takes the model API and its base URL from the credential. Pass the mod
    register cleanup for their imps and secrets. After an interruption or failed cleanup, verify
    which resources remain from this test session before you remove anything. The tests use
    `nixie-<id>` for imps and `nixie-test-<id>` for secrets, except the scripted loop tests, which
-   names its secrets `nixie-model-<hash>`, the way nixie names a key that impd holds.
+   names its secrets `nixie-model-<hash>`, the way earlier releases of nixie named a key that impd
+   holds, one per profile. nixie still accepts that name.
 
    Expect the inventories to differ only by resources you can attribute to this test session.
 

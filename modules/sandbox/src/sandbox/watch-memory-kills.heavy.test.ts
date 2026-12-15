@@ -156,6 +156,7 @@ function setupTest(config: WatchConfig = {}) {
       create: () => Promise.resolve(sandbox),
       read: () => Promise.resolve(sandbox),
       list: () => Promise.resolve([sandbox]),
+      probeSecret: () => Promise.resolve(true),
       addSecret: () => Promise.resolve(),
       removeSecret: () => Promise.resolve(),
       addImage: () => Promise.resolve(),

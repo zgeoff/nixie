@@ -87,6 +87,7 @@ export function buildImpSandboxAdapter(options: ImpSandboxOptions): SandboxAdapt
 
       return sandboxes.filter((sandbox) => sandbox !== null);
     },
+    probeSecret: async (name) => (await options.port.readSecretHosts(name)) !== null,
     addSecret: makeSecretAdder(options.port, options.recorder),
     removeSecret: makeSecretRemover(options.port),
     addImage,
