@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import type { Decision } from '@heynixie/core';
+import type { Decision, Space, Store } from '@heynixie/core';
 import { fakeClock, openMemoryStore } from '@heynixie/fixtures';
 import type { Note } from '@heynixie/notebook';
 import { note } from '@heynixie/notebook';
@@ -13,8 +13,27 @@ async function setupTest(rules: Record<string, Decision>) {
 
   const decisions = new Map(Object.entries(rules));
 
+  const reminderSpace = store.space('reminders');
+  const reminderWrites: string[] = [];
+
+  const countedSpace: Space = {
+    ...reminderSpace,
+    putOnce: (key, value) => {
+      reminderWrites.push(key);
+
+      return reminderSpace.putOnce(key, value);
+    },
+  };
+
+  const spaces = new Map([['reminders', countedSpace]]);
+
+  const countedStore: Store = {
+    space: (name) => spaces.get(name) ?? store.space(name),
+    close: () => store.close(),
+  };
+
   const app = assemblePersonal({
-    store,
+    store: countedStore,
     clock,
     policy: (attempt) => decisions.get(attempt.operation) ?? 'deny',
   });
@@ -29,6 +48,7 @@ async function setupTest(rules: Record<string, Decision>) {
     putNote: (value: Note) => store.space('notes').put(value),
     readNotes: () => store.space('notes').list(note),
     readReminders: () => store.space('reminders').list(reminder),
+    readReminderWrites: () => [...reminderWrites],
   };
 }
 
@@ -108,7 +128,16 @@ test('it writes no reminder when no note has the tag', async () => {
   expect(run).toStrictEqual({
     kind: 'done',
     result: [],
-    steps: [expect.objectContaining({ operation: 'notebook.search', outcome: 'done' })],
+    steps: [
+      {
+        runId: expect.any(String),
+        id: expect.any(String),
+        operation: 'notebook.search',
+        input: { tag: 'orchard' },
+        outcome: 'done',
+        reason: expect.any(String),
+      },
+    ],
   });
 
   expect(stored).toStrictEqual([]);
@@ -277,6 +306,20 @@ test('it refuses an operation outside the caller list', async () => {
   });
 
   expect(stored).toStrictEqual([]);
+});
+
+test('it refuses another operation of a feature the caller can partly see', async () => {
+  const ctx = await setupTest({ 'notebook.search': 'allow', 'notebook.save': 'allow' });
+  const run = await ctx.guest.run(async (api) => await api.notebook.save({ title: 'Hidden' }));
+  const notes = await ctx.readNotes();
+
+  expect(run).toStrictEqual({
+    kind: 'stopped',
+    reason: expect.any(String),
+    steps: [expect.objectContaining({ operation: 'notebook.save', outcome: 'failed' })],
+  });
+
+  expect(notes).toStrictEqual([]);
 });
 
 test('it describes only the operations in the caller list', async () => {
@@ -490,6 +533,7 @@ test('it reports a second answer as already settled and runs the reminder only o
   const answer = await ctx.app.owner.answer(stepID, 'approve');
 
   const activity = ctx.app.owner.activity({ runId: run.steps[0]?.runId ?? 'no-run' });
+  const writes = ctx.readReminderWrites();
 
   expect(answer).toStrictEqual({
     kind: 'already-settled',
@@ -500,6 +544,8 @@ test('it reports a second answer as already settled and runs the reminder only o
     expect.objectContaining({ id: stepID, outcome: 'held' }),
     expect.objectContaining({ id: stepID, outcome: 'done' }),
   ]);
+
+  expect(writes).toStrictEqual([stepID]);
 });
 
 test('it skips the held reminder when the owner denies it', async () => {
