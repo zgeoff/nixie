@@ -4,16 +4,15 @@ import type { CorePartValues } from '../part/server-part-values';
 import type { PartReader } from '../types';
 import type { Contribution, FeatureProvider } from './types';
 
-interface Dependency {
+interface Dependency<Name extends FeatureID = FeatureID> {
   readonly part: {
-    readonly name: FeatureID;
+    readonly name: Name;
     readonly start: (...args: never[]) => Promise<unknown>;
   };
 }
 
 type Need = keyof CorePartValues | Dependency;
 
-// A feature reference supplies both the name to wait for and the type returned by its starter.
 type Inputs<N extends Need> = Pick<CorePartValues, Extract<N, keyof CorePartValues>> & {
   [D in Extract<N, Dependency> as D['part']['name']]: Awaited<ReturnType<D['part']['start']>>;
 };
@@ -39,14 +38,19 @@ export function defineFeature<
   Runtime,
   Provide extends FeatureProvider['provide'],
 >(feature: Feature<ID, N, Runtime, Provide>) {
+  const core = feature.needs.filter(
+    (need): need is Extract<N, keyof CorePartValues> => typeof need === 'string',
+  );
+
+  const dependencies = feature.needs
+    .filter((need): need is Extract<N, Dependency> => typeof need !== 'string')
+    .map((peer) => getDependencyName<Extract<N, Dependency>['part']['name']>(peer));
+
   const part = {
     name: feature.id,
     feature: feature.id,
-    needs: feature.needs.map((need) => getPartName(need)),
-    requires: [
-      ...(feature.requires ?? []),
-      ...feature.needs.flatMap((need) => (typeof need === 'string' ? [] : [need.part.name])),
-    ],
+    needs: [...core, ...dependencies],
+    requires: [...(feature.requires ?? []), ...dependencies],
     start: feature.start,
   };
 
@@ -62,8 +66,6 @@ export function defineFeature<
   };
 }
 
-function getPartName<N extends Need>(need: N): keyof Inputs<N>;
-
-function getPartName(need: Need): keyof CorePartValues | FeatureID {
-  return typeof need === 'string' ? need : need.part.name;
+function getDependencyName<Name extends FeatureID>(peer: Dependency<Name>): Name {
+  return peer.part.name;
 }
