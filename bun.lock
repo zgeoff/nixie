@@ -27,13 +27,31 @@
         "typescript": "catalog:",
       },
     },
-    "distributions/commerce": {
-      "name": "@heynixie/distribution-commerce",
+    "distributions/checkout": {
+      "name": "@heynixie/distribution-checkout",
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
+        "@heynixie/merchant": "workspace:*",
+        "@heynixie/purchasing": "workspace:*",
         "zod": "catalog:",
+      },
+    },
+    "distributions/commerce": {
+      "name": "@heynixie/distribution-commerce",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/browser": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/fixtures": "workspace:*",
+        "@heynixie/ledger": "workspace:*",
+        "@heynixie/merchant": "workspace:*",
+        "@heynixie/purchasing": "workspace:*",
+        "@heynixie/purchasing-browser": "workspace:*",
+        "@heynixie/purchasing-ledger": "workspace:*",
+        "@heynixie/purchasing-vault": "workspace:*",
+        "@heynixie/vault": "workspace:*",
       },
     },
     "distributions/headless": {
@@ -52,6 +70,7 @@
       "dependencies": {
         "@heynixie/core": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
+        "@heynixie/ledger": "workspace:*",
         "zod": "catalog:",
       },
     },
@@ -143,6 +162,10 @@
         "zod": "catalog:",
       },
     },
+    "packages/merchant": {
+      "name": "@heynixie/merchant",
+      "version": "0.0.0",
+    },
     "packages/notebook": {
       "name": "@heynixie/notebook",
       "version": "0.0.0",
@@ -157,6 +180,30 @@
       "dependencies": {
         "@heynixie/core": "workspace:*",
         "zod": "catalog:",
+      },
+    },
+    "packages/purchasing-browser": {
+      "name": "@heynixie/purchasing-browser",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/browser": "workspace:*",
+        "@heynixie/purchasing": "workspace:*",
+      },
+    },
+    "packages/purchasing-ledger": {
+      "name": "@heynixie/purchasing-ledger",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/ledger": "workspace:*",
+        "@heynixie/purchasing": "workspace:*",
+      },
+    },
+    "packages/purchasing-vault": {
+      "name": "@heynixie/purchasing-vault",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/purchasing": "workspace:*",
+        "@heynixie/vault": "workspace:*",
       },
     },
     "packages/reminders": {
@@ -288,6 +335,8 @@
 
     "@heynixie/core": ["@heynixie/core@workspace:packages/core"],
 
+    "@heynixie/distribution-checkout": ["@heynixie/distribution-checkout@workspace:distributions/checkout"],
+
     "@heynixie/distribution-commerce": ["@heynixie/distribution-commerce@workspace:distributions/commerce"],
 
     "@heynixie/distribution-headless": ["@heynixie/distribution-headless@workspace:distributions/headless"],
@@ -310,9 +359,17 @@
 
     "@heynixie/mail": ["@heynixie/mail@workspace:packages/mail"],
 
+    "@heynixie/merchant": ["@heynixie/merchant@workspace:packages/merchant"],
+
     "@heynixie/notebook": ["@heynixie/notebook@workspace:packages/notebook"],
 
     "@heynixie/purchasing": ["@heynixie/purchasing@workspace:packages/purchasing"],
+
+    "@heynixie/purchasing-browser": ["@heynixie/purchasing-browser@workspace:packages/purchasing-browser"],
+
+    "@heynixie/purchasing-ledger": ["@heynixie/purchasing-ledger@workspace:packages/purchasing-ledger"],
+
+    "@heynixie/purchasing-vault": ["@heynixie/purchasing-vault@workspace:packages/purchasing-vault"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:packages/reminders"],
 
