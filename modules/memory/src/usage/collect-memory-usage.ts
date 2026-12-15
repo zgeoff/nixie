@@ -18,10 +18,12 @@ export function collectMemoryUsage(
 ): MemoryUsage {
   const items = new Map<string, ItemUsage>();
 
-  for (const entry of entries) {
-    const surface = pickSurface(entry, calls);
+  const surfaces = collectSurfaces(entries, calls);
 
-    if (surface === null) {
+  for (const entry of entries) {
+    const surface = surfaces.get(entry);
+
+    if (surface === undefined) {
       continue;
     }
 
@@ -41,23 +43,49 @@ export function collectMemoryUsage(
 
 type Surface = 'search' | 'push' | 'id';
 
-function pickSurface(entry: RecalledEntry, calls: readonly RecallCallEntry[]): Surface | null {
-  if (entry.isTurnNote) {
-    return null;
+// Overlapping calls can end out of order. Keep the furthest end on each thread, separately for
+// all calls and for calls by ID that returned a result.
+function collectSurfaces(
+  entries: readonly RecalledEntry[],
+  calls: readonly RecallCallEntry[],
+): ReadonlyMap<RecalledEntry, Surface> {
+  const surfaces = new Map<RecalledEntry, Surface>();
+  const ends = new Map<string | null, number>();
+  const idEnds = new Map<string | null, number>();
+
+  const ordered = calls.toSorted((left, right) => left.sequence - right.sequence);
+  let index = 0;
+
+  for (const entry of entries.toSorted((left, right) => left.sequence - right.sequence)) {
+    if (entry.isTurnNote) {
+      continue;
+    }
+
+    let call = ordered[index];
+
+    while (call !== undefined && call.sequence < entry.sequence) {
+      const end = call.endSequence ?? Infinity;
+
+      ends.set(call.thread, Math.max(ends.get(call.thread) ?? 0, end));
+
+      if (call.kind === 'ids' && call.hasResult) {
+        idEnds.set(call.thread, Math.max(idEnds.get(call.thread) ?? 0, end));
+      }
+
+      index += 1;
+      call = ordered[index];
+    }
+
+    if (entry.hasSearchMode) {
+      const surface = entry.sequence < (ends.get(entry.thread) ?? 0) ? 'search' : 'push';
+
+      surfaces.set(entry, surface);
+    } else if (entry.sequence < (idEnds.get(entry.thread) ?? 0)) {
+      surfaces.set(entry, 'id');
+    }
   }
 
-  const within = calls.filter(
-    (call) =>
-      call.thread === entry.thread &&
-      call.sequence < entry.sequence &&
-      (call.endSequence === null || entry.sequence < call.endSequence),
-  );
-
-  if (entry.hasSearchMode) {
-    return within.length > 0 ? 'search' : 'push';
-  }
-
-  return within.some((call) => call.kind === 'ids' && call.hasResult) ? 'id' : null;
+  return surfaces;
 }
 
 interface SurfaceMark {
