@@ -6,6 +6,9 @@ export interface CompactionSettings {
   readonly headsUp: number;
 
   readonly summaryTokens: number;
+
+  // the most tokens one text block of a tool result keeps when it enters a transcript
+  readonly toolResultTokens: number;
 }
 
 export interface ContextSize {

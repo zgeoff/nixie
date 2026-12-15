@@ -5,6 +5,7 @@ const causes: Readonly<Record<NonNullable<RebuildActivity['reason']>, string>> =
   forget: 'after a forget',
   persona: 'after a persona change',
   images: 'the earlier session had no room for more images',
+  overflow: 'the request overflowed the model window',
 };
 
 export function formatRebuild(rebuild: RebuildActivity): string {

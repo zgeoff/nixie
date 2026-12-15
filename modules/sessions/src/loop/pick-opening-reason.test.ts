@@ -110,6 +110,54 @@ test.each<[string, LogRecord[], Partial<OpeningFacts>, OpeningReason | null]>([
     { reason: 'age', isNotice: false },
   ],
   [
+    'a turn request that overflowed inside a turn',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockInputAddedRecord({ sequence: 2 }),
+      buildMockRequestStartedRecord({ sequence: 3 }),
+      buildMockRequestEndedRecord({
+        sequence: 4,
+        request: 3,
+        outcome: 'failed',
+        error: 'overflow',
+      }),
+    ],
+    { isTurnStart: false },
+    { reason: 'overflow', isNotice: true },
+  ],
+  [
+    'an overflow on the first turn request of a transcript that an overflow opened',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1, reason: 'overflow' }),
+      buildMockInputAddedRecord({ sequence: 2 }),
+      buildMockRequestStartedRecord({ sequence: 3 }),
+      buildMockRequestEndedRecord({
+        sequence: 4,
+        request: 3,
+        outcome: 'failed',
+        error: 'overflow',
+      }),
+    ],
+    { isTurnStart: false },
+    null,
+  ],
+  [
+    'an overflow that an opening after it answered',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockRequestStartedRecord({ sequence: 2 }),
+      buildMockRequestEndedRecord({
+        sequence: 3,
+        request: 2,
+        outcome: 'failed',
+        error: 'overflow',
+      }),
+      buildMockTranscriptOpenedRecord({ sequence: 4, reason: 'overflow' }),
+    ],
+    { isTurnStart: false },
+    null,
+  ],
+  [
     'an opening younger than the expiry age',
     [
       buildMockTranscriptOpenedRecord({

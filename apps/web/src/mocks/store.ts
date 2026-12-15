@@ -91,7 +91,7 @@ const summarySchema = z.object({
 });
 
 const rebuildSchema = z.object({
-  reason: z.enum(['lost', 'forget', 'persona', 'images']).nullable(),
+  reason: z.enum(['lost', 'forget', 'persona', 'images', 'overflow']).nullable(),
 });
 
 const forgetSchema = z.object({ sequence: z.int() });

@@ -23,6 +23,11 @@ test.each([
     'Your context was rebuilt after a forget. Earlier history is in the event log.',
   ],
   [
+    { kind: 'rebuild', reason: 'overflow', lostSessionID: null } as const,
+    'rebuild:overflow',
+    "Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn. Earlier history is in the event log.",
+  ],
+  [
     { kind: 'rebuild', reason: 'persona', lostSessionID: 'an-earlier-session' } as const,
     'rebuild:persona',
     'Start: a rebuild, because the persona changed after the earlier session opened. Earlier history is in the event log.',

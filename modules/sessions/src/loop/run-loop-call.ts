@@ -7,6 +7,7 @@ import type { KeyedResult } from '@heynixie/tools/run';
 import { toResultMessage } from '@heynixie/tools/run';
 import { pickResultLoads } from '@heynixie/tools/search';
 import { mintBlockID } from '@heynixie/wire/text';
+import { buildCappedResult } from './build-capped-result';
 import { collectSkillsSeen } from './collect-skills-seen';
 import { collectToolLoads } from './collect-tool-loads';
 import { collectTranscript } from './collect-transcript';
@@ -58,7 +59,8 @@ export function buildCallHooks(loop: LoopStep, message?: number): StepCallHooks 
 }
 
 // The input record holds the result as the model reads it, with the tools a search's result loads,
-// and the bytes of each of its images as attachments, in the order of its image blocks.
+// and the bytes of each of its images as attachments. A text block past the cap is cut here, before
+// the first request carries it, so the transcript never changes later. The result record keeps all.
 async function writeToolInput(
   loop: LoopStep,
   tx: WriteTransaction,
@@ -73,7 +75,13 @@ async function writeToolInput(
   const rendered = toResultMessage(written.settled, Number(callKey.split(':')[1]), mintBlockID);
   const skillsShown = written.settled.skillsShown?.map((skill) => ({ ...skill }));
   const loads = pickResultLoads(written.tool, written.settled);
-  const message = loads === null ? rendered.message : { ...rendered.message, loads };
+
+  const capped = buildCappedResult(rendered.message, {
+    tokens: run.compaction.toolResultTokens,
+    eventID: written.sequence,
+  });
+
+  const message = loads === null ? capped : { ...capped, loads };
 
   const payload = modelInputAddedCodec.parse({
     ...run.model,

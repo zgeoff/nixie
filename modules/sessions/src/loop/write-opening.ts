@@ -12,10 +12,11 @@ import { buildTranscriptOpened } from './build-transcript-opened';
 import type { OpeningReason } from './pick-opening-reason';
 import { readOpeningMessages } from './read-opening-messages';
 import type { LoopStep } from './types';
+import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeStepRecords } from './write-step-records';
 
-// The opening record and the rebuild notice that a forget's invalidation asks for share one
-// transaction. The keys of the transcript records before the opening go after it. Gives how the
+// The opening record and the rebuild notice that a forget's invalidation or an overflow asks for
+// share one transaction. The keys of the transcript records before the opening go after it. Gives how the
 // transcript started, which the turn's input renders from.
 export async function writeOpening(
   loop: LoopStep,
@@ -35,7 +36,7 @@ export async function writeOpening(
         buildModelEventRecord(source, modelSessionOpenedCodec, {
           ...opening.record,
           kind: 'rebuild',
-          reason: 'forget',
+          reason: reason.reason === 'overflow' ? 'overflow' : 'forget',
           personaHash: definitions.personaHash,
           policyHash: definitions.policyHash,
         }),
@@ -58,6 +59,10 @@ export async function writeOpening(
 
   invariant(record !== undefined, 'the opening record was not written');
 
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.opening.stored');
+  }
+
   await removeTranscriptKeys(run.context.log, loop.step.input.taskID, record.sequence);
 
   return start;
@@ -73,6 +78,11 @@ function pickOpeningStart(loop: LoopStep, reason: OpeningReason): SessionStart {
     .with('forget', (): SessionStart => ({
       kind: 'rebuild',
       reason: 'forget',
+      lostSessionID: null,
+    }))
+    .with('overflow', (): SessionStart => ({
+      kind: 'rebuild',
+      reason: 'overflow',
       lostSessionID: null,
     }))
     .with('age', 'definitions', 'profile', (): SessionStart => ({

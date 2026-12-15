@@ -44,7 +44,7 @@ const summarySchema = z.object({
 
 // the session that a turn opened from the event log, because its earlier session could not be resumed
 const rebuildSchema = z.object({
-  reason: z.enum(['lost', 'forget', 'persona', 'images']).nullable(),
+  reason: z.enum(['lost', 'forget', 'persona', 'images', 'overflow']).nullable(),
 });
 
 const compactionFailureSchema = z.object({ failures: z.int().positive() });

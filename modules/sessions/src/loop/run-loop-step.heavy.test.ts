@@ -51,6 +51,10 @@ interface RunnerOverrides extends Pick<ConversationRunnerOptions, 'readToolGroup
 
   // the names the task run may call besides the test's own tools, such as a server's wildcard
   readonly toolNames?: readonly string[];
+
+  // the most tokens a text block of a tool result keeps, which stays at its default unless a test
+  // gives one
+  readonly toolResultTokens?: number;
 }
 
 async function setupTest() {
@@ -192,7 +196,10 @@ async function setupTest() {
           },
           readShortIDs: () => Promise.resolve(new Map()),
         }),
-        compaction: { summaryTokens: 2000 },
+        compaction: {
+          summaryTokens: 2000,
+          toolResultTokens: overrides.toolResultTokens ?? 50_000,
+        },
         memorySettings: { ownerName: 'the owner' },
         messaging: {
           directory: [],
@@ -265,7 +272,6 @@ async function setupTest() {
             kind: 'answer',
             answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
           },
-          { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
           { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
           { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
         ],
@@ -444,12 +450,11 @@ test('it refuses silence when a message joins the clock before the turn starts',
   );
 });
 
-test.each(['threshold', 'overflow', 'images'])(
+test.each(['threshold', 'images'])(
   'it keeps the summary and omits a silent clock after compaction for %s',
   async (reason) => {
     const ctx = await setupTest();
 
-    const overflows = reason !== 'threshold';
     const full = buildMockLoopAnswer('The fig tree is dormant.');
 
     const first = await ctx.startRunner(
@@ -458,7 +463,7 @@ test.each(['threshold', 'overflow', 'images'])(
           kind: 'answer',
           answer: {
             ...full,
-            usage: { ...full.usage, uncachedInputTokens: overflows ? 300 : 170_000 },
+            usage: { ...full.usage, uncachedInputTokens: 170_000 },
           },
         },
       ],
@@ -486,18 +491,6 @@ test.each(['threshold', 'overflow', 'images'])(
 
     const started = await ctx.startRunner(
       [
-        ...(overflows
-          ? [
-              {
-                kind: 'answer',
-                answer: {
-                  type: 'failed',
-                  error: 'overflow',
-                  detail: 'The input passed the window.',
-                },
-              } as const,
-            ]
-          : []),
         { kind: 'answer', answer: buildMockLoopAnswer('Check the fig tree again in spring.') },
         {
           kind: 'answer',
@@ -780,7 +773,81 @@ test('it keeps the transcript when the next turn lists the same tools with no de
   expect(openings.map((record) => record.payload['reason'])).toStrictEqual(['first']);
 });
 
-test('it compacts for an overflow after a tool round, with the result in the summary input, and sends the turn on the new transcript with the preamble alone', async () => {
+test('it sends a tool result past the cap as its head with a note that names the event that holds the whole result', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([{ name: 'notes_read', input: { query: 'bed 3' } }]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { toolResultTokens: 2 },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const [, second] = started.scripted.sent;
+
+  const [result] = await ctx.readKinds(['tool_result']);
+
+  invariant(second?.type === 'request' && result !== undefined, 'the guest got the result');
+
+  expect(second.input.messages.filter((message) => message.role === 'result')).toStrictEqual([
+    {
+      role: 'result',
+      call: 0,
+      isError: false,
+      content: [
+        { type: 'text', text: '{"text":' },
+        {
+          type: 'text',
+          text: `[nixie cut the rest of this result: about 5 tokens left out. Event #${String(result.sequence)} in the event log holds the whole result.]`,
+        },
+      ],
+    },
+  ]);
+
+  expect(result.erasable).toMatchObject({ status: 'readable' });
+});
+
+test('it sends a tool result under the cap whole', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: buildMockLoopCallAnswer([{ name: 'notes_read', input: { query: 'bed 3' } }]),
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { toolResultTokens: 50 },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const [, second] = started.scripted.sent;
+
+  invariant(second?.type === 'request', 'the guest got the result');
+
+  expect(second.input.messages.filter((message) => message.role === 'result')).toStrictEqual([
+    {
+      role: 'result',
+      call: 0,
+      isError: false,
+      content: [{ type: 'text', text: expect.stringContaining('Bed 3 holds kale.') }],
+    },
+  ]);
+});
+
+test('it rebuilds for an overflow after a tool round with no model call, keeps the message of the turn, leaves the result out, and sends the turn on the new transcript', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -807,7 +874,6 @@ test('it compacts for an overflow after a tool round, with the result in the sum
       kind: 'answer',
       answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
     },
-    { kind: 'answer', answer: buildMockLoopAnswer('You read the note on bed 3.') },
     { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
   ]);
 
@@ -822,12 +888,21 @@ test('it compacts for an overflow after a tool round, with the result in the sum
     'model.message',
     'model.input_added',
     'model.session_summarized',
+    'model.session_opened',
     'model.turn_ended',
   ]);
 
+  const rebuilt = started.scripted.sent.at(2);
+
+  invariant(rebuilt?.type === 'request', 'the guest got the turn again');
+
+  const text = JSON.stringify(rebuilt.input.messages);
+
   expect({
     records: records.map((record) => [record.kind, record.payload]),
-    compaction: JSON.stringify(started.scripted.sent.at(2)),
+    sent: started.scripted.sent.length,
+    hasOwnerMessage: text.includes('What grows in bed 3?'),
+    hasResult: rebuilt.input.messages.some((message) => message.role === 'result'),
   }).toMatchObject({
     records: [
       ['model.transcript_opened', { reason: 'first' }],
@@ -837,16 +912,16 @@ test('it compacts for an overflow after a tool round, with the result in the sum
       ['model.input_added', { source: 'tool' }],
       ['model.request_started', { purpose: 'turn' }],
       ['model.request_ended', { outcome: 'failed', error: 'overflow' }],
-      ['model.request_started', { purpose: 'compaction' }],
-      ['model.message', { stop: 'end' }],
-      ['model.session_summarized', { trigger: 'overflow' }],
-      ['model.transcript_opened', { reason: 'compaction' }],
+      ['model.transcript_opened', { reason: 'overflow' }],
+      ['model.session_opened', { kind: 'rebuild', reason: 'overflow' }],
       ['model.input_added', { source: 'inbox', read: [] }],
       ['model.request_started', { purpose: 'turn' }],
       ['model.message', { stop: 'end' }],
-      ['model.turn_ended', { outcome: 'finished', turns: 4 }],
+      ['model.turn_ended', { outcome: 'finished' }],
     ],
-    compaction: expect.stringContaining('Bed 3 holds kale.'),
+    sent: 3,
+    hasOwnerMessage: true,
+    hasResult: false,
   });
 });
 
@@ -1589,7 +1664,7 @@ test('it opens a compaction with each loaded tool unflagged and the same tools h
   });
 });
 
-test('it keeps the prompt and tools together when a server gains a tool during a turn that compacts', async () => {
+test('it keeps the prompt and tools together when a server gains a tool during a turn that rebuilds for an overflow', async () => {
   const ctx = await setupTest();
   const started = await ctx.startTurnWithNewTool();
 
@@ -1599,7 +1674,7 @@ test('it keeps the prompt and tools together when a server gains a tool during a
 
   const compacted = openings.at(-1);
 
-  invariant(compacted?.erasable.status === 'readable', 'the compaction wrote no opening');
+  invariant(compacted?.erasable.status === 'readable', 'the overflow wrote no opening');
 
   const fields = transcriptOpenedFieldsSchema.parse(compacted.erasable.fields);
 
@@ -1610,7 +1685,7 @@ test('it keeps the prompt and tools together when a server gains a tool during a
     compacted: fields.system,
     tools: fields.tools.map((tool) => [tool.name, tool.isDeferred ?? false]),
   }).toStrictEqual({
-    reasons: ['first', 'compaction'],
+    reasons: ['first', 'overflow'],
     toolsHashes: 1,
     systemHashes: 1,
     compacted: expect.stringContaining('- boxxy: 1 '),
@@ -1625,7 +1700,7 @@ test('it keeps the prompt and tools together when a server gains a tool during a
   });
 });
 
-test('it updates the prompt and tools together on the next turn after compaction', async () => {
+test('it updates the prompt and tools together on the next turn after a rebuild for an overflow', async () => {
   const ctx = await setupTest();
   const started = await ctx.startTurnWithNewTool();
 

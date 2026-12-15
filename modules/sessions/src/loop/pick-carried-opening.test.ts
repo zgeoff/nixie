@@ -4,7 +4,7 @@ import {
   buildMockTranscriptOpenedRecord,
 } from '@heynixie/models/test-utils';
 import type { ToolDeclaration } from '@heynixie/wire/loop';
-import { pickCompactionOpening } from './pick-compaction-opening';
+import { pickCarriedOpening } from './pick-carried-opening';
 
 test.each<{ row: string; loads: string[]; expected: ToolDeclaration[] }>([
   {
@@ -76,7 +76,7 @@ test.each<{ row: string; loads: string[]; expected: ToolDeclaration[] }>([
     }),
   ];
 
-  expect(pickCompactionOpening(transcript)).toStrictEqual({
+  expect(pickCarriedOpening(transcript)).toStrictEqual({
     system: 'Help plan the orchard.',
     tools: testCase.expected,
   });

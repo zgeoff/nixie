@@ -384,7 +384,7 @@ export type SessionStart =
       readonly kind: 'rebuild';
 
       // null: a step from unkept
-      readonly reason: 'lost' | 'forget' | 'persona' | null;
+      readonly reason: 'lost' | 'forget' | 'persona' | 'overflow' | null;
       readonly lostSessionID: string | null;
     };
 

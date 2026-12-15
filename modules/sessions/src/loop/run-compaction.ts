@@ -6,18 +6,17 @@ import {
   removeTranscriptKeys,
   serializeInput,
 } from '@heynixie/models';
-import { mintBlockID } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import { readSessionMarks } from '../utils/read-session-marks';
 import { buildCompactionInput } from './build-compaction-input';
-import { buildFailedRequestError } from './build-failed-request-error';
-import { buildLoopStepError } from './build-loop-step-error';
 import type { MessageAnswer } from './build-message-record';
 import { buildTranscriptInput } from './build-transcript-input';
+import { collectImageBytes } from './collect-image-bytes';
 import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
 import { isImageUpdate } from './is-image-update';
 import { pickSummaryText } from './pick-summary-text';
+import { readTranscriptImages } from './read-transcript-images';
 import { runModelRequest } from './run-model-request';
 import type { LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
@@ -27,23 +26,19 @@ import { writeStepRecords } from './write-step-records';
 import { writeUnansweredEnd } from './write-unanswered-end';
 
 export interface CompactionPlan {
-  readonly trigger: 'threshold' | 'overflow';
-
   // the context of the transcript's newest answer, or null when it has none
   readonly contextSize: number | null;
 }
 
-// `stopped`: an interrupt aborted the request, or another step ended it. `failed` holds the error
-// that a step compacting for an overflow throws.
+// `stopped`: an interrupt aborted the request, or another step ended it.
 export type CompactionEnd =
   | { readonly kind: 'summarized' }
   | { readonly kind: 'stopped' }
-  | { readonly kind: 'overflowed' }
-  | { readonly kind: 'failed'; readonly error: Error };
+  | { readonly kind: 'failed' };
 
-// Sends one compaction request on the transcript. A summary opens a new transcript, and the keys of
-// the records before it go. A request that fails, or whose answer is no summary, writes
-// model.compaction_failed, unless it overflowed or an interrupt stopped it.
+// Sends one compaction request: the transcript as the turn sends it, with the instruction after it.
+// A summary opens a new transcript and removes the old keys. A request that fails, or whose answer
+// is no summary, writes model.compaction_failed, and the turn goes on with the transcript it has.
 export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promise<CompactionEnd> {
   const turn = collectTurnRecords(loop.records);
 
@@ -53,28 +48,29 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
       record.kind === 'model.message',
   );
 
-  const transcript =
+  const built =
     last?.kind === 'model.input_added' && modelInputAddedCodec.decode(last.payload).isClock
       ? buildTranscriptInput({
           ...loop,
           records: loop.records.filter((record) => record.sequence !== last.sequence),
-        }).input
-      : buildTranscriptInput(loop).input;
+        })
+      : buildTranscriptInput(loop);
 
   const run = loop.step.run;
 
   const now = new Date(run.context.clock.now());
 
-  const input = buildCompactionInput(transcript, {
-    trigger: plan.trigger,
-    instruction: renderCompactionInstruction({
+  const input = buildCompactionInput(
+    built.input,
+    renderCompactionInstruction({
       at: formatMessageTime(now, null, { defaultZone: run.defaultZone, now }),
       summaryTokens: run.compaction.summaryTokens,
       ownerName: run.memorySettings.ownerName,
       prompts: loop.step.definitions.prompts,
     }),
-    mint: mintBlockID,
-  });
+  );
+
+  const images = await readTranscriptImages(loop, built.images);
 
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.compaction.before');
@@ -84,9 +80,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     purpose: 'compaction',
     input,
     inputHash: hashText(serializeInput(input)),
-
-    // the compaction's input holds a line of text in place of each image
-    images: [],
+    images: collectImageBytes(images, built.images),
   });
 
   const end = sent.end;
@@ -101,21 +95,9 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     return { kind: 'stopped' };
   }
 
-  if (end.kind === 'failed' && end.frame.error === 'overflow') {
-    await writeCompactionFailed(loop, plan, 'the compaction request overflowed the context window');
-
-    return { kind: 'overflowed' };
-  }
-
   await writeCompactionFailed(loop, plan, `the compaction request failed: ${pickEndError(end)}`);
 
-  return {
-    kind: 'failed',
-    error:
-      end.kind === 'failed'
-        ? buildFailedRequestError(loop, end.frame, 0)
-        : buildLoopStepError(loop, 'guest', { isWaitingForOwner: false }),
-  };
+  return { kind: 'failed' };
 }
 
 async function runCompactionAnswer(
@@ -140,16 +122,12 @@ async function runCompactionAnswer(
 
     await writeCompactionFailed(loop, plan, 'the compaction answer held no summary');
 
-    return {
-      kind: 'failed',
-      error: buildLoopStepError(loop, 'compaction_failed', { isWaitingForOwner: false }),
-    };
+    return { kind: 'failed' };
   }
 
   const opening = await writeCompactionRecords(loop, {
     ...reply,
     summary,
-    trigger: plan.trigger,
     contextSize: plan.contextSize,
   });
 
@@ -187,7 +165,7 @@ async function writeCompactionFailed(
       modelCompactionFailedCodec,
       {
         payload: {
-          trigger: plan.trigger,
+          trigger: 'threshold',
           failures: marks.compactionFailures + 1,
           ...(plan.contextSize === null ? {} : { contextSize: plan.contextSize }),
         },

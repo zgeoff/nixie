@@ -4,6 +4,7 @@ import {
   modelTranscriptOpenedCodec,
   transcriptKeyKinds,
 } from '@heynixie/models';
+import { pickOverflow } from './pick-overflow';
 
 export interface OpeningFacts {
   // true when the turn has sent no request yet
@@ -19,15 +20,15 @@ export interface OpeningFacts {
 }
 
 export interface OpeningReason {
-  readonly reason: 'first' | 'forget' | 'age' | 'definitions' | 'profile';
+  readonly reason: 'first' | 'forget' | 'age' | 'definitions' | 'profile' | 'overflow';
 
-  // true when a forget wrote the invalidation the opening answers, so a rebuild notice goes with it
+  // true when a forget or an overflow asks for the opening, so a rebuild notice goes with it
   readonly isNotice: boolean;
 }
 
-// Takes the thread's records back to its newest opening, in sequence order. Only a forget, never
-// the removal of an ended task's keys, asks for a notice; a lost key is a forget not yet committed.
-// An opening past the expiry age gives way at any step, so no request sends a result the sweep took.
+// Takes the thread's records back to its newest opening, in sequence order. A forget or an overflow
+// asks for a notice, the removal of an ended task's keys never; a lost key is an uncommitted forget.
+// An opening past the expiry age gives way at any step.
 export function pickOpeningReason(
   records: readonly LogRecord[],
   facts: OpeningFacts,
@@ -55,6 +56,10 @@ export function pickOpeningReason(
 
   if (facts.nowMs - opening.recordedAt.getTime() > facts.expireAfterMs) {
     return { reason: 'age', isNotice: false };
+  }
+
+  if (pickOverflow(records) === 'rebuild') {
+    return { reason: 'overflow', isNotice: true };
   }
 
   if (!facts.isTurnStart) {
