@@ -8,11 +8,12 @@ model sends waits for the user's approval, unless an "Always allow" rule covers 
 
 - wake-rule: the model sets a rule for texts from a number, such as `+61422222222`, with a time
   window.
-- no-wake: a text from a number that no rule names is stored and wakes nothing.
+- no-wake: check that nixie stores a text from a number outside the wake rules without starting a
+  turn.
 - wake: a matching text starts a turn, and the model reads it as outside content.
-- send: `phone.send` waits on the approvals page on a card that names the number. After "Always
-  allow" on the card, later sends to that number run without a card, and a send to another number
-  still waits.
+- send: on the approvals page, check the number on the `phone.send` card. Expand "Remember a
+  permission" and choose "Always allow" for that number. Check that nixie sends the next text to
+  that number without asking and still asks for another number.
 
 ## How a user reaches it
 
@@ -22,19 +23,19 @@ model sends waits for the user's approval, unless an "Always allow" rule covers 
 
 ## How to drive it
 
-Start the run with `NIXIE_VERIFY_PHONE=1`, which gives the assistant a number on a provider in
-memory. Queue a reply that sets the rule, send a message as the [chat map](feature-chat.md) says,
-and read the rule:
+Start the test build with `NIXIE_VERIFY_PHONE=1` to give the assistant a number on an in-memory
+provider. Queue a reply that sets the rule. Send a message as the [chat map](feature-chat.md)
+describes, then read the rule.
 
 ```wringer
 bun verify action script-reply --text 'I will watch for the text.' --phone-watch '{"from":"+61422222222"}'
 bun verify db query "select match, window_ms from wake_rules"
 ```
 
-Queue the turn that a matching text starts, deliver a text with a code no earlier check used, and
-move the clock to the next poll of the number. The model got the text once `model received` with
-that code reads more than 0 requests, `phone_texts` holds it, and the turn's send waits in
-`data.proposals`:
+Queue a reply for the turn that a matching text starts. Deliver a text with a code no earlier check
+used. Advance the clock to the next poll. Check that `model received` finds at least one request
+with the code. Look for the incoming text in `phone_texts` and the pending reply in
+`data.proposals`.
 
 ```wringer
 bun verify action script-reply --text 'I read the text and answered it.' --phone-read '{"from":"+61422222222"}' --phone-send '{"to":"+61422222222","body":"Thanks, I will be there."}'
@@ -45,8 +46,8 @@ bun verify db query "select short_id, received_at from phone_texts order by rece
 bun verify proposals --tool phone.send
 ```
 
-For the no-wake path, deliver a text from another number, such as `+61433333333`, and read that
-`phone_texts` holds it and no turn started.
+Deliver a text from another number, such as `+61433333333`. Check that nixie stored it in
+`phone_texts` without starting a turn.
 
 ## Gotchas
 

@@ -39,5 +39,6 @@ test('it shows no code block in the expanded card of a proposal that has none', 
 
   await rendered.findByRole('button', { name: 'Run mail.send' });
 
+  expect(rendered.getAllByText('Send a mail.')).toHaveLength(1);
   expect(rendered.queryByRole('group', { name: 'Code run' })).toBeNull();
 });

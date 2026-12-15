@@ -3,24 +3,24 @@ interface CauseFacts {
 }
 
 const causes: Readonly<Record<string, string>> = {
-  direct_request: 'you asked for it, and a rule asks first.',
-  repeat: 'it repeats an action you answered before.',
-  outside_steering: 'no rule of yours covers where it goes.',
-  always_ask: 'this kind of action always asks.',
-  ask_rule: 'a rule of yours asks before it.',
-  no_rule: 'no rule of yours covers it, or where it goes, yet.',
-  condition_error: 'the condition of a rule failed to run, so the call asks.',
+  direct_request: 'You requested this action, and your rules require approval.',
+  repeat: 'You already answered a request for this action.',
+  outside_steering: 'Your rules don’t cover this destination.',
+  always_ask: 'You always review this kind of action.',
+  ask_rule: 'Your rules require approval for this action.',
+  no_rule: 'Your rules don’t cover this action here.',
+  condition_error: 'Nixie couldn’t check a condition in your rules.',
   skill_write: 'nixie wants to change one of its skills.',
-  proposed_rule: 'you approved this kind of action 3 times, so nixie suggests a rule for it.',
-  mandate: 'a mandate lets nixie act on its own until it ends.',
-  mcp_config: 'your config adds an MCP server or widens what one may do.',
-  mcp_allow: 'an MCP server changed a tool so that it takes input it did not take before.',
-  rule_widening: 'the change lets a rule through that it did not before.',
-  task_rules: 'a new job would ask at each run, so nixie asks once now.',
+  proposed_rule: 'You approved this kind of action 3 times. You can now save a rule for it.',
+  mandate: 'Nixie can act on its own until the mandate ends.',
+  mcp_config: 'Your settings add an MCP server or expand its permissions.',
+  mcp_allow: 'An MCP server changed the inputs a tool accepts.',
+  rule_widening: 'This change allows more actions under an existing rule.',
+  task_rules: 'Without these rules, nixie would ask each time the job runs.',
 };
 
 // The plain words for why a proposal waits. A cause this client does not know reads as a generic
 // reason, because a newer release can add one.
 export function formatApprovalCause(item: CauseFacts): string {
-  return causes[item.proposal.cause] ?? 'it needs your answer.';
+  return causes[item.proposal.cause] ?? 'Nixie needs your approval.';
 }

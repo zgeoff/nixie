@@ -165,6 +165,38 @@ test('it offers no rule for a move of a topic, whose endpoints no check can pin'
   expect(rule).toBeNull();
 });
 
+test('it keeps a saved rule for a temporary target but offers no new one', () => {
+  const facts = {
+    shortID: 'cd34ef12',
+    tool: 'desk.select',
+    input: { slot: 5 },
+    destinations: ['gallery.test'],
+    content: [],
+  };
+
+  const saved = buildAlwaysAllowRule(facts);
+
+  invariant(saved, 'a tool with a stable slot gets a rule');
+
+  toolShapes.set([{ kind: 'temporary', tools: ['desk.select'] }]);
+
+  expect(buildAlwaysAllowRule(facts)).toBeNull();
+
+  expect(
+    isRuleMatch(saved.form, {
+      tool: facts.tool,
+      effects: ['send'],
+      context: 'conversation',
+      task: null,
+      args: facts.input,
+      destinations: facts.destinations,
+      sources: [],
+      contentArgs: [],
+      at: 0,
+    }),
+  ).toBe(true);
+});
+
 test('it pins the command of a tool that a shape names as a command tool', () => {
   toolShapes.set([{ kind: 'command', tool: 'ops.run', argument: 'line' }]);
 

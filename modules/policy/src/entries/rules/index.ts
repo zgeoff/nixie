@@ -3,6 +3,7 @@ export { applyEffectOverride } from '../../effect/apply-effect-override';
 export type { EffectOverrideResult } from '../../effect/apply-effect-override';
 export { effectNames, storedEffectNames } from '../../utils/effect-names';
 export type { ToolShape } from '../../utils/tool-shapes';
+export { isTemporaryTarget } from '../../utils/is-temporary-target';
 export { toolShapes } from '../../utils/tool-shapes';
 export { buildRulesJSONSchema } from '../../rule/build-rules-json-schema';
 export { ruleContexts } from '../../rule/rule-contexts';

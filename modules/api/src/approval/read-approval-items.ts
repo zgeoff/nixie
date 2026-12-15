@@ -5,7 +5,6 @@ import { buildActionProposalSentence } from '@heynixie/policy/action';
 import type { ProposalCoreDeps } from '@heynixie/proposals';
 import {
   pickPasskeyChoices,
-  pickProposalChoices,
   readActionFreshTap,
   readFreshTap,
   readLeftProposalIDs,
@@ -14,6 +13,7 @@ import {
 import type { APIContext } from '../types';
 import { defaultApprovalSettings } from '../utils/default-api-settings';
 import { collectOrderedRows, pickApprovalGroup } from './collect-ordered-rows';
+import { pickCardChoices } from './pick-card-choices';
 import { readApprovalBodies } from './read-approval-bodies';
 import { readApprovalChains } from './read-approval-chains';
 import { toApprovalRow } from './to-approval-row';
@@ -112,9 +112,7 @@ export async function readApprovalItems(context: APIContext, deps: ProposalCoreD
       body: item.body,
       task: item.taskID === null ? null : { id: item.taskID, name: item.taskName ?? item.taskID },
       chain: item.taskID === null ? [] : (chains.get(item.proposal.id) ?? []),
-      choices: pickProposalChoices(item.proposal).filter(
-        (choice) => freshTaps.get(item.proposal.id) !== true || choice !== 'always_allow',
-      ),
+      choices: pickCardChoices(item.proposal, item.body, freshTaps.get(item.proposal.id) === true),
       passkeyChoices: [...pickPasskeyChoices(item.proposal)],
       isFreshTap: freshTaps.get(item.proposal.id) === true,
     })),

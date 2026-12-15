@@ -5,7 +5,22 @@ import { css } from '../styled-system/css';
 import type { ApprovalRead } from '../types';
 
 const meta = css({ fontSize: 'sm', opacity: '0.8' });
-const fieldList = css({ fontSize: 'sm', display: 'grid', gap: '1' });
+
+const fieldList = css({
+  backgroundColor: 'surface',
+  borderRadius: 'md',
+  display: 'grid',
+  fontSize: 'sm',
+  gap: '2',
+  padding: '3',
+  '& > div': {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, min(28%, 8rem)) minmax(0, 1fr)',
+    gap: '2',
+  },
+  '& dt': { color: 'textMuted', fontWeight: 'medium' },
+  '& dd': { gridColumn: '2', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
+});
 
 export interface ApprovalBoundsProps {
   readonly body: NonNullable<ApprovalRead['body']>;
@@ -27,10 +42,8 @@ export function ApprovalBounds(props: ApprovalBoundsProps): ReactNode {
         <dl className={fieldList}>
           {fields.map(([name, value]) => (
             <div key={name}>
-              <dt className={css({ fontWeight: 'semibold' })}>{name}</dt>
-              <dd className={css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' })}>
-                {renderFieldValue(name, value)}
-              </dd>
+              <dt>{name}</dt>
+              <dd>{renderFieldValue(name, value)}</dd>
               {conditions
                 .filter((condition) => condition.rule + 1 === toRuleNumber(name))
                 .map((condition) => (
@@ -41,11 +54,6 @@ export function ApprovalBounds(props: ApprovalBoundsProps): ReactNode {
             </div>
           ))}
         </dl>
-      )}
-      {props.body.ruleSentence === null ? null : (
-        <p className={meta}>
-          Always allow adds this rule: <RuleSentence sentence={props.body.ruleSentence} />
-        </p>
       )}
       {unplaced.map((condition) => (
         <RuleCondition condition={condition} key={condition.rule} />

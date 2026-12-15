@@ -52,7 +52,7 @@ test('it shows a condition of a rule that has no field of its own after the fiel
 
   const markup = ctx.render({
     sentence: 'Allow sends.',
-    fields: {},
+    fields: { account: 'Studio' },
     ruleSentence: 'Allow sends.',
     approveLabel: 'Approve',
     ruleConditions: [
@@ -66,9 +66,10 @@ test('it shows a condition of a rule that has no field of its own after the fiel
     ],
   });
 
-  expect(markup.indexOf('Always allow adds this rule')).toBeLessThan(
-    markup.indexOf('Work mail only.'),
-  );
+  expect(markup).not.toContain('Allow sends.');
+  expect(markup).toContain('Studio');
+  expect(markup).toContain('Work mail only.');
+  expect(markup.indexOf('Studio')).toBeLessThan(markup.indexOf('Work mail only.'));
 });
 
 test('it labels the note of an owner mandate as your note', () => {

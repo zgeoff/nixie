@@ -88,6 +88,47 @@ async function setupTest() {
     queuedTools,
     queued,
     answeredRecords,
+    writeBrowserCard: async (tool: string, input: Record<string, string | boolean>) => {
+      const proposed = buildActionProposalInput({
+        definitions: { snapshotHash: 'snapshot-1' },
+        thread: 'conversation',
+        callSequence: 1,
+        tool,
+        effects: ['send'],
+        cause: 'no_rule',
+        input,
+        destinations: [{ value: 'studio.test' }],
+      });
+
+      const [stored] = await writeRecords(started.log, [
+        {
+          ...proposed.record,
+          kind: 'policy.action_proposed',
+          payload: {
+            ...proposed.record.payload,
+            rule: { hash: 'old-hash' },
+            groupHash: 'old-group',
+          },
+          erasable: {
+            ...proposed.record.erasable,
+            ruleSentence: 'Run this control again.',
+            ruleID: 'old-rule',
+            rule: { outcome: 'allow', tools: [tool], destinations: ['studio.test'] },
+          },
+        },
+      ]);
+
+      invariant(stored);
+
+      return buildMockSharedProposal({
+        id: proposed.proposalID,
+        thread: 'conversation',
+        createdSequence: stored.sequence,
+        actionHash: proposed.actionHash,
+        ruleHash: 'old-hash',
+      });
+    },
+    handler,
     approveMail: async (request: MailApproval) => {
       const input = {
         to: 'sam@example.org',
@@ -383,6 +424,79 @@ async function setupTest() {
     },
   };
 }
+
+test.each(['computer.browser_click', 'computer.browser_fill'])(
+  'it keeps the place offer without the obsolete rule on an older %s card',
+  async (tool) => {
+    const ctx = await setupTest();
+    const row = await ctx.writeBrowserCard(tool, { tab: 't7', element: 'E6' });
+    const cards = await ctx.handler.readBodies(ctx.writer.db, [row]);
+
+    expect(cards.get(row.id)).toStrictEqual({
+      fields: { tab: 't7', element: 'E6' },
+      sentence: `Run ${tool} to studio.test (send).`,
+      approveLabel: `Run ${tool} to studio.test`,
+      ruleSentence: null,
+      place: { words: 'studio.test', readHash: expect.any(String), actHash: expect.any(String) },
+    });
+  },
+);
+
+test('it refuses a standing rule offered by an earlier browser card', async () => {
+  const ctx = await setupTest();
+  const row = await ctx.writeBrowserCard('computer.browser_click', { tab: 't7', element: 'E6' });
+
+  const outcome = await withWriteTransaction(ctx.writer, (tx) =>
+    ctx.handler.approve(
+      { tx, guard: () => Promise.resolve(), settle: () => Promise.resolve() },
+      row,
+      {
+        proposalID: row.id,
+        actionHash: row.actionHash,
+        choice: 'always_allow',
+        ruleHash: 'old-hash',
+        identityID: 'identity-1',
+      },
+    ),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'refused',
+    refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' },
+  });
+
+  expect(ctx.queuedTools).toStrictEqual([]);
+});
+
+test('it queues a one-time approval of an earlier browser card without counting it towards a suggestion', async () => {
+  const ctx = await setupTest();
+  const row = await ctx.writeBrowserCard('computer.browser_click', { tab: 't7', element: 'E6' });
+
+  const outcome = await withWriteTransaction(ctx.writer, (tx) =>
+    ctx.handler.approve(
+      { tx, guard: () => Promise.resolve(), settle: () => Promise.resolve() },
+      row,
+      {
+        proposalID: row.id,
+        actionHash: row.actionHash,
+        choice: 'approve',
+        identityID: 'identity-1',
+      },
+    ),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'done',
+    result: { proposalID: row.id, state: 'approved' },
+    usedBy: 'action-1',
+    detail: null,
+    otherStakes: [],
+    afterCommit: expect.any(Function),
+  });
+
+  expect(ctx.queuedTools).toStrictEqual(['computer.browser_click']);
+  expect(ctx.answeredRecords[0]?.payload?.['groupHash']).toBeUndefined();
+});
 
 test('it names the budget that caused the question and its reset on the card', async () => {
   const ctx = await setupTest();
