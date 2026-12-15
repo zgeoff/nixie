@@ -46,9 +46,15 @@ export async function writeReleaseBundle(
   });
 
   // Bun.build throws on a failed build, so every result here is a success
-  const texts = await Promise.all(result.outputs.map((output) => output.text()));
+  // The markers are single-line strings. Search each file without decoding and joining
+  // the whole server bundle just to look for them.
+  const buffers = await Promise.all(
+    result.outputs.map(async (output) => {
+      const bytes = await output.arrayBuffer();
 
-  const text = texts.join('\n');
+      return Buffer.from(bytes);
+    }),
+  );
 
   const preview = await readDevicePreviewBuild();
 
@@ -61,6 +67,6 @@ export async function writeReleaseBundle(
       ...assets,
       ...result.outputs.map((output) => output.path.slice(outdir.length + 1)),
     ].toSorted(),
-    testBuildIDs: testBuildIDs.filter((id) => text.includes(id)),
+    testBuildIDs: testBuildIDs.filter((id) => buffers.some((buffer) => buffer.includes(id))),
   };
 }

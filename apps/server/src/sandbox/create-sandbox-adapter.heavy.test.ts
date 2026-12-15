@@ -80,18 +80,17 @@ test('it refuses the test sandbox in a release build', async () => {
 
 test('it bundles the imp adapter and no part of the process double in a release build', async () => {
   const bundle = await readTestBundle(false);
+  const mainText = await Bun.file(bundle.entry).text();
 
-  expect(bundle.mainText).toInclude(
-    'public egress without the host addresses in imp.host_addresses',
-  );
-
-  expect(bundle.mainText).not.toInclude('the tool relay has no TCP address');
+  expect(mainText).toInclude('public egress without the host addresses in imp.host_addresses');
+  expect(mainText).not.toInclude('the tool relay has no TCP address');
 });
 
 test('it bundles the process double in a test build', async () => {
   const bundle = await readTestBundle(true);
+  const mainText = await Bun.file(bundle.entry).text();
 
-  expect(bundle.mainText).toInclude('the tool relay has no TCP address');
+  expect(mainText).toInclude('the tool relay has no TCP address');
 });
 
 test("it routes a guest to its run's endpoint in a test build, passing each chunk as it arrives", async () => {
