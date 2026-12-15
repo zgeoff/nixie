@@ -2,7 +2,7 @@ import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { PlaceKeyFault } from './check-place-key';
 import type { PlaceAddedBy, PlaceKey, PlaceLevel } from './types';
 
-// A change of what a place may do, which the place rules and the mark carry together.
+// A change of a place to known or blocked, which the blocked rule and the mark carry together.
 export interface PlaceLevelWrite {
   readonly key: PlaceKey;
   readonly level: Exclude<PlaceLevel, 'self'>;
@@ -38,7 +38,7 @@ export interface PlaceWriteContext {
 }
 
 export interface PlaceContext extends PlaceWriteContext {
-  // Sets what a place may do: it adds or changes the entry and edits the place rules that give the
-  // level, in the caller's transaction.
+  // Marks a place known or blocked: it adds or changes the entry and edits the blocked rule, in
+  // the caller's transaction.
   readonly writeLevel: (tx: WriteTransaction, write: PlaceLevelWrite) => Promise<PlaceLevelResult>;
 }

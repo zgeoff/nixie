@@ -1,4 +1,4 @@
-import { readPlaceRuleLists, removePlaceFromRules } from '@heynixie/definitions';
+import { readBlockedPlaces, removePlaceFromRules } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { Log } from '@heynixie/log/records';
 import type {
@@ -27,7 +27,7 @@ import { probeLiveIdentity } from '../utils/probe-live-identity';
 import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';
 
-type SettableTrust = 'blocked' | 'known' | 'read' | 'act';
+type SettableTrust = 'blocked' | 'known';
 
 type PlaceRequest =
   | {
@@ -237,11 +237,11 @@ async function checkChange(check: PlaceCheck): Promise<Refusal | null> {
   }
 
   const stored = await readPlaces(toTransactionLog(check.places, check.tx));
-  const lists = await readPlaceRuleLists(check.tx);
+  const blocked = await readBlockedPlaces(check.tx);
 
   const leveled = stored
     .filter((place: StoredPlace) => !place.isRemoved)
-    .map((place) => ({ placeID: place.placeID, level: pickPlaceLevel(place, lists) }));
+    .map((place) => ({ placeID: place.placeID, level: pickPlaceLevel(place, blocked) }));
 
   const gate = pickPlaceGate(leveled, write);
 

@@ -96,8 +96,8 @@ async function foldAdded(
 }
 
 // The column holds an older release's level, and a mark after it: known, self, or blocked for an
-// entry with no mark. An entry at read or act reads as marked known, and the upgrade has written
-// its place rule. A record that holds a mark sets the mark.
+// entry with no mark. An entry that an older release stored at read or act reads as marked known.
+// A record that holds a mark sets the mark.
 interface PlaceRecordFields {
   readonly trust?: string | undefined;
   readonly mark?: 'known' | 'self' | 'none' | undefined;

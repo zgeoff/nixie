@@ -3,7 +3,7 @@ import { buildHangUpTool } from '@heynixie/calls';
 import { codingActionDeclarations } from '@heynixie/coding';
 import { readDefinitionsInForce, readSnapshotPolicy } from '@heynixie/definitions';
 import { mcpDefinitionSection } from '@heynixie/mcp';
-import { buildPlaceRules } from '@heynixie/policy/place';
+import { buildBlockedPlaceRule } from '@heynixie/policy/place';
 import type { Effect, RuleEntry } from '@heynixie/policy/rules';
 import { hasQueuedEffect } from '@heynixie/policy/rules';
 import {
@@ -374,7 +374,6 @@ test.each(['widget.publish', 'device.region', 'device.layout_restore'])(
   async (tool) => {
     const ctx = setupTest();
     const domain = 'forecast.test';
-    const key = { kind: 'site', domain, subdomains: false } as const;
     const call = buildPolicyCall({ tool, toolList: [tool], destinations: [{ value: domain }] });
 
     const rules = [
@@ -382,39 +381,33 @@ test.each(['widget.publish', 'device.region', 'device.layout_restore'])(
       buildRuleEntry('allow-reads', { outcome: 'allow', effects: ['read', 'fetch'] }),
     ];
 
-    const readRules = buildPlaceRules([{ key, level: 'read' }]).map((entry) =>
-      buildRuleEntry(entry.id, entry.rule),
-    );
+    const blockedRule = buildBlockedPlaceRule([domain]);
 
-    const actRules = buildPlaceRules([{ key, level: 'act' }]).map((entry) =>
-      buildRuleEntry(entry.id, entry.rule),
-    );
+    invariant(blockedRule !== null);
 
-    const blockRules = buildPlaceRules([{ key, level: 'blocked' }]).map((entry) =>
-      buildRuleEntry(entry.id, entry.rule),
-    );
-
+    const blockRules = [buildRuleEntry('place-blocked', blockedRule)];
     const prepared = { ...call, effects: ['write', 'fetch'] as const };
     const old = { ...call, effects: ['note', 'read'] as const };
 
-    const legacyAct = buildRuleEntry('place-act', {
+    // a stored rule of an older release is an ordinary allow rule now
+    const storedAct = buildRuleEntry('place-act', {
       outcome: 'allow',
-      effects: ['note', 'read'],
+      effects: ['note', 'read', 'write', 'fetch'],
       destinations: [domain],
     });
 
     const before = await ctx.buildDecisions(['note'], rules)(old);
-    const trustedBefore = await ctx.buildDecisions(['note'], [...rules, legacyAct])(old);
     const unknown = await ctx.buildDecisions(['write'], ctx.starter)(prepared);
-    const read = await ctx.buildDecisions(['write'], [...ctx.starter, ...readRules])(prepared);
-    const act = await ctx.buildDecisions(['write'], [...ctx.starter, ...actRules])(prepared);
+    const stored = await ctx.buildDecisions(['write'], [...ctx.starter, storedAct])(prepared);
     const blocked = await ctx.buildDecisions(['write'], [...ctx.starter, ...blockRules])(prepared);
 
     expect(before.decision.outcome).toBe('ask');
-    expect(trustedBefore.decision.outcome).toBe('allow');
     expect(unknown.decision.outcome).toBe('ask');
-    expect(read.decision.outcome).toBe('ask');
-    expect([act.decision.outcome, act.decision.rule?.id]).toStrictEqual(['allow', 'place-act']);
+
+    expect([stored.decision.outcome, stored.decision.rule?.id]).toStrictEqual([
+      'allow',
+      'place-act',
+    ]);
 
     expect([blocked.decision.outcome, blocked.decision.rule?.id]).toStrictEqual([
       'deny',

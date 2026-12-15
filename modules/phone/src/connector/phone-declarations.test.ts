@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildPlaceRules, parsePlace } from '@heynixie/policy/place';
+import { parsePlace } from '@heynixie/policy/place';
 import { buildPolicyCall, buildTestDecisionPoint } from '@heynixie/policy/test-utils';
 import { checkSendArguments } from './check-send-arguments';
 import { phoneDeclarations } from './phone-declarations';
@@ -14,10 +14,19 @@ test.each(['+1234567', '+61455501234', '+123456789012345'])(
   },
 );
 
-test('it reads a send to a number as a phone place, which the place rule at act allows', async () => {
-  const rules = buildPlaceRules([
-    { key: { kind: 'phone', e164: '+61455501234' }, level: 'act' },
-  ]).map((built) => ({ id: built.id, revision: 1, rule: { id: built.id, ...built.rule } }));
+test('it reads a send to a number as a phone place, which a stored place-act-personal rule allows as an ordinary allow rule', async () => {
+  const rules = [
+    {
+      id: 'place-act-personal',
+      revision: 1,
+      rule: {
+        id: 'place-act-personal',
+        outcome: 'allow' as const,
+        effects: ['send' as const],
+        destinations: ['+61455501234'],
+      },
+    },
+  ];
 
   const ctx = buildTestDecisionPoint({ rules, declaration: phoneDeclarations.send });
 

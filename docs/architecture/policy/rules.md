@@ -114,7 +114,7 @@ text.
 
 Never offer **Always allow** or suggest a standing rule for a browser click or form fill. The
 browser can assign the same element number to a different control the next time it reads the page.
-The user can still trust the site through [Places](./approvals.md#the-action-hash).
+The user can still mark the site known through [Places](./approvals.md#the-action-hash).
 
 Keep references to the approved examples with a suggestion. When a user edits a pending or deferred
 proposal, nixie checks its hash and replaces the proposal in the same transaction. Nixie keeps the

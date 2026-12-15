@@ -1,5 +1,5 @@
 import type { PlaceRef } from '@heynixie/policy/place';
-import { placeLevels, toMark } from '@heynixie/policy/place';
+import { storedPlaceLevels, toMark } from '@heynixie/policy/place';
 import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
 import { storedEffectNames } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { readSnapshotRules } from '../rule/read-rules-in-force';
 import type { DefinitionsTables } from '../types';
 
-const levelSchema = z.enum(placeLevels);
+const levelSchema = z.enum(storedPlaceLevels);
 
 export interface SnapshotPolicyRead {
   readonly rules: readonly RuleEntry[];

@@ -3,13 +3,13 @@ import { readRecords } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { PolicyTables } from '../policy/policy-tables';
 import { parsePlace } from './parse-place';
-import type { DirectoryMark, Place, PlaceKey, PlaceLevel } from './types';
-import { placeAddedByValues, placeLevels } from './types';
+import type { DirectoryMark, Place, PlaceKey, StoredPlaceLevel } from './types';
+import { placeAddedByValues, storedPlaceLevels } from './types';
 
 export interface StoredPlace extends Place {
   // The value of the stored column: a level that an older release gave the entry, and a mark after
   // it, where blocked stands for an entry with no mark.
-  readonly storedLevel: PlaceLevel;
+  readonly storedLevel: StoredPlaceLevel;
   readonly isRemoved: boolean;
   readonly addedSequence: number;
 }
@@ -26,7 +26,7 @@ export interface ReadPlacesOptions {
   readonly nameSequences?: ReadonlyMap<string, number | null>;
 }
 
-const levelSchema = z.enum(placeLevels);
+const levelSchema = z.enum(storedPlaceLevels);
 const addedBySchema = z.enum(placeAddedByValues);
 
 // Reads the directory. A place whose erasable key a forget removed has no key, so it covers
@@ -230,7 +230,7 @@ function resolveContact(
 
 // The column holds a level or a mark. A level of known, read or act is a known mark, and blocked
 // stands for an entry that has no mark.
-export function toMark(level: PlaceLevel): DirectoryMark | null {
+export function toMark(level: StoredPlaceLevel): DirectoryMark | null {
   if (level === 'blocked') {
     return null;
   }

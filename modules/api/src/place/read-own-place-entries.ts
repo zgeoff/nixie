@@ -1,7 +1,7 @@
 import { readLiveAddressRefs, readOwnerAddress } from '@heynixie/connections/runtime';
 import type { Log } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { PlaceRuleLists, StoredPlace } from '@heynixie/policy/place';
+import type { StoredPlace } from '@heynixie/policy/place';
 import { parsePlace } from '@heynixie/policy/place';
 import { toPlaceEntry } from '../utils/to-place-entry';
 
@@ -11,7 +11,7 @@ import { toPlaceEntry } from '../utils/to-place-entry';
 export async function readOwnPlaceEntries(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   stored: readonly StoredPlace[],
-  lists: PlaceRuleLists,
+  blocked: readonly string[],
 ): Promise<readonly ReturnType<typeof toPlaceEntry>[]> {
   const live = await withWriteTransaction(log.writer, (tx) => readLiveAddressRefs(tx));
 
@@ -48,7 +48,7 @@ export async function readOwnPlaceEntries(
           isRemoved: false,
           addedSequence: 0,
         },
-        lists,
+        blocked,
       ),
     ];
   });

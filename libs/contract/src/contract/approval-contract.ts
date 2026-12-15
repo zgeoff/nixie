@@ -82,11 +82,10 @@ const proposalCodeSchema = z.object({
 });
 
 const cardConditionSchema = ruleConditionSchema.extend({ rule: z.int().nonnegative() });
-const trustAnswerLevels = z.enum(['read', 'act']);
 
 const proposedPlaceSchema = z.object({
   words: z.string(),
-  trust: trustAnswerLevels,
+  trust: z.enum(['known', 'blocked']),
   why: z.string(),
 });
 
@@ -110,8 +109,8 @@ const bodySchema = z.object({
   screen: z.object({ x: z.int(), y: z.int(), picture: z.string() }).optional(),
   approveLabel: z.string(),
 
-  // the place of a held call, which the card offers to trust, with the hash of each level's answer
-  place: z.object({ words: z.string(), readHash: z.string(), actHash: z.string() }).optional(),
+  // the place of a held call, which the card offers to mark known, with the hash of that answer
+  place: z.object({ words: z.string(), hash: z.string() }).optional(),
 
   // the places of a proposal, which the card lists with a tick for each
   places: z.array(proposedPlaceSchema).optional(),
@@ -233,9 +232,9 @@ const answerSchema = z.object({
   choice: choiceSchema,
   ruleHash: z.string().optional(),
 
-  // Trusts the place of the held call beside the approval, with the place hash the card showed for
-  // that level. A trust of the place to act takes the passkey check.
-  trust: trustAnswerLevels.optional(),
+  // Marks the place of the held call known beside the approval, with the place hash the card
+  // showed. It takes no passkey check.
+  markKnown: z.literal(true).optional(),
   placeHash: z.string().optional(),
 
   // the places of a proposal card that stay ticked, by their place in its list; absent ticks all

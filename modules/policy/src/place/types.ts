@@ -23,9 +23,16 @@ export const placeKeyKinds = [
   'raw',
 ] as const satisfies readonly PlaceKey['kind'][];
 
-// The levels that an older release gave each entry. A stored record or snapshot of that release
-// still holds one, and the upgrade turns each into a mark and a place rule.
-export const placeLevels = ['blocked', 'known', 'read', 'act', 'self'] as const;
+// The levels that an older release gave each entry, read and act included. A stored record or
+// snapshot of that release still holds one, so the readers decode every value, and read and act both
+// read as known. Nothing writes read or act.
+export const storedPlaceLevels = ['blocked', 'known', 'read', 'act', 'self'] as const;
+
+export type StoredPlaceLevel = (typeof storedPlaceLevels)[number];
+
+// The levels a place has now. blocked is the one that a place rule carries, known and self are
+// marks.
+export const placeLevels = ['blocked', 'known', 'self'] as const;
 
 export type PlaceLevel = (typeof placeLevels)[number];
 

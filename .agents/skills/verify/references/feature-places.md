@@ -1,33 +1,31 @@
 # places
 
-The places directory lists the websites, addresses, mail domains and numbers that nixie deals with,
-each shown at one level: Blocked, Known, Read or Act. The directory holds a mark, known or self, and
-the level comes from the place rules `place-blocked`, `place-read` and `place-act`, so the user
-trusts a site once and the rules decide every tool. The user manages the directory on the places
-page, and can also trust a place from the card of a held call.
+The places directory is a contact list of the websites, addresses, mail domains and numbers that
+nixie deals with, each shown as Known or Blocked, or as the user's own. The directory holds a mark,
+known or self, and a blocked place sits in the deny rule `place-blocked`. The rules decide what each
+place may do, and the keyword `@known` covers the known ones. The user manages the directory on the
+places page, and can also mark a place known from the card of a held call.
 
 ## Sub-features
 
 - places-page: `/places` shows the form "Add a place", with the textbox "Place", the radio group
   "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, a radio group
   "Level of <place>", a "Remove <place>" button, and who added it.
-- levels: block a place without a passkey. Use a passkey to unblock it or raise its level to Known,
-  Read or Act.
-- place-rules: look for a site at Read in `place-read`, a site at Act in both `place-read` and
-  `place-act`, and a blocked site in `place-blocked`. Check that nixie attributes the changes to the
-  user.
-- one-answer: at Read, check that the same rule allows both `web.fetch` and `computer.browser_open`
-  on the site without a card.
-- trust-card: under "Remember a permission", check the site before choosing "Trust this place to
-  read" or "Trust this place to act". Both choices require a passkey and approve the waiting call.
-  With Read, nixie adds the site to `place-read`. With Act, nixie adds it to `place-read` and
-  `place-act`.
+- levels: the form and each entry offer Known and Blocked only. Block a place or mark it Known
+  without a passkey. Use a passkey to unblock it.
+- place-rules: look for a blocked site in `place-blocked`, and check that Known adds no rule. Check
+  that nixie attributes the changes to the user.
+- one-answer: with a Known site, check that the starter rules allow both `web.fetch` and
+  `computer.browser_open` on the site without a card.
+- mark-known-card: under "Remember a permission", check the site before choosing "Mark known". The
+  choice needs no passkey beyond what the approval itself takes, and approves the waiting call. It
+  marks the site known and adds no rule.
 
 ## How a user reaches it
 
 - Open "Places" in the main navigation.
 - Expand a held call on the approvals page, as the [approvals map](feature-approvals.md) says. Open
-  "Remember a permission" to choose a trust level.
+  "Remember a permission" to choose "Mark known".
 
 ## How to drive it
 
@@ -44,28 +42,28 @@ bun verify db query "select domain, trust, name, removed_sequence from places"
 bun verify db query "select rule_id, rule_hash from rules where rule_id like 'place-%'"
 ```
 
-Press `Remove library.example.org`. On `local`, trust the test build's site, then have the assistant
-fetch and open it. Check the decision for each call.
+Press `Remove library.example.org`. On `local`, mark the test build's site known, then have the
+assistant fetch and open it. Check the decision for each call.
 
 ```wringer
-bun verify action trust-site --domain pages.test
+bun verify action mark-site-known --domain pages.test
 bun verify action use-computer --kind fetch-and-open --text 'The assistant fetched and opened the page.'
 bun verify db query "select payload, decision from records where kind = 'tool_called' order by sequence desc limit 2"
 ```
 
-Raise the site to Act with `action trust-site --domain pages.test --trust act`. Run
-`action use-computer --kind screen` and check for `place-act` in the decision. For the trust card,
-open a site at Read or below as the [computer map](feature-computer.md) describes. Run
-`action use-computer --kind screen` and expand "Remember a permission" on the card.
+Run `action use-computer --kind screen` and check that a click that acts on the known site still
+asks, because no starter rule allows it. For the Mark known card, open a site that is not known as
+the [computer map](feature-computer.md) describes. Run `action use-computer --kind screen` and
+expand "Remember a permission" on the card.
 
 ## Gotchas
 
 - While the assistant acts in its browser, the page changes nothing and shows an alert that says so.
   A conversation turn left waiting on a reply keeps the assistant acting; start a new run with
   `up --restart`.
-- `action trust-site` writes the change that a passkey answer writes: say so in `--not-reached` of
-  `done`.
+- `action mark-site-known` writes the change that the card's Mark known answer writes, and adds the
+  place with no passkey, as that answer does.
 - An earlier check that opened a page in the assistant's browser, such as a computer check that
-  approved a call on `pages.test`, changes what the trust card shows. Drive one trust path per run,
+  approved a call on `pages.test`, changes what the card shows. Drive one Mark known path per run,
   before any other check that opens a page there, and start a new run with `up --restart` for the
   next.

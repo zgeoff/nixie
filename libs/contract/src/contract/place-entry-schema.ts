@@ -9,9 +9,9 @@ export const placeEntrySchema = z.object({
   key: z.string(),
   subdomains: z.boolean(),
 
-  // the level that the place's mark and the place rules give it; none is a place with no mark that
-  // no place rule lists
-  trust: z.enum(['blocked', 'none', 'known', 'read', 'act', 'self']),
+  // the level that the place's mark and the blocked rule give it; none is a place with no mark
+  // that no block lists
+  trust: z.enum(['blocked', 'none', 'known', 'self']),
   name: z.string().nullable(),
   addedBy: z.enum(['you', 'proposal', 'card', 'seed', 'nixie_own']),
 });

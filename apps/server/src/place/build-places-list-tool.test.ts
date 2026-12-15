@@ -11,7 +11,7 @@ async function setupTest() {
 
   const tool = buildPlacesListTool(() => harness.places);
 
-  const add = async (key: PlaceKey, level: 'known' | 'read' | 'act', name: string | null) => {
+  const add = async (key: PlaceKey, level: 'known' | 'blocked', name: string | null) => {
     const placeID = await harness.setLevel({ key, level, ...(name === null ? {} : { name }) });
     const [held] = await readPlaces(harness.log, { placeIDs: [placeID] });
 
@@ -32,12 +32,12 @@ async function setupTest() {
     addThree: async () => ({
       library: await add(
         { kind: 'site', domain: 'library.example.org', subdomains: true },
-        'read',
+        'known',
         'The library',
       ),
       tickets: await add(
         { kind: 'site', domain: 'tickets.example.com', subdomains: false },
-        'act',
+        'blocked',
         null,
       ),
       sam: await add({ kind: 'address', address: 'sam@example.org' }, 'known', null),
@@ -62,14 +62,14 @@ test('it declares a read with no destination', async () => {
 test('it lists each place by its short ID with its key, level and name', async () => {
   const ctx = await setupTest();
   const ids = await ctx.addThree();
-  const outcome = await ctx.list({ trust: 'read', kind: 'site', query: 'library', limit: 20 });
+  const outcome = await ctx.list({ trust: 'known', kind: 'site', query: 'library', limit: 20 });
 
   expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
       total: 1,
       places: [
-        { place: ids.library, key: '*.library.example.org', trust: 'read', name: 'The library' },
+        { place: ids.library, key: '*.library.example.org', trust: 'known', name: 'The library' },
       ],
     },
   });
@@ -119,4 +119,11 @@ test('it lists 50 places by default and counts all 51 in total', async () => {
     status: 'ok',
     result: { total: 51, places: expect.toBeArrayOfSize(50) },
   });
+});
+
+test('it refuses a level of an older release as a filter', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.list({ trust: 'act' });
+
+  expect(outcome.status).toBe('error');
 });

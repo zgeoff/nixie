@@ -108,29 +108,27 @@ test('it sends the next try after a reused client action ID under a new one', as
   expect(new Set(ctx.clientActionIDs).size).toBe(2);
 });
 
-test.each(['read', 'act'] as const)(
-  'it takes the passkey check for a trust to %s, though the row lists no passkey choice',
-  async (trust) => {
-    const ctx = setupTest();
+test('it sends a Mark known answer with no passkey check, though the row lists no passkey choice', async () => {
+  const ctx = setupTest();
 
-    await createDeviceSession();
+  await createDeviceSession();
 
-    act(() => {
-      ctx.hook.result.current.send({
-        proposalID: 'proposal-1',
-        actionHash: 'sha256:abc',
-        choice: 'approve',
-        trust,
-        placeHash: `sha256:place-${trust}`,
-      });
+  act(() => {
+    ctx.hook.result.current.send({
+      proposalID: 'proposal-1',
+      actionHash: 'sha256:abc',
+      choice: 'approve',
+      markKnown: true,
+      placeHash: 'sha256:place',
     });
+  });
 
-    await waitFor(() => {
-      expect(ctx.outcomes).toHaveLength(1);
-    });
+  await waitFor(() => {
+    expect(ctx.outcomes).toHaveLength(1);
+  });
 
-    expect(ctx.windows).toMatchObject([
-      { json: { for: { kind: 'answer', trust, placeHash: `sha256:place-${trust}` } } },
-    ]);
-  },
-);
+  expect({ windows: ctx.windows, answers: ctx.answers }).toMatchObject({
+    windows: [],
+    answers: [{ json: { markKnown: true, placeHash: 'sha256:place' } }],
+  });
+});

@@ -5,7 +5,7 @@ import { useNixieClient } from '../utils/use-nixie-client';
 import { describePlaceError } from './describe-place-error';
 import { writeAfterPasskey } from './write-after-passkey';
 
-type Trust = 'blocked' | 'known' | 'read' | 'act';
+type Trust = 'blocked' | 'known';
 
 type PlaceRequest =
   | {

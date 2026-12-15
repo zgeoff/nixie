@@ -437,7 +437,7 @@ test.each(['computer.browser_click', 'computer.browser_fill'])(
       sentence: `Run ${tool} to studio.test (send).`,
       approveLabel: `Run ${tool} to studio.test`,
       ruleSentence: null,
-      place: { words: 'studio.test', readHash: expect.any(String), actHash: expect.any(String) },
+      place: { words: 'studio.test', hash: expect.any(String) },
     });
   },
 );

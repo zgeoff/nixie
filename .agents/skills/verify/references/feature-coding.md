@@ -24,14 +24,19 @@ changes. A stop of the task also stops its session.
 
 ## How to drive it
 
-Run `up --restart` with `NIXIE_VERIFY_CODING=1`, which runs the coding gateway as a double. Queue a
-reply that starts a coding task and send a message as the [chat map](feature-chat.md) says:
-
-Mark the repository's host as known first, or the start waits on a card:
+Run `up --restart` with `NIXIE_VERIFY_CODING=1`, which runs the coding gateway as a double. Mark the
+repository's host known first, or the start waits on a card. Then queue a reply that starts a coding
+task:
 
 ```wringer
-bun verify action trust-site --domain example.net
+bun verify action mark-site-known --domain example.net
 bun verify action script-reply --text 'I asked to start the session.' --coding-task '{"name":"Login fix","brief":"Fix the login test.","repo":{"url":"https://example.net/acme/app.git","ref":"main"}}'
+```
+
+Send a message as the [chat map](feature-chat.md) says, so the queued reply runs. Then read the
+proposals:
+
+```wringer
 bun verify proposals --tool coding.start
 ```
 

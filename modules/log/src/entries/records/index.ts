@@ -49,7 +49,6 @@ export type {
   DecisionPlace,
   DestinationPermission,
   LegacyDestinationPermission,
-  PlaceTrust,
   StoredDestinationPermission,
   Definitions,
   EnvelopeRecord,

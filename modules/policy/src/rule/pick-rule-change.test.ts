@@ -12,10 +12,16 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
     'unchanged',
   ],
   [
-    'a place rule that starts covering the assistant mailbox',
+    'a stored place-act rule that narrows to the assistant mailbox, like any allow rule',
     { id: 'place-act', outcome: 'allow', destinations: ['*'] },
     { id: 'place-act', outcome: 'allow', destinations: ['@assistant'] },
-    'widening',
+    'narrowing',
+  ],
+  [
+    'a place-blocked rule that starts covering the assistant mailbox',
+    { id: 'place-blocked', outcome: 'deny', destinations: ['evil.example'] },
+    { id: 'place-blocked', outcome: 'deny', destinations: ['evil.example', '@assistant'] },
+    'narrowing',
   ],
   [
     'an allow that drops its vault groups',

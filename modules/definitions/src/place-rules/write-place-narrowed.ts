@@ -1,6 +1,6 @@
 import type { Log, WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import type { DerivedLevel, PlaceContext, PlaceLevel } from '@heynixie/policy/place';
+import type { DerivedLevel, PlaceContext } from '@heynixie/policy/place';
 import {
   pickLevelMove,
   pickPlaceLevel,
@@ -8,17 +8,17 @@ import {
   readPlaces,
   writePlaceRemovedInTransaction,
 } from '@heynixie/policy/place';
-import { readPlaceRuleLists } from './read-place-rule-lists';
+import { readBlockedPlaces } from './read-blocked-places';
 import { removePlaceFromRules } from './write-place-level-in-transaction';
 
 export type NarrowRequest =
-  | { readonly kind: 'lower'; readonly trust: Exclude<PlaceLevel, 'act' | 'self'> }
+  | { readonly kind: 'lower'; readonly trust: 'blocked' }
   | { readonly kind: 'remove' };
 
 export type NarrowRefusal = 'not_found' | 'not_lower' | 'blocked_remove' | 'self_entry';
 
 export type PlaceNarrowResult =
-  | { readonly status: 'lowered'; readonly shortID: string; readonly trust: PlaceLevel }
+  | { readonly status: 'lowered'; readonly shortID: string; readonly trust: 'blocked' }
   | { readonly status: 'removed'; readonly shortID: string }
   | { readonly status: 'refused'; readonly reason: NarrowRefusal };
 
@@ -27,9 +27,9 @@ export interface NarrowCall {
   readonly thread: string;
 }
 
-// Lowers or removes the entry with the short ID, and writes the notice of the change on the call's
+// Blocks or removes the entry with the short ID, and writes the notice of the change on the call's
 // thread. It reads, plans and writes in one write transaction, so two calls on one entry cannot
-// both pass the plan. A lower level only narrows the rules, so it needs no passkey.
+// both pass the plan. A block only narrows the rules, so it needs no passkey.
 export function writePlaceNarrowed(
   context: PlaceContext,
   shortID: string,
@@ -47,9 +47,9 @@ export function writePlaceNarrowed(
       return { status: 'refused', reason: 'not_found' };
     }
 
-    const lists = await readPlaceRuleLists(tx);
+    const blocked = await readBlockedPlaces(tx);
 
-    const level: DerivedLevel = pickPlaceLevel(target, lists);
+    const level: DerivedLevel = pickPlaceLevel(target, blocked);
 
     if (level === 'self') {
       return { status: 'refused', reason: 'self_entry' };
@@ -92,7 +92,7 @@ export function writePlaceNarrowed(
 interface NarrowNotice {
   readonly shortID: string;
   readonly call: NarrowCall;
-  readonly trust?: PlaceLevel;
+  readonly trust?: 'blocked';
 }
 
 async function writeNotice(

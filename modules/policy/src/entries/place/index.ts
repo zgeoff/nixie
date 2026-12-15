@@ -47,6 +47,7 @@ export type {
   DirectoryMark,
   PlaceKey,
   PlaceLevel,
+  StoredPlaceLevel,
 } from '../../place/types';
 
 export type { PlaceAdd, PlaceAddResult } from '../../place/write-place-added';
@@ -69,26 +70,30 @@ export type { ProposedPlace, ProposedPlaces } from '../../place/parse-proposed-p
 export { parseProposedPlaces } from '../../place/parse-proposed-places';
 export { formatPlaceWords } from '../../place/format-place-words';
 export { buildCardPlaceOffer } from '../../place/build-card-place-offer';
-export { directoryMarks, placeAddedByValues, placeKeyKinds, placeLevels } from '../../place/types';
-export type { DerivedLevel, PlaceRuleLists } from '../../place/pick-place-level';
-export { emptyPlaceRuleLists, pickPlaceLevel, rankLevel } from '../../place/pick-place-level';
-export type { PlaceLevelPlan } from '../../place/plan-place-level';
-export { pickLevelMove, planPlaceLevel } from '../../place/plan-place-level';
-export type { BuiltPlaceRule, LeveledPlace } from '../../place/build-place-rules';
-export { buildPlaceRuleBody, buildPlaceRules, isKeyInside } from '../../place/build-place-rules';
-export type { PlaceRuleBase, PlaceRuleScope } from '../../place/place-rule-ids';
+
+export {
+  directoryMarks,
+  placeAddedByValues,
+  placeKeyKinds,
+  placeLevels,
+  storedPlaceLevels,
+} from '../../place/types';
+
+export type { DerivedLevel } from '../../place/pick-place-level';
+export { pickLevelMove, pickPlaceLevel, rankLevel } from '../../place/pick-place-level';
+export { buildBlockedPlaceRule } from '../../place/build-blocked-place-rule';
+export { isKeyInside } from '../../place/is-key-inside';
+export type { PlaceRuleScope } from '../../place/place-rule-ids';
 
 export {
   isPlaceRuleID,
   pickPlaceRuleScope,
-  placeRuleBases,
   placeRuleIDs,
   toPlaceRuleID,
 } from '../../place/place-rule-ids';
 
 export { parsePlaceRulePattern } from '../../place/parse-place-rule-pattern';
 export { toPlaceRulePattern } from '../../place/to-place-rule-pattern';
-export { listPlaceActEffects, placeReadEffects } from '../../place/list-place-act-effects';
 export { toMark } from '../../place/read-places';
 export type { PlaceLevelResult, PlaceLevelWrite } from '../../place/place-context';
 export type { LeveledEntry, PlaceGate, PlaceWrite } from '../../place/pick-place-gate';

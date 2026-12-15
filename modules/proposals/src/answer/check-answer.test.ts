@@ -6,7 +6,7 @@ import { answerProposal } from './answer-proposal';
 import type { ProposalKindHandler } from './proposal-kind-handler';
 
 interface PlaceAnswer {
-  readonly trust?: 'read' | 'act';
+  readonly markKnown?: true;
   readonly placeHash?: string;
   readonly choice?: 'approve' | 'decline';
   readonly mail?: { readonly subject?: string; readonly text?: string };
@@ -14,7 +14,7 @@ interface PlaceAnswer {
 }
 
 async function setupTest() {
-  const placeHashes = { read: 'place-read-hash', act: 'place-act-hash' };
+  const placeHashes = { hash: 'place-hash' };
 
   // what the handler says the call is now, as a card that its entry changed under reads
   const current = { suffix: '' };
@@ -28,7 +28,7 @@ async function setupTest() {
       Promise.resolve({
         action: `${row.actionHash}${current.suffix}`,
         rule: null,
-        place: placeHashes,
+        place: { hash: placeHashes.hash },
       }),
     approve: (_run, row) =>
       Promise.resolve({
@@ -72,7 +72,7 @@ async function setupTest() {
           choice: extra.choice ?? 'approve',
           identityID: 'owner',
           ...(extra.mail === undefined ? {} : { mail: extra.mail }),
-          ...(extra.trust === undefined ? {} : { trust: extra.trust }),
+          ...(extra.markKnown === undefined ? {} : { markKnown: extra.markKnown }),
           ...(extra.placeHash === undefined ? {} : { placeHash: extra.placeHash }),
         },
         { family: 'action' },
@@ -80,9 +80,9 @@ async function setupTest() {
   };
 }
 
-test('it refuses a trust answer that echoes the action hash without the place hash', async () => {
+test('it refuses a Mark known answer that echoes the action hash without the place hash', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.answer({ trust: 'read' });
+  const outcome = await ctx.answer({ markKnown: true });
 
   expect(outcome).toStrictEqual({
     status: 'refused',
@@ -90,9 +90,9 @@ test('it refuses a trust answer that echoes the action hash without the place ha
   });
 });
 
-test('it refuses a trust answer that echoes the place hash of the other level', async () => {
+test('it refuses a Mark known answer that echoes another place hash', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.answer({ trust: 'read', placeHash: ctx.placeHashes.act });
+  const outcome = await ctx.answer({ markKnown: true, placeHash: 'place-other-hash' });
 
   expect(outcome).toStrictEqual({
     status: 'refused',
@@ -100,46 +100,37 @@ test('it refuses a trust answer that echoes the place hash of the other level', 
   });
 });
 
-test('it refuses a place hash with no trust level', async () => {
+test('it refuses a place hash with no Mark known answer', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.answer({ placeHash: ctx.placeHashes.read });
+  const outcome = await ctx.answer({ placeHash: ctx.placeHashes.hash });
 
   expect(outcome).toStrictEqual({
     status: 'refused',
-    refusal: { error: 'NOT_ALLOWED', reason: 'trust_choice' },
+    refusal: { error: 'NOT_ALLOWED', reason: 'mark_choice' },
   });
 });
 
-test('it refuses a trust answer that declines', async () => {
+test('it refuses a Mark known answer that declines', async () => {
   const ctx = await setupTest();
 
   const outcome = await ctx.answer({
-    trust: 'read',
-    placeHash: ctx.placeHashes.read,
+    markKnown: true,
+    placeHash: ctx.placeHashes.hash,
     choice: 'decline',
   });
 
   expect(outcome).toStrictEqual({
     status: 'refused',
-    refusal: { error: 'NOT_ALLOWED', reason: 'trust_choice' },
+    refusal: { error: 'NOT_ALLOWED', reason: 'mark_choice' },
   });
 });
 
-test.each([
-  { trust: 'read', hash: 'read' },
-  { trust: 'act', hash: 'act' },
-] as const)(
-  'it asks for the passkey on a trust to $trust, though the row is routine',
-  async (row) => {
-    const ctx = await setupTest();
-    const outcome = await ctx.answer({ trust: row.trust, placeHash: ctx.placeHashes[row.hash] });
+test('it answers a Mark known answer with no passkey, though the row is routine', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.answer({ markKnown: true, placeHash: ctx.placeHashes.hash });
 
-    expect(outcome).toStrictEqual({
-      status: 'passkey_refused',
-      refusal: { error: 'PASSKEY_REQUIRED' },
-    });
-  },
-);
+  expect(outcome.status).toBe('answered');
+});
 
 test('it answers an approval of an action row that carries a mail edit', async () => {
   const ctx = await setupTest();
