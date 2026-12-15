@@ -355,8 +355,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           readNotebook: () => parts.find('notebook'),
           toolSources: [makeLazyToolSource(() => parts.find('mcp')?.tools ?? null)],
           readMcp: () => parts.find('mcp') ?? null,
-          readHeldBackTools: () =>
-            parts.find('connections')?.readHeldBackTools() ?? Promise.resolve([]),
           readConnectionScope: () =>
             parts.find('connections')?.readToolScope() ??
             Promise.resolve({ heldBack: [], connections: [] }),
@@ -413,7 +411,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         webFetch: parts.get('web_fetch'),
         definitions: parts.get('tool_endpoint').definitions,
         taskBounds: parts.get('tool_endpoint').taskBounds,
-        readToolGroups: parts.get('tool_endpoint').readToolGroups,
         actions: {
           ...parts.get('actions'),
           connectors: new Map([

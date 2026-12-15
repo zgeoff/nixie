@@ -57,10 +57,7 @@ export interface ServerPartValues {
   readonly image_tools: ConversationImages;
   readonly listen_tool: ConversationListen;
   readonly actions: Tools['actions'];
-  readonly tool_endpoint: Pick<
-    Tools,
-    'definitions' | 'endpoint' | 'taskBounds' | 'readToolGroups'
-  > & {
+  readonly tool_endpoint: Pick<Tools, 'definitions' | 'endpoint' | 'taskBounds'> & {
     readonly connectors: ReadonlyMap<string, ActionConnector>;
     readonly readToolNames: () => readonly string[];
   };

@@ -16,9 +16,9 @@ export function createRunServer(run: ToolRun, options: ToolCallOptions): Server 
   );
 
   server.setRequestHandler('tools/list', async () => {
-    const declarations = await readToolDeclarations(run, options);
+    const listing = await readToolDeclarations(run, options);
 
-    return { tools: declarations.map((declaration) => toListedTool(declaration)) };
+    return { tools: listing.declarations.map((declaration) => toListedTool(declaration)) };
   });
 
   server.setRequestHandler('tools/call', async (request) => {

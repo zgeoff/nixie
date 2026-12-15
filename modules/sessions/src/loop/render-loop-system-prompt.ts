@@ -1,9 +1,12 @@
-import { readDeferredTools } from '../session/read-deferred-tools';
+import type { DeferredToolGroup } from '@heynixie/prompts';
 import { renderSessionPrompt } from '../session/render-session-prompt';
 import type { SessionStep } from '../types';
 
 // The loop hashes this prompt on each turn and stores it when it opens a transcript.
-export async function readLoopSystemPrompt(step: SessionStep): Promise<string> {
+export function renderLoopSystemPrompt(
+  step: SessionStep,
+  groups: readonly DeferredToolGroup[] | undefined,
+): string {
   const run = step.run;
 
   return renderSessionPrompt(run.frame, {
@@ -16,6 +19,6 @@ export async function readLoopSystemPrompt(step: SessionStep): Promise<string> {
     messaging: run.messaging,
     prompts: step.definitions.prompts,
     report: step.input.run?.opened.report ?? null,
-    deferredTools: await readDeferredTools(run),
+    deferredTools: run.frame.kind === 'conversation' ? groups : undefined,
   });
 }
