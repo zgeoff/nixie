@@ -20,10 +20,27 @@ fi
 
 config=$app/preview/config.yaml
 
+# The route step costs seconds in a small container, so each command reuses the routed config while
+# its inputs stay the same: the route, the source config and the route step itself. The inputs file
+# records them, and any change writes the routed config again before the command runs.
 if [ -n "${NIXIE_PREVIEW_MODEL_ROUTE:-}" ]; then
   config=$state/config.yaml
-  bun --define NIXIE_TEST_BUILD=true "$app/apps/server/src/run-preview-route-config.ts" \
-    --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$config"
+  route_step=$app/apps/server/src/run-preview-route-config.ts
+
+  inputs=$(printf '%s\n' "$NIXIE_PREVIEW_MODEL_ROUTE" && cat "$app/preview/config.yaml" "$route_step" | sha256sum)
+
+  if [ ! -f "$config" ] || [ "$(cat "$config.inputs" 2> /dev/null)" != "$inputs" ]; then
+    staged=$config.$$
+    bun --define NIXIE_TEST_BUILD=true "$route_step" \
+      --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$staged" ||
+      {
+        rm -f "$staged"
+        exit 1
+      }
+    mv "$staged" "$config"
+    printf '%s\n' "$inputs" > "$config.inputs.$$"
+    mv "$config.inputs.$$" "$config.inputs"
+  fi
 fi
 
 exec bun --define NIXIE_TEST_BUILD=true "$app/apps/server/src/main.ts" "$@" \

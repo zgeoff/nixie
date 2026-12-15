@@ -83,6 +83,7 @@
     "elysia": "catalog:",
     "gunshi": "catalog:",
     "kysely": "catalog:",
+    "reflect-metadata": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "xstate": "catalog:",

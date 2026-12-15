@@ -142,10 +142,19 @@
         ]
       }
     ],
-    // the mock GitHub's lifecycle runs once per test file, as a preload would
+    // the mock GitHub's lifecycle runs once per test file, as a preload would, and the server's
+    // entry loads the reflect-metadata polyfill before its first import that needs it
     "import/no-unassigned-import": [
       "error",
-      { "allow": ["jest-extended", "**/augment-bun-test.ts", "**/run-github-mock"] }
+      {
+        "allow": [
+          "jest-extended",
+          "**/augment-bun-test.ts",
+          "**/run-github-mock",
+          "reflect-metadata",
+          "**/load-reflect-metadata"
+        ]
+      }
     ]
   },
   "overrides": [
