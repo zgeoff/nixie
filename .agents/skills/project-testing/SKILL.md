@@ -74,7 +74,8 @@ a lib.
 
 To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
 rerun a test file, pass its path to the command from the first row whose files match it, such as
-`bun run test:heavy <path>`. For a file under `e2e/`, see the next section.
+`bun run test:heavy <path>`. For a file under `e2e/`, follow
+[The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
 | Files                                                                                                               | Command                     | In CI                                |
 | ------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------ |

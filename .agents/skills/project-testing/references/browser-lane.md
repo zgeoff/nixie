@@ -28,7 +28,8 @@ rig, the test runner `@zgeoff/rig`, runs both commands:
   [E2e browser tests](./e2e-and-restic-lanes.md#e2e-browser-tests) describes.
 
 Name a new suite `<name>.browser.test.ts`, and put it next to the code it tests. The lane finds it
-by that name.
+by that name. Put an e2e journey in `apps/server/e2e/` instead, as
+[E2e browser tests](./e2e-and-restic-lanes.md#e2e-browser-tests) says.
 
 Each command first runs the `build:browser` script, which builds the web client once, so run the
 command again after you change the web client. The command then runs the suites one file after
@@ -59,7 +60,9 @@ another in one test process. Every file shares one Chrome and one global object:
   version differs from the pin, and sets `BUN_CHROME_PATH` to it. The computer and render guests run
   the Chrome that `playwright-core` installs, and
   `bun scripts/test-utils/check-playwright-chrome.ts` fails when that Chrome differs from the pin.
-  Run both browser lanes after a change.
+  After a change to the pin, run both browser lanes in CI with
+  `gh workflow run main.yml --ref <branch> -f tests='test-browser e2e-browser'`, because rig refuses
+  a whole lane outside CI.
 - **When the browser preload fails because Chrome did not start on another host, point Bun at a
   browser or let CI run the lane.** On such a host Bun starts the Chrome it finds on `PATH`, in a
   standard install location, or at `BUN_CHROME_PATH`. With no browser on the host, push the branch
