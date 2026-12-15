@@ -49,9 +49,9 @@ export interface ProposalAnswerInput {
   readonly choice: ProposalChoice;
   readonly ruleHash?: string | undefined;
 
-  // Trusts the place of a held call at this level beside the approval. It takes the place hash the
-  // card showed for that level.
-  readonly trust?: 'read' | 'act' | undefined;
+  // Marks the place of a held call known beside the approval. It takes the place hash the card
+  // showed.
+  readonly markKnown?: true | undefined;
   readonly placeHash?: string | undefined;
 
   // The places of a place.propose card that stay ticked, by their place in the list. Absent, every
@@ -201,18 +201,17 @@ export interface ProposalBody {
   // what the user may edit on a mail card; the subject only on a new mail
   readonly mailEdit?: { readonly subject: boolean };
 
-  // The place a held call reaches, in words, when the card offers to trust it, with the hash that
-  // each level's answer echoes.
+  // The place a held call reaches, in words, when the card offers to mark it known, with the hash
+  // that the answer echoes.
   readonly place?: {
     readonly words: string;
-    readonly readHash: string;
-    readonly actHash: string;
+    readonly hash: string;
   };
 
   // The places that a place.propose card lists, which the user ticks or unticks
   readonly places?: {
     readonly words: string;
-    readonly trust: 'read' | 'act';
+    readonly trust: 'known' | 'blocked';
     readonly why: string;
   }[];
 }
@@ -221,8 +220,8 @@ export interface ProposalHashes {
   readonly action: string;
   readonly rule: string | null;
 
-  // The hash of each "Trust this place" answer the card offers; null for a card with none.
-  readonly place?: { readonly read: string; readonly act: string } | null;
+  // The hash of the "Mark known" answer the card offers; null for a card with none.
+  readonly place?: { readonly hash: string } | null;
 }
 
 // actions, skills and the rule changes of definitions each register one

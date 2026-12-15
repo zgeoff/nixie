@@ -242,10 +242,10 @@ export function registerHarnessOperations(
     return answers.approved;
   });
 
-  // The owner's trust in one site, which no page adds yet: the entry goes in the directory, or its
-  // level changes when the site has one, as the passkey-gated card answer raises it. The next call
-  // decides under a snapshot that holds it. It returns the short ID of the entry.
-  link.registerOperation('trustPlace', schemas.trustPlace, async (request) => {
+  // Marks one site known, as the Mark known answer of a card does: the entry goes in the
+  // directory, or its mark changes when the site has one. The next call decides under a snapshot
+  // that holds it. It returns the short ID of the entry.
+  link.registerOperation('markPlaceKnown', schemas.markPlaceKnown, async (request) => {
     const placeContext = {
       log: context.log,
       definitions: context.definitions,
@@ -257,10 +257,10 @@ export function registerHarnessOperations(
     const written = await withWriteTransaction(context.log.writer, (tx) =>
       writePlaceLevelInTransaction(tx, placeContext, {
         key,
-        level: request.trust,
-        addedBy: 'you',
-        isUnblocking: true,
-        isLowering: true,
+        level: 'known',
+        addedBy: 'card',
+        isUnblocking: false,
+        isLowering: false,
       }),
     );
 

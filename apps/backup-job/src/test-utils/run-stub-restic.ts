@@ -3,7 +3,7 @@
 import { appendFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { z } from 'zod';
+import { isRecord } from '@zgeoff/std';
 
 const repository = process.env['RESTIC_REPOSITORY'] ?? '';
 const password = process.env['RESTIC_PASSWORD'] ?? '';
@@ -36,16 +36,14 @@ const parsed = parseArgs({
 
 const [command = '', ...rest] = parsed.positionals;
 
-const snapshotSchema = z.object({
-  id: z.string(),
-  time: z.string(),
-  hostname: z.string(),
-  paths: z.array(z.string()),
-  tags: z.array(z.string()),
-  blob: z.string(),
-});
-
-type Snapshot = z.infer<typeof snapshotSchema>;
+interface Snapshot {
+  readonly id: string;
+  readonly time: string;
+  readonly hostname: string;
+  readonly paths: readonly string[];
+  readonly tags: readonly string[];
+  readonly blob: string;
+}
 
 if (callLog !== undefined) {
   const call = JSON.stringify({ repository, args: argv, hasPassword: password !== '' });
@@ -80,9 +78,13 @@ if (!hasConfig) {
 
 const configText = await configFile.text();
 
-const config = z.object({ password: z.string() }).parse(JSON.parse(configText));
+const config: unknown = JSON.parse(configText);
 
-if (config.password !== password) {
+if (!isRecord(config) || typeof config['password'] !== 'string') {
+  fail(1, 'Fatal: invalid repository config');
+}
+
+if (config['password'] !== password) {
   fail(12, 'Fatal: wrong password or no key found');
 }
 
@@ -170,9 +172,42 @@ async function readSnapshots(): Promise<readonly Snapshot[]> {
     names.map(async (name) => {
       const text = await Bun.file(join(repository, 'snapshots', name)).text();
 
-      return snapshotSchema.parse(JSON.parse(text));
+      return parseSnapshot(JSON.parse(text));
     }),
   );
+}
+
+// Each command starts a fresh process. Loading a schema library for these two
+// small records took longer than running the command.
+function parseSnapshot(value: unknown): Snapshot {
+  if (!isRecord(value)) {
+    fail(1, 'Fatal: invalid snapshot');
+  }
+
+  return {
+    id: parseString(value['id']),
+    time: parseString(value['time']),
+    hostname: parseString(value['hostname']),
+    paths: parseStrings(value['paths']),
+    tags: parseStrings(value['tags']),
+    blob: parseString(value['blob']),
+  };
+}
+
+function parseString(value: unknown): string {
+  if (typeof value !== 'string') {
+    fail(1, 'Fatal: invalid snapshot field');
+  }
+
+  return value;
+}
+
+function parseStrings(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    fail(1, 'Fatal: invalid snapshot list');
+  }
+
+  return value.map((item: unknown) => parseString(item));
 }
 
 function fail(code: number, message: string): never {

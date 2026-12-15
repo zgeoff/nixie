@@ -83,6 +83,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     ...(isTest ? {} : { homeEnv: imageHomeEnv, legacyHomeEnv: legacyImageHomeEnv }),
     deniedRanges,
     timeZone: options.config.time.default_zone,
+    ...(computerConfig.locale === undefined ? {} : { locale: computerConfig.locale }),
     scans: makeUnexemptScans({
       findSecret,
       findOwnSecret,

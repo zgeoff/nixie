@@ -1,31 +1,35 @@
 import type { PlaceKey } from './types';
 
-// Nixie keeps your place levels as rules with these IDs. The pair for sites and mail domains goes to
-// the repo export, and the same rules with `-personal` for addresses, phone numbers and handles stay
-// out of it, as the directory keeps those out of places.yaml.
-export const placeRuleBases = ['blocked', 'read', 'act', 'limits'] as const;
-
-export type PlaceRuleBase = (typeof placeRuleBases)[number];
-
+// Nixie keeps your blocked places as a deny rule with one of these IDs. The `-personal` rule holds
+// addresses, phone numbers and handles, which stay out of the repo export. Any other rule ID is an
+// ordinary rule, an older release's place-read and place-act included.
 export type PlaceRuleScope = 'sites' | 'personal';
 
-const personalSuffix = '-personal';
-
-export function toPlaceRuleID(base: PlaceRuleBase, scope: PlaceRuleScope): string {
-  return `place-${base}${scope === 'personal' ? personalSuffix : ''}`;
+export function toPlaceRuleID(scope: PlaceRuleScope): string {
+  return scope === 'personal' ? 'place-blocked-personal' : 'place-blocked';
 }
 
-export const placeRuleIDs: readonly string[] = placeRuleBases.flatMap((base) => [
-  toPlaceRuleID(base, 'sites'),
-  toPlaceRuleID(base, 'personal'),
-]);
+export const placeRuleIDs: readonly string[] = [toPlaceRuleID('sites'), toPlaceRuleID('personal')];
 
 export function isPlaceRuleID(id: string): boolean {
   return placeRuleIDs.includes(id);
 }
 
-// A site or a mail domain goes to the rules of the repo export, and every other key to the personal
-// rules.
+// An older release wrote place-read and place-act rules that never covered a call naming no place.
+// They keep that reach, so the upgrade adds no allow the user never wrote.
+const legacyPlaceRuleIDs: ReadonlySet<string> = new Set([
+  'place-read',
+  'place-act',
+  'place-read-personal',
+  'place-act-personal',
+]);
+
+export function isLegacyPlaceRuleID(id: string): boolean {
+  return legacyPlaceRuleIDs.has(id);
+}
+
+// A site or a mail domain goes to the rule of the repo export, and every other key to the personal
+// rule.
 export function pickPlaceRuleScope(key: PlaceKey): PlaceRuleScope {
   return key.kind === 'site' || key.kind === 'mail_domain' ? 'sites' : 'personal';
 }

@@ -21,6 +21,8 @@ export { removeEndedTasksKeys } from '../../task/remove-ended-tasks-keys';
 export type { RunToolOptions } from '../../task/pick-run-tools';
 export { pickRunTools } from '../../task/pick-run-tools';
 export { startLoopGuest } from '../../loop/start-loop-guest';
+export { runOneOffRequest } from '../../loop/run-one-off-request';
+export type { OneOffOptions, OneOffRequest } from '../../loop/run-one-off-request';
 
 export type {
   LoopSettings,

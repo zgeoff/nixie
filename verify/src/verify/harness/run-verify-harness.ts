@@ -31,6 +31,7 @@ import { collectActionProposals } from './collect-action-proposals';
 import { spendRouteModel } from './constants';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
+import { markSiteKnown } from './mark-site-known';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
 import type { CallState } from './run-call-step';
 import { runCallStep } from './run-call-step';
@@ -45,7 +46,6 @@ import { startAPIRelay } from './start-api-relay';
 import { startFakeRateSite } from './start-fake-rate-site';
 import { startHarnessCheckout } from './start-harness-checkout';
 import { startHarnessSite } from './start-harness-site';
-import { trustSite } from './trust-site';
 import { writeRecordLines } from './write-record-lines';
 
 interface RunningState {
@@ -363,8 +363,8 @@ export async function runVerifyHarness(): Promise<void> {
 
       return runDeviceLayout(api.client, nixie.model, { ...layout, step: layout.step });
     },
-    trustSite: (domain, trust) =>
-      trustSite((operation, args) => server.request(operation, args), domain, trust),
+    markSiteKnown: (domain) =>
+      markSiteKnown((operation, args) => server.request(operation, args), domain),
 
     // the browser that `bun verify` drives can't tap a passkey, so the harness signs in for it
     connectGoogle: async () => {

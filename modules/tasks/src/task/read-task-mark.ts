@@ -12,33 +12,46 @@ export interface TaskMark {
 // that no start made has no mark, and a creation record with no mark reads as kept. The caller
 // passes its write transaction when it acts on the answer.
 export async function readTaskMark(db: Kysely<unknown>, taskID: string): Promise<TaskMark | null> {
-  const tables = db.$extendTables<TasksTables>();
+  const marks = await readTaskMarks(db, [taskID]);
 
-  const task = await tables
+  return marks.get(taskID) ?? null;
+}
+
+export async function readTaskMarks(
+  db: Kysely<unknown>,
+  taskIDs: readonly string[],
+): Promise<ReadonlyMap<string, TaskMark>> {
+  if (taskIDs.length === 0) {
+    return new Map();
+  }
+
+  const tasks = await db
+    .$extendTables<TasksTables>()
     .selectFrom('tasks')
     .innerJoin('records', 'records.sequence', 'tasks.created_sequence')
-    .select(['tasks.started_by', 'records.payload'])
-    .where('tasks.task_id', '=', taskID)
-    .executeTakeFirst();
+    .select(['tasks.task_id', 'records.payload'])
+    .select((eb) =>
+      eb
+        .selectFrom('records as changes')
+        .select('changes.payload')
+        .whereRef('changes.thread', '=', 'tasks.task_id')
+        .where('changes.kind', '=', 'task.mark_set')
+        .orderBy('changes.sequence', 'desc')
+        .limit(1)
+        .as('latest_mark'),
+    )
+    .where('tasks.task_id', 'in', taskIDs)
+    .where('tasks.started_by', 'is not', null)
+    .execute();
 
-  if (task === undefined || task.started_by === null) {
-    return null;
-  }
+  return new Map(
+    tasks.map((task) => {
+      const disposable =
+        task.latest_mark === null
+          ? (taskCreatedCodec.decode(parseJSONObject(task.payload)).disposable ?? false)
+          : taskMarkSetCodec.decode(parseJSONObject(task.latest_mark)).disposable;
 
-  const change = await tables
-    .selectFrom('records')
-    .select('payload')
-    .where('thread', '=', taskID)
-    .where('kind', '=', 'task.mark_set')
-    .orderBy('sequence', 'desc')
-    .limit(1)
-    .executeTakeFirst();
-
-  if (change !== undefined) {
-    return { disposable: taskMarkSetCodec.decode(parseJSONObject(change.payload)).disposable };
-  }
-
-  const created = taskCreatedCodec.decode(parseJSONObject(task.payload));
-
-  return { disposable: created.disposable ?? false };
+      return [task.task_id, { disposable }];
+    }),
+  );
 }

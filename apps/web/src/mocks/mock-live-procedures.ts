@@ -3,7 +3,12 @@ import type { LiveTopic } from '@heynixie/contract';
 import { withEventMeta } from '@orpc/server';
 import { deviceStore } from './device-store';
 import { mockImplementer } from './mock-implementer';
-import { mockLive, subscribeToMockChanged, waitForMockDeviceEnd } from './mock-live';
+import {
+  mockLive,
+  subscribeToMockActivity,
+  subscribeToMockChanged,
+  waitForMockDeviceEnd,
+} from './mock-live';
 import { requireMockSession } from './require-mock-session';
 import { startMockChangeBridge } from './start-mock-change-bridge';
 import { store } from './store';
@@ -68,6 +73,7 @@ export const mockLiveProcedures = {
 };
 
 interface PageStream {
+  readonly activity?: true | undefined;
   readonly afterSequence?: number | undefined;
   readonly clipPayloads?: boolean | undefined;
   readonly thread?: string | undefined;
@@ -80,6 +86,17 @@ async function* streamPage(stream: PageStream) {
   const pending = new Set<LiveTopic>();
 
   const wake = { resolve: (): void => {} };
+  const activity: { text?: string | null } = {};
+
+  if (stream.activity) {
+    subscribeToMockActivity((thread, text) => {
+      if (thread === stream.thread) {
+        activity.text = text;
+
+        wake.resolve();
+      }
+    }, signal);
+  }
 
   subscribeToMockChanged((topics) => {
     for (const topic of topics) {
@@ -120,6 +137,13 @@ async function* streamPage(stream: PageStream) {
 
       pending.clear();
       yield { kind: 'changed' as const, topics };
+    }
+
+    if (activity.text !== undefined && stream.thread !== undefined) {
+      const text = activity.text;
+
+      delete activity.text;
+      yield { kind: 'activity' as const, thread: stream.thread, text };
     }
 
     await new Promise<void>((resolve) => {

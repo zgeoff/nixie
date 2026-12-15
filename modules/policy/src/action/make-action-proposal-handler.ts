@@ -26,7 +26,7 @@ import { probeActionEntryChanged } from './probe-action-entry-changed';
 import { checkApproval, queueAction } from './queue-action';
 import { readProposedRecords } from './read-proposed-records';
 import { toExpectations } from './to-expectations';
-import { writeApprovalTrusts } from './write-approval-trusts';
+import { writeApprovalPlaces } from './write-approval-places';
 
 interface AlwaysAllowChange {
   readonly ruleID: string;
@@ -159,7 +159,7 @@ export interface ActionHandlerDeps {
   // Writes a record on the proposal's thread. A task that is still open takes it as an inbox record.
   readonly writeThreadRecord: (tx: Transaction<unknown>, input: RecordInput) => Promise<void>;
 
-  // The directory an approval writes to, for a trust answer and for an approved place.propose.
+  // The directory an approval writes to, for a Mark known answer and for an approved place.propose.
   // Absent, such an answer is refused.
   readonly readPlaces?: () => PlaceContext | null;
 
@@ -280,9 +280,7 @@ function toBody(
   const proposed = payload.tool === 'place.propose' ? parseProposedPlaces(erasable.input) : null;
 
   return {
-    ...(offer === null
-      ? {}
-      : { place: { words: offer.words, readHash: offer.readHash, actHash: offer.actHash } }),
+    ...(offer === null ? {} : { place: { words: offer.words, hash: offer.hash } }),
     ...(proposed?.status === 'ok'
       ? {
           places: proposed.places.map((place) => ({
@@ -380,7 +378,7 @@ async function readHashes(
     // a card that shows an entry that changed since is stale, so its answer is a conflict
     action: isChanged ? `${row.actionHash}:entry_changed` : row.actionHash,
     rule: row.ruleHash,
-    place: offer === null ? null : { read: offer.readHash, act: offer.actHash },
+    place: offer === null ? null : { hash: offer.hash },
   };
 }
 
@@ -433,7 +431,7 @@ async function writeAnswer(
   const placeRefusal =
     isDeclined || trusted === null
       ? null
-      : await writeApprovalTrusts(
+      : await writeApprovalPlaces(
           deps.readPlaces,
           tx,
           {
@@ -466,7 +464,7 @@ async function writeAnswer(
       answer: isDeclined ? 'declined' : 'approved',
       identityID: answer.identityID,
       choice: answer.choice,
-      ...(answer.trust === undefined ? {} : { trust: answer.trust }),
+      ...(answer.markKnown === undefined ? {} : { markedKnown: true as const }),
       ...(groupHash === undefined ? {} : { groupHash }),
       ...(queued === null ? {} : { actionID: queued.actionID }),
       ...(edit.status === 'edited' ? { editedActionHash: edit.actionHash } : {}),

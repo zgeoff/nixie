@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.175.0](https://github.com/zgeoff/nixie/compare/v0.174.3...v0.175.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **policy:** remove the read and act levels of places ([#2113](https://github.com/zgeoff/nixie/issues/2113))
+
+### Features
+
+* **policy:** remove the read and act levels of places ([#2113](https://github.com/zgeoff/nixie/issues/2113)) ([27f83a6](https://github.com/zgeoff/nixie/commit/27f83a65c8eaebaac244ab02a58467141e853ce5))
+
+
+### Bug Fixes
+
+* **api:** return only the requested task when a job is withdrawn ([#2116](https://github.com/zgeoff/nixie/issues/2116)) ([858c1cf](https://github.com/zgeoff/nixie/commit/858c1cf67811597eb351810cc42e931fb3ccca67))
+
+
+### Performance Improvements
+
+* **api:** batch proposal lookups during live replay ([#2118](https://github.com/zgeoff/nixie/issues/2118)) ([013467b](https://github.com/zgeoff/nixie/commit/013467bb81ce29344d2a8ccebe36bb629e12d324))
+* **api:** count only the records in a thread page ([#2111](https://github.com/zgeoff/nixie/issues/2111)) ([f09b1fe](https://github.com/zgeoff/nixie/commit/f09b1fea8edb717e2a8d9b0870be62e6dec53bea))
+* **api:** read only the task profiles named in messages ([#2114](https://github.com/zgeoff/nixie/issues/2114)) ([69593cb](https://github.com/zgeoff/nixie/commit/69593cb61e3ecbcca3c2cca0847c0d3e90af1418))
+* **memory:** count recall usage without rescanning every call ([#2119](https://github.com/zgeoff/nixie/issues/2119)) ([4788896](https://github.com/zgeoff/nixie/commit/4788896b435c6e26e27b99769b90f91235176870))
+* **memory:** read recalled versions in batches ([#2117](https://github.com/zgeoff/nixie/issues/2117)) ([f3c1586](https://github.com/zgeoff/nixie/commit/f3c1586c86232e6c1eae80d08e3013dadbb52925))
+* **memory:** read saved dates directly from creation records ([#2123](https://github.com/zgeoff/nixie/issues/2123)) ([5b6f57b](https://github.com/zgeoff/nixie/commit/5b6f57b6c9e61db68bb5d9acf225100968cd1ddc))
+* **tasks:** batch runner and mark reads for task lists ([#2110](https://github.com/zgeoff/nixie/issues/2110)) ([3cbeb4d](https://github.com/zgeoff/nixie/commit/3cbeb4d05aced52794f61e719dcc809402594fe0))
+* **tasks:** limit ended run lookups to the tasks on the page ([#2120](https://github.com/zgeoff/nixie/issues/2120)) ([23e2730](https://github.com/zgeoff/nixie/commit/23e273043d93e3a3c4823d1795e0555d24e9717f))
+* **tasks:** read only the newest run for each listed task ([#2122](https://github.com/zgeoff/nixie/issues/2122)) ([035a84d](https://github.com/zgeoff/nixie/commit/035a84d3a48889a802c63c8ecb31f2b731ee8df1))
+* **tasks:** reuse creation records when reading task briefs ([#2121](https://github.com/zgeoff/nixie/issues/2121)) ([2091ff4](https://github.com/zgeoff/nixie/commit/2091ff4b9590c14acb90f578e336be82ca2f7fd7))
+
+## [0.174.3](https://github.com/zgeoff/nixie/compare/v0.174.2...v0.174.3) (2026-12-15)
+
+
+### Performance Improvements
+
+* **backup:** reduce startup cost for each test command ([#2102](https://github.com/zgeoff/nixie/issues/2102)) ([244dfef](https://github.com/zgeoff/nixie/commit/244dfef2679e404b135a319190f5cb28c9b0ebbd))
+
+## [0.174.2](https://github.com/zgeoff/nixie/compare/v0.174.1...v0.174.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update playwright-core to v1.65.2 ([#1897](https://github.com/zgeoff/nixie/issues/1897)) ([897b864](https://github.com/zgeoff/nixie/commit/897b8646f79301ad49bea738d998c77b781a570b))
+* **deps:** update weekly updates ([#1849](https://github.com/zgeoff/nixie/issues/1849)) ([22dd26b](https://github.com/zgeoff/nixie/commit/22dd26bc8ea8e2b955498d9b7e95a14300254c60))
+
 ## [0.174.1](https://github.com/zgeoff/nixie/compare/v0.174.0...v0.174.1) (2026-12-15)
 
 

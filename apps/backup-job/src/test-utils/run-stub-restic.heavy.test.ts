@@ -15,6 +15,67 @@ async function setupTest() {
   return { directory, restic, repository: join(directory, 'repo') };
 }
 
+test('it rejects a repository config without a password field', async () => {
+  const ctx = await setupTest();
+
+  const env = { RESTIC_REPOSITORY: ctx.repository };
+
+  await $`${ctx.restic} init`.env(env).quiet();
+
+  await writeFile(join(ctx.repository, 'config'), '{}');
+
+  const probe = await $`${ctx.restic} cat config`.env(env).nothrow().quiet();
+
+  expect({ code: probe.exitCode, stderr: probe.stderr.toString() }).toStrictEqual({
+    code: 1,
+    stderr: 'Fatal: invalid repository config\n',
+  });
+});
+
+test.each([
+  { input: [], message: 'invalid snapshot' },
+  {
+    input: { id: 'one', time: 'then', hostname: 'local', paths: 'a', tags: [], blob: 'a' },
+    message: 'invalid snapshot list',
+  },
+  {
+    input: { id: 'one', time: 'then', hostname: 'local', paths: [], tags: [1], blob: 'a' },
+    message: 'invalid snapshot field',
+  },
+])('it rejects a malformed snapshot with $message', async (row) => {
+  const ctx = await setupTest();
+
+  const env = { RESTIC_REPOSITORY: ctx.repository };
+
+  await $`${ctx.restic} init`.env(env).quiet();
+
+  await writeFile(join(ctx.repository, 'snapshots', 'one.json'), JSON.stringify(row.input));
+
+  const result = await $`${ctx.restic} snapshots`.env(env).nothrow().quiet();
+
+  expect({ code: result.exitCode, stderr: result.stderr.toString() }).toStrictEqual({
+    code: 1,
+    stderr: `Fatal: ${row.message}\n`,
+  });
+});
+
+test('it lists only the fields in a snapshot', async () => {
+  const ctx = await setupTest();
+
+  const env = { RESTIC_REPOSITORY: ctx.repository };
+
+  await $`${ctx.restic} init`.env(env).quiet();
+
+  const snapshot = { id: 'one', time: 'then', hostname: 'local', paths: [], tags: [], blob: 'a' };
+  const contents = JSON.stringify({ ...snapshot, extra: true });
+
+  await writeFile(join(ctx.repository, 'snapshots', 'one.json'), contents);
+
+  const result = await $`${ctx.restic} snapshots`.env(env).quiet();
+
+  expect(result.json()).toStrictEqual([snapshot]);
+});
+
 test('it exits 10 for a repository that does not exist, as restic does', async () => {
   const ctx = await setupTest();
 

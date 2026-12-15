@@ -85,6 +85,15 @@ export async function readTaskList(
       'tasks.definition_id',
       'records.recorded_at',
     ])
+    .select((eb) =>
+      eb
+        .selectFrom('task_runs')
+        .select('ended')
+        .whereRef('task_runs.task_id', '=', 'tasks.task_id')
+        .orderBy('opened_sequence', 'desc')
+        .limit(1)
+        .as('newest_end'),
+    )
     .where(
       'tasks.task_id',
       'in',
@@ -110,24 +119,6 @@ export async function readTaskList(
     .execute();
 
   const waitingOn = new Map(waits.map((wait) => [wait.from_task, wait.to_task]));
-
-  const runRows = await db
-    .selectFrom('task_runs')
-    .select(['task_id', 'ended'])
-    .where(
-      'task_id',
-      'in',
-      rows.map((row) => row.task_id),
-    )
-    .orderBy('opened_sequence')
-    .execute();
-
-  const newestRunEnds = new Map(
-    runRows.map((run) => [
-      run.task_id,
-      run.ended === null ? null : taskRunEndedCodec.decode(parseJSONObject(run.ended)).cause,
-    ]),
-  );
 
   const created = await readRecords(context.log, {
     afterSequence: 0,
@@ -162,7 +153,10 @@ export async function readTaskList(
             model: models.get(row.task_id) ?? null,
             wakeable: profile.wakeable,
             definitionID: row.definition_id,
-            newestRunEnd: newestRunEnds.get(row.task_id) ?? null,
+            newestRunEnd:
+              row.newest_end === null
+                ? null
+                : taskRunEndedCodec.decode(parseJSONObject(row.newest_end)).cause,
             ...(target === undefined ? {} : { waitingOn: target }),
           },
         ];

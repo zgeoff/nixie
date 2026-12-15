@@ -6,8 +6,8 @@ older release's compatibility with the database, configuration and shared format
 [release compatibility](../architecture/platform/releases.md#database-upgrades-and-rollback).
 
 nixie reads definitions and config only as the running release defines them. Change the definitions
-repo as soon as the new release runs, because the release before it may refuse what the new one
-needs.
+repo when the new release runs, because the release before it may refuse what the new one needs. A
+step below says when to change something earlier.
 
 ## Upgrade
 
@@ -69,8 +69,6 @@ needs.
      still holds it. Write a [place rule](../architecture/policy/decision-point.md#place-rules) in a
      rules file for each trust other than known.
 
-   Expect a passkey check when you trust a place from an approval card, at read as well as at act.
-
    If the release notes change the API's wire format, nixie and every client need the same release.
    Deploy the web client as soon as the server is ready, in the order for your platform below. Until
    the web client rolls out, the old web client's calls fail. Then reload each browser tab that was
@@ -126,6 +124,14 @@ needs.
      config adds or widens applies at start, and an open or lapsed proposal for one closes at that
      start. A server that an earlier release held after you declined it stays held: change its
      entry, or remove it and add it again, to apply it.
+
+   If you upgrade to the release that removes the read and act levels of places, do this step after
+   you deploy. A place is known or blocked now, and your rules decide what each may do. A rule named
+   `place-read`, `place-act`, `place-read-personal`, `place-act-personal` or `place-limits` stays in
+   force as an ordinary rule that still covers only calls that name a place: find it on the rules
+   page, and edit or delete it there. Marking a place known needs no passkey check now. Upgrade the
+   web client too, then reload each tab, because the old client sends the levels that the API
+   refuses.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see

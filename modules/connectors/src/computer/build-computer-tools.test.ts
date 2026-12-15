@@ -1,6 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildActionHash } from '@heynixie/policy/action';
-import { buildPlaceRuleBody } from '@heynixie/policy/place';
 import {
   buildAllowingDecisionPoint,
   buildPolicyCall,
@@ -554,7 +553,7 @@ test('it allows a click on a plain link to a site you have not marked, under the
   expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-reads' } });
 });
 
-test('it allows a click on a control that acts on a site at Act, under the place rule for acting', async () => {
+test('it allows a click on a control that acts on a site under a stored place-act rule, as an ordinary allow rule', async () => {
   const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });
 
   await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
@@ -563,14 +562,16 @@ test('it allows a click on a control that acts on a site at Act, under the place
 
   invariant('destinations' in prepared, 'the click is prepared');
 
-  const placeAct = buildPlaceRuleBody('act', ['site.test']);
-
-  invariant(placeAct, 'the place rule for acting has a body');
-
   const decide = readStarterDecisionPoint((tool) => ctx.tool(tool).declaration, {
     readInputs: () =>
       Promise.resolve({
-        rules: [buildRuleEntry('place-act', placeAct)],
+        rules: [
+          buildRuleEntry('place-act', {
+            outcome: 'allow',
+            effects: ['read', 'fetch', 'write', 'send'],
+            destinations: ['site.test'],
+          }),
+        ],
         places: [],
         tools: new Map(),
       }),

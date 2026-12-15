@@ -11,20 +11,16 @@ interface PasskeyQuery {
 
 const gatedChoices = new Set(['approve', 'always_allow']);
 
-// The passkey step, between the check of the offered choices and the kind's handler. A trust of the
-// place, at read or at act, takes one on any row, because it widens the place rules. An approval of a row that needs a fresh tap takes one whatever
-// its risk class says, and a host command never gives it.
+// The passkey step, between the check of the offered choices and the kind's handler. An approval of a row that
+// needs a fresh tap takes one whatever its risk class says, and a host command never gives it. A
+// Mark known answer takes none, because it widens nothing past what the rules say about @known.
 export async function checkPasskey(
   tx: Transaction<unknown>,
   gate: PasskeyGate | undefined,
   query: PasskeyQuery,
 ): Promise<AnswerRefusal | null> {
   const tap = gatedChoices.has(query.answer.choice) ? await readFreshTap(tx, query.row) : null;
-
-  const isGated =
-    tap !== null ||
-    pickPasskeyChoices(query.row).includes(query.answer.choice) ||
-    query.answer.trust !== undefined;
+  const isGated = tap !== null || pickPasskeyChoices(query.row).includes(query.answer.choice);
 
   if (!isGated) {
     return null;

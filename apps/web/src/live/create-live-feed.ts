@@ -9,6 +9,7 @@ interface LiveView {
   readonly thread: string;
   readonly afterSequence: number;
   readonly onRecord: (record: ReadonlyDeep<LogRecord>) => void;
+  readonly onActivity?: (text: string | null) => void;
 
   // runs on each open of the view's stream, a reconnect included
   readonly onOpened?: () => void;
@@ -118,6 +119,11 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       onRecord: (record) => {
         view?.onRecord(record);
       },
+      onActivity: (text) => {
+        if (state.live === connection && state.views.at(-1) === view) {
+          view?.onActivity?.(text);
+        }
+      },
       onChanged: options.invalidate,
       onAttempt: (failures) => {
         if (!connection.controller.signal.aborted) {
@@ -186,6 +192,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       };
     },
     follow: (view) => {
+      state.views.at(-1)?.onActivity?.(null);
       state.views = [...state.views, view];
       state.retained += 1;
 

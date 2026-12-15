@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { PolicyTables } from '../policy/policy-tables';
 import { toMark } from './read-places';
 import type { DirectoryMark } from './types';
-import { placeLevels } from './types';
+import { storedPlaceLevels } from './types';
 
 // The place ID and the mark of each marked entry in the directory now, by ID: the list that a
 // definitions snapshot holds, never a key. nameSequence names the change record the entry's name
@@ -14,7 +14,7 @@ export interface PlaceRef {
   readonly nameSequence?: number;
 }
 
-const levelSchema = z.enum(placeLevels);
+const levelSchema = z.enum(storedPlaceLevels);
 
 export async function readPlaceRefs(db: Kysely<unknown>): Promise<readonly PlaceRef[]> {
   const rows = await db

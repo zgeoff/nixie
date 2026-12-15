@@ -1,7 +1,6 @@
 import { readActionCounts } from '@heynixie/actions';
 import { readOwnerMessageTakers } from '@heynixie/tasks/inbox';
-import type { TaskRunnerResolution } from '@heynixie/tasks/runner';
-import { pickResolvedControls, waitAtFaultPoint } from '@heynixie/tasks/runner';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { readNewestRun, readOpenRun } from '@heynixie/tasks/runs';
 import type { ListedTaskState, readTaskDirectory } from '@heynixie/tasks/task';
 import {
@@ -10,11 +9,10 @@ import {
   readListedRunnerFields,
   readTaskClosedBy,
   readTaskList,
-  readTaskMark,
+  readTaskMarks,
   readTasksPausedByNixie,
 } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
 import type { APIContext } from '../types';
 import { parseListedSession } from './parse-listed-session';
 import { pickShownTaskState } from './pick-shown-task-state';
@@ -64,16 +62,8 @@ export async function readListedTasks(
   const takers = await readOwnerMessageTakers(context, listedIDs);
   const counts = await readActionCounts(context, listedIDs);
   const pausedByNixie = await readTasksPausedByNixie(context.log.writer.db, listedIDs);
-
-  const runners = await Promise.all(
-    listedIDs.map((taskID) => context.runners.resolve(context, taskID)),
-  );
-
   const runnerViews = await readListedRunnerFields(context, listedIDs);
-
-  const marks = await Promise.all(
-    listedIDs.map((taskID) => readTaskMark(context.log.writer.db, taskID)),
-  );
+  const marks = await readTaskMarks(context.log.writer.db, listedIDs);
 
   const ownStates = listed.map((task) => pickListedTaskState(task));
 
@@ -99,9 +89,8 @@ export async function readListedTasks(
 
   return listed.map((task, index) => {
     const actions = counts.get(task.id);
-    const runner = runners[index];
+    const runner = runnerViews.get(task.id);
     const closedBy = closedByTask.get(task.id);
-    const session = parseListedSession(runnerViews.get(task.id)?.fields);
 
     invariant(actions);
     invariant(runner);
@@ -110,9 +99,9 @@ export async function readListedTasks(
       actions,
       brief: task.brief,
       closedBy: closedBy ?? undefined,
-      controls: [...pickResolvedControls(runner)],
+      controls: [...runner.controls],
       definitionID: task.definitionID ?? undefined,
-      disposable: marks[index]?.disposable ?? null,
+      disposable: marks.get(task.id)?.disposable ?? null,
       fire: fires[index],
       isPauseRequested: task.isPauseRequested,
       isPausedByNixie: pausedByNixie.has(task.id),
@@ -125,8 +114,8 @@ export async function readListedTasks(
       ),
       name: task.name,
       nextRunAt: nextRuns[index] ?? undefined,
-      runner: toRunnerKey(runner),
-      session,
+      runner: runner.runner,
+      session: parseListedSession(runner.fields),
       state: task.state,
       taskID: task.id,
       wakeable: task.wakeable,
@@ -164,13 +153,4 @@ async function readTaskFire(context: APIContext, taskID: string) {
   const newest = await readNewestRun(db, taskID);
 
   return newest === null ? null : readTaskRunFire(context, newest);
-}
-
-// An unknown stored key lists as it is stored.
-function toRunnerKey(resolution: TaskRunnerResolution): string {
-  return match(resolution)
-    .with({ status: 'found' }, (found) => found.definition.key)
-    .with({ status: 'unknown' }, (unknown) => unknown.key)
-    .with({ status: 'none' }, () => '')
-    .exhaustive();
 }

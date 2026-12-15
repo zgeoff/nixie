@@ -55,7 +55,7 @@ export function createPasskeyAnswerGate(
           actionHash: answer.actionHash ?? '',
           choice: answer.choice,
           ...(answer.ruleHash === undefined ? {} : { ruleHash: answer.ruleHash }),
-          ...(answer.trust === undefined ? {} : { trust: answer.trust }),
+          ...(answer.markKnown === undefined ? {} : { markKnown: answer.markKnown }),
           ...(answer.placeHash === undefined ? {} : { placeHash: answer.placeHash }),
           ...(answer.tickedPlaces === undefined ? {} : { tickedPlaces: [...answer.tickedPlaces] }),
         },
@@ -91,7 +91,7 @@ async function checkFreshTap(
   const answer = fresh.answer;
 
   // the binding names the proposal and its hash alone, so an answer that asks for more is not covered
-  if (answer.choice !== 'approve' || answer.trust !== undefined) {
+  if (answer.choice !== 'approve' || answer.markKnown !== undefined) {
     return { error: 'PASSKEY_FAILED', reason: 'binding' };
   }
 

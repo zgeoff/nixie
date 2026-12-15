@@ -4,7 +4,7 @@ import { ResponseHeadersPlugin } from '@orpc/server/plugins';
 import { mockAPIRouter } from './mock-api-router';
 
 const handler = new RPCHandler(mockAPIRouter, {
-  errorStatusMap: HANDLER_ERROR_STATUS_MAP,
+  errorStatuses: HANDLER_ERROR_STATUS_MAP,
   plugins: [new ResponseHeadersPlugin()],
 });
 

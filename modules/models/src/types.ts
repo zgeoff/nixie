@@ -63,7 +63,12 @@ export interface TaskRunLimits {
 
 export interface ModelsConfig {
   readonly profiles: Readonly<Record<string, HarnessProfile>>;
-  readonly roles: Readonly<Partial<Record<ModelRole, string>>> & { readonly conversation: string };
+
+  // Only assistant roles fall back to conversation. Without an activity profile we make no call.
+  readonly roles: Readonly<Partial<Record<ModelRole, string>>> & {
+    readonly conversation: string;
+    readonly activity?: string;
+  };
   readonly selectable: readonly SelectableModel[];
   readonly limits: {
     readonly taskRun: { readonly default: TaskRunLimits; readonly max: TaskRunLimits };

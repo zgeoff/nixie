@@ -171,6 +171,11 @@ export interface TaskRunnerRegistry {
     taskID: string,
   ) => Promise<TaskRunnerResolution>;
 
+  readonly resolveMany: (
+    context: Pick<TasksContext, 'log'>,
+    taskIDs: readonly string[],
+  ) => Promise<ReadonlyMap<string, TaskRunnerResolution>>;
+
   // the tasks whose sandboxes the restart sweep keeps: the fixed tasks of each runner that keeps sandboxes,
   // and each open started task that resolves to one
   readonly readKeptSandboxOwners: (

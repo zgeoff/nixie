@@ -12,9 +12,10 @@ export interface ApprovedCallFacts {
   readonly destinations: readonly string[];
 }
 
-// Writes what an approval trusts beside its action: the place a trust answer names, or the ticked
-// places of an approved place.propose. A refusal writes nothing.
-export async function writeApprovalTrusts(
+// Writes the places an approval marks beside its action: the place that a Mark known answer names,
+// or the ticked places of an approved place.propose. A refusal writes nothing. Marking a place
+// known needs no passkey, because it widens nothing past what the rules say about @known.
+export async function writeApprovalPlaces(
   readPlaces: (() => PlaceContext | null) | undefined,
   tx: Transaction<unknown>,
   call: ApprovedCallFacts,
@@ -22,7 +23,7 @@ export async function writeApprovalTrusts(
 ): Promise<ProposalRefusal | null> {
   const places = readPlaces?.() ?? null;
 
-  if (answer.trust !== undefined) {
+  if (answer.markKnown !== undefined) {
     const offer = buildCardPlaceOffer(call.destinations);
 
     if (offer === null) {
@@ -33,15 +34,15 @@ export async function writeApprovalTrusts(
       return { error: 'NOT_ALLOWED', reason: 'places_unavailable' };
     }
 
-    const trusted = await places.writeLevel(tx, {
+    const marked = await places.writeLevel(tx, {
       key: offer.key,
-      level: answer.trust,
+      level: 'known',
       addedBy: 'card',
       isUnblocking: false,
       isLowering: false,
     });
 
-    return toRefusal(trusted);
+    return toRefusal(marked);
   }
 
   if (call.tool !== 'place.propose') {
@@ -67,25 +68,26 @@ export async function writeApprovalTrusts(
   for (const line of lines) {
     invariant(places, 'a ticked place needs the directory');
 
-    // an approval of a proposal takes the passkey check, so it may lift a block
+    // an approval of a proposal takes the passkey check, so it may lift a block, and a block it
+    // approves may lower a place that is known now
     await places.writeLevel(tx, {
       key: line.key,
       level: line.trust,
       addedBy: 'proposal',
       isUnblocking: true,
-      isLowering: false,
+      isLowering: line.trust === 'blocked',
     });
   }
 
   return null;
 }
 
-function toRefusal(trusted: PlaceLevelResult): ProposalRefusal | null {
-  if (trusted.status === 'blocked') {
+function toRefusal(written: PlaceLevelResult): ProposalRefusal | null {
+  if (written.status === 'blocked') {
     return { error: 'NOT_ALLOWED', reason: 'place_blocked' };
   }
 
-  return trusted.status === 'refused'
-    ? { error: 'NOT_ALLOWED', reason: `place_${trusted.fault}` }
+  return written.status === 'refused'
+    ? { error: 'NOT_ALLOWED', reason: `place_${written.fault}` }
     : null;
 }

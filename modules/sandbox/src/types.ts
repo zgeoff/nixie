@@ -3,6 +3,7 @@ import type { CheckedTables } from '@heynixie/db/migration';
 // The kinds of sandbox that nixie builds in every deployment.
 export type CoreSandboxKind =
   | 'conversation'
+  | 'activity'
   | 'worker'
   | 'code_run'
   | 'fetch'

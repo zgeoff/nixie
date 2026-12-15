@@ -81,8 +81,8 @@ async function setupTest() {
     site: { kind: 'site', domain: 'tickets.example.com', subdomains: false } satisfies PlaceKey,
     proposal: {
       places: [
-        { place: 'tickets.example.com', trust: 'act', why: 'You book here every week.' },
-        { place: '*.library.example.org', trust: 'read', why: 'Your library splits its catalog.' },
+        { place: 'tickets.example.com', trust: 'known', why: 'You book here every week.' },
+        { place: '*.library.example.org', trust: 'blocked', why: 'Your library sells your data.' },
       ],
     },
     hold: async (call: HeldCall) => {
@@ -142,7 +142,7 @@ async function setupTest() {
   };
 }
 
-test('it offers to trust the one place that every destination of a held call names', async () => {
+test('it offers to mark known the one place that every destination of a held call names', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -157,12 +157,8 @@ test('it offers to trust the one place that every destination of a held call nam
   invariant(body?.place, 'the card offers the place');
 
   expect({ place: body.place, hashes: hashes.place }).toStrictEqual({
-    place: {
-      words: 'tickets.example.com',
-      readHash: expect.toBeString(),
-      actHash: expect.toBeString(),
-    },
-    hashes: { read: body.place.readHash, act: body.place.actHash },
+    place: { words: 'tickets.example.com', hash: expect.toBeString() },
+    hashes: { hash: body.place.hash },
   });
 });
 
@@ -192,10 +188,10 @@ test('it offers the place for an ask that a rule made', async () => {
 
   const hashes = await held.readHashes();
 
-  expect(hashes.place).toStrictEqual({ read: expect.toBeString(), act: expect.toBeString() });
+  expect(hashes.place).toStrictEqual({ hash: expect.toBeString() });
 });
 
-test('it asks for the place at the level of the answer, queues the call and writes no rule', async () => {
+test('it marks the place known for the answer, queues the call and writes no rule', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -205,7 +201,7 @@ test('it asks for the place at the level of the answer, queues the call and writ
   });
 
   const hashes = await held.readHashes();
-  const outcome = await held.approve({ trust: 'read', placeHash: hashes.place?.read });
+  const outcome = await held.approve({ markKnown: true, placeHash: hashes.place?.hash });
 
   expect({
     outcome: outcome.status === 'done' ? outcome.result : outcome,
@@ -217,7 +213,7 @@ test('it asks for the place at the level of the answer, queues the call and writ
     queued: ['web.fetch'],
     writtenRules: [],
     requests: [
-      { key: ctx.site, level: 'read', addedBy: 'card', isUnblocking: false, isLowering: false },
+      { key: ctx.site, level: 'known', addedBy: 'card', isUnblocking: false, isLowering: false },
     ],
   });
 });
@@ -232,14 +228,14 @@ test('it never lifts a block or lowers a level for the answer of a card', async 
     effects: ['send'],
   });
 
-  await held.approve({ trust: 'act' });
+  await held.approve({ markKnown: true });
 
   expect(ctx.requests.map((request) => [request.isUnblocking, request.isLowering])).toStrictEqual([
     [false, false],
   ]);
 });
 
-test('it refuses a trust answer for a place that is blocked now, and queues nothing', async () => {
+test('it refuses a Mark known answer for a place that is blocked now, and queues nothing', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -250,7 +246,7 @@ test('it refuses a trust answer for a place that is blocked now, and queues noth
 
   ctx.answerLevel({ status: 'blocked' });
 
-  const outcome = await held.approve({ trust: 'read' });
+  const outcome = await held.approve({ markKnown: true });
 
   expect({ outcome, queued: ctx.queued }).toStrictEqual({
     outcome: { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'place_blocked' } },
@@ -258,7 +254,7 @@ test('it refuses a trust answer for a place that is blocked now, and queues noth
   });
 });
 
-test('it refuses a trust answer for a call that carried no offer', async () => {
+test('it refuses a Mark known answer for a call that carried no offer', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
@@ -267,7 +263,7 @@ test('it refuses a trust answer for a call that carried no offer', async () => {
     destinations: ['tickets.example.com', 'news.example.net'],
   });
 
-  const outcome = await held.approve({ trust: 'read' });
+  const outcome = await held.approve({ markKnown: true });
 
   expect(outcome).toStrictEqual({
     status: 'refused',
@@ -290,11 +286,11 @@ test('it lists each proposed place in words with its level and reason, with no p
 
   expect({ places: body?.places, place: body?.place }).toStrictEqual({
     places: [
-      { words: 'tickets.example.com', trust: 'act', why: 'You book here every week.' },
+      { words: 'tickets.example.com', trust: 'known', why: 'You book here every week.' },
       {
         words: 'library.example.org and every subdomain',
-        trust: 'read',
-        why: 'Your library splits its catalog.',
+        trust: 'blocked',
+        why: 'Your library sells your data.',
       },
     ],
     place: undefined,
@@ -315,13 +311,13 @@ test('it asks for every place of an approved proposal at its level, and may lift
   await held.approve({});
 
   expect(ctx.requests).toStrictEqual([
-    { key: ctx.site, level: 'act', addedBy: 'proposal', isUnblocking: true, isLowering: false },
+    { key: ctx.site, level: 'known', addedBy: 'proposal', isUnblocking: true, isLowering: false },
     {
       key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-      level: 'read',
+      level: 'blocked',
       addedBy: 'proposal',
       isUnblocking: true,
-      isLowering: false,
+      isLowering: true,
     },
   ]);
 });

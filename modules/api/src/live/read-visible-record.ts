@@ -3,6 +3,7 @@ import { clipRecordPayloads } from '@heynixie/contract';
 import type { LogRecord } from '@heynixie/log/records';
 import { readAllRemovedSequences } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
+import type { RecordLookups } from '../contract/to-contract-record';
 import { toContractRecord } from '../contract/to-contract-record';
 import { readRecordLookups } from '../record/read-record-lookups';
 import type { APIContext } from '../types';
@@ -13,7 +14,7 @@ export interface RemovedSequences {
   held: ReadonlySet<number> | null;
 }
 
-interface VisibleOptions {
+export interface VisibleOptions extends Pick<RecordLookups, 'proposals'> {
   readonly removed: RemovedSequences;
   readonly clipPayloads: boolean | undefined;
 }
@@ -32,9 +33,10 @@ export async function readVisibleRecord(
     removed.held = await readAllRemovedSequences(context.log.writer.db);
   }
 
-  const known = removed.held === null ? {} : { removedSequences: removed.held };
-
-  const lookups = await readRecordLookups(context, [record], known);
+  const lookups = await readRecordLookups(context, [record], {
+    proposals: options.proposals,
+    ...(removed.held === null ? {} : { removedSequences: removed.held }),
+  });
 
   const visible = toContractRecord(record, lookups);
 

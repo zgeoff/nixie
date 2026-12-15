@@ -35,11 +35,11 @@ test('#buildHashedInput hashes a trust answer differently from a plain approval'
 
   const plain = buildInputHash(buildHashedInput(base));
 
-  const trusting = buildInputHash(
-    buildHashedInput({ ...base, trust: 'read', placeHash: 'sha256:place' }),
+  const marking = buildInputHash(
+    buildHashedInput({ ...base, markKnown: true, placeHash: 'sha256:place' }),
   );
 
-  expect(trusting).not.toBe(plain);
+  expect(marking).not.toBe(plain);
 });
 
 test('#buildHashedInput hashes a mail edit differently from a plain approval, a text edit from a subject edit, and one text from another', () => {

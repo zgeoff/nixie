@@ -1,6 +1,6 @@
 import type { PlaceKey } from '@heynixie/policy/place';
 import {
-  buildPlaceRuleBody,
+  buildBlockedPlaceRule,
   pickPlaceRuleScope,
   toPlaceRuleID,
   toPlaceRulePattern,
@@ -10,23 +10,20 @@ import type { Transaction } from 'kysely';
 import { readCurrentRule } from '../runtime/read-current-rule';
 import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
 
-type PlaceRuleBase = 'blocked' | 'read' | 'act';
-
-export interface PlaceRulePattern {
-  readonly base: PlaceRuleBase;
+export interface BlockedPlaceChange {
   readonly key: PlaceKey;
   readonly isListed: boolean;
 }
 
-// Puts a place into the place rule of its kind or takes it out, as a change of the user's own. A
-// rule that would list no place is removed, except place-act, which keeps its @owner. The caller
-// runs the in-force seed after the transaction's writes.
-export async function writePlaceRulePattern(
+// Puts a place into the place-blocked rule of its kind or takes it out, as a change of the user's
+// own. A rule that would list no place is removed. The caller runs the in-force seed after the
+// transaction's writes.
+export async function writeBlockedPlace(
   tx: Transaction<unknown>,
   context: ProposalContext,
-  change: PlaceRulePattern,
+  change: BlockedPlaceChange,
 ): Promise<boolean> {
-  const ruleID = toPlaceRuleID(change.base, pickPlaceRuleScope(change.key));
+  const ruleID = toPlaceRuleID(pickPlaceRuleScope(change.key));
   const pattern = toPlaceRulePattern(change.key);
 
   const current = await readCurrentRule(tx, ruleID);
@@ -43,7 +40,7 @@ export async function writePlaceRulePattern(
     : held.filter((listed) => listed.toLowerCase() !== pattern.toLowerCase());
 
   if (current === null) {
-    const body = buildPlaceRuleBody(change.base, next);
+    const body = buildBlockedPlaceRule(next);
 
     if (body !== null) {
       await writeRuntimeRuleInTransaction(tx, context, {
@@ -69,6 +66,6 @@ export async function writePlaceRulePattern(
   return true;
 }
 
-function describeChange(change: PlaceRulePattern): string {
-  return `${change.isListed ? 'Added a place to' : 'Removed a place from'} the ${change.base} rule`;
+function describeChange(change: BlockedPlaceChange): string {
+  return `${change.isListed ? 'Added a place to' : 'Removed a place from'} the blocked rule`;
 }

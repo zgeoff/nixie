@@ -12,18 +12,26 @@ export async function readTaskBriefs(
   context: Pick<TasksContext, 'log' | 'readDefinitionVersion'>,
   taskIDs: readonly string[],
 ): Promise<ReadonlyMap<string, TaskBrief>> {
-  const started = await readStartedBriefs(context, taskIDs);
+  const tasks = await readStartedTasks(context, taskIDs);
+  const started = await readStartedBriefs(context, tasks);
   const definitions = await readDefinitionBriefs(context, taskIDs);
 
   return new Map([...started, ...definitions]);
 }
 
-async function readStartedBriefs(
+interface NamedTask {
+  readonly taskID: string;
+  readonly startedBy: string;
+  readonly created: LogRecord | undefined;
+  readonly payload: ReturnType<typeof taskCreatedCodec.tryDecodePartial>;
+}
+
+export async function readStartedTasks(
   context: Pick<TasksContext, 'log'>,
-  taskIDs: readonly string[],
-): Promise<ReadonlyMap<string, TaskBrief>> {
-  if (taskIDs.length === 0) {
-    return new Map();
+  taskIDs?: readonly string[],
+): Promise<readonly NamedTask[]> {
+  if (taskIDs?.length === 0) {
+    return [];
   }
 
   const db = context.log.writer.db.$extendTables<TasksTables>();
@@ -31,33 +39,38 @@ async function readStartedBriefs(
   const rows = await db
     .selectFrom('tasks')
     .select(['task_id', 'created_sequence', 'started_by'])
-    .where('task_id', 'in', taskIDs)
+    .$if(taskIDs !== undefined, (query) => query.where('task_id', 'in', taskIDs ?? []))
     .where('started_by', 'is not', null)
+    .orderBy('created_sequence')
     .execute();
-
-  if (rows.length === 0) {
-    return new Map();
-  }
 
   const created = await readRecordsBySequence(
     context,
     rows.map((row) => row.created_sequence),
   );
 
-  const named = rows.map((row) => ({
-    taskID: row.task_id,
-    startedBy: row.started_by ?? '',
-    created: created.get(row.created_sequence),
-  }));
+  return rows.map((row) => {
+    const record = created.get(row.created_sequence);
 
-  const messageIDs = named.flatMap((task) => {
-    const messageID =
-      task.created === undefined
-        ? undefined
-        : taskCreatedCodec.tryDecodePartial(task.created.payload)?.briefMessageID;
-
-    return messageID === undefined ? [] : [messageID];
+    return {
+      taskID: row.task_id,
+      startedBy: row.started_by ?? '',
+      created: record,
+      payload: record === undefined ? null : taskCreatedCodec.tryDecodePartial(record.payload),
+    };
   });
+}
+
+export async function readStartedBriefs(
+  context: Pick<TasksContext, 'log'>,
+  named: readonly NamedTask[],
+): Promise<ReadonlyMap<string, TaskBrief>> {
+  if (named.length === 0) {
+    return new Map();
+  }
+
+  const db = context.log.writer.db.$extendTables<TasksTables>();
+  const messageIDs = named.flatMap((task) => task.payload?.briefMessageID ?? []);
 
   const sent =
     messageIDs.length === 0
@@ -104,12 +117,6 @@ async function readRecordsBySequence(
   return new Map(entries.map((entry) => [entry.record.sequence, entry.record]));
 }
 
-interface NamedTask {
-  readonly taskID: string;
-  readonly startedBy: string;
-  readonly created: LogRecord | undefined;
-}
-
 function buildTaskBrief(
   task: NamedTask,
   sequences: ReadonlyMap<string, number>,
@@ -119,7 +126,7 @@ function buildTaskBrief(
     return null;
   }
 
-  const messageID = taskCreatedCodec.tryDecodePartial(task.created.payload)?.briefMessageID;
+  const messageID = task.payload?.briefMessageID;
 
   if (messageID === undefined) {
     // Remove this branch when no open task lacks a briefMessageID.

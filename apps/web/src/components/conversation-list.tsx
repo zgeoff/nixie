@@ -33,6 +33,7 @@ interface LinkedMessage {
 }
 
 export interface ConversationListProps {
+  readonly activityText?: string | null;
   readonly entries: readonly OutboxEntry[];
   readonly notices: readonly MemoryNoticeData[];
   readonly onDiscard: (clientMessageID: string) => void;
@@ -64,6 +65,7 @@ const spinner = css({
   borderTopColor: 'textMuted',
   borderWidth: '2px',
   display: 'block',
+  flexShrink: '0',
   height: '4',
   width: '4',
   _motionReduce: { animation: 'none' },
@@ -108,12 +110,23 @@ export function ConversationList(props: ConversationListProps): ReactNode {
           />
         ))}
       </ol>
-      <div className={css(column, { height: '6' })}>
+      <div
+        className={css(column, { alignItems: 'center', display: 'flex', gap: '2', height: '6' })}
+      >
         {isWorking(
           activity,
           unshown.some((entry) => entry.status === 'sending' || entry.status === 'sent'),
         ) ? (
-          <span aria-label="nixie is working" className={spinner} role="progressbar" />
+          <>
+            <span aria-label="nixie is working" className={spinner} role="progressbar" />
+            <span
+              aria-atomic="true"
+              aria-live="polite"
+              className={css({ color: 'textMuted', fontSize: 'sm', truncate: true })}
+            >
+              {props.activityText}
+            </span>
+          </>
         ) : null}
       </div>
     </>

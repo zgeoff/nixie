@@ -95,32 +95,15 @@ async function setupTest(files: Readonly<Record<string, string>> = {}) {
   };
 }
 
-test('it adds a place at read, marks it known and lists it in the read rule only', async () => {
+test('it adds a known place with a known mark and lists it in no rule', async () => {
   const ctx = await setupTest();
-  const result = await ctx.set({ ...ctx.base, level: 'read' });
+  const result = await ctx.set({ ...ctx.base, level: 'known' });
 
   expect({
     status: result.status,
     marks: await ctx.readMarks(),
-    read: await ctx.readDestinations('place-read'),
-    act: await ctx.readDestinations('place-act'),
-  }).toStrictEqual({
-    status: 'added',
-    marks: ['known'],
-    read: ['library.example.org'],
-    act: undefined,
-  });
-});
-
-test('it lists a place at act in the read rule and in the act rule, which keeps @owner', async () => {
-  const ctx = await setupTest();
-
-  await ctx.set({ ...ctx.base, level: 'act' });
-
-  expect({
-    read: await ctx.readDestinations('place-read'),
-    act: await ctx.readDestinations('place-act'),
-  }).toStrictEqual({ read: ['library.example.org'], act: ['@owner', 'library.example.org'] });
+    blocked: await ctx.readDestinations('place-blocked'),
+  }).toStrictEqual({ status: 'added', marks: ['known'], blocked: undefined });
 });
 
 test('it adds a blocked place with no mark, listed in the blocked rule only', async () => {
@@ -131,42 +114,22 @@ test('it adds a blocked place with no mark, listed in the blocked rule only', as
   expect({
     marks: await ctx.readMarks(),
     blocked: await ctx.readDestinations('place-blocked'),
-    read: await ctx.readDestinations('place-read'),
-  }).toStrictEqual({ marks: [null], blocked: ['library.example.org'], read: undefined });
-});
-
-test('it raises a place from read to act, and says it raised it', async () => {
-  const ctx = await setupTest();
-
-  await ctx.set({ ...ctx.base, level: 'read' });
-
-  const raised = await ctx.set({ ...ctx.base, level: 'act' });
-
-  expect({ status: raised.status, act: await ctx.readDestinations('place-act') }).toStrictEqual({
-    status: 'raised',
-    act: ['@owner', 'library.example.org'],
-  });
+  }).toStrictEqual({ marks: [null], blocked: ['library.example.org'] });
 });
 
 test('it never lowers a level unless the write says so', async () => {
   const ctx = await setupTest();
 
-  await ctx.set({ ...ctx.base, level: 'act' });
+  await ctx.set({ ...ctx.base, level: 'known' });
 
-  const kept = await ctx.set({ ...ctx.base, level: 'read' });
-  const lowered = await ctx.set({ ...ctx.base, level: 'read', isLowering: true });
+  const kept = await ctx.set({ ...ctx.base, level: 'blocked' });
+  const lowered = await ctx.set({ ...ctx.base, level: 'blocked', isLowering: true });
 
   expect({
     kept: kept.status,
     lowered: lowered.status,
-    act: await ctx.readDestinations('place-act'),
-    read: await ctx.readDestinations('place-read'),
-  }).toStrictEqual({
-    kept: 'unchanged',
-    lowered: 'lowered',
-    act: ['@owner'],
-    read: ['library.example.org'],
-  });
+    blocked: await ctx.readDestinations('place-blocked'),
+  }).toStrictEqual({ kept: 'unchanged', lowered: 'lowered', blocked: ['library.example.org'] });
 });
 
 test('it never lifts a block unless the write says so', async () => {
@@ -174,75 +137,71 @@ test('it never lifts a block unless the write says so', async () => {
 
   await ctx.set({ ...ctx.base, level: 'blocked' });
 
-  const refused = await ctx.set({ ...ctx.base, level: 'read' });
-  const lifted = await ctx.set({ ...ctx.base, level: 'read', isUnblocking: true });
+  const refused = await ctx.set({ ...ctx.base, level: 'known' });
+  const lifted = await ctx.set({ ...ctx.base, level: 'known', isUnblocking: true });
 
   expect({
     refused: refused.status,
     lifted: lifted.status,
     blocked: await ctx.readDestinations('place-blocked'),
-    read: await ctx.readDestinations('place-read'),
-  }).toStrictEqual({
-    refused: 'blocked',
-    lifted: 'raised',
-    blocked: undefined,
-    read: ['library.example.org'],
-  });
+  }).toStrictEqual({ refused: 'blocked', lifted: 'raised', blocked: undefined });
 });
 
-test('it refuses a mail domain at act, and a key on a whole public suffix', async () => {
+test('it refuses a key on a whole public suffix', async () => {
   const ctx = await setupTest();
-
-  const mail = await ctx.set({
-    ...ctx.base,
-    key: { kind: 'mail_domain', domain: 'example.org', subdomains: false },
-    level: 'act',
-  });
 
   const suffix = await ctx.set({
     ...ctx.base,
     key: { kind: 'site', domain: 'github.io', subdomains: true },
-    level: 'read',
+    level: 'known',
   });
 
-  expect([mail, suffix]).toStrictEqual([
-    { status: 'refused', fault: 'trust_not_allowed' },
-    { status: 'refused', fault: 'public_suffix' },
-  ]);
+  expect(suffix).toStrictEqual({ status: 'refused', fault: 'public_suffix' });
 });
 
-test('it keeps the personal places in the personal rules', async () => {
+test('it keeps a blocked address in the personal rule', async () => {
   const ctx = await setupTest();
 
   await ctx.set({
     ...ctx.base,
     key: { kind: 'address', address: 'sam@example.org' },
-    level: 'act',
+    level: 'blocked',
   });
 
   expect({
-    sites: await ctx.readDestinations('place-act'),
-    personal: await ctx.readDestinations('place-act-personal'),
-  }).toStrictEqual({ sites: undefined, personal: ['@owner', 'sam@example.org'] });
+    sites: await ctx.readDestinations('place-blocked'),
+    personal: await ctx.readDestinations('place-blocked-personal'),
+  }).toStrictEqual({ sites: undefined, personal: ['sam@example.org'] });
 });
 
-test('it takes a removed place out of every place rule', async () => {
+test('it takes a removed place out of the blocked rule', async () => {
   const ctx = await setupTest();
 
-  await ctx.set({ ...ctx.base, level: 'act' });
+  await ctx.set({ ...ctx.base, level: 'blocked' });
   await ctx.remove(ctx.site);
 
-  expect({
-    read: await ctx.readDestinations('place-read'),
-    act: await ctx.readDestinations('place-act'),
-  }).toStrictEqual({ read: undefined, act: ['@owner'] });
+  const blocked = await ctx.readDestinations('place-blocked');
+
+  expect(blocked).toBeUndefined();
+});
+
+test('it leaves a stored place-act rule alone when it removes a place', async () => {
+  const ctx = await setupTest({
+    'act.yaml': "place-act:\n  outcome: allow\n  destinations: ['library.example.org']\n",
+  });
+
+  await ctx.remove(ctx.site);
+
+  const stored = await ctx.readDestinations('place-act');
+
+  expect(stored).toStrictEqual(['library.example.org']);
 });
 
 test('it puts a snapshot that holds the rules in force in the same transaction', async () => {
   const ctx = await setupTest();
   const before = await ctx.readInForce();
 
-  await ctx.set({ ...ctx.base, level: 'read' });
+  await ctx.set({ ...ctx.base, level: 'blocked' });
 
   const after = await ctx.readInForce();
 

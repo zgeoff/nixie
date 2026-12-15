@@ -1,4 +1,4 @@
-import { readPlaceRuleLists } from '@heynixie/definitions';
+import { readBlockedPlaces } from '@heynixie/definitions';
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { PlaceContext } from '@heynixie/policy/place';
@@ -26,9 +26,9 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
       }
 
       const stored = await readPlaces(context.log);
-      const lists = await readPlaceRuleLists(context.log.writer.db);
+      const blocked = await readBlockedPlaces(context.log.writer.db);
 
-      return stored.map((place) => toPlaceEntry(place, lists));
+      return stored.map((place) => toPlaceEntry(place, blocked));
     }),
 
     markKnown: places.markKnown.handler(async (options) => {
@@ -54,9 +54,9 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
 
       invariant(place, 'a marked place is in the directory');
 
-      const lists = await readPlaceRuleLists(context.log.writer.db);
+      const blocked = await readBlockedPlaces(context.log.writer.db);
 
-      return { place: toPlaceEntry(place, lists), isNew: marked.isNew };
+      return { place: toPlaceEntry(place, blocked), isNew: marked.isNew };
     }),
 
     unmark: places.unmark.handler(async (options) => {
@@ -74,11 +74,11 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
           const inTransaction = { ...context.log, writer: { ...context.log.writer, db: tx } };
 
           const stored = await readPlaces(inTransaction);
-          const lists = await readPlaceRuleLists(tx);
+          const blocked = await readBlockedPlaces(tx);
 
           const place = stored.find((entry) => !entry.isRemoved && entry.placeID === placeID);
 
-          if (place === undefined || pickPlaceLevel(place, lists) !== 'known') {
+          if (place === undefined || pickPlaceLevel(place, blocked) !== 'known') {
             return 'not_found';
           }
 

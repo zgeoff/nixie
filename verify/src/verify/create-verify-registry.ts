@@ -226,14 +226,14 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.layoutOnDevice, input),
     })
     .action({
-      name: 'trust-site',
+      name: 'mark-site-known',
       summary:
-        'Trust the site --domain at the level --trust, read unless it says act, as the places page will: it adds the entry or raises the one the site has. Returns the short ID of the entry',
+        'Mark the site --domain known, as the Mark known answer of a card does: it adds the entry or marks the one the site has. Returns the short ID of the entry',
       effect: 'write',
       targets: ['local'],
-      input: controlRoutes.trustSite.input,
-      data: controlRoutes.trustSite.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.trustSite, input),
+      input: controlRoutes.markSiteKnown.input,
+      data: controlRoutes.markSiteKnown.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.markSiteKnown, input),
     })
     .action({
       name: 'connect-google',

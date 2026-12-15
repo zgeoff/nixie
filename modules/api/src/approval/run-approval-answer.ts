@@ -154,7 +154,7 @@ function buildAnswerInput(answer: ApprovalAnswer, caller: Identity) {
     actionHash: answer.actionHash,
     choice: answer.choice,
     ...(answer.ruleHash === undefined ? {} : { ruleHash: answer.ruleHash }),
-    ...(answer.trust === undefined ? {} : { trust: answer.trust }),
+    ...(answer.markKnown === undefined ? {} : { markKnown: answer.markKnown }),
     ...(answer.placeHash === undefined ? {} : { placeHash: answer.placeHash }),
     ...(answer.tickedPlaces === undefined ? {} : { tickedPlaces: answer.tickedPlaces }),
     ...(answer.deferUntil === undefined ? {} : { deferUntil: answer.deferUntil.getTime() }),

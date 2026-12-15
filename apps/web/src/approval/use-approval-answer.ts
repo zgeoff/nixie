@@ -96,7 +96,7 @@ export function useApprovalAnswer(options: ApprovalAnswerOptions): ApprovalAnswe
           return { status: 'answered', result };
         }
 
-        if (!options.passkeyChoices.includes(input.choice) && input.trust === undefined) {
+        if (!options.passkeyChoices.includes(input.choice)) {
           return { status: 'answered', result: await answer(undefined) };
         }
 
@@ -108,7 +108,7 @@ export function useApprovalAnswer(options: ApprovalAnswerOptions): ApprovalAnswe
             actionHash: input.actionHash,
             choice: input.choice,
             ...(input.ruleHash === undefined ? {} : { ruleHash: input.ruleHash }),
-            ...(input.trust === undefined ? {} : { trust: input.trust }),
+            ...(input.markKnown === undefined ? {} : { markKnown: input.markKnown }),
             ...(input.placeHash === undefined ? {} : { placeHash: input.placeHash }),
             ...(input.tickedPlaces === undefined ? {} : { tickedPlaces: input.tickedPlaces }),
           },

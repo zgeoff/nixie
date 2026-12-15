@@ -308,13 +308,10 @@ export const controlRoutes = {
     input: z.strictObject({}),
     output: z.strictObject({ approved: z.int().positive() }),
   },
-  trustSite: {
+  markSiteKnown: {
     method: 'POST',
-    path: '/control/trust-site',
-    input: z.strictObject({
-      domain: z.string().min(1),
-      trust: z.enum(['read', 'act']).default('read'),
-    }),
+    path: '/control/mark-site-known',
+    input: z.strictObject({ domain: z.string().min(1) }),
     output: z.strictObject({ place: z.string().min(1) }),
   },
   connectGoogle: {

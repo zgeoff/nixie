@@ -165,7 +165,7 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
   return (
     <div className={controls}>
       {places === undefined ? null : (
-        <fieldset aria-label="Places to trust" className={placeList}>
+        <fieldset aria-label="Places to mark" className={placeList}>
           {places.map((line, index) => (
             <label key={line.words}>
               <input
@@ -179,7 +179,7 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
                 }}
                 type="checkbox"
               />{' '}
-              {line.words}, to {line.trust}: {line.why}
+              {line.words}, {line.trust === 'known' ? 'mark known' : 'block'}: {line.why}
             </label>
           ))}
         </fieldset>
@@ -252,43 +252,25 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
           {offer === undefined ? null : (
             <div className={permission}>
               <p>
-                Trust applies across tools that use <strong>{offer.words}</strong>.
+                Marking <strong>{offer.words}</strong> known applies across tools that use it. Your
+                rules decide what a known place may do.
               </p>
-              <p>Read lets nixie view information. Act also lets nixie send it or make changes.</p>
-              <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '2' })}>
-                <button
-                  disabled={isBusy || !props.isApprovable}
-                  name="trust-read"
-                  onClick={() => {
-                    props.answerer.send({
-                      ...base,
-                      choice: 'approve',
-                      ...mail,
-                      trust: 'read',
-                      placeHash: offer.readHash,
-                    });
-                  }}
-                  type="button"
-                >
-                  Trust this place to read
-                </button>
-                <button
-                  disabled={isBusy || !props.isApprovable}
-                  name="trust-act"
-                  onClick={() => {
-                    props.answerer.send({
-                      ...base,
-                      choice: 'approve',
-                      ...mail,
-                      trust: 'act',
-                      placeHash: offer.actHash,
-                    });
-                  }}
-                  type="button"
-                >
-                  Trust this place to act
-                </button>
-              </div>
+              <button
+                disabled={isBusy || !props.isApprovable}
+                name="mark-known"
+                onClick={() => {
+                  props.answerer.send({
+                    ...base,
+                    choice: 'approve',
+                    ...mail,
+                    markKnown: true,
+                    placeHash: offer.hash,
+                  });
+                }}
+                type="button"
+              >
+                Mark known
+              </button>
             </div>
           )}
           {ruleSentence === null ? null : (

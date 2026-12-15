@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../styled-system/css';
 
-type AddLevel = 'blocked' | 'known' | 'read' | 'act';
+type AddLevel = 'blocked' | 'known';
 
 interface PlaceDraft {
   readonly place: string;
@@ -18,8 +18,6 @@ export interface PlaceAddFormProps {
 const levelChoices = [
   { value: 'blocked', label: 'Blocked' },
   { value: 'known', label: 'Known' },
-  { value: 'read', label: 'Read' },
-  { value: 'act', label: 'Act' },
 ] as const;
 
 const form = css({

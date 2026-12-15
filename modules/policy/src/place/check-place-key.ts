@@ -4,8 +4,8 @@ import type { PlaceAddedBy, PlaceKey, PlaceLevel } from './types';
 export type PlaceKeyFault = 'raw_key' | 'public_suffix' | 'trust_not_allowed';
 
 // The faults every writer of an entry refuses: a key that names a whole public suffix with
-// subdomains, a raw key that only a migrated contact holds, a mail domain at act, and a site or
-// mail domain at self, other than a site that nixie names as its own.
+// subdomains, a raw key that only a migrated contact holds, and a mail domain at self, or a site at self other
+// than one that nixie names as its own.
 export function checkPlaceKey(
   key: PlaceKey,
   level: PlaceLevel,
@@ -23,7 +23,7 @@ export function checkPlaceKey(
     return 'public_suffix';
   }
 
-  if (key.kind === 'mail_domain' && (level === 'act' || level === 'self')) {
+  if (key.kind === 'mail_domain' && level === 'self') {
     return 'trust_not_allowed';
   }
 

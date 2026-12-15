@@ -7,12 +7,13 @@ import {
 } from '@heynixie/log/records';
 import type { LogRecord } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
+import { readProposalsBySequence } from '@heynixie/proposals';
 import { withEventMeta } from '@orpc/server';
 import type { APIContext, Identity } from '../types';
 import { sessionRevokedCodec } from '../utils/session-revoked-codec';
 import { pickLiveStart } from './pick-live-start';
 import { readExpiryNotice } from './read-expiry-notice';
-import type { RemovedSequences } from './read-visible-record';
+import type { RemovedSequences, VisibleOptions } from './read-visible-record';
 import { readVisibleRecord } from './read-visible-record';
 
 export interface PageStream {
@@ -21,6 +22,7 @@ export interface PageStream {
   readonly lastEventID: string | undefined;
   readonly thread: string | undefined;
   readonly clipPayloads: boolean | undefined;
+  readonly activity?: boolean | undefined;
   readonly signal: AbortSignal | undefined;
 
   readonly buildUnauthorized: () => Error;
@@ -29,6 +31,7 @@ export interface PageStream {
 type PageEvent =
   | { readonly kind: 'opened' }
   | { readonly kind: 'record'; readonly record: ContractRecord }
+  | { readonly kind: 'activity'; readonly thread: string; readonly text: string | null }
   | { readonly kind: 'changed'; readonly topics: LiveTopic[] };
 
 const batchSize = 100;
@@ -46,9 +49,29 @@ export async function* streamLivePage(
   const topics = new Set<LiveTopic>();
 
   const removed: RemovedSequences = { held: null };
+  const activity = stream.activity === true ? context.activity : undefined;
+  let onActivity: (() => void) | undefined;
+  let stopActivity: (() => void) | undefined;
+  let previous: string | null = null;
+  let pendingWrites = false;
 
   const wake = startRecordWake({
-    subscribeToChanges: (onChange) => subscribeToLiveWrites(context.log.writer, topics, onChange),
+    subscribeToChanges: (onChange) => {
+      const stopWrites = subscribeToLiveWrites(context.log.writer, topics, () => {
+        pendingWrites = true;
+
+        onChange();
+      });
+
+      onActivity = onChange;
+
+      return () => {
+        onActivity = undefined;
+
+        stopWrites();
+        stopActivity?.();
+      };
+    },
     ...(stream.signal === undefined ? {} : { signal: stream.signal }),
   });
 
@@ -58,7 +81,19 @@ export async function* streamLivePage(
     while (stream.signal?.aborted !== true) {
       wake.reset();
 
+      pendingWrites = false;
+
       const batch = await readBatch(context, stream.thread, cursor.after);
+
+      // Only the proposal IDs are fixed at creation. Read mutable fields as each record goes out.
+      const proposals = await readProposalsBySequence(
+        context.log.writer.db,
+        batch.flatMap((entry) =>
+          entry.record.thread === stream.thread ? [entry.record.sequence] : [],
+        ),
+      );
+
+      const page = { ...stream, removed, proposals };
 
       for (const entry of batch) {
         const record = entry.record;
@@ -72,7 +107,7 @@ export async function* streamLivePage(
           throw stream.buildUnauthorized();
         }
 
-        const visible = await readThreadRecord(context, record, { removed, ...stream });
+        const visible = await readThreadRecord(context, record, page);
 
         if (visible !== null) {
           yield withEventMeta(
@@ -84,9 +119,24 @@ export async function* streamLivePage(
 
       yield* takeChanged(topics);
 
-      if (batch.length < batchSize) {
-        await wake.wait();
+      // A revoke may have committed while the client was consuming this batch. Drain the log
+      // before reading the current line, which has no replay cursor of its own.
+      if (batch.length === batchSize || pendingWrites) {
+        continue;
       }
+
+      if (activity !== undefined && stream.thread !== undefined && onActivity !== undefined) {
+        stopActivity ??= activity.subscribe(stream.thread, onActivity);
+
+        const text = activity.read(stream.thread);
+
+        if (text !== undefined && text !== previous) {
+          previous = text;
+          yield { kind: 'activity', thread: stream.thread, text };
+        }
+      }
+
+      await wake.wait();
     }
   } finally {
     wake.stop();
@@ -145,7 +195,7 @@ function isRevokeOfCaller(record: LogRecord, caller: Identity): boolean {
 function readThreadRecord(
   context: APIContext,
   record: LogRecord,
-  stream: PageStream & { readonly removed: RemovedSequences },
+  stream: PageStream & VisibleOptions,
 ): Promise<ContractRecord | null> {
   if (record.thread !== null && record.thread === stream.thread) {
     return readVisibleRecord(context, record, stream);

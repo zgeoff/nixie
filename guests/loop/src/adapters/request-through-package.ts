@@ -227,6 +227,7 @@ function buildStreamOptions(
     ...(route.transport === undefined ? {} : { transport: route.transport }),
     ...(onPayload === undefined ? {} : { onPayload }),
     maxRetries: 0,
+    ...(request.profile.maxTokens === undefined ? {} : { maxTokens: request.profile.maxTokens }),
     cacheRetention: request.profile.cacheLifetime,
     sessionId: request.input.cacheKey,
     disableContinuation: true,

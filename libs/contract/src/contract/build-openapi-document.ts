@@ -10,6 +10,6 @@ export function buildOpenAPIDocument(): Promise<OpenAPIDocument<'3.1.1'>> {
   return generator.generate(contract, {
     version: '3.1.1',
     base: { info: { title: 'nixie', version: '0' } },
-    errorStatusMap: { ...ERROR_STATUS_MAP },
+    errorStatuses: { ...ERROR_STATUS_MAP },
   });
 }

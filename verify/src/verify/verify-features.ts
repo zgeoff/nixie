@@ -29,7 +29,11 @@ export const verifyFeatures = [
     summary: 'Resolve a rule conflict between nixie and the repo',
     area: 'Approvals',
   },
-  { name: 'places', summary: 'Trust a site, from the places page or a card', area: 'Approvals' },
+  {
+    name: 'places',
+    summary: 'Mark a site known or blocked, from the places page or a card',
+    area: 'Approvals',
+  },
   { name: 'tasks', summary: 'Start, pause and resume a task, and give a job skills', area: 'Work' },
   { name: 'pause', summary: 'Pause nixie from the host, and see it live', area: 'Work' },
   { name: 'coding', summary: 'Start and supervise a coding session', area: 'Work' },

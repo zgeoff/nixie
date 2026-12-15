@@ -35,7 +35,7 @@ test('it declares the widening of the policy, so it always asks', async () => {
 
 test('it refuses a key on a whole public suffix before the card is made', async () => {
   const ctx = await setupTest();
-  const sentence = await ctx.clear([{ place: '*.github.io', trust: 'read', why: 'Notes.' }]);
+  const sentence = await ctx.clear([{ place: '*.github.io', trust: 'known', why: 'Notes.' }]);
 
   expect(sentence).toBeString();
 });
@@ -44,25 +44,25 @@ test('it lets a proposal of real places go to the card', async () => {
   const ctx = await setupTest();
 
   const sentence = await ctx.clear([
-    { place: '*.library.example.org', trust: 'read', why: 'Your library splits its catalog.' },
+    { place: '*.library.example.org', trust: 'known', why: 'Your library splits its catalog.' },
   ]);
 
   expect(sentence).toBeNull();
 });
 
-test('it reports each place as trusted once the approval has added it', async () => {
+test('it reports each place as marked once the approval has added it', async () => {
   const ctx = await setupTest();
 
   const placeID = await ctx.harness.setLevel({
     key: { kind: 'site', domain: 'tickets.example.com', subdomains: false },
-    level: 'act',
+    level: 'known',
   });
 
   const [added] = await readPlaces(ctx.harness.log, { placeIDs: [placeID] });
 
   const outcome = await ctx.run([
-    { place: 'tickets.example.com', trust: 'act', why: 'You book here every week.' },
-    { place: 'news.example.net', trust: 'read', why: 'You read it daily.' },
+    { place: 'tickets.example.com', trust: 'known', why: 'You book here every week.' },
+    { place: 'news.example.net', trust: 'known', why: 'You read it daily.' },
   ]);
 
   expect(outcome).toMatchObject({
@@ -71,12 +71,22 @@ test('it reports each place as trusted once the approval has added it', async ()
       places: [
         {
           place: 'tickets.example.com',
-          status: 'trusted',
-          trust: 'act',
+          status: 'marked',
+          trust: 'known',
           place_id: added?.shortID,
         },
-        { place: 'news.example.net', status: 'not_trusted' },
+        { place: 'news.example.net', status: 'not_marked' },
       ],
     },
   });
+});
+
+test('it refuses a proposal of an older release that holds a read or an act level', async () => {
+  const ctx = await setupTest();
+
+  const sentence = await ctx.clear([
+    { place: 'tickets.example.com', trust: 'act', why: 'You book here every week.' },
+  ]);
+
+  expect(sentence).toBeString();
 });

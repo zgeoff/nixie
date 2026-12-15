@@ -29019,17 +29019,13 @@
                                   "words": {
                                     "type": "string"
                                   },
-                                  "readHash": {
-                                    "type": "string"
-                                  },
-                                  "actHash": {
+                                  "hash": {
                                     "type": "string"
                                   }
                                 },
                                 "required": [
                                   "words",
-                                  "readHash",
-                                  "actHash"
+                                  "hash"
                                 ],
                                 "additionalProperties": false
                               },
@@ -29044,8 +29040,8 @@
                                     "trust": {
                                       "type": "string",
                                       "enum": [
-                                        "read",
-                                        "act"
+                                        "known",
+                                        "blocked"
                                       ]
                                     },
                                     "why": {
@@ -29851,17 +29847,13 @@
                                       "words": {
                                         "type": "string"
                                       },
-                                      "readHash": {
-                                        "type": "string"
-                                      },
-                                      "actHash": {
+                                      "hash": {
                                         "type": "string"
                                       }
                                     },
                                     "required": [
                                       "words",
-                                      "readHash",
-                                      "actHash"
+                                      "hash"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -29876,8 +29868,8 @@
                                         "trust": {
                                           "type": "string",
                                           "enum": [
-                                            "read",
-                                            "act"
+                                            "known",
+                                            "blocked"
                                           ]
                                         },
                                         "why": {
@@ -30356,12 +30348,9 @@
                   "ruleHash": {
                     "type": "string"
                   },
-                  "trust": {
-                    "type": "string",
-                    "enum": [
-                      "read",
-                      "act"
-                    ]
+                  "markKnown": {
+                    "type": "boolean",
+                    "const": true
                   },
                   "placeHash": {
                     "type": "string"
@@ -31172,12 +31161,9 @@
                         "ruleHash": {
                           "type": "string"
                         },
-                        "trust": {
-                          "type": "string",
-                          "enum": [
-                            "read",
-                            "act"
-                          ]
+                        "markKnown": {
+                          "type": "boolean",
+                          "const": true
                         },
                         "placeHash": {
                           "type": "string"
@@ -31449,12 +31435,9 @@
                           "ruleHash": {
                             "type": "string"
                           },
-                          "trust": {
-                            "type": "string",
-                            "enum": [
-                              "read",
-                              "act"
-                            ]
+                          "markKnown": {
+                            "type": "boolean",
+                            "const": true
                           },
                           "placeHash": {
                             "type": "string"
@@ -31523,9 +31506,7 @@
                             "type": "string",
                             "enum": [
                               "blocked",
-                              "known",
-                              "read",
-                              "act"
+                              "known"
                             ]
                           }
                         },
@@ -31989,12 +31970,9 @@
                           "ruleHash": {
                             "type": "string"
                           },
-                          "trust": {
-                            "type": "string",
-                            "enum": [
-                              "read",
-                              "act"
-                            ]
+                          "markKnown": {
+                            "type": "boolean",
+                            "const": true
                           },
                           "placeHash": {
                             "type": "string"
@@ -32063,9 +32041,7 @@
                             "type": "string",
                             "enum": [
                               "blocked",
-                              "known",
-                              "read",
-                              "act"
+                              "known"
                             ]
                           }
                         },
@@ -33229,8 +33205,6 @@
                               "blocked",
                               "none",
                               "known",
-                              "read",
-                              "act",
                               "self"
                             ]
                           },
@@ -33317,9 +33291,7 @@
                     "type": "string",
                     "enum": [
                       "blocked",
-                      "known",
-                      "read",
-                      "act"
+                      "known"
                     ]
                   },
                   "name": {
@@ -33548,9 +33520,7 @@
                     "type": "string",
                     "enum": [
                       "blocked",
-                      "known",
-                      "read",
-                      "act"
+                      "known"
                     ]
                   },
                   "name": {
@@ -34646,6 +34616,10 @@
                       },
                       "clipPayloads": {
                         "type": "boolean"
+                      },
+                      "activity": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "additionalProperties": false
@@ -35616,6 +35590,32 @@
                               "required": [
                                 "kind",
                                 "topics"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "activity"
+                                },
+                                "thread": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "text": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "thread",
+                                "text"
                               ],
                               "additionalProperties": false
                             },

@@ -20,7 +20,7 @@
 - [approvals](feature-approvals.md): Approve a call that an ask rule held, or see that nothing waits
 - [mandates](feature-mandates.md): Approve a mandate with a conditional rule
 - [rules](feature-rules.md): Resolve a rule conflict between nixie and the repo
-- [places](feature-places.md): Trust a site, from the places page or a card
+- [places](feature-places.md): Mark a site known or blocked, from the places page or a card
 
 ## Work
 

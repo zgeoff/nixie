@@ -5,6 +5,7 @@ import type { LiveRecord } from './use-live-records';
 import { useLiveRecords } from './use-live-records';
 
 export interface ConversationRecords {
+  readonly activityText: string | null;
   readonly status: 'pending' | 'failed' | 'ready';
   readonly records: readonly LiveRecord[];
 
@@ -51,6 +52,7 @@ export function useConversationRecords(
   if (page.data === undefined) {
     return {
       status: page.isPending ? 'pending' : 'failed',
+      activityText: null,
       records: [],
       lastStepEnd: null,
       unavailable: live.unavailable,
@@ -65,6 +67,7 @@ export function useConversationRecords(
 
   return {
     status: 'ready',
+    activityText: live.activityText,
     records: merged.records,
     lastStepEnd: findStepEndAfterReset(page.data.lastStepEnd, merged.records),
     unavailable: live.unavailable,
