@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.174.0](https://github.com/zgeoff/nixie/compare/v0.173.2...v0.174.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove the code that keeps older releases' meanings ([#2087](https://github.com/zgeoff/nixie/issues/2087))
+* **policy:** split note permissions by tool and effect ([#2089](https://github.com/zgeoff/nixie/issues/2089))
+
+### Features
+
+* **policy:** split note permissions by tool and effect ([#2089](https://github.com/zgeoff/nixie/issues/2089)) ([f626b6b](https://github.com/zgeoff/nixie/commit/f626b6b8fcb57a083c5b05f5eaddfa7af7b17920))
+
+
+### Code Refactoring
+
+* remove the code that keeps older releases' meanings ([#2087](https://github.com/zgeoff/nixie/issues/2087)) ([d468159](https://github.com/zgeoff/nixie/commit/d4681591554c79b8870cc5defe46d467f011d634))
+
 ## [0.173.2](https://github.com/zgeoff/nixie/compare/v0.173.1...v0.173.2) (2026-12-15)
 
 
