@@ -96,6 +96,12 @@ export interface GrantRow {
   readonly paths: readonly string[] | null;
 }
 
+export interface ImpGrantable {
+  readonly isAll: boolean;
+
+  readonly names: readonly string[];
+}
+
 export interface ImpPort {
   readonly readFeatures: (signal?: AbortSignal) => Promise<ImpFeatures>;
   readonly createImp: (input: ImpCreateInput) => Promise<void>;
@@ -107,6 +113,10 @@ export interface ImpPort {
   readonly wakeImp: (name: string) => Promise<void>;
 
   readonly readSecretHosts: (secret: string) => Promise<readonly string[] | null>;
+
+  // the secrets nixie's token may grant: every secret when it holds a grant on all, else the names
+  // in its grantable list
+  readonly readGrantable: () => Promise<ImpGrantable>;
 
   // the origin that each rule of the secret sends to, in place of its host, or null for a rule with
   // none; null for a secret that impd lacks

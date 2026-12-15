@@ -81,7 +81,8 @@ export interface SandboxAdapter {
 
   readonly list: (owner: string) => Promise<readonly Sandbox[]>;
 
-  // whether the broker holds a secret under the name; an adapter with no broker holds every name
+  // whether the broker holds a secret under the name that nixie may grant; an adapter with no broker
+  // holds every name
   readonly probeSecret: (name: string) => Promise<boolean>;
 
   readonly addSecret: (secret: SecretSpec) => Promise<void>;

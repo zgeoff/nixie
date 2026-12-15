@@ -329,7 +329,7 @@ The suite takes the model API and its base URL from the credential. Pass the mod
    its credential, so profiles that share a credential, header and host share one secret:
 
    ```bash
-   printf '<credential>\n<header>\n<host>' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
+   printf '%s\n%s\n%s' '<credential>' '<header>' '<host>' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
    ```
 
    Here `<credential>` is the profile's `credential` value, such as `deployment:openrouter`, and
