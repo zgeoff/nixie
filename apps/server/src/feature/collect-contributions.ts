@@ -11,6 +11,6 @@ export function collectContributions(
   const selected = new Set<string>(enabled);
 
   return Object.entries(providers).flatMap((entry) =>
-    entry[0] === 'always' || selected.has(entry[0]) ? entry[1](config) : [],
+    entry[0] === 'always' || selected.has(entry[0]) ? entry[1].provide(config) : [],
   );
 }

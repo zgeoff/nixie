@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import { nixieSchema } from '@heynixie/db/migration';
 import { runProjectionRebuild, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
+import { seedPurchase } from '@heynixie/wallet/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { runtimeFeatures } from '../feature/runtime-features';
 import { buildServerLog } from './build-server-log';
 
 async function setupTest() {
@@ -19,6 +21,7 @@ async function setupTest() {
 
   return {
     log,
+    clock: base.clock,
     runMigration: () => withWriteTransaction(log.writer, (tx) => migration.up(tx)),
     readStored: async () => {
       const decisions = await sql`select sequence, decision from records
@@ -87,4 +90,55 @@ test('it gives the same rows after a projection rebuild as it left, with no row 
 
   expect(rebuilt).toStrictEqual(migrated);
   expect(JSON.stringify(rebuilt)).not.toContain('slice1.read-only');
+});
+
+test('it rebuilds phone claims and purchases without starting either feature', async () => {
+  const ctx = await setupTest();
+
+  const definitions = { snapshotHash: 'sha256:bb22', personaVersion: 'p2' };
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'phone.send_claimed',
+      definitions,
+      payload: { actionID: 'action-7', messageID: 'message-1', shortID: 'c7' },
+    },
+  ]);
+
+  await seedPurchase({ ...ctx, definitions: () => definitions }, { purchase: 'order-2' });
+  await runProjectionRebuild(ctx.log);
+
+  const stored =
+    await sql`select message_id, purchase from phone_send_claims cross join wallet_purchases`.execute(
+      ctx.log.writer.db,
+    );
+
+  expect(stored.rows).toStrictEqual([{ message_id: 'message-1', purchase: 'order-2' }]);
+
+  expect(
+    ctx.log.projections
+      .map((projection) => projection.table)
+      .filter((table) => /^(?:phone_|vault_|wallet_)/u.test(table)),
+  ).toStrictEqual([
+    'phone_texts',
+    'phone_send_claims',
+    'vault_groups',
+    'vault_entries',
+    'vault_lock',
+    'vault_lock_copies',
+    'wallet_purchases',
+  ]);
+});
+
+test('it installs each history projection that a runtime feature declares exactly once', async () => {
+  const ctx = await setupTest();
+
+  const missingOrRepeated = runtimeFeatures
+    .flatMap((feature) => feature.history.projections)
+    .filter(
+      (declared) => ctx.log.projections.filter((installed) => installed === declared).length !== 1,
+    )
+    .map((projection) => projection.table);
+
+  expect(missingOrRepeated).toStrictEqual([]);
 });

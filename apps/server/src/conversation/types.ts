@@ -52,8 +52,7 @@ export interface ConversationEndpointTools {
   // the tools on the assistant's own mailbox, none without a mailbox
   readonly mail: readonly ToolDefinition[];
 
-  // the tools on the assistant's own phone, none without a phone
-  readonly phone: readonly ToolDefinition[];
+  readonly communications: readonly ToolDefinition[];
 
   // the tools of the Google connector, which each run leaves out while its scopes are missing
   readonly google: readonly ToolDefinition[];

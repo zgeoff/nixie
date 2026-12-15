@@ -16,7 +16,10 @@ test('it keeps enabled and disabled groups separate across interleaved listings'
 
   const enabled = {
     ...ctx,
-    featureGroups: toolGroup.collect([...serverProviders.voice(), ...serverProviders.wallet()]),
+    featureGroups: toolGroup.collect([
+      ...serverProviders.voice.provide(),
+      ...serverProviders.wallet.provide(),
+    ]),
   };
 
   const disabled = { ...ctx, featureGroups: toolGroup.collect([]) };

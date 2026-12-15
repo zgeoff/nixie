@@ -7,7 +7,7 @@ import { bodyFieldReader } from './body-field-reader';
 
 function setupTest() {
   return {
-    startAPI: async (contributions: readonly Contribution[] = serverProviders.always()) => {
+    startAPI: async (contributions: readonly Contribution[] = serverProviders.always.provide()) => {
       const api = await startTestAPI(undefined, {
         extend: () => ({ bodyFieldReaders: bodyFieldReader.collect(contributions) }),
       });
@@ -23,7 +23,7 @@ test('it shows each API its own mail approval fields across interleaved reads', 
   const ctx = setupTest();
 
   const enabled = await ctx.startAPI(
-    serverProviders.mail({ wake_rules: { window: 900_000, reply_expiry: 3_600_000 } }),
+    serverProviders.mail.provide({ wake_rules: { window: 900_000, reply_expiry: 3_600_000 } }),
   );
 
   const disabled = await ctx.startAPI();

@@ -55,15 +55,15 @@ test('it keeps card readers in declaration order when the server enables feature
   const ctx = await setupTest();
   const config = await ctx.loadConfig({ config: [], secrets: [] });
 
-  const google = serverProviders.google();
-  const code = serverProviders.always();
-  const mail = serverProviders.mail(config);
+  const google = serverProviders.google.provide();
+  const code = serverProviders.always.provide();
+  const mail = serverProviders.mail.provide(config);
 
   const providers = {
     ...serverProviders,
-    google: () => google,
-    always: () => code,
-    mail: () => mail,
+    google: { provide: () => google },
+    always: { provide: () => code },
+    mail: { provide: () => mail },
   };
 
   const selected = collectContributions(
@@ -116,10 +116,12 @@ test('it lets mail supply a new consumer alongside its existing wake source and 
 
   const providers: ServerProviders = {
     ...serverProviders,
-    mail: (config) => [
-      ...serverProviders.mail(config),
-      deliveryWindow.provide(config.wake_rules.reply_expiry),
-    ],
+    mail: {
+      provide: (config) => [
+        ...serverProviders.mail.provide(config),
+        deliveryWindow.provide(config.wake_rules.reply_expiry),
+      ],
+    },
   };
 
   const selected = collectContributions(listFeaturesOn(deployment), deployment, providers);

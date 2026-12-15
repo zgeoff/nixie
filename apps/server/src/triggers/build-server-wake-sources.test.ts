@@ -5,7 +5,7 @@ import { waitForCondition } from '@heynixie/testing';
 import { readTestTriggerRows, seedWakeRule } from '@heynixie/triggers/test-utils';
 import { runWakeFlush } from '@heynixie/triggers/wake';
 import { buildMailContributions } from '../mail/build-mail-contributions';
-import { buildPhoneContributions } from '../phone/build-phone-contributions';
+import { phoneFeature } from '../phone/phone-feature';
 import { buildServerWakeSources } from './build-server-wake-sources';
 
 async function setupTest() {
@@ -17,7 +17,7 @@ async function setupTest() {
 test('it keeps each server’s own mailbox and phone sources when another server disables them', () => {
   const enabled = buildServerWakeSources([
     ...buildMailContributions({ wake_rules: { window: 900_000, reply_expiry: 604_800_000 } }),
-    ...buildPhoneContributions(),
+    ...phoneFeature.provide(),
   ]);
 
   const disabled = buildServerWakeSources([]);
@@ -48,7 +48,7 @@ test.each([
 
   await ctx.seed.conversationStep();
 
-  const active = { ...ctx.core, wakeSources: buildServerWakeSources(buildPhoneContributions()) };
+  const active = { ...ctx.core, wakeSources: buildServerWakeSources(phoneFeature.provide()) };
   const inactive = { ...ctx.core, wakeSources: buildServerWakeSources([]) };
 
   await seedWakeRule(ctx, { mailbox: { kind: 'source', sourceID: 'phone' }, windowMs: 60_000 });

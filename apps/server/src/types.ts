@@ -183,6 +183,10 @@ export interface PartReader<Values> {
 export interface PartDeclaration<Values, Name extends keyof Values> {
   readonly name: Name;
   readonly needs: readonly (keyof Values)[];
+
+  // Wait for each enabled provider before reading it. A late lookup through uses may see null
+  // during startup even when the provider is enabled.
+  readonly needsIfEnabled?: readonly (keyof Values)[];
   readonly uses?: readonly (keyof Values)[];
 
   // The feature this part belongs to. The part plan leaves the part out, and its images, when the

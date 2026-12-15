@@ -17,20 +17,13 @@ import { mailMessagesProjection } from '@heynixie/mail';
 import { mcpProjections } from '@heynixie/mcp';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
-import { phoneSendClaimsProjection, phoneTextsProjection } from '@heynixie/phone';
 import { placesProjection } from '@heynixie/policy/place';
 import { remindersProjections } from '@heynixie/reminders';
 import { sandboxesProjection } from '@heynixie/sandbox';
 import { spendProjections } from '@heynixie/spend';
 import { tasksProjections } from '@heynixie/tasks/task';
 import { triggersProjections } from '@heynixie/triggers/source';
-import {
-  vaultEntriesProjection,
-  vaultGroupsProjection,
-  vaultLockCopiesProjection,
-  vaultLockProjection,
-} from '@heynixie/vault';
-import { walletPurchasesProjection } from '@heynixie/wallet';
+import { serverProviders } from '../feature/server-providers';
 
 export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
   return {
@@ -42,8 +35,7 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       ...triggersProjections,
       ...codingProjections,
       mailMessagesProjection,
-      phoneTextsProjection,
-      phoneSendClaimsProjection,
+      ...serverProviders.phone.history.projections,
       ...remindersProjections,
       actionsProjection,
       callsProjection,
@@ -62,11 +54,8 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       proposalsProjection,
       ...spendProjections,
       ...budgetProjections,
-      vaultGroupsProjection,
-      vaultEntriesProjection,
-      vaultLockProjection,
-      vaultLockCopiesProjection,
-      walletPurchasesProjection,
+      ...serverProviders.vault.history.projections,
+      ...serverProviders.wallet.history.projections,
     ],
   };
 }
