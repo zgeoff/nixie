@@ -1,2 +1,1 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'vault';
+export { vault, vaultMethod, type VaultMethod } from './vault.ts';

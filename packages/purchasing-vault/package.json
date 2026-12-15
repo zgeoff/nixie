@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/purchasing-vault",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pays for purchases with methods saved in the vault",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/purchasing": "workspace:*",
+    "@heynixie/vault": "workspace:*"
+  }
+}

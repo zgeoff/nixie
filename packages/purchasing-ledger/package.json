@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/purchasing-ledger",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Posts confirmed purchases to the ledger",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/ledger": "workspace:*",
+    "@heynixie/purchasing": "workspace:*"
+  }
+}

@@ -1,2 +1,2 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'browser';
+export { openFakeBrowser } from './open-fake-browser.ts';
+export type { FakeBrowser, FakeSite, OrderForm, SubmittedOrder } from './open-fake-browser.ts';

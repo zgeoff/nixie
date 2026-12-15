@@ -1,2 +1,2 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'ledger';
+export { startLedger } from './start-ledger.ts';
+export type { LedgerOptions } from './start-ledger.ts';
