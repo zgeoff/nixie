@@ -96,15 +96,20 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
     }
   } finally {
     gate.open = false;
-
-    context.signal.removeEventListener('abort', stop);
   }
-
-  await Promise.allSettled(gate.running);
 
   const endReason = turn.signal.aborted
     ? 'the turn was stopped'
     : 'the session ended without a result';
+
+  // A program still running here has no one to read its result, so stop it before waiting.
+  if (gate.running.size > 0) {
+    turn.abort();
+  }
+
+  await Promise.allSettled(gate.running);
+
+  context.signal.removeEventListener('abort', stop);
 
   const record: SDKTurnRecord = {
     model: state.evidence.initModel,
@@ -135,6 +140,8 @@ const SYSTEM_PROMPT =
   'reach. When the request is done or cannot be done, reply to the user in one or two sentences.';
 
 // Creates the in-process execute server and the options that start Claude Code around it.
+const MAX_RESULT_CHARS = 40_000;
+
 function createSessionOptions(
   context: TurnContext,
   controller: AbortController,
@@ -161,10 +168,20 @@ function createSessionOptions(
 
         gate.calls.push({ code: input.code, run });
 
-        return {
-          content: [{ type: 'text' as const, text: JSON.stringify(run) }],
-          isError: run.kind === 'stopped',
-        };
+        const text = JSON.stringify(run);
+
+        // Claude Code swaps a longer result for a file path, which no tool here can read.
+        return text.length > MAX_RESULT_CHARS
+          ? {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `The run's result was ${text.length} characters, over the ${MAX_RESULT_CHARS} you can read. Return less.`,
+                },
+              ],
+              isError: true,
+            }
+          : { content: [{ type: 'text' as const, text }], isError: run.kind === 'stopped' };
       } finally {
         gate.running.delete(running);
       }

@@ -19,7 +19,7 @@ export function buildFakeExecute(index: IndexEntry[], runs: Run[]) {
     started.resolve(undefined);
 
     if (held.value) {
-      await release.promise;
+      await Promise.race([release.promise, waitForAbort(signal)]);
     }
 
     return queue.shift() ?? { kind: 'stopped', steps: [], reason: 'fake has no more runs' };
@@ -38,4 +38,22 @@ export function buildFakeExecute(index: IndexEntry[], runs: Run[]) {
       release.resolve(undefined);
     },
   };
+}
+
+function waitForAbort(signal: AbortSignal | undefined): Promise<undefined> {
+  const waiting = Promise.withResolvers<undefined>();
+
+  if (signal?.aborted === true) {
+    waiting.resolve(undefined);
+  }
+
+  signal?.addEventListener(
+    'abort',
+    () => {
+      waiting.resolve(undefined);
+    },
+    { once: true },
+  );
+
+  return waiting.promise;
 }

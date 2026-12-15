@@ -222,9 +222,26 @@ test('it accepts the doctor skill that Claude Code lists even with bundled skill
   const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
   const record = await session.ask('Hello.');
 
-  expect({ outcome: record.outcome, skills: record.evidence.skills }).toStrictEqual({
+  expect(record).toStrictEqual({
+    model: 'claude-haiku-5-5',
+    tools: ['mcp__nixie__execute'],
+    calls: [],
+    reply: 'Reminder set.',
     outcome: 'replied',
-    skills: ['doctor'],
+    reason: '',
+    evidence: {
+      requestedModel: 'claude-haiku-5-5',
+      initModel: 'claude-haiku-5-5',
+      apiKeySource: 'none',
+      visibleTools: ['mcp__nixie__execute'],
+      mcpServers: [{ name: 'nixie', status: 'connected' }],
+      skills: ['doctor'],
+      plugins: [],
+      toolUses: [],
+      responseModels: ['claude-haiku-5-5'],
+      usageModels: ['claude-haiku-5-5'],
+      denied: [],
+    },
   });
 });
 
@@ -406,4 +423,52 @@ test('it hands the model a 16,000-character result whole', async () => {
       isError: false,
     },
   ]);
+});
+
+test('it stops a running program when Claude Code drops the turn, and still returns the record', async () => {
+  const dropped = Promise.withResolvers<undefined>();
+
+  const ctx = setupTest({ programs: [], disconnectAfter: dropped.promise }, [
+    { kind: 'done', steps: [], result: 1 },
+  ]);
+
+  ctx.fake.hold();
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  const pending = session.ask('Hello.');
+
+  await ctx.fake.started;
+
+  dropped.resolve(undefined);
+
+  const record = await pending;
+
+  expect({ outcome: record.outcome, reason: record.reason }).toStrictEqual({
+    outcome: 'failed',
+    reason: 'the session ended without a result',
+  });
+});
+
+test('it tells the model a result over 40,000 characters is too long, and records the run', async () => {
+  const result = 'x'.repeat(40_000);
+  const ctx = setupTest({ programs: ['return 1'] }, [{ kind: 'done', steps: [], result }]);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({ sent: ctx.claude.seen.toolResults, calls: record.calls }).toStrictEqual({
+    sent: [
+      {
+        content: [
+          {
+            type: 'text',
+            text: "The run's result was 40038 characters, over the 40000 you can read. Return less.",
+          },
+        ],
+        isError: true,
+      },
+    ],
+    calls: [{ code: 'return 1', run: { kind: 'done', steps: [], result } }],
+  });
 });

@@ -38,6 +38,9 @@ export interface FakeTurn {
   // Calls execute while the harness tears the refused turn down, as a late MCP request would.
   callInTeardown?: boolean;
 
+  // Starts an execute call, then ends the stream once this settles, without waiting for the call.
+  disconnectAfter?: Promise<unknown>;
+
   // Starts an execute call and waits for the abort without waiting for the call to finish.
   detachCall?: boolean;
 }
@@ -122,6 +125,14 @@ async function* runFakeQuery(
 
       seen.toolResults.push(late);
     }
+  }
+
+  if (turn.disconnectAfter !== undefined && target !== undefined) {
+    seen.toolResults.push(target.client.callTool(target.tool, { code: 'return 1' }));
+
+    await turn.disconnectAfter;
+
+    return;
   }
 
   if (turn.detachCall === true && target !== undefined) {
