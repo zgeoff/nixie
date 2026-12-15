@@ -56,6 +56,8 @@ async function setupTest() {
 
   return {
     app,
+    calls,
+    stop,
     speech,
     answering,
     owner,
@@ -82,7 +84,8 @@ test('it runs an unrelated operation on a call and then hangs up its own line', 
   ]);
 
   expect(line.transcript.end).toBe('assistant');
-  expect(line.report?.runs.map((run) => run.kind)).toStrictEqual(['done']);
+  expect(line.report?.runs.map((run) => run.kind)).toStrictEqual(['stopped']);
+  expect(ctx.calls.failures).toStrictEqual([]);
   expect(ctx.trail(line.id)).toStrictEqual(['seeds.find:done', 'voice.hangUp:done']);
 });
 
@@ -163,4 +166,68 @@ test('it ends a live line as stopped when speech closes', async () => {
   const transcript = await line.done;
 
   expect(transcript.end).toBe('stopped');
+});
+
+test('it refuses every later step once a call hangs up', async () => {
+  const ctx = await setupTest();
+
+  const line = await ctx.ring('+15550132', [
+    ctx.program(['voice.hangUp', {}], ['seeds.find', { crop: 'kale' }]),
+  ]);
+
+  expect(ctx.trail(line.id)).toStrictEqual(['voice.hangUp:done']);
+  expect(line.transcript.said).toStrictEqual([]);
+});
+
+test('it fails a held ring that the owner approves after speech closes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.run((api) => api.voice.ring({ to: '+15550133' }));
+
+  const [held] = ctx.app.owner.pending();
+
+  await ctx.speech.close();
+
+  const answer = held === undefined ? undefined : await ctx.app.owner.answer(held.id, 'approve');
+
+  expect(answer).toMatchObject({ kind: 'settled', receipt: { outcome: 'failed' } });
+  expect(ctx.speech.dialed).toStrictEqual([]);
+});
+
+test('it stops waiting for a caller who never speaks once the call is stopped', async () => {
+  const ctx = await setupTest();
+
+  const silent = Promise.withResolvers<string | undefined>();
+  const answered = Promise.withResolvers<CallReport>();
+
+  const stop = new AbortController();
+
+  const calls = voice({
+    ...ctx.speech,
+    answer: (onLine) => {
+      onLine({
+        id: 'line-silent',
+        next: () => silent.promise,
+        say: () => {},
+        ended: () => {},
+      });
+
+      return { close: () => {} };
+    },
+    hangUp: () => Promise.resolve(true),
+  });
+
+  calls.listen((call) => {
+    const report = call.talk(ctx.owner.execute, stop.signal);
+
+    answered.resolve(report);
+
+    return report;
+  }, stop.signal);
+
+  stop.abort();
+
+  const report = await answered.promise;
+
+  expect(report).toStrictEqual({ call: 'line-silent', runs: [], end: 'stopped' });
 });

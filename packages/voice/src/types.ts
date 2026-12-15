@@ -5,7 +5,6 @@ export type LineEnd = 'caller' | 'assistant' | 'stopped';
 // one live phone line, as a speech provider hands it to voice
 export interface Line {
   id: string;
-  from: string;
 
   // the next thing the caller wants done, or undefined once the line ends
   next: () => Promise<string | undefined>;
@@ -27,7 +26,6 @@ export interface Speech {
 
 export interface Call {
   id: string;
-  from: string;
   talk: (execute: Execute, signal: AbortSignal) => Promise<CallReport>;
 }
 

@@ -8,9 +8,18 @@ const hangUpOutput = z.object({ call: z.string(), ended: z.boolean() });
 const ringInput = z.object({ to: z.string().min(3) });
 const ringOutput = z.object({ call: z.string() });
 
+interface LiveCall {
+  line: Line;
+
+  // aborts every run on the call once it hangs up, so no later step reaches the assistant
+  hungUp: AbortController;
+}
+
 // A distribution gives each call the actor `{ id: call.id, role: 'call' }`, and hangUp reads it.
 export function voice(speech: Speech) {
-  const lines = new Map<string, Line>();
+  const live = new Map<string, LiveCall>();
+
+  const failures: unknown[] = [];
 
   const hangUp = operation({
     help: 'End the call you are on',
@@ -18,13 +27,17 @@ export function voice(speech: Speech) {
     input: hangUpInput,
     output: hangUpOutput,
     run: async (_, ctx) => {
-      const line = ctx.actor.role === 'call' ? lines.get(ctx.actor.id) : undefined;
+      const current = ctx.actor.role === 'call' ? live.get(ctx.actor.id) : undefined;
 
-      if (line === undefined) {
+      if (current === undefined) {
         throw new Error('hangUp needs a caller on a live call');
       }
 
-      return { call: line.id, ended: await speech.hangUp(line.id, 'assistant') };
+      const ended = await speech.hangUp(current.line.id, 'assistant');
+
+      current.hungUp.abort();
+
+      return { call: current.line.id, ended };
     },
   });
 
@@ -37,20 +50,27 @@ export function voice(speech: Speech) {
   });
 
   const runCall = async (line: Line, onCall: (call: Call) => Promise<unknown>) => {
+    const current: LiveCall = { line, hungUp: new AbortController() };
+
+    live.set(line.id, current);
+
     try {
       await onCall({
         id: line.id,
-        from: line.from,
-        talk: (execute, stop) => talk(line, execute, stop),
+        talk: (execute, stop) => talk(current, execute, stop),
       });
-    } catch {
-      // the distribution records its own failure; the line still has to end
-    } finally {
+    } catch (error) {
+      failures.push(error);
+    }
+
+    try {
       if (line.ended() === undefined) {
         await speech.hangUp(line.id, 'stopped');
       }
-
-      lines.delete(line.id);
+    } catch (error) {
+      failures.push(error);
+    } finally {
+      live.delete(line.id);
     }
   };
 
@@ -58,29 +78,48 @@ export function voice(speech: Speech) {
     signal.throwIfAborted();
 
     return speech.answer((line) => {
-      lines.set(line.id, line);
       void runCall(line, onCall);
     });
   };
 
-  return Object.assign(feature('voice', 'Phone calls', { hangUp, ring }), {
-    listen,
-  });
+  return Object.assign(feature('voice', 'Phone calls', { hangUp, ring }), { listen, failures });
 }
 
-async function talk(line: Line, execute: Execute, signal: AbortSignal): Promise<CallReport> {
+async function talk(current: LiveCall, execute: Execute, stop: AbortSignal): Promise<CallReport> {
   const runs: CallReport['runs'] = [];
+  const signal = AbortSignal.any([stop, current.hungUp.signal]);
 
-  let code = await line.next();
+  let code = await readNext(current.line, signal);
 
   while (code !== undefined && !signal.aborted) {
     const run = await execute({ code }, signal);
 
     runs.push(run);
-    line.say(run.kind);
+    current.line.say(run.kind);
 
-    code = await line.next();
+    code = await readNext(current.line, signal);
   }
 
-  return { call: line.id, runs, end: line.ended() ?? 'stopped' };
+  return { call: current.line.id, runs, end: current.line.ended() ?? 'stopped' };
+}
+
+// a speech provider may wait on the caller forever, so a stop must not wait for it
+async function readNext(line: Line, signal: AbortSignal): Promise<string | undefined> {
+  if (signal.aborted) {
+    return undefined;
+  }
+
+  const aborted = Promise.withResolvers<undefined>();
+
+  const onAbort = () => {
+    aborted.resolve(undefined);
+  };
+
+  signal.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    return await Promise.race([line.next(), aborted.promise]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
 }

@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
-import { assemble } from '@heynixie/core';
+import { assemble, host } from '@heynixie/core';
 import { evaluate } from '@heynixie/evaluator';
 import { fixedPolicy, openMemoryStore } from '@heynixie/fixtures';
 import { notebook } from '@heynixie/notebook';
+import { voice } from '@heynixie/voice';
+import { openFakeSpeech } from '@heynixie/voice/fake';
+import { attachCalls } from './attach-calls.ts';
 import { startVoice } from './start-voice.ts';
 
 async function setupTest() {
@@ -131,4 +134,23 @@ test('it serves the same notebook with no voice package assembled', async () => 
     'notebook.search:done',
     'voice.hangUp:failed',
   ]);
+});
+
+test('it fails startup when the call scope names an operation the app lacks', async () => {
+  const server = host(async (life) => {
+    const speech = await life.take((signal) => openFakeSpeech(signal));
+
+    const calls = voice(speech);
+    const app = assemble({ policy: fixedPolicy({}, 'deny'), features: [calls], evaluate });
+
+    await attachCalls(life, calls, app, ['notebook.serch', 'voice.hangUp']);
+
+    return speech;
+  });
+
+  const startup = await server.ready.then(() => 'started').catch(String);
+  const report = await server.stop();
+
+  expect(startup).toContain('notebook.serch');
+  expect(report.cleanupErrors).toStrictEqual([]);
 });
