@@ -19,6 +19,6 @@ export function renderLoopSystemPrompt(
     messaging: run.messaging,
     prompts: step.definitions.prompts,
     report: step.input.run?.opened.report ?? null,
-    deferredTools: run.frame.kind === 'conversation' ? groups : undefined,
+    deferredTools: groups,
   });
 }
