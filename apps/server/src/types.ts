@@ -193,9 +193,6 @@ export interface PartDeclaration<Values, Name extends keyof Values> {
   // feature is off. A part with no feature is core.
   readonly feature?: FeatureID;
 
-  // The other features whose parts this part needs. The plan fails when one of them is off.
-  readonly requires?: readonly FeatureID[];
-
   // The image keys this part picks for itself, so nixie adds them and refuses to start without
   // them. A part whose image comes from a harness record declares none: its profile's need
   // covers it.

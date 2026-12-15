@@ -11,6 +11,7 @@ import type { NotebookStore } from '@heynixie/notebook';
 import type { Projects } from '@heynixie/projects';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import type { TurnInputs } from '@heynixie/turn-inputs';
+import type { PaymentCards } from '@heynixie/wallet';
 import type { collectToolActions } from '../action/collect-tool-actions';
 import type { ServerCoding } from '../coding/create-server-coding';
 import type { ConversationImp } from '../conversation/start-conversation-imp';
@@ -52,6 +53,7 @@ export interface CorePartValues {
   readonly sandbox_adapter: Tools['adapter'];
   readonly web_fetch: Tools['webFetch'];
   readonly computer: ComputerTools;
+  readonly payment_cards: PaymentCards;
   readonly vault_default_group: void;
   readonly vault_pending_sweep: void;
   readonly vault_tap_sweep: void;

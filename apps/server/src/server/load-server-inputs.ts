@@ -44,7 +44,7 @@ export type ServerInputs = Pick<
 };
 
 export async function loadServerInputs(options: ServerOptions): Promise<ServerInputs> {
-  const read = await readDeploymentConfig(options.configPath);
+  const read = await readDeploymentConfig(options.configPath, options.composition?.schema);
 
   const loaded = read.config;
   const log = makeThresholdLogger(options.log, loaded.server.logLevel);
@@ -111,7 +111,10 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
 
   const manifest = await loadSandboxManifest(options.manifestPath);
 
-  const images = pickNeededImages(manifest, listImageNeeds(config, serverPartDeclarations));
+  const images = pickNeededImages(
+    manifest,
+    listImageNeeds(config, options.composition?.declarations ?? serverPartDeclarations),
+  );
 
   const encoder =
     options.encoderDir === undefined ? null : await startONNXEncoder(options.encoderDir);

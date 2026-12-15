@@ -5,8 +5,7 @@ import { takeoverGuardedTools } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
 import { buildFrankfurterRates } from '@heynixie/rates-frankfurter';
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import type { VaultService } from '@heynixie/vault';
-import type { WalletProcedureInputs } from '@heynixie/wallet';
+import type { PaymentCards, WalletProcedureInputs } from '@heynixie/wallet';
 import { buildPurchaseSettler, buildWalletTools, walletToolNames } from '@heynixie/wallet';
 import type { Cleanup } from '../types';
 
@@ -25,17 +24,7 @@ export interface WalletPart {
 const defaultRatesURL = 'https://api.frankfurter.dev/v1';
 
 interface WalletPartInputs {
-  readonly vault: Pick<
-    VaultService,
-    | 'bindCards'
-    | 'readEntries'
-    | 'readHeldKey'
-    | 'readEntryFacts'
-    | 'fillEntry'
-    | 'guard'
-    | 'holdTap'
-    | 'writeFillFailure'
-  >;
+  readonly cards: PaymentCards;
   readonly computer: ComputerTools;
   readonly cleanup: Pick<Cleanup, 'defer'>;
 
@@ -52,7 +41,7 @@ export async function startWalletPart(
   inputs: WalletPartInputs,
   context: Pick<APIContext, 'log' | 'clock' | 'definitions'>,
 ): Promise<WalletPart> {
-  inputs.vault.bindCards(true);
+  inputs.cards.bindCards(true);
 
   // an attempt of wallet.pay that a crash cut short is settled by what it wrote before the click
   const settler = buildPurchaseSettler(context);
@@ -65,18 +54,18 @@ export async function startWalletPart(
   // The lists outlive the server in their process, and the wallet reads through this server's
   // database, which closes at stop. A later server may have added its own, so keep that one.
   await inputs.cleanup.defer(() => {
-    inputs.vault.bindCards(false);
+    inputs.cards.bindCards(false);
     takeoverGuardedTools.remove('wallet', payGuardedPrefixes);
     actionSettlers.remove('wallet', settler);
   });
 
-  const readEntries = () => inputs.vault.readEntries();
+  const readCards = inputs.cards.readCards;
 
   const tools = buildWalletTools({
     context,
-    readEntries,
+    readCards,
     pay: {
-      service: inputs.vault,
+      service: inputs.cards,
       computer: inputs.computer.toolOptions,
       rates: buildFrankfurterRates({
         apiURL: inputs.ratesURL ?? defaultRatesURL,
@@ -86,5 +75,5 @@ export async function startWalletPart(
     },
   });
 
-  return { ...tools, procedures: { context, readEntries } };
+  return { ...tools, procedures: { context, readCards } };
 }
