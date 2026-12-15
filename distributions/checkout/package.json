@@ -1,0 +1,20 @@
+{
+  "name": "@heynixie/distribution-checkout",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Purchasing through one merchant, with no ledger",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/fixtures": "workspace:*",
+    "@heynixie/merchant": "workspace:*",
+    "@heynixie/purchasing": "workspace:*",
+    "zod": "catalog:"
+  }
+}

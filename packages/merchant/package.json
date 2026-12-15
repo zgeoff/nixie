@@ -1,0 +1,13 @@
+{
+  "name": "@heynixie/merchant",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A fake merchant that supplies a payment account and a checkout",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  }
+}
