@@ -42,6 +42,7 @@
       "dependencies": {
         "@heynixie/core": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
+        "@heynixie/mail": "workspace:*",
         "zod": "catalog:",
       },
     },
