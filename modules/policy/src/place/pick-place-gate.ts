@@ -1,5 +1,4 @@
 import type { DerivedLevel } from './pick-place-level';
-import { pickLevelMove } from './pick-place-level';
 import type { PlaceKey, PlaceLevel } from './types';
 
 export type PlaceWrite =
@@ -22,12 +21,11 @@ export interface LeveledEntry {
   readonly level: DerivedLevel;
 }
 
-// Decides what a change from the places page needs. A change that widens a rule takes the passkey
-// check: unblocking a place, marking it known, and removing a block.
-// A block, a lower level, a removal and a name never do.
+// Decides what a change from the places page needs. Only lifting a block takes the passkey check:
+// unblocking a place or removing a blocked one. Marking a place known is as open as on a card.
 export function pickPlaceGate(entries: readonly LeveledEntry[], write: PlaceWrite): PlaceGate {
   if (write.kind === 'add') {
-    return write.level === 'blocked' ? { status: 'open' } : { status: 'passkey' };
+    return { status: 'open' };
   }
 
   const target = entries.find((entry) => entry.placeID === write.placeID);
@@ -40,15 +38,8 @@ export function pickPlaceGate(entries: readonly LeveledEntry[], write: PlaceWrit
     return { status: 'refused', reason: 'self_entry' };
   }
 
-  if (write.kind === 'remove') {
-    return target.level === 'blocked' ? { status: 'passkey' } : { status: 'open' };
-  }
+  const isUnblocking =
+    target.level === 'blocked' && (write.kind === 'remove' || write.level === 'known');
 
-  if (write.level === undefined) {
-    return { status: 'open' };
-  }
-
-  return pickLevelMove(target.level, write.level) === 'widening'
-    ? { status: 'passkey' }
-    : { status: 'open' };
+  return isUnblocking ? { status: 'passkey' } : { status: 'open' };
 }

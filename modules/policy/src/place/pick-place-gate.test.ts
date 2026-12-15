@@ -16,7 +16,7 @@ function setupTest() {
 
 test.each([
   { level: 'blocked', gate: 'open' },
-  { level: 'known', gate: 'passkey' },
+  { level: 'known', gate: 'open' },
 ] as const)('#pickPlaceGate gives an add at $level the gate $gate', (row) => {
   const ctx = setupTest();
   const write: PlaceWrite = { kind: 'add', key: ctx.site, level: row.level };
@@ -26,7 +26,7 @@ test.each([
 
 test.each([
   { from: 'blocked', to: 'known', gate: 'passkey' },
-  { from: 'none', to: 'known', gate: 'passkey' },
+  { from: 'none', to: 'known', gate: 'open' },
   { from: 'known', to: 'blocked', gate: 'open' },
   { from: 'known', to: 'known', gate: 'open' },
 ] as const)('#pickPlaceGate gives a change from $from to $to the gate $gate', (row) => {

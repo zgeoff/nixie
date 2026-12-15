@@ -11,8 +11,8 @@ places page, and can also mark a place known from the card of a held call.
 - places-page: `/places` shows the form "Add a place", with the textbox "Place", the radio group
   "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, a radio group
   "Level of <place>", a "Remove <place>" button, and who added it.
-- levels: the form and each entry offer Known and Blocked only. Block a place without a passkey. Use
-  a passkey to unblock it or mark it Known.
+- levels: the form and each entry offer Known and Blocked only. Block a place or mark it Known
+  without a passkey. Use a passkey to unblock it.
 - place-rules: look for a blocked site in `place-blocked`, and check that Known adds no rule. Check
   that nixie attributes the changes to the user.
 - one-answer: with a Known site, check that the starter rules allow both `web.fetch` and

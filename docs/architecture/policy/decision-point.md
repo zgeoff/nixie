@@ -103,10 +103,9 @@ adds no allow that the user never wrote. Every other allow rule with destination
 that names no place.
 
 Ordinary rule precedence applies to `place-blocked`: a deny rule beats an ask rule, and an ask rule
-beats an allow rule. Blocking a place narrows `place-blocked` and needs no tap. Lifting a block and
-marking a place known from the places page widen what `@known` covers, so they take a passkey check
-that the window covers. Marking a place known from an approval card takes no tap, because the user's
-rules decide what a known place may do, and a rule that widens `@known` still takes one. See
+beats an allow rule. Blocking a place and marking one known need no tap, from the places page or an
+approval card, because the user's rules decide what a known place may do, and a rule that widens
+`@known` still takes one. Lifting a block takes a passkey check that the window covers. See
 [approvals](approvals.md).
 
 ## Permission to act

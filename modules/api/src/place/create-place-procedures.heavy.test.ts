@@ -65,31 +65,15 @@ async function setupTest() {
         body: JSON.stringify({ json: input }),
       }),
 
-    // adds a place as the page does: a block needs no tap, and any other level takes one
+    // adds a place as the page does: an add at any level takes no passkey
     readPasskey,
-    addPlace: async (input: AddedPlace) => {
-      const request = {
+    addPlace: (input: AddedPlace) =>
+      client.places.add({
         clientActionID: input.clientActionID ?? crypto.randomUUID(),
         place: input.place,
         trust: input.trust,
         ...(input.name === undefined ? {} : { name: input.name }),
-      };
-
-      if (input.trust === 'blocked') {
-        return client.places.add(request);
-      }
-
-      const passkey = await readPasskey();
-
-      const assertion = await sign(passkey, {
-        kind: 'place',
-        action: 'add',
-        target: input.place,
-        trust: input.trust,
-      });
-
-      return client.places.add({ ...request, passkey: assertion });
-    },
+      }),
     sign,
     readPlaces: () => readPlaces(api.context.log),
     readUsed: () => readRecords(api.context.log, { afterSequence: 0, kinds: ['passkey.used'] }),
@@ -139,8 +123,6 @@ test('#places.list lists an added entry with its kind, key, level, name and who 
 test('#places.add adds a blocked site with no passkey, and lists the key in the blocked rule', async () => {
   const ctx = await setupTest();
 
-  await ctx.readPasskey();
-
   await ctx.client.places.add({
     clientActionID: crypto.randomUUID(),
     place: 'example.org',
@@ -155,53 +137,13 @@ test('#places.add adds a blocked site with no passkey, and lists the key in the 
   }).toStrictEqual({ trusts: ['blocked'], blocked: ['example.org'] });
 });
 
-test('#places.add refuses an add at known with no assertion, and adds nothing', async () => {
+test('#places.add adds a site at known with no passkey registered, and lists it in no place rule', async () => {
   const ctx = await setupTest();
-
-  await ctx.readPasskey();
-
-  const outcome = await ctx.refusalOf(
-    ctx.client.places.add({
-      clientActionID: crypto.randomUUID(),
-      place: 'example.org',
-      trust: 'known',
-    }),
-  );
-
-  expect({ outcome, held: await ctx.readPlaces() }).toMatchObject({
-    outcome: { code: 'PASSKEY_REQUIRED' },
-    held: [],
-  });
-});
-
-test('#places.add refuses an add at known when no passkey is registered', async () => {
-  const ctx = await setupTest();
-
-  const outcome = await ctx.refusalOf(
-    ctx.client.places.add({
-      clientActionID: crypto.randomUUID(),
-      place: 'example.org',
-      trust: 'known',
-    }),
-  );
-
-  expect(outcome).toMatchObject({ code: 'NO_PASSKEY' });
-});
-
-test('#places.add adds a site at known on an assertion bound to that add, and lists it in no rule', async () => {
-  const ctx = await setupTest();
-  const passkey = await ctx.readPasskey();
 
   const added = await ctx.client.places.add({
     clientActionID: crypto.randomUUID(),
     place: 'example.org',
     trust: 'known',
-    passkey: await ctx.sign(passkey, {
-      kind: 'place',
-      action: 'add',
-      target: 'example.org',
-      trust: 'known',
-    }),
   });
 
   const listed = await ctx.client.places.list();
@@ -213,12 +155,26 @@ test('#places.add adds a site at known on an assertion bound to that add, and li
   }).toStrictEqual({ held: [[added.placeID, 'known']], ruleIDs: [] });
 });
 
+test('#places.add adds a wildcard site at known with no passkey', async () => {
+  const ctx = await setupTest();
+
+  await ctx.client.places.add({
+    clientActionID: crypto.randomUUID(),
+    place: '*.example.org',
+    trust: 'known',
+  });
+
+  const listed = await ctx.client.places.list();
+
+  expect(listed.places.map((place) => [place.key, place.subdomains, place.trust])).toStrictEqual([
+    ['*.example.org', true, 'known'],
+  ]);
+});
+
 test.each(['read', 'act'])(
   '#places.add refuses a level of an older release, %s, as a bad request, and adds nothing',
   async (trust) => {
     const ctx = await setupTest();
-
-    await ctx.readPasskey();
 
     const response = await ctx.post('add', {
       clientActionID: crypto.randomUUID(),
@@ -252,50 +208,30 @@ test.each(['read', 'act'])(
   },
 );
 
-test('#places.add refuses an assertion that was bound to another place', async () => {
+test('#places.change refuses an unblock on an assertion that was bound to another place', async () => {
   const ctx = await setupTest();
   const passkey = await ctx.readPasskey();
+  const blocked = await ctx.addPlace({ place: 'example.org', trust: 'blocked' });
+
+  const otherPlaceID = crypto.randomUUID();
+
+  const assertion = await ctx.sign(passkey, {
+    kind: 'place',
+    action: 'change',
+    target: otherPlaceID,
+    trust: 'known',
+  });
 
   const outcome = await ctx.refusalOf(
-    ctx.client.places.add({
+    ctx.client.places.change({
       clientActionID: crypto.randomUUID(),
-      place: 'example.org',
+      placeID: blocked.placeID,
       trust: 'known',
-      passkey: await ctx.sign(passkey, {
-        kind: 'place',
-        action: 'add',
-        target: 'other.example.net',
-        trust: 'known',
-      }),
+      passkey: assertion,
     }),
   );
 
   expect(outcome).toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
-});
-
-test('#places.add takes the passkey check for a known place, and not for a block', async () => {
-  const ctx = await setupTest();
-
-  await ctx.readPasskey();
-
-  const wide = await ctx.refusalOf(
-    ctx.client.places.add({
-      clientActionID: crypto.randomUUID(),
-      place: '*.example.org',
-      trust: 'known',
-    }),
-  );
-
-  await ctx.client.places.add({
-    clientActionID: crypto.randomUUID(),
-    place: '*.example.net',
-    trust: 'blocked',
-  });
-
-  expect({ wide, held: await ctx.readTrusts() }).toMatchObject({
-    wide: { code: 'PASSKEY_REQUIRED' },
-    held: ['blocked'],
-  });
 });
 
 test('#places.add refuses text that names no place, and a key that another entry holds', async () => {
@@ -426,19 +362,7 @@ test('#places.change marks a place known only on an assertion bound to the chang
 
 test('#places.change blocks a place and renames one with no passkey', async () => {
   const ctx = await setupTest();
-  const passkey = await ctx.readPasskey();
-
-  const added = await ctx.client.places.add({
-    clientActionID: crypto.randomUUID(),
-    place: 'example.org',
-    trust: 'known',
-    passkey: await ctx.sign(passkey, {
-      kind: 'place',
-      action: 'add',
-      target: 'example.org',
-      trust: 'known',
-    }),
-  });
+  const added = await ctx.addPlace({ place: 'example.org', trust: 'known' });
 
   await ctx.client.places.change({
     clientActionID: crypto.randomUUID(),
@@ -503,9 +427,6 @@ test('#places.change refuses a place that no entry has', async () => {
 
 test('#places.remove removes an entry that is not blocked with no passkey', async () => {
   const ctx = await setupTest();
-
-  await ctx.readPasskey();
-
   const added = await ctx.addPlace({ place: 'example.org', trust: 'known' });
 
   await ctx.client.places.remove({ clientActionID: crypto.randomUUID(), placeID: added.placeID });
@@ -536,32 +457,33 @@ test('#places.remove takes the passkey check for a blocked entry', async () => {
   });
 });
 
-test('#places.change lets one tap cover a second check of the same session', async () => {
+test('#places.change lets one tap cover a second unblock of the same session', async () => {
   const ctx = await setupTest();
   const passkey = await ctx.readPasskey();
+  const first = await ctx.addPlace({ place: 'example.org', trust: 'blocked' });
+  const second = await ctx.addPlace({ place: 'example.net', trust: 'blocked' });
 
-  const first = await ctx.client.places.add({
+  await ctx.client.places.change({
     clientActionID: crypto.randomUUID(),
-    place: 'example.org',
+    placeID: first.placeID,
     trust: 'known',
     passkey: await ctx.sign(passkey, {
       kind: 'place',
-      action: 'add',
-      target: 'example.org',
+      action: 'change',
+      target: first.placeID,
       trust: 'known',
     }),
   });
 
-  const second = await ctx.client.places.add({
+  await ctx.client.places.change({
     clientActionID: crypto.randomUUID(),
-    place: 'example.net',
+    placeID: second.placeID,
     trust: 'known',
   });
 
-  expect({ first: first.placeID.length > 0, second: second.placeID.length > 0 }).toStrictEqual({
-    first: true,
-    second: true,
-  });
+  const trusts = await ctx.readTrusts();
+
+  expect(trusts).toStrictEqual(['known', 'known']);
 });
 
 test('#places.add refuses a client action ID that another add used for another destination at the same level', async () => {
@@ -592,18 +514,19 @@ test('#places.add refuses a client action ID that another add used for the same 
   expect(outcome).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
 });
 
-test('#places.add keeps the submitted text out of the record that a passkey use leaves', async () => {
+test('#places.change keeps the submitted text out of the record that a passkey use leaves', async () => {
   const ctx = await setupTest();
   const passkey = await ctx.readPasskey();
+  const blocked = await ctx.addPlace({ place: '*.example.org', trust: 'blocked' });
 
-  await ctx.client.places.add({
+  await ctx.client.places.change({
     clientActionID: crypto.randomUUID(),
-    place: '*.example.org',
+    placeID: blocked.placeID,
     trust: 'known',
     passkey: await ctx.sign(passkey, {
       kind: 'place',
-      action: 'add',
-      target: '*.example.org',
+      action: 'change',
+      target: blocked.placeID,
       trust: 'known',
     }),
   });
@@ -611,7 +534,10 @@ test('#places.add keeps the submitted text out of the record that a passkey use 
   const used = await ctx.readUsed();
 
   expect(used.map((read) => read.record.payload)).toStrictEqual([
-    { passkeyID: passkey.passkeyID, binding: { kind: 'place', action: 'add', trust: 'known' } },
+    {
+      passkeyID: passkey.passkeyID,
+      binding: { kind: 'place', action: 'change', target: blocked.placeID, trust: 'known' },
+    },
   ]);
 });
 
