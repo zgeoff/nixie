@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildActionSeeder } from '@heynixie/actions/test-utils';
 import { readToolResult } from '@heynixie/connectors/test-utils';
 import type { JSONObject } from '@heynixie/log/records';
+import { logProjections, runProjectionRebuild } from '@heynixie/log/records';
 import { buildMailTools, parseMail } from '@heynixie/mail';
 import { seedReceivedMail, startTestMail } from '@heynixie/mail/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
@@ -11,7 +12,8 @@ import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildMailPorts } from '../mail/build-mail-ports';
+import { buildServerLog } from '../server/build-server-log';
+import { buildMailPorts } from './build-mail-ports';
 
 async function setupTest() {
   const mail = await startTestMail({ buildPorts: buildMailPorts });
@@ -39,6 +41,26 @@ async function setupTest() {
     },
   };
 }
+
+test('it rebuilds earlier mail from the server log without starting the mailbox', async () => {
+  const ctx = await setupTest();
+
+  const log = buildServerLog(ctx.writer, ctx.context.log.deploymentKey);
+
+  const received = await seedReceivedMail(
+    {
+      host: ctx.host,
+      context: { ...ctx.context, log: { ...log, projections: logProjections } },
+    },
+    { from: 'desk@archive.example.org', subject: 'Catalogue', text: 'We found the map.' },
+  );
+
+  await runProjectionRebuild(log);
+
+  const opened = await ctx.callTool('mail.read', { message: received.shortID });
+
+  expect(opened).toMatchObject({ status: 'ok', record: { subject: 'Catalogue' } });
+});
 
 test('it sends an attachment that mail.save_attachment kept as a file of the thread', async () => {
   const ctx = await setupTest();

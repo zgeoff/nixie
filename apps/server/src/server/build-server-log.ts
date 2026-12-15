@@ -13,7 +13,6 @@ import {
 import type { Log } from '@heynixie/log/records';
 import { logProjections } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
-import { mailMessagesProjection } from '@heynixie/mail';
 import { mcpProjections } from '@heynixie/mcp';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
@@ -31,6 +30,7 @@ import {
   vaultLockProjection,
 } from '@heynixie/vault';
 import { walletPurchasesProjection } from '@heynixie/wallet';
+import { mailFeature } from '../mail/mail-feature';
 
 export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
   return {
@@ -41,7 +41,7 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       ...tasksProjections,
       ...triggersProjections,
       ...codingProjections,
-      mailMessagesProjection,
+      ...mailFeature.history.projections,
       phoneTextsProjection,
       phoneSendClaimsProjection,
       ...remindersProjections,
