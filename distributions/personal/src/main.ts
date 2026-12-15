@@ -18,6 +18,7 @@ const server = host(async (life) => {
     store,
     clock: fakeClock('2030-04-01T08:00:00Z'),
     policy: fixedPolicy({ 'notebook.search': 'allow', 'reminders.set': 'allow' }),
+    admit: life.run,
   });
 
   return { app, caller: app.forActor({ id: 'owner-example', role: 'owner' }) };

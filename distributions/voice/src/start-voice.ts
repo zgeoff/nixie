@@ -27,6 +27,7 @@ export function startVoice(dependencies: VoiceDependencies) {
       policy: dependencies.policy,
       features: [notes, calls],
       evaluate: dependencies.evaluate,
+      admit: life.run,
     });
 
     await attachCalls(life, calls, app, callOperations);

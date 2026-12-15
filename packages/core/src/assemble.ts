@@ -19,6 +19,7 @@ import type {
   ExecuteRequest,
   Feature,
   IndexEntry,
+  Life,
   Limits,
   Policy,
   Receipt,
@@ -41,6 +42,10 @@ interface AssembleOptions<Fs extends readonly Feature[]> {
 
   // stamps the activity record; defaults to the system clock
   clock?: Clock;
+
+  // runs each program as the host's admitted work, such as life.run, so a stop refuses new runs,
+  // cancels running ones and waits for them before it closes resources
+  admit?: Life['run'];
 }
 
 const systemClock: Clock = { now: () => new Date() };
@@ -65,9 +70,10 @@ export function assemble<const Fs extends readonly Feature[]>(
         evaluate: options.evaluate,
         limits,
         journal,
+        admit: options.admit,
       });
     },
-    owner: createOwner({ policy: options.policy, journal }),
+    owner: createOwner({ policy: options.policy, journal, admit: options.admit }),
     limits,
   };
 }
@@ -135,6 +141,7 @@ interface CallerOptions {
   evaluate: Evaluate | undefined;
   limits: Limits;
   journal: Journal;
+  admit: Life['run'] | undefined;
 }
 
 function createCaller<C>(options: CallerOptions): Caller<C> {
@@ -152,7 +159,7 @@ function createCaller<C>(options: CallerOptions): Caller<C> {
         return { kind: 'stopped', steps: [], reason: 'code limit' };
       }
 
-      return await runProgram(options, signal, (bridge, runSignal) =>
+      return await runAdmitted(options, signal, (bridge, runSignal) =>
         evaluate(request.code, bridge, { signal: runSignal, limits: options.limits }),
       );
     },
@@ -161,7 +168,7 @@ function createCaller<C>(options: CallerOptions): Caller<C> {
 
   return {
     run(program) {
-      return runProgram(options, undefined, (bridge) => program(buildClient<C>(bridge)));
+      return runAdmitted(options, undefined, (bridge) => program(buildClient<C>(bridge)));
     },
     execute,
   };
@@ -226,6 +233,30 @@ function buildClient(bridge: Bridge): object {
 
 interface Bridge {
   call: (path: string, input: unknown) => Promise<unknown>;
+}
+
+// With a host attached, a run is the host's admitted work: refused once the host stops, and
+// cancelled by the host's signal as well as the caller's.
+async function runAdmitted<T>(
+  options: CallerOptions,
+  outerSignal: AbortSignal | undefined,
+  program: (bridge: Bridge, signal: AbortSignal) => Promise<T>,
+): Promise<Run<T>> {
+  const admit = options.admit;
+
+  if (admit === undefined) {
+    return await runProgram(options, outerSignal, program);
+  }
+
+  try {
+    return await admit(async (hostSignal) => {
+      const signals = outerSignal === undefined ? [hostSignal] : [outerSignal, hostSignal];
+
+      return await runProgram(options, AbortSignal.any(signals), program);
+    });
+  } catch (error) {
+    return { kind: 'stopped', steps: [], reason: `not admitted: ${toMessage(error)}` };
+  }
 }
 
 type Halt = { kind: 'held'; pending: Step } | { kind: 'stopped'; reason: string };
@@ -348,6 +379,12 @@ async function runProgram<T>(
   };
 
   outerSignal?.addEventListener('abort', forward, { once: true });
+
+  // a signal that aborted before the run began fires no event
+  if (outerSignal?.aborted === true) {
+    forward();
+  }
+
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const timeout = new Promise<'timeout'>((resolve) => {

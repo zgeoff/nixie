@@ -25,7 +25,11 @@ export function startCheckout(options: CheckoutOptions) {
       checkout: merchant.checkout,
     });
 
-    const app = assemble({ policy: withBudget(options.policy, options.budget), features: [shop] });
+    const app = assemble({
+      policy: withBudget(options.policy, options.budget),
+      features: [shop],
+      admit: life.run,
+    });
 
     return { app, caller: app.forActor(options.actor), merchant };
   });

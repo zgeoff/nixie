@@ -15,7 +15,9 @@ export interface Pending {
 export interface Journal {
   entries: ActivityEntry[];
   pending: Map<string, Pending>;
-  settling: Map<string, Promise<Receipt>>;
+
+  // a settlement in progress; undefined means the host refused it and the step stays held
+  settling: Map<string, Promise<Receipt | undefined>>;
   settled: Map<string, Receipt>;
   record: (entry: Omit<ActivityEntry, 'at'>) => void;
 }

@@ -16,6 +16,7 @@ export function startHeadless(clock: Clock) {
       policy,
       clock,
       features: [mail({ space: store.space('mail'), clock, outbox })],
+      admit: life.run,
     });
 
     const ticker = app.forActor(scheduler, ['mail.send']);

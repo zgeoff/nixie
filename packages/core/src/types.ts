@@ -87,6 +87,7 @@ export type ActivityEntry = Receipt & {
 export type Answer =
   | { kind: 'settled'; receipt: Receipt }
   | { kind: 'already-settled'; receipt: Receipt }
+  | { kind: 'refused'; reason: string }
   | { kind: 'unknown' };
 
 export interface ActivityFilter {

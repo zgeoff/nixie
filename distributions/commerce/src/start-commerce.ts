@@ -37,6 +37,7 @@ export function startCommerce(options: CommerceOptions) {
     const app = assemble({
       policy: withBudget(options.policy, options.budget),
       features: [records, web.feature, book, shop],
+      admit: life.run,
     });
 
     // Remove this line to stop posting confirmed purchases to the ledger.

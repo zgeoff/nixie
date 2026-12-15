@@ -12,7 +12,11 @@ export function startLedger(options: LedgerOptions) {
   return host(async (life) => {
     const store = await life.take(openMemoryStore);
 
-    const app = assemble({ policy: options.policy, features: [ledger(store.space('book'))] });
+    const app = assemble({
+      policy: options.policy,
+      features: [ledger(store.space('book'))],
+      admit: life.run,
+    });
 
     return { app, manual: app.forActor(options.actor) };
   });

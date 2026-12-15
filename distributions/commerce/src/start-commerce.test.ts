@@ -276,6 +276,35 @@ test('it offers no purchase and charges nothing when the source and checkout sha
   });
 });
 
+test('it settles a purchase in flight before stop closes the browser, then refuses new runs', async () => {
+  const server = startCommerce({
+    policy: fixedPolicy({ 'purchasing.buy': 'allow', 'ledger.list': 'allow' }),
+    budget: createBudget({ limitUnits: 100, usedUnits: 0 }),
+    actor: { id: 'shopper', role: 'owner' },
+    sites: [{ host: 'seed-shop.example', title: 'Seed Shop', acceptedKinds: ['card'] }],
+  });
+
+  const shop = await server.ready;
+
+  await shop.records.writeMethod({ id: 'card-1', kind: 'card', label: 'Card ending 4242' });
+
+  const buying = shop.caller.run(
+    async (api) =>
+      await api.purchasing.buy({ merchant: 'seed-shop.example', item: 'Seed trays', amount: 12 }),
+  );
+
+  const stopping = server.stop();
+
+  const late = await shop.caller.run(async (api) => await api.describe('ledger'));
+  const [bought, report] = await Promise.all([buying, stopping]);
+
+  expect({ bought: bought.kind, report, late }).toStrictEqual({
+    bought: 'stopped',
+    report: { ok: true, cleanupErrors: [] },
+    late: { kind: 'stopped', steps: [], reason: 'not admitted: host is stopping' },
+  });
+});
+
 test('it holds an 11-unit purchase with 90 of 100 units used while the ledger posting line is present', async () => {
   const ctx = await setupTest();
 

@@ -2,6 +2,7 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
 import { assemble } from './assemble.ts';
 import { feature } from './feature.ts';
+import { host } from './host.ts';
 import { operation } from './operation.ts';
 import type { Decision, Policy } from './types.ts';
 
@@ -365,4 +366,80 @@ test('it rejects an operation name containing a dot before accepting work', () =
   const garden = feature('garden', 'Find plants', { 'find.all': findAll });
 
   expect(() => assemble({ policy: () => 'allow', features: [garden] })).toThrow('is not allowed');
+});
+
+test('it lets a host stop cancel and drain a running program and refuse a later one', async () => {
+  const events: string[] = [];
+  const gate = Promise.withResolvers<string>();
+
+  const wait = operation({
+    help: 'Wait for the gate',
+    example: {},
+    input: z.object({}),
+    output: z.string(),
+    run: async () => await gate.promise,
+  });
+
+  const slow = feature('slow', 'Waits', { wait });
+
+  const server = host(async (life) => {
+    await life.take(() => ({ close: () => events.push('store closed') }));
+
+    const app = assemble({ policy: () => 'allow', features: [slow], admit: life.run });
+
+    return app.forActor({ id: 'tester', role: 'owner' });
+  });
+
+  const caller = await server.ready;
+
+  const running = caller.run(async (api) => await api.slow.wait({}));
+  const stopping = server.stop();
+
+  const late = await caller.run(async (api) => await api.slow.wait({}));
+
+  events.push(`late run ${late.kind}`);
+  gate.resolve('open');
+
+  const [run, report] = await Promise.all([running, stopping]);
+
+  expect({ run, report, events }).toStrictEqual({
+    run: expect.objectContaining({ kind: 'stopped', reason: 'cancelled' }),
+    report: { ok: true, cleanupErrors: [] },
+    events: ['late run stopped', 'store closed'],
+  });
+});
+
+test('it refuses an approval once the host stops and keeps the step held', async () => {
+  const water = operation({
+    help: 'Water a bed',
+    example: { bed: 'north' },
+    input: z.object({ bed: z.string() }),
+    output: z.object({ bed: z.string() }),
+    run: (input) => ({ bed: input.bed }),
+  });
+
+  const garden = feature('garden', 'Water beds', { water });
+  const app = { current: assemble({ policy: () => 'ask', features: [garden] }) };
+
+  const server = host(async (life) => {
+    await life.take(() => ({ close: () => 'closed' }));
+
+    app.current = assemble({ policy: () => 'ask', features: [garden], admit: life.run });
+
+    return app.current.forActor({ id: 'tester', role: 'owner' });
+  });
+
+  const caller = await server.ready;
+  const run = await caller.run(async (api) => await api.garden.water({ bed: 'north' }));
+
+  const stepID = run.kind === 'held' ? run.pending.id : 'none';
+
+  await server.stop();
+
+  const answer = await app.current.owner.answer(stepID, 'approve');
+
+  expect({ answer, pending: app.current.owner.pending().map((step) => step.id) }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'host is stopping; the step stays held' },
+    pending: [stepID],
+  });
 });
