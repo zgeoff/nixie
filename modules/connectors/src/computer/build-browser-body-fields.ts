@@ -45,5 +45,7 @@ function buildBrowserSentence(request: BodyFieldsRequest): string {
       : `Follow a link from ${origin} to ${target}.`;
   }
 
-  return `Click a control${site}. This may send information to ${target ?? 'the site'}.`;
+  return target === undefined
+    ? `Click a control that may send information to ${origin ?? 'the site'}.`
+    : `Click a control${site}. This may send information to ${target}.`;
 }

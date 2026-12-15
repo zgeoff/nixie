@@ -11,7 +11,7 @@ test.each([
   {
     effects: ['fetch', 'send'],
     destinations: ['studio.test'],
-    sentence: 'Click a control on studio.test. This may send information to the site.',
+    sentence: 'Click a control that may send information to studio.test.',
   },
   {
     effects: ['fetch', 'send'],
