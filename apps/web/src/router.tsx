@@ -9,7 +9,7 @@ import { startWeb } from './start-web';
 const web = startWeb();
 
 export function getRouter() {
-  const client = getClient(web.fetch);
+  const client = getClient(web.fetch, web.readEnv);
 
   const queryClient = new QueryClient();
 

@@ -155,12 +155,18 @@ function RetryCountdown(props: RetryCountdownProps): ReactNode {
   const [now, setNow] = useState(() => clock.now());
 
   useEffect(() => {
-    const ticks = setInterval(() => {
+    const ticks = { stop: () => {} };
+
+    const tick = (): void => {
       setNow(clock.now());
-    }, 1000);
+
+      ticks.stop = clock.schedule(tick, 1000);
+    };
+
+    ticks.stop = clock.schedule(tick, 1000);
 
     return () => {
-      clearInterval(ticks);
+      ticks.stop();
     };
   }, [clock]);
 

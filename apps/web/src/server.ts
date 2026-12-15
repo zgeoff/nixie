@@ -13,7 +13,7 @@ const web = startWeb();
 
 export default createServerEntry({
   fetch: makeWebFetch({
-    apiURL: requireAPIURL(),
+    apiURL: requireAPIURL(web.readEnv),
     fetch: web.fetch,
     clientDir: join(import.meta.dir, '..', 'client'),
     startFetch: (request) => handler.fetch(request),

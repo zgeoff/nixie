@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { mockViewStore } from '../test-utils/mocks/mock-view-store';
 import { store } from '../test-utils/mocks/store';
@@ -106,5 +107,39 @@ test('it names the fire that started an ended run, and marks a catch-up', async 
 
   expect(run.parentElement).toHaveTextContent(
     'started by the fire of 2026-11-13T08:00:00.000Z (a catch-up)',
+  );
+});
+
+test('it reports the week before the clock it is given', async () => {
+  await createDeviceSession();
+
+  const clock = createFakeClock({ startMs: Date.parse('2031-02-03T12:00:00.000Z') });
+
+  await mockViewStore.reportEntries.create({
+    definitionID: 'water-the-beans',
+    kind: 'skipped',
+    name: 'Water the beans',
+    reason: 'task_held',
+    scheduledFor: '2031-01-20T08:00:00.000Z',
+  });
+
+  await mockViewStore.reportEntries.create({
+    definitionID: 'prune-the-roses',
+    kind: 'skipped',
+    name: 'Prune the roses',
+    reason: 'task_held',
+    scheduledFor: '2031-02-01T08:00:00.000Z',
+  });
+
+  const rendered = render(<EndedTasks />, { clock });
+
+  await waitFor(() => {
+    expect(rendered.getByRole('region', { name: 'Trigger report' })).toHaveTextContent(
+      'Prune the roses',
+    );
+  });
+
+  expect(rendered.getByRole('region', { name: 'Trigger report' })).not.toHaveTextContent(
+    'Water the beans',
   );
 });

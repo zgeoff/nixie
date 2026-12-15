@@ -21,7 +21,7 @@ export function createClientLock(options: LockOptions) {
 
   let view: LockView = { phase: 'checking', state: null, pending: false };
   let deadlineMs: number | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancelTimer: (() => void) | undefined;
   let revision = 0;
   let lastActivityMs = 0;
   let stopped = false;
@@ -54,8 +54,7 @@ export function createClientLock(options: LockOptions) {
 
   const cover = () => {
     revision += 1;
-
-    clearTimeout(timer);
+    cancelTimer?.();
     publish({ ...view, phase: 'checking' });
   };
 
@@ -63,7 +62,7 @@ export function createClientLock(options: LockOptions) {
     cover();
     publish({ ...view, phase: 'offline' });
 
-    timer = setTimeout(check, 5000);
+    cancelTimer = options.clock.schedule(check, 5000);
   };
 
   const pending = () => localPending ?? globalThis.localStorage.getItem(pendingKey);
@@ -73,7 +72,7 @@ export function createClientLock(options: LockOptions) {
       return;
     }
 
-    clearTimeout(timer);
+    cancelTimer?.();
 
     if (state.locked) {
       deadlineMs = null;
@@ -103,13 +102,13 @@ export function createClientLock(options: LockOptions) {
     ) {
       cover();
 
-      timer = setTimeout(check, 100);
+      cancelTimer = options.clock.schedule(check, 100);
 
       return;
     }
 
     if (deadlineMs !== null) {
-      timer = setTimeout(() => {
+      cancelTimer = options.clock.schedule(() => {
         cover();
         check();
       }, deadlineMs - options.clock.now());
@@ -280,7 +279,7 @@ export function createClientLock(options: LockOptions) {
       cover();
       publish({ ...view, pending: true });
 
-      timer = setTimeout(check, 5000);
+      cancelTimer = options.clock.schedule(check, 5000);
 
       return;
     }
@@ -335,8 +334,7 @@ export function createClientLock(options: LockOptions) {
       revision += 1;
 
       lifetime.abort();
-
-      clearTimeout(timer);
+      cancelTimer?.();
     };
   };
 

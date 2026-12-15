@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { webOrigin } from '../test-utils/mocks/web-origin';
 import { sendTestRequest } from '../test-utils/send-test-request';
 import { makeWebFetch } from './make-web-fetch';
 
@@ -25,18 +26,19 @@ test('it probes the API through the fetch it is given', async () => {
   const sent: string[] = [];
 
   const webFetch = makeWebFetch({
-    apiURL: 'https://api.example.test',
-    fetch: (url) => {
+    apiURL: webOrigin,
+    fetch: (url, init) => {
       sent.push(url);
 
-      return Promise.resolve(Response.json({ json: { sessions: [] } }));
+      return sendTestRequest(url, init);
     },
     clientDir: join(import.meta.dir, '../../public'),
     startFetch: () => new Response('missing', { status: 404 }),
   });
 
-  await webFetch(new Request('https://web.example.test/health/ready'));
+  const response = await webFetch(new Request('https://web.example.test/health/ready'));
 
+  expect(response.status).toBe(200);
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toStartWith('https://api.example.test/rpc/');
+  expect(sent[0]).toStartWith(`${webOrigin}/rpc/`);
 });

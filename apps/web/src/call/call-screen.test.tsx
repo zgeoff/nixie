@@ -9,7 +9,10 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { fireEvent, within } from '@testing-library/react';
+import type { Clock } from '@zgeoff/std';
+import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import { buildStubCallEnvironment } from '../test-utils/build-stub-call-environment';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -44,7 +47,7 @@ function setupTest() {
 
   return {
     ...stub,
-    mount: (entry = '/call') =>
+    mount: (entry = '/call', clock: Clock = systemClock) =>
       render(
         <RouterProvider
           router={createRouter({
@@ -52,6 +55,7 @@ function setupTest() {
             routeTree,
           })}
         />,
+        { clock },
       ),
   };
 }
@@ -647,4 +651,50 @@ test('it shows the code block in the card of a code run proposal that the call m
     within(block).getByText('Skills (read-only): charts').textContent,
     within(block).getByText('data/orders.csv (image)').textContent,
   ]).toStrictEqual(['Skills (read-only): charts', 'data/orders.csv (image)']);
+});
+
+test('it times a call by the clock it is given', async () => {
+  await createDeviceSession();
+
+  const answered: unknown[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: {
+          callID: 'r1',
+          state: answered.length === 0 ? 'ringing' : 'live',
+          thread: 'rt1',
+          endedBy: null,
+          reconnect: null,
+        },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', async (options) => {
+      const body = await options.request.json();
+
+      answered.push(body);
+
+      return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
+    }),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json({
+        json: { relayTicket: 'c30c8541-00eb-4b82-a42a-ba81bf6a0cdb' },
+        meta: [],
+      }),
+    ),
+  );
+
+  const clock = createFakeClock({ startMs: Date.parse('2031-02-03T04:05:06.000Z') });
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1', clock);
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  const callTime = await rendered.findByLabelText('Call time');
+
+  expect(callTime).toHaveTextContent('0:00');
 });

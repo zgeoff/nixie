@@ -1,6 +1,6 @@
 // The caller can save the recent playback events. Only timing, volume and fixed event names leave this buffer.
 export function createCallLog(nowMs: () => number) {
-  const started = performance.now();
+  const started = nowMs();
   const entries: object[] = [];
 
   const record = (event: string, measurement?: unknown) => {
@@ -21,7 +21,7 @@ export function createCallLog(nowMs: () => number) {
       entries.splice(0, 1000);
     }
 
-    entries.push({ elapsedMs: Math.round(performance.now() - started), event, ...levels });
+    entries.push({ elapsedMs: Math.round(nowMs() - started), event, ...levels });
   };
 
   return {
