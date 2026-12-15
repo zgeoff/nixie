@@ -55,7 +55,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
     return declarations.some(
       (part) =>
         (part.feature === undefined || enabled.includes(part.feature)) &&
-        part.offers?.some((offer) => offer.slot.key === paymentCards.key),
+        (part.offers ?? []).some((offer) => offer.slot.key === paymentCards.key),
     );
   });
 
