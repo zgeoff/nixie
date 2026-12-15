@@ -4,7 +4,7 @@ import type { Contribution } from './create-slot';
 
 export type { Contribution } from './create-slot';
 
-export type FeatureProvider = (config: DeploymentConfig) => readonly Contribution[];
+type FeatureProvider = (config: DeploymentConfig) => readonly Contribution[];
 
 type ProviderID = 'voice' | 'google' | 'devices' | 'always' | 'vault' | 'wallet' | 'mail' | 'phone';
 
