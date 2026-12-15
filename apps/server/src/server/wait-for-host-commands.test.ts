@@ -36,7 +36,9 @@ test('it reports a failed stop and keeps the startup error when rollback also fa
 
   const started = waitForHostCommands(graph, ctx.work, ctx.log);
 
-  await expect(started).rejects.toBe(failure);
+  await Promise.allSettled([started]);
+
+  expect(started).rejects.toBe(failure);
 
   expect(ctx.events).toStrictEqual([
     ['stop.failed', { error: 'AggregateError', message: 'a part failed to stop' }],
