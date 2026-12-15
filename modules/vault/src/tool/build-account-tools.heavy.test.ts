@@ -1,5 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { entryChangeReaders, runActionProposalAnswer } from '@heynixie/api';
+import { expect, test } from 'bun:test';
+import { runActionProposalAnswer } from '@heynixie/api';
 import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
@@ -177,16 +177,10 @@ async function setupTest() {
 
     invariant(typeof shortID === 'string', 'the card has a short ID');
 
-    entryChangeReaders.set([probeVaultEntryChanged]);
-
-    onTestFinished(() => {
-      entryChangeReaders.set([]);
-    });
-
-    return runActionProposalAnswer(api.context, {
-      answer: 'approve',
-      proposalID: shortID,
-    });
+    return runActionProposalAnswer(
+      { ...api.context, entryChangeReaders: [probeVaultEntryChanged] },
+      { answer: 'approve', proposalID: shortID },
+    );
   };
 
   const readFills = () => guest.state.requests.filter((request) => request.op === 'fill');

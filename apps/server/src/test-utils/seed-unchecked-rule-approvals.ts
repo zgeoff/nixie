@@ -27,7 +27,7 @@ export async function seedUncheckedRuleApprovals(
     await createConversationTask(context);
 
     const deps = buildProposalCoreDeps(
-      { ...context, bodyFieldReaders: [] },
+      { ...context, bodyFieldReaders: [], entryChangeReaders: [] },
       {
         readMemory: () => null,
         runInForceSeed: () =>

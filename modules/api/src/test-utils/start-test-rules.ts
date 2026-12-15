@@ -94,6 +94,7 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
 
   const context: APIContext = {
     bodyFieldReaders: [],
+    entryChangeReaders: [],
     log,
     clock,
     definitions: () => ({ snapshotHash: 'sha256:test' }),

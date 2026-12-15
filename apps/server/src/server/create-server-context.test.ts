@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
+import { buildProposalCoreDeps, readApprovalItems, runActionProposalAnswer } from '@heynixie/api';
 import { seedCodeRunFiles } from '@heynixie/connectors/test-utils';
 import { createPathSource, runSeed, writeMandateProposal } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
@@ -22,8 +22,12 @@ import {
   createTestTaskInState,
 } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
+import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import { collectContributions } from '../feature/collect-contributions';
+import { listFeaturesOn } from '../feature/list-features-on';
 import { buildMailContributions } from '../mail/build-mail-contributions';
 import { startTestLog } from '../test-utils/start-test-log';
+import { writeBootFiles } from '../test-utils/write-boot-files';
 import { createServerContext } from './create-server-context';
 
 async function setupTest() {
@@ -39,15 +43,19 @@ async function setupTest() {
 
   stack.defer(() => started.writer.stop());
 
-  const server = await createServerContext(started.writer, started.deploymentKey, {
-    contributions: buildMailContributions({
-      wake_rules: { window: 900_000, reply_expiry: 604_800_000 },
-    }),
+  const options = {
     runSettings: buildTestRunSettings(),
     taskRunLimits: { turns: 25, dollars: 2 },
     defaultZone: 'UTC',
-    features: ['mail'],
     runners: buildTestTaskRunners(),
+  };
+
+  const server = await createServerContext(started.writer, started.deploymentKey, {
+    ...options,
+    features: ['mail'],
+    contributions: buildMailContributions({
+      wake_rules: { window: 900_000, reply_expiry: 604_800_000 },
+    }),
   });
 
   const context = server.apiContext;
@@ -70,7 +78,46 @@ async function setupTest() {
 
   return {
     context,
+    createContext: async (configPath: string) => {
+      const config = await loadDeploymentConfig(configPath);
+
+      const features = listFeaturesOn(config);
+
+      return createServerContext(started.writer, started.deploymentKey, {
+        ...options,
+        features,
+        contributions: collectContributions(features, config),
+      });
+    },
     seed: {
+      config: async (sections: readonly string[]) => {
+        const directory = await mkdtemp(join(dataDir, 'config-'));
+
+        const files = await writeBootFiles(directory, 'http://127.0.0.1:9', {
+          config: sections,
+          secrets: [],
+        });
+
+        return files.configPath;
+      },
+      missingEntryProposal: () =>
+        withWriteTransaction(context.log.writer, (tx) =>
+          writeActionProposal(tx, context, {
+            definitions: context.definitions(),
+            thread: 'conversation',
+            callSequence: 1,
+            tool: 'account.sign_in',
+            effects: ['sign_in'],
+            cause: 'always_ask',
+            input: { account: 's2d8n4r5xp' },
+            expectWindow: {
+              account: 's2d8n4r5xp',
+              origin: 'https://terrace.example.test',
+              entryVersion: 1,
+            },
+            destinations: [],
+          }),
+        ),
       actionProposal: async (taskID: string) => {
         await withWriteTransaction(context.log.writer, (tx) =>
           writeActionProposal(
@@ -167,6 +214,36 @@ async function setupTest() {
     },
   };
 }
+
+test('it checks a missing vault entry only in the server that enabled the vault', async () => {
+  const ctx = await setupTest();
+  const withVault = await ctx.seed.config(['vault: {}']);
+  const withoutVault = await ctx.seed.config([]);
+  const enabled = await ctx.createContext(withVault);
+  const first = await ctx.seed.missingEntryProposal();
+  const disabled = await ctx.createContext(withoutVault);
+  const second = await ctx.seed.missingEntryProposal();
+
+  const rejectFirst = { answer: 'reject', proposalID: first, reason: null } as const;
+
+  const answers = await Promise.all([
+    runActionProposalAnswer(enabled.apiContext, rejectFirst),
+    runActionProposalAnswer(disabled.apiContext, {
+      answer: 'reject',
+      proposalID: second,
+      reason: null,
+    }),
+    runActionProposalAnswer(enabled.apiContext, rejectFirst),
+  ]);
+
+  const stale = {
+    status: 'refused',
+    code: 'CONFLICT',
+    reason: 'the proposal changed since its card showed it',
+  } as const;
+
+  expect(answers).toStrictEqual([stale, { status: 'declined', proposalID: second }, stale]);
+});
 
 test('it gives the API the stored files of the log, with the bytes of each', async () => {
   const ctx = await setupTest();

@@ -421,6 +421,7 @@ async function createTestContext(
     settings,
     features: deps.features,
     bodyFieldReaders: [],
+    entryChangeReaders: [],
     passkeys: createPasskeyState(),
     clients: createClientRegistry({ clock }),
 

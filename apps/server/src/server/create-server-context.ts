@@ -31,6 +31,7 @@ import type { Contribution } from '../feature/types';
 import type { InForce } from '../types';
 import { bodyFieldReader } from './body-field-reader';
 import { buildServerLog } from './build-server-log';
+import { entryChangeReader } from './entry-change-reader';
 import { makeReadZone } from './make-read-zone';
 
 export interface ServerContext {
@@ -107,6 +108,7 @@ export async function createServerContext(
 
   const apiContext: APIContext = {
     bodyFieldReaders: bodyFieldReader.collect(options.contributions),
+    entryChangeReaders: entryChangeReader.collect(options.contributions),
     log,
     clock: writer.clock,
     definitions,

@@ -16,7 +16,7 @@ import type { Logger } from '@heynixie/logger';
 import type { HostMemoryStore, ItemIDStore, MemoryStore, MomentStore } from '@heynixie/memory';
 import type { ModelMeter } from '@heynixie/models';
 import type { NotebookStore } from '@heynixie/notebook';
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
+import type { ActionHandlerDeps, BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import type { PlaceContext } from '@heynixie/policy/place';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { PromptsInForce } from '@heynixie/prompts';
@@ -206,8 +206,13 @@ export type BodyFieldReader = (
   defaultZone: string,
 ) => Promise<BodyFields>;
 
+// Use the supplied database handle. An answer can hold a write transaction that another handle
+// would wait on.
+export type EntryChangeReader = NonNullable<ActionHandlerDeps['probeEntryChanged']>;
+
 export interface APIContext extends TasksContext {
   readonly bodyFieldReaders: readonly BodyFieldReader[];
+  readonly entryChangeReaders: readonly EntryChangeReader[];
   readonly settings: APISettings;
 
   // Absent, the server holds no stored files, so no file ID names one and the list is empty.
