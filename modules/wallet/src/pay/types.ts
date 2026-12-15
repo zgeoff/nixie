@@ -1,8 +1,7 @@
 import type { RateSource } from '@heynixie/budgets';
 import type { ComputerToolOptions } from '@heynixie/connectors/computer';
-import type { VaultService } from '@heynixie/vault';
 import type { ComputerReply } from '@heynixie/wire/computer';
-import type { WalletContext } from '../types';
+import type { PaymentCards, WalletContext } from '../types';
 
 type FilledReply = Extract<ComputerReply, { kind: 'filled' }>;
 
@@ -39,16 +38,7 @@ export interface PayExpectation {
 }
 
 export interface PayToolOptions {
-  readonly service: Pick<
-    VaultService,
-    | 'readEntryFacts'
-    | 'readEntries'
-    | 'readHeldKey'
-    | 'fillEntry'
-    | 'guard'
-    | 'holdTap'
-    | 'writeFillFailure'
-  >;
+  readonly service: PaymentCards;
 
   // what the computer's own tools run on
   readonly computer: ComputerToolOptions;

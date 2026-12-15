@@ -1,8 +1,8 @@
 import type { Log } from '@heynixie/log/records';
 import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
-import { readCardSummary } from '@heynixie/vault';
 import { isSameMoney } from '@heynixie/wire/computer';
 import { z } from 'zod';
+import type { ReadCardSummary } from '../types';
 import { payArguments } from './pay-arguments';
 
 const windowSchema = z.object({
@@ -18,6 +18,7 @@ const windowSchema = z.object({
 export async function readWalletBodyFields(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   request: BodyFieldsRequest,
+  readCardSummary: ReadCardSummary,
 ): Promise<BodyFields> {
   const args = payArguments.safeParse(request.input);
   const window = windowSchema.safeParse(request.expectWindow);

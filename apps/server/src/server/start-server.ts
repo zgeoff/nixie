@@ -14,6 +14,7 @@ import { fillComputerLists } from '../computer/fill-computer-lists';
 import type { HeldSlot } from '../credential/create-held-slot';
 import type { DefinitionsExportSettings } from '../definition/resolve-definitions-export';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
+import type { buildServerComposition } from '../feature/build-server-composition';
 import { fillDefinitionSections } from '../feature/fill-definition-sections';
 import { fillInboxKinds } from '../feature/fill-inbox-kinds';
 import { fillInputEditors } from '../feature/fill-input-editors';
@@ -40,6 +41,7 @@ import { loadServerInputs } from './load-server-inputs';
 import { startServerWork } from './start-server-work';
 
 export type ServerOptions = ServerClock & {
+  readonly composition?: ReturnType<typeof buildServerComposition>;
   readonly configPath: string;
 
   readonly manifestPath: string;

@@ -11,6 +11,7 @@ export interface LoadedDeploymentConfig {
 
 export async function readDeploymentConfig(
   path = '/etc/nixie/config.yaml',
+  schema = deploymentConfigSchema,
 ): Promise<LoadedDeploymentConfig> {
   const text = await readFile(path, 'utf8');
 
@@ -20,7 +21,7 @@ export async function readDeploymentConfig(
   // Every schema stays strict, so an editor still flags a typo. The release strips each unknown key
   // and parses again, so a newer release's key never stops an older release from starting.
   for (;;) {
-    const result = deploymentConfigSchema.safeParse(raw);
+    const result = schema.safeParse(raw);
 
     if (result.success) {
       return { config: result.data, unknownKeys: unknownKeys.toSorted() };

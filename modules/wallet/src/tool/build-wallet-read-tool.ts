@@ -13,7 +13,7 @@ export interface WalletReadOptions {
   readonly context: WalletContext;
 
   // the vault's entries with their labels opened
-  readonly readEntries: () => Promise<Parameters<typeof readWalletCards>[0]['entries']>;
+  readonly readCards: () => Promise<Parameters<typeof readWalletCards>[0]['entries']>;
 }
 
 const defaultLimit = 20;
@@ -58,7 +58,7 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
       const input = call.input;
       const db = options.context.log.writer.db;
 
-      const entries = await options.readEntries();
+      const entries = await options.readCards();
 
       const month = new Date(options.context.clock.now()).toISOString().slice(0, 7);
 

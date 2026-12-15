@@ -1,6 +1,6 @@
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import { createShortID } from '@heynixie/db/database';
-import type { EntryFacts } from '@heynixie/vault';
+import type { EntryFacts } from '../types';
 import type { PayArguments } from './pay-arguments';
 import type { PayAction } from './read-pay-action';
 import type { PayExpectation } from './types';

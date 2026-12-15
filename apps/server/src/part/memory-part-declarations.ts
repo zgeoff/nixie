@@ -29,17 +29,7 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
     name: 'erasure',
     needs: ['server_parts', 'conversation_imp', 'sandbox_runner', 'api_gate', 'log_index'],
     uses: ['memory', 'phone', 'vault'],
-    start: async (reader) => {
-      const parts = reader.get('server_parts');
-      const runner = startErasureRunner(parts, reader);
-      const phone = reader.find('phone');
-
-      if (phone !== null && phone !== undefined) {
-        await parts.cleanup.defer(() => phone.forgetter.stop());
-      }
-
-      return runner;
-    },
+    start: (reader) => Promise.resolve(startErasureRunner(reader.get('server_parts'), reader)),
   },
   {
     // The credential store's database backend, which the connections and the MCP proxy keep their

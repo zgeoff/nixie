@@ -10,6 +10,7 @@ import { imagesConfigSchema } from '@heynixie/connectors/image';
 import { searchConfigSchema } from '@heynixie/connectors/search';
 import { timeConfigSchema } from '@heynixie/connectors/time';
 import { webFetchConfigSchema } from '@heynixie/connectors/web';
+import type { FeatureID } from '@heynixie/contract';
 import { definitionsConfigSchema } from '@heynixie/definitions';
 import { devicesConfigSchema } from '@heynixie/devices';
 import { googleConfigSchema } from '@heynixie/google';
@@ -35,6 +36,8 @@ import { erasureConfigSchema } from '../config/erasure-config-schema';
 import { forgetNoticesConfigSchema } from '../config/forget-notices-config-schema';
 import { modelCredentialConfigSchema } from '../config/model-credential-config-schema';
 import { serverConfigSchema } from '../config/server-config-schema';
+import { cardProvider } from '../feature/card-provider';
+import { listFeaturesOn } from '../feature/list-features-on';
 import { imageProviderAPI, isImageProviderID } from '../part/image-provider-api';
 import { phoneSectionSchema } from '../phone/phone-section-schema';
 import { sandboxSections } from '../sandbox/sandbox-sections';
@@ -45,132 +48,140 @@ import { approvalsSectionSchema } from './approvals-section-schema';
 import { listenSectionSchema } from './listen-section-schema';
 import { modelSections } from './model-sections';
 
-export const deploymentConfigSchema = z
-  .strictObject({
-    server: serverConfigSchema.default(serverConfigSchema.parse({})),
-    owner: ownerConfigSchema.default(ownerConfigSchema.parse({})),
-    api: apiConfigSchema.default(apiConfigSchema.parse({})),
-    ...modelSections,
-    ...sandboxSections,
-    definitions: definitionsConfigSchema,
-    web_fetch: webFetchConfigSchema.default(webFetchConfigSchema.parse({})),
-    computer: computerConfigSchema.optional(),
-    code: codeConfigSchema.optional(),
-    search: searchConfigSchema.optional(),
-    images: imagesConfigSchema.nullable().default(null),
-    listen: listenSectionSchema.optional(),
-    time: timeConfigSchema.default(timeConfigSchema.parse({})),
-    tools: toolsConfigSchema.default(toolsConfigSchema.parse({})),
-    conversation: z
-      .strictObject({
-        wake_after: buildDurationSchema()
-          .describe(
-            'How long the loop conversation waits after a turn before the clock wakes it, such as 15m. Omit to leave the clock off.',
-          )
-          .optional(),
-      })
-      .optional(),
-    tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),
-    reminders: remindersConfigSchema.nullable().default(remindersConfigSchema.parse({})),
-    actions: actionsConfigSchema.default(actionsConfigSchema.parse({})),
-    memory: memoryConfigSchema.default(memoryConfigSchema.parse({})),
-    notebook: notebookConfigSchema.default(notebookConfigSchema.parse({})),
-    projects: projectConfigSchema.default(projectConfigSchema.parse({})),
-    forget_notices: forgetNoticesConfigSchema.default(forgetNoticesConfigSchema.parse({})),
-    model_credential: modelCredentialConfigSchema.optional(),
-    erasure: erasureConfigSchema.default(erasureConfigSchema.parse({})),
-    mcp: mcpConfigSchema.optional(),
-    policy: policyConfigSchema.default(policyConfigSchema.parse({})),
-    approvals: approvalsSectionSchema.default(approvalsSectionSchema.parse({})),
-    quiet_hours: quietHoursSchema.optional(),
-    skills: skillsConfigSchema.default(skillsConfigSchema.parse({})),
-    backup: backupConfigSchema.default(backupConfigSchema.parse({})),
-    turn_input_log: turnInputLogConfigSchema.optional(),
-    spendStop: spendStopSchema.optional(),
-    display: displayConfigSchema.optional(),
-    coding: codingConfigSchema.optional(),
-    voice: voiceConfigSchema.optional(),
-    devices: devicesConfigSchema.optional(),
-    channels: channelsSectionSchema.optional(),
-    mail: mailConfigSchema.optional(),
-    phone: phoneSectionSchema.optional(),
-    vault: vaultConfigSchema.optional(),
-    wallet: walletConfigSchema.optional(),
-    google: googleConfigSchema.optional(),
-    gmail: z
-      .never({ error: 'The gmail section moved under google: write google: { gmail: { … } }' })
-      .optional(),
-    wake_rules: wakeRulesConfigSchema.default(wakeRulesConfigSchema.parse({})),
-  })
-  .superRefine((config, issues) => {
-    if (config.sandbox.adapter === 'imp' && config.imp === undefined) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['imp'],
-        message: 'the imp section is unset, and the imp sandbox adapter needs it',
-      });
-    }
+export const deploymentConfigSchema = buildDeploymentConfigSchema(cardProvider.feature);
 
-    if (config.vault !== undefined && config.computer === undefined) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['computer'],
-        message: 'the computer section is unset, and the vault needs it',
-      });
-    }
-
-    if (config.wallet !== undefined && config.vault === undefined) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['vault'],
-        message: 'the vault section is unset, and the wallet needs it',
-      });
-    }
-
-    if (config.wallet !== undefined && config.computer === undefined) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['computer'],
-        message: 'the computer section is unset, and the wallet needs it',
-      });
-    }
-
-    for (const [key, profile] of Object.entries(config.images?.profiles ?? {})) {
-      if (!isImageProviderID(profile.provider)) {
+export function buildDeploymentConfigSchema(cards: FeatureID | undefined) {
+  return z
+    .strictObject({
+      server: serverConfigSchema.default(serverConfigSchema.parse({})),
+      owner: ownerConfigSchema.default(ownerConfigSchema.parse({})),
+      api: apiConfigSchema.default(apiConfigSchema.parse({})),
+      ...modelSections,
+      ...sandboxSections,
+      definitions: definitionsConfigSchema,
+      web_fetch: webFetchConfigSchema.default(webFetchConfigSchema.parse({})),
+      computer: computerConfigSchema.optional(),
+      code: codeConfigSchema.optional(),
+      search: searchConfigSchema.optional(),
+      images: imagesConfigSchema.nullable().default(null),
+      listen: listenSectionSchema.optional(),
+      time: timeConfigSchema.default(timeConfigSchema.parse({})),
+      tools: toolsConfigSchema.default(toolsConfigSchema.parse({})),
+      conversation: z
+        .strictObject({
+          wake_after: buildDurationSchema()
+            .describe(
+              'How long the loop conversation waits after a turn before the clock wakes it, such as 15m. Omit to leave the clock off.',
+            )
+            .optional(),
+        })
+        .optional(),
+      tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),
+      reminders: remindersConfigSchema.nullable().default(remindersConfigSchema.parse({})),
+      actions: actionsConfigSchema.default(actionsConfigSchema.parse({})),
+      memory: memoryConfigSchema.default(memoryConfigSchema.parse({})),
+      notebook: notebookConfigSchema.default(notebookConfigSchema.parse({})),
+      projects: projectConfigSchema.default(projectConfigSchema.parse({})),
+      forget_notices: forgetNoticesConfigSchema.default(forgetNoticesConfigSchema.parse({})),
+      model_credential: modelCredentialConfigSchema.optional(),
+      erasure: erasureConfigSchema.default(erasureConfigSchema.parse({})),
+      mcp: mcpConfigSchema.optional(),
+      policy: policyConfigSchema.default(policyConfigSchema.parse({})),
+      approvals: approvalsSectionSchema.default(approvalsSectionSchema.parse({})),
+      quiet_hours: quietHoursSchema.optional(),
+      skills: skillsConfigSchema.default(skillsConfigSchema.parse({})),
+      backup: backupConfigSchema.default(backupConfigSchema.parse({})),
+      turn_input_log: turnInputLogConfigSchema.optional(),
+      spendStop: spendStopSchema.optional(),
+      display: displayConfigSchema.optional(),
+      coding: codingConfigSchema.optional(),
+      voice: voiceConfigSchema.optional(),
+      devices: devicesConfigSchema.optional(),
+      channels: channelsSectionSchema.optional(),
+      mail: mailConfigSchema.optional(),
+      phone: phoneSectionSchema.optional(),
+      vault: vaultConfigSchema.optional(),
+      wallet: walletConfigSchema.optional(),
+      google: googleConfigSchema.optional(),
+      gmail: z
+        .never({ error: 'The gmail section moved under google: write google: { gmail: { … } }' })
+        .optional(),
+      wake_rules: wakeRulesConfigSchema.default(wakeRulesConfigSchema.parse({})),
+    })
+    .superRefine((config, issues) => {
+      if (config.sandbox.adapter === 'imp' && config.imp === undefined) {
         issues.addIssue({
           code: 'custom',
-          path: ['images', 'profiles', key, 'provider'],
-          message: `the provider ${profile.provider} is no image provider of this nixie; use one of ${Object.keys(imageProviderAPI).join(', ')}`,
+          path: ['imp'],
+          message: 'the imp section is unset, and the imp sandbox adapter needs it',
         });
       }
-    }
 
-    // Without a gateway, a task counts its model calls against its dollar limit by the profile's
-    // prices. With one, the gateway prices each reply, and a profile sets none. A models section
-    // that failed its own checks is not yet in its final shape, so the price check waits for it.
-    if (issues.issues.length === 0) {
-      const priceIssues =
-        config.spendStop === undefined
-          ? collectMissingPriceIssues(config.models)
-          : collectGatewayPriceIssues(config.models.profiles);
-
-      for (const issue of priceIssues) {
-        issues.addIssue({ code: 'custom', path: [...issue.path], message: issue.message });
+      if (config.vault !== undefined && config.computer === undefined) {
+        issues.addIssue({
+          code: 'custom',
+          path: ['computer'],
+          message: 'the computer section is unset, and the vault needs it',
+        });
       }
-    }
 
-    // the server reaches the gateway's logins through the spendStop section
-    if (config.spendStop === undefined) {
-      for (const [id, profile] of Object.entries(config.models.profiles)) {
-        if (planLogin.isProfile(profile)) {
+      if (
+        config.wallet !== undefined &&
+        cards !== undefined &&
+        !listFeaturesOn(config).includes(cards)
+      ) {
+        issues.addIssue({
+          code: 'custom',
+          path: [cards],
+          message: `the ${cards} section is unset, and the wallet needs it`,
+        });
+      }
+
+      if (config.wallet !== undefined && config.computer === undefined) {
+        issues.addIssue({
+          code: 'custom',
+          path: ['computer'],
+          message: 'the computer section is unset, and the wallet needs it',
+        });
+      }
+
+      for (const [key, profile] of Object.entries(config.images?.profiles ?? {})) {
+        if (!isImageProviderID(profile.provider)) {
           issues.addIssue({
             code: 'custom',
-            path: ['models', 'profiles', id, 'plan_login'],
-            message: `the profile ${id} sets plan_login, and the spendStop section is unset, which the server needs to reach the model gateway's logins`,
+            path: ['images', 'profiles', key, 'provider'],
+            message: `the provider ${profile.provider} is no image provider of this nixie; use one of ${Object.keys(imageProviderAPI).join(', ')}`,
           });
         }
       }
-    }
-  });
+
+      // Without a gateway, a task counts its model calls against its dollar limit by the profile's
+      // prices. With one, the gateway prices each reply, and a profile sets none. A models section
+      // that failed its own checks is not yet in its final shape, so the price check waits for it.
+      if (issues.issues.length === 0) {
+        const priceIssues =
+          config.spendStop === undefined
+            ? collectMissingPriceIssues(config.models)
+            : collectGatewayPriceIssues(config.models.profiles);
+
+        for (const issue of priceIssues) {
+          issues.addIssue({ code: 'custom', path: [...issue.path], message: issue.message });
+        }
+      }
+
+      // the server reaches the gateway's logins through the spendStop section
+      if (config.spendStop === undefined) {
+        for (const [id, profile] of Object.entries(config.models.profiles)) {
+          if (planLogin.isProfile(profile)) {
+            issues.addIssue({
+              code: 'custom',
+              path: ['models', 'profiles', id, 'plan_login'],
+              message: `the profile ${id} sets plan_login, and the spendStop section is unset, which the server needs to reach the model gateway's logins`,
+            });
+          }
+        }
+      }
+    });
+}
 
 export type DeploymentConfig = z.infer<typeof deploymentConfigSchema>;

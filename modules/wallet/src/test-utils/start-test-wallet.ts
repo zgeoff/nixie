@@ -32,7 +32,7 @@ export async function startTestWallet(): Promise<TestWallet> {
   const tools = new Map(
     buildWalletTools({
       context,
-      readEntries: () => Promise.resolve([]),
+      readCards: () => Promise.resolve([]),
     }).tools.map((tool) => [tool.name, tool]),
   );
 

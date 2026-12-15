@@ -33,3 +33,4 @@ export { readCardSummary } from './entry/read-card-summary';
 export type { EntryFacts } from './entry/read-entry-facts';
 export { buildCardHeldValues } from './guard/build-card-held-values';
 export type { GuardedValue } from '@heynixie/egress/credential';
+export { buildPaymentCards } from './card/build-payment-cards';

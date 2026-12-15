@@ -1,5 +1,5 @@
 import type { DirectResult } from '@heynixie/tools/definition';
-import type { EntryFacts } from '@heynixie/vault';
+import type { EntryFacts } from '../types';
 import { refusePay } from './refuse-pay';
 import type { PayToolOptions } from './types';
 
@@ -13,9 +13,8 @@ export async function readPayCard(
     return readNamedCard(options, card);
   }
 
-  const entries = await options.service.readEntries();
+  const cards = await options.service.readCards();
 
-  const cards = entries.filter((entry) => entry.kind === 'card' && entry.state !== 'forgotten');
   const [only] = cards;
 
   if (only === undefined) {

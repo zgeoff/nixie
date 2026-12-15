@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readVaultBodyFields } from '@heynixie/vault';
-import { readWalletBodyFields } from '@heynixie/wallet';
 import { toolGroup } from '../conversation/tool-group';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import { bodyFieldReader } from '../server/body-field-reader';
@@ -77,7 +76,7 @@ test('it keeps card readers in declaration order when the server enables feature
     readPackageBodyFields,
     ...bodyFieldReader.collect(code),
     readVaultBodyFields,
-    readWalletBodyFields,
+    expect.any(Function),
     ...bodyFieldReader.collect(mail),
   ]);
 });
@@ -93,7 +92,7 @@ test('it supplies the wallet group and card reader beside contributions from oth
     readers: bodyFieldReader.collect(selected),
   }).toStrictEqual({
     groups: ['calls', 'wallet'],
-    readers: [readPackageBodyFields, expect.any(Function), readWalletBodyFields],
+    readers: [readPackageBodyFields, expect.any(Function), expect.any(Function)],
   });
 });
 

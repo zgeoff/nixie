@@ -47,22 +47,27 @@ Otherwise the usual [catch-up rules](../core/triggers.md#schedule-slots) apply.
 
 ### Startup dependencies
 
-The planner leaves out parts whose feature is off. When a part needs another feature’s part, name
-the feature in `requires` and the part in `needs`. The planner rejects a selected part if you omit
-the required feature from `requires` or that feature is off. The config validator also enforces the
-vault's dependency on the computer and the wallet's dependency on both.
+Name each required service in `needs`. The server skips parts whose feature is off and rejects a
+plan with two enabled providers for the same service. When a required service has no enabled
+provider, startup fails before any part starts.
 
-When you use `defineFeature`, put a required feature's definition in `needs`. For example, put
-`vaultFeature` in the wallet's `needs`. The planner then requires the vault and starts it before the
-wallet. The log reads each feature's `history.projections` even when the feature is off. Only
-enabled features supply their configuration and runtime contributions.
+For example, the wallet needs the computer and a payment card service. In the default deployment the
+vault supplies that service and needs the computer too. When you replace the card service, the
+wallet uses your provider to label approvals and match purchases to cards.
+
+Keep each feature's log projections active even when you turn the feature off. The server needs them
+to replay stored work. With the vault on and the wallet off, the server still checks whether the
+card on a stored payment proposal has changed.
 
 Use `needsIfEnabled` when a core part needs an optional value at startup. For example, when the
 phone is on, the server waits for its connector before assembling actions. With the phone off, the
-lookup returns `null`. Use `uses` when the dependency can start later. A lookup can then return
-`null` even with the feature on. The planner rejects a core part that lists a feature part in
-`needs`, unknown dependency names and cycles in startup order. The reader rejects undeclared reads.
-See [the composition root](../code-layout.md#the-composition-root) for startup failures and cleanup.
+lookup returns `null`. When you add a feature that contributes no action tools, the server can
+assemble actions before that feature starts.
+
+Use `uses` when the dependency can start later. A lookup can then return `null` even with the
+feature on. The planner ignores `uses` when it checks for cycles because a late read adds no wait.
+Never list a feature part in a core part’s `needs`. See
+[the composition root](../code-layout.md#the-composition-root) for startup failures and cleanup.
 
 ## Live work
 

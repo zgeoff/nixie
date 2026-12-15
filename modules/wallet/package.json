@@ -22,7 +22,6 @@
     "@heynixie/log": "workspace:*",
     "@heynixie/policy": "workspace:*",
     "@heynixie/tools": "workspace:*",
-    "@heynixie/vault": "workspace:*",
     "@heynixie/wire": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
@@ -30,6 +29,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/vault": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

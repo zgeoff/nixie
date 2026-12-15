@@ -1,5 +1,5 @@
-import type { ListedEntry } from '@heynixie/vault';
 import type { Kysely } from 'kysely';
+import type { PaymentCard } from '../types';
 import { readSpending } from './read-spending';
 
 export interface ListedCard {
@@ -13,7 +13,7 @@ export interface ListedCard {
 }
 
 interface CardFacts {
-  readonly entries: readonly ListedEntry[];
+  readonly entries: readonly PaymentCard[];
   readonly db: Kysely<unknown>;
 
   // the month to total, such as 2026-12
@@ -22,14 +22,16 @@ interface CardFacts {
 
 // Each card that the vault still holds, with what nixie spent with it in the month
 export async function readWalletCards(facts: CardFacts): Promise<readonly ListedCard[]> {
-  const cards = facts.entries.filter(
-    (entry) => entry.kind === 'card' && entry.state !== 'forgotten',
-  );
+  const cards = facts.entries;
 
   const spending = await readSpending(
     facts.db,
     facts.month,
-    cards.map((card) => ({ account: card.account, label: card.label ?? '' })),
+    cards.map((card) => ({
+      fingerprint: card.fingerprint,
+      account: card.account,
+      label: card.label ?? '',
+    })),
   );
 
   return cards.map((card) => ({

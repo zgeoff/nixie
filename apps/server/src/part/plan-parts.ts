@@ -10,65 +10,48 @@ export interface PartPlan<Values> {
   readonly leftOut: ReadonlySet<keyof Values>;
 }
 
-// Leaves out each part whose feature is off, and throws when a part's declarations break a rule of
-// features: a core part that needs a feature part, a feature part that needs another feature's part
-// without requiring that feature, or a part that requires a feature that is off.
 export function planParts<Values>(
   featuresOn: readonly FeatureID[],
   declarations: readonly AnyPartDeclaration<Values>[],
 ): PartPlan<Values> {
-  const featureOf = new Map(
-    declarations.map((declaration) => [declaration.name, declaration.feature]),
+  const parts = declarations.filter(
+    (part) => part.feature === undefined || featuresOn.includes(part.feature),
   );
 
-  for (const declaration of declarations) {
-    if (declaration.feature === undefined) {
-      for (const name of declaration.needs) {
-        const needed = featureOf.get(name);
+  const providers = new Map<keyof Values, AnyPartDeclaration<Values>>();
 
-        if (needed !== undefined) {
-          throw new PartPlanError(
-            `core part ${String(declaration.name)} lists part ${String(name)} of the ${needed} feature in needs. Use needsIfEnabled to wait for it or uses to read it later with parts.find.`,
-          );
-        }
-      }
+  for (const part of parts) {
+    const previous = providers.get(part.name);
+
+    if (previous !== undefined) {
+      throw new PartPlanError(
+        `duplicate providers for ${String(part.name)} from ${previous.feature ?? 'core'} and ${part.feature ?? 'core'}`,
+      );
     }
+
+    providers.set(part.name, part);
   }
 
-  const parts: AnyPartDeclaration<Values>[] = [];
+  const leftOut = new Set(
+    declarations.map((part) => part.name).filter((name) => !providers.has(name)),
+  );
 
-  const leftOut = new Set<keyof Values>();
-
-  for (const declaration of declarations) {
-    if (declaration.feature !== undefined && !featuresOn.includes(declaration.feature)) {
-      leftOut.add(declaration.name);
-      continue;
-    }
-
-    for (const required of declaration.requires ?? []) {
-      if (!featuresOn.includes(required)) {
+  for (const part of parts) {
+    for (const name of part.needs) {
+      if (leftOut.has(name)) {
         throw new PartPlanError(
-          `part ${String(declaration.name)} of the ${declaration.feature ?? 'core'} feature requires the ${required} feature, which is off. Turn ${required} on in the config, or turn ${declaration.feature ?? 'its feature'} off.`,
+          `part ${String(part.name)} needs ${String(name)}, but no provider is enabled`,
+        );
+      }
+
+      const provider = providers.get(name);
+
+      if (part.feature === undefined && provider?.feature !== undefined) {
+        throw new PartPlanError(
+          `core part ${String(part.name)} lists part ${String(name)} of the ${provider.feature} feature in needs. Use needsIfEnabled or uses.`,
         );
       }
     }
-
-    for (const name of declaration.needs) {
-      const needed = featureOf.get(name);
-
-      if (
-        declaration.feature !== undefined &&
-        needed !== undefined &&
-        needed !== declaration.feature &&
-        !(declaration.requires ?? []).includes(needed)
-      ) {
-        throw new PartPlanError(
-          `part ${String(declaration.name)} of the ${declaration.feature} feature lists part ${String(name)} of the ${needed} feature in needs, but does not require the ${needed} feature. Add ${needed} to its requires.`,
-        );
-      }
-    }
-
-    parts.push(declaration);
   }
 
   return { parts, leftOut };

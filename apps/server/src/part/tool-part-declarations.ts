@@ -5,6 +5,7 @@ import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
 import { collectToolActions } from '../action/collect-tool-actions';
 import { mergeConnectors } from '../action/merge-connectors';
+import { toolActions } from '../action/tool-actions';
 import { addCodingConnectors } from '../coding/add-coding-connectors';
 import { buildServerCodingStart } from '../coding/build-server-coding-start';
 import { buildServerCodingTools } from '../coding/build-server-coding-tools';
@@ -12,6 +13,7 @@ import { addComputerConnector } from '../computer/add-computer-connector';
 import { startConversationEndpoint } from '../conversation/start-conversation-endpoint';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
+import { collectPublications } from '../feature/collect-publications';
 import { runtimeFeatures } from '../feature/runtime-features';
 import { addLogForget } from '../forget/add-log-forget';
 import { buildImageForgetTool } from '../forget/build-image-forget-tool';
@@ -40,6 +42,8 @@ import { startRenderPart } from './start-render-part';
 import { startSandboxAdapterPart } from './start-sandbox-adapter-part';
 import { startSearchPart } from './start-search-part';
 import { startWebFetchPart } from './start-web-fetch-part';
+
+const actionPublications = collectPublications(runtimeFeatures, Object.values(toolActions));
 
 export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>[] = [
   {
@@ -164,7 +168,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     needsIfEnabled: [
       'computer',
       'google_tools',
-      ...runtimeFeatures.map((feature) => feature.part.name),
+      ...actionPublications.map((publication) => publication.name),
     ],
     start: (parts) => {
       const options = parts.get('inputs').options;
@@ -188,7 +192,11 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const mailContext = buildServerMailContext(mail, apiContext, options.log);
       const withMail = addMailConnectors(withCoding, mail, mailContext);
       const withGoogle = addGoogleConnectors(withMail, parts.find('google_tools')?.actions ?? null);
-      const contributions = runtimeFeatures.flatMap((feature) => feature.collect(parts.find));
+
+      const contributions = actionPublications.flatMap((publication) =>
+        publication.collect(parts.find),
+      );
+
       const { connectors, ...featureTools } = collectToolActions(contributions);
 
       return Promise.resolve({

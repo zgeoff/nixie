@@ -117,7 +117,7 @@ test('it needs no image for a part whose feature is off', async () => {
   ]);
 });
 
-test('it fails when a part requires a feature that is off', async () => {
+test('it fails when no enabled part supplies a required service', async () => {
   const ctx = await setupTest();
   const config = await ctx.loadConfig({});
 
@@ -125,7 +125,12 @@ test('it fails when a part requires a feature that is off', async () => {
     {
       name: 'computer',
       feature: 'computer',
-      requires: ['voice'],
+      needs: ['calls'],
+      start: () => Promise.reject(new Error('never started')),
+    },
+    {
+      name: 'calls',
+      feature: 'voice',
       needs: [],
       start: () => Promise.reject(new Error('never started')),
     },
@@ -133,6 +138,6 @@ test('it fails when a part requires a feature that is off', async () => {
 
   expect(() => listImageNeeds(config, declarations)).toThrowWithMessage(
     Error,
-    /computer feature requires the voice feature, which is off/u,
+    /computer needs calls, but no provider is enabled/u,
   );
 });

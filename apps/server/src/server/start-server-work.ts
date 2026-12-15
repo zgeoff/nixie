@@ -18,14 +18,22 @@ export async function startServerWork(options: ServerPartsOptions): Promise<Serv
     start: () => Promise.resolve({ options, work, onFailure: failed.resolve }),
   };
 
-  const graph = startPartGraph<ServerPartValues>([inputs, ...serverPartDeclarations], {
-    signal: work.signal,
-    features: listFeaturesOn(options.config),
-  });
+  const graph = startPartGraph<ServerPartValues>(
+    [inputs, ...(options.composition?.declarations ?? serverPartDeclarations)],
+    {
+      signal: work.signal,
+      features: listFeaturesOn(options.config),
+    },
+  );
 
-  const reset = await graph.waitFor('reset');
+  const [reset] = await Promise.all([graph.waitFor('reset'), graph.waitFor('host_commands')]).catch(
+    async (error: unknown) => {
+      await work.stop();
 
-  await graph.waitFor('host_commands');
+      throw error;
+    },
+  );
+
   await options.cleanup.defer(() => work.stop());
 
   void waitForStartFailure(graph, { work, options, onFailure: failed.resolve });
