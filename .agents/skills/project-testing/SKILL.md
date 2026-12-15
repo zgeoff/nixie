@@ -50,7 +50,7 @@ a lib.
 ## The MSW server
 
 - Answer a request to an outside API with an MSW handler. Add a package's default handlers with
-  [`addMockHandlers`](../../../libs/mock-server/src/add-mock-handlers.ts), in the package's
+  [`addMockHandlers`](../../../testing/mock-server/src/add-mock-handlers.ts), in the package's
   `src/mocks/test-preload.ts`. When the package has no preload, write one, as
   [the web client's preload](../../../apps/web/src/test-utils/mocks/test-preload.ts) does, and add
   it at the end of the `preload` list in the root `bunfig.toml`.
