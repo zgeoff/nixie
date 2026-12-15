@@ -128,9 +128,10 @@ needs.
    If you upgrade to the release that removes the read and act levels of places, do this step after
    you deploy. A place is known or blocked now, and your rules decide what each may do. A rule named
    `place-read`, `place-act`, `place-read-personal`, `place-act-personal` or `place-limits` stays in
-   force as an ordinary rule: find it on the rules page, and edit or delete it there. Marking a
-   place known from an approval card needs no passkey check now. Upgrade the web client too, then
-   reload each tab, because the old client sends the levels that the API refuses.
+   force as an ordinary rule that still covers only calls that name a place: find it on the rules
+   page, and edit or delete it there. Marking a place known from an approval card needs no passkey
+   check now. Upgrade the web client too, then reload each tab, because the old client sends the
+   levels that the API refuses.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see

@@ -68,13 +68,14 @@ export async function writeApprovalPlaces(
   for (const line of lines) {
     invariant(places, 'a ticked place needs the directory');
 
-    // an approval of a proposal takes the passkey check, so it may lift a block
+    // an approval of a proposal takes the passkey check, so it may lift a block, and a block it
+    // approves may lower a place that is known now
     await places.writeLevel(tx, {
       key: line.key,
       level: line.trust,
       addedBy: 'proposal',
       isUnblocking: true,
-      isLowering: false,
+      isLowering: line.trust === 'blocked',
     });
   }
 

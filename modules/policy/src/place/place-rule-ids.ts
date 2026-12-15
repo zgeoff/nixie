@@ -15,6 +15,19 @@ export function isPlaceRuleID(id: string): boolean {
   return placeRuleIDs.includes(id);
 }
 
+// An older release wrote place-read and place-act rules that never covered a call naming no place.
+// They keep that reach, so the upgrade adds no allow the user never wrote.
+const legacyPlaceRuleIDs: ReadonlySet<string> = new Set([
+  'place-read',
+  'place-act',
+  'place-read-personal',
+  'place-act-personal',
+]);
+
+export function isLegacyPlaceRuleID(id: string): boolean {
+  return legacyPlaceRuleIDs.has(id);
+}
+
 // A site or a mail domain goes to the rule of the repo export, and every other key to the personal
 // rule.
 export function pickPlaceRuleScope(key: PlaceKey): PlaceRuleScope {

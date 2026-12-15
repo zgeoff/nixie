@@ -94,8 +94,10 @@ user blocked sit in the deny rule `place-blocked`. The same rule with the suffix
 addresses, numbers and handles, which stay out of the definitions repo.
 
 Every other rule is an ordinary rule, including `place-read`, `place-act` and `place-limits` when an
-earlier release wrote them. Nixie matches, seeds and exports each as it would any rule, and the user
-can edit or delete it.
+earlier release wrote them. Nixie seeds and exports each as it would any rule, and the user can edit
+or delete it. One reading stays: an allow rule with the ID `place-read` or `place-act`, or either
+with the suffix `-personal`, covers no call that names no place, so an upgrade adds no allow that
+the user never wrote. Every other allow rule with destinations covers such a call.
 
 Ordinary rule precedence applies to `place-blocked`: a deny rule beats an ask rule, and an ask rule
 beats an allow rule. Blocking a place narrows `place-blocked` and needs no tap. Lifting a block and

@@ -317,7 +317,7 @@ test('it asks for every place of an approved proposal at its level, and may lift
       level: 'blocked',
       addedBy: 'proposal',
       isUnblocking: true,
-      isLowering: false,
+      isLowering: true,
     },
   ]);
 });
