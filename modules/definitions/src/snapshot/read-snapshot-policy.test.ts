@@ -8,6 +8,7 @@ import { createPathSource } from '../definition/create-path-source';
 import { runSeed } from '../rule/run-seed';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
 import { buildTestToolDeclaration } from '../test-utils/build-test-tool-declaration';
+import { seedLegacyRulesSnapshot } from '../test-utils/seed-legacy-rules-snapshot';
 import { readSnapshotPolicy } from './read-snapshot-policy';
 
 async function setupTest() {
@@ -49,6 +50,7 @@ async function setupTest() {
 
       return result.inForce.snapshotHash;
     },
+    listLegacyRules: () => seedLegacyRulesSnapshot(writer.db, ['allow-reads']),
     readPolicy: (snapshotHash: string) => readSnapshotPolicy(writer.db, snapshotHash),
   };
 }
@@ -67,4 +69,16 @@ test('it keeps the requirement of a destination that a tool declared', async () 
   const read = await ctx.readPolicy(hash);
 
   expect(read.tools.get('notes.send')?.requiresDestination).toBe(true);
+});
+
+test('it loads a stored snapshot whose form still holds a list of legacy rules, and ignores the list', async () => {
+  const ctx = await setupTest();
+  const hash = await ctx.runPolicySeed(false);
+  const before = await ctx.readPolicy(hash);
+
+  await ctx.listLegacyRules();
+
+  const after = await ctx.readPolicy(hash);
+
+  expect(after).toStrictEqual(before);
 });

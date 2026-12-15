@@ -13,7 +13,11 @@ import {
   runInForceSeed,
   runSeed,
 } from '@heynixie/definitions';
-import { buildTestTaskSeed, seedTaskVersions } from '@heynixie/definitions/test-utils';
+import {
+  buildTestTaskSeed,
+  seedLegacyRulesSnapshot,
+  seedTaskVersions,
+} from '@heynixie/definitions/test-utils';
 import { writeRecords } from '@heynixie/log/records';
 import { buildActionProposalInput } from '@heynixie/policy/action';
 import type { PolicyCall } from '@heynixie/policy/rules';
@@ -26,7 +30,7 @@ import { makeServerDecisions } from './make-server-decisions';
 
 function setupTest() {
   return {
-    startMailDecisions: async (role = '@self') => {
+    startMailDecisions: async (role: string | null = '@self') => {
       const dataDir = await mkdtemp(join(tmpdir(), 'nixie-decisions-'));
 
       onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
@@ -42,10 +46,12 @@ function setupTest() {
       await writeFile(join(root, 'persona.md'), '# Persona\n');
       await mkdir(join(root, 'rules'));
 
-      await writeFile(
-        join(root, 'rules', 'allow-sends.yaml'),
-        `allow-sends:\n  outcome: allow\n  effects: [send]\n  destinations: ['@known', '${role}', '@task']\n`,
-      );
+      const rule =
+        role === null
+          ? 'allow-sends:\n  outcome: allow\n  effects: [send]\n'
+          : `allow-sends:\n  outcome: allow\n  effects: [send]\n  destinations: ['@known', '${role}', '@task']\n`;
+
+      await writeFile(join(root, 'rules', 'allow-sends.yaml'), rule);
 
       const declaration = {
         effects: ['send' as const],
@@ -89,6 +95,11 @@ function setupTest() {
         accounts,
         google,
         runSnapshot: () => runSnapshot(() => Promise.resolve([...accounts.keys()])),
+
+        // marks each stored snapshot as one that a release before listed the allow rules it read as
+        // the 3 keywords
+        listLegacyRules: () => seedLegacyRulesSnapshot(log.writer.db, ['allow-sends']),
+        writeLaterPersona: () => writeFile(join(root, 'persona.md'), '# A later persona\n'),
         runLiveSnapshot: () => runSnapshot(readLiveAddressRefs),
         createJobVersion: async (destinations: readonly string[]) => {
           const [seeded] = await seedTaskVersions(log.writer, [
@@ -264,6 +275,25 @@ test('it allows a mail to an address that is you with no card, whatever its case
     stage: 7,
     rule: { id: 'allow-sends' },
     destinations: [{ value: 'me@example.org' }],
+  });
+});
+
+test('it allows a mail to an unmarked address by an allow rule with no destinations, on a deployment whose previous snapshot listed it as an old rule', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startMailDecisions(null);
+
+  await ctx.runSnapshot();
+  await ctx.listLegacyRules();
+  await ctx.writeLaterPersona();
+
+  const snapshot = await ctx.runSnapshot();
+  const policy = await ctx.decideMail(snapshot, 'stranger@example.org');
+
+  expect(policy.decision).toMatchObject({
+    outcome: 'allow',
+    stage: 7,
+    rule: { id: 'allow-sends' },
   });
 });
 

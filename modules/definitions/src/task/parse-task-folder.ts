@@ -3,11 +3,7 @@ import { parseJSONObject } from '@heynixie/log/records';
 import { checkPromptOverride } from '@heynixie/prompts';
 import { sandboxStartSchema } from '@heynixie/tasks/runner';
 import { checkCallCaps } from '@heynixie/tools/caps';
-import {
-  collectHeldToolNames,
-  findRenamedToolName,
-  toRenamedCallCaps,
-} from '@heynixie/tools/names';
+import { collectCurrentToolNames } from '@heynixie/tools/names';
 import { z } from 'zod';
 import { normalizeInstructions } from '../definition/normalize-instructions';
 import { buildDefinitionHash } from './build-definition-hash';
@@ -178,7 +174,7 @@ export function parseTaskFolder(
   }
 
   const tools = collectDefinitionTools(dropped.tools);
-  const caps = toRenamedCallCaps(maxCalls.data);
+  const caps = maxCalls.data;
   const capReasons = checkCallCaps(caps, tools);
 
   if (capReasons.length > 0) {
@@ -301,26 +297,15 @@ function dropUnknownTools(
     return { tools: undefined, warnings: [] };
   }
 
-  const names = collectHeldToolNames(tools, toolNames);
-
-  const renamed = [...new Set(tools)].flatMap((from): TaskDefinitionWarning[] => {
-    const to = findRenamedToolName(from);
-
-    return to === null || names.unknown.includes(from)
-      ? []
-      : [{ kind: 'tool_renamed', definition, path: `tasks/${definition}/task.yaml`, from, to }];
-  });
+  const names = collectCurrentToolNames(tools, toolNames);
 
   return {
     tools: names.held,
-    warnings: [
-      ...renamed,
-      ...names.unknown.map((tool): TaskDefinitionWarning => ({
-        kind: 'tool_dropped',
-        definition,
-        tool,
-      })),
-    ],
+    warnings: names.unknown.map((tool): TaskDefinitionWarning => ({
+      kind: 'tool_dropped',
+      definition,
+      tool,
+    })),
   };
 }
 

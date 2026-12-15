@@ -11,7 +11,6 @@ import { runInForceSeed } from '../seed/run-in-force-seed';
 import { runDefinitionsExports } from '../skill/run-definitions-exports';
 import { buildStubDefinitionsRepo } from '../test-utils/build-stub-definitions-repo';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
-import { seedSnapshotBeforeMarks } from '../test-utils/seed-snapshot-before-marks';
 import { buildRuleChangeKind } from './build-rule-change-kind';
 import { readRulesInForce } from './read-rules-in-force';
 import { runSeed } from './run-seed';
@@ -654,7 +653,7 @@ test('it exports the same changes, with no removal and no mandate rule, once a m
   }).toStrictEqual({ files: filesBefore, isMandateListed: false });
 });
 
-test('it writes the destinations of an old allow rule into the pull request, so the repo says what the rule means', async () => {
+test('it opens no pull request for an allow rule that names no destinations', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
@@ -662,33 +661,7 @@ test('it writes the destinations of an old allow rule into the pull request, so 
 
   await writeFile(
     join(ctx.root, 'rules', 'sends.yaml'),
-    '# Sends\nallow-sends:\n  outcome: allow\n  effects: [send]\nallow-reads:\n  outcome: allow\n  effects: [read]\n',
-  );
-
-  await ctx.runSeed();
-
-  // a snapshot of the release before the marks has no list of old rules
-  await seedSnapshotBeforeMarks(ctx.context.log.writer.db);
-
-  await ctx.runSeed();
-  await ctx.runExports();
-
-  const [pullRequest] = ctx.repo.readPullRequests();
-
-  expect(pullRequest?.change.files.get('rules/sends.yaml')).toBe(
-    '# Sends\nallow-sends:\n  outcome: "allow"\n  effects: ["send"]\n  destinations: ["@known", "@self", "@task"]\nallow-reads:\n  outcome: allow\n  effects: [read]\n',
-  );
-});
-
-test('it opens no pull request once every old allow rule names its destinations', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  await writeFile(
-    join(ctx.root, 'rules', 'sends.yaml'),
-    'allow-sends:\n  outcome: allow\n  effects: [send]\n  destinations: ["@known"]\n',
+    'allow-sends:\n  outcome: allow\n  effects: [send]\n',
   );
 
   await ctx.runSeed();

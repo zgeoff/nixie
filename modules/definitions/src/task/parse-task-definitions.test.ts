@@ -512,16 +512,18 @@ test('it accepts a cap on a tool that the definition lists', () => {
   expect(parsed.definitions[0]?.form['maxCalls']).toStrictEqual({ 'web.fetch': 3 });
 });
 
-test('it accepts a cap that names a listed tool by its old name, and stores it under the new name', () => {
+test('it refuses a cap that names a tool by its old name', () => {
   const ctx = setupTest();
 
   const parsed = ctx.parse({
     'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - web_fetch\nmaxCalls:\n  web_fetch: 3\n`,
   });
 
-  expect(parsed.faults).toStrictEqual([]);
-  expect(parsed.definitions[0]?.form['tools']).toContain('web.fetch');
-  expect(parsed.definitions[0]?.form['maxCalls']).toStrictEqual({ 'web.fetch': 3 });
+  expect(parsed.faults.map((fault) => fault.fault)).toStrictEqual(['bad_max_calls']);
+
+  expect(parsed.warnings).toStrictEqual([
+    { kind: 'tool_dropped', definition: 'rain-gauge', tool: 'web_fetch' },
+  ]);
 });
 
 test('it gives a definition another hash after an edit of its instructions', () => {
@@ -860,39 +862,15 @@ test('it drops a server entry whose server the config lacks, with a warning', ()
   ]);
 });
 
-test('it warns once for an old name that a file lists twice', () => {
+test('it drops a tool that a file lists by its old name, with a warning', () => {
   const ctx = setupTest();
 
   const parsed = ctx.parse({
-    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - tasks.list\n  - tasks.list\n`,
+    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - web_fetch\n  - time.now\n`,
   });
 
   expect(parsed.warnings).toStrictEqual([
-    {
-      kind: 'tool_renamed',
-      definition: 'rain-gauge',
-      path: 'tasks/rain-gauge/task.yaml',
-      from: 'tasks.list',
-      to: 'task.list',
-    },
-  ]);
-});
-
-test('it holds a tool that a file lists by its old name, and warns with the name to write', () => {
-  const ctx = setupTest();
-
-  const parsed = ctx.parse({
-    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - tasks.list\n  - time.now\n`,
-  });
-
-  expect(parsed.warnings).toStrictEqual([
-    {
-      kind: 'tool_renamed',
-      definition: 'rain-gauge',
-      path: 'tasks/rain-gauge/task.yaml',
-      from: 'tasks.list',
-      to: 'task.list',
-    },
+    { kind: 'tool_dropped', definition: 'rain-gauge', tool: 'web_fetch' },
   ]);
 
   expect(parsed.definitions[0]?.form['tools']).toStrictEqual([

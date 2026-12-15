@@ -122,36 +122,31 @@ test.each([
   });
 });
 
-test.each([
-  [
-    'definitions',
-    'ask-x:\n  outcome: ask\n  definitions: [morning]\n',
-    'ask-x.definitions: rule_name_retired: rename definitions to tasks',
-  ],
-  [
-    'jobs',
-    'deny-x:\n  outcome: deny\n  jobs: [morning]\n',
-    'deny-x.jobs: rule_name_retired: rename jobs to tasks',
-  ],
-  [
-    'the context job',
-    'allow-x:\n  outcome: allow\n  contexts: [job]\n',
-    'allow-x.contexts: rule_name_retired: rename the context job to task',
-  ],
-  [
-    'definitions in an except block',
-    'ask-x:\n  outcome: ask\n  except:\n    - { definitions: [morning] }\n',
-    'ask-x.except.0.definitions: rule_name_retired: rename definitions to tasks',
-  ],
-  [
-    'a condition that reads definition',
-    'ask-x:\n  outcome: ask\n  cel: definition == "morning"\n  note: Only the morning task.\n',
-    'ask-x.cel: condition_retired_name: the condition variable definition is now task',
-  ],
-])('it refuses a rule that holds the retired name %s, with the rename', (_label, text, reason) => {
-  const parsed = parseRuleFiles(new Map([['rules/x.yaml', text]]));
+test('it refuses the context job like any other unknown context', () => {
+  const parsed = parseRuleFiles(
+    new Map([['rules/x.yaml', 'allow-x:\n  outcome: allow\n  contexts: [job]\n']]),
+  );
 
-  expect(parsed).toStrictEqual({ status: 'refused', problems: [{ path: 'rules/x.yaml', reason }] });
+  expect(parsed).toStrictEqual({
+    status: 'refused',
+    problems: [{ path: 'rules/x.yaml', reason: expect.any(String) }],
+  });
+
+  expect(JSON.stringify(parsed)).not.toContain('retired');
+});
+
+test('it skips an allow rule that holds the field definitions like any unknown field', () => {
+  const parsed = parseRuleFiles(
+    new Map([['rules/x.yaml', 'allow-x:\n  outcome: allow\n  definitions: [morning]\n']]),
+  );
+
+  expect(parsed).toStrictEqual({
+    status: 'parsed',
+    rules: [],
+    warnings: [
+      { path: 'rules/x.yaml', ruleID: 'allow-x', field: 'definitions', action: 'skipped' },
+    ],
+  });
 });
 
 test('it reads tasks and except blocks into the rule', () => {

@@ -113,9 +113,6 @@ test('it reads a snapshot that is stored after a read found none', async () => {
     rules: [],
     tools: new Map(),
     places: [],
-    legacyPlaces: [],
-    legacyRules: [],
-    isBeforeMarks: false,
   });
 
   expect(read).toStrictEqual(stored);

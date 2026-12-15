@@ -1,17 +1,11 @@
 import { expect, test } from 'bun:test';
 import { buildPlacesSeedPlan } from './build-places-seed-plan';
 
-test('it adds each place of the file that no entry holds, marked known unless the file blocks it', () => {
+test('it adds each place of the file that no entry holds, marked known', () => {
   const plan = buildPlacesSeedPlan(
     [
       {
         key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'read',
-        name: null,
-      },
-      {
-        key: { kind: 'site', domain: 'evil.example', subdomains: false },
-        trust: 'blocked',
         name: null,
       },
     ],
@@ -21,13 +15,7 @@ test('it adds each place of the file that no entry holds, marked known unless th
   expect({
     adds: plan.adds.map((add) => [add.key.domain, add.mark]),
     removes: plan.removes,
-  }).toStrictEqual({
-    adds: [
-      ['library.example.org', 'known'],
-      ['evil.example', null],
-    ],
-    removes: [],
-  });
+  }).toStrictEqual({ adds: [['library.example.org', 'known']], removes: [] });
 });
 
 test('it removes an entry that it added and the file no longer lists', () => {
@@ -52,7 +40,7 @@ test('it leaves an entry that you added or changed where it is', () => {
   const key = { kind: 'site', domain: 'library.example.org', subdomains: false } as const;
 
   const plan = buildPlacesSeedPlan(
-    [{ key, trust: 'blocked', name: 'The library' }],
+    [{ key, name: 'The library' }],
     [
       { placeID: 'yours', key, mark: 'known', name: null, addedBy: 'you', isChanged: false },
       {
@@ -69,25 +57,25 @@ test('it leaves an entry that you added or changed where it is', () => {
   expect(plan).toStrictEqual({ adds: [], removes: [] });
 });
 
-test('it replaces an entry that it added when the file changes its mark', () => {
+test('it replaces an entry that it added with no mark when the file lists it', () => {
   const key = { kind: 'mail_domain', domain: 'example.org', subdomains: false } as const;
 
   const plan = buildPlacesSeedPlan(
-    [{ key, trust: 'blocked', name: null }],
-    [{ placeID: 'p1', key, mark: 'known', name: null, addedBy: 'seed', isChanged: false }],
+    [{ key, name: null }],
+    [{ placeID: 'p1', key, mark: null, name: null, addedBy: 'seed', isChanged: false }],
   );
 
   expect({
     adds: plan.adds.map((add) => add.mark),
     removes: plan.removes,
-  }).toStrictEqual({ adds: [null], removes: ['p1'] });
+  }).toStrictEqual({ adds: ['known'], removes: ['p1'] });
 });
 
 test('it replaces an entry that it added when the file changes only its name', () => {
   const key = { kind: 'site', domain: 'library.example.org', subdomains: false } as const;
 
   const plan = buildPlacesSeedPlan(
-    [{ key, trust: 'read', name: 'The town library' }],
+    [{ key, name: 'The town library' }],
     [{ placeID: 'p1', key, mark: 'known', name: 'The library', addedBy: 'seed', isChanged: false }],
   );
 
@@ -97,11 +85,11 @@ test('it replaces an entry that it added when the file changes only its name', (
   }).toStrictEqual({ adds: [['known', 'The town library']], removes: ['p1'] });
 });
 
-test('it leaves the entry alone when the file only moves it between read and act', () => {
+test('it leaves an entry alone when the file lists it as it is', () => {
   const key = { kind: 'site', domain: 'library.example.org', subdomains: false } as const;
 
   const plan = buildPlacesSeedPlan(
-    [{ key, trust: 'act', name: 'The library' }],
+    [{ key, name: 'The library' }],
     [{ placeID: 'p1', key, mark: 'known', name: 'The library', addedBy: 'seed', isChanged: false }],
   );
 

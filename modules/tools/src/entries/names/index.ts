@@ -1,4 +1,8 @@
-export { collectHeldToolNames } from '../../tool-name/collect-held-tool-names';
+export {
+  collectCurrentToolNames,
+  collectHeldToolNames,
+} from '../../tool-name/collect-held-tool-names';
+
 export { findHeldToolName } from '../../tool-name/find-held-tool-name';
 export { findRenamedToolName, renamedToolNames } from '../../tool-name/renamed-tool-names';
 export { toSDKToolName } from '../../tool-name/to-sdk-tool-name';

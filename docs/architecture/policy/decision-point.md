@@ -69,13 +69,13 @@ You can use patterns and these keywords in a rule's destinations.
 | `@assistant` | it matches the assistant's configured mailbox address                           |
 | `@task`      | the definition of the task run that makes the call names it in its destinations |
 
-Nixie treats `@self` in older rules as `@owner`. Both match the assistant's mailbox only if a
-directory entry marked `self` covers that address. If the user hasn't configured a mailbox for the
-assistant, `@assistant` matches nothing.
+Nixie reads `@self` as `@owner`, because rules that nixie stored before `@owner` existed still hold
+it. Both match the assistant's mailbox only if a directory entry marked `self` covers that address.
+If the user hasn't configured a mailbox for the assistant, `@assistant` matches nothing.
 
 `@task` covers nothing for a call made outside a task run, and a task definition's destinations give
-no permission unless a rule names `@task`. A pattern that starts with `@` and is no keyword fails
-the rules file's check.
+no permission unless a rule names `@task`. A pattern that starts with `@` and is neither a keyword
+nor `@self` fails the rules file's check.
 
 The outcome of a rule decides how its patterns match. An allow rule reads a pattern as text, so `*`
 covers every destination, email addresses included, and `*@example.org` covers each address at that
@@ -128,24 +128,6 @@ only `read`.
 The assistant can pin and unpin memories under `allow-memory-writes`. Both calls declare
 `memory_write`. To allow the assistant to write about itself alone, check the call's `subject`
 argument in a rule.
-
-## Rules from an earlier release
-
-An allow rule that lists no destinations and covers an effect beyond read and fetch once let a send
-or a write reach only the places the user knows, the user's own places and the places of the task
-run. The seed keeps that meaning for such a rule while the snapshot lists its ID: the rule covers a
-call with such an effect as if it held `@known`, `@self` and `@task`, and covers a call that only
-reads or fetches as written. The snapshot lists these rules when the snapshot in force before it
-listed them or came from before the marks, and it lists none once every such rule names its
-destinations, so a rule written after that means what it says. The seed logs
-`definitions.rules_read_with_old_destinations` with the IDs, and the rolling rules export writes the
-destinations into each rule's file.
-
-A snapshot from before the marks holds a level for each place and no place rule. A call that runs
-under such a snapshot decides under the place rules that those levels stand for, and the seed writes
-the same rules once, as changes of nixie's own, when it first replaces such a snapshot. A place rule
-that the definitions repo already holds stays as the repo wrote it, and the seed logs
-`definitions.place_rule_kept`.
 
 ## Recorded decisions and attempts
 

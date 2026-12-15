@@ -103,7 +103,7 @@ test('it seeds the persona and records the source ID, the revision and the conte
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy: { ...policy, legacyRules: [] },
+    policy,
   });
 
   expect(result).toMatchObject({
@@ -302,7 +302,7 @@ test('it returns the definitions it put in force', async () => {
     tasks: [],
     persona: '# Persona\n\nWarm, brief.\n',
     prompts: {},
-    policy: { ...policy, legacyRules: [] },
+    policy,
   });
 
   expect(result.inForce).toStrictEqual({
@@ -349,7 +349,7 @@ test('it keeps the snapshot under its hash with the revision as its label', asyn
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy: { ...policy, legacyRules: [] },
+    policy,
   });
 
   const snapshots = await sql`select snapshot_hash, persona_version, policy_hash, form, label
@@ -649,7 +649,7 @@ test('it puts an edited persona in force under a new snapshot hash', async () =>
     tasks: [],
     persona: '# Persona, edited\n',
     prompts: {},
-    policy: { ...policy, legacyRules: [] },
+    policy,
   });
 
   expect(result).toMatchObject({
@@ -687,7 +687,7 @@ test('it seeds again when a release changes a tool declaration over the same fil
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy: { ...after, legacyRules: [] },
+    policy: after,
   });
 
   expect(result).toMatchObject({
@@ -2686,34 +2686,6 @@ test('it skips a definition with an unknown field, warns, and loads the rest', a
   });
 });
 
-test('it seeds a manifest that holds retired prompt keys, and reports each one', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    join(ctx.root, 'nixie.yaml'),
-    'format: 4\nprompts:\n  writer: {}\n  consolidator: {}\n',
-  );
-
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  const keys: string[] = [];
-
-  const result = await runSeed({
-    tasks: buildTestTaskSeed(),
-    onRetiredPromptKey: (key) => {
-      keys.push(key);
-    },
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
-
-  expect({ status: result.status, keys }).toStrictEqual({
-    status: 'seeded',
-    keys: ['prompts.writer', 'prompts.consolidator'],
-  });
-});
-
 test('it leaves the seed unchanged when the tasks stay the same', async () => {
   const ctx = await setupTest();
 
@@ -3147,7 +3119,7 @@ test('it applies a budget that raises a built-in limit, as one that lowers it', 
 
   await writeFile(
     join(ctx.root, 'budgets', 'search.yaml'),
-    'search-day:\n  counts: tool:search\n  limit: 50\n  period: day\nsearch-month:\n  counts: tool:search\n  limit: 20\n  period: month\n',
+    'web.search-day:\n  counts: tool:web.search\n  limit: 50\n  period: day\nweb.search-month:\n  counts: tool:web.search\n  limit: 20\n  period: month\n',
   );
 
   await runSeed({
@@ -3350,7 +3322,7 @@ test('it adds the sites of places.yaml to the directory and the snapshot, and re
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 7\n');
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-  await writeFile(join(ctx.root, 'places.yaml'), '- place: example.org\n  trust: read\n');
+  await writeFile(join(ctx.root, 'places.yaml'), '- place: example.org\n');
 
   const options = { tasks: buildTestTaskSeed(), log: ctx.log, source: ctx.source };
 
@@ -3369,4 +3341,48 @@ test('it adds the sites of places.yaml to the directory and the snapshot, and re
     inSnapshot: inForce?.snapshotHash === undefined ? null : seeded.length,
     dropped: dropped.length,
   }).toStrictEqual({ seeded: ['known'], inSnapshot: 1, dropped: 0 });
+});
+
+test('it writes no place rule on a seed after a snapshot that predates place marks', async () => {
+  const ctx = await setupTest({ projections: [placesProjection] });
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 7\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+
+  const policy = { rules: [], tools: [] };
+
+  await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => policy,
+  });
+
+  // an entry as a release before the marks wrote it: a record with a level
+  await writeRecords(ctx.log, [
+    {
+      kind: 'places.added',
+      definitions: { snapshotHash: 'snapshot-1' },
+      payload: {
+        placeID: 'p-blocked',
+        shortID: 'p-blocked',
+        kind: 'site',
+        trust: 'blocked',
+        addedBy: 'you',
+        domain: 'bad.example',
+        subdomains: false,
+      },
+    },
+  ]);
+
+  await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => policy,
+  });
+
+  const rules = await readRulesInForce(ctx.writer.db);
+
+  expect(rules.map((entry) => entry.ruleID)).toStrictEqual([]);
 });

@@ -49,9 +49,6 @@ export function buildDefinitionsSnapshot(input: DefinitionsSnapshotInput): Defin
       'placeID',
       (place) => place.placeID,
     ),
-    ...(input.policy.legacyRules === undefined
-      ? {}
-      : { legacyRules: [...input.policy.legacyRules].toSorted() }),
   };
 
   const skills = sortUniqueBy(input.skills.map(buildSkillForm), 'name', (skill) => skill.name);

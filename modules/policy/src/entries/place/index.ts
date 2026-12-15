@@ -24,7 +24,6 @@ export { collectDestinationTokens } from '../../place/collect-destination-tokens
 export { collectTypedPlaces } from '../../place/collect-typed-places';
 export { isTypedPlaceCovering } from '../../place/is-typed-place-covering';
 export { isPublicSuffix } from '../../place/is-public-suffix';
-export { isReadingCall } from '../../place/is-reading-call';
 export { parsePlace } from '../../place/parse-place';
 export { parsePlacePattern } from '../../place/parse-place-pattern';
 export type { PlaceContext, PlaceWriteContext } from '../../place/place-context';
@@ -90,7 +89,6 @@ export {
 export { parsePlaceRulePattern } from '../../place/parse-place-rule-pattern';
 export { toPlaceRulePattern } from '../../place/to-place-rule-pattern';
 export { listPlaceActEffects, placeReadEffects } from '../../place/list-place-act-effects';
-export { collectPlaceFileRules } from '../../place/collect-place-file-rules';
 export { toMark } from '../../place/read-places';
 export type { PlaceLevelResult, PlaceLevelWrite } from '../../place/place-context';
 export type { LeveledEntry, PlaceGate, PlaceWrite } from '../../place/pick-place-gate';

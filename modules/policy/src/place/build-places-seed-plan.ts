@@ -26,7 +26,7 @@ export function buildPlacesSeedPlan(
     listed.add(keyOf(key));
 
     const row = held.get(keyOf(key));
-    const add = { key, mark: toMark(entry.trust), name: entry.name };
+    const add = { key, mark: 'known' as const, name: entry.name };
 
     if (row === undefined) {
       adds.push(buildSeedAdd(add));
@@ -47,11 +47,6 @@ export function buildPlacesSeedPlan(
 
 function keyOf(key: PlaceKey): string {
   return `${key.kind}:${formatPlaceKey(key)}`;
-}
-
-// The file's trust as a mark: an entry that the file blocks has none.
-function toMark(trust: PlaceFileEntry['trust']): 'known' | null {
-  return trust === 'blocked' ? null : 'known';
 }
 
 function buildSeedAdd(add: Omit<PlacesSeedAdd, 'placeID' | 'shortID'>): PlacesSeedAdd {

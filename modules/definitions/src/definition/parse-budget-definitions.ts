@@ -1,14 +1,12 @@
 import type { BudgetFileEntry, BudgetFileWarning } from '@heynixie/policy/budget';
 import { parseBudgetFiles } from '@heynixie/policy/budget';
-import type { ToolRenameWarning } from '../types';
+import { collectOldToolNameProblems } from '../utils/collect-old-tool-name-problems';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
-import { renameBudgetTools } from './rename-budget-tools';
 
 export interface BudgetDefinitions {
   readonly budgets: readonly BudgetFileEntry[];
   readonly paths: ReadonlySet<string>;
   readonly warnings: readonly BudgetFileWarning[];
-  readonly toolRenames: readonly ToolRenameWarning[];
 }
 
 const budgetFilePattern = /^budgets\/.+\.ya?ml$/u;
@@ -28,12 +26,17 @@ export function parseBudgetDefinitions(
     throw new DefinitionsParseError(parsed.problems);
   }
 
-  const renamed = renameBudgetTools(parsed.budgets);
+  const problems = collectOldToolNameProblems(
+    parsed.budgets.flatMap((entry) =>
+      entry.budget.counts.startsWith('tool:')
+        ? [{ path: entry.path, tool: entry.budget.counts.slice(5) }]
+        : [],
+    ),
+  );
 
-  return {
-    budgets: renamed.budgets,
-    paths: new Set(files.keys()),
-    warnings: parsed.warnings,
-    toolRenames: renamed.warnings,
-  };
+  if (problems.length > 0) {
+    throw new DefinitionsParseError(problems);
+  }
+
+  return { budgets: parsed.budgets, paths: new Set(files.keys()), warnings: parsed.warnings };
 }

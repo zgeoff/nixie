@@ -2,11 +2,10 @@ import { z } from 'zod';
 import { checkPlaceKey } from './check-place-key';
 import { formatPlaceKey } from './format-place-key';
 import { parsePlacePattern } from './parse-place-pattern';
-import type { PlaceKey, PlaceLevel } from './types';
+import type { PlaceKey } from './types';
 
 export interface PlaceFileEntry {
   readonly key: PlaceKey;
-  readonly trust: Exclude<PlaceLevel, 'self'>;
   readonly name: string | null;
 }
 
@@ -16,13 +15,12 @@ export type ParsedPlaceFile =
 
 const entrySchema = z.strictObject({
   place: z.string(),
-  trust: z.enum(['blocked', 'known', 'read', 'act']),
   name: z.string().optional(),
 });
 
 const fileSchema = z.array(entrySchema);
 
-// Reads places.yaml, a list of `{ place, trust, name? }` with site and mail domain entries only. One
+// Reads places.yaml, a list of `{ place, name? }` with site and mail domain entries only. One
 // bad line refuses the whole file, as a bad effects file refuses the seed. An address, a phone
 // number or a handle never comes from the definitions repo.
 export function parsePlaceFile(text: string): ParsedPlaceFile {
@@ -56,15 +54,15 @@ export function parsePlaceFile(text: string): ParsedPlaceFile {
       problems.push(`${label}: not a place, or a key on a whole public suffix`);
     } else if (key.kind !== 'site' && key.kind !== 'mail_domain') {
       problems.push(`${label}: only a site or a mail domain can come from the definitions`);
-    } else if (checkPlaceKey(key, entry.trust, 'seed') !== null) {
+    } else if (checkPlaceKey(key, 'known', 'seed') !== null) {
       problems.push(
-        `${label}: a ${key.kind === 'site' ? 'site' : 'mail domain'} cannot be at ${entry.trust}`,
+        `${label}: a ${key.kind === 'site' ? 'site' : 'mail domain'} cannot be marked known`,
       );
     } else if (seen.has(`${key.kind}:${formatPlaceKey(key)}`)) {
       problems.push(`${label}: the file names this place twice`);
     } else {
       seen.add(`${key.kind}:${formatPlaceKey(key)}`);
-      places.push({ key, trust: entry.trust, name: entry.name ?? null });
+      places.push({ key, name: entry.name ?? null });
     }
   }
 

@@ -2,7 +2,6 @@ import type { ParseResult } from '@marcbachmann/cel-js';
 import { buildConditionView } from './build-condition-view';
 import { maxConditionChars, maxConditionDepth, maxConditionNodes } from './constants';
 import { getConditionDepth } from './get-condition-depth';
-import { hasRetiredVariable } from './has-retired-variable';
 import { makeConditionEnvironment } from './make-condition-environment';
 import { normalizeConditionLiterals } from './normalize-condition-literals';
 import { pickRefusedConstruct } from './pick-refused-construct';
@@ -12,13 +11,9 @@ import { wrapRunOperands } from './wrap-run-operands';
 
 export type ConditionCompiler = (text: string, hasNote: boolean) => CompiledCondition;
 
-// The condition check in force names the task variable task, and refuses the retired name
-// definition. A test builds the release before's check, which named the variable definition and
-// retired no name, from the same steps.
-export function makeConditionCompiler(
-  taskVariable: string,
-  retiredTaskVariable: string | null,
-): ConditionCompiler {
+// The condition check in force names the task variable task. A test builds the release before's
+// check, which named the variable definition, from the same steps.
+export function makeConditionCompiler(taskVariable: string): ConditionCompiler {
   const environment = makeConditionEnvironment(0, taskVariable);
 
   // Each macro adds one wrapper node, and the node limit bounds the macros, so the node limit again
@@ -43,15 +38,6 @@ export function makeConditionCompiler(
       const fault = isLimitError(error) ? 'condition_too_large' : 'condition_syntax';
 
       return refuse(fault, describeError(error));
-    }
-
-    // A condition that reads the old name of the task variable would fail the type check with no
-    // word on the rename, so it is refused first with the new name.
-    if (retiredTaskVariable !== null && hasRetiredVariable(parsed.ast, retiredTaskVariable)) {
-      return refuse(
-        'condition_retired_name',
-        `the condition variable ${retiredTaskVariable} is now ${taskVariable}`,
-      );
     }
 
     normalizeConditionLiterals(parsed.ast);
