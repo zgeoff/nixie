@@ -201,3 +201,41 @@ test('it starts the push notifier before the pending sweep, so the first sweepâ€
 
   expect(order.indexOf('push_notices')).toBeLessThan(order.indexOf('vault_pending_sweep'));
 });
+
+test('it starts the enabled wallet and reminders before their consumers even when declared last', () => {
+  const plan = planParts(featureIDs, [
+    { name: 'inputs', needs: [], start: () => Promise.reject(new Error('never started')) },
+    ...serverPartDeclarations.filter((part) => part.name !== 'reminders' && part.name !== 'wallet'),
+    ...serverPartDeclarations.filter((part) => part.name === 'reminders' || part.name === 'wallet'),
+  ]);
+
+  const order = planPartOrder(plan.parts, plan.leftOut).map((part) => part.name);
+
+  expect(order.filter((name) => name === 'wallet' || name === 'actions')).toStrictEqual([
+    'wallet',
+    'actions',
+  ]);
+
+  expect(order.filter((name) => name === 'reminders' || name === 'tool_endpoint')).toStrictEqual([
+    'reminders',
+    'tool_endpoint',
+  ]);
+});
+
+test('it still moves old reminders before starting the scheduler with reminders off', () => {
+  const plan = planParts(
+    [],
+    [
+      { name: 'inputs', needs: [], start: () => Promise.reject(new Error('never started')) },
+      ...serverPartDeclarations,
+    ],
+  );
+
+  const order = planPartOrder(plan.parts, plan.leftOut).map((part) => part.name);
+
+  expect(
+    order.filter((name) =>
+      ['reminders', 'conversation_task', 'reminder_moves', 'trigger_sources'].includes(name),
+    ),
+  ).toStrictEqual(['conversation_task', 'reminder_moves', 'trigger_sources']);
+});

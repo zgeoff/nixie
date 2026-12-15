@@ -28,7 +28,7 @@ export function planParts<Values>(
 
         if (needed !== undefined) {
           throw new PartPlanError(
-            `core part ${String(declaration.name)} lists part ${String(name)} of the ${needed} feature in needs. A core part reads a feature part only through parts.find, so list it in uses.`,
+            `core part ${String(declaration.name)} lists part ${String(name)} of the ${needed} feature in needs. Use needsIfEnabled to wait for it or uses to read it later with parts.find.`,
           );
         }
       }

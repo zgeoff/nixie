@@ -8,13 +8,14 @@ type LoopHarnessSource = Pick<CrashHarness, 'loopGuest' | 'loopGuestArgv'> | und
 
 // What a runner needs to run the loop step, on any profile whose harness record has roles.
 export function buildLoopSettings(
-  config: Pick<DeploymentConfig, 'models' | 'erasure' | 'conversation' | 'reminders'>,
+  config: Pick<DeploymentConfig, 'models' | 'erasure' | 'conversation'>,
   harness: LoopHarnessSource,
+  canSetReminder: boolean,
 ): LoopSettings {
   return {
     startGuest: pickStartGuest(harness),
     conversationClockEnabled: findConversationClockMs(config) !== undefined,
-    canSetReminder: config.reminders !== null,
+    canSetReminder,
     unansweredLimit: config.models.limits.unansweredRequests,
     expireAfterMs: config.erasure.expireAfterMs,
   };

@@ -11,7 +11,11 @@ export function planPartOrder<Values>(
   const named = new Set(declarations.map((declaration) => declaration.name));
 
   for (const declaration of declarations) {
-    for (const name of [...declaration.needs, ...(declaration.uses ?? [])]) {
+    for (const name of [
+      ...declaration.needs,
+      ...(declaration.needsIfEnabled ?? []),
+      ...(declaration.uses ?? []),
+    ]) {
       if (!named.has(name) && !leftOut.has(name)) {
         throw new MissingPartError(String(declaration.name), String(name));
       }
@@ -22,7 +26,7 @@ export function planPartOrder<Values>(
   const pending = [...declarations];
 
   while (pending.length > 0) {
-    order.push(...pending.splice(pickNextPart(pending, order), 1));
+    order.push(...pending.splice(pickNextPart(pending, order, leftOut), 1));
   }
 
   return order;
@@ -31,11 +35,14 @@ export function planPartOrder<Values>(
 function pickNextPart<Values>(
   pending: readonly AnyPartDeclaration<Values>[],
   order: readonly AnyPartDeclaration<Values>[],
+  leftOut: ReadonlySet<keyof Values>,
 ): number {
   const placed = new Set(order.map((declaration) => declaration.name));
 
-  const next = pending.findIndex((declaration) =>
-    declaration.needs.every((name) => placed.has(name)),
+  const next = pending.findIndex(
+    (declaration) =>
+      declaration.needs.every((name) => placed.has(name)) &&
+      (declaration.needsIfEnabled ?? []).every((name) => leftOut.has(name) || placed.has(name)),
   );
 
   if (next === -1) {

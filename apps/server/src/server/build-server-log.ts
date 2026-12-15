@@ -19,7 +19,6 @@ import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { phoneSendClaimsProjection, phoneTextsProjection } from '@heynixie/phone';
 import { placesProjection } from '@heynixie/policy/place';
-import { remindersProjections } from '@heynixie/reminders';
 import { sandboxesProjection } from '@heynixie/sandbox';
 import { spendProjections } from '@heynixie/spend';
 import { tasksProjections } from '@heynixie/tasks/task';
@@ -30,7 +29,8 @@ import {
   vaultLockCopiesProjection,
   vaultLockProjection,
 } from '@heynixie/vault';
-import { walletPurchasesProjection } from '@heynixie/wallet';
+import { reminderFeature } from '../reminder/reminder-feature';
+import { walletFeature } from '../wallet/wallet-feature';
 
 export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
   return {
@@ -44,7 +44,7 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       mailMessagesProjection,
       phoneTextsProjection,
       phoneSendClaimsProjection,
-      ...remindersProjections,
+      ...reminderFeature.history.projections,
       actionsProjection,
       callsProjection,
       doNotDisturbProjection,
@@ -66,7 +66,7 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       vaultEntriesProjection,
       vaultLockProjection,
       vaultLockCopiesProjection,
-      walletPurchasesProjection,
+      ...walletFeature.history.projections,
     ],
   };
 }

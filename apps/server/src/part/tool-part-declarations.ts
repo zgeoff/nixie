@@ -20,6 +20,7 @@ import { buildServerMailTools } from '../mail/build-server-mail-tools';
 import { addPhoneConnectors } from '../phone/add-phone-connectors';
 import { startPhonePart } from '../phone/start-phone-part';
 import { readPlaceContext } from '../place/read-place-context';
+import { reminderFeature } from '../reminder/reminder-feature';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { buildActions } from '../test-utils/build-actions';
 import { makeProposalHold } from '../test-utils/make-proposal-hold';
@@ -28,7 +29,7 @@ import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool'
 import { addVaultConnector } from '../vault/add-vault-connector';
 import { startVaultPart } from '../vault/start-vault-part';
 import { addWalletConnector } from '../wallet/add-wallet-connector';
-import { startWalletPart } from '../wallet/start-wallet-part';
+import { walletFeature } from '../wallet/wallet-feature';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
 import { makeLazyToolSource } from './make-lazy-tool-source';
@@ -140,26 +141,8 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       );
     },
   },
-  {
-    name: 'wallet',
-    feature: 'wallet',
-    requires: ['vault', 'computer'],
-    needs: ['inputs', 'context', 'vault', 'computer'],
-    start: (parts) => {
-      const options = parts.get('inputs').options;
-
-      return startWalletPart(
-        {
-          vault: parts.get('vault').service,
-          computer: parts.get('computer'),
-          cleanup: options.cleanup,
-          conversionMargin: options.config.wallet?.conversion_margin ?? 0,
-          ratesURL: options.config.display?.rates_url ?? null,
-        },
-        parts.get('context').apiContext,
-      );
-    },
-  },
+  walletFeature.part,
+  reminderFeature.part,
   {
     // The sandbox that draws the preview of a device page.
     name: 'render',
@@ -217,7 +200,8 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'actions',
     needs: ['inputs', 'context'],
-    uses: ['computer', 'google_tools', 'phone', 'vault', 'wallet'],
+    needsIfEnabled: ['wallet'],
+    uses: ['computer', 'google_tools', 'phone', 'vault'],
     start: (parts) => {
       const options = parts.get('inputs').options;
       const apiContext = parts.get('context').apiContext;
@@ -251,6 +235,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'tool_endpoint',
     needs: ['inputs', 'context', 'web_fetch', 'actions', 'decisions', 'log_index'],
+    needsIfEnabled: ['reminders', 'wallet'],
     uses: [
       'render',
       'calls',
@@ -271,7 +256,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'image_tools',
       'listen_tool',
       'vault',
-      'wallet',
     ],
     start: (parts) => {
       const options = parts.get('inputs').options;
@@ -296,6 +280,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         },
         {
           webFetch: parts.get('web_fetch').tool,
+          buildReminderTools: parts.find('reminders')?.buildTools ?? null,
 
           // the account tools drive the computer, so they come with its tools, and the wallet's
           // tools pay in its browser

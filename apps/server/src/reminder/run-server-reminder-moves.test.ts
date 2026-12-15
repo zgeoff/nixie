@@ -8,7 +8,7 @@ import {
   startTestDefinitions,
 } from '@heynixie/definitions/test-utils';
 import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
-import { readArmedReminders, remindersProjections, runReminderMoves } from '@heynixie/reminders';
+import { runReminderMoves } from '@heynixie/reminders';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import { sql } from 'kysely';
@@ -16,12 +16,10 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { seedConversationDefinition } from '../test-utils/seed-conversation-definition';
 import { seedOldTaskHash } from '../test-utils/seed-old-task-hash';
+import { reminderFeature } from './reminder-feature';
 
 async function setupTest() {
-  const ctx = await startTestDefinitions({
-    projections: remindersProjections,
-    readExtraArmed: readArmedReminders,
-  });
+  const ctx = await startTestDefinitions(reminderFeature.history);
 
   const migration = nixieSchema.migrations.find((candidate) =>
     candidate.name.startsWith('replace the conversation-target definitions'),

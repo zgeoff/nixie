@@ -15,7 +15,7 @@ import type { ActionQueue, ToolDefinition, ToolSource } from '@heynixie/tools/de
 import type { ConnectionScope, WrittenAsk } from '@heynixie/tools/run';
 import type { RenderPart } from '../part/start-render-part';
 import type { buildMandateTool } from '../rule/build-mandate-tool';
-import type { BuildCodingStart } from '../types';
+import type { BuildCodingStart, ReminderRuntime } from '../types';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import type { DeviceFetchingOptions } from './make-device-fetching';
 
@@ -37,6 +37,7 @@ export interface ConversationImages {
 }
 
 export interface ConversationEndpointTools {
+  readonly buildReminderTools: ReminderRuntime['buildTools'] | null;
   readonly webFetch: ToolDefinition;
   readonly computer: readonly ToolDefinition[];
 
