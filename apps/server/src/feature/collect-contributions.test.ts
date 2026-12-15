@@ -8,6 +8,7 @@ import { readWalletBodyFields } from '@heynixie/wallet';
 import { toolGroup } from '../conversation/tool-group';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import { bodyFieldReader } from '../server/body-field-reader';
+import type { BootFileExtras } from '../test-utils/write-boot-files';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import { buildServerWakeSources } from '../triggers/build-server-wake-sources';
 import { collectContributions } from './collect-contributions';
@@ -21,19 +22,13 @@ async function setupTest() {
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  const files = await writeBootFiles(directory, 'http://127.0.0.1:9', {
-    isGoogleOff: true,
-    isDevicesOff: true,
-    config: [
-      'mail:',
-      '  address: assistant@museum.example.org',
-      'wake_rules:',
-      '  reply_expiry: 2h',
-    ],
-    secrets: [],
-  });
+  return {
+    loadConfig: async (extras: BootFileExtras) => {
+      const files = await writeBootFiles(directory, 'http://127.0.0.1:9', extras);
 
-  return { config: await loadDeploymentConfig(files.configPath) };
+      return loadDeploymentConfig(files.configPath);
+    },
+  };
 }
 
 test('it requires every registered provider in the production catalogue', () => {
@@ -49,34 +44,49 @@ test.each([
   { enabled: ['mail'], count: 2 },
 ] as const)('it sets the number of readers to $count with $enabled enabled', async (row) => {
   const ctx = await setupTest();
+  const config = await ctx.loadConfig({ config: [], secrets: [] });
 
-  const selected = collectContributions(row.enabled, ctx.config);
+  const selected = collectContributions(row.enabled, config);
 
   expect(bodyFieldReader.collect(selected)).toHaveLength(row.count);
 });
 
 test('it keeps card readers in declaration order when the server enables features in another order', async () => {
   const ctx = await setupTest();
+  const config = await ctx.loadConfig({ config: [], secrets: [] });
+
+  const google = serverProviders.google();
+  const code = serverProviders.always();
+  const mail = serverProviders.mail(config);
+
+  const providers = {
+    ...serverProviders,
+    google: () => google,
+    always: () => code,
+    mail: () => mail,
+  };
 
   const selected = collectContributions(
     ['mail', 'wallet', 'vault', 'devices', 'google'],
-    ctx.config,
+    config,
+    providers,
   );
 
   expect(bodyFieldReader.collect(selected)).toStrictEqual([
-    expect.any(Function),
+    ...bodyFieldReader.collect(google),
     readPackageBodyFields,
-    expect.any(Function),
+    ...bodyFieldReader.collect(code),
     readVaultBodyFields,
     readWalletBodyFields,
-    expect.any(Function),
+    ...bodyFieldReader.collect(mail),
   ]);
 });
 
 test('it supplies the wallet group and card reader beside contributions from other features', async () => {
   const ctx = await setupTest();
+  const config = await ctx.loadConfig({ config: [], secrets: [] });
 
-  const selected = collectContributions(['wallet', 'devices', 'voice'], ctx.config);
+  const selected = collectContributions(['wallet', 'devices', 'voice'], config);
 
   expect({
     groups: toolGroup.collect(selected).map((group) => group.id),
@@ -92,6 +102,18 @@ test('it lets mail supply a new consumer alongside its existing wake source and 
 
   const deliveryWindow = createSlot<number>();
 
+  const deployment = await ctx.loadConfig({
+    isGoogleOff: true,
+    isDevicesOff: true,
+    config: [
+      'mail:',
+      '  address: assistant@museum.example.org',
+      'wake_rules:',
+      '  reply_expiry: 2h',
+    ],
+    secrets: [],
+  });
+
   const providers: ServerProviders = {
     ...serverProviders,
     mail: (config) => [
@@ -100,7 +122,7 @@ test('it lets mail supply a new consumer alongside its existing wake source and 
     ],
   };
 
-  const selected = collectContributions(listFeaturesOn(ctx.config), ctx.config, providers);
+  const selected = collectContributions(listFeaturesOn(deployment), deployment, providers);
 
   expect({
     windows: deliveryWindow.collect(selected),

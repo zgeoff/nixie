@@ -2,7 +2,11 @@ import { expect, test } from 'bun:test';
 import type { BodyFieldReader } from '@heynixie/api';
 import { seedCodeRunFiles } from '@heynixie/connectors/test-utils';
 import { startTestMemory } from '@heynixie/memory/test-utils';
+import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import { collectContributions } from '../feature/collect-contributions';
+import { listFeaturesOn } from '../feature/list-features-on';
 import { bodyFieldReader } from '../server/body-field-reader';
+import { writeBootFiles } from '../test-utils/write-boot-files';
 import { buildMailContributions } from './build-mail-contributions';
 
 async function setupTest() {
@@ -87,7 +91,14 @@ test('it lists each file of a mail send by name and size on the card', async () 
 test('it adds no field to a mail send while the mail section is absent', async () => {
   const ctx = await setupTest();
 
-  const disabled = bodyFieldReader.collect([]);
+  const files = await writeBootFiles(ctx.memory.log.writer.dataDir, 'http://127.0.0.1:9', {
+    config: [],
+    secrets: [],
+  });
+
+  const config = await loadDeploymentConfig(files.configPath);
+
+  const disabled = bodyFieldReader.collect(collectContributions(listFeaturesOn(config), config));
 
   const fields = await ctx.readFields(
     {
