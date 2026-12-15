@@ -61,7 +61,6 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
 
     onLine({
       id,
-      from,
       next: () => {
         if (ending.end !== undefined) {
           return Promise.resolve(undefined);
@@ -76,7 +75,9 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
         return Promise.resolve(code);
       },
       say: (text) => {
-        said.push(text);
+        if (ending.end === undefined) {
+          said.push(text);
+        }
       },
       ended: () => ending.end,
     });
@@ -95,6 +96,10 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
       };
     },
     hangUp: (lineID, end) => {
+      if (state.closed) {
+        return Promise.reject(new Error('fake speech is closed'));
+      }
+
       const finish = live.get(lineID);
 
       finish?.(end);
@@ -102,6 +107,10 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
       return Promise.resolve(finish !== undefined);
     },
     dial: (to) => {
+      if (state.closed) {
+        return Promise.reject(new Error('fake speech is closed'));
+      }
+
       dialed.push(to);
 
       return Promise.resolve(`out-${dialed.length}`);

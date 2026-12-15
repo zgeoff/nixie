@@ -16,6 +16,9 @@ export async function attachCalls(
   app: Assistant,
   only: readonly string[],
 ) {
+  // a scope that names an operation the app lacks fails startup here, not on the first call
+  app.forActor({ id: 'scope-check', role: 'call' }, only);
+
   await life.take((signal) =>
     calls.listen((call) => {
       const scoped = app.forActor({ id: call.id, role: 'call' }, only);

@@ -12,7 +12,7 @@ interface VoiceDependencies {
 }
 
 // what a caller on the phone may reach; remove a line to take it away from every call
-export const callOperations = ['notebook.search', 'voice.hangUp'];
+const callOperations: readonly string[] = Object.freeze(['notebook.search', 'voice.hangUp']);
 
 // Notebook and voice in one assistant. Voice declares hang-up before assembly; calls attach after.
 export function startVoice(dependencies: VoiceDependencies) {
