@@ -130,13 +130,14 @@ it, so it drops the recent exchanges that a compaction repeats after its summary
 hits a transcript old enough for the result retention rule to replace it, the host still records the
 reason `overflow` and carries the turn's inputs.
 
-The first request on a rebuilt transcript holds no earlier tool result. If it overflows too, the
-turn's own input is larger than the model's window, such as a long message, its images, or an
-approved action's result in the inbox. A second rebuild would hold the same input, so nixie waits
-for help. The step error and the conversation's error notice name the profile and its
-`context_window`, and say that the newest message or tool result is larger than the model's window.
-To get past it, choose a model with a larger window or forget the oversized record. A new model for
-the profile opens a new transcript at the next step, and the turn goes on.
+The first request on a rebuilt transcript holds no earlier tool result. A tool result over the
+[200,000-character limit](../connectors/tool-calls.md#the-calls-scope-and-result) is refused, so an
+overflow comes only from the turn's own input. If the rebuilt request overflows too, that input is
+larger than the model's window, such as a long message or its images. A second rebuild would hold
+the same input, so nixie waits for help. The step error and the conversation's error notice name the
+profile and its `context_window`, and say that the newest message or tool result is larger than the
+model's window. To get past it, choose a model with a larger window or forget the oversized record.
+A new model for the profile opens a new transcript at the next step, and the turn goes on.
 
 ## Turn input capture
 

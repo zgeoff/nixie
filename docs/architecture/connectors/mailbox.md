@@ -81,8 +81,10 @@ ended tasks and invalid timing. Refuse cancellation once a rule is no longer liv
 
 Keep the mailbox index and local read state derived from mail records. List only mail with readable
 erasable fields, and search those fields, including HTML source. `mail.read` opens an incoming or
-sent message by ID and refuses missing or forgotten mail. See [the event log](../core/event-log.md)
-and [forgetting](../core/forgetting.md).
+sent message by ID and refuses missing or forgotten mail. It returns the body in parts of the web
+fetch text size, as `gmail.read` does: the `part` input picks one, and the result gives `part` and
+`parts`. It lists the first 50 addresses of `to` and of `cc`, with `toTotal` and `ccTotal`. See
+[the event log](../core/event-log.md) and [forgetting](../core/forgetting.md).
 
 Extract HTML in the fetch sandbox without contacting the sender's site. If extraction fails, use the
 plain-text part when present. If extraction fails on an HTML-only message, keep the message's read

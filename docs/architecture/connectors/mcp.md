@@ -109,6 +109,13 @@ For a successful reply with an output schema, the proxy requires matching struct
 Without one it uses text and supported images. An MCP error can carry server text even when the pin
 expects structured output. Treat server results and error text as outside content.
 
+MCP has no standard paging, so the proxy cuts the joined text of a result with no output schema, and
+the text of a server's error, at `resultTextChars` in the `mcp` section of the config, 100,000 by
+default. The proxy keeps the first characters and ends with one line that gives the total, such as
+`[the server returned 412,000 characters; the first 100,000 are shown]`. The assistant cannot read
+past the cut. The proxy never cuts structured content, which the
+[size check](./tool-calls.md#the-calls-scope-and-result) bounds instead.
+
 The [action queue](../core/actions.md) uses the proxy's connector for calls with queued effects. The
 runner asks for approval again before the first attempt if the tool's pin moved, and decides the
 call again under the rules in force otherwise. For a call with a recorded pin, a changed pin or
