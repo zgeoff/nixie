@@ -330,7 +330,13 @@ test('it settles a purchase in flight before stop closes the browser, then refus
 
   const buying = shop.caller.run(
     async (api) =>
-      await api.purchasing.buy({ merchant: 'seed-shop.example', item: 'Seed trays', amount: 12 }),
+      await api.purchasing.buy({
+        merchant: 'seed-shop.example',
+        method: 'card-1',
+        kind: 'card',
+        item: 'Seed trays',
+        amount: 12,
+      }),
   );
 
   const stopping = server.stop();
