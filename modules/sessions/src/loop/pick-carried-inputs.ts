@@ -3,15 +3,11 @@ import { modelInputAddedCodec } from '@heynixie/models';
 import { collectTranscript } from './collect-transcript';
 import { collectTurnRecords } from './collect-turn-records';
 
-// Takes the thread's records and the inbox sequences the step still holds. Gives the turn's inbox
-// inputs that an earlier step acknowledged, which a transcript opened mid-turn carries whole, as its
-// recent turns hold a message as bounded text with no images.
-export function pickCarriedInputs(
-  records: readonly LogRecord[],
-  inbox: readonly number[],
-): LogRecord[] {
+// Gives every inbox input of the turn on the transcript, whether or not the step acknowledged the
+// records it read. A transcript opened mid-turn carries each whole, because its recent turns hold a
+// message as bounded text with no images.
+export function pickCarriedInputs(records: readonly LogRecord[]): LogRecord[] {
   const turn = new Set(collectTurnRecords(records).map((record) => record.sequence));
-  const held = new Set(inbox);
 
   return collectTranscript(records).filter((record) => {
     if (
@@ -23,8 +19,7 @@ export function pickCarriedInputs(
     }
 
     const payload = modelInputAddedCodec.decode(record.payload);
-    const read = payload.read ?? [];
 
-    return payload.source === 'inbox' && read.length > 0 && read.every((item) => !held.has(item));
+    return payload.source === 'inbox' && (payload.read ?? []).length > 0;
   });
 }

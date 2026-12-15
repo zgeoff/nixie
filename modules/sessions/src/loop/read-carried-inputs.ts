@@ -18,11 +18,7 @@ export interface CarriedInputs {
 // rebuild removes the keys of the transcript they sit on.
 export async function readCarriedInputs(loop: LoopStep): Promise<CarriedInputs> {
   const run = loop.step.run;
-
-  const carried = pickCarriedInputs(
-    loop.records,
-    loop.step.input.inbox.map((record) => record.sequence),
-  );
+  const carried = pickCarriedInputs(loop.records);
 
   const attachments = await readRecordAttachments(
     run.context.log,

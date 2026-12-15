@@ -6,7 +6,7 @@ import {
 } from '@heynixie/models/test-utils';
 import { pickCarriedInputs } from './pick-carried-inputs';
 
-test.each<[string, LogRecord[], number[], number[]]>([
+test.each<[string, LogRecord[], number[]]>([
   [
     'an inbox input whose records an earlier step acknowledged',
     [
@@ -20,7 +20,6 @@ test.each<[string, LogRecord[], number[], number[]]>([
         },
       }),
     ],
-    [],
     [2],
   ],
   [
@@ -36,8 +35,22 @@ test.each<[string, LogRecord[], number[], number[]]>([
         },
       }),
     ],
-    [10],
-    [],
+    [2],
+  ],
+  [
+    'an inbox input that names a record the step still holds beside records it acknowledged',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockInputAddedRecord({
+        sequence: 2,
+        payload: {
+          source: 'inbox',
+          read: [10, 11, 13],
+          marks: { pinnedCore: [], retrieved: [], invalidatedThrough: 0 },
+        },
+      }),
+    ],
+    [2],
   ],
   [
     'an inbox input that read nothing',
@@ -53,7 +66,6 @@ test.each<[string, LogRecord[], number[], number[]]>([
       }),
     ],
     [],
-    [],
   ],
   [
     'a notice input',
@@ -61,7 +73,6 @@ test.each<[string, LogRecord[], number[], number[]]>([
       buildMockTranscriptOpenedRecord({ sequence: 1 }),
       buildMockInputAddedRecord({ sequence: 2, payload: { source: 'notice' } }),
     ],
-    [],
     [],
   ],
   [
@@ -78,10 +89,7 @@ test.each<[string, LogRecord[], number[], number[]]>([
       buildMockTranscriptOpenedRecord({ sequence: 2 }),
     ],
     [],
-    [],
   ],
-])('#pickCarriedInputs gives the right inputs for %s', (_title, records, inbox, expected) => {
-  expect(pickCarriedInputs(records, inbox).map((record) => record.sequence)).toStrictEqual(
-    expected,
-  );
+])('#pickCarriedInputs gives the right inputs for %s', (_title, records, expected) => {
+  expect(pickCarriedInputs(records).map((record) => record.sequence)).toStrictEqual(expected);
 });
