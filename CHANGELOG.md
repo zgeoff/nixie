@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.177.0](https://github.com/zgeoff/nixie/compare/v0.176.0...v0.177.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sessions:** summarise in the live conversation, rebuild on overflow ([#2106](https://github.com/zgeoff/nixie/issues/2106))
+
+### Bug Fixes
+
+* **server:** make the health check finish within its timeout ([#2129](https://github.com/zgeoff/nixie/issues/2129)) ([e35ec07](https://github.com/zgeoff/nixie/commit/e35ec07fc4ac5e927975a44c7185b6e68d0559ac))
+* **sessions:** summarise in the live conversation, rebuild on overflow ([#2106](https://github.com/zgeoff/nixie/issues/2106)) ([1b09b31](https://github.com/zgeoff/nixie/commit/1b09b31c76845c39c7c8e1cd533c01f691a7fe0f))
+
 ## [0.176.0](https://github.com/zgeoff/nixie/compare/v0.175.0...v0.176.0) (2026-12-15)
 
 
