@@ -1,2 +1,2 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'notebook';
+export { note, notebook } from './notebook.ts';
+export type { Note } from './notebook.ts';

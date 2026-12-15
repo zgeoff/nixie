@@ -1,2 +1,2 @@
-// Placeholder until this package's builder lands its public exports.
-export const pending = 'reminders';
+export { reminder, reminders } from './reminders.ts';
+export type { Reminder } from './reminders.ts';
