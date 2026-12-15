@@ -1392,7 +1392,7 @@ test.each([
     expect({
       line: request.input.system.split('\n').find((line) => line.startsWith('- boxxy:')),
       names: request.input.tools
-        .filter((tool) => tool.isDeferred && tool.name.startsWith('mcp__nixie__boxxy_'))
+        .filter((tool) => tool.isDeferred === true && tool.name.startsWith('mcp__nixie__boxxy_'))
         .map((tool) => tool.name),
     }).toStrictEqual({
       line: scenario.line,

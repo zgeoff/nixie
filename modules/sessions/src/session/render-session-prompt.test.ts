@@ -262,6 +262,26 @@ test('it fills no report target sentence for a step with no open task run', () =
   );
 });
 
+test.each([
+  { kind: 'call', callID: 'c1', prompt: 'You are on a call.' },
+  { kind: 'task', startedBy: 'conversation', report: 'wake' },
+] as const)('it omits the conversation tool groups from a $kind prompt', (frame) => {
+  const ctx = setupTest();
+
+  const prompt = renderSessionPrompt(frame, {
+    taskID: 'conversation',
+    persona: 'You tend the garden.',
+    skillCatalog: null,
+    ownerName: 'Robin',
+    messaging: ctx.emptyMessaging,
+    prompts: {},
+    report: null,
+    deferredTools: [{ id: 'boxxy', text: '2 tools' }],
+  });
+
+  expect(prompt).not.toContain('- boxxy: 2 tools');
+});
+
 test('it lists the deferred tool groups in the conversation prompt', () => {
   const ctx = setupTest();
 

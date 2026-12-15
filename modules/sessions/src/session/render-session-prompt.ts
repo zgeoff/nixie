@@ -34,7 +34,9 @@ export function renderSessionPrompt(frame: SessionFrame, values: SessionPromptVa
     persona: values.persona,
     skillCatalog: values.skillCatalog,
     owner,
-    ...(values.deferredTools === undefined ? {} : { deferredTools: values.deferredTools }),
+    ...(frame.kind === 'conversation' && values.deferredTools !== undefined
+      ? { deferredTools: values.deferredTools }
+      : {}),
   };
 
   return match(frame)
