@@ -17,8 +17,11 @@
   },
   "dependencies": {
     "@heynixie/core": "workspace:*",
+    "@heynixie/evaluator": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
+    "@heynixie/harness-sdk": "workspace:*",
     "@heynixie/notebook": "workspace:*",
-    "@heynixie/reminders": "workspace:*"
+    "@heynixie/reminders": "workspace:*",
+    "zod": "catalog:"
   }
 }

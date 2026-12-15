@@ -1,20 +1,13 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { BUILTIN_TOOL_NAMES, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
-import type { Execute, Run } from '@heynixie/core';
+import type { Execute, Run, TurnRecord } from '@heynixie/core';
 import { formatIndex } from '@heynixie/core';
 import { z } from 'zod';
 import { buildTurnState } from './build-turn-state.ts';
 import { collectMessage } from './collect-message.ts';
 import { MODEL, SERVER_NAME, TOOL_NAME, VISIBLE_TOOL } from './constants.ts';
 import { isSettled } from './is-settled.ts';
-import type {
-  HarnessSettings,
-  Query,
-  SDKListen,
-  SDKSession,
-  SDKTurnRecord,
-  TurnRecord,
-} from './types.ts';
+import type { HarnessSettings, Query, SDKListen, SDKSession, SDKTurnRecord } from './types.ts';
 
 // Each ask is one fresh Claude Code session with no memory of earlier asks.
 export function makeListen(query: Query, settings: HarnessSettings): SDKListen {
