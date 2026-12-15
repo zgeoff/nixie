@@ -1,3 +1,4 @@
+import './load-reflect-metadata';
 import { toErrorFields } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import type { CLIIO, Command, HostTransport } from '../types';
