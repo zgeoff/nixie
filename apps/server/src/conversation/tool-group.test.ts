@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { collectToolGroupLines } from '@heynixie/tools/groups';
+import { walletToolGroup } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
-import { serverProviders } from '../feature/server-providers';
+import { voiceFeature } from '../call/voice-feature';
 import { createTestClient } from '../test-utils/create-test-client';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
@@ -17,8 +18,8 @@ test('it keeps enabled and disabled groups separate across interleaved listings'
   const enabled = {
     ...ctx,
     featureGroups: toolGroup.collect([
-      ...serverProviders.voice.provide(),
-      ...serverProviders.wallet.provide(),
+      ...voiceFeature.provide(),
+      toolGroup.provide(walletToolGroup),
     ]),
   };
 

@@ -47,8 +47,6 @@ import { runTestTaskStep } from '../test-utils/run-test-task-step';
 import { buildTriggerCore } from '../triggers/build-trigger-core';
 import type { AnyPartDeclaration } from '../types';
 import { writeStartRecord } from '../utils/write-start-record';
-import { startVaultPendingSweep } from '../vault/start-vault-pending-sweep';
-import { startVaultTapSweep } from '../vault/start-vault-tap-sweep';
 import { makeRetriedStart } from './make-retried-start';
 import { registerHarnessOperations } from './register-harness-operations';
 import type { ServerPartValues } from './server-part-values';
@@ -87,30 +85,6 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       await warnWithoutOwnerRules(parts);
       await warnUpgradedRules(parts, reader.get('memory'));
     }),
-  },
-  {
-    // Writes the group that a deployment with a vault starts with. A record needs the definitions
-    // snapshot, which the seed makes.
-    name: 'vault_default_group',
-    feature: 'vault',
-    needs: ['vault', 'definitions_seed'],
-    start: (reader) => reader.get('vault').service.writeDefaultGroup(),
-  },
-  {
-    // Writes a notice record for each pending entry that waited past `pending_notice_after`, once
-    // at the start and then every hour. It starts after the push notifier, which follows only the
-    // records written after it started, so the first sweep's notices reach it.
-    name: 'vault_pending_sweep',
-    feature: 'vault',
-    needs: ['server_parts', 'vault', 'vault_default_group', 'push_notices'],
-    start: (reader) => startVaultPendingSweep(reader.get('server_parts'), reader.get('vault')),
-  },
-  {
-    // Drops the key that a tap holds for an action that no longer waits for its attempt.
-    name: 'vault_tap_sweep',
-    feature: 'vault',
-    needs: ['server_parts', 'vault'],
-    start: (reader) => startVaultTapSweep(reader.get('server_parts'), reader.get('vault')),
   },
   {
     name: 'heartbeat',
@@ -450,7 +424,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'ready',
-    needsIfEnabled: ['voice', 'speech', 'calls_sweep'],
+    needsIfEnabled: ['voice', 'calls_sweep'],
     needs: [
       'inputs',
       'context',
@@ -489,7 +463,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       if (NIXIE_TEST_BUILD && harness !== undefined) {
         registerHarnessOperations(harness.link, parts.context, {
           calls: reader.find('voice')?.context,
-          speech: reader.find('speech')?.fake ?? null,
+          speech: reader.find('voice')?.fake ?? null,
           mail: reader.get('context').mail?.memory ?? null,
           phone: reader.find('phone')?.fake ?? null,
           vault: reader.find('vault')?.service ?? null,

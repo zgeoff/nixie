@@ -20,7 +20,6 @@ import { serverPartDeclarations } from './server-part-declarations';
 import type { ServerPartValues } from './server-part-values';
 import { startCodeRunPart } from './start-code-run-part';
 import { startWebFetchPart } from './start-web-fetch-part';
-import { toolPartDeclarations } from './tool-part-declarations';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-tool-parts-'));
@@ -31,7 +30,7 @@ async function setupTest() {
   const config = await loadDeploymentConfig(files.configPath);
   const images = await loadSandboxManifest(files.manifestPath);
 
-  const webFetch = toolPartDeclarations.find((declaration) => declaration.name === 'web_fetch');
+  const webFetch = serverPartDeclarations.find((declaration) => declaration.name === 'web_fetch');
 
   invariant(webFetch !== undefined, 'the tool parts hold a web_fetch part');
 

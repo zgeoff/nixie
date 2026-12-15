@@ -13,6 +13,7 @@ export interface PartPlan<Values> {
 export function planParts<Values>(
   featuresOn: readonly FeatureID[],
   declarations: readonly AnyPartDeclaration<Values>[],
+  absent: readonly (keyof Values)[] = [],
 ): PartPlan<Values> {
   const parts = declarations.filter(
     (part) => part.feature === undefined || featuresOn.includes(part.feature),
@@ -33,7 +34,7 @@ export function planParts<Values>(
   }
 
   const leftOut = new Set(
-    declarations.map((part) => part.name).filter((name) => !providers.has(name)),
+    [...absent, ...declarations.map((part) => part.name)].filter((name) => !providers.has(name)),
   );
 
   for (const part of parts) {

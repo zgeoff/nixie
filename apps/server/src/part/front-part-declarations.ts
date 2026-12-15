@@ -22,9 +22,7 @@ import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
-import { collectContributions } from '../feature/collect-contributions';
 import { listFeaturesOn } from '../feature/list-features-on';
-import { buildServerProviders } from '../feature/server-providers';
 import { createServerMail } from '../mail/create-server-mail';
 import { listChatChannels } from '../place/list-chat-channels';
 import { readPlaceContext } from '../place/read-place-context';
@@ -53,17 +51,8 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   },
   {
     name: 'context',
-    needs: ['inputs'],
-    uses: [
-      'sandbox_adapter',
-      'notebook',
-      'computer',
-      'erasure',
-      'connections',
-      'mcp',
-      'vault',
-      'payment_cards',
-    ],
+    needs: ['inputs', 'contributions'],
+    uses: ['sandbox_adapter', 'notebook', 'computer', 'erasure', 'connections', 'mcp', 'vault'],
     start: async (parts) => {
       const options = parts.get('inputs').options;
 
@@ -77,13 +66,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       });
 
       const features = listFeaturesOn(options.config);
-
-      const providers = buildServerProviders({
-        readSummary: (...args) => parts.get('payment_cards').readSummary(...args),
-        probeEntryChanged: (...args) => parts.get('payment_cards').probeEntryChanged(...args),
-      });
-
-      const contributions = collectContributions(features, options.config, providers);
+      const contributions = parts.get('contributions');
 
       const context = await createServerContext(options.writer, options.secrets.deploymentKey, {
         contributions,

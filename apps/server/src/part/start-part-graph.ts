@@ -7,7 +7,8 @@ import { PartNotStartedError } from './part-not-started-error';
 import { planPartOrder } from './plan-part-order';
 import { planParts } from './plan-parts';
 
-export interface PartGraphOptions {
+interface PartGraphOptions<Values> {
+  readonly absent?: readonly (keyof Values)[];
   readonly signal?: AbortSignal;
 
   // the features that are on; every feature when unset
@@ -16,9 +17,9 @@ export interface PartGraphOptions {
 
 export function startPartGraph<Values>(
   declarations: readonly AnyPartDeclaration<Values>[],
-  options: PartGraphOptions = {},
+  options: PartGraphOptions<Values> = {},
 ): PartGraph<Values> {
-  const plan = planParts(options.features ?? featureIDs, declarations);
+  const plan = planParts(options.features ?? featureIDs, declarations, options.absent);
   const order = planPartOrder(plan.parts, plan.leftOut);
   const state = buildGraphState(order);
   const done = runParts(order, state, options);
@@ -76,7 +77,7 @@ function buildGraphState<Values>(order: readonly AnyPartDeclaration<Values>[]): 
 async function runParts<Values>(
   order: readonly AnyPartDeclaration<Values>[],
   state: GraphState<Values>,
-  options: PartGraphOptions,
+  options: PartGraphOptions<Values>,
 ): Promise<void> {
   try {
     for (const declaration of order) {

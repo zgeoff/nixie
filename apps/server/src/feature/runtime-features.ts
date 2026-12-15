@@ -1,5 +1,3 @@
-import { serverProviders } from './server-providers';
+import { serverFeatures } from './server-features';
 
-export const runtimeFeatures = Object.values(serverProviders).filter(
-  (provider) => 'part' in provider,
-);
+export const runtimeFeatures = serverFeatures.filter((provider) => 'part' in provider);

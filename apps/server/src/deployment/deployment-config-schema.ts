@@ -10,7 +10,6 @@ import { imagesConfigSchema } from '@heynixie/connectors/image';
 import { searchConfigSchema } from '@heynixie/connectors/search';
 import { timeConfigSchema } from '@heynixie/connectors/time';
 import { webFetchConfigSchema } from '@heynixie/connectors/web';
-import type { FeatureID } from '@heynixie/contract';
 import { definitionsConfigSchema } from '@heynixie/definitions';
 import { devicesConfigSchema } from '@heynixie/devices';
 import { googleConfigSchema } from '@heynixie/google';
@@ -36,8 +35,9 @@ import { erasureConfigSchema } from '../config/erasure-config-schema';
 import { forgetNoticesConfigSchema } from '../config/forget-notices-config-schema';
 import { modelCredentialConfigSchema } from '../config/model-credential-config-schema';
 import { serverConfigSchema } from '../config/server-config-schema';
-import { cardProvider } from '../feature/card-provider';
 import { listFeaturesOn } from '../feature/list-features-on';
+import { serverAssembly } from '../feature/server-assembly';
+import type { ServerAssembly } from '../feature/types';
 import { imageProviderAPI, isImageProviderID } from '../part/image-provider-api';
 import { phoneSectionSchema } from '../phone/phone-section-schema';
 import { sandboxSections } from '../sandbox/sandbox-sections';
@@ -48,9 +48,9 @@ import { approvalsSectionSchema } from './approvals-section-schema';
 import { listenSectionSchema } from './listen-section-schema';
 import { modelSections } from './model-sections';
 
-export const deploymentConfigSchema = buildDeploymentConfigSchema(cardProvider.feature);
+export const deploymentConfigSchema = buildDeploymentConfigSchema(serverAssembly);
 
-export function buildDeploymentConfigSchema(cards: FeatureID | undefined) {
+export function buildDeploymentConfigSchema(assembly: ServerAssembly) {
   return z
     .strictObject({
       server: serverConfigSchema.default(serverConfigSchema.parse({})),
@@ -117,32 +117,38 @@ export function buildDeploymentConfigSchema(cards: FeatureID | undefined) {
         });
       }
 
-      if (config.vault !== undefined && config.computer === undefined) {
-        issues.addIssue({
-          code: 'custom',
-          path: ['computer'],
-          message: 'the computer section is unset, and the vault needs it',
-        });
+      const enabled = listFeaturesOn(config);
+
+      for (const feature of serverAssembly.features) {
+        if (
+          feature.id !== 'always' &&
+          enabled.includes(feature.id) &&
+          !assembly.features.some((selected) => selected.id === feature.id)
+        ) {
+          issues.addIssue({
+            code: 'custom',
+            path: [feature.id],
+            message: `this server does not include the ${feature.id} feature`,
+          });
+        }
       }
 
-      if (
-        config.wallet !== undefined &&
-        cards !== undefined &&
-        !listFeaturesOn(config).includes(cards)
-      ) {
-        issues.addIssue({
-          code: 'custom',
-          path: [cards],
-          message: `the ${cards} section is unset, and the wallet needs it`,
-        });
-      }
+      for (const feature of assembly.features) {
+        if (!('part' in feature) || !enabled.includes(feature.id)) {
+          continue;
+        }
 
-      if (config.wallet !== undefined && config.computer === undefined) {
-        issues.addIssue({
-          code: 'custom',
-          path: ['computer'],
-          message: 'the computer section is unset, and the wallet needs it',
-        });
+        for (const need of feature.part.needs) {
+          const owner = assembly.providers.find((provider) => provider.name === need)?.feature;
+
+          if (owner !== undefined && !enabled.includes(owner)) {
+            issues.addIssue({
+              code: 'custom',
+              path: [owner],
+              message: `the ${owner} section is unset, and the ${feature.id} needs it`,
+            });
+          }
+        }
       }
 
       for (const [key, profile] of Object.entries(config.images?.profiles ?? {})) {
