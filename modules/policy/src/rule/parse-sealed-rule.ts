@@ -6,7 +6,7 @@ import { storedRuleBodySchema } from './rule-body-schema';
 export function hasRetiredEffect(rule: Omit<Rule, 'id'>): boolean {
   return (
     rule.effects?.includes('note') === true ||
-    rule.except?.some((block) => block.effects?.includes('note')) === true
+    rule.except?.some((block) => block.effects?.includes('note') === true) === true
   );
 }
 
