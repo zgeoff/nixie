@@ -1,4 +1,5 @@
 import { renderCompactionInstruction } from '@heynixie/compaction';
+import type { RecordInput } from '@heynixie/log/records';
 import {
   buildModelRecord,
   modelCompactionFailedCodec,
@@ -67,6 +68,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     renderCompactionInstruction({
       at: formatMessageTime(now, null, { defaultZone: run.defaultZone, now }),
       summaryTokens: run.compaction.summaryTokens,
+      recentTokens: run.compaction.recentTokens,
       ownerName: run.memorySettings.ownerName,
       prompts: loop.step.definitions.prompts,
     }),
@@ -110,42 +112,56 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     return runCompactionAnswer(loop, plan, { request: sent.request, frame: end.frame });
   }
 
-  await writeUnansweredEnd(loop, sent, end);
-
+  // The end and its failure go in one transaction, so a step that a kill cut after the end still
+  // writes the failure notice.
   if (end.kind === 'aborted') {
+    await writeUnansweredEnd(loop, sent, end);
+
     return { kind: 'stopped' };
   }
 
-  await writeCompactionFailed(loop, plan, `the compaction request failed: ${pickEndError(end)}`);
+  const failure = await readCompactionFailed(
+    loop,
+    plan,
+    `the compaction request failed: ${pickEndError(end)}`,
+  );
+
+  await writeUnansweredEnd(loop, sent, end, [failure]);
 
   return { kind: 'failed' };
 }
 
-// The failure count starts again after each summary and each rebuild notice, and the step may have
-// written a notice since it read its marks, so the count is read again here.
 async function writeCompactionFailed(
   loop: LoopStep,
   plan: CompactionPlan,
   message: string,
 ): Promise<void> {
+  await writeStepRecords(loop, [await readCompactionFailed(loop, plan, message)]);
+}
+
+// The failure count starts again after each summary and each rebuild notice, and the step may have
+// written a notice since it read its marks, so the count is read again here.
+async function readCompactionFailed(
+  loop: LoopStep,
+  plan: CompactionPlan,
+  message: string,
+): Promise<RecordInput> {
   const run = loop.step.run;
 
   const marks = await readSessionMarks(run.context, loop.step.input.taskID, run.sinceSequence);
 
-  await writeStepRecords(loop, [
-    buildModelRecord(
-      { definitions: run.context.definitions, model: run.model },
-      modelCompactionFailedCodec,
-      {
-        payload: {
-          trigger: 'threshold',
-          failures: marks.compactionFailures + 1,
-          ...(plan.contextSize === null ? {} : { contextSize: plan.contextSize }),
-        },
-        message,
+  return buildModelRecord(
+    { definitions: run.context.definitions, model: run.model },
+    modelCompactionFailedCodec,
+    {
+      payload: {
+        trigger: 'threshold',
+        failures: marks.compactionFailures + 1,
+        ...(plan.contextSize === null ? {} : { contextSize: plan.contextSize }),
       },
-    ),
-  ]);
+      message,
+    },
+  );
 }
 
 async function runCompactionAnswer(
@@ -161,14 +177,19 @@ async function runCompactionAnswer(
 
   // An answer that is no summary never joins a transcript, so its request ends with its usage.
   if (summary === null) {
-    await writeRequestEnd(loop, reply.request, {
-      outcome: 'failed',
-      error: 'unknown',
-      ...(reply.frame.usage === undefined ? {} : { usage: reply.frame.usage }),
-      detail: 'the compaction answer held no summary',
-    });
+    const failure = await readCompactionFailed(loop, plan, 'the compaction answer held no summary');
 
-    await writeCompactionFailed(loop, plan, 'the compaction answer held no summary');
+    await writeRequestEnd(
+      loop,
+      reply.request,
+      {
+        outcome: 'failed',
+        error: 'unknown',
+        ...(reply.frame.usage === undefined ? {} : { usage: reply.frame.usage }),
+        detail: 'the compaction answer held no summary',
+      },
+      [failure],
+    );
 
     return { kind: 'failed' };
   }

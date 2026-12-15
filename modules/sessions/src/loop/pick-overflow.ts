@@ -6,8 +6,8 @@ import { isTurnRequest } from './is-turn-request';
 export type OverflowNeed = 'rebuild' | 'wait';
 
 // Takes the thread's records in sequence order. A newest turn request that the model API refused
-// for its size asks for a rebuild. The first turn request on a transcript that a compaction or a
-// rebuild opened would meet the same history again, so that overflow waits for you.
+// for its size asks for a rebuild, which also shrinks a compaction's opening. The first turn request
+// on a transcript that a rebuild opened would meet the same history again, so that overflow waits.
 export function pickOverflow(records: readonly LogRecord[]): OverflowNeed | null {
   const transcript = collectTranscript(records);
   const [opening] = transcript;
@@ -24,9 +24,8 @@ export function pickOverflow(records: readonly LogRecord[]): OverflowNeed | null
   }
 
   const reason = modelTranscriptOpenedCodec.decode(opening.payload).reason;
-  const isRebuilt = reason === 'compaction' || reason === 'overflow';
 
-  return isRebuilt && turnRequests.length === 1 ? 'wait' : 'rebuild';
+  return reason === 'overflow' && turnRequests.length === 1 ? 'wait' : 'rebuild';
 }
 
 function isOverflowed(transcript: readonly LogRecord[], request: number): boolean {

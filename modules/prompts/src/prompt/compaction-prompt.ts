@@ -3,14 +3,19 @@ import type { PromptContexts, PromptEntry, PromptValues } from '../types';
 
 type CompactionContext = PromptContexts['compaction'];
 
-const compactionPaths = ['owner.name', 'owner.nameAtSentenceStart', 'summary.words'] as const;
+const compactionPaths = [
+  'owner.name',
+  'owner.nameAtSentenceStart',
+  'summary.words',
+  'summary.recentSentence',
+] as const;
 
 export const compactionPrompt: PromptEntry<CompactionContext> = {
   paths: compactionPaths,
   buildValues: buildCompactionValues,
   parts: {
     instruction: {
-      text: `nixie is closing this session now. The next session opens with your persona, your pinned memory, a status readout and the summary you write now. The newest exchanges of this session follow the summary word for word. The memory store and the event log keep everything, and each event ID you cite stays readable there.
+      text: `nixie is closing this session now. The next session opens with your persona, your pinned memory, a status readout and the summary you write now.{{ summary.recentSentence }} The memory store and the event log keep everything, and each event ID you cite stays readable there.
 
 Write the summary to yourself, in your own words, in about {{ summary.words }} words. Carry forward:
 1. The open threads: what {{ owner.name }} asked for that is not done, what you promised, what you wait on, and what is coming up for {{ owner.name }}.
@@ -44,5 +49,6 @@ function buildCompactionValues(context: CompactionContext): PromptValues<typeof 
     'owner.name': owner,
     'owner.nameAtSentenceStart': capitalizeFirst(owner),
     'summary.words': String(context.summary.words),
+    'summary.recentSentence': context.summary.recentSentence,
   };
 }

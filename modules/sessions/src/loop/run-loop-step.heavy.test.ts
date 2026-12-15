@@ -997,6 +997,50 @@ test('it carries the whole message of the turn, with its image, onto the transcr
   });
 });
 
+test('it keeps the image of the carried message in the retry, and leaves the next photo for the next step, when an overflow rebuilds with a second photo unread', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  await writeInboxRecords(
+    ctx.context,
+    [1, 2].map((value) => ({
+      kind: 'owner_message' as const,
+      thread: 'conversation',
+      definitions: ctx.context.definitions(),
+      payload: { images: [{ mediaType: 'image/png' }] },
+      erasable: { text: `Photo ${String(value)} of bed 3.` },
+      attachments: [new Uint8Array(6).fill(value)],
+    })),
+  );
+
+  await ctx.runNextStep(started.runner);
+
+  const [, rebuilt] = started.scripted.sent;
+
+  invariant(rebuilt?.type === 'request', 'the guest got the turn again');
+
+  const inputs = await ctx.readKinds(['model.input_added']);
+
+  const text = JSON.stringify(rebuilt.input.messages);
+
+  expect({
+    images: text.split('"type":"image"').length - 1,
+    hasFirst: text.includes('Photo 1 of bed 3.'),
+    hasSecond: text.includes('Photo 2 of bed 3.'),
+    hasCut: inputs.some((record) => record.payload['source'] === 'images'),
+  }).toStrictEqual({ images: 1, hasFirst: true, hasSecond: false, hasCut: false });
+});
+
 test("it starts the conversation's next step in a new sandbox once a step abandoned its guest's stop, while the old sandbox's removal still waits", async () => {
   const ctx = await setupTest();
 

@@ -73,7 +73,7 @@ test.each<[string, LogRecord[], OverflowNeed | null]>([
         error: 'overflow',
       }),
     ],
-    'wait',
+    'rebuild',
   ],
   [
     'an overflow on the first turn request of a transcript that an overflow opened',

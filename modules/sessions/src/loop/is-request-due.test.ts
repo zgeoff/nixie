@@ -57,7 +57,7 @@ test.each<{
     expected: false,
   },
   {
-    title: 'true at the request limit when the first request after a compaction overflowed',
+    title: 'true at the request limit when the first request after a rebuild overflowed',
     state: { kind: 'needs_request', openRequest: null },
     records: [
       buildMockTranscriptOpenedRecord({ sequence: 1 }),
@@ -71,7 +71,7 @@ test.each<{
       }),
       buildMockRequestStartedRecord({ sequence: 5, purpose: 'compaction' }),
       buildMockMessageRecord({ sequence: 6, request: 5 }),
-      buildMockTranscriptOpenedRecord({ sequence: 7, reason: 'compaction' }),
+      buildMockTranscriptOpenedRecord({ sequence: 7, reason: 'overflow' }),
       buildMockInputAddedRecord({ sequence: 8 }),
       buildMockRequestStartedRecord({ sequence: 9 }),
       buildMockRequestEndedRecord({

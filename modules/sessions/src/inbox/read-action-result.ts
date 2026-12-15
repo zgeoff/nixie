@@ -16,8 +16,11 @@ export async function readActionResult(
   context: ActionContext,
   record: LogRecord,
   reply: ApprovedReply | null,
-  isImageLeftOut = false,
+  options: { readonly isImageLeftOut?: boolean; readonly maxChars?: number } = {},
 ): Promise<ActionResultBlock | null> {
+  const isImageLeftOut = options.isImageLeftOut ?? false;
+  const maxChars = options.maxChars;
+
   const source = await readActionSource(context, record);
 
   if (source === null) {
@@ -27,20 +30,20 @@ export async function readActionResult(
   if (source.kind === 'tool') {
     const shown = isImageLeftOut ? toUnreadReply(reply) : reply;
 
-    return renderActionResult(source.record, shown);
+    return renderActionResult(source.record, shown, undefined, maxChars);
   }
 
   if (!isImageLeftOut) {
     const outcomeReply = await readOutcomeReply(context.log, record);
 
-    return renderActionResult(record, outcomeReply);
+    return renderActionResult(record, outcomeReply, undefined, maxChars);
   }
 
   const sizes = await readOutcomeImageSizes(context.log, record);
 
   const result = record.erasable.status === 'readable' ? record.erasable.fields['result'] : null;
 
-  return renderActionResult(record, toSizedReply(result, sizes));
+  return renderActionResult(record, toSizedReply(result, sizes), undefined, maxChars);
 }
 
 // The type and the count of bytes of each image an outcome's result shows, read from the reply the

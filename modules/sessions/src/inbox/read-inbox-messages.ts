@@ -27,6 +27,13 @@ export interface InboxRead {
 
   readonly imageBudget: ImageTally;
 
+  // the images the request already carries before the read adds any, which a read inside a rebuilt
+  // transcript counts against the budget, so it holds back a message the images would push past it
+  readonly carriedImages?: ImageTally;
+
+  // the most characters of an approved call's own result text that the read keeps
+  readonly maxResultChars?: number;
+
   // set when the reader leaves out the images of a message whose images alone pass the budget, so
   // such a message takes none of it
   readonly isOversizedLeftOut?: true;
@@ -70,7 +77,7 @@ export async function readInboxMessages(
   const messages: InboxMessage[] = [];
   const silent: LogRecord[] = [];
   const leftOut: number[] = [];
-  let spent: ImageTally = { bytes: 0, count: 0 };
+  let spent: ImageTally = read.carriedImages ?? { bytes: 0, count: 0 };
   const groups = groupSettlements(records.filter((record) => isInboxRecord(record)));
 
   for (const group of groups) {
@@ -94,7 +101,10 @@ export async function readInboxMessages(
     const isLeftOut = isImageLeftOut(tally, read);
     const images = isLeftOut ? noImages : tally;
 
-    if (messages.length > 0 && isPastImageBudget(spent, images, read.imageBudget)) {
+    if (
+      isPastImageBudget(spent, images, read.imageBudget) &&
+      (messages.length > 0 || spent.count > 0)
+    ) {
       return { records: sortBySequence(taken), messages, silent, leftOut };
     }
 
@@ -169,7 +179,7 @@ interface MessageExtra {
 async function readInboxMessage(
   context: InboxContext,
   record: LogRecord,
-  read: Pick<InboxRead, 'times' | 'view' | 'replies'>,
+  read: Pick<InboxRead, 'times' | 'view' | 'replies' | 'maxResultChars'>,
   extra: MessageExtra,
 ): Promise<InboxMessage> {
   const gaps = extra.gaps;
@@ -180,7 +190,10 @@ async function readInboxMessage(
     context,
     record,
     read.replies?.get(record.sequence) ?? null,
-    extra.isLeftOut,
+    {
+      isImageLeftOut: extra.isLeftOut,
+      ...(read.maxResultChars === undefined ? {} : { maxChars: read.maxResultChars }),
+    },
   );
 
   const approvedAt = await readApprovalTime(context, record);

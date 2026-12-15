@@ -86,7 +86,9 @@ The transcript that a compaction opens holds, in order:
 5. the newest messages and replies, word for word, up to `recent_tokens`.
 
 The newest exchanges can repeat what the summary covers, and the host does not trim the summary to
-avoid that. The summary instruction tells the model that the newest exchanges follow its summary.
+avoid that. The opening replays no note of the events in that span, because the summary holds the
+events that still matter. The summary instruction tells the model that the newest exchanges follow
+its summary, and says nothing of them when `recent_tokens` is 0.
 
 The `compaction` section of the config sets each limit:
 
@@ -112,12 +114,15 @@ whole and with their images, the turn's messages that an earlier step already re
 still sees the request it is answering. A turn that overflowed after earlier tool rounds can redo
 work, and the event log still holds each result.
 
-If the first turn request on a transcript that a summary or an overflow opened overflows too, a
-second rebuild would hold the same history, so nixie waits for help. The step error names the
-profile and its `context_window`, and says that the newest message or tool result is larger than the
-model's window, in the step error and in the conversation's error notice. To get past it, choose a
-model with a larger window or forget the oversized record. A new model for the profile opens a new
-transcript at the next step, and the turn goes on.
+A rebuild keeps the newest summary and the turns after it, so it drops the recent exchanges that a
+compaction repeats after its summary. It also comes before the expiry age, so an overflow on an old
+transcript still shows the notice and carries the turn's inputs. If the first turn request on a
+transcript that an overflow opened overflows too, a second rebuild would hold the same history, so
+nixie waits for help. The step error names the profile and its `context_window`, and says that the
+newest message or tool result is larger than the model's window, in the step error and in the
+conversation's error notice. To get past it, choose a model with a larger window or forget the
+oversized record. A new model for the profile opens a new transcript at the next step, and the turn
+goes on.
 
 ## Tool results
 
@@ -127,7 +132,8 @@ never changes a request the provider has cached. The cut happens before the host
 or a policy notice, so none of them is ever cut. A note follows the text and says how many tokens
 were left out. When the event log holds every token that was left out, the note names the event,
 which the model can read. When a tool stored only a summary of its result, the note says that the
-tokens are not available. Image blocks are not cut here.
+tokens are not available. The same cut applies to the result of an approved call that the inbox
+shows after it settles. Image blocks are not cut here.
 
 ## Turn input capture
 

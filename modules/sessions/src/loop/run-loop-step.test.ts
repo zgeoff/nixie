@@ -30,6 +30,7 @@ import {
 } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startConversationRunner } from '../session/start-conversation-runner';
@@ -989,7 +990,7 @@ test("it stores a compaction answer that holds no usage with no usage, and leave
   ]);
 });
 
-test('it holds the turn with overflow_after_compaction when the request after a compaction overflows, and sends one compaction', async () => {
+test('it holds the turn with overflow_after_compaction when the request after a compaction overflows, and rebuilds once before it waits', async () => {
   const ctx = await setupTest();
 
   const full = buildMockLoopAnswer('Bed 3 holds kale.');
@@ -1004,6 +1005,10 @@ test('it holds the turn with overflow_after_compaction when the request after a 
       kind: 'answer',
       answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
     },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
   ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
@@ -1014,6 +1019,7 @@ test('it holds the turn with overflow_after_compaction when the request after a 
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
     ['model.request_started', { purpose: 'turn' }],
     ['model.request_started', { purpose: 'compaction' }],
+    ['model.request_started', { purpose: 'turn' }],
     ['model.request_started', { purpose: 'turn' }],
     ['task.step_errored', { reason: 'overflow_after_compaction', nextState: 'waiting' }],
   ]);
@@ -1034,6 +1040,10 @@ test("it sends nothing and holds the turn again when the newest transcript's fir
       kind: 'answer',
       answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
     },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window again' },
+    },
   ]);
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
@@ -1043,6 +1053,7 @@ test("it sends nothing and holds the turn again when the newest transcript's fir
   const records = await ctx.readKinds(['model.request_started', 'task.step_errored']);
 
   expect(records.map((record) => [record.kind, record.payload['reason'] ?? null])).toStrictEqual([
+    ['model.request_started', null],
     ['model.request_started', null],
     ['model.request_started', null],
     ['model.request_started', null],
@@ -1228,6 +1239,43 @@ test('it sends no request and holds the turn when the next step finds the first 
     ['model.request_started', { purpose: 'turn' }],
     ['task.step_errored', { reason: 'overflow_after_compaction' }],
     ['task.step_errored', { reason: 'overflow_after_compaction' }],
+  ]);
+});
+
+test("it stores a refused compaction's end with its failure notice in one write, so a failed write leaves neither", async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'invalid_request', detail: 'messages.1: empty' },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  // the store refuses the failure notice, as a host that died before it would leave it unwritten
+  await sql`
+    CREATE TRIGGER refuse_compaction_failed BEFORE INSERT ON records
+    WHEN NEW.kind = 'model.compaction_failed'
+    BEGIN SELECT RAISE(ABORT, 'the notice was refused'); END
+  `.execute(ctx.context.log.writer.db);
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds(['model.request_started', 'model.request_ended']);
+
+  expect(
+    records.map((record) => [record.kind, record.payload['purpose'] ?? record.payload['error']]),
+  ).toStrictEqual([
+    ['model.request_started', 'turn'],
+    ['model.request_started', 'compaction'],
   ]);
 });
 

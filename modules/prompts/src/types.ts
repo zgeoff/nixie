@@ -31,7 +31,13 @@ export interface PromptContexts {
   };
   readonly compaction: {
     readonly owner: PromptOwner;
-    readonly summary: { readonly words: number };
+    readonly summary: {
+      readonly words: number;
+
+      // ' The newest exchanges of this session follow the summary word for word.', or '' when the
+      // next session opens with none
+      readonly recentSentence: string;
+    };
   };
   readonly task: {
     readonly persona: string;

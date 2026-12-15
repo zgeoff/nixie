@@ -8,6 +8,9 @@ export interface CompactionInstruction {
 
   readonly summaryTokens: number;
 
+  // the most tokens of recent exchanges that the next session opens with after the summary
+  readonly recentTokens: number;
+
   readonly ownerName: string;
   readonly prompts: PromptOverrides;
 }
@@ -20,7 +23,13 @@ export function renderCompactionInstruction(instruction: CompactionInstruction):
       'compaction',
       {
         owner: { name: instruction.ownerName },
-        summary: { words: countSummaryWords(instruction.summaryTokens) },
+        summary: {
+          words: countSummaryWords(instruction.summaryTokens),
+          recentSentence:
+            instruction.recentTokens > 0
+              ? ' The newest exchanges of this session follow the summary word for word.'
+              : '',
+        },
       },
       instruction.prompts,
     ),

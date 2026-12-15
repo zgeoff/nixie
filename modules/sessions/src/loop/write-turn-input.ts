@@ -1,11 +1,13 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { modelInputAddedCodec, modelTranscriptOpenedCodec } from '@heynixie/models';
 import { isClockOnly } from '../inbox/is-clock-only';
-import type { SessionStart } from '../types';
+import type { ImageTally, SessionStart } from '../types';
 import { collectNamedInbox } from './build-loop-result';
+import { collectImageBlocks } from './collect-image-blocks';
 import { collectTranscript } from './collect-transcript';
 import { collectTurnRecords } from './collect-turn-records';
 import { readLoopTurnInput } from './read-loop-turn-input';
+import { toBase64Length } from './to-base64-length';
 import type { LoopStep } from './types';
 import { writeStepRecords } from './write-step-records';
 
@@ -35,7 +37,14 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
       ? modelTranscriptOpenedCodec.decode(opening.payload).surroundingsVersion
       : undefined;
 
-  const rendered = await readLoopTurnInput(loop.step, unread, start, surroundingsVersion);
+  // A rebuilt transcript already holds the images of the inputs it carried, so the read leaves a
+  // message that would push them past the limit for the next step, and no image of the request goes.
+  const carriedImages = start?.kind === 'rebuild' ? tallyImages(turnInputs) : undefined;
+
+  const rendered = await readLoopTurnInput(loop.step, unread, start, {
+    surroundingsVersion,
+    ...(carriedImages === undefined ? {} : { carriedImages }),
+  });
 
   const read = new Set(rendered.read);
 
@@ -78,4 +87,12 @@ function isInboxInput(record: LogRecord): boolean {
     record.kind === modelInputAddedCodec.kind &&
     modelInputAddedCodec.decode(record.payload).source === 'inbox'
   );
+}
+
+function tallyImages(records: readonly LogRecord[]): ImageTally {
+  const sizes = records.flatMap((record) =>
+    collectImageBlocks(record).map((block) => toBase64Length(block.bytes)),
+  );
+
+  return { count: sizes.length, bytes: sizes.reduce((total, size) => total + size, 0) };
 }

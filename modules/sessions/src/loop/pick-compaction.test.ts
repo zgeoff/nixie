@@ -171,7 +171,7 @@ test.each<[string, LogRecord[], Partial<CompactionFacts>, CompactionNeed | null]
     null,
   ],
   [
-    'the first turn request on a transcript that a compaction opened, overflowed',
+    'the first turn request on a transcript that a compaction opened, overflowed, which a rebuild answers',
     [
       buildMockTranscriptOpenedRecord({ sequence: 1, reason: 'compaction' }),
       buildMockInputAddedRecord({ sequence: 2 }),
@@ -184,7 +184,7 @@ test.each<[string, LogRecord[], Partial<CompactionFacts>, CompactionNeed | null]
       }),
     ],
     { isTurnStart: false },
-    { kind: 'overflow_after_compaction' },
+    null,
   ],
   [
     'a later turn request on a transcript that a compaction opened, overflowed, which a rebuild answers',

@@ -22,7 +22,7 @@ export type CompactionNeed =
   | { readonly kind: 'overflow_after_compaction' };
 
 // Takes the thread's records back to its newest opening, in sequence order. An overflow on the first
-// turn request of a transcript that a compaction or a rebuild opened is one that another rebuild
+// turn request of a transcript that a rebuild opened is one that another rebuild
 // would not shrink. Any other overflow is the rebuild's to answer, so it asks for no compaction.
 export function pickCompaction(
   records: readonly LogRecord[],

@@ -5,6 +5,7 @@ test('it renders the compaction prompt override in force inside the compaction m
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 2000,
+    recentTokens: 20_000,
     ownerName: 'Robin',
     prompts: {
       compaction: {
@@ -21,6 +22,7 @@ test('it renders the instruction as a compaction message with the word target of
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 2000,
+    recentTokens: 20_000,
     ownerName: 'Robin',
     prompts: {},
   });
@@ -55,6 +57,7 @@ test('it calls the owner the owner when the deployment names no one', () => {
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 2000,
+    recentTokens: 20_000,
     ownerName: 'the owner',
     prompts: {},
   });
@@ -69,9 +72,22 @@ test('it derives the word target from the token cap', () => {
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 3000,
+    recentTokens: 20_000,
     ownerName: 'the owner',
     prompts: {},
   });
 
   expect(rendered).toInclude('in about 2100 words');
+});
+
+test('it promises no newest exchanges when the next session opens with none', () => {
+  const rendered = renderCompactionInstruction({
+    at: 'Tue 14 Oct, 22:50, Sydney',
+    summaryTokens: 2000,
+    recentTokens: 0,
+    ownerName: 'Robin',
+    prompts: {},
+  });
+
+  expect(rendered).not.toInclude('newest exchanges');
 });

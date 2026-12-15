@@ -460,6 +460,57 @@ test('it carries the note again over the span from the oldest recent turn throug
   expect(opening.record.recentEvents).toBe(1);
 });
 
+test('it ends a compaction opening with the recent exchanges and carries no note of the events in their span', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'Did the parcel come?' },
+    },
+    {
+      kind: 'model.reply',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'It came at noon.' },
+    },
+    {
+      kind: 'model.turn_ended',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { memoryNotedThrough: 3 },
+    },
+  ]);
+
+  const readTurnNote = mock(() =>
+    Promise.resolve({ text: 'REPLAYED NOTE', throughSequence: 3, eventCount: 1, sources: [] }),
+  );
+
+  const opening = await readSessionOpening(ctx.tasks.context, {
+    taskID: 'conversation',
+    start: { kind: 'compaction' },
+    summary: 'The parcel is on its way.',
+    beforeSequence: Number.MAX_SAFE_INTEGER,
+    rebuildTokens: 30_000,
+    recentTokens: 20_000,
+    brief: null,
+    isFirstSession: false,
+    inbox: [],
+    messaging: buildMockTaskMessageView().messaging,
+    times: { defaultZone: 'Australia/Sydney', now: new Date() },
+    pinnedMemory: 'Nothing is pinned in your memory.',
+    model: 'claude-test-1',
+    status: [buildStartStatus()],
+    readTurnNote,
+  });
+
+  expect(readTurnNote).not.toHaveBeenCalled();
+  expect(opening.blocks.at(-1)).toInclude('It came at noon.');
+  expect(opening.record.recentEvents).toBe(0);
+});
+
 test('it reports the sources of the events that the replayed note lists', async () => {
   const ctx = await setupTest();
 

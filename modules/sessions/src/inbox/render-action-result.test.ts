@@ -133,3 +133,49 @@ test('it shows neither the reply nor its images once a forget shredded the resul
     images: [],
   });
 });
+
+test("it cuts the tool's own text past the cap before the fence, and says how much it cut", () => {
+  const record = buildMockLogRecord({
+    kind: 'tool_result',
+    thread: 'conversation',
+    contentSource: 'untrusted',
+    erasable: { status: 'readable', fields: {} },
+  });
+
+  const block = renderActionResult(
+    record,
+    { result: { text: 'a'.repeat(200_004) }, images: [] },
+    () => 'fence1',
+    200_000,
+  );
+
+  const lines = block.text.split('\n');
+
+  expect({
+    first: lines.at(0),
+    closing: lines.at(-2),
+    note: lines.at(-1),
+    length: block.text.length < 200_300,
+  }).toStrictEqual({
+    first: '<tool-result source="untrusted" fence="fence1">',
+    closing: '</tool-result fence="fence1">',
+    note: '[nixie cut the rest of this result: about 4 tokens left out, and they are not available.]',
+    length: true,
+  });
+});
+
+test('it names the record in the note when the model read the cut text from it', () => {
+  const record = buildMockLogRecord({
+    sequence: 41,
+    kind: 'tool_result',
+    thread: 'conversation',
+    contentSource: 'untrusted',
+    erasable: { status: 'readable', fields: { message: 'b'.repeat(40) } },
+  });
+
+  const block = renderActionResult(record, null, () => 'fence1', 20);
+
+  expect(block.text.split('\n').at(-1)).toBe(
+    '[nixie cut the rest of this result: about 5 tokens left out. Event #41 in the event log holds the whole result.]',
+  );
+});

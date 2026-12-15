@@ -145,7 +145,10 @@ export async function readSessionOpening(
 
   const status = read.filter((entry) => entry.line.text !== '');
 
-  const replayed = await readReplayedNote(context, query, recent);
+  // A compaction's opening ends with the recent exchanges, and its summary holds the events that
+  // still matter, so only a rebuild replays the events of the span.
+  const replayed =
+    query.summary === undefined ? await readReplayedNote(context, query, recent) : null;
 
   const mint = query.mintBlockID ?? mintBlockID;
   const memoryBlock = renderOpeningMessage('pinned-memory', at, query.pinnedMemory, mint);
