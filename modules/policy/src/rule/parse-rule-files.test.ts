@@ -129,8 +129,10 @@ test('it refuses the context job like any other unknown context', () => {
 
   expect(parsed).toStrictEqual({
     status: 'refused',
-    problems: [{ path: 'rules/x.yaml', reason: expect.not.stringContaining('retired') }],
+    problems: [{ path: 'rules/x.yaml', reason: expect.any(String) }],
   });
+
+  expect(JSON.stringify(parsed)).not.toContain('retired');
 });
 
 test('it skips an allow rule that holds the field definitions like any unknown field', () => {
