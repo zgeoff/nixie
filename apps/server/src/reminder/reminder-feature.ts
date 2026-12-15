@@ -15,6 +15,7 @@ export const reminderFeature = buildFeature(
     install: [
       {
         name: 'reminder_moves',
+        beforeTriggers: true,
         needs: ['server_parts', 'definitions_seed', 'conversation_task'],
         start: (reader) => runServerReminderMoves(reader.get('server_parts')),
       },

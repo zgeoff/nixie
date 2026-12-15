@@ -177,7 +177,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'context',
       'conversation_task',
       'live_features',
-      ...serverFeatures.installNames,
+      ...serverFeatures.beforeTriggers,
     ],
     start: async (reader) => {
       const parts = reader.get('server_parts');
@@ -220,7 +220,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     // Reads the assistant's own mailbox, and wakes the model when mail arrives.
     name: 'mail_source',
     feature: 'mail',
-    needs: ['server_parts', 'context', 'conversation_task', ...serverFeatures.installNames],
+    needs: ['server_parts', 'context', 'conversation_task', ...serverFeatures.beforeTriggers],
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const mail = reader.get('context').mail;
@@ -246,7 +246,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     needs: [
       'server_parts',
       'conversation_task',
-      ...serverFeatures.installNames,
+      ...serverFeatures.beforeTriggers,
       'connections',
       'google_tools',
     ],

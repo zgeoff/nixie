@@ -1,6 +1,7 @@
 import type { FeatureID } from '@heynixie/contract';
 import type { ArmedDefinition } from '@heynixie/triggers/source';
 import type { Transaction } from 'kysely';
+import invariant from 'tiny-invariant';
 import type { ServerPartValues } from '../part/server-part-values';
 import type { PartDeclaration } from '../types';
 import { collectLiveFeatures } from './collect-live-features';
@@ -48,7 +49,7 @@ export function buildServerFeatures<Entry extends ServerFeature>(features: reado
     definitions: features,
     parts,
     install,
-    installNames: install.map((part) => part.name),
+    beforeTriggers: install.filter((part) => part.beforeTriggers).map((part) => part.name),
     live,
     beforeActions: features.flatMap((feature) =>
       feature.history.afterVault === true ? [] : feature.history.projections,
@@ -89,9 +90,7 @@ function assertUnique(names: readonly string[], kind: string): void {
   const seen = new Set<string>();
 
   for (const name of names) {
-    if (seen.has(name)) {
-      throw new Error(`duplicate ${kind} ${name}`);
-    }
+    invariant(!seen.has(name), `duplicate ${kind} ${name}`);
 
     seen.add(name);
   }

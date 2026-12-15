@@ -39,12 +39,17 @@ export interface EarlyContribution {
   readonly toolGroup?: ToolGroup;
 }
 
+export type Installation = AnyPartDeclaration<ServerPartValues> & {
+  readonly feature?: never;
+  readonly beforeTriggers: boolean;
+};
+
 export interface ServerFeature {
   readonly id: FeatureID;
   readonly isEnabled: (config: FeatureConfig) => boolean;
   readonly history: FeatureHistory;
   readonly early: EarlyContribution;
   readonly topics: RecordTopics | null;
-  readonly install: readonly AnyPartDeclaration<ServerPartValues>[];
+  readonly install: readonly Installation[];
   readonly part: Extract<AnyPartDeclaration<ServerPartValues>, { name: `feature:${FeatureID}` }>;
 }

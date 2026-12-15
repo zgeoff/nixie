@@ -1,8 +1,8 @@
 import type { FeatureID } from '@heynixie/contract';
 import type { RecordTopics } from '@heynixie/log/records';
 import type { ServerPartValues } from '../part/server-part-values';
-import type { AnyPartDeclaration, FeatureContribution, PartDeclaration } from '../types';
-import type { EarlyContribution, FeatureConfig, FeatureHistory } from './types';
+import type { FeatureContribution, PartDeclaration } from '../types';
+import type { EarlyContribution, FeatureConfig, FeatureHistory, Installation } from './types';
 
 interface Feature<ID extends FeatureID, History, Dependencies extends unknown[], Runtime> {
   readonly id: ID;
@@ -11,9 +11,7 @@ interface Feature<ID extends FeatureID, History, Dependencies extends unknown[],
   readonly early?: EarlyContribution;
   readonly topics?: RecordTopics;
   readonly contribute: (runtime: Runtime) => FeatureContribution;
-  readonly install?: readonly (AnyPartDeclaration<ServerPartValues> & {
-    readonly feature?: never;
-  })[];
+  readonly install?: readonly Installation[];
   readonly start: (...dependencies: Dependencies) => Promise<Runtime>;
 }
 

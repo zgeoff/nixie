@@ -11,7 +11,7 @@ function setupTest() {
 
   return {
     startAPI: async () => {
-      fillBodyFieldReaders({});
+      fillBodyFieldReaders({}, []);
 
       const api = await startTestAPI();
       const owner = await createDeviceSession(api.context, 'laptop');
@@ -23,36 +23,36 @@ function setupTest() {
 
 test('it adds the Google reader of card fields when the google section is there', () => {
   setupTest();
-  fillBodyFieldReaders({ google: {} });
+  fillBodyFieldReaders({ google: {} }, []);
 
   expect(bodyFieldReaders.list()).toHaveLength(2);
 });
 
 test('it adds the reader of a package install card when the devices section is there', () => {
   setupTest();
-  fillBodyFieldReaders({ devices: {} });
+  fillBodyFieldReaders({ devices: {} }, []);
 
   expect(bodyFieldReaders.list()).toHaveLength(2);
 });
 
 test('it holds both readers beside the code run reader when both sections are there', () => {
   setupTest();
-  fillBodyFieldReaders({ google: {}, devices: {} });
+  fillBodyFieldReaders({ google: {}, devices: {} }, []);
 
   expect(bodyFieldReaders.list()).toHaveLength(3);
 });
 
 test('it leaves only the code run reader when every section is absent', () => {
   setupTest();
-  fillBodyFieldReaders({ google: {}, devices: {} });
-  fillBodyFieldReaders({});
+  fillBodyFieldReaders({ google: {}, devices: {} }, []);
+  fillBodyFieldReaders({}, []);
 
   expect(bodyFieldReaders.list()).toHaveLength(1);
 });
 
 test('it adds the reader of a mail send card when the mail section is there', () => {
   setupTest();
-  fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+  fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } }, []);
 
   expect(bodyFieldReaders.list()).toHaveLength(2);
 });

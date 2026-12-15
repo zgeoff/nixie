@@ -8,7 +8,11 @@ import {
 import { remindersProjections } from '@heynixie/reminders';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { textSources } from '@heynixie/triggers/wake';
-import { walletPurchasesProjection, walletRecordTopics } from '@heynixie/wallet';
+import {
+  readWalletBodyFields,
+  walletPurchasesProjection,
+  walletRecordTopics,
+} from '@heynixie/wallet';
 import { planParts } from '../part/plan-parts';
 import type { ServerPartValues } from '../part/server-part-values';
 import { startPartGraph } from '../part/start-part-graph';
@@ -29,24 +33,28 @@ function setupTest() {
 
   return {
     connector,
+    features: serverFeatures,
+    phoneFeature,
+    walletFeature,
+    reminderFeature,
     cleanup: buildCleanup(),
     relatedMemory: { read: () => Promise.resolve([]), timeoutMs: 1, log: () => {} },
   };
 }
 
 test('it accepts phone texts when the phone is on', () => {
-  setupTest();
+  const ctx = setupTest();
 
-  textSources.set(serverFeatures.collectBeforeLog(['phone']).textSources);
+  textSources.set(ctx.features.collectBeforeLog(['phone']).textSources);
 
   expect(textSources.list()).toStrictEqual(['phone']);
 });
 
 test('it clears phone wake sources before reopening the log with the phone off', () => {
-  setupTest();
+  const ctx = setupTest();
 
-  textSources.set(serverFeatures.collectBeforeLog(['phone']).textSources);
-  textSources.set(serverFeatures.collectBeforeLog([]).textSources);
+  textSources.set(ctx.features.collectBeforeLog(['phone']).textSources);
+  textSources.set(ctx.features.collectBeforeLog([]).textSources);
 
   expect(textSources.list()).toStrictEqual([]);
 });
@@ -118,10 +126,11 @@ test('it refuses a queued tool without its connector before listing tools', asyn
   expect(() => live.buildTools(ctx.relatedMemory)).toThrowWithMessage(Error, /garden.water/u);
 });
 
-test('it rejects a duplicate projection even when the feature is off', () => {
-  const duplicate = { ...walletFeature, history: reminderFeature.history };
+test('it rejects a duplicate projection before planning startup', () => {
+  const ctx = setupTest();
+  const duplicate = { ...ctx.walletFeature, history: ctx.reminderFeature.history };
 
-  expect(() => buildServerFeatures([reminderFeature, duplicate])).toThrowWithMessage(
+  expect(() => buildServerFeatures([ctx.reminderFeature, duplicate])).toThrowWithMessage(
     Error,
     /duplicate projection/u,
   );
@@ -154,7 +163,7 @@ test('it does not bind one server to a connector from a different server', async
   );
 });
 
-test('it refuses two connectors for the same action and unwinds both starts in reverse', async () => {
+test('it rejects duplicate connectors and leaves both stops registered for the caller', async () => {
   const ctx = setupTest();
   const stopped: string[] = [];
 
@@ -191,7 +200,8 @@ test('it refuses two connectors for the same action and unwinds both starts in r
 });
 
 test('it keeps disabled features in replay and migration but leaves them out of live topics and startup', () => {
-  const features = buildServerFeatures([phoneFeature, reminderFeature, walletFeature]);
+  const ctx = setupTest();
+  const features = ctx.features;
   const plan = planParts([], [...features.parts, ...features.install, features.live]);
 
   expect({
@@ -208,17 +218,43 @@ test('it keeps disabled features in replay and migration but leaves them out of 
 });
 
 test('it collects only the enabled topic maps in registration order', () => {
-  const features = buildServerFeatures([phoneFeature, reminderFeature, walletFeature]);
+  const ctx = setupTest();
 
-  expect(features.collectTopics(['wallet', 'phone'])).toStrictEqual([
+  expect(ctx.features.collectTopics(['wallet', 'phone'])).toStrictEqual([
     phoneRecordTopics,
     walletRecordTopics,
   ]);
 });
 
 test('it rejects a duplicate feature before starting any part', () => {
-  expect(() => buildServerFeatures([phoneFeature, phoneFeature])).toThrowWithMessage(
+  const ctx = setupTest();
+
+  expect(() => buildServerFeatures([ctx.phoneFeature, ctx.phoneFeature])).toThrowWithMessage(
     Error,
     /phone/u,
   );
+});
+
+test('it contributes the wallet card reader only with wallet enabled', () => {
+  const ctx = setupTest();
+
+  expect([
+    ctx.features.collectBeforeLog(['wallet']).bodyFieldReaders,
+    ctx.features.collectBeforeLog([]).bodyFieldReaders,
+  ]).toStrictEqual([[readWalletBodyFields], []]);
+});
+
+test('it only makes trigger sources wait for installation steps that ask for it', () => {
+  const ctx = setupTest();
+
+  const extra = {
+    ...ctx.phoneFeature,
+    install: [
+      { name: 'heartbeat', needs: [], beforeTriggers: false, start: () => Promise.resolve() },
+    ] as const,
+  };
+
+  const features = buildServerFeatures([extra, ctx.reminderFeature]);
+
+  expect(features.beforeTriggers).toStrictEqual(['reminder_moves']);
 });

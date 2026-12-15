@@ -24,7 +24,7 @@ interface BodyFieldReadersConfig {
 // its block when the code section leaves the config. It runs before any part starts.
 export function fillBodyFieldReaders(
   config: BodyFieldReadersConfig,
-  featureReaders: readonly BodyFieldReader[] = [],
+  featureReaders: readonly BodyFieldReader[],
 ): void {
   const readers: readonly BodyFieldReader[] = [
     ...(config.google === undefined

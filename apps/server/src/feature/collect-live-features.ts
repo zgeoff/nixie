@@ -1,5 +1,6 @@
 import type { FeatureProcedures } from '@heynixie/api';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
+import invariant from 'tiny-invariant';
 import { mergeConnectors } from '../action/merge-connectors';
 import type { FeatureContribution, FeatureTools, LiveFeatures } from '../types';
 
@@ -10,25 +11,22 @@ export function collectLiveFeatures(contributions: readonly FeatureContribution[
 
   for (const contribution of contributions) {
     for (const name of Object.keys(contribution.procedures ?? {})) {
-      if (Object.hasOwn(procedures, name)) {
-        throw new Error(`two features supply the ${name} procedures`);
-      }
+      invariant(!Object.hasOwn(procedures, name), `two features supply the ${name} procedures`);
     }
 
     Object.assign(procedures, contribution.procedures);
 
     if (contribution.makeReadOffAt !== undefined) {
-      if (makeReadOffAt !== null) {
-        throw new Error('two features decide when the conversation schedule was off');
-      }
+      invariant(
+        makeReadOffAt === null,
+        'two features decide when the conversation schedule was off',
+      );
 
       makeReadOffAt = contribution.makeReadOffAt;
     }
 
     if (contribution.phone !== undefined) {
-      if (phone !== null) {
-        throw new Error('two features supply the phone');
-      }
+      invariant(phone === null, 'two features supply the phone');
 
       phone = contribution.phone;
     }
@@ -56,9 +54,10 @@ function buildTools(
   }
 
   for (const tool of [...(tools.conversationOnly ?? []), ...tools.availableToTasks]) {
-    if (tool.execution === 'queued' && !contribution.connectors?.has(tool.name)) {
-      throw new Error(`the queued tool ${tool.name} needs a connector from its feature`);
-    }
+    invariant(
+      tool.execution !== 'queued' || contribution.connectors?.has(tool.name) === true,
+      `the queued tool ${tool.name} needs a connector from its feature`,
+    );
   }
 
   return [tools];
