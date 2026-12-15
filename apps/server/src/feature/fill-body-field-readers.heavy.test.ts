@@ -76,7 +76,7 @@ test('it shows the browser action and one-time choice even if the computer is of
       sentence: 'Fill in a field and submit the form on studio.test.',
       approveLabel: 'Allow once',
       fields: { Text: 'Sculpture', Target: 'Control E2 in tab t1' },
-      place: { words: 'studio.test', readHash: expect.any(String), actHash: expect.any(String) },
+      place: { words: 'studio.test', hash: expect.any(String) },
       ruleSentence: null,
     },
   ]);

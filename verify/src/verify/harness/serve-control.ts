@@ -29,7 +29,7 @@ export interface ControlHandlers {
   readonly approveHeldMandate: () => Promise<number>;
 
   // adds the site to the directory at read, and returns the short ID of its entry
-  readonly trustSite: (domain: string, trust: 'read' | 'act') => Promise<string>;
+  readonly markSiteKnown: (domain: string) => Promise<string>;
 
   // connects the fake Google account as a tapped sign-in does, and returns the connection's short ID
   readonly connectGoogle: () => Promise<string>;
@@ -181,9 +181,9 @@ export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
       [controlRoutes.gmailRequests.path]: {
         GET: makeRouteHandler(controlRoutes.gmailRequests, () => handlers.readGmailRequests()),
       },
-      [controlRoutes.trustSite.path]: {
-        POST: makeRouteHandler(controlRoutes.trustSite, async (site) => ({
-          place: await handlers.trustSite(site.domain, site.trust),
+      [controlRoutes.markSiteKnown.path]: {
+        POST: makeRouteHandler(controlRoutes.markSiteKnown, async (site) => ({
+          place: await handlers.markSiteKnown(site.domain),
         })),
       },
       [controlRoutes.connectGoogle.path]: {

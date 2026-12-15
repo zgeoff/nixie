@@ -1,5 +1,5 @@
 import type { DerivedLevel } from './pick-place-level';
-import { pickLevelMove } from './plan-place-level';
+import { pickLevelMove } from './pick-place-level';
 import type { PlaceKey, PlaceLevel } from './types';
 
 export type PlaceWrite =
@@ -23,7 +23,7 @@ export interface LeveledEntry {
 }
 
 // Decides what a change from the places page needs. A change that widens a rule takes the passkey
-// check: trusting a place to read or act, unblocking it, marking it known, and removing a block.
+// check: unblocking a place, marking it known, and removing a block.
 // A block, a lower level, a removal and a name never do.
 export function pickPlaceGate(entries: readonly LeveledEntry[], write: PlaceWrite): PlaceGate {
   if (write.kind === 'add') {

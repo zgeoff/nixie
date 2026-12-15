@@ -9,6 +9,8 @@ const permissionSchema = z.union([
   z.object({
     by: z.literal('place'),
     placeID: z.string(),
+
+    // read and act come from the decisions of an older release, which a reader still decodes
     trust: z.enum(['known', 'read', 'act', 'self']),
   }),
   z.object({ by: z.literal('reading') }),

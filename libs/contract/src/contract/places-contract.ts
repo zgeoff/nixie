@@ -9,7 +9,7 @@ import { signedIn } from './signed-in';
 const clientActionIDSchema = z.uuid();
 
 // the levels a person sets: self marks an address of your own, which no change sets
-const placeSettableTrustSchema = z.enum(['blocked', 'known', 'read', 'act']);
+const placeSettableTrustSchema = z.enum(['blocked', 'known']);
 const placeKeyFaultSchema = z.enum(['raw_key', 'public_suffix', 'trust_not_allowed', 'key_held']);
 const placeIDSchema = z.string().min(1).max(200);
 

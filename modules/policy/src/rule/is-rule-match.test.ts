@@ -112,10 +112,16 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
     true,
   ],
   [
-    'a place rule leaves a call with no destination',
-    { id: 'place-act', outcome: 'allow', destinations: ['@self', 'library.example.org'] },
+    'a blocked place rule leaves a call with no destination',
+    { id: 'place-blocked', outcome: 'deny', destinations: ['library.example.org'] },
     { tool: 'files.remove', destinations: [] },
     false,
+  ],
+  [
+    'a stored place-act rule covers a call with no destination, like any allow',
+    { id: 'place-act', outcome: 'allow', destinations: ['@self', 'library.example.org'] },
+    { tool: 'files.remove', destinations: [] },
+    true,
   ],
   [
     'an ask leaves a call with no destination',

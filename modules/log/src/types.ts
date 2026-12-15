@@ -60,13 +60,13 @@ interface DecisionConditionError {
   readonly code: string;
 }
 
-export type PlaceTrust = 'blocked' | 'known' | 'read' | 'act' | 'self';
-
 // Stage 5 gives each destination the first permission that holds, in this order.
 export type DestinationPermission =
   | {
       readonly by: 'place';
       readonly placeID: string;
+
+      // read and act come from the decisions of an older release, which a reader still decodes
       readonly trust: 'known' | 'read' | 'act' | 'self';
     }
   | { readonly by: 'reading' }

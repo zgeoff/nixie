@@ -59,10 +59,10 @@ test('#isRuleDestinationMatch covers an email address with a bare wildcard in an
   expect(isRuleDestinationMatch(rule, 'sam@example.org')).toBe(true);
 });
 
-test('#isRuleDestinationMatch reads a place rule only as a place', () => {
+test('#isRuleDestinationMatch reads a blocked place rule only as a place', () => {
   const rule = {
-    id: 'place-read',
-    outcome: 'allow',
+    id: 'place-blocked',
+    outcome: 'deny',
     destinations: ['*.example.org', '*@acme.example'],
   } as const;
 
@@ -72,6 +72,19 @@ test('#isRuleDestinationMatch reads a place rule only as a place', () => {
     isRuleDestinationMatch(rule, 'boss@acme.example'),
     isRuleDestinationMatch(rule, 'boss@elsewhere.example'),
   ]).toStrictEqual([true, true, true, false]);
+});
+
+test('#isRuleDestinationMatch reads the allow rule of an older release, place-act, as text like any allow rule', () => {
+  const rule = {
+    id: 'place-act',
+    outcome: 'allow',
+    destinations: ['library.example.org'],
+  } as const;
+
+  expect([
+    isRuleDestinationMatch(rule, 'library.example.org'),
+    isRuleDestinationMatch(rule, 'other.example.org'),
+  ]).toStrictEqual([true, false]);
 });
 
 test('#isRuleDestinationMatch matches nothing for a pattern that no keyword or place names', () => {

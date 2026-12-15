@@ -12,7 +12,6 @@ import { runDefinitionsExports } from '../skill/run-definitions-exports';
 import { buildStubDefinitionsRepo } from '../test-utils/build-stub-definitions-repo';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
 import { buildRuleChangeKind } from './build-rule-change-kind';
-import { readRulesInForce } from './read-rules-in-force';
 import { runSeed } from './run-seed';
 import { writeRuleResolution } from './write-rule-resolution';
 
@@ -67,43 +66,6 @@ async function setupTest() {
     runExports: () => runDefinitionsExports({ log, repo, kinds: [buildRuleChangeKind()], onError }),
   };
 }
-
-test('it drops only the retired effect from an old place grant when seeding and exporting', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  await ctx.runSeed();
-
-  await writeRuntimeRule(ctx.context, {
-    ruleID: 'place-act',
-    rule: {
-      outcome: 'allow',
-      effects: ['read', 'note'],
-      destinations: ['@owner'],
-      except: [{ tools: ['files.read'] }],
-    },
-    changedBy: 'owner',
-    reason: 'Keep the existing restrictions.',
-  });
-
-  const rules = await readRulesInForce(ctx.context.log.writer.db);
-
-  expect(rules.find((entry) => entry.ruleID === 'place-act')?.rule.rule).toStrictEqual({
-    id: 'place-act',
-    outcome: 'allow',
-    effects: ['read'],
-    destinations: ['@owner'],
-    except: [{ tools: ['files.read'] }],
-  });
-
-  await ctx.runExports();
-
-  const files = ctx.repo.readPullRequests()[0]?.change.files;
-
-  expect(files?.get('rules/nixie.yaml')).toContain('effects: ["read"]');
-});
 
 test('it puts two runtime changes into one pull request on the rules branch', async () => {
   const ctx = await setupTest();

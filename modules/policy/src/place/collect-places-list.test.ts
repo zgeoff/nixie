@@ -4,7 +4,7 @@ import { collectPlacesList } from './collect-places-list';
 import type { StoredPlace } from './read-places';
 import { toMark } from './read-places';
 import { toPlaceRulePattern } from './to-place-rule-pattern';
-import type { PlaceKey, PlaceLevel } from './types';
+import type { PlaceKey, StoredPlaceLevel } from './types';
 
 interface FilterCase {
   readonly title: string;
@@ -17,7 +17,7 @@ function setupTest() {
     build: (
       shortID: string,
       key: PlaceKey,
-      level: PlaceLevel,
+      level: StoredPlaceLevel,
       extra: Partial<StoredPlace> = {},
     ): StoredPlace => ({
       placeID: `id-${shortID}`,
@@ -36,54 +36,60 @@ function setupTest() {
   const build = builder.build;
 
   const places = [
-    build('p1', { kind: 'site', domain: 'library.example.org', subdomains: true }, 'read', {
+    build('p1', { kind: 'site', domain: 'library.example.org', subdomains: true }, 'known', {
       name: 'The library',
     }),
     build('p2', { kind: 'site', domain: 'tickets.example.com', subdomains: false }, 'act'),
     build('p3', { kind: 'address', address: 'sam@example.org' }, 'known'),
-    build('p4', { kind: 'site', domain: 'old.example.com', subdomains: false }, 'read', {
+    build('p4', { kind: 'site', domain: 'old.example.com', subdomains: false }, 'known', {
       isRemoved: true,
     }),
-    build('p5', { kind: 'site', domain: 'news.example.net', subdomains: false }, 'read'),
+    build('p5', { kind: 'site', domain: 'news.example.net', subdomains: false }, 'blocked'),
   ];
-
-  const listed = (...levels: PlaceLevel[]) =>
-    places
-      .filter((place) => levels.includes(place.storedLevel))
-      .map((place) => toPlaceRulePattern(place.key));
 
   return {
     build,
     places,
-    lists: { blocked: [], read: listed('read', 'act'), act: listed('act') },
+    blocked: places
+      .filter((place) => place.storedLevel === 'blocked')
+      .map((place) => toPlaceRulePattern(place.key)),
   };
 }
 
 test('#collectPlacesList lists each live place with its short ID, in the order added', () => {
   const ctx = setupTest();
 
-  expect(collectPlacesList(ctx.places, {}, ctx.lists)).toStrictEqual({
+  expect(collectPlacesList(ctx.places, {}, ctx.blocked)).toStrictEqual({
     status: 'ok',
     total: 4,
     nextAfter: null,
     places: [
-      { place: 'p1', key: '*.library.example.org', trust: 'read', name: 'The library' },
-      { place: 'p2', key: 'tickets.example.com', trust: 'act', name: null },
+      { place: 'p1', key: '*.library.example.org', trust: 'known', name: 'The library' },
+      { place: 'p2', key: 'tickets.example.com', trust: 'known', name: null },
       { place: 'p3', key: 'sam@example.org', trust: 'known', name: null },
-      { place: 'p5', key: 'news.example.net', trust: 'read', name: null },
+      { place: 'p5', key: 'news.example.net', trust: 'blocked', name: null },
     ],
   });
 });
 
 test.each<FilterCase>([
-  { title: 'trust', input: { trust: 'read' }, shown: ['p1', 'p5'] },
+  { title: 'trust', input: { trust: 'blocked' }, shown: ['p5'] },
+  {
+    title: 'trust known, a stored read or act level included',
+    input: { trust: 'known' },
+    shown: ['p1', 'p2', 'p3'],
+  },
   { title: 'kind', input: { kind: 'address' }, shown: ['p3'] },
   { title: 'query on the name, in any case', input: { query: 'LIBRARY' }, shown: ['p1'] },
   { title: 'query on the key', input: { query: 'tickets' }, shown: ['p2'] },
-  { title: 'trust and kind together', input: { trust: 'read', kind: 'site' }, shown: ['p1', 'p5'] },
+  {
+    title: 'trust and kind together',
+    input: { trust: 'known', kind: 'site' },
+    shown: ['p1', 'p2'],
+  },
 ])('#collectPlacesList filters by $title', (row) => {
   const ctx = setupTest();
-  const list = collectPlacesList(ctx.places, row.input, ctx.lists);
+  const list = collectPlacesList(ctx.places, row.input, ctx.blocked);
   const shown = list.status === 'ok' ? list.places.map((entry) => entry.place) : null;
 
   expect(shown).toStrictEqual(row.shown);
@@ -91,7 +97,7 @@ test.each<FilterCase>([
 
 test('#collectPlacesList returns only the entry that covers the place', () => {
   const ctx = setupTest();
-  const list = collectPlacesList(ctx.places, { place: 'catalog.library.example.org' }, ctx.lists);
+  const list = collectPlacesList(ctx.places, { place: 'catalog.library.example.org' }, ctx.blocked);
 
   expect(list).toMatchObject({ status: 'ok', total: 1, places: [{ place: 'p1' }] });
 });
@@ -99,7 +105,9 @@ test('#collectPlacesList returns only the entry that covers the place', () => {
 test('#collectPlacesList returns none for a place that no entry covers', () => {
   const ctx = setupTest();
 
-  expect(collectPlacesList(ctx.places, { place: 'unknown.example.net' }, ctx.lists)).toStrictEqual({
+  expect(
+    collectPlacesList(ctx.places, { place: 'unknown.example.net' }, ctx.blocked),
+  ).toStrictEqual({
     status: 'ok',
     total: 0,
     nextAfter: null,
@@ -109,8 +117,8 @@ test('#collectPlacesList returns none for a place that no entry covers', () => {
 
 test('#collectPlacesList counts every match in total and pages with after', () => {
   const ctx = setupTest();
-  const first = collectPlacesList(ctx.places, { limit: 3 }, ctx.lists);
-  const second = collectPlacesList(ctx.places, { limit: 3, after: 'p3' }, ctx.lists);
+  const first = collectPlacesList(ctx.places, { limit: 3 }, ctx.blocked);
+  const second = collectPlacesList(ctx.places, { limit: 3, after: 'p3' }, ctx.blocked);
 
   expect({
     first: first.status === 'ok' ? [first.total, first.nextAfter] : null,
@@ -122,9 +130,9 @@ test('#collectPlacesList adds who added a place on request', () => {
   const ctx = setupTest();
 
   const list = collectPlacesList(
-    [ctx.build('p1', { kind: 'phone', e164: '+61420000000' }, 'act', { addedBy: 'card' })],
+    [ctx.build('p1', { kind: 'phone', e164: '+61420000000' }, 'known', { addedBy: 'card' })],
     { detail: true },
-    { blocked: [], read: [], act: ['+61420000000'] },
+    [],
   );
 
   expect(list).toMatchObject({ places: [{ addedBy: 'card' }] });
@@ -133,7 +141,7 @@ test('#collectPlacesList adds who added a place on request', () => {
 test('#collectPlacesList reports an after that no match holds', () => {
   const ctx = setupTest();
 
-  expect(collectPlacesList(ctx.places, { after: 'zz' }, ctx.lists)).toStrictEqual({
+  expect(collectPlacesList(ctx.places, { after: 'zz' }, ctx.blocked)).toStrictEqual({
     status: 'unknown_after',
   });
 });

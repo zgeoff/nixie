@@ -24,10 +24,6 @@ export const mockPlaceProcedures = {
       throw options.errors.INVALID_PLACE();
     }
 
-    if (parsed.kind === 'mail_domain' && input.trust === 'act') {
-      throw options.errors.KEY_REFUSED({ data: { fault: 'trust_not_allowed' } });
-    }
-
     if (store.places.findFirst((query) => query.where({ key: parsed.key })) !== undefined) {
       throw options.errors.KEY_REFUSED({ data: { fault: 'key_held' } });
     }
@@ -141,16 +137,14 @@ async function checkMockPasskey(
   });
 }
 
-type Trust = 'blocked' | 'known' | 'read' | 'act' | 'self';
+type Trust = 'blocked' | 'known' | 'self';
 
-const ranks: Readonly<Record<Trust, number>> = { blocked: 0, known: 1, read: 2, act: 3, self: 4 };
-
-// A raise to act, an unblock and a key that covers subdomains take the passkey check. A block, a
-// lower level and a rename never do.
+// An unblock and a key that covers subdomains take the passkey check. A block, a lower level and a
+// rename never do.
 function isPasskeyNeeded(from: Trust | null, to: Trust, hasSubdomains: boolean): boolean {
   if (from === null) {
-    return to === 'act' || (hasSubdomains && to !== 'blocked');
+    return hasSubdomains && to !== 'blocked';
   }
 
-  return from === 'blocked' || (to === 'act' && ranks[to] > ranks[from]);
+  return from === 'blocked';
 }

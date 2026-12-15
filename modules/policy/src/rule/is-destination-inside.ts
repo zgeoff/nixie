@@ -1,4 +1,4 @@
-import { isKeyInside } from '../place/build-place-rules';
+import { isKeyInside } from '../place/is-key-inside';
 import { parsePlaceRulePattern } from '../place/parse-place-rule-pattern';
 import { isPlaceRuleID } from '../place/place-rule-ids';
 import { toPlaceRulePattern } from '../place/to-place-rule-pattern';

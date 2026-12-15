@@ -88,7 +88,7 @@ export function PlaceList(): ReactNode {
 }
 
 interface PlaceEdit {
-  readonly trust: 'blocked' | 'known' | 'read' | 'act' | undefined;
+  readonly trust: 'blocked' | 'known' | undefined;
   readonly name: string | null | undefined;
 }
 
@@ -105,8 +105,6 @@ const levelChoice = css({ alignItems: 'center', display: 'flex', gap: '1' });
 const levelChoices = [
   { value: 'blocked', label: 'Blocked' },
   { value: 'known', label: 'Known' },
-  { value: 'read', label: 'Read' },
-  { value: 'act', label: 'Act' },
 ] as const;
 
 // One of your own addresses has no controls, because nothing here changes it.

@@ -8,7 +8,7 @@ const proposedPlacesSchema = z.object({
   places: z
     .object({
       place: z.string(),
-      trust: z.enum(['read', 'act']),
+      trust: z.enum(['known', 'blocked']),
       why: z.string(),
     })
     .array(),
@@ -16,7 +16,7 @@ const proposedPlacesSchema = z.object({
 
 export interface ProposedPlace {
   readonly key: PlaceKey;
-  readonly trust: 'read' | 'act';
+  readonly trust: 'known' | 'blocked';
   readonly why: string;
 
   // the key in words, as the card shows it
@@ -28,12 +28,16 @@ export type ProposedPlaces =
   | { readonly status: 'refused'; readonly message: string };
 
 // Reads each proposed place through parsePlacePattern. A proposal with one place that is no place,
-// that names a whole public suffix, or that no entry can hold at its level is refused whole.
+// that names a whole public suffix, or that no entry can hold at its level is refused whole. A proposal that holds an older release's
+// read or act level is refused whole too.
 export function parseProposedPlaces(input: unknown): ProposedPlaces {
   const parsed = proposedPlacesSchema.safeParse(input);
 
   if (!parsed.success) {
-    return { status: 'refused', message: 'places must list each place with its trust and why' };
+    return {
+      status: 'refused',
+      message: 'places must list each place with its trust, known or blocked, and why',
+    };
   }
 
   if (parsed.data.places.length === 0) {
@@ -55,7 +59,7 @@ export function parseProposedPlaces(input: unknown): ProposedPlaces {
     if (checkPlaceKey(key, entry.trust, 'proposal') !== null) {
       return {
         status: 'refused',
-        message: `${entry.place} cannot be trusted to ${entry.trust}`,
+        message: `${entry.place} cannot be marked ${entry.trust}`,
       };
     }
 

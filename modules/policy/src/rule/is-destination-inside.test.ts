@@ -6,7 +6,7 @@ function setupTest() {
     kinds: {
       allow: { id: 'allow-sends', isAllow: true },
       deny: { id: 'block-evil', isAllow: false },
-      place: { id: 'place-act', isAllow: true },
+      place: { id: 'place-blocked', isAllow: false },
     },
   };
 }

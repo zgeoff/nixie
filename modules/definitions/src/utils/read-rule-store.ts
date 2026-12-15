@@ -1,5 +1,4 @@
-import { isPlaceRuleID } from '@heynixie/policy/place';
-import { parseRule, toRuleForm } from '@heynixie/policy/rules';
+import { parseRule } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import type {
@@ -9,7 +8,6 @@ import type {
   RuntimeRule,
   StoredRule,
 } from '../types';
-import { buildRuleHash } from './build-rule-hash';
 
 export interface CurrentRule {
   readonly revision: number;
@@ -73,7 +71,7 @@ export async function readRuleStore(db: Kysely<unknown>): Promise<RuleStore> {
     runtime: runtime.map((row) => ({
       changeID: row.change_id,
       ruleID: row.rule_id,
-      rule: pickCurrentPlaceRule(find(row.rule_hash)),
+      rule: find(row.rule_hash),
       base: find(row.base_hash),
       beneath: find(row.definitions_hash),
       changedBy: row.changed_by,
@@ -102,25 +100,4 @@ async function readRuleVersions(db: Kysely<unknown>): Promise<ReadonlyMap<string
       { hash: row.rule_hash, rule: parseRule(JSON.parse(row.rule)) },
     ]),
   );
-}
-
-// Older releases listed note alongside the other effects of a place. Keep the exact remaining
-// list when seeding and exporting, and never turn an empty list into an unrestricted rule.
-function pickCurrentPlaceRule(stored: StoredRule | null): StoredRule | null {
-  if (stored === null || !isPlaceRuleID(stored.rule.id)) {
-    return stored;
-  }
-
-  const effects = stored.rule.effects;
-
-  if (effects === undefined || effects.length < 2 || !effects.includes('note')) {
-    return stored;
-  }
-
-  const rule = toRuleForm({
-    ...stored.rule,
-    effects: effects.filter((effect) => effect !== 'note'),
-  });
-
-  return { rule, hash: buildRuleHash(rule) };
 }

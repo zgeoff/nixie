@@ -5,12 +5,11 @@ import { defineTool, trueOnly } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { trustLevelNote } from './trust-level-note';
 
 const refusalSentences: Readonly<Record<NarrowRefusal, string>> = {
   not_found: 'no place has that ID; call place.list to see the IDs',
-  not_lower: 'the place is already at that level or lower; narrow only lowers a level',
-  blocked_remove: 'a blocked place cannot be removed, because that would make it free to read',
+  not_lower: 'the place is already blocked',
+  blocked_remove: 'a blocked place cannot be removed, because calls to it would go through again',
   self_entry: 'one of your own places cannot be narrowed',
 };
 
@@ -20,19 +19,19 @@ export function buildPlacesNarrowTool(readContext: () => PlaceContext): ToolDefi
   return defineTool({
     name: 'place.narrow',
     description:
-      'Lowers the trust level of a place nixie holds, or removes the place, and returns its ' +
-      'ID and new level. Use it when {{ owner.name }} wants less trust in a place, such as to ' +
-      'block a site. To raise a level, use place.propose. It applies at once. It refuses a ' +
-      "level that is not lower, one of {{ owner.name }}'s own places, and the removal of a " +
-      'blocked place, which would leave it free to read.',
+      'Blocks a place nixie holds, or removes the place, and returns its ID and new level. Use ' +
+      'it when {{ owner.name }} wants a place blocked, such as a site, or no longer known. To ' +
+      'mark a place known, use place.propose. It applies at once. It refuses a place that is ' +
+      "already blocked, one of {{ owner.name }}'s own places, and the removal of a blocked " +
+      'place, which would let calls to it through again.',
     input: z.strictObject({
       place: z
         .string()
         .describe('The ID of the place, as place.list shows it, such as q7k3m9p2xa.'),
       trust: z
-        .enum(['blocked', 'known', 'read'])
+        .literal('blocked')
         .exactOptional()
-        .describe(`The new, lower level: ${trustLevelNote} Give trust or remove, never both.`),
+        .describe('blocked, to deny every call to the place. Give trust or remove, never both.'),
       remove: trueOnly()
         .exactOptional()
         .describe(

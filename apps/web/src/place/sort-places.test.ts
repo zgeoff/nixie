@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { ListedPlace } from './sort-places';
 import { sortPlaces } from './sort-places';
 
-test('it sorts the widest level first and each level by key', () => {
+test('it sorts your own places first, then the known ones, then the rest, each by key', () => {
   const base: ListedPlace = {
     placeID: 'p',
     shortID: 's',
@@ -15,20 +15,18 @@ test('it sorts the widest level first and each level by key', () => {
   };
 
   const sorted = sortPlaces([
-    { ...base, key: 'z.example.org', trust: 'act' },
+    { ...base, key: 'z.example.org', trust: 'none' },
     { ...base, key: 'b.example.org', trust: 'blocked' },
     { ...base, key: 'm.example.org', trust: 'known' },
     { ...base, key: 'a.example.org', trust: 'known' },
-    { ...base, key: 'k.example.org', trust: 'read' },
     { ...base, key: 'me@example.org', kind: 'address', trust: 'self' },
   ]);
 
   expect(sorted.map((place) => place.key)).toStrictEqual([
     'me@example.org',
-    'z.example.org',
-    'k.example.org',
     'a.example.org',
     'm.example.org',
+    'z.example.org',
     'b.example.org',
   ]);
 });

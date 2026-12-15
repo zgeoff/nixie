@@ -12,6 +12,6 @@ export const placeRows = new Collection({
     placeID: z.uuid().default(() => faker.string.uuid()),
     shortID: z.string().default(() => faker.string.alphanumeric({ length: 10, casing: 'lower' })),
     subdomains: z.boolean().default(false),
-    trust: z.enum(['blocked', 'known', 'read', 'act', 'self']).default('known'),
+    trust: z.enum(['blocked', 'known', 'self']).default('known'),
   }),
 });

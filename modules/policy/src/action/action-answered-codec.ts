@@ -12,7 +12,10 @@ export const actionAnsweredCodec = defineRecordCodec(
     // which button answered; a record without it came before Always allow told itself apart
     choice: z.enum(['approve', 'always_allow', 'decline']).exactOptional(),
 
-    // the level an approval trusted the call's place at, beside its action
+    // true when the approval marked the call's place known, beside its action
+    markedKnown: z.literal(true).exactOptional(),
+
+    // the level an older release's approval trusted the call's place at; a reader still decodes it
     trust: z.enum(['read', 'act']).exactOptional(),
 
     // the gap group of a no_rule Approve or Decline, never of Always allow
