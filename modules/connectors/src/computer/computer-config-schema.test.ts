@@ -22,6 +22,25 @@ test('it takes a configured ask expiry', () => {
   });
 });
 
+test('it keeps no locale of its own', () => {
+  expect(computerConfigSchema.parse({})).toStrictEqual({
+    idle_hand_back_minutes: 30,
+    handover_expiry_minutes: 60,
+  });
+});
+
+test('it takes a configured locale', () => {
+  expect(computerConfigSchema.parse({ locale: 'en-AU' })).toStrictEqual({
+    idle_hand_back_minutes: 30,
+    handover_expiry_minutes: 60,
+    locale: 'en-AU',
+  });
+});
+
+test('it refuses a locale that is not a language tag', () => {
+  expect(computerConfigSchema.safeParse({ locale: 'Australia/Melbourne' }).success).toBeFalse();
+});
+
 test.each([0, -1, 1.5])('it refuses an idle hand-back of %p minutes', (minutes) => {
   expect(computerConfigSchema.safeParse({ idle_hand_back_minutes: minutes }).success).toBeFalse();
 });

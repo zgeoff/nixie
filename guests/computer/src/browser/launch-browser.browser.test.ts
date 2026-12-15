@@ -77,6 +77,7 @@ async function setupTest() {
     proxyPort: proxy.port,
     gate,
     timeZone: 'Pacific/Auckland',
+    locale: 'en-NZ',
     isHeadless: true,
   });
 
@@ -196,6 +197,13 @@ test('it runs the pages in the time zone it is given', async () => {
   const zone = await ctx.page.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   expect(zone).toBe('Pacific/Auckland');
+});
+
+test('it runs the pages in the locale it is given', async () => {
+  const ctx = await setupTest();
+  const language = await ctx.page.evaluate(() => navigator.language);
+
+  expect(language).toBe('en-NZ');
 });
 
 test('it opens a page on a profile that another host locked', async () => {

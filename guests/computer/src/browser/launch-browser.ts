@@ -13,6 +13,9 @@ export interface BrowserLaunch {
   readonly gate: ScanGate;
   readonly timeZone: string;
 
+  // the locale the pages see, such as en-AU; unset keeps Chromium's own
+  readonly locale?: string;
+
   // true for the test build, which has no display; false opens Chromium on `display`
   readonly isHeadless: boolean;
 
@@ -49,6 +52,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
       ? {}
       : { env: { ...readStringEnv(), DISPLAY: launch.display } }),
     timezoneId: launch.timeZone,
+    ...(launch.locale === undefined ? {} : { locale: launch.locale }),
     ...(launch.executablePath === undefined ? {} : { executablePath: launch.executablePath }),
     acceptDownloads: true,
     ...(launch.downloadsPath === undefined ? {} : { downloadsPath: launch.downloadsPath }),
@@ -56,6 +60,10 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
     proxy: { server: `http://127.0.0.1:${String(launch.proxyPort)}`, bypass: '<-loopback>' },
     args: [
       '--disable-quic',
+
+      // a page that checks for automation reads the flag this clears, and treats the browser as a
+      // visitor's
+      '--disable-blink-features=AutomationControlled',
       '--password-store=basic',
       '--disable-features=WebRtcHideLocalIpsWithMdns,PasswordManagerOnboarding,AutofillServerCommunication',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',

@@ -39,6 +39,9 @@ export interface ComputerOptions {
   // the time zone the browser's pages see
   readonly timeZone: string;
 
+  // the locale the browser's pages show; unset keeps Chromium's own
+  readonly locale?: string;
+
   // The scans of a request that no call made, such as a page's own request while nobody calls a
   // tool. They carry no typed URL to exempt, and a refusal fails the request in the page.
   readonly scans: OutOfCallScans;
@@ -402,6 +405,7 @@ async function readyGuest(context: ComputerContext, sandbox: Sandbox): Promise<G
       ...context.options.homeEnv,
       NIXIE_DENIED_RANGES: context.options.deniedRanges.join(','),
       NIXIE_TIME_ZONE: context.options.timeZone,
+      ...(context.options.locale === undefined ? {} : { NIXIE_LOCALE: context.options.locale }),
     },
     maxMessageBytes: context.options.maxMessageBytes ?? defaultMaxMessageBytes,
   });

@@ -62,6 +62,7 @@ const browser = browserModule.makeBrowserHandler({
   resolveHost: () => Promise.resolve(['127.0.0.1']),
   checkAddress: () => true,
   timeZone: process.env['NIXIE_TIME_ZONE'] ?? 'UTC',
+  ...(process.env['NIXIE_LOCALE'] === undefined ? {} : { locale: process.env['NIXIE_LOCALE'] }),
   deniedRanges: [],
   isHeadless: true,
 
