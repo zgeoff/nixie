@@ -4,6 +4,11 @@ import { buildHiddenFields } from './build-hidden-fields';
 import { buildMessage } from './build-message';
 import type { Settled } from './types';
 
+// The most characters of a tool's result as JSON that the conversation takes. A result this size
+// would take a large share of any configured model window, so a longer one is refused and the model
+// asks for less.
+const resultCeilingChars = 200_000;
+
 export function buildTypedResult(
   registered: RegisteredTool,
   typed: DirectResult,
@@ -20,6 +25,18 @@ export function buildTypedResult(
     return buildMessage(
       'error',
       `the tool ${registered.definition.name} returned a result outside its output schema: ${checked.errors}`,
+      messageOptions,
+    );
+  }
+
+  const size = JSON.stringify(result).length;
+
+  if (size > resultCeilingChars) {
+    const messageOptions = actionID === null ? {} : { actionID };
+
+    return buildMessage(
+      'error',
+      `the tool ${registered.definition.name} returned a result of ${size.toLocaleString('en-US')} characters, which is more than the conversation can take. Call it again for less, such as a later part or narrower arguments.`,
       messageOptions,
     );
   }
