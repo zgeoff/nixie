@@ -117,7 +117,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
-        "zod": "catalog:",
+        "acorn": "catalog:",
+        "ts-pattern": "catalog:",
       },
     },
     "packages/fixtures": {
@@ -234,6 +235,8 @@
     "@zgeoff/chex": "0.10.4",
     "@zgeoff/rig": "0.3.20",
     "@zgeoff/std": "0.8.2",
+    "acorn": "8.19.0",
+    "ts-pattern": "5.9.2",
     "typescript": "7.0.2",
     "zod": "4.6.7",
   },
