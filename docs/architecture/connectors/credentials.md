@@ -62,13 +62,20 @@ must already hold that credential. If the database lacks a referenced credential
 grant. In the guest configuration, use a placeholder so the guest can name the permitted route
 without holding the credential value. The broker attaches the value for that route.
 
-The broker holds a deployment credential under a name that nixie builds from the profile's
-credential reference, header and host, so profiles that share all three share one secret and one
-grant. If the broker holds no secret under that name that nixie's impd token may grant, nixie falls
-back to the name that earlier releases built from the profile's ID, so a deployment staged under the
-old names keeps working. A shared secret staged before the token lists it changes nothing until the
-token can grant it. A ChatGPT plan profile (one with `planLogin` on the `openai-responses` API)
-keeps the name built from its ID, because its secret is the key of its own route.
+Stage a deployment credential in the broker under the name that nixie builds from the profile's
+credential reference, header and host: `nixie-model-` and the first 19 hex characters of the sha256
+of the three, joined by newlines. Profiles that share all three share one secret and one grant.
+
+nixie also accepts a secret under the name built the same way from the profile's ID, the header and
+the host, one per profile, as earlier releases named it. nixie uses the shared name when impd holds
+a secret under it that nixie's impd token may grant. Otherwise nixie uses the per-profile name when
+impd holds that one and the token may grant it. A deployment staged under per-profile names keeps
+working with no step from you. A shared secret takes effect only once the token can grant it. When
+impd holds neither, nixie refuses the grant.
+
+A ChatGPT plan profile (one with `planLogin` on the `openai-responses` API) keeps only the
+per-profile name, because its secret is the key of its own route
+([`build-host-held-name.ts`](../../../modules/credentials/src/grant/build-host-held-name.ts)).
 [Model gateway](../policy/model-gateway.md)
 
 ## Vault entries
