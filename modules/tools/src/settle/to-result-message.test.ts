@@ -2,7 +2,7 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { resultMessageSchema } from '@heynixie/wire/loop';
 import { parseFencedResult } from '../test-utils/parse-fenced-result';
 import { buildMessage } from './build-message';
-import { renderResultText } from './render-result-text';
+import type { renderResultText } from './render-result-text';
 import { toCallToolResult } from './to-call-tool-result';
 import { toResultMessage } from './to-result-message';
 import type { Settled } from './types';
@@ -206,8 +206,8 @@ test('it says the result ends the turn when the settled result does', () => {
 });
 
 test('it takes the mint of the fence ID from every caller, so no render mints one of its own', () => {
-  expectTypeOf(toResultMessage).parameter(2).toEqualTypeOf<() => string>();
-  expectTypeOf(renderResultText).parameter(1).toEqualTypeOf<() => string>();
+  expectTypeOf<Parameters<typeof toResultMessage>[2]>().toEqualTypeOf<() => string>();
+  expectTypeOf<Parameters<typeof renderResultText>[1]>().toEqualTypeOf<() => string>();
 });
 
 test('it keeps the head of a text reply that passes the cap and gives the text it cut', () => {
