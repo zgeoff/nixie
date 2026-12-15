@@ -167,6 +167,9 @@ export interface Caller<C> {
 export interface App<C> {
   forActor: (actor: Actor, only?: readonly string[]) => Caller<C>;
   owner: Owner;
+
+  // the limits every program run of this app gets, for the activity view and the trial record
+  limits: Limits;
 }
 
 export interface Closable {

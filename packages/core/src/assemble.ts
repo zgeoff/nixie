@@ -61,6 +61,7 @@ export function assemble<const Fs extends readonly Feature[]>(
       });
     },
     owner: createOwner({ operations, policy: options.policy, ledger }),
+    limits,
   };
 }
 
