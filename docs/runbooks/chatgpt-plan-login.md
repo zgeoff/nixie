@@ -117,7 +117,7 @@ answer holds no token and no email.
 4. Print the name that nixie gives the plan profile's model secret:
 
    ```bash
-   printf '<route>\nbearer\nchatgpt.com' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
+   printf '%s\n%s\n%s' '<route>' bearer chatgpt.com | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
    ```
 
    Expect: one line that starts with `nixie-model-`. The name comes from the profile's ID,
