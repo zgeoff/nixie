@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.174.2](https://github.com/zgeoff/nixie/compare/v0.174.1...v0.174.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update playwright-core to v1.65.2 ([#1897](https://github.com/zgeoff/nixie/issues/1897)) ([897b864](https://github.com/zgeoff/nixie/commit/897b8646f79301ad49bea738d998c77b781a570b))
+* **deps:** update weekly updates ([#1849](https://github.com/zgeoff/nixie/issues/1849)) ([22dd26b](https://github.com/zgeoff/nixie/commit/22dd26bc8ea8e2b955498d9b7e95a14300254c60))
+
 ## [0.174.1](https://github.com/zgeoff/nixie/compare/v0.174.0...v0.174.1) (2026-12-15)
 
 
