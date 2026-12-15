@@ -99,6 +99,37 @@ test('it runs the step once when two approvals arrive together', async () => {
   });
 });
 
+test('it approves the input as held even after the caller changes its own copy', async () => {
+  const ctx = setupTest({ 'garden.water': 'ask' });
+  const request = { bed: 'north', at: '2030-01-02T00:00:00Z' };
+
+  const run = await ctx.caller.run(async (api) => await api.garden.water(request));
+
+  const stepID = run.kind === 'held' ? run.pending.id : 'none';
+
+  request.at = '2029-01-01T00:00:00Z';
+
+  const pendingInput = run.kind === 'held' ? run.pending.input : null;
+
+  const rewritten =
+    typeof pendingInput === 'object' &&
+    pendingInput !== null &&
+    Reflect.set(pendingInput, 'at', '2029-01-01T00:00:00Z');
+
+  const answer = await ctx.app.owner.answer(stepID, 'approve');
+
+  expect({ rewritten, answer }).toStrictEqual({
+    rewritten: false,
+    answer: {
+      kind: 'settled',
+      receipt: expect.objectContaining({
+        outcome: 'done',
+        input: { bed: 'north', at: '2030-01-02T00:00:00Z' },
+      }),
+    },
+  });
+});
+
 test('it settles an approval as failed when the stale check throws', async () => {
   const ctx = setupTest({ 'garden.water': 'ask' });
 
