@@ -2,23 +2,23 @@ import type { Answer, Owner, Policy, Receipt } from '../types.ts';
 import { invokeOperation } from './invoke-operation.ts';
 import { runPolicy } from './run-policy.ts';
 import { toMessage } from './to-message.ts';
-import type { Ledger, Pending } from './types.ts';
+import type { Journal, Pending } from './types.ts';
 
 interface OwnerOptions {
   policy: Policy;
-  ledger: Ledger;
+  journal: Journal;
 }
 
 // Settles held steps: each runs at most once, under its own step ID, after the policy and the
 // operation's stale check pass again on the frozen input.
 export function createOwner(options: OwnerOptions): Owner {
-  const ledger = options.ledger;
+  const journal = options.journal;
 
   const settle = (pending: Pending, outcome: Receipt['outcome'], reason: string, extra = {}) => {
     const receipt: Receipt = { ...pending.step, outcome, reason };
 
-    ledger.settled.set(pending.step.id, receipt);
-    ledger.record({ ...receipt, actor: pending.actor.id, ...extra });
+    journal.settled.set(pending.step.id, receipt);
+    journal.record({ ...receipt, actor: pending.actor.id, ...extra });
 
     return receipt;
   };
@@ -72,16 +72,16 @@ export function createOwner(options: OwnerOptions): Owner {
 
   return {
     async answer(stepID, answer): Promise<Answer> {
-      const settling = ledger.settling.get(stepID);
+      const settling = journal.settling.get(stepID);
 
       if (settling !== undefined) {
         return { kind: 'already-settled', receipt: await settling };
       }
 
-      const pending = ledger.pending.get(stepID);
+      const pending = journal.pending.get(stepID);
 
       if (pending === undefined) {
-        const receipt = ledger.settled.get(stepID);
+        const receipt = journal.settled.get(stepID);
 
         return receipt === undefined ? { kind: 'unknown' } : { kind: 'already-settled', receipt };
       }
@@ -89,20 +89,20 @@ export function createOwner(options: OwnerOptions): Owner {
       // a second answer that arrives while this one runs waits for the same receipt
       const decision = decide(pending, answer);
 
-      ledger.settling.set(stepID, decision);
+      journal.settling.set(stepID, decision);
 
       try {
         return { kind: 'settled', receipt: await decision };
       } finally {
-        ledger.pending.delete(stepID);
-        ledger.settling.delete(stepID);
+        journal.pending.delete(stepID);
+        journal.settling.delete(stepID);
       }
     },
     pending() {
-      return [...ledger.pending.values()].map((item) => item.step);
+      return [...journal.pending.values()].map((item) => item.step);
     },
     activity(filter = {}) {
-      return ledger.entries.filter(
+      return journal.entries.filter(
         (entry) =>
           (filter.runId === undefined || entry.runId === filter.runId) &&
           (filter.actor === undefined || entry.actor === filter.actor),

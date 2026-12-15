@@ -1,8 +1,8 @@
 import type { ActivityEntry, Clock } from '../types.ts';
-import type { Ledger } from './types.ts';
+import type { Journal } from './types.ts';
 
 // Holds one app's append-only activity record and its held steps.
-export function createLedger(clock: Clock): Ledger {
+export function createJournal(clock: Clock): Journal {
   const entries: ActivityEntry[] = [];
 
   return {

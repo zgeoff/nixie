@@ -8,7 +8,7 @@ export default defineChex({
     skip: [],
     plainWords: ['mail', 'voice', 'browser'],
     ignoredIdentifiers: [],
-    exceptions: {},
+    exceptions: [],
     owned: {},
   },
 });

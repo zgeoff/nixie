@@ -12,7 +12,7 @@ export interface Pending {
   registered: Registered;
 }
 
-export interface Ledger {
+export interface Journal {
   entries: ActivityEntry[];
   pending: Map<string, Pending>;
   settling: Map<string, Promise<Receipt>>;

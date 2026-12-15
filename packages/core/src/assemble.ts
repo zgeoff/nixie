@@ -1,10 +1,10 @@
-import { createLedger } from './dispatch/create-ledger.ts';
+import { createJournal } from './dispatch/create-journal.ts';
 import { createOwner } from './dispatch/create-owner.ts';
 import { invokeOperation } from './dispatch/invoke-operation.ts';
 import { runPolicy } from './dispatch/run-policy.ts';
 import { toFrozenCopy } from './dispatch/to-frozen-copy.ts';
 import { toMessage } from './dispatch/to-message.ts';
-import type { Ledger, Registered } from './dispatch/types.ts';
+import type { Journal, Registered } from './dispatch/types.ts';
 import { formatSignature } from './format-signature.ts';
 import { RunHaltedError } from './run-halted-error.ts';
 import type {
@@ -52,7 +52,7 @@ export function assemble<const Fs extends readonly Feature[]>(
 ): App<Client<Fs>> {
   const operations = collectOperations(options.features);
   const limits = { ...defaultLimits, ...options.limits };
-  const ledger = createLedger(options.clock ?? systemClock);
+  const journal = createJournal(options.clock ?? systemClock);
 
   return {
     forActor(actor, only) {
@@ -64,10 +64,10 @@ export function assemble<const Fs extends readonly Feature[]>(
         policy: options.policy,
         evaluate: options.evaluate,
         limits,
-        ledger,
+        journal,
       });
     },
-    owner: createOwner({ policy: options.policy, ledger }),
+    owner: createOwner({ policy: options.policy, journal }),
     limits,
   };
 }
@@ -134,7 +134,7 @@ interface CallerOptions {
   policy: Policy;
   evaluate: Evaluate | undefined;
   limits: Limits;
-  ledger: Ledger;
+  journal: Journal;
 }
 
 function createCaller<C>(options: CallerOptions): Caller<C> {
@@ -257,7 +257,7 @@ async function runProgram<T>(
     const receipt: Receipt = { ...step, outcome, reason };
 
     steps.push(receipt);
-    options.ledger.record({ ...receipt, actor: options.actor.id, ...extra });
+    options.journal.record({ ...receipt, actor: options.actor.id, ...extra });
 
     return receipt;
   };
@@ -321,7 +321,7 @@ async function runProgram<T>(
 
         finish(held, 'held', verdict.reason);
 
-        options.ledger.pending.set(held.id, { step: held, actor: options.actor, registered });
+        options.journal.pending.set(held.id, { step: held, actor: options.actor, registered });
         throw stop({ kind: 'held', pending: held });
       }
 
