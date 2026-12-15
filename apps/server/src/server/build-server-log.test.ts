@@ -168,9 +168,19 @@ test('it rebuilds call history and do not disturb without starting the voice fea
   const call = await readRunningCall(ctx.log.writer.db);
   const quiet = await readDoNotDisturb(ctx.log.writer.db);
 
-  expect(call).toMatchObject({
+  expect(call).toStrictEqual({
     callID: 'orchid',
+    taskID: 'greenhouse',
     state: 'connecting',
+    startedBy: 'you',
+    carryingSession: 'window',
+    startedAtMs: expect.any(Number),
+    answeredAtMs: null,
+    connectedAtMs: null,
+    endedAtMs: null,
+    endedBy: null,
+    minutes: 0,
+    rangSequence: null,
   });
 
   expect(quiet).toBe(true);

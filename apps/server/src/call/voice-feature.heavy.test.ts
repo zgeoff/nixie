@@ -19,9 +19,26 @@ function setupTest() {
     hooks,
     kinds,
     speech: buildFakeSpeechLayer(),
-    config: ['voice:', '  provider: grok-voice', '  credential: deployment:studio'],
   };
 }
+
+test('it restores the session hooks and captions if the control socket cannot start', async () => {
+  const ctx = setupTest();
+
+  const nixie = await startInProcessNixie({
+    extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:studio'],
+    beforeStart: async (files) => {
+      await mkdir(join(files.dataDir, 'run', 'control.sock'), { recursive: true });
+    },
+  });
+
+  const code = await nixie.exited;
+  const failure = await nixie.waitForLogEvent('command.failed');
+
+  expect(code).toBe(1);
+  expect(failure['message']).toContain('control.sock');
+  expect([sessionHooks.list(), messageRecordKinds.list()]).toStrictEqual([ctx.hooks, ctx.kinds]);
+});
 
 test('it restores the session hooks and captions if the HTTP port is occupied', async () => {
   const ctx = setupTest();
@@ -30,7 +47,7 @@ test('it restores the session hooks and captions if the HTTP port is occupied', 
   onTestFinished(() => listener.stop(true));
 
   const nixie = await startInProcessNixie({
-    extraConfig: ctx.config,
+    extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:studio'],
     beforeStart: async (files) => {
       const config = await readFile(files.configPath, 'utf8');
 
@@ -51,7 +68,7 @@ test('it closes a live session on the supplied speech layer when the server stop
   const ctx = setupTest();
 
   const nixie = await startInProcessNixie({
-    extraConfig: ctx.config,
+    extraConfig: ['voice:', '  provider: grok-voice', '  credential: deployment:studio'],
     speech: ctx.speech,
     beforeStart: async (files) => {
       const root = join(dirname(files.dataDir), 'definitions');

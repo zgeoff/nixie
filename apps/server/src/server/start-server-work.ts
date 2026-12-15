@@ -23,15 +23,17 @@ export async function startServerWork(options: ServerPartsOptions): Promise<Serv
     features: listFeaturesOn(options.config),
   });
 
-  try {
-    await graph.waitFor('host_commands');
-  } catch (error) {
-    await work.stop();
+  const [reset] = await Promise.all([graph.waitFor('reset'), graph.waitFor('host_commands')]).catch(
+    async (error: unknown) => {
+      try {
+        await work.stop();
+      } catch (stopError) {
+        options.log('stop.failed', toErrorFields(stopError));
+      }
 
-    throw error;
-  }
-
-  const reset = await graph.waitFor('reset');
+      throw error;
+    },
+  );
 
   await options.cleanup.defer(() => work.stop());
 
