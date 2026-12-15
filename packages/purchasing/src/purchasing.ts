@@ -34,6 +34,7 @@ const merchantInput = z.object({ merchant: z.string() });
 const buyInput = z.object({
   merchant: z.string(),
   method: z.string(),
+  kind: z.string(),
   item: z.string().min(1),
   amount: z.number().int().positive(),
 });
@@ -81,8 +82,14 @@ export function purchasing(dependencies: PurchasingDependencies) {
   };
 
   const buy = operation({
-    help: 'Buy an item from a merchant with a payment method that offers returned. amount is in whole units and counts against the spending budget',
-    example: { merchant: 'seed-shop.example', method: 'card-1', item: 'Seed trays', amount: 12 },
+    help: 'Buy an item from a merchant with a payment method and its kind exactly as offers returned them. amount is in whole units and counts against the spending budget',
+    example: {
+      merchant: 'seed-shop.example',
+      method: 'card-1',
+      kind: 'card',
+      item: 'Seed trays',
+      amount: 12,
+    },
     input: buyInput,
     output: purchase,
     run: async (input, ctx) => {
@@ -100,11 +107,13 @@ export function purchasing(dependencies: PurchasingDependencies) {
 
         const methods = await readOffers(input.merchant);
 
-        const method = methods.find((candidate) => candidate.id === input.method);
+        const method = methods.find(
+          (candidate) => candidate.id === input.method && candidate.kind === input.kind,
+        );
 
         if (!method) {
           throw new Error(
-            `${input.method} is not offered at ${input.merchant}; offers lists the methods both sides accept`,
+            `${input.kind} method ${input.method} is not offered at ${input.merchant}; offers lists the methods both sides accept`,
           );
         }
 
@@ -121,7 +130,7 @@ export function purchasing(dependencies: PurchasingDependencies) {
           confirmation: receipt.confirmation,
         });
 
-        await Promise.allSettled([...listeners].map((listener) => notify(listener, saved)));
+        await Promise.allSettled([...listeners].map((listener) => notify(listener, { ...saved })));
 
         return saved;
       } catch (error) {

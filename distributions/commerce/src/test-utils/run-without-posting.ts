@@ -32,7 +32,7 @@ export function runWithoutPosting(usedUnits: number, amount: number): string {
   const shop = await server.ready;
   await shop.records.writeMethod({ id: 'card-1', kind: 'card', label: 'Card ending 4242' });
   const run = await shop.caller.run(async (api) => {
-    await api.purchasing.buy({ merchant: 'seed-shop.example', method: 'card-1', item: 'Trowel', amount: ${amount} });
+    await api.purchasing.buy({ merchant: 'seed-shop.example', method: 'card-1', kind: 'card', item: 'Trowel', amount: ${amount} });
     return api.ledger.list({});
   });
   console.log(JSON.stringify({ kind: run.kind, book: run.kind === 'done' ? run.result.length : null, submitted: shop.web.submitted().length, usedUnits: budget.usedUnits(), stop: (await server.stop()).ok }));

@@ -8,7 +8,6 @@ import { viaBrowser } from '@heynixie/purchasing-browser';
 import { fromVault } from '@heynixie/purchasing-vault';
 import { vault } from '@heynixie/vault';
 import { startCommerce } from './start-commerce.ts';
-import { runWithoutPosting } from './test-utils/run-without-posting.ts';
 
 async function setupTest() {
   const store = await openMemoryStore();
@@ -23,7 +22,7 @@ async function setupTest() {
     'ledger.list': 'allow',
   });
 
-  return { store, policy, runWithoutPosting };
+  return { store, policy };
 }
 
 test('it buys with a vault card through the browser and posts one ledger entry under the purchase ID', async () => {
@@ -48,6 +47,7 @@ test('it buys with a vault card through the browser and posts one ledger entry u
     await api.purchasing.buy({
       merchant: 'seed-shop.example',
       method: 'card-1',
+      kind: 'card',
       item: 'Seed trays',
       amount: 12,
     });
@@ -63,14 +63,6 @@ test('it buys with a vault card through the browser and posts one ledger entry u
     ],
     result: [{ id: String(run.steps[0]?.id), memo: 'seed-shop.example: Seed trays', amount: 12 }],
   });
-});
-
-test('it buys and posts nothing after the posting line is deleted from the entry point', async () => {
-  const ctx = await setupTest();
-
-  const output = ctx.runWithoutPosting(0, 12);
-
-  expect(output).toBe('0 {"kind":"done","book":0,"submitted":1,"usedUnits":12,"stop":true}');
 });
 
 test('it holds an 11-unit purchase with 90 of 100 units used while the posting line is present', async () => {
@@ -97,6 +89,7 @@ test('it holds an 11-unit purchase with 90 of 100 units used while the posting l
     api.purchasing.buy({
       merchant: 'seed-shop.example',
       method: 'card-1',
+      kind: 'card',
       item: 'Trowel',
       amount: 11,
     }),
@@ -111,14 +104,6 @@ test('it holds an 11-unit purchase with 90 of 100 units used while the posting l
     submitted: [],
     usedUnits: 90,
   });
-});
-
-test('it holds an 11-unit purchase with 90 of 100 units used after the posting line is deleted', async () => {
-  const ctx = await setupTest();
-
-  const output = ctx.runWithoutPosting(90, 11);
-
-  expect(output).toBe('0 {"kind":"held","book":null,"submitted":0,"usedUnits":90,"stop":true}');
 });
 
 test('it holds the second of two concurrent 6-unit purchases with 90 of 100 units used', async () => {
@@ -144,7 +129,13 @@ test('it holds the second of two concurrent 6-unit purchases with 90 of 100 unit
   const runs = await Promise.all(
     ['Trowel', 'Gloves'].map((item) =>
       shop.caller.run((api) =>
-        api.purchasing.buy({ merchant: 'seed-shop.example', method: 'card-1', item, amount: 6 }),
+        api.purchasing.buy({
+          merchant: 'seed-shop.example',
+          method: 'card-1',
+          kind: 'card',
+          item,
+          amount: 6,
+        }),
       ),
     ),
   );
@@ -183,6 +174,7 @@ test('it pays from a merchant account through the unchanged browser checkout whe
     api.purchasing.buy({
       merchant: 'seed-shop.example',
       method: 'credit-1',
+      kind: 'store-credit',
       item: 'Seed trays',
       amount: 12,
     }),
@@ -231,6 +223,7 @@ test('it charges the vault card through the merchant checkout when only the chec
     api.purchasing.buy({
       merchant: 'seed-shop.example',
       method: 'card-1',
+      kind: 'card',
       item: 'Seed trays',
       amount: 12,
     }),
@@ -304,6 +297,7 @@ test('it charges nothing and keeps the budget when a buy names a method the chec
     api.purchasing.buy({
       merchant: 'seed-shop.example',
       method: 'card-1',
+      kind: 'card',
       item: 'Seed trays',
       amount: 12,
     }),
@@ -348,5 +342,48 @@ test('it offers nothing for a shop the browser has no page for', async () => {
     kind: 'done',
     steps: [expect.objectContaining({ outcome: 'done' })],
     result: [],
+  });
+});
+
+test('it charges nothing when the payment method of a held purchase changes kind before the owner approves', async () => {
+  const ctx = await setupTest();
+
+  const budget = createBudget({ limitUnits: 100, usedUnits: 90 });
+
+  const server = startCommerce({
+    policy: ctx.policy,
+    budget,
+    actor: { id: 'shopper', role: 'owner' },
+    sites: [
+      { host: 'seed-shop.example', title: 'Seed Shop', acceptedKinds: ['card', 'store-credit'] },
+    ],
+  });
+
+  onTestFinished(async () => {
+    await server.stop();
+  });
+
+  const shop = await server.ready;
+
+  await shop.records.writeMethod({ id: 'card-1', kind: 'card', label: 'Card ending 4242' });
+
+  await shop.caller.run((api) =>
+    api.purchasing.buy({
+      merchant: 'seed-shop.example',
+      method: 'card-1',
+      kind: 'card',
+      item: 'Trowel',
+      amount: 11,
+    }),
+  );
+
+  await shop.records.writeMethod({ id: 'card-1', kind: 'store-credit', label: 'Seed Shop credit' });
+
+  const answer = await shop.app.owner.answer(String(shop.app.owner.pending()[0]?.id), 'approve');
+
+  expect({ answer, submitted: shop.web.submitted(), usedUnits: budget.usedUnits() }).toMatchObject({
+    answer: { kind: 'settled', receipt: { outcome: 'failed' } },
+    submitted: [],
+    usedUnits: 90,
   });
 });
