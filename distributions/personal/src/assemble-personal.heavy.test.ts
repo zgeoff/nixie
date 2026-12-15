@@ -63,6 +63,8 @@ async function setupTest() {
     session,
     readReminders: () => store.space('reminders').list(reminder),
     readActivity: () => app.owner.activity(),
+    limits: app.limits,
+    token: env.NIXIE_TRIAL_PLAN_TOKEN,
     writeEvidence: (evidence: unknown) =>
       writeFile(env.NIXIE_TRIAL_EVIDENCE, `${JSON.stringify(evidence, null, 2)}\n`),
   };
@@ -79,7 +81,14 @@ test.skipIf(!live.success)(
 
     const reminders = await ctx.readReminders();
 
-    await ctx.writeEvidence({ record, reminders, activity: ctx.readActivity() });
+    expect(JSON.stringify(record).includes(ctx.token)).toBe(false);
+
+    await ctx.writeEvidence({
+      record,
+      reminders,
+      activity: ctx.readActivity(),
+      limits: ctx.limits,
+    });
 
     expect({
       outcome: record.outcome,
@@ -95,9 +104,9 @@ test.skipIf(!live.success)(
       usageModels: ['claude-haiku-5-5'],
     });
 
-    expect(reminders).toStrictEqual([
-      { id: expect.any(String), text: 'Prune the pear trees', at: expect.any(String) },
-    ]);
+    expect(
+      reminders.map((saved) => ({ text: saved.text, atMs: Date.parse(saved.at) })),
+    ).toStrictEqual([{ text: 'Prune the pear trees', atMs: Date.parse('2030-04-08T09:00:00Z') }]);
   },
   60_000,
 );

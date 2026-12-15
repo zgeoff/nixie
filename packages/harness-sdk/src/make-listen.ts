@@ -3,6 +3,7 @@ import { BUILTIN_TOOL_NAMES, createSdkMcpServer, tool } from '@anthropic-ai/clau
 import type { Execute, Run, TurnRecord } from '@heynixie/core';
 import { formatIndex } from '@heynixie/core';
 import { z } from 'zod';
+import { buildRedactedRecord } from './build-redacted-record.ts';
 import { buildTurnState } from './build-turn-state.ts';
 import { collectMessage } from './collect-message.ts';
 import { MODEL, SERVER_NAME, TOOL_NAME, VISIBLE_TOOL } from './constants.ts';
@@ -30,6 +31,10 @@ export function makeListen(query: Query, settings: HarnessSettings): SDKListen {
         await Promise.allSettled(inFlight);
       },
       ask: (text) => {
+        if (session.signal.aborted) {
+          return Promise.reject(new Error('the session is closed'));
+        }
+
         const turn = runTurn(turnContext, text);
 
         inFlight.add(turn);
@@ -101,7 +106,7 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
     ? 'the turn was stopped'
     : 'the session ended without a result';
 
-  return {
+  const record: SDKTurnRecord = {
     model: state.evidence.initModel,
     tools: state.evidence.visibleTools,
     calls: [...gate.calls],
@@ -110,6 +115,8 @@ async function runTurn(context: TurnContext, text: string): Promise<SDKTurnRecor
     reason: state.outcome === 'pending' ? endReason : state.reason,
     evidence: state.evidence,
   };
+
+  return buildRedactedRecord(record, context.settings.oauthToken);
 }
 
 const MAX_TURNS = 8;

@@ -33,6 +33,8 @@ export interface FakeTurn {
   skipInit?: boolean;
   startupFailure?: SDKStartupFailureReason;
 
+  throwText?: string;
+
   // Calls execute while the harness tears the refused turn down, as a late MCP request would.
   callInTeardown?: boolean;
 
@@ -130,6 +132,10 @@ async function* runFakeQuery(
     seen.toolResults.push(detached);
 
     return;
+  }
+
+  if (turn.throwText !== undefined) {
+    throw new Error(turn.throwText);
   }
 
   if (turn.hang === true) {

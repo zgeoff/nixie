@@ -363,3 +363,47 @@ test('it settles close only after the running turn ends', async () => {
 
   expect(Bun.peek.status(pending)).toBe('fulfilled');
 });
+
+test.each([
+  [{ throwText: 'request failed with header Bearer fake-plan-token' }],
+  [{ resultError: 'API Error: 401 for token fake-plan-token' }],
+])('it keeps the plan token out of the turn record when the CLI echoes it: %o', async (fields) => {
+  const ctx = setupTest({ programs: [], ...fields }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+  const record = await session.ask('Hello.');
+
+  expect({
+    leaked: JSON.stringify(record).includes('fake-plan-token'),
+    redacted: record.reason.includes('[redacted]'),
+  }).toStrictEqual({ leaked: false, redacted: true });
+});
+
+test('it rejects an ask after close and starts no Claude Code session', async () => {
+  const ctx = setupTest({ programs: [] }, []);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.close();
+
+  const asked = session.ask('Hello.');
+
+  expect(asked).rejects.toThrow('the session is closed');
+  expect(ctx.claude.seen.options).toStrictEqual([]);
+});
+
+test('it hands the model a 16,000-character result whole', async () => {
+  const result = 'x'.repeat(16_000);
+  const ctx = setupTest({ programs: ['return 1'] }, [{ kind: 'done', steps: [], result }]);
+
+  const session = await ctx.listen(ctx.fake.execute, new AbortController().signal);
+
+  await session.ask('Hello.');
+
+  expect(ctx.claude.seen.toolResults).toStrictEqual([
+    {
+      content: [{ type: 'text', text: JSON.stringify({ kind: 'done', steps: [], result }) }],
+      isError: false,
+    },
+  ]);
+});
