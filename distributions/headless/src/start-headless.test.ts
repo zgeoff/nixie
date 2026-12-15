@@ -141,8 +141,6 @@ test('it reaches no model, harness, evaluator, chat or voice package', () => {
     '@heynixie/fixtures',
     '@heynixie/mail',
     '@zgeoff/std',
-    'tiny-invariant',
-    'ts-pattern',
     'zod',
   ]);
 });
