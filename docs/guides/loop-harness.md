@@ -73,6 +73,29 @@ To inspect a turn in the conversation, use **Show what the model was sent**. Loo
 `request_ended` in the step details. You cannot tell which input the provider received from the
 event name alone.
 
+## Show what the assistant is working on
+
+Choose a profile you trust with the assistant’s persona and recent tool inputs and results. Even
+after nixie removes known secrets, the provider can see personal details.
+
+To show a short line beside the spinner during longer turns, add `activity` to `models.roles`.
+Restart nixie. In this example, `brief` is an existing profile.
+
+```yaml
+models:
+  roles:
+    conversation: main
+    activity: brief
+```
+
+Keep a conversation or task open while the assistant uses tools. After six seconds you might see
+_Looking for a quiet campsite…_ beside the spinner. The model can guess wrong. Expand the steps to
+see what happened.
+
+For each update, nixie sends a separate model request. The request counts against shared provider
+limits without using the task’s allowance. Omit `activity` to skip those requests and show only the
+spinner.
+
 ## Run a role on a Claude plan login
 
 1. Supply the plan's token as you supply an API key

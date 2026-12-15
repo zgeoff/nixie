@@ -55,6 +55,7 @@ export function createLiveProcedures(context: APIContext) {
             lastEventID: options.lastEventId,
             thread: input.thread,
             clipPayloads: input.clipPayloads,
+            activity: input.activity,
             signal,
             buildUnauthorized: options.errors.UNAUTHORIZED,
           }),

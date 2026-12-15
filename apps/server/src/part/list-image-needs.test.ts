@@ -47,6 +47,16 @@ test('it needs the image of the profile that a role names', async () => {
   ]);
 });
 
+test('it includes a profile used only for live activity', async () => {
+  const ctx = await setupTest();
+  const config = await ctx.loadConfig({ roleModelURLs: { activity: 'http://127.0.0.1:9' } });
+
+  expect(listImageNeeds(config, [])).toStrictEqual([
+    { key: 'loop', neededBy: 'the profile scripted on the loop harness' },
+    { key: 'loop', neededBy: 'the profile scripted-activity on the loop harness' },
+  ]);
+});
+
 test('it needs the image of a selectable profile', async () => {
   const ctx = await setupTest();
   const config = await ctx.loadConfig({ selectableModelURLs: { sonnet: 'http://127.0.0.1:9' } });

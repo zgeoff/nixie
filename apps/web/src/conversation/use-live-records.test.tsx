@@ -1,6 +1,7 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
 import { HttpResponse, delay, http } from 'msw';
+import { mockLive, publishMockActivity } from '../mocks/mock-live';
 import { server } from '../mocks/server';
 import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
@@ -101,7 +102,137 @@ test('it catches up after the stream drops, with no gap and no repeat', async ()
   );
 
   expect(ctx.follows).toHaveBeenLastCalledWith({
-    json: { afterSequence: one.sequence, clipPayloads: true, thread: 'conversation' },
+    json: {
+      activity: true,
+      afterSequence: one.sequence,
+      clipPayloads: true,
+      thread: 'conversation',
+    },
+  });
+});
+
+test('it follows records alone when an older server rejects the activity option', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  server.use(
+    http.post(
+      '*/rpc/live/follow',
+      () =>
+        HttpResponse.json(
+          { json: { defined: false, code: 'BAD_REQUEST', status: 400, message: 'Unknown field' } },
+          { status: 400 },
+        ),
+      { once: true },
+    ),
+  );
+
+  const hook = renderHook(() => ctx.useRecords(0), { startTimer: ctx.timer.startTimer });
+
+  await store.records.create({ kind: 'tool_called' });
+
+  await waitFor(() => {
+    expect(hook.result.current.records).toHaveLength(1);
+  });
+
+  expect(ctx.follows).toHaveBeenLastCalledWith({
+    json: { afterSequence: 0, clipPayloads: true, thread: 'conversation' },
+  });
+});
+
+test('it keeps following records from the same cursor without activity while hidden', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const hook = renderHook(() => ctx.useRecords(0));
+
+  const call = await store.records.create({ kind: 'tool_called' });
+
+  await waitFor(() => {
+    expect(hook.result.current.records).toHaveLength(1);
+  });
+
+  publishMockActivity('conversation', 'Sorting the seeds…');
+
+  await waitFor(() => {
+    expect(hook.result.current.activityText).toBe('Sorting the seeds…');
+  });
+
+  Object.defineProperty(globalThis.document, 'visibilityState', {
+    configurable: true,
+    get: () => 'hidden',
+  });
+
+  onTestFinished(() => {
+    Reflect.deleteProperty(globalThis.document, 'visibilityState');
+  });
+
+  globalThis.document.dispatchEvent(new Event('visibilitychange'));
+
+  await waitFor(() => {
+    expect(ctx.follows).toHaveBeenLastCalledWith({
+      json: { afterSequence: call.sequence, clipPayloads: true, thread: 'conversation' },
+    });
+  });
+
+  expect(hook.result.current.activityText).toBeNull();
+});
+
+test.each(['record.forget_started', 'model.turn_ended', 'log_reset'])(
+  'it drops the activity line on %s without waiting for another line',
+  async (kind) => {
+    const ctx = setupTest();
+
+    await createDeviceSession();
+
+    const hook = renderHook(() => ctx.useRecords(0));
+
+    const call = await store.records.create({ kind: 'tool_called' });
+
+    await waitFor(() => {
+      expect(hook.result.current.records).toHaveLength(1);
+    });
+
+    publishMockActivity('conversation', 'Sorting by colour…');
+
+    await waitFor(() => {
+      expect(hook.result.current.activityText).toBe('Sorting by colour…');
+    });
+
+    const removal = kind === 'record.forget_started' ? { forget: { sequence: call.sequence } } : {};
+
+    await store.records.create({ kind, ...removal });
+
+    await waitFor(() => {
+      expect(hook.result.current.activityText).toBeNull();
+    });
+  },
+);
+
+test('it drops the activity line when the connection breaks', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const hook = renderHook(() => ctx.useRecords(0));
+
+  await waitFor(() => {
+    expect(mockLive.openCount).toBe(1);
+  });
+
+  publishMockActivity('conversation', 'Finding the footpath…');
+
+  await waitFor(() => {
+    expect(hook.result.current.activityText).toBe('Finding the footpath…');
+  });
+
+  server.use(http.post('*/rpc/live/follow', () => HttpResponse.error()));
+  globalThis.dispatchEvent(new Event('online'));
+
+  await waitFor(() => {
+    expect(hook.result.current.activityText).toBeNull();
   });
 });
 

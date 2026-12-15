@@ -196,6 +196,7 @@ export function Conversation(props: ConversationProps): ReactNode {
       >
         <ConversationList
           {...linkedOptions}
+          activityText={conversation.activityText}
           entries={entries}
           notices={notices.notices}
           onDiscard={outbox.discard}

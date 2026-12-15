@@ -33,8 +33,14 @@ export function listImageNeeds(
     profiles.set(profile.id, profile);
   }
 
-  for (const selectable of config.models.selectable) {
-    const profile = config.models.profiles[selectable.profile];
+  const optional = config.models.selectable.map((entry) => entry.profile);
+
+  if (config.models.roles.activity !== undefined) {
+    optional.push(config.models.roles.activity);
+  }
+
+  for (const id of optional) {
+    const profile = config.models.profiles[id];
 
     if (profile !== undefined) {
       profiles.set(profile.id, profile);

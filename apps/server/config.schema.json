@@ -351,6 +351,10 @@
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9-]*$"
             },
+            "activity": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
             "worker": {
               "not": {}
             },
