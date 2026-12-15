@@ -38,7 +38,11 @@ export async function createTestClient(
   const url = `http://127.0.0.1:${String(listening['port'])}`;
 
   const signedOut = createORPCClient<ContractClient>(
-    buildRPCLink({ baseURL: url, headers: { [clientHeaderName]: 'test' } }),
+    buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
+      baseURL: url,
+      headers: { [clientHeaderName]: 'test' },
+    }),
   );
 
   const session = await signedOut.sessions.enrol({
@@ -50,6 +54,7 @@ export async function createTestClient(
 
   const client = createORPCClient<ContractClient>(
     buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
       baseURL: url,
       headers: { [clientHeaderName]: 'test', authorization: `Bearer ${session.token ?? ''}` },
     }),
@@ -69,10 +74,15 @@ async function createSignedInClient(nixie: LogEventSource, token: string): Promi
   return {
     url,
     signedOut: createORPCClient<ContractClient>(
-      buildRPCLink({ baseURL: url, headers: { [clientHeaderName]: 'test' } }),
+      buildRPCLink({
+        fetch: (input, init) => fetch(input, init),
+        baseURL: url,
+        headers: { [clientHeaderName]: 'test' },
+      }),
     ),
     client: createORPCClient<ContractClient>(
       buildRPCLink({
+        fetch: (input, init) => fetch(input, init),
         baseURL: url,
         headers: { [clientHeaderName]: 'test', authorization: `Bearer ${token}` },
       }),

@@ -5,6 +5,7 @@ import { createORPCClient } from '@orpc/client';
 export function buildTestClient(url: string, token?: string, origin?: string): ContractClient {
   return createORPCClient<ContractClient>(
     buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
       baseURL: url,
       headers: {
         [clientHeaderName]: 'test',

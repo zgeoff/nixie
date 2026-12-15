@@ -1,4 +1,4 @@
-import type { ContractClient } from '@heynixie/contract';
+import type { ContractClient, LinkFetch } from '@heynixie/contract';
 import {
   buildRPCLink,
   clientHeaderName,
@@ -18,11 +18,15 @@ const returnHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-refe
 // Finishes a consent that Google sent the browser back from, as the browser's own session. A state
 // that starts with the MCP prefix is the sign-in of an MCP server. Nothing here logs the URL, which
 // holds the state and the code.
-export async function handleGoogleReturn(apiURL: string, request: Request): Promise<Response> {
+export async function handleGoogleReturn(
+  apiURL: string,
+  send: LinkFetch,
+  request: Request,
+): Promise<Response> {
   const query = new URL(request.url).searchParams;
 
   if (query.get('state')?.startsWith(mcpSignInStatePrefix) === true) {
-    return handleMcpReturn(apiURL, request);
+    return handleMcpReturn(apiURL, send, request);
   }
 
   const sessionToken = new Bun.CookieMap(request.headers.get('cookie') ?? '').get(
@@ -32,6 +36,7 @@ export async function handleGoogleReturn(apiURL: string, request: Request): Prom
   const client = createORPCClient<ContractClient>(
     buildRPCLink({
       baseURL: apiURL,
+      fetch: send,
       headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
     }),
   );

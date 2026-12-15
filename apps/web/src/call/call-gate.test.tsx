@@ -8,11 +8,13 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
+import { systemClock } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { featureStore } from '../test-utils/mocks/feature-store';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { NixieClientContext } from '../utils/nixie-client-context';
 import { CallContext } from './call-context';
 import { CallGate } from './call-gate';
@@ -20,7 +22,7 @@ import { CallGate } from './call-gate';
 async function setupTest() {
   await createDeviceSession();
 
-  const client = buildBrowserClient();
+  const client = buildBrowserClient(sendTestRequest);
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -62,7 +64,7 @@ async function setupTest() {
     renderGate: () =>
       render(
         <QueryClientProvider client={queryClient}>
-          <NixieClientContext value={{ client, queryUtils }}>
+          <NixieClientContext value={{ client, clock: systemClock, queryUtils }}>
             <RouterProvider router={router} />
           </NixieClientContext>
         </QueryClientProvider>,

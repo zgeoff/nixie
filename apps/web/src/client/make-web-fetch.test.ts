@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { makeWebFetch } from './make-web-fetch';
 
 test.each(['/voice/audio.js', '/voice/create-interrupt-detector.js'])(
@@ -7,6 +8,7 @@ test.each(['/voice/audio.js', '/voice/create-interrupt-detector.js'])(
   async (path) => {
     const webFetch = makeWebFetch({
       apiURL: 'https://api.example.test',
+      fetch: sendTestRequest,
       clientDir: join(import.meta.dir, '../../public'),
       startFetch: () => new Response('missing', { status: 404 }),
     });
@@ -18,3 +20,23 @@ test.each(['/voice/audio.js', '/voice/create-interrupt-detector.js'])(
     expect(response.headers.get('cache-control')).toBe('no-cache');
   },
 );
+
+test('it probes the API through the fetch it is given', async () => {
+  const sent: string[] = [];
+
+  const webFetch = makeWebFetch({
+    apiURL: 'https://api.example.test',
+    fetch: (url) => {
+      sent.push(url);
+
+      return Promise.resolve(Response.json({ json: { sessions: [] } }));
+    },
+    clientDir: join(import.meta.dir, '../../public'),
+    startFetch: () => new Response('missing', { status: 404 }),
+  });
+
+  await webFetch(new Request('https://web.example.test/health/ready'));
+
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toStartWith('https://api.example.test/rpc/');
+});

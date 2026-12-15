@@ -35,7 +35,7 @@ export function CallProvider(props: CallProviderProps): ReactNode {
       calls: nixie.client.calls,
       environment,
       startTimer,
-      now: Date.now,
+      now: () => nixie.clock.now(),
       isCovered: lock?.isCovered,
     }),
   );

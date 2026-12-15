@@ -1,5 +1,6 @@
 import type { ContractClient } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
+import type { Clock } from '@zgeoff/std';
 import { askAssertion } from '../passkey/ask-assertion';
 import type { LockState, LockView } from './client-lock-context';
 
@@ -7,6 +8,7 @@ const pendingKey = 'nixie-pending-lock';
 const changedKey = 'nixie-lock-changed';
 
 interface LockOptions {
+  readonly clock: Clock;
   readonly sessions: ContractClient['sessions'];
   readonly onCover: () => void;
   readonly onReopen: () => Promise<void>;
@@ -95,7 +97,10 @@ export function createClientLock(options: LockOptions) {
       mustRefresh = false;
     }
 
-    if (pending() === state.sessionID || (deadlineMs !== null && deadlineMs <= Date.now())) {
+    if (
+      pending() === state.sessionID ||
+      (deadlineMs !== null && deadlineMs <= options.clock.now())
+    ) {
       cover();
 
       timer = setTimeout(check, 100);
@@ -107,7 +112,7 @@ export function createClientLock(options: LockOptions) {
       timer = setTimeout(() => {
         cover();
         check();
-      }, deadlineMs - Date.now());
+      }, deadlineMs - options.clock.now());
     }
 
     publish({ phase: 'open', state, pending: false });
@@ -115,7 +120,7 @@ export function createClientLock(options: LockOptions) {
 
   const readStatus = async (activity: boolean) => {
     const mine = ++revision;
-    const startMs = Date.now();
+    const startMs = options.clock.now();
 
     try {
       const state =
@@ -238,7 +243,7 @@ export function createClientLock(options: LockOptions) {
     }
 
     if (
-      (deadlineMs !== null && Date.now() >= deadlineMs) ||
+      (deadlineMs !== null && options.clock.now() >= deadlineMs) ||
       view.phase !== 'open' ||
       (view.state !== null && pending() === view.state.sessionID)
     ) {
@@ -253,7 +258,7 @@ export function createClientLock(options: LockOptions) {
       return;
     }
 
-    const nowMs = Date.now();
+    const nowMs = options.clock.now();
 
     if (nowMs >= deadlineMs) {
       cover();

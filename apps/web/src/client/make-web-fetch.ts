@@ -1,5 +1,5 @@
 import { join, sep } from 'node:path';
-import type { ContractClient } from '@heynixie/contract';
+import type { ContractClient, LinkFetch } from '@heynixie/contract';
 import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
 import { googleReturnPath, handleGoogleReturn } from './handle-google-return';
@@ -7,12 +7,14 @@ import { googleReturnPath, handleGoogleReturn } from './handle-google-return';
 export interface WebFetchOptions {
   readonly apiURL: string;
 
+  readonly fetch: LinkFetch;
+
   readonly clientDir: string;
   readonly startFetch: (request: Request) => Promise<Response> | Response;
 }
 
 export function makeWebFetch(options: WebFetchOptions) {
-  const probe = buildProbeClient(options.apiURL);
+  const probe = buildProbeClient(options.apiURL, options.fetch);
 
   return async (request: Request): Promise<Response> => {
     const pathname = new URL(request.url).pathname;
@@ -26,7 +28,7 @@ export function makeWebFetch(options: WebFetchOptions) {
     }
 
     if (pathname === googleReturnPath && request.method === 'GET') {
-      return handleGoogleReturn(options.apiURL, request);
+      return handleGoogleReturn(options.apiURL, options.fetch, request);
     }
 
     const asset = await readBrowserAsset(options.clientDir, pathname);
@@ -45,9 +47,9 @@ export function makeWebFetch(options: WebFetchOptions) {
   };
 }
 
-function buildProbeClient(apiURL: string): ContractClient {
+function buildProbeClient(apiURL: string, send: LinkFetch): ContractClient {
   return createORPCClient<ContractClient>(
-    buildRPCLink({ baseURL: apiURL, headers: { [clientHeaderName]: 'web' } }),
+    buildRPCLink({ baseURL: apiURL, fetch: send, headers: { [clientHeaderName]: 'web' } }),
   );
 }
 

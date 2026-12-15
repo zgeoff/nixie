@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../styled-system/css';
+import { useNixieClient } from '../utils/use-nixie-client';
 import type { DeferSettings } from './build-defer-times';
 import { buildDeferTimes, isDeferBeforeDeadline, isDeferInRange } from './build-defer-times';
 
@@ -18,6 +19,7 @@ const options = css({ display: 'flex', flexWrap: 'wrap', gap: '2' });
 const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' });
 
 export function ApprovalDeferMenu(props: ApprovalDeferMenuProps): ReactNode {
+  const nixie = useNixieClient();
   const [isOpen, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [custom, setCustom] = useState('');
@@ -36,7 +38,7 @@ export function ApprovalDeferMenu(props: ApprovalDeferMenuProps): ReactNode {
     );
   }
 
-  const now = new Date();
+  const now = new Date(nixie.clock.now());
 
   const times = buildDeferTimes(now, props.settings);
   const trimmed = note.trim();

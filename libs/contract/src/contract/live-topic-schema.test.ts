@@ -28,7 +28,9 @@ function setupTest() {
 
   // the query utils that the web client builds, over a client that sends nothing
   const queryUtils = buildQueryUtils(
-    createORPCClient<ContractClient>(buildRPCLink({ baseURL: 'http://127.0.0.1' })),
+    createORPCClient<ContractClient>(
+      buildRPCLink({ fetch: (input, init) => fetch(input, init), baseURL: 'http://127.0.0.1' }),
+    ),
   );
 
   return { unfollowedRoots, queryUtils, roots: Object.keys(contract) };

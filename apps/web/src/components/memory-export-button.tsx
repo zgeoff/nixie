@@ -18,7 +18,7 @@ export function MemoryExportButton(): ReactNode {
     mutationFn: () => {
       writing.current = new AbortController();
 
-      return writeExportFile(nixie.client, actionID, writing.current.signal);
+      return writeExportFile(nixie, actionID, writing.current.signal);
     },
     onSuccess: (outcome) => {
       if (outcome === 'saved') {
@@ -46,8 +46,6 @@ export function MemoryExportButton(): ReactNode {
 
 type ExportOutcome = 'saved' | 'cancelled';
 
-type NixieClient = ReturnType<typeof useNixieClient>['client'];
-
 interface FileType {
   readonly description: string;
   readonly accept: Readonly<Record<string, readonly string[]>>;
@@ -58,15 +56,15 @@ const jsonTypes: readonly FileType[] = [
 ];
 
 async function writeExportFile(
-  client: NixieClient,
+  nixie: ReturnType<typeof useNixieClient>,
   actionID: string,
   signal: AbortSignal,
 ): Promise<ExportOutcome> {
-  const fileName = `nixie-memory-${new Date().toISOString().slice(0, 10)}.json`;
+  const fileName = `nixie-memory-${new Date(nixie.clock.now()).toISOString().slice(0, 10)}.json`;
   const showSaveFilePicker = findSaveFilePicker();
 
   if (showSaveFilePicker === null) {
-    await writeDownload(client, actionID, fileName, signal);
+    await writeDownload(nixie.client, actionID, fileName, signal);
 
     return 'saved';
   }
@@ -85,7 +83,7 @@ async function writeExportFile(
     return 'cancelled';
   }
 
-  await writePickedFile(handle, client, actionID, signal);
+  await writePickedFile(handle, nixie.client, actionID, signal);
 
   return 'saved';
 }
@@ -96,6 +94,8 @@ function findSaveFilePicker(): ShowSaveFilePicker | null {
   // The browser refuses a call to the picker with no window as its receiver.
   return picker === undefined ? null : picker.bind(globalThis);
 }
+
+type NixieClient = ReturnType<typeof useNixieClient>['client'];
 
 async function writeDownload(
   client: NixieClient,

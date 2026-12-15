@@ -18,7 +18,7 @@ export function useSendPageEvent(): (send: PageEventSend) => void {
   const sent = useRef(new Map<string, number[]>());
 
   return (send) => {
-    const nowMs = Date.now();
+    const nowMs = nixie.clock.now();
     const earlier = sent.current.get(send.region) ?? [];
 
     if (!canSendEvent(earlier, nowMs)) {

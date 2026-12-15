@@ -2,16 +2,18 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { buildQueryUtils } from '@heynixie/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
+import { systemClock } from '@zgeoff/std';
 import { act } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { buildBrowserClient } from '../client/build-browser-client';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { NixieClientContext } from '../utils/nixie-client-context';
 import { PasskeyAddForm } from './passkey-add-form';
 
 function setupTest() {
-  const client = buildBrowserClient();
-  const nixie = { client, queryUtils: buildQueryUtils(client) };
+  const client = buildBrowserClient(sendTestRequest);
+  const nixie = { client, clock: systemClock, queryUtils: buildQueryUtils(client) };
 
   const queryClient = new QueryClient();
 

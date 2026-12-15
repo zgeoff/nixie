@@ -47,7 +47,13 @@ function RootDocument(): ReactNode {
         <HeadContent />
       </head>
       <body className={documentBody}>
-        <NixieClientContext value={{ client: context.client, queryUtils: context.queryUtils }}>
+        <NixieClientContext
+          value={{
+            client: context.client,
+            clock: context.clock,
+            queryUtils: context.queryUtils,
+          }}
+        >
           <LiveProvider>
             <ClientLockProvider>
               <CallGate>

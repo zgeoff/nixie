@@ -60,6 +60,7 @@ test('it reads a message removed through the API as removed after nixie restarts
 
   const client = createORPCClient<ContractClient>(
     buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
       baseURL: `http://127.0.0.1:${String(listening['port'])}`,
       headers: { [clientHeaderName]: 'test', authorization: `Bearer ${api.token}` },
     }),

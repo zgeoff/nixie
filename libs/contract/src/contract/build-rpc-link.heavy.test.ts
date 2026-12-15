@@ -34,7 +34,10 @@ function setupTest() {
 
 test('it sends a call to the rpc path under the base URL', async () => {
   const ctx = setupTest();
-  const client = createORPCClient<ContractClient>(buildRPCLink({ baseURL: ctx.origin }));
+
+  const client = createORPCClient<ContractClient>(
+    buildRPCLink({ fetch: (input, init) => fetch(input, init), baseURL: ctx.origin }),
+  );
 
   const listed = await client.sessions.list();
 
@@ -49,7 +52,10 @@ test('it keeps the path prefix and the query string of the base URL on a call', 
   const ctx = setupTest();
 
   const client = createORPCClient<ContractClient>(
-    buildRPCLink({ baseURL: `${ctx.origin}/garden/shed/?bed=north&row=2` }),
+    buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
+      baseURL: `${ctx.origin}/garden/shed/?bed=north&row=2`,
+    }),
   );
 
   await client.sessions.list();
@@ -62,7 +68,10 @@ test('it keeps the path prefix and the query string of the base URL on a call', 
 test('it reads the base URL again for each call', async () => {
   const ctx = setupTest();
   const base = { url: `${ctx.origin}/first` };
-  const client = createORPCClient<ContractClient>(buildRPCLink({ baseURL: () => base.url }));
+
+  const client = createORPCClient<ContractClient>(
+    buildRPCLink({ fetch: (input, init) => fetch(input, init), baseURL: () => base.url }),
+  );
 
   await client.sessions.list();
 
@@ -85,7 +94,10 @@ test('it takes the origin and the path of a call from one read of the base URL',
   const reads = [`${ctx.origin}/first`, `${other.url.origin}/second`];
 
   const client = createORPCClient<ContractClient>(
-    buildRPCLink({ baseURL: () => reads.shift() ?? `${other.url.origin}/third` }),
+    buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
+      baseURL: () => reads.shift() ?? `${other.url.origin}/third`,
+    }),
   );
 
   await client.sessions.list();
@@ -101,6 +113,7 @@ test('it gives a headers callback every property of the context the caller passe
 
   const client = createORPCClient<ContractClient>(
     buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
       baseURL: ctx.origin,
       headers: (options) => ({
         authorization: `Bearer ${String(Reflect.get(options.context, 'grower'))}`,
@@ -123,7 +136,11 @@ test.each([301, 302, 303, 307, 308])(
       new Response(null, { status, headers: { location: `${other.origin}/rpc/sessions/list` } });
 
     const client = createORPCClient<ContractClient>(
-      buildRPCLink({ baseURL: ctx.origin, headers: { authorization: 'Bearer seedling' } }),
+      buildRPCLink({
+        fetch: (input, init) => fetch(input, init),
+        baseURL: ctx.origin,
+        headers: { authorization: 'Bearer seedling' },
+      }),
     );
 
     const outcome = await client.sessions.list().catch((error: unknown) => error);
@@ -178,7 +195,9 @@ test.each([
 
   ctx.answer.respond = () => new Response('the client header is missing', { status });
 
-  const client = createORPCClient<ContractClient>(buildRPCLink({ baseURL: ctx.origin }));
+  const client = createORPCClient<ContractClient>(
+    buildRPCLink({ fetch: (input, init) => fetch(input, init), baseURL: ctx.origin }),
+  );
 
   const outcome = await client.sessions.list().catch((error: unknown) => error);
 

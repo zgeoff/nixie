@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { connectionStore } from '../test-utils/mocks/connection-store';
 import { featureStore } from '../test-utils/mocks/feature-store';
 import { store } from '../test-utils/mocks/store';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { handleGoogleReturn } from './handle-google-return';
 
@@ -18,6 +19,7 @@ async function setupTest() {
     handleReturn: (query: string, cookie: string | null) =>
       handleGoogleReturn(
         api.url,
+        sendTestRequest,
         new Request(`http://web.test/connections/google/return${query}`, {
           headers: cookie === null ? {} : { cookie },
         }),

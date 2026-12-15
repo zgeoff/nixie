@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mcpStore } from '../test-utils/mocks/mcp-store';
 import { store } from '../test-utils/mocks/store';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { handleMcpReturn } from './handle-mcp-return';
 
@@ -16,6 +17,7 @@ async function setupTest() {
     handleReturn: (query: string, cookie: string | null) =>
       handleMcpReturn(
         api.url,
+        sendTestRequest,
         new Request(`http://web.test/connections/google/return${query}`, {
           headers: cookie === null ? {} : { cookie },
         }),

@@ -17,6 +17,7 @@ export function ClientLockProvider(props: ClientLockProviderProps): ReactNode {
 
   const [lock] = useState(() =>
     createClientLock({
+      clock: nixie.clock,
       sessions: nixie.client.sessions,
       onCover: () => {
         document.title = 'nixie';

@@ -5,6 +5,7 @@ import { buildBrowserClient } from '../client/build-browser-client';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { server } from '../test-utils/mocks/server';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { subscribeToDeviceEvents } from './subscribe-to-device-events';
 
 interface Handlers {
@@ -28,7 +29,7 @@ function setupTest() {
     timer,
     subscribe: (handlers: Handlers) =>
       subscribeToDeviceEvents({
-        client: buildBrowserClient(),
+        client: buildBrowserClient(sendTestRequest),
         readPixels: () => ({ width: 1920, height: 480, pixelRatio: 1 }),
         onConnection: handlers.onConnection,
         onEvent: handlers.onEvent,

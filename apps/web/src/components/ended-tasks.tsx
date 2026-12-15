@@ -28,7 +28,7 @@ const link = css({ color: 'link', textDecoration: 'underline' });
 export function EndedTasks(): ReactNode {
   const nixie = useNixieClient();
   const isHydrated = useIsHydrated();
-  const since = isHydrated ? buildReportSince(new Date()) : undefined;
+  const since = isHydrated ? buildReportSince(new Date(nixie.clock.now())) : undefined;
   const isUnavailable = useLiveUnavailable();
 
   const ended = useInfiniteQuery(

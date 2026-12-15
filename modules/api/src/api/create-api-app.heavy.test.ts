@@ -208,7 +208,11 @@ test('it refuses a call without the client header as an undefined FORBIDDEN with
   const laptop = await createDeviceSession(ctx.context, 'laptop');
 
   const client = createORPCClient<ContractClient>(
-    buildRPCLink({ baseURL: ctx.url, headers: { authorization: `Bearer ${laptop.token}` } }),
+    buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
+      baseURL: ctx.url,
+      headers: { authorization: `Bearer ${laptop.token}` },
+    }),
   );
 
   const outcome = await client.sessions.list().catch((error: unknown) => error);
@@ -236,7 +240,11 @@ test('it answers a path no procedure has as an undefined NOT_FOUND with 404 on a
   const ctx = await setupTest();
 
   const client = createORPCClient<ContractClient>(
-    buildRPCLink({ baseURL: `${ctx.url}/weather`, headers: { [clientHeaderName]: 'test' } }),
+    buildRPCLink({
+      fetch: (input, init) => fetch(input, init),
+      baseURL: `${ctx.url}/weather`,
+      headers: { [clientHeaderName]: 'test' },
+    }),
   );
 
   const outcome = await client.sessions.list().catch((error: unknown) => error);

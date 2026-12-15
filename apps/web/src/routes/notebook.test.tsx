@@ -7,6 +7,7 @@ import { buildBrowserClient } from '../client/build-browser-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { mockViewStore } from '../test-utils/mocks/mock-view-store';
 import { renderRoute } from '../test-utils/render-route';
+import { sendTestRequest } from '../test-utils/send-test-request';
 
 async function setupTest() {
   await createDeviceSession();
@@ -1074,7 +1075,9 @@ test('it never shows the bytes that the image lightbox cached for a forgotten im
 
   const cachedBytes = new File(['old bytes'], 'old.png');
 
-  const lightboxKey = buildQueryUtils(buildBrowserClient()).images.readBytes.queryOptions({
+  const lightboxKey = buildQueryUtils(
+    buildBrowserClient(sendTestRequest),
+  ).images.readBytes.queryOptions({
     input: { image: 'k3x9m2p7qa', size: 'full' },
   }).queryKey;
 

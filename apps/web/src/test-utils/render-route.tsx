@@ -3,8 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import type { RenderResult, queries } from '@testing-library/react';
 import { render } from '@testing-library/react';
+import { systemClock } from '@zgeoff/std';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { routeTree } from '../routeTree.gen';
+import { sendTestRequest } from './send-test-request';
 
 export interface RenderedRoute extends RenderResult<typeof queries, Document, HTMLElement> {
   readonly queryClient: QueryClient;
@@ -12,12 +14,12 @@ export interface RenderedRoute extends RenderResult<typeof queries, Document, HT
 
 // The root route renders the whole document, so the route renders into the document itself.
 export function renderRoute(path: string): RenderedRoute {
-  const client = buildBrowserClient();
+  const client = buildBrowserClient(sendTestRequest);
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   const router = createRouter({
-    context: { client, queryClient, queryUtils: buildQueryUtils(client) },
+    context: { client, clock: systemClock, queryClient, queryUtils: buildQueryUtils(client) },
     history: createMemoryHistory({ initialEntries: [path] }),
     routeTree,
   });

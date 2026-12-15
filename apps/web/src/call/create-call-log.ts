@@ -1,5 +1,5 @@
 // The caller can save the recent playback events. Only timing, volume and fixed event names leave this buffer.
-export function createCallLog() {
+export function createCallLog(nowMs: () => number) {
   const started = performance.now();
   const entries: object[] = [];
 
@@ -36,7 +36,7 @@ export function createCallLog() {
         new Blob([JSON.stringify(entries)], { type: 'application/json' }),
       );
 
-      link.download = `nixie-call-${Date.now()}.json`;
+      link.download = `nixie-call-${nowMs()}.json`;
 
       link.click();
 

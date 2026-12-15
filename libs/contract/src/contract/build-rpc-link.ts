@@ -15,7 +15,8 @@ export interface NixieLinkOptions {
 
   readonly headers?: LinkOptions['headers'];
 
-  readonly fetch?: LinkFetch;
+  // how a request goes out, such as the global `fetch`, which only the entry of an app reads
+  readonly fetch: LinkFetch;
 }
 
 const baseURLKey = Symbol('the base URL of one call');

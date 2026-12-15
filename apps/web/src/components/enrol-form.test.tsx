@@ -3,11 +3,13 @@ import { buildQueryUtils, sessionCookieName } from '@heynixie/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { systemClock } from '@zgeoff/std';
 import { renderToString } from 'react-dom/server';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { browserCookies } from '../test-utils/mocks/browser-cookies';
 import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { NixieClientContext } from '../utils/nixie-client-context';
 import { EnrolForm } from './enrol-form';
 
@@ -67,8 +69,8 @@ test('it explains a code the API refuses', async () => {
 });
 
 test('it renders every control disabled on the server, before React can take the text', () => {
-  const client = buildBrowserClient();
-  const nixie = { client, queryUtils: buildQueryUtils(client) };
+  const client = buildBrowserClient(sendTestRequest);
+  const nixie = { client, clock: systemClock, queryUtils: buildQueryUtils(client) };
 
   const markup = renderToString(
     <NixieClientContext value={nixie}>

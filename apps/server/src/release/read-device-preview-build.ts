@@ -37,7 +37,7 @@ export function readDevicePreviewBuild(): Promise<string> {
     exclude: ['libs/*/src/**/*.test.{ts,tsx}'],
     write: async (folder) => {
       const web = join(repoRoot, 'apps', 'web');
-      const script = join(web, 'src/run-device-preview-build.ts');
+      const script = join(web, 'src/start-device-preview-build.ts');
 
       await $`bun ${script} ${folder}`.cwd(web).quiet();
     },

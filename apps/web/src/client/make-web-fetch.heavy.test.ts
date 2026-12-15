@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { store } from '../test-utils/mocks/store';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { makeWebFetch } from './make-web-fetch';
 
@@ -27,6 +28,7 @@ test('it answers live without calling the API or Start', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch,
   });
@@ -46,6 +48,7 @@ test('it answers ready when the API answers', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: api.url,
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -64,6 +67,7 @@ test('it probes the API with no credential', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: api.url,
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -90,6 +94,7 @@ test('it answers unready when the API does not answer', async () => {
 
   const webFetch = makeWebFetch({
     apiURL,
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -108,6 +113,7 @@ test('it serves a built browser asset', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -125,6 +131,7 @@ test('it serves the web app manifest for an hour', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -145,6 +152,7 @@ test('it serves an app icon for an hour', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -177,6 +185,7 @@ test('it serves each icon the manifest lists at its listed size', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: publicDir,
     startFetch: () => new Response('start'),
   });
@@ -202,6 +211,7 @@ test('it sends any other file at the root of the browser assets to Start', async
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -219,6 +229,7 @@ test('it never serves a file outside the browser assets', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('start'),
   });
@@ -236,6 +247,7 @@ test('it sends every other path to Start', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch,
   });
@@ -252,6 +264,7 @@ test('it marks a rendered page private to the browser that asked for it', async 
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } }),
   });
@@ -267,6 +280,7 @@ test('it gives the device page a content security policy that forbids framing', 
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('page'),
   });
@@ -288,6 +302,7 @@ test('it keeps the device page private like every other page', async () => {
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
+    fetch: sendTestRequest,
     clientDir: ctx.clientDir,
     startFetch: () => new Response('page'),
   });
@@ -304,6 +319,7 @@ test.each(['/', '/computer', '/device', '/device-view'])(
 
     const webFetch = makeWebFetch({
       apiURL: 'http://127.0.0.1:9',
+      fetch: sendTestRequest,
       clientDir: ctx.clientDir,
       startFetch: () => new Response('page'),
     });
@@ -324,6 +340,7 @@ test.each(['/', '/device-view'])(
 
     const webFetch = makeWebFetch({
       apiURL: 'http://127.0.0.1:9',
+      fetch: sendTestRequest,
       clientDir: ctx.clientDir,
       startFetch: () => new Response('page'),
     });
@@ -344,7 +361,12 @@ test('it answers the return route of a Google consent from the API, and never re
 
   const session = await store.sessions.create({});
 
-  const webFetch = makeWebFetch({ apiURL: api.url, clientDir: ctx.clientDir, startFetch });
+  const webFetch = makeWebFetch({
+    apiURL: api.url,
+    fetch: sendTestRequest,
+    clientDir: ctx.clientDir,
+    startFetch,
+  });
 
   const response = await webFetch(
     new Request('http://web.test/connections/google/return?state=abc&code=4%2F0Ab', {

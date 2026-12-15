@@ -45,9 +45,10 @@ export function useOutbox(
   forgottenClientMessageIDs: readonly string[],
   options: OutboxOptions = {},
 ) {
-  const client = useNixieClient().client;
+  const nixie = useNixieClient();
+  const client = nixie.client;
   const startTimer = options.startTimer ?? startPlatformTimer;
-  const now = options.now ?? Date.now;
+  const now = options.now ?? nixie.clock.now;
   const resetSequence = options.resetSequence;
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [discarded, setDiscarded] = useState<readonly string[]>([]);
