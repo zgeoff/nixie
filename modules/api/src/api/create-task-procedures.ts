@@ -48,15 +48,15 @@ export function createTaskProcedures(context: APIContext) {
     read: tasks.read.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      const messaging = await readTaskDirectory(context, {
-        directory: context.settings.taskDirectory,
-      });
+      const filter = { taskIDs: [options.input.taskID] };
 
-      const profiles = messaging.directory.filter(
-        (profile) => profile.taskID === options.input.taskID,
+      const messaging = await readTaskDirectory(
+        context,
+        { directory: context.settings.taskDirectory },
+        filter,
       );
 
-      const [task] = await readListedTasks(context, profiles, 1);
+      const [task] = await readListedTasks(context, messaging.directory, 1, filter);
 
       if (task === undefined) {
         throw options.errors.TASK_NOT_FOUND();
