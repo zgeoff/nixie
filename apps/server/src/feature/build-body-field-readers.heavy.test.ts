@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
 import type { FeatureID } from '@heynixie/contract';
+import { readPackageBodyFields } from '@heynixie/devices';
+import { readWalletBodyFields } from '@heynixie/wallet';
 import { seedActionProposal } from '../test-utils/seed-action-proposal';
 import { buildBodyFieldReaders } from './build-body-field-readers';
 import { collectProviders } from './collect-providers';
+import { serverProviders } from './server-providers';
 
 function setupTest() {
   return {
@@ -20,6 +23,22 @@ function setupTest() {
     },
   };
 }
+
+test('it places another provider’s reader after existing readers', () => {
+  const catalogue = {
+    ...serverProviders,
+    search: { buildBodyFieldReader: () => readPackageBodyFields },
+  };
+
+  const providers = collectProviders(['search', 'wallet'], catalogue);
+  const readers = buildBodyFieldReaders(providers, 3_600_000);
+
+  expect(readers).toStrictEqual([
+    expect.any(Function),
+    readWalletBodyFields,
+    readPackageBodyFields,
+  ]);
+});
 
 test('it shows each API its own mail approval fields across interleaved reads', async () => {
   const ctx = setupTest();

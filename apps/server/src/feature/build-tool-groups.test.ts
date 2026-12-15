@@ -6,10 +6,32 @@ import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import { buildToolGroups } from './build-tool-groups';
 import { collectProviders } from './collect-providers';
+import { serverProviders } from './server-providers';
 
 function setupTest() {
   return { ownerName: 'Robin', serverDescriptions: {}, startServer: startInProcessNixie };
 }
+
+test('it lists another provider’s group after the existing groups', () => {
+  const ctx = setupTest();
+
+  const catalogue = {
+    ...serverProviders,
+    search: {
+      toolGroup: { id: 'catalogue', names: ['catalogue.'], buildText: () => 'look up a book.' },
+    },
+  };
+
+  const providers = collectProviders(['search', 'wallet'], catalogue);
+  const featureGroups = buildToolGroups(providers);
+
+  const lines = collectToolGroupLines(['catalogue.find', 'wallet.read'], [], {
+    ...ctx,
+    featureGroups,
+  });
+
+  expect(lines.map((line) => line.id)).toStrictEqual(['wallet', 'catalogue']);
+});
 
 test('it keeps enabled and disabled groups separate across interleaved listings', () => {
   const ctx = setupTest();

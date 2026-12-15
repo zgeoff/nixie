@@ -2,9 +2,14 @@ import { expect, test } from 'bun:test';
 import { startTestPhone, startTestPhoneSource } from '@heynixie/phone/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import { readTestTriggerRows, seedWakeRule } from '@heynixie/triggers/test-utils';
+import {
+  buildTestTextSource,
+  readTestTriggerRows,
+  seedWakeRule,
+} from '@heynixie/triggers/test-utils';
 import { runWakeFlush } from '@heynixie/triggers/wake';
 import { collectProviders } from '../feature/collect-providers';
+import { serverProviders } from '../feature/server-providers';
 import { buildServerWakeSources } from './build-server-wake-sources';
 
 async function setupTest() {
@@ -12,6 +17,26 @@ async function setupTest() {
 
   return { ...phone, seed: buildTaskSeeder({ context: phone.tasks }) };
 }
+
+test('it includes another feature’s mail and text sources in declaration order', () => {
+  const text = buildTestTextSource();
+
+  const catalogue = {
+    ...serverProviders,
+    search: { mailSource: { key: 'catalogue', source: 'library' }, textSource: text.source },
+  };
+
+  const providers = collectProviders(['search', 'mail', 'phone'], catalogue);
+  const sources = buildServerWakeSources(providers);
+
+  expect({ mail: [...sources.mail], texts: [...sources.texts.keys()] }).toStrictEqual({
+    mail: [
+      ['mail', 'mail'],
+      ['catalogue', 'library'],
+    ],
+    texts: ['phone', 'test-texts'],
+  });
+});
 
 test('it keeps each server’s own mailbox and phone sources when another server disables them', () => {
   const enabled = buildServerWakeSources(collectProviders(['mail', 'phone']));

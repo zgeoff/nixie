@@ -10,10 +10,8 @@ export interface FeatureProvider {
   readonly mailSource?: WakeMailSource;
 }
 
-type Providers<IDs extends FeatureID> = Readonly<
-  Record<IDs | 'always', FeatureProvider> & Partial<Record<FeatureID, FeatureProvider>>
->;
+type ProviderID = 'voice' | 'google' | 'devices' | 'always' | 'vault' | 'wallet' | 'mail' | 'phone';
 
-export type ServerProviders = Providers<
-  'voice' | 'google' | 'devices' | 'vault' | 'wallet' | 'mail' | 'phone'
+export type ServerProviders = Readonly<
+  Pick<Record<FeatureID | 'always', FeatureProvider>, ProviderID>
 >;
