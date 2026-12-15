@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import { createService } from '../feature/create-service';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import type { BootFileExtras } from '../test-utils/write-boot-files';
 import type { AnyPartDeclaration } from '../types';
@@ -117,15 +118,24 @@ test('it needs no image for a part whose feature is off', async () => {
   ]);
 });
 
-test('it fails when a part requires a feature that is off', async () => {
+test('it fails when a required service has only a disabled provider', async () => {
   const ctx = await setupTest();
   const config = await ctx.loadConfig({});
 
+  const speech = createService<{ name: string }>('speech');
+
   const declarations: AnyPartDeclaration<ServerPartValues>[] = [
+    {
+      name: 'calls',
+      feature: 'voice',
+      needs: [],
+      offers: [speech.from<unknown>(() => ({ name: 'local' }))],
+      start: () => Promise.reject(new Error('never started')),
+    },
     {
       name: 'computer',
       feature: 'computer',
-      requires: ['voice'],
+      consumes: [speech],
       needs: [],
       start: () => Promise.reject(new Error('never started')),
     },
@@ -133,6 +143,6 @@ test('it fails when a part requires a feature that is off', async () => {
 
   expect(() => listImageNeeds(config, declarations)).toThrowWithMessage(
     Error,
-    /computer feature requires the voice feature, which is off/u,
+    /computer requires speech/u,
   );
 });

@@ -1,5 +1,6 @@
 import { buildIdentitySeeder } from '@heynixie/api/test-utils';
 import type { IdentitySeederDeps } from '@heynixie/api/test-utils';
+import type { Clock } from '@heynixie/clock';
 import { systemClock } from '@heynixie/clock';
 import { buildConnectorSeeder } from '@heynixie/connectors/test-utils';
 import type { RecordInput } from '@heynixie/log/records';
@@ -12,11 +13,13 @@ import {
   modelRequestStartedCodec,
 } from '@heynixie/models';
 import { seedTranscriptRecords } from '@heynixie/models/test-utils';
+import { writeActionProposal } from '@heynixie/policy/action';
 import { seedKeptReply } from '@heynixie/sessions/test-utils';
 import { buildStepRunID, writeCallTask } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID, writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
+import { seedPurchase } from '@heynixie/wallet/test-utils';
 import invariant from 'tiny-invariant';
 import type { BegunPurgeOptions } from './seed-begun-purge';
 import { seedBegunPurge } from './seed-begun-purge';
@@ -49,6 +52,34 @@ export function buildBootSeeder(files: BootSeederFiles) {
   return {
     begunPurge: (options?: BegunPurgeOptions) => seedBegunPurge(files, options),
     heldTasks: () => seedHeldTasks(files),
+    purchase: (fingerprint: string, clock: Clock) =>
+      runInDataLog(files, (context) => seedPurchase(context, { card: fingerprint }), clock),
+    paymentProposal: (account: string) =>
+      runInDataLog(files, (context) =>
+        withWriteTransaction(context.log.writer, (tx) =>
+          writeActionProposal(tx, context, {
+            definitions: context.definitions(),
+            thread: 'conversation',
+            callSequence: 1,
+            tool: 'wallet.pay',
+            effects: ['spend'],
+            cause: 'always_ask',
+            input: {
+              tab: 'page',
+              submit: 'buy',
+              item: 'glaze',
+              amount: { value: '3.00', currency: 'USD' },
+            },
+            expectWindow: {
+              account,
+              entryVersion: 1,
+              origin: 'https://market.example.test',
+              total: '3.00 USD',
+            },
+            destinations: [],
+          }),
+        ),
+      ),
 
     // the task of a call that a nixie with voice left ready, as a restart finds it
     callTask: () =>
@@ -215,8 +246,9 @@ export type BootSeeder = ReturnType<typeof buildBootSeeder>;
 async function runInDataLog<Result>(
   files: DataFiles,
   run: (context: TasksContext) => Promise<Result>,
+  clock: Clock = systemClock,
 ): Promise<Result> {
-  const testLog = await startDataLog({ ...files, clock: systemClock });
+  const testLog = await startDataLog({ ...files, clock });
 
   try {
     return await run(testLog.context);

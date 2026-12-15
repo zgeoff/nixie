@@ -35,57 +35,26 @@ test('it keeps a part whose feature is on', () => {
   expect(plan.parts.map((part) => part.name)).toStrictEqual(['core', 'feat']);
 });
 
-test('it fails naming both features when a part requires a feature that is off', () => {
-  expect(() =>
-    planParts<Values>(
-      ['google'],
-      [
-        {
-          name: 'feat',
-          feature: 'google',
-          requires: ['mcp'],
-          needs: [],
-          start: () => Promise.resolve('feat'),
-        },
-      ],
-    ),
-  ).toThrowWithMessage(Error, /google feature requires the mcp feature, which is off/u);
-});
-
-test.each<{ title: string; featuresOn: ('google' | 'mcp')[]; requires: 'mcp'[] }>([
-  { title: 'is not in its requires', featuresOn: ['google', 'mcp'], requires: [] },
-  { title: 'is not in its requires and is off', featuresOn: ['google'], requires: [] },
-  { title: 'is in its requires but is off', featuresOn: ['google'], requires: ['mcp'] },
-])(
-  'it fails naming both features when a feature part needs a part of another feature that $title',
+test.each([{ enabled: ['google'] }, { enabled: ['google', 'mcp'] }] as const)(
+  'it rejects a direct dependency on another feature with $enabled enabled',
   (row) => {
+    const features = row.enabled;
+
     expect(() =>
-      planParts<Values>(row.featuresOn, [
+      planParts<Values>(features, [
         { name: 'extra', feature: 'mcp', needs: [], start: () => Promise.resolve('extra') },
-        {
-          name: 'feat',
-          feature: 'google',
-          requires: row.requires,
-          needs: ['extra'],
-          start: () => Promise.resolve('feat'),
-        },
+        { name: 'feat', feature: 'google', needs: ['extra'], start: () => Promise.resolve('feat') },
       ]),
     ).toThrowWithMessage(PartPlanError, /google.*mcp/u);
   },
 );
 
-test('it keeps a feature part that needs a part of a feature it requires and that is on', () => {
+test('it keeps a dependency on another part of the same enabled feature', () => {
   const plan = planParts<Values>(
-    ['google', 'mcp'],
+    ['google'],
     [
-      { name: 'extra', feature: 'mcp', needs: [], start: () => Promise.resolve('extra') },
-      {
-        name: 'feat',
-        feature: 'google',
-        requires: ['mcp'],
-        needs: ['extra'],
-        start: () => Promise.resolve('feat'),
-      },
+      { name: 'extra', feature: 'google', needs: [], start: () => Promise.resolve('extra') },
+      { name: 'feat', feature: 'google', needs: ['extra'], start: () => Promise.resolve('feat') },
     ],
   );
 

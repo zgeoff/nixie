@@ -1,20 +1,16 @@
 import { expect, test } from 'bun:test';
-import { systemClock } from '@heynixie/clock';
-import { withWriteTransaction } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { writeActionProposal } from '@heynixie/policy/action';
 import type { PaymentCards } from '@heynixie/wallet';
-import { seedPurchase } from '@heynixie/wallet/test-utils';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createSlot } from '../feature/create-slot';
-import { serverProviders } from '../feature/server-providers';
 import { serverPartDeclarations } from '../part/server-part-declarations';
 import { bodyFieldReader } from '../server/body-field-reader';
 import { createTestClient } from '../test-utils/create-test-client';
-import { startDataLog } from '../test-utils/start-data-log';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import type { ServerDeclarations } from '../types';
 import { paymentCards } from './payment-cards';
+import { walletFeature } from './wallet-feature';
 
 function setupTest() {
   const bindings: boolean[] = [];
@@ -51,7 +47,66 @@ function setupTest() {
   return { bindings, entries, declarations, cards };
 }
 
-test('it shows spending, purchases and an approval from a replacement provider without starting vault', async () => {
+test('it totals spending with the replacement provider and vault off', async () => {
+  const ctx = setupTest();
+
+  ctx.entries.push({
+    account: 'k6w7c3n2q9',
+    label: 'Studio supplies',
+    group: 'Workshop',
+    fingerprint: 'studio-card',
+    isLocked: false,
+  });
+
+  const clock = createFakeClock({ startMs: Date.parse('2025-04-06T19:00:00Z') });
+
+  const nixie = await startInProcessNixie({
+    declarations: ctx.declarations,
+    features: ['computer'],
+    extraConfig: ['wallet: {}'],
+    beforeStart: async (_files, seed) => {
+      await seed.purchase('studio-card', clock);
+    },
+  });
+
+  const api = await createTestClient(nixie);
+  const spent = await api.client.wallet.spending({ month: '2025-04' });
+
+  expect(spent.cards).toStrictEqual([
+    { shortID: 'k6w7c3n2q9', label: 'Studio supplies', spent: '8.98' },
+    { shortID: null, label: 'Forgotten cards', spent: '0.00' },
+  ]);
+});
+
+test('it identifies a purchase with the replacement provider and vault off', async () => {
+  const ctx = setupTest();
+
+  ctx.entries.push({
+    account: 'k6w7c3n2q9',
+    label: 'Studio supplies',
+    group: 'Workshop',
+    fingerprint: 'studio-card',
+    isLocked: false,
+  });
+
+  const clock = createFakeClock({ startMs: Date.parse('2025-04-06T19:00:00Z') });
+
+  const nixie = await startInProcessNixie({
+    declarations: ctx.declarations,
+    features: ['computer'],
+    extraConfig: ['wallet: {}'],
+    beforeStart: async (_files, seed) => {
+      await seed.purchase('studio-card', clock);
+    },
+  });
+
+  const api = await createTestClient(nixie);
+  const purchases = await api.client.wallet.purchases({ before: null });
+
+  expect(purchases.purchases.map((purchase) => purchase.card)).toStrictEqual(['k6w7c3n2q9']);
+});
+
+test('it shows a payment approval from the replacement provider with vault off', async () => {
   const ctx = setupTest();
 
   ctx.entries.push({
@@ -68,61 +123,46 @@ test('it shows spending, purchases and an approval from a replacement provider w
     declarations: ctx.declarations,
     features: ['computer'],
     extraConfig: ['wallet: {}'],
-    beforeStart: async (files) => {
-      const data = await startDataLog({ ...files, clock: systemClock });
-
-      try {
-        await seedPurchase(data.context, { card: 'studio-card' });
-
-        proposalID = await withWriteTransaction(data.writer, (tx) =>
-          writeActionProposal(tx, data.context, {
-            definitions: data.context.definitions(),
-            thread: 'conversation',
-            callSequence: 1,
-            tool: 'wallet.pay',
-            effects: ['spend'],
-            cause: 'always_ask',
-            input: {
-              tab: 'page',
-              submit: 'buy',
-              item: 'glaze',
-              amount: { value: '3.00', currency: 'USD' },
-            },
-            expectWindow: {
-              account: 'k6w7c3n2q9',
-              origin: 'https://market.example.test',
-              total: '3.00 USD',
-            },
-            destinations: [],
-          }),
-        );
-      } finally {
-        await data.writer.stop();
-      }
+    beforeStart: async (_files, seed) => {
+      proposalID = await seed.paymentProposal('k6w7c3n2q9');
     },
   });
 
   const api = await createTestClient(nixie);
-
-  const spending = await api.client.wallet.spending({
-    month: new Date().toISOString().slice(0, 7),
-  });
-
-  const purchases = await api.client.wallet.purchases({ before: null });
   const approval = await api.client.approvals.readProposals({ proposalIDs: [proposalID] });
 
-  expect({
-    spending: spending.cards,
-    accounts: purchases.purchases.map((purchase) => purchase.card),
-    label: approval.proposals[0]?.body?.fields?.['label'],
-  }).toStrictEqual({
-    spending: [
-      { shortID: 'k6w7c3n2q9', label: 'Studio supplies', spent: '8.98' },
-      { shortID: null, label: 'Forgotten cards', spent: '0.00' },
-    ],
-    accounts: ['k6w7c3n2q9'],
-    label: 'Studio supplies',
+  expect(approval.proposals[0]?.body?.fields?.['label']).toBe('Studio supplies');
+});
+
+test('it rejects a stale stored payment when only vault is on', async () => {
+  let proposalID = '';
+
+  const nixie = await startInProcessNixie({
+    features: ['computer'],
+    extraConfig: ['vault: {}'],
+    beforeStart: async (_files, seed) => {
+      proposalID = await seed.paymentProposal('k6w7c3n2q9');
+    },
   });
+
+  const api = await createTestClient(nixie);
+  const approval = await api.client.approvals.readProposals({ proposalIDs: [proposalID] });
+
+  const [item] = approval.proposals;
+  const proposal = item?.proposal;
+
+  invariant(proposal);
+
+  const answer = api.client.approvals.answerProposal({
+    proposalID: proposal.proposalID,
+    actionHash: proposal.actionHash,
+    choice: 'decline',
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await Promise.allSettled([answer]);
+
+  expect(answer).rejects.toMatchObject({ code: 'CONFLICT' });
 });
 
 test('it unbinds the replacement provider if startup fails after the actions start', async () => {
@@ -155,7 +195,7 @@ test('it ignores an unrelated approval before the card provider starts', async (
   const started = await startTestLog();
 
   const [reader] = bodyFieldReader.collect(
-    serverProviders.wallet.connect?.(() => {
+    walletFeature.connect?.(() => {
       throw new Error('provider has not started');
     }) ?? [],
   );
@@ -188,7 +228,7 @@ test('it reads a card summary with the approval reader’s log and account', asy
   };
 
   const [reader] = bodyFieldReader.collect(
-    serverProviders.wallet.connect?.(() => [paymentCards.provide(cards)]) ?? [],
+    walletFeature.connect?.(() => [paymentCards.provide(cards)]) ?? [],
   );
 
   invariant(reader);
