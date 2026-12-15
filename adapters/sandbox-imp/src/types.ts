@@ -96,7 +96,7 @@ export interface GrantRow {
   readonly paths: readonly string[] | null;
 }
 
-export interface ImpGrantable {
+interface ImpGrantable {
   readonly isAll: boolean;
 
   readonly names: readonly string[];
