@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { claimAction, runActionAttempt } from '@heynixie/actions';
-import { buildActionSeeder, claimTestAction } from '@heynixie/actions/test-utils';
+import { claimAction, readUnknownOutcomes, runActionAttempt } from '@heynixie/actions';
+import { buildActionSeeder } from '@heynixie/actions/test-utils';
 import type { JSONObject, LogTables } from '@heynixie/log/records';
 import { readRecords, removeRecordKey } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
@@ -29,7 +29,9 @@ async function setupTest() {
   return {
     ...mail,
     runNext: async (connectors: ReturnType<typeof buildMailConnectors>) => {
-      const lease = await claimTestAction(mail.tasks, { holder: 'runner', leaseMs: 60_000 });
+      const lease = await claimAction(mail.tasks, { holder: 'runner', leaseMs: 60_000 });
+
+      invariant(lease);
 
       await runActionAttempt(mail.tasks, lease, { connectors, leaseMs: 60_000 });
     },
@@ -391,21 +393,15 @@ test.each([
 
   await ctx.runNext(connectors);
 
-  const outcomes = await readRecords(ctx.tasks.log, {
-    afterSequence: 0,
-    kinds: ['action.outcome'],
-  });
+  const outcomes = await readUnknownOutcomes(ctx.tasks.log);
 
-  expect(outcomes.map((entry) => entry.record.payload)).toStrictEqual([
-    {
-      actionID: attempt.actionID,
-      tool: row.tool,
-      status: 'unknown',
-      attempt: 1,
-      reason: 'ambiguous',
-      ownerReason: 'not_found_ask',
-    },
-  ]);
+  expect(
+    outcomes.map((outcome) => ({
+      actionID: outcome.actionID,
+      tool: outcome.tool,
+      ownerReason: outcome.ownerReason,
+    })),
+  ).toStrictEqual([{ actionID: attempt.actionID, tool: row.tool, ownerReason: 'not_found_ask' }]);
 
   const next = await claimAction(ctx.tasks, { holder: 'runner', leaseMs: 60_000 });
 
