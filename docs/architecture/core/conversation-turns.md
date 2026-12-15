@@ -57,19 +57,43 @@ wait or delay for a ready or waiting conversation with a recorded step error.
 
 The host can start a turn by asking for a summary when the latest reported context reaches the
 configured share of the model's context window. It counts cached and uncached input and the answer,
-so tokens the provider reports for images count too. If a turn request overflows the context window,
-the host can ask for a summary before trying the turn request again.
+so tokens the provider reports for images count too.
 
-When asking for a summary, the host replaces images with text and sends no tools. On success the
-host commits the model's answer, the summary and a fresh transcript opening together. Only then can
-it discard the superseded transcript's keys. The model keeps the same prompt and tools through
-compaction and can reuse loaded tools without another search. The host checks for changes to the
-prompt and tools together at the start of the next turn.
+The summary request is the turn's own request with the compaction instruction appended: the same
+cache key, system prompt, tools and messages, so the provider reads the transcript from its prompt
+cache. The instruction is a user message after the last message, or one more text block when the
+last message is already a user message. Tools stay in the request, and an answer that calls a tool
+fails the compaction. On success the host commits the model's answer, the summary and a fresh
+transcript opening together. Only then can it discard the superseded transcript's keys. The model
+keeps the same prompt and tools through compaction and can reuse loaded tools without another
+search. The host checks for changes to the prompt and tools together at the start of the next turn.
 
-A step can ask for one summary. When a threshold summary fails, the turn can continue on the
-existing transcript. When the host needs a summary to recover from overflow, failure stops the step.
-If the first turn request after compaction still overflows, nixie waits for help because a second
-summary would have no more history to compress.
+A step can ask for one summary. When a summary fails, the turn continues on the existing transcript,
+and the next turn start tries again. The host checks the threshold only at the start of a turn,
+never between tool rounds.
+
+## Overflow
+
+When the model API refuses a turn request for its size, the host makes no model call. It opens a new
+transcript the way it opens one after a forget: the status, pinned memory, open tasks and brief, the
+newest stored summary, and the recent messages and replies after it, up to `rebuild_tokens`. The new
+transcript keeps the prompt and tools of the one it replaces, and it holds no tool result. The
+session records a `model.session_opened` notice with the reason `overflow`, and the host sends the
+turn's request again with the unread inbox on the new transcript. A turn that overflowed after
+earlier tool rounds can redo work, and the event log still holds each result.
+
+If the first turn request on a transcript that a summary or an overflow opened overflows too, a
+second rebuild would hold the same history, so nixie waits for help. The step error names the
+profile and its `context_window`, and says that the newest message or tool result is larger than the
+model's window. To get past it, choose a model with a larger window or forget the oversized record.
+
+## Tool results
+
+The host cuts each text block of a tool result that passes `tool_result_tokens` (50,000 by default,
+counted as the host counts every text) down to its head, once, before the first request carries the
+result, so the cut never changes a request the provider has cached. The cut result ends with a note
+that names the event that holds the whole result, which the model can read from the event log. Image
+blocks are not cut here.
 
 ## Turn input capture
 
