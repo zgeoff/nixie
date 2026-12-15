@@ -165,6 +165,8 @@ async function setupTest() {
     switchTo: async (tab: string) => {
       await views[0]?.tabs.get(tab)?.page.bringToFront();
     },
+
+    origin: `http://pages.test:${String(site.port)}`,
     open: (path: string) =>
       send({
         op: 'open',
@@ -254,6 +256,13 @@ test('it reports a solvable widget with its family and sitekey', async () => {
   expect(framed).toMatchObject({
     challenge: { kind: 'widget', family: 'recaptcha_v2', siteKey: 'k' },
   });
+});
+
+test('it tells the solving service only the origin of the page that shows the widget', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open('/recaptcha-widget?invite=7f3a#step-2');
+
+  expect(opened).toMatchObject({ challenge: { kind: 'widget', pageURL: ctx.origin } });
 });
 
 test('it counts a widget that already holds a token as answered', async () => {

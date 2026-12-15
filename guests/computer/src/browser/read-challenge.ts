@@ -163,12 +163,13 @@ async function readResponseHeld(frame: Frame, response: string): Promise<boolean
   }
 }
 
-// The address a solving service is told about: the page's origin and path, without the query or
-// fragment, which can hold values the page's own owner would not send out.
+// The address a solving service is told about: the page's origin alone, because a path, a query or
+// a fragment can hold an ID or a token that the person never meant to send out, and a widget's
+// sitekey is bound to the site's domain, not to a page of it.
 function readSolveURL(address: string): string {
   if (!URL.canParse(address)) {
     return address;
   }
 
-  return `${new URL(address).origin}${new URL(address).pathname}`;
+  return new URL(address).origin;
 }
