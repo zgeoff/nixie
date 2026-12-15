@@ -12,10 +12,16 @@ export { endWakeRuleInTransaction } from '../../wake/end-wake-rule-in-transactio
 export type { ReadWakeRulesOptions } from '../../wake/read-wake-rules';
 export { readWakeRules } from '../../wake/read-wake-rules';
 export { isWakeMatch } from '../../wake/is-wake-match';
-export type { StoredTextFields, TextSource, TransactionLog } from '../../wake/text-sources';
-export { textSources } from '../../wake/text-sources';
-export type { WakeMailSource } from '../../wake/wake-mail-sources';
-export { wakeMailSources } from '../../wake/wake-mail-sources';
+
+export type {
+  StoredTextFields,
+  TextSource,
+  TransactionLog,
+  WakeMailSource,
+  WakeSources,
+} from '../../types';
+
+export { buildWakeSources } from '../../wake/build-wake-sources';
 export { runWakeFlush } from '../../wake/run-wake-flush';
 export { startWakeFlush } from '../../wake/start-wake-flush';
 export type { WakeRulesConfig } from '../../wake/wake-rules-config-schema';

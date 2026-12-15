@@ -1,6 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { collectToolGroupLines } from './collect-tool-group-lines';
-import { featureToolGroups } from './feature-tool-groups';
 
 test('it gives one line for each feature whose tools are in the list, in the order of the prompt', () => {
   expect(
@@ -129,17 +128,10 @@ test('it counts the tools of an undescribed MCP server named like an inherited o
 });
 
 test('it gives a line for a group that a feature on the server sets, after the built-in groups', () => {
-  featureToolGroups.set([
-    { id: 'shelf', names: ['shelf.'], buildText: () => 'the books on the shelf.' },
-  ]);
-
-  onTestFinished(() => {
-    featureToolGroups.set([]);
-  });
-
   const lines = collectToolGroupLines(['shelf.read', 'device.show'], [], {
     ownerName: 'Robin',
     serverDescriptions: {},
+    featureGroups: [{ id: 'shelf', names: ['shelf.'], buildText: () => 'the books on the shelf.' }],
   });
 
   expect(lines).toStrictEqual([

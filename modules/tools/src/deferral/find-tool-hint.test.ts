@@ -42,3 +42,16 @@ test('it hints no description for an undescribed MCP server named like an inheri
     }),
   ).toBeNull();
 });
+
+test('it matches only the groups supplied by the calling endpoint', () => {
+  const ordinary = { ownerName: 'Robin', serverDescriptions: {} };
+
+  const configured = {
+    ...ordinary,
+    featureGroups: [{ id: 'shelf', names: ['shelf.'], buildText: () => 'library books.' }],
+  };
+
+  expect(
+    [configured, ordinary, configured].map((context) => findToolHint('shelf.read', [], context)),
+  ).toStrictEqual(['library books.', null, 'library books.']);
+});

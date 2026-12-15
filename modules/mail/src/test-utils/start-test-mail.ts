@@ -19,7 +19,7 @@ import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-ut
 import type { TriggerCoreContext, TriggerSource } from '@heynixie/triggers/source';
 import { startTriggerSources, triggersProjections } from '@heynixie/triggers/source';
 import { buildTestTriggerCore } from '@heynixie/triggers/test-utils';
-import { wakeMailSources } from '@heynixie/triggers/wake';
+import { buildWakeSources } from '@heynixie/triggers/wake';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildMailConnectors } from '../connector/build-mail-connectors';
@@ -87,12 +87,6 @@ export async function startTestMail(options: StartTestMailOptions = {}): Promise
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
-
-  wakeMailSources.set([mailWakeSource]);
-
-  onTestFinished(() => {
-    wakeMailSources.set([]);
-  });
 
   const dataDir = await mkdtemp(join(tmpdir(), 'nixie-mail-'));
 
@@ -173,7 +167,11 @@ export async function startTestMail(options: StartTestMailOptions = {}): Promise
     writer,
     clock,
     tasks,
-    core: { ...buildTestTriggerCore(tasks, logEvent), ...addresses },
+    core: {
+      ...buildTestTriggerCore(tasks, logEvent),
+      ...addresses,
+      wakeSources: buildWakeSources([mailWakeSource], []),
+    },
     context,
     host,
     html,

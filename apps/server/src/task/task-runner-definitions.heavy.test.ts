@@ -52,6 +52,7 @@ import {
 } from '@heynixie/tools/test-utils';
 import { buildScheduleSource } from '@heynixie/triggers/schedule';
 import { deliverTriggerBatch, triggersProjections } from '@heynixie/triggers/source';
+import { buildWakeSources } from '@heynixie/triggers/wake';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -189,6 +190,7 @@ async function setupTest() {
         definitions: host.context.definitions,
         logEvent: () => {},
         readDefinitionTask: readDefinitionTaskInTransaction,
+        wakeSources: buildWakeSources([], []),
         retireOneShot: (
           tx: Parameters<typeof withdrawDefinitionTaskInTransaction>[0],
           id: string,

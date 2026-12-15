@@ -237,7 +237,38 @@ export type RetireOneShot = (
   cause: 'one_shot_fired' | 'one_shot_skipped',
 ) => Promise<void>;
 
+export interface StoredTextFields {
+  readonly from: string;
+  readonly body: string;
+}
+
+// The part of a log that reads one transaction's view of the records.
+export type TransactionLog = Pick<Log, 'deploymentKey' | 'writer'>;
+
+// A feature's source of texts, as the core knows it.
+export interface TextSource {
+  readonly sourceID: string;
+
+  // The sender and body that the feature still holds for a text, or null once its forget has begun.
+  // The core reads it in the transaction that writes an arrival or a wake, with a log whose database
+  // handle is that transaction.
+  readonly readFields: (log: TransactionLog, messageID: string) => Promise<StoredTextFields | null>;
+}
+
+// A feature's own mailbox, as the core knows it: the ID of the source that reads it, and the key
+// that tables store for it.
+export interface WakeMailSource {
+  readonly source: string;
+  readonly key: string;
+}
+
+export interface WakeSources {
+  readonly mail: ReadonlyMap<string, string>;
+  readonly texts: ReadonlyMap<string, TextSource>;
+}
+
 export interface TriggerCoreContext {
+  readonly wakeSources: WakeSources;
   readonly log: Log;
   readonly readOwnerEmails?: (tx: Transaction<unknown>) => Promise<readonly string[]>;
 

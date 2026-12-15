@@ -1,19 +1,11 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { bodyFieldReaders } from '@heynixie/api';
+import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
 import { seedPackageCard } from '../test-utils/seed-package-card';
 import { startTestDevicesAPI } from '../test-utils/start-test-devices-api';
-import { readPackageBodyFields } from './read-package-body-fields';
 
 async function setupTest() {
   const api = await startTestDevicesAPI();
   const owner = await createDeviceSession(api.context, 'laptop');
-
-  bodyFieldReaders.set([readPackageBodyFields]);
-
-  onTestFinished(() => {
-    bodyFieldReaders.set([]);
-  });
 
   return { api, client: buildTestClient(api.url, owner.token) };
 }

@@ -1,5 +1,4 @@
 import type { BodyFieldReader } from '@heynixie/api';
-import { bodyFieldReaders } from '@heynixie/api';
 import { buildCodeRunBodyFields } from '@heynixie/connectors/code';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readGoogleBodyFields } from '@heynixie/google';
@@ -21,11 +20,8 @@ interface BodyFieldReadersConfig {
   readonly wake_rules?: { readonly reply_expiry: number };
 }
 
-// Fills the list of readers that add fields to an action's card with the readers of the features
-// that are on, and the reader of a code run, which stays on so that a stored code.run proposal keeps
-// its block when the code section leaves the config. It runs before any part starts.
-export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
-  const readers: readonly BodyFieldReader[] = [
+export function buildBodyFieldReaders(config: BodyFieldReadersConfig): readonly BodyFieldReader[] {
+  return [
     ...(config.google === undefined
       ? []
       : [
@@ -40,8 +36,6 @@ export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
       ? []
       : [buildMailBodyFieldReader(config.wake_rules.reply_expiry)]),
   ];
-
-  bodyFieldReaders.set(readers);
 }
 
 function buildMailBodyFieldReader(replyExpiryMs: number): BodyFieldReader {

@@ -14,17 +14,13 @@ import { fillComputerLists } from '../computer/fill-computer-lists';
 import type { HeldSlot } from '../credential/create-held-slot';
 import type { DefinitionsExportSettings } from '../definition/resolve-definitions-export';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
-import { fillBodyFieldReaders } from '../feature/fill-body-field-readers';
 import { fillDefinitionSections } from '../feature/fill-definition-sections';
 import { fillInboxKinds } from '../feature/fill-inbox-kinds';
 import { fillInputEditors } from '../feature/fill-input-editors';
 import { fillProposalKinds } from '../feature/fill-proposal-kinds';
-import { fillToolGroups } from '../feature/fill-tool-groups';
 import { listFeaturesOn } from '../feature/list-features-on';
-import { fillMailLists } from '../mail/fill-mail-lists';
 import { registerServerRecordTopics } from '../part/register-server-record-topics';
 import type { PhoneInputs } from '../phone/create-phone-inputs';
-import { fillPhoneLists } from '../phone/fill-phone-lists';
 import type { SandboxAdapterOptions } from '../sandbox/create-sandbox-adapter';
 import type { SandboxImages } from '../sandbox/load-sandbox-manifest';
 import type { SandboxSettings } from '../sandbox/resolve-sandbox-settings';
@@ -107,16 +103,12 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   const inputs = await loadServerInputs(options);
 
   fillComputerLists(inputs.config);
-  fillBodyFieldReaders(inputs.config);
   fillInputEditors(inputs.config);
   fillDefinitionSections(inputs.config);
   fillInboxKinds(inputs.config);
   fillProposalKinds();
-  fillPhoneLists(inputs.config);
-  fillMailLists(inputs.config);
   fillVaultLists(inputs.config);
   fillWalletLists();
-  fillToolGroups(inputs.config);
   fillCodingVocabulary();
 
   const cleanup = buildCleanup();

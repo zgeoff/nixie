@@ -156,6 +156,7 @@ interface TestAPIOptions {
     base: Pick<APIContext, 'log' | 'clock'> & { readonly contextClock: FakeClock },
   ) => Pick<
     APIContext,
+    | 'bodyFieldReaders'
     | 'readFeatureProcedures'
     | 'readVaultBinder'
     | 'readVaultLock'

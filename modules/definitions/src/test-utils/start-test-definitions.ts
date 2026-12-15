@@ -14,6 +14,7 @@ import {
 } from '@heynixie/tasks/test-utils';
 import type { TriggerCoreContext } from '@heynixie/triggers/source';
 import { triggersProjections } from '@heynixie/triggers/source';
+import { buildWakeSources } from '@heynixie/triggers/wake';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createPathSource } from '../definition/create-path-source';
 import type { SeedResult } from '../rule/run-seed';
@@ -139,6 +140,7 @@ export async function startTestDefinitions(
       definitions: tasksContext.definitions,
       logEvent: () => {},
       readDefinitionTask: readDefinitionTaskInTransaction,
+      wakeSources: buildWakeSources([], []),
       retireOneShot: makeRetireOneShot(tasksContext),
     },
     readExportWakes: () => wakes.count,

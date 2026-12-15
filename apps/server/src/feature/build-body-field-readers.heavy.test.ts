@@ -1,19 +1,15 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { bodyFieldReaders } from '@heynixie/api';
+import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
 import { seedActionProposal } from '../test-utils/seed-action-proposal';
-import { fillBodyFieldReaders } from './fill-body-field-readers';
+import { buildBodyFieldReaders } from './build-body-field-readers';
 
 function setupTest() {
-  onTestFinished(() => {
-    bodyFieldReaders.set([]);
-  });
-
   return {
-    startAPI: async () => {
-      fillBodyFieldReaders({});
+    startAPI: async (config: Parameters<typeof buildBodyFieldReaders>[0] = {}) => {
+      const api = await startTestAPI(undefined, {
+        extend: () => ({ bodyFieldReaders: buildBodyFieldReaders(config) }),
+      });
 
-      const api = await startTestAPI();
       const owner = await createDeviceSession(api.context, 'laptop');
 
       return { api, client: buildTestClient(api.url, owner.token) };
@@ -21,40 +17,47 @@ function setupTest() {
   };
 }
 
-test('it adds the Google reader of card fields when the google section is there', () => {
-  setupTest();
-  fillBodyFieldReaders({ google: {} });
+test('it shows each API its own mail approval fields across interleaved reads', async () => {
+  const ctx = setupTest();
 
-  expect(bodyFieldReaders.list()).toHaveLength(2);
+  const enabled = await ctx.startAPI({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+  const disabled = await ctx.startAPI();
+
+  const input = { to: ['desk@example.test'], subject: 'Inventory', text: 'How many pallets?' };
+
+  const first = await seedActionProposal(enabled.api.context, {
+    tool: 'mail.send',
+    effects: ['send'],
+    input,
+  });
+
+  const second = await seedActionProposal(disabled.api.context, {
+    tool: 'mail.send',
+    effects: ['send'],
+    input,
+  });
+
+  const results = await Promise.all([
+    enabled.client.approvals.readProposals({ proposalIDs: [first.shortID] }),
+    disabled.client.approvals.readProposals({ proposalIDs: [second.shortID] }),
+    enabled.client.approvals.readProposals({ proposalIDs: [first.shortID] }),
+  ]);
+
+  expect(results.map((result) => result.proposals[0]?.body?.fields?.['replyWake'])).toStrictEqual([
+    '7d, the default',
+    undefined,
+    '7d, the default',
+  ]);
 });
 
-test('it adds the reader of a package install card when the devices section is there', () => {
-  setupTest();
-  fillBodyFieldReaders({ devices: {} });
-
-  expect(bodyFieldReaders.list()).toHaveLength(2);
-});
-
-test('it holds both readers beside the code run reader when both sections are there', () => {
-  setupTest();
-  fillBodyFieldReaders({ google: {}, devices: {} });
-
-  expect(bodyFieldReaders.list()).toHaveLength(3);
-});
-
-test('it leaves only the code run reader when every section is absent', () => {
-  setupTest();
-  fillBodyFieldReaders({ google: {}, devices: {} });
-  fillBodyFieldReaders({});
-
-  expect(bodyFieldReaders.list()).toHaveLength(1);
-});
-
-test('it adds the reader of a mail send card when the mail section is there', () => {
-  setupTest();
-  fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
-
-  expect(bodyFieldReaders.list()).toHaveLength(2);
+test.each([
+  { config: { google: {} }, count: 2 },
+  { config: { devices: {} }, count: 2 },
+  { config: { devices: {}, google: {} }, count: 3 },
+  { config: {}, count: 1 },
+  { config: { mail: {}, wake_rules: { reply_expiry: 604_800_000 } }, count: 2 },
+])('it supplies $count readers for $config', (row) => {
+  expect(buildBodyFieldReaders(row.config)).toHaveLength(row.count);
 });
 
 test('it gives the card of a code.run proposal its sandbox, network, skills and file paths from every source', async () => {

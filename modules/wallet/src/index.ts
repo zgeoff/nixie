@@ -11,6 +11,7 @@ export type { WalletTools, WalletToolInputs } from './tool/build-wallet-tools';
 export { buildWalletTools } from './tool/build-wallet-tools';
 export { buildPurchaseSettler } from './pay/build-purchase-settler';
 export { readWalletBodyFields } from './pay/read-wallet-body-fields';
+export { walletToolGroup } from './tool/wallet-tool-group';
 export { walletToolNames } from './tool/wallet-tool-names';
 export { purchaseSubmittingCodec } from './record/purchase-submitting-codec';
 export { purchaseRecordedCodec } from './record/purchase-recorded-codec';

@@ -1,6 +1,6 @@
 import type { Log } from '@heynixie/log/records';
 import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
-import { bodyFieldReaders } from '../utils/body-field-readers';
+import type { BodyFieldReader } from '../types';
 import { readForgetBodyFields } from './read-forget-body-fields';
 import { readImageBodyFields } from './read-image-body-fields';
 import { readRetopicBodyFields } from './read-retopic-body-fields';
@@ -12,8 +12,9 @@ export async function readActionBodyFields(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   request: BodyFieldsRequest,
   defaultZone: string,
+  readers: readonly BodyFieldReader[],
 ): Promise<BodyFields> {
-  for (const readBodyFields of bodyFieldReaders.list()) {
+  for (const readBodyFields of readers) {
     const fields = await readBodyFields(log, request, defaultZone);
 
     if (fields.status !== 'none') {

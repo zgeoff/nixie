@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
@@ -11,10 +11,9 @@ import {
   seedWakeRule,
   startTestTriggers,
 } from '../test-utils';
+import { buildWakeSources } from './build-wake-sources';
 import { endWakeRuleInTransaction } from './end-wake-rule-in-transaction';
 import { runWakeFlush } from './run-wake-flush';
-import { textSources } from './text-sources';
-import { wakeMailSources } from './wake-mail-sources';
 import { writeMailArrival } from './write-mail-arrival';
 
 async function setupTest() {
@@ -22,11 +21,17 @@ async function setupTest() {
 
   const text = buildTestTextSource();
 
+  const core = {
+    ...triggers.core,
+    wakeSources: buildWakeSources([{ source: 'mail', key: 'mail' }], [text.source]),
+  };
+
   return {
     ...triggers,
+    core,
     taskSeed: buildTaskSeeder({ context: triggers.context }),
     deliverMail: (dedupeKey: string, subject: string) =>
-      deliverTriggerBatch(triggers.core, 'mail', {
+      deliverTriggerBatch(core, 'mail', {
         cursor: null,
         events: [
           buildTestMailEvent({
@@ -36,18 +41,11 @@ async function setupTest() {
         ],
       }),
     text,
-    deliverText: (dedupeKey: string) => {
-      textSources.set([text.source]);
-
-      onTestFinished(() => {
-        textSources.set([]);
-      });
-
-      return deliverTriggerBatch(triggers.core, 'test-texts', {
+    deliverText: (dedupeKey: string) =>
+      deliverTriggerBatch(core, 'test-texts', {
         cursor: null,
         events: [buildTestTextEvent({ dedupeKey, payload: { receivedAt: triggers.clock.now() } })],
-      });
-    },
+      }),
     readArrivals: async () => {
       const records = await readRecords(triggers.context.log, {
         afterSequence: 0,
@@ -379,12 +377,10 @@ test('#runWakeFlush keeps the held texts of a source that is off, and wakes with
   await ctx.deliverText('text-2');
 
   ctx.clock.advance(60_000);
-  textSources.set([]);
 
-  const whileOff = await runWakeFlush(ctx.core, { liveSources: [] });
+  const disabled = { ...ctx.core, wakeSources: buildWakeSources([], []) };
 
-  textSources.set([ctx.text.source]);
-
+  const whileOff = await runWakeFlush(disabled, { liveSources: [] });
   const whileOn = await runWakeFlush(ctx.core, { liveSources: [] });
 
   expect(whileOff).toBe(0);
@@ -470,12 +466,10 @@ test('#runWakeFlush keeps the held mail of an own mailbox that is off, and wakes
   await ctx.deliverMail('m2', 'Second');
 
   ctx.clock.advance(60_000);
-  wakeMailSources.set([]);
 
-  const whileOff = await runWakeFlush(ctx.core, { liveSources: [] });
+  const disabled = { ...ctx.core, wakeSources: buildWakeSources([], []) };
 
-  wakeMailSources.set([{ source: 'mail', key: 'mail' }]);
-
+  const whileOff = await runWakeFlush(disabled, { liveSources: [] });
   const whileOn = await runWakeFlush(ctx.core, { liveSources: [] });
 
   expect([whileOff, whileOn]).toStrictEqual([0, 1]);
