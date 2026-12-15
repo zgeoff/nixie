@@ -28,7 +28,16 @@ services:
       - secrets:/var/lib/nixie-preview
       - ${SSL_CERT_FILE:-/dev/null}:/etc/nixie-preview/broker-ca.pem:ro
     healthcheck:
-      test: ['CMD', '/app/preview/run-preview.sh', 'health']
+      # one fetch, because a command that starts nixie takes longer than the timeout in a small
+      # container; the exit code is 0 only for a server that reports ready
+      test:
+        - CMD
+        - bun
+        - -e
+        - |
+          const response = await fetch('http://127.0.0.1:8080/health/ready', { signal: AbortSignal.timeout(3000) });
+          const report = await response.json();
+          process.exit(report.status === 'ready' ? 0 : 1);
       interval: 5s
       timeout: 5s
       start_period: 60s

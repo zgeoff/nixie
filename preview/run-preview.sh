@@ -20,10 +20,18 @@ fi
 
 config=$app/preview/config.yaml
 
+# The route step costs seconds in a small container, so the server writes the routed config at each
+# start and every other command, which runs beside the server, reuses that file.
 if [ -n "${NIXIE_PREVIEW_MODEL_ROUTE:-}" ]; then
   config=$state/config.yaml
-  bun --define NIXIE_TEST_BUILD=true "$app/apps/server/src/run-preview-route-config.ts" \
-    --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$config"
+
+  if [ "${1:-serve}" = serve ] || [ ! -f "$config" ]; then
+    staged=$config.$$
+    bun --define NIXIE_TEST_BUILD=true "$app/apps/server/src/run-preview-route-config.ts" \
+      --route "$NIXIE_PREVIEW_MODEL_ROUTE" --source "$app/preview/config.yaml" --target "$staged" \
+      || { rm -f "$staged"; exit 1; }
+    mv "$staged" "$config"
+  fi
 fi
 
 exec bun --define NIXIE_TEST_BUILD=true "$app/apps/server/src/main.ts" "$@" \

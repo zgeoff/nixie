@@ -1,3 +1,4 @@
+import './load-reflect-metadata';
 import type { Logger } from '@heynixie/logger';
 import { startServer } from '../server/start-server';
 import type { CLIFlags, CLIIO, ServerClock } from '../types';
