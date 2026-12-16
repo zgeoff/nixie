@@ -129,7 +129,7 @@ async function readSealedJSON(
   }
 
   try {
-    return { kind: 'open', value: JSON.parse(new TextDecoder().decode(opened.value)) };
+    return { kind: 'open', value: JSON.parse(new TextDecoder().decode(opened.bytes)) };
   } catch {
     return { kind: 'unreadable' };
   }

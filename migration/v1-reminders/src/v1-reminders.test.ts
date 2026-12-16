@@ -404,6 +404,7 @@ test('it refuses a v1 source with no reminders table before any write', async ()
     head: { recordedAtMs: 0 },
     all: (text: string) => opened.store.transaction((sql) => sql.all(text)),
     get: (text: string) => opened.store.transaction((sql) => sql.get(text)),
+    openSealed: () => Promise.resolve({ kind: 'missing' as const }),
   };
 
   const refusals = await v1Reminders().check(source);

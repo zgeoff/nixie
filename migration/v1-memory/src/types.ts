@@ -1,4 +1,5 @@
 import type { Labels, MemorySubject } from '@heynixie/memory';
+import type { V1Source } from '@heynixie/v1-import/extension';
 
 // The v1 rows the memory importer reads, as the pinned v1 schema stores them.
 export interface V1ItemRow {
@@ -86,13 +87,8 @@ export interface V1MemoryRows {
   readonly forgettingSequences: ReadonlySet<number>;
 }
 
-// Opens one value sealed under a v1 record key: AES-GCM with a 12-byte IV before the ciphertext, and
-// the additional data given. missing: the key is gone from v1's key store, as a forget leaves it.
-export type OpenSealed = (
-  keyID: string,
-  sealed: Uint8Array,
-  additionalData: string,
-) => Promise<Opened<Uint8Array> | { readonly kind: 'missing' }>;
+// Opens one value a v1 feature sealed under a v1 record key; the general importer provides it.
+export type OpenSealed = V1Source['openSealed'];
 
 export interface V1MemorySource {
   readonly items: readonly V1ItemRow[];

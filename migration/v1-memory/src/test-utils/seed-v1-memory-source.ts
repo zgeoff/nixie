@@ -27,6 +27,7 @@ const v1Tables = [
 // same read-only surface the general importer hands over.
 export function seedV1MemorySource(
   store: Store,
+  openSealed: V1Source['openSealed'],
   rows: Omit<
     V1MemoryRows,
     'quotedKeyIDs' | 'forgettingSequences' | 'purgingItemIDs' | 'openProposals'
@@ -111,5 +112,6 @@ export function seedV1MemorySource(
     head: { recordedAtMs: Math.max(0, ...rows.records.map((record) => record.recorded_at)) },
     all: (text, ...params) => store.transaction((sql) => sql.all(text, ...params)),
     get: (text, ...params) => store.transaction((sql) => sql.get(text, ...params)),
+    openSealed,
   };
 }

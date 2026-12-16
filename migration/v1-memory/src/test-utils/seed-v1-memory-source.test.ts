@@ -86,7 +86,7 @@ test('it writes the rows it is given, and the importer reads them back unchanged
     ],
   };
 
-  const source = seedV1MemorySource(ctx.store, rows);
+  const source = seedV1MemorySource(ctx.store, () => Promise.resolve({ kind: 'missing' }), rows);
 
   expect({ ...readV1MemoryRows(source), head: source.head }).toStrictEqual({
     ...rows,

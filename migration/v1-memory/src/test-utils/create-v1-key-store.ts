@@ -29,7 +29,7 @@ export function createV1KeyStore() {
 
     const plain = String(Reflect.get(parsed, 'plain'));
 
-    return Promise.resolve({ kind: 'open', value: new TextEncoder().encode(plain) });
+    return Promise.resolve({ kind: 'open', bytes: new TextEncoder().encode(plain) });
   };
 
   return {

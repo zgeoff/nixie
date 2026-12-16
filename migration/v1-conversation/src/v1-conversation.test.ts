@@ -65,6 +65,9 @@ function setupTest() {
     get: () => {
       throw new Error('the conversation importer reads no v1 table');
     },
+    openSealed: () => {
+      throw new Error('the conversation importer opens no sealed value of its own');
+    },
   };
 
   const actorIDs = {

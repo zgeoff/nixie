@@ -12,11 +12,11 @@ import { collectMemoryMismatches } from './collect-memory-mismatches.ts';
 import { readOpenedValues } from './open/read-opened-values.ts';
 import { collectMemoryPlan } from './plan/collect-memory-plan.ts';
 import { readV1MemoryRows } from './read-v1-memory-rows.ts';
-import type { MemoryPlan, OpenSealed } from './types.ts';
+import type { MemoryPlan } from './types.ts';
 
 // Imports v1 memory items with their IDs, versions, labels, pins, retirements and cited events; a
 // forgotten item arrives forgotten. It claims no moment table, so a source with moments refuses.
-export function v1Memory(openSealed: OpenSealed): FeatureImporter {
+export function v1Memory(): FeatureImporter {
   return {
     name: 'memory',
     tables: [
@@ -32,19 +32,19 @@ export function v1Memory(openSealed: OpenSealed): FeatureImporter {
       'memory_forgotten_evidence',
     ],
     check: async (source) => {
-      const plan = await readPlan(source, openSealed);
+      const plan = await readPlan(source);
 
       return plan.refusals;
     },
-    run: (source, target) => runMemoryImport(source, target, openSealed),
-    verify: (source, target) => readMismatches(source, target, openSealed),
+    run: (source, target) => runMemoryImport(source, target),
+    verify: (source, target) => readMismatches(source, target),
   };
 }
 
-async function readPlan(source: V1Source, openSealed: OpenSealed): Promise<MemoryPlan> {
+async function readPlan(source: V1Source): Promise<MemoryPlan> {
   const rows = readV1MemoryRows(source);
 
-  const opened = await readOpenedValues(rows, openSealed);
+  const opened = await readOpenedValues(rows, source.openSealed);
 
   return collectMemoryPlan({
     items: rows.items,
@@ -69,12 +69,8 @@ const excluded = [
   { table: 'memory_forgotten_evidence', reason: 'forgotten evidence, read as blanked quotes' },
 ];
 
-async function runMemoryImport(
-  source: V1Source,
-  target: StagedStore,
-  openSealed: OpenSealed,
-): Promise<ImportReport> {
-  const plan = await readPlan(source, openSealed);
+async function runMemoryImport(source: V1Source, target: StagedStore): Promise<ImportReport> {
+  const plan = await readPlan(source);
 
   if (plan.refusals.length > 0) {
     return { counts: {}, excluded: [] };
@@ -135,12 +131,8 @@ function readRowCount(source: V1Source, table: string): number {
   return typeof rows === 'number' ? rows : 0;
 }
 
-async function readMismatches(
-  source: V1Source,
-  target: StagedStore,
-  openSealed: OpenSealed,
-): Promise<readonly Mismatch[]> {
-  const plan = await readPlan(source, openSealed);
+async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
+  const plan = await readPlan(source);
 
   if (plan.refusals.length > 0) {
     return plan.refusals.map((refusal: Refusal) => ({

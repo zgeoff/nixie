@@ -54,7 +54,7 @@ function setupTest() {
     sources: null,
   });
 
-  const source = seedV1MemorySource(v1Opened.store, {
+  const source = seedV1MemorySource(v1Opened.store, keys.openSealed, {
     items: [
       {
         item_id: walkerID,
@@ -211,7 +211,7 @@ function setupTest() {
         actors,
       };
 
-      const importer = v1Memory(keys.openSealed);
+      const importer = v1Memory();
 
       const refusals = await importer.check(source);
       const report = await importer.run(source, target);
