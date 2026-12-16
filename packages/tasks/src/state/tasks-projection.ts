@@ -1,0 +1,96 @@
+import type { EventEnvelope, ProjectedEvent, Projection, Sql } from '@heynixie/core';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { TASK_EVENT_KINDS, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { parseTaskEvent } from './parse-task-event.ts';
+
+// Reads only the event and tasks_items, never the clock, so a rebuild gives the same rows. An event
+// for a task whose tasks.started was erased finds no row and changes nothing.
+export const tasksProjection: Projection = {
+  owner: 'tasks',
+  name: 'items',
+  version: '1',
+  kinds: TASK_EVENT_KINDS,
+  reset(sql) {
+    sql.run('DELETE FROM tasks_items');
+  },
+  apply(sql, event) {
+    applyTaskEvent(sql, event);
+  },
+  forget(sql, event) {
+    forgetTaskEvent(sql, event);
+  },
+};
+
+function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
+  const parsed = parseTaskEvent(event.kind, event.open);
+
+  invariant(parsed.kind === 'valid', () => `tasks projection got a bad event ${event.eventID}`);
+
+  const taskID = event.subject.id;
+
+  match(parsed.input)
+    .with({ kind: 'tasks.started' }, (started) => {
+      sql.run(
+        `INSERT INTO tasks_items
+          (task_id, started_event_id, name_digest, brief_digest, state, tools, created_at_ms, cleaned)
+          VALUES (?, ?, ?, ?, 'running', ?, ?, 0)`,
+        taskID,
+        event.eventID,
+        started.open.nameDigest,
+        started.open.briefDigest,
+        JSON.stringify(started.open.tools),
+        event.atMs,
+      );
+    })
+    .with({ kind: 'tasks.replied' }, (replied) => {
+      if (!replied.open.final) {
+        return;
+      }
+
+      sql.run(
+        `UPDATE tasks_items SET reply_event_id = ?, reply_seq = ?
+          WHERE task_id = ? AND state = 'running'`,
+        event.eventID,
+        event.seq,
+        taskID,
+      );
+    })
+    .with({ kind: 'tasks.ended' }, (ended) => {
+      sql.run(
+        `UPDATE tasks_items SET state = ?, ended_at_ms = ? WHERE task_id = ? AND state = 'running'`,
+        ended.open.state,
+        event.atMs,
+        taskID,
+      );
+    })
+    .with({ kind: 'tasks.cleaned' }, () => {
+      sql.run('UPDATE tasks_items SET cleaned = 1 WHERE task_id = ?', taskID);
+    })
+    .with({ kind: 'tasks.cleanup-due' }, () => {
+      sql.run('UPDATE tasks_items SET cleaned = 0 WHERE task_id = ?', taskID);
+    })
+    .exhaustive();
+}
+
+// Task events are erased as a whole subject, which erases tasks.started and so the row.
+function forgetTaskEvent(sql: Sql, event: EventEnvelope): void {
+  if (event.subject.type !== TASK_SUBJECT_TYPE) {
+    return;
+  }
+
+  if (event.kind === 'tasks.started') {
+    sql.run('DELETE FROM tasks_items WHERE task_id = ?', event.subject.id);
+
+    return;
+  }
+
+  if (event.kind === 'tasks.replied') {
+    sql.run(
+      `UPDATE tasks_items SET reply_event_id = NULL
+        WHERE task_id = ? AND reply_seq IS NOT NULL AND reply_seq <= ?`,
+      event.subject.id,
+      event.seq,
+    );
+  }
+}

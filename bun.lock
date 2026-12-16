@@ -240,6 +240,16 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/tasks": {
+      "name": "@heynixie/tasks",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+    },
     "packages/wire": {
       "name": "@heynixie/wire",
       "version": "0.0.0",
@@ -335,6 +345,21 @@
         "@heynixie/scheduling": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "testbeds/tasks": {
+      "name": "@heynixie/tasks-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/model-loop": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/tasks": "workspace:*",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
   },
@@ -508,6 +533,10 @@
     "@heynixie/storage": ["@heynixie/storage@workspace:packages/storage"],
 
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:packages/store-sqlite"],
+
+    "@heynixie/tasks": ["@heynixie/tasks@workspace:packages/tasks"],
+
+    "@heynixie/tasks-testbed": ["@heynixie/tasks-testbed@workspace:testbeds/tasks"],
 
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 
