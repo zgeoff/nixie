@@ -1,4 +1,4 @@
-import type { JsonObject, WriteTx } from '@heynixie/core';
+import type { JsonObject, JsonValue, WriteTx } from '@heynixie/core';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import { renderCallResult } from './render-call-result.ts';
@@ -89,7 +89,9 @@ function readCallInput(
     return null;
   }
 
-  const block = content.find(
+  const blocks: readonly JsonValue[] = content;
+
+  const block = blocks.find(
     (candidate) =>
       isJsonObject(candidate) && candidate['type'] === 'call' && candidate['id'] === callID,
   );
