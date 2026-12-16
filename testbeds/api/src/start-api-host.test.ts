@@ -708,10 +708,12 @@ test('it names the operation of an allowed tool call in the activity across a re
   const activity = await ctx.host.client.activity.list({ limit: 200 });
 
   const calls = activity.entries.filter((entry) => entry.kind.startsWith('loop.call-'));
+  const turnEnds = activity.entries.filter((entry) => entry.kind === 'loop.turn-ended');
   const text = JSON.stringify(activity);
 
   expect({
     calls: calls.map((entry) => [entry.kind, entry.operation, entry.outcome, entry.actor]),
+    turnEnds: turnEnds.map((entry) => entry.outcome),
     words: ['Gate code', '4471', 'allotment'].filter((word) => text.includes(word)),
   }).toStrictEqual({
     calls: [
@@ -719,6 +721,7 @@ test('it names the operation of an allowed tool call in the activity across a re
       ['loop.call-started', 'notes.write', null, 'system'],
       ['loop.call-ended', null, 'done', 'system'],
     ],
+    turnEnds: ['finished'],
     words: [],
   });
 });
