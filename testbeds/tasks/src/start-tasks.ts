@@ -40,7 +40,7 @@ export interface TasksHostOptions {
 }
 
 // The tools a task may hold: notes, a stand-in feature that knows nothing of tasks.
-export const NOTE_TOOLS: readonly ToolSpec[] = [
+const NOTE_TOOLS: readonly ToolSpec[] = [
   {
     name: 'notes_write',
     description: 'Writes a note, and returns its ID.',

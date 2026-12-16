@@ -68,7 +68,7 @@ export interface ReplyItem {
   readonly final: boolean;
 }
 
-export type Replied =
+type Replied =
   | { readonly kind: 'accepted'; readonly receipt: string }
   | { readonly kind: 'wait'; readonly reason: string };
 
