@@ -15,12 +15,42 @@ export const readMessages = operation<ReadInput, readonly ConversationMessage[]>
     }
 
     const after = 'afterMessageID' in input ? input.afterMessageID : undefined;
+    const before = 'beforeMessageID' in input ? input.beforeMessageID : undefined;
+    const newest = 'newest' in input ? input.newest : undefined;
     const limit = 'limit' in input ? input.limit : undefined;
+    const messageID = 'messageID' in input ? input.messageID : undefined;
+    const forgotten = 'forgotten' in input ? input.forgotten : undefined;
 
     if (after !== undefined && (typeof after !== 'string' || after === '')) {
       return {
         kind: 'invalid',
         issue: 'set afterMessageID to the last message ID of the page before',
+      };
+    }
+
+    if (before !== undefined && (typeof before !== 'string' || before === '')) {
+      return {
+        kind: 'invalid',
+        issue: 'set beforeMessageID to the first message ID of the page after',
+      };
+    }
+
+    if (newest !== undefined && newest !== true) {
+      return { kind: 'invalid', issue: 'set newest to true, or leave it out' };
+    }
+
+    if (messageID !== undefined && (typeof messageID !== 'string' || messageID === '')) {
+      return { kind: 'invalid', issue: 'set messageID to an ID that conversation.post gave' };
+    }
+
+    if (forgotten !== undefined && forgotten !== true) {
+      return { kind: 'invalid', issue: 'set forgotten to true, or leave it out' };
+    }
+
+    if ([after, before, newest, messageID].filter((cursor) => cursor !== undefined).length > 1) {
+      return {
+        kind: 'invalid',
+        issue: 'send at most one of afterMessageID, beforeMessageID, newest and messageID',
       };
     }
 
@@ -35,7 +65,11 @@ export const readMessages = operation<ReadInput, readonly ConversationMessage[]>
       kind: 'valid',
       input: {
         ...(after === undefined ? {} : { afterMessageID: after }),
+        ...(before === undefined ? {} : { beforeMessageID: before }),
+        ...(newest === undefined ? {} : { newest }),
         ...(limit === undefined ? {} : { limit }),
+        ...(messageID === undefined ? {} : { messageID }),
+        ...(forgotten === undefined ? {} : { forgotten }),
       },
     };
   },
@@ -45,21 +79,65 @@ export const readMessages = operation<ReadInput, readonly ConversationMessage[]>
     ),
 });
 
+// A backward page reads newest first and turns round, so every page is oldest first. messageID
+// reads that one message, or none when no message has the ID. forgotten keeps only forgotten
+// messages, so a reader can learn which ones it still shows the words of.
 function readPage(tx: WriteTx, input: ReadInput): MessageRow[] {
   const limit = input.limit ?? DEFAULT_LIMIT;
+  const onlyForgotten = input.forgotten === true ? 'AND forgotten = 1' : '';
 
-  const rows =
-    input.afterMessageID === undefined
-      ? tx.all(`SELECT ${MESSAGE_COLUMNS} FROM conversation_messages ORDER BY seq LIMIT ?`, limit)
-      : tx.all(
-          `SELECT ${MESSAGE_COLUMNS} FROM conversation_messages
-           WHERE seq > (SELECT seq FROM conversation_messages WHERE message_id = ?)
-           ORDER BY seq LIMIT ?`,
-          input.afterMessageID,
-          limit,
-        );
+  if (input.messageID !== undefined) {
+    return tx
+      .all(
+        `SELECT ${MESSAGE_COLUMNS} FROM conversation_messages WHERE message_id = ? ${onlyForgotten}`,
+        input.messageID,
+      )
+      .map((row) => parseMessageRow(row));
+  }
 
-  return rows.map((row) => parseMessageRow(row));
+  if (input.afterMessageID !== undefined) {
+    return tx
+      .all(
+        `SELECT ${MESSAGE_COLUMNS} FROM conversation_messages
+         WHERE seq > (SELECT seq FROM conversation_messages WHERE message_id = ?) ${onlyForgotten}
+         ORDER BY seq LIMIT ?`,
+        input.afterMessageID,
+        limit,
+      )
+      .map((row) => parseMessageRow(row));
+  }
+
+  if (input.beforeMessageID !== undefined) {
+    return tx
+      .all(
+        `SELECT ${MESSAGE_COLUMNS} FROM conversation_messages
+         WHERE seq < (SELECT seq FROM conversation_messages WHERE message_id = ?) ${onlyForgotten}
+         ORDER BY seq DESC LIMIT ?`,
+        input.beforeMessageID,
+        limit,
+      )
+      .map((row) => parseMessageRow(row))
+      .toReversed();
+  }
+
+  if (input.newest === true) {
+    return tx
+      .all(
+        `SELECT ${MESSAGE_COLUMNS} FROM conversation_messages WHERE 1 = 1 ${onlyForgotten}
+         ORDER BY seq DESC LIMIT ?`,
+        limit,
+      )
+      .map((row) => parseMessageRow(row))
+      .toReversed();
+  }
+
+  return tx
+    .all(
+      `SELECT ${MESSAGE_COLUMNS} FROM conversation_messages WHERE 1 = 1 ${onlyForgotten}
+       ORDER BY seq LIMIT ?`,
+      limit,
+    )
+    .map((row) => parseMessageRow(row));
 }
 
 function openText(tx: WriteTx, row: MessageRow): OpenedText {

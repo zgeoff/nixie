@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/api-testbed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/api": "workspace:*",
+    "@heynixie/contract": "workspace:*",
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/core": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/model-loop": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "@orpc/client": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

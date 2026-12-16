@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { Policy } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
+import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
+import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { nixiePolicy } from './build-nixie-features.ts';
@@ -100,6 +102,47 @@ function setupTest() {
     return { owner: started.client(owner), assistant: started.client(assistant) };
   };
 
+  // Starts the host with a scripted model and returns the owner's client and a way to let the
+  // loop take its turns.
+  const startModelHost = async (replies: readonly ScriptedReply[] | null) => {
+    const scripted = buildScriptedProvider(replies ?? []);
+
+    const model = {
+      provider: scripted.provider,
+      system: 'Answer briefly.',
+      contextWindow: 200_000,
+    };
+
+    const started = await startNixie(config, { clock, ...(replies === null ? {} : { model }) });
+
+    invariant(started.kind === 'running', 'the host did not start');
+    onTestFinished(() => started.stop());
+
+    const owner = started.actors().find((actor) => actor.role === 'owner');
+
+    invariant(owner, 'no owner actor');
+
+    const runTurns = async () => {
+      for (let pass = 0; pass < 10; pass += 1) {
+        await started.idle();
+
+        clock.advance(500);
+      }
+
+      await started.idle();
+    };
+
+    // Each request's messages as plain text, so a test can look for words the model was sent.
+    const readRequestText = (index: number) => JSON.stringify(scripted.requests[index] ?? null);
+
+    return {
+      client: started.client(owner),
+      runTurns,
+      readRequestText,
+      readHistory: () => started.history({ limit: 1000 }),
+    };
+  };
+
   return {
     config,
     clock,
@@ -110,6 +153,7 @@ function setupTest() {
     setReminderAndStop,
     withStoppedStore,
     startNotebookClients,
+    startModelHost,
   };
 }
 
@@ -1244,4 +1288,157 @@ test('it fails a note read, naming the event, when the note content payload is d
     kind: 'failed',
     reason: expect.stringContaining(writtenEvent.eventID),
   });
+});
+
+test('it answers the owner through the loop and keeps what the model remembered', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [
+        { name: 'memory_remember', input: { text: 'The owner keeps bees.', subject: 'owner' } },
+      ],
+      stop: 'calls',
+    },
+    { text: 'I will remember the bees.' },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'I keep bees.' });
+  await host.runTurns();
+
+  const read = await host.client.call('conversation.read', {});
+
+  const recalled = await host.client.call('memory.recall', {
+    query: 'bees',
+    includeRetired: false,
+    includeHistory: false,
+    limit: 5,
+  });
+
+  const texts =
+    read.kind === 'done'
+      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+      : read;
+
+  const items =
+    recalled.kind === 'done' && recalled.value.kind === 'recalled'
+      ? recalled.value.items.map((item) => [item.text, item.provenance])
+      : recalled;
+
+  expect(texts).toStrictEqual(['I keep bees.', 'I will remember the bees.']);
+  expect(items).toStrictEqual([['The owner keeps bees.', 'untrusted']]);
+});
+
+test('it runs no model turn when the host starts without a model', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost(null);
+
+  await host.client.call('conversation.post', { text: 'Anyone there?' });
+  await host.runTurns();
+
+  const read = await host.client.call('conversation.read', {});
+
+  const texts =
+    read.kind === 'done'
+      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+      : read;
+
+  expect(texts).toStrictEqual(['Anyone there?']);
+});
+
+test('it erases what the loop kept of a memory once the owner forgets it', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const marker = 'hive-plot-QX7ZK-WREN';
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: { text: `The owner keeps bees at ${marker}.`, subject: 'owner' },
+        },
+      ],
+      stop: 'calls',
+    },
+    { text: 'I will remember that.' },
+    { text: 'Noted.' },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Remember where my bees are.' });
+  await host.runTurns();
+
+  const recalled = await host.client.call('memory.recall', {
+    query: 'bees',
+    includeRetired: false,
+    includeHistory: false,
+    limit: 5,
+  });
+
+  invariant(recalled.kind === 'done' && recalled.value.kind === 'recalled', 'recall answered');
+
+  const [item] = recalled.value.items;
+
+  invariant(item, 'the model remembered an item');
+
+  const before = await host.client.call('loop.transcript', { threadID: 'conversation' });
+
+  // Every event that is the item or copies it, with whether its sealed payload is still there.
+  const copies = host
+    .readHistory()
+    .filter(
+      (event) =>
+        event.subject.id === item.itemID ||
+        event.references.some((reference) => reference.target.id === item.itemID),
+    );
+
+  const readStates = () => {
+    const states = new Map(host.readHistory().map((event) => [event.eventID, event.payload.kind]));
+
+    return copies.map((event) => [event.kind, states.get(event.eventID)]);
+  };
+
+  const statesBefore = readStates();
+
+  const forgotten = await host.client.call('memory.forget', {
+    item: item.itemID,
+    version: item.version,
+  });
+
+  await host.client.call('conversation.post', { text: 'What else?' });
+  await host.runTurns();
+
+  const after = await host.client.call('loop.transcript', { threadID: 'conversation' });
+
+  const textsOf = (read: typeof after) =>
+    read.kind === 'done' ? read.value.map((entry) => entry.text).join('\n') : read.kind;
+
+  expect({
+    forgotten: forgotten.kind,
+    before: textsOf(before).includes(marker),
+    after: textsOf(after).includes(marker),
+    nextRequest: host.readRequestText(2).includes(marker),
+    statesBefore,
+    statesAfter: readStates(),
+  }).toStrictEqual({
+    forgotten: 'done',
+    before: true,
+    after: false,
+    nextRequest: false,
+    statesBefore: copies.map((event) => [event.kind, 'present']),
+    statesAfter: copies.map((event) => [event.kind, 'erased']),
+  });
+
+  expect(copies.map((event) => event.kind)).toStrictEqual([
+    'memory.remembered',
+    'loop.call-ended',
+    'loop.call-input',
+  ]);
 });

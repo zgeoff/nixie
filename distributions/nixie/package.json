@@ -13,17 +13,26 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@heynixie/api": "workspace:*",
     "@heynixie/conversation": "workspace:*",
     "@heynixie/core": "workspace:*",
+    "@heynixie/encoder-onnx": "workspace:*",
     "@heynixie/events": "workspace:*",
+    "@heynixie/memory": "workspace:*",
+    "@heynixie/model-loop": "workspace:*",
+    "@heynixie/model-provider": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/contract": "workspace:*",
+    "@orpc/client": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

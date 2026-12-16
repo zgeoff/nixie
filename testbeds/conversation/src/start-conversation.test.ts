@@ -653,6 +653,180 @@ test('it stores a delivery key digest that nobody can compute from the key alone
   expect(received?.open?.['keyDigest']).toBeString();
 });
 
+test('it posts a keyed message once across a restart, and answers the repeat with the first message', async () => {
+  const ctx = setupTest();
+
+  const before = await ctx.startHost(conversation());
+
+  const key = crypto.randomUUID();
+
+  const first = await before.client.call('conversation.post', { text: 'Seeds arrive Monday', key });
+
+  await before.running.stop();
+
+  const after = await ctx.startHost(conversation());
+  const retry = await after.client.call('conversation.post', { text: 'Seeds arrive Monday', key });
+  const read = await after.client.call('conversation.read', {});
+
+  const firstID = first.kind === 'done' ? first.value.messageID : 'none';
+
+  expect({ first, retry, read }).toStrictEqual({
+    first: { kind: 'done', value: { messageID: expect.any(String) } },
+    retry: { kind: 'done', value: { messageID: firstID, repeat: 'same-text' } },
+    read: {
+      kind: 'done',
+      value: [expect.objectContaining({ messageID: firstID, text: 'Seeds arrive Monday' })],
+    },
+  });
+});
+
+test('it posts nothing for a key reused with other words, and says so', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  const key = crypto.randomUUID();
+
+  const first = await host.client.call('conversation.post', { text: 'Water the beans', key });
+  const reused = await host.client.call('conversation.post', { text: 'Water the peas', key });
+  const read = await host.client.call('conversation.read', {});
+
+  const firstID = first.kind === 'done' ? first.value.messageID : 'none';
+
+  expect({ reused, count: read.kind === 'done' ? read.value.length : -1 }).toStrictEqual({
+    reused: { kind: 'done', value: { messageID: firstID, repeat: 'other-text' } },
+    count: 1,
+  });
+});
+
+test('it answers the repeat of a forgotten keyed message with the first message, and posts nothing', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  const key = crypto.randomUUID();
+
+  const first = await host.client.call('conversation.post', { text: 'Gate code 2291', key });
+
+  const firstID = first.kind === 'done' ? first.value.messageID : 'none';
+
+  await host.client.call('conversation.forget', { messageID: firstID });
+
+  const retry = await host.client.call('conversation.post', { text: 'Gate code 2291', key });
+  const read = await host.client.call('conversation.read', {});
+
+  expect({ retry, read }).toStrictEqual({
+    retry: { kind: 'done', value: { messageID: firstID, repeat: 'same-text' } },
+    read: {
+      kind: 'done',
+      value: [expect.objectContaining({ messageID: firstID, state: 'forgotten' })],
+    },
+  });
+});
+
+test('it reads the newest page, then the page before it, each oldest first', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  for (const text of ['One', 'Two', 'Three', 'Four', 'Five']) {
+    await host.client.call('conversation.post', { text });
+  }
+
+  const newest = await host.client.call('conversation.read', { newest: true, limit: 2 });
+
+  const firstID = newest.kind === 'done' ? (newest.value[0]?.messageID ?? '') : '';
+
+  const earlier = await host.client.call('conversation.read', {
+    beforeMessageID: firstID,
+    limit: 2,
+  });
+
+  const toTexts = (result: typeof newest) =>
+    result.kind === 'done'
+      ? result.value.map((message) => (message.state === 'present' ? message.text : null))
+      : [];
+
+  expect({ newest: toTexts(newest), earlier: toTexts(earlier) }).toStrictEqual({
+    newest: ['Four', 'Five'],
+    earlier: ['Two', 'Three'],
+  });
+});
+
+test('it refuses a read that names two cursors', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+  const read = await host.client.call('conversation.read', { newest: true, beforeMessageID: 'x' });
+
+  expect(read).toStrictEqual({
+    kind: 'invalid',
+    issue: 'send at most one of afterMessageID, beforeMessageID, newest and messageID',
+  });
+});
+
+test('it reads one message by ID, and nothing for an ID no message has', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+  const posted = await host.client.call('conversation.post', { text: 'Bins out tonight' });
+
+  const postedID = posted.kind === 'done' ? posted.value.messageID : 'none';
+
+  const found = await host.client.call('conversation.read', { messageID: postedID });
+  const missing = await host.client.call('conversation.read', { messageID: 'no-such-message' });
+
+  expect({ found, missing }).toStrictEqual({
+    found: {
+      kind: 'done',
+      value: [expect.objectContaining({ messageID: postedID, text: 'Bins out tonight' })],
+    },
+    missing: { kind: 'done', value: [] },
+  });
+});
+
+test('it reads only the forgotten messages, in order, across a restart', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  const ids: string[] = [];
+
+  for (const text of ['Keep', 'Drop one', 'Keep too', 'Drop two']) {
+    const posted = await host.client.call('conversation.post', { text });
+
+    const postedID = posted.kind === 'done' ? posted.value.messageID : 'none';
+
+    ids.push(postedID);
+  }
+
+  const dropOneID = ids[1] ?? '';
+  const dropTwoID = ids[3] ?? '';
+
+  await host.client.call('conversation.forget', { messageID: dropTwoID });
+  await host.client.call('conversation.forget', { messageID: dropOneID });
+  await host.running.stop();
+
+  const again = await ctx.startHost(conversation());
+  const forgotten = await again.client.call('conversation.read', { forgotten: true });
+
+  const later = await again.client.call('conversation.read', {
+    forgotten: true,
+    afterMessageID: dropOneID,
+  });
+
+  const toIDs = (result: typeof forgotten) =>
+    result.kind === 'done' ? result.value.map((message) => [message.messageID, message.state]) : [];
+
+  expect({ forgotten: toIDs(forgotten), later: toIDs(later) }).toStrictEqual({
+    forgotten: [
+      [dropOneID, 'forgotten'],
+      [dropTwoID, 'forgotten'],
+    ],
+    later: [[dropTwoID, 'forgotten']],
+  });
+});
+
 test("it reads null for the time of an actor's newest message when the actor posted none", async () => {
   const ctx = setupTest();
 

@@ -46,15 +46,32 @@ export type ConversationMessage =
 
 export interface PostInput {
   readonly text: string;
+
+  // Names this one message for its author, such as a client's message ID, so a retry posts once.
+  readonly key?: string;
 }
 
+// repeat is set only when the key was used before: same-text answers the first message, and
+// other-text answers it too but means the caller reused the key for other words, which posts nothing.
 export interface Posted {
   readonly messageID: string;
+  readonly repeat?: 'same-text' | 'other-text';
 }
 
-// Messages come in order. Pass the last message ID of one page as afterMessageID to get the next.
+// Kept in the clear: a keyed fingerprint of the post's key, never words.
+export interface PostedOpen {
+  readonly keyDigest: string;
+}
+
+// Each page is oldest first. With no cursor, the first page of the conversation; with newest, the
+// last page. Pass a page's last message ID as afterMessageID for the page after it, or its first as
+// beforeMessageID for the page before it.
 export interface ReadInput {
   readonly afterMessageID?: string;
+  readonly beforeMessageID?: string;
+  readonly newest?: true;
+  readonly messageID?: string;
+  readonly forgotten?: true;
   readonly limit?: number;
 }
 

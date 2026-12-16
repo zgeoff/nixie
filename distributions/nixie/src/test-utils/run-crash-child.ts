@@ -2,7 +2,7 @@
 // a store that never scrubs, then SIGKILL itself before stop).
 import { start } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
 import { buildNixieFeatures, nixieGrants, nixiePolicy } from '../build-nixie-features.ts';
 import { openNixieKeyRing } from '../open-nixie-key-ring.ts';
@@ -45,10 +45,12 @@ if (mode === 'forget-then-die') {
       };
     });
 
+    const keywordIndex = await scope.open('keyword-index', () => openKeywordIndex());
+
     return {
       store,
       keyRing: opened.keyRing,
-      features: buildNixieFeatures(),
+      features: buildNixieFeatures({ keywordIndex }),
       policy: nixiePolicy,
       clock,
     };

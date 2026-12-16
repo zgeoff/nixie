@@ -256,15 +256,41 @@ test('it compacts at the threshold, opens the next request with the summary, and
 
 test("it erases the transcript's copy of a forgotten message and tells the model it was forgotten", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Sure.' }]);
-  const secret = await ctx.host.say('My locker code is 4417.');
+  const secret = await ctx.host.say('My locker code is QX7ZK-LOCKER-4417.');
 
   await ctx.host.runWorkers();
+
+  // Every event that is the message or copies it, with whether its sealed payload is still there.
+  const copies = ctx.host
+    .readHistory()
+    .filter(
+      (event) =>
+        event.subject.id === secret ||
+        event.references.some((reference) => reference.target.id === secret),
+    );
+
+  const readStates = () => {
+    const states = new Map(
+      ctx.host.readHistory().map((event) => [event.eventID, event.payload.kind]),
+    );
+
+    return copies.map((event) => [event.kind, states.get(event.eventID)]);
+  };
+
+  const before = readStates();
+
   await ctx.host.forgetMessage(secret);
   await ctx.host.say('What else?');
   await ctx.host.runWorkers();
 
   expect(ctx.readTexts(1)[0]).toBe('(This message was forgotten.)');
-  expect(ctx.host.readStoreText()).not.toContain('4417');
+
+  expect({ before, after: readStates() }).toStrictEqual({
+    before: copies.map((event) => [event.kind, 'present']),
+    after: copies.map((event) => [event.kind, 'erased']),
+  });
+
+  expect(copies.map((event) => event.kind)).toStrictEqual(['conversation.posted', 'loop.input']);
 });
 
 test('it fails the turn on a refused credential and tells the owner how to get past it', async () => {
@@ -419,13 +445,15 @@ test("it copies a tool result's sources, so forgetting a source erases the resul
 
 test('it erases the call the model wrote when the owner forgets the item it made', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notes_write', input: { text: 'the gate code is 4417' } }] },
+    { calls: [{ name: 'notes_write', input: { text: 'the gate code is QX7ZK-GATE-4417-WREN' } }] },
     { text: 'Noted.' },
     { text: 'I no longer have it.' },
   ]);
 
   await ctx.host.say('Note the gate code.');
   await ctx.host.runWorkers();
+
+  const kept = await ctx.host.readTranscript();
 
   const ended = ctx.host.readHistory().find((event) => event.kind === 'loop.call-ended');
   const sources: unknown = ended?.open?.['sources'];
@@ -447,10 +475,12 @@ test('it erases the call the model wrote when the owner forgets the item it made
   const call = answer?.role === 'assistant' ? answer.content[0] : undefined;
 
   expect({
-    isInTranscript: JSON.stringify(transcript).includes('4417'),
+    wasInTranscript: JSON.stringify(kept).includes('QX7ZK-GATE-4417-WREN'),
+    isInTranscript: JSON.stringify(transcript).includes('QX7ZK-GATE-4417-WREN'),
     input: call?.type === 'call' ? call.input : null,
     result: sent[1],
   }).toStrictEqual({
+    wasInTranscript: true,
     isInTranscript: false,
     input: {},
     result: {
