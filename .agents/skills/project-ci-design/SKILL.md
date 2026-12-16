@@ -1,9 +1,9 @@
 ---
 name: project-ci-design
 description:
-  "nixie's test budget and required checks, and how to keep the slow-test paths of the
-  compose-recipe job true to the files the recipe reads. Load it beside ci-design before you add or
-  change a workflow, a job or a step in nixie."
+  "nixie's test budget and required checks, what its breaking-change job compares, why the heavy
+  lane runs on every pull request, and why pr.yml has a job of its own. Load it beside ci-design
+  before you add or change a workflow, a job or a step in nixie."
 metadata:
   kind: rule-set
 ---
@@ -19,19 +19,25 @@ metadata:
 
 ## Departures
 
-- `breaking-change.yml` compares with `against: base`, not the shared default of the last release,
-  so a breaking change that merged with its `!` never fails a later pull request, which answers only
-  for its own change (principle 4).
-- The `config-schema` job sits in `breaking-change.yml`, not in `pr.yml`, because it reads the pull
-  request title and `pr.yml` does not run on a title edit.
-- Never add `publish` to the `needs` of `release` in
-  [`main.yml`](../../../.github/workflows/main.yml): `publish` needs `release`, so the two would
-  wait on each other. The `chex-allow release-shape` line above `release` marks this.
+- Keep `against: base` in `breaking-change.yml`. It compares with the base and not the shared
+  default of the last release, so a breaking change that merged with its `!` never fails a later
+  pull request, which answers only for its own change (principle 4).
+- Mark a breaking change with `!` in the pull request title, including a change to a package's
+  public entry or to a released schema revision. `breaking-change.yml` prints each package's name
+  and `exports` map, and one line per revision in a `*-schema.ts` file under `packages/`,
+  `distributions/` or `migration/`, with its position, its name and the checksum storage records.
+  Appending a revision passes. Editing, renaming, removing or inserting before a released revision
+  fails without the `!`, because the store refuses to open on any of them. A testbed's revisions are
+  never released, so the check leaves `testbeds/` out. Keep the command inline, because it also runs
+  in a checkout of the base, which may predate any script it would call.
+- Keep `test:heavy` in the `scripts` of [`ci.yml`](../../../.github/ci.yml), on every pull request,
+  though principle 2 of the `ci-design` skill has you run the slow checks on main. The heavy lane
+  holds the proofs that each boundary rule refuses a real violation, and a pull request that loosens
+  a rule must fail.
+- Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
+  the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
+  `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
 
-## The Compose recipe
+## Releases
 
-- Add a path to the `compose-recipe` entry of `slow-tests` in [`ci.yml`](../../../.github/ci.yml)
-  when the recipe in `deploy/compose/`, or the test build of nixie that the `compose-recipe` job of
-  [`main.yml`](../../../.github/workflows/main.yml) starts in it, reads a new file. `pick-tests`
-  skips the job when no listed path changed, so a missing path lets a change that breaks the recipe
-  merge, and the next push that changes a listed path is the first to fail.
+- Never add a release, publish or deploy job to `main.yml` without the user's agreement.

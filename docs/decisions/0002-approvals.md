@@ -18,7 +18,8 @@ the recorded proposal and action hash. Nixie never treats chat or speech as appr
 When you approve the action, nixie queues or releases it for an attempt. Nixie reports the outcome
 through the assistant's inbox.
 
-See [how proposals and approvals work](../architecture/policy/approvals.md).
+See
+[how proposals and approvals work](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/policy/approvals.md).
 
 ## Why
 

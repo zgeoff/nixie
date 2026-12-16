@@ -11,7 +11,8 @@ the model loop and keeps the transcript in the event log. A sandbox guest sends 
 reads the provider's response. The guest keeps no turn state between requests. After a crash, the
 host can resume a turn from the log and reuse recorded tool results.
 
-See [event log storage and replay](../architecture/core/event-log.md).
+See
+[event log storage and replay](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/event-log.md).
 
 ## Why
 

@@ -1,0 +1,20 @@
+export {
+  buildNixieFeatures,
+  nixieGrants,
+  nixiePolicy,
+  type NixieFeatures,
+  type NixieGrant,
+  type NixieOperations,
+} from './build-nixie-features.ts';
+
+export { installNixie } from './install-nixie.ts';
+export { nixieActorRoles } from './nixie-actor-roles.ts';
+export type { NixieConfig, NixieDeps, NixieInstallDeps } from './nixie-config.ts';
+export { openNixieKeyRing, type OpenedKeyRing } from './open-nixie-key-ring.ts';
+
+export {
+  startNixie,
+  type NixieClient,
+  type NixieRunning,
+  type NixieStarted,
+} from './start-nixie.ts';

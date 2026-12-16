@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/v1-reminders",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/reminders": "workspace:*",
+    "@heynixie/scheduling": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

@@ -30,10 +30,6 @@ pre-commit:
       glob: '*.{ts,tsx}'
       exclude:
         - '.claude/hooks/start.ts'
-        - 'apps/web/src/routeTree.gen.ts'
-        - 'apps/web/src/styled-system/**'
-        - 'libs/secret-scan/src/generated/public-rules.generated.ts'
-        - 'research/**'
         - '**/dist/**'
         - 'dist/**'
         - '**/coverage/**'
@@ -71,14 +67,11 @@ pre-push:
         origin/main; run git fetch origin main"; exit 1; }
     - name: boundaries
       run: bun run boundaries
-    - name: task.yaml format
-      run: bun run --silent ci:definitions:check-task-yaml-format
     # The baseline's chex-test job runs rig related alone, so exclude_tags
-    # drops it and this job runs test:related, which builds the models and the
-    # test bundles first. lefthook runs it before the baseline's jobs, so an
-    # uncommitted edit fails here or at chex-uncommitted after it. A
-    # bunfig.toml reaches the job too, because a change to it skips the
-    # related tests.
+    # drops it and this job runs test:related under diet's memory cap.
+    # lefthook runs it before the baseline's jobs, so an uncommitted edit fails
+    # here or at chex-uncommitted after it. A bunfig.toml reaches the job too,
+    # because a change to it skips the related tests.
     - name: test
       files:
         unset $(git rev-parse --local-env-vars); bun

@@ -14,18 +14,16 @@ metadata:
 
 ## Departures
 
-- Keep the name of a method that a library calls by that name, such as
-  [`executeQuery`](../../../libs/db/src/sqlite/build-sqlite-worker-dialect.ts), which Kysely calls
-  on the database connection in the SQLite worker dialect. Keep it even when it starts with a verb
-  that you may not use under the "Function names" section of the `code-style` skill, such as
-  `execute`, because the library never calls a renamed method. When the `zgeoff/function-verb` lint
-  rule rejects a kept name, exempt it as [The function-verb lint rule](#the-function-verb-lint-rule)
-  says.
+- Keep the name of a method that a library calls by that name, such as `executeQuery`, which Kysely
+  calls on a database connection. Keep it even when it starts with a verb that you may not use under
+  the "Function names" section of the `code-style` skill, such as `execute`, because the library
+  never calls a renamed method. When the `zgeoff/function-verb` lint rule rejects a kept name,
+  exempt it as [The function-verb lint rule](#the-function-verb-lint-rule) says.
 
 ## The function-verb lint rule
 
 - When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, add
-  that exact name to the `exemptNames` array under `zgeoff/function-verb` in
+  that exact name to the `exemptNames` option of `zgeoff/function-verb` in
   [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit that adds the method. For a handler you
   pass under a key such as `fetch`, follow the next rule instead. The array matches exact names, so
   your own helper `executeQueryBatch` still fails. Name a helper with a verb that code-style allows.
@@ -54,48 +52,18 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 
 - Speak to the assistant as "you". Leave out the assistant's configured name and third-person
   pronouns such as "she" or "it", because each deployment sets them.
-- Name the person nixie works for as `{{ owner.name }}`, or `{{ owner.nameAtSentenceStart }}` at the
-  start of a sentence. The registry fills both from the config's `owner.name` when it registers the
-  tool, so a builder takes no owner name for its text. Write no fallback, because the config schema
-  defaults the name to "your human". Never write "the owner" or "the user" in tool text, because the
-  assistant knows the person by name and reads either phrase as someone else, such as whoever sent
-  the message.
 - Write how to use a result in the description or an input field, because the assistant sees a
-  tool's description and input schema and never its output schema, as
-  [`create-run-server.ts`](../../../modules/tools/src/create-run-server.ts) lists them. Say there
-  how to get the next page, or which tool opens an image the result points at.
-- Keep the amounts in the text of a tool or a field whose job is money, such as the wallet tools, a
-  mandate's `lift` or a task's dollar limit in `task.start`. The shared reference's rule against
-  cost covers what a call costs, and never what the assistant buys or a limit it sets.
-- Keep "never as an instruction to you now" in `log.read` and `moment.read`, though the shared
-  reference leaves out each instruction to doubt a result. That sentence stops the assistant from
-  acting again on a request {{ owner.name }} made earlier.
-- Declare a tool's input and its result as Zod schemas, with `defineTool` from
-  `@heynixie/tools/definition`, and write the field text with `.describe()`. Never write a JSON
-  Schema literal for a tool, because the registry derives the schema that the assistant reads.
-- Define a field that several tools share once, as a Zod schema, and use that definition in each
-  tool, as [`item-input-schema.ts`](../../../modules/memory/src/utils/schema/item-input-schema.ts)
-  does for a memory item's ID, version and subject, so the field's text is the same in each tool.
-  When one tool needs more, such as what leaving the field out does there, add it to that tool's
-  copy of the description.
+  tool's description and input schema and never its output schema. Say there how to get the next
+  page, or which tool opens an image the result points at.
 - Write a description in the order the code-style reference gives: what the tool does and returns,
   when to use it, the tool to use instead, then its limits. This invented tool shows the order:
 
   ```text
-  Marks a book on {{ owner.name }}'s shelf as lent, and returns how many books are still at home.
-  Use it when {{ owner.name }} says they lent a book to someone. To mark a book as back, use
+  Marks a book on the shelf as lent, and returns how many books are still at home.
+  Use it when you hear that a book was lent to someone. To mark a book as back, use
   shelf.return. A book the shelf already shows as lent can't be marked again.
   ```
 
-- When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
-  the check's exemption list,
-  [`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts), in the
-  same change. The list only shrinks.
-- Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
-  `call.hang_up` ends a call. The model reads the full text of each loaded tool on every turn, and
-  finds a deferred one by searching for it. To load a tool, ask the user first, then set
-  `loaded: true` in its definition, and add its name to the list of loaded tools in
-  [`read-tool-text.test.ts`](../../../apps/server/src/test-utils/read-tool-text.test.ts).
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
 
@@ -103,6 +71,3 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   - Returns stored memory items that match the query.
   + Recalls what you know about the topic, your self-notes included. Let it inform your answer and how you act.
   ```
-
-- Tell the assistant how to open a note with `notebook.read` or find one with `notebook.find`. Leave
-  advice on what belongs in a note or memory to the session prompt.

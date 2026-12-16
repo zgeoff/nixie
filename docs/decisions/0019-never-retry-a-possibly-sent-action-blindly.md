@@ -21,7 +21,7 @@ as failed. The wallet refuses to retry an unresolved payment if it logged that i
 the payment.
 
 See
-[retry limits and settlement choices](../architecture/core/actions.md#settling-an-unknown-outcome).
+[retry limits and settlement choices](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/actions.md#settling-an-unknown-outcome).
 
 ## Why
 

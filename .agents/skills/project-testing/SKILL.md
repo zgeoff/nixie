@@ -1,166 +1,66 @@
 ---
 name: project-testing
 description:
-  "nixie's test facts, the shared testing rules it replaces for the MSW server, and its own test
-  topics: the MSW server, the unit tests' prerequisites, the imp and userns lanes, time limits, the
-  test build, where e2e code lives, the browser lane, the e2e, bundle, e2e browser and restic lanes
-  and the nixie harnesses. Load it beside testing before you design, write, run or review a nixie
-  test."
+  "nixie's test facts: the test commands and which ones CI runs, where a test that needs a real
+  SQLite store goes (a testbed), and the heavy lane that holds the boundary proofs. Load it beside
+  testing before you design, write, run or review a nixie test."
 metadata:
   kind: rule-set
 ---
 
 # nixie testing
 
-## References
-
-- [The browser lane](./references/browser-lane.md): read it before you write, run or debug a
-  `*.browser.test.ts` suite.
-- [The userns lane](./references/userns-lane.md): read it before you write, run or debug a
-  `*.userns.test.ts` suite.
-- [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md): read it
-  before you write, run or debug a suite in an app's `e2e/` folder, including a `*.restic.test.ts`
-  suite and a journey, or a `*.bundle.test.ts` suite.
-- [The nixie harnesses](./references/nixie-harnesses.md): read it before you start nixie in a test,
-  in process or as a child process, write a crash suite that arms fault points, or build a template.
-- [The heavy unit tests](./references/heavy-unit-tests.md): read it before you add a unit test that
-  starts a server, spawns a process, runs Docker or drives a browser, or rename one.
-- [Lanes that need a real system](./references/real-system-lanes.md): read it before you run or
-  write an imp test.
-
 ## Facts
 
-| Fact          | Where                                                                                                                                                                                                                                                                  |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test commands | the `test:*` scripts in the root [`package.json`](../../../package.json); `lanes` in [`rig.config.ts`](../../../rig.config.ts) for each lane nixie adds or changes, with its limit. Every other lane keeps its limit from the `testing` skill's "Slow tests" reference |
-| Test utils    | [`libs/testing/src/`](../../../libs/testing/src/) for a helper that 2 server packages share; otherwise `src/test-utils/` in the package that owns what the helper starts, builds or fakes                                                                              |
-
-Count as a server package any package the nixie server runs: the server app, a module, an adapter or
-a lib.
+| Fact          | Where                                                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Test commands | the `test*` scripts in the root [`package.json`](../../../package.json), and `lanes` in [`rig.config.ts`](../../../rig.config.ts)  |
+| Test utils    | `src/test-utils/` in the package that owns what the helper starts, builds or fakes, exported as `./test-utils` when others need it |
 
 ## Departures
 
-- Never build an MSW server of your own. A `bun test` from the repo root runs every package's tests
-  in one process, and `@heynixie/mock-server` builds one test network for all of them, with
-  `createTestNetwork` from `@zgeoff/testing/fetch`, from a preload in the root
-  [`bunfig.toml`](../../../bunfig.toml). Expect the network to reject each request that no handler
-  matches and to fail the test in `afterEach`. A request to a loopback host goes to Bun's own
-  `fetch`.
-
-## The MSW server
-
-- Answer a request to an outside API with an MSW handler. Add a package's default handlers with
-  [`addMockHandlers`](../../../testing/mock-server/src/add-mock-handlers.ts), in the package's
-  `src/mocks/test-preload.ts`. When the package has no preload, write one, as
-  [the web client's preload](../../../apps/web/src/test-utils/mocks/test-preload.ts) does, and add
-  it at the end of the `preload` list in the root `bunfig.toml`.
-- Give each handler a URL that no other package's handler matches. Of 2 matching handlers, the one
-  whose preload comes last in [`bunfig.toml`](../../../bunfig.toml) wins. Each preload's
-  `addMockHandlers` calls `network.use` before each test, and `network.use` puts the handlers it
-  gets in front.
-- For one test's handler, call `network.use(...)`, as the `testing` skill's "Per-test handlers"
-  section says. After each test, `@heynixie/mock-server` drops every handler, and each preload's
-  `addMockHandlers` adds its defaults again before the next test. Stop a server that keeps sending
-  requests in the test body, because a request sent after the test ends meets no handler and fails a
-  later test.
-- When the code under test takes a resolver for host names, as the code in `guests/fetch/` does, use
-  a `.test` host. Map it to a loopback address with
-  [`buildStubResolver`](../../../libs/egress/src/test-utils/build-stub-resolver.ts), and serve the
-  request from a loopback server.
-- Open a `WebSocket` in a test only to a loopback host. `@heynixie/mock-server` passes those sockets
-  through.
+- Give a test file that spawns a process, installs a scratch workspace or holds a second store
+  connection the `.heavy` suffix, where the "Where each test runs" table in the `testing` skill
+  would make it an `e2e` test. These tests need the heavy lane's 60 s limit, and CI runs them on
+  every pull request, as the `project-ci-design` skill says.
 
 ## Test commands
 
-To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
-rerun a test file, pass its path to the command from the first row whose files match it, such as
-`bun run test:heavy <path>`. For a file under `e2e/`, follow
-[The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
+| Files                                   | Command                     | In CI                    |
+| --------------------------------------- | --------------------------- | ------------------------ |
+| `*.heavy.test.ts`                       | `bun run test:heavy <file>` | every pull request, main |
+| every other `*.test.ts`: the unit tests | `bun run test <file>`       | every pull request, main |
 
-| Files                                                                                                               | Command                     | In CI                                |
-| ------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------ |
-| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`      | in `main.yml`, as `test-browser`     |
-| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`          | in `main.yml`, as `test-e2e`         |
-| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`  | in `main.yml`, as `e2e-browser`      |
-| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`       | in `main.yml`, as `test-e2e`         |
-| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`       | in `main.yml`, as `images`           |
-| `*.imp.test.ts`                                                                                                     | `bun run test:imp`          | no                                   |
-| `*.userns.test.ts`                                                                                                  | `bun run test:userns`       | in `main.yml`, as `shell-namespaces` |
-| `*.heavy.test.ts`                                                                                                   | `bun run test:heavy <file>` | in `main.yml`, as `test-heavy`       |
-| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`       | in `pr.yml`                          |
-
-### Where a unit test goes
-
-Give a unit test file that starts a server, spawns a process, runs Docker or drives a browser the
-`.heavy` suffix, and it runs in `test-heavy` in `main.yml`. Every other unit test keeps the plain
-`.test.ts` name and runs in `pr.yml`. To tell the two apart, read
-[the heavy unit tests](./references/heavy-unit-tests.md).
-
-### The tests for your change
-
-- The pre-push hook runs the unit tests related to the `.ts`, `.tsx` and `.toml` files you push, so
-  don't run `bun run test:related` by hand first. When it says `origin/main` is missing, run
+- Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
+  run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
-- To rerun your test files, name each one: `bun run test <file>` for a unit test, or the lane's
-  command from the table for a lane file. For a file under `e2e/`, follow
-  [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md), because
-  outside CI rig refuses `bun run test:e2e`. Name each file, because rig refuses a folder. rig runs
-  only files that git tracks, so `git add` a new test file first.
-- Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
-  preload refuses a bare `bun test` that names no test file. Both explain why. Use the table above
-  to check which suites CI runs. CI never runs the imp tests: to run one, name its `*.imp.test.ts`
-  file and follow [the imp isolation runbook](../../../docs/runbooks/imp-isolation-tests.md). Set
-  `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
-- Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
-  it as friction.
-- `bun run test:related`, `bun run test <file>` and `bun run test:heavy <file>` first run
-  [`prepare-tests.ts`](../../../scripts/test-utils/prepare-tests.ts). It prints a `prep:` line as
-  each step starts and ends, then `prep done in <s> s, starting tests`. A cold checkout spends
-  minutes in the bundle step, so a run with no test output yet is still preparing. A new worktree
-  reuses some templates and builds the rest. See
-  [the test prep and templates](./references/nixie-harnesses.md#the-test-prep-and-templates).
+- Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
+  package fails on a matcher it can't find.
+- Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
+  test preload refuses a bare `bun test` that names no test file. rig runs only files that git
+  tracks, so `git add` a new test file first.
+- When a test starts a file as a child process by its path, add that file to the package's `entry`
+  in [`knip.json`](../../../knip.json), because knip can't follow a path in a string.
+
+## Tests on real SQLite
+
+- Run storage code against the real SQLite store, never a stand-in: a stand-in can't run raw SQL.
+- Never list `@heynixie/store-sqlite` in a core or feature package, even as a dev dependency,
+  because `turbo boundaries` counts dev dependencies. Put such a test in `testbeds/<name>/`, a
+  package named `@heynixie/<name>-testbed` with the tag `testbed` and no `exports`. Write a small
+  module there that opens a store in the test's temp folder and starts the package on it, such as
+  `src/start-reminders.ts`, and put the tests beside it.
+- Test pure logic beside its module in the package itself, with plain values.
+- Run the store contract suite from `@heynixie/storage/test-utils` in `packages/store-sqlite`.
+
+## The boundary proofs
+
+- [`turbo.heavy.test.ts`](../../../turbo.heavy.test.ts) copies the repo's boundary config into a
+  scratch workspace, adds one violation per test, and runs `bun run boundaries`, lint, the name
+  check and a typecheck there. When you add or change a tag rule or a lint zone, add the violation
+  it refuses to that file, and check that the test fails with the rule loosened.
 
 ## Time limits
 
-- Never set a time limit in a test. rig gives each test its lane's limit, and a raised limit only
-  hides a slow test. The `zgeoff/max-test-timeout` lint rule fails a limit above the lane's.
-
-## Other test setup
-
-- Before you change a test that asserts on an error Bun raises, install the Bun version in
-  `.bun-version`. Such an error, like a refused connection's code, can change between Bun releases.
-- When you add a pattern to `pathIgnorePatterns` in the root `bunfig.toml`, add it to the `ignore`
-  list in `rig.config.ts` too. rig passes each lane its patterns as flags, and a
-  `--path-ignore-patterns` flag replaces the bunfig's list.
-- Read nixie's test or release bundle in a unit test through `readTestBundle`. Never build one in
-  the test: a whole-server build takes seconds.
-- Register a reset of shared state, such as an `afterEach`, in a preload file that the root
-  `bunfig.toml` lists. A hook that an imported helper module registers binds only to the first file
-  that imports it. Put a reset of one package's state in that package's `src/mocks/test-preload.ts`.
-  Put a reset that several packages need in a new file in `libs/testing/src/`, and list that file.
-  Leave the MSW handlers out: `@heynixie/mock-server` resets them.
-
-## The test build
-
-- Put test-only code that a product file holds inside `if (NIXIE_TEST_BUILD) { … }`.
-  `NIXIE_TEST_BUILD` is a global boolean constant, which
-  [`nixie-test-build.d.ts`](../../../nixie-test-build.d.ts) declares.
-  [`define-test-build.ts`](../../../libs/testing/src/define-test-build.ts), a preload in the root
-  `bunfig.toml`, sets it to `true` for every `bun test` from the repo root, and nixie's test bundle
-  sets it at build time. Its release bundle sets it to `false`, so the bundler drops the guarded
-  code.
-- Leave code that only test files import without the guard.
-
-## Where e2e code lives
-
-- Put each `e2e/` suite in the folder of the app it starts, with a prefix from the testing skill's
-  "E2e prefixes" section. Declare each app's program under `programs` in `rig.config.ts`.
-- Start the web client and the backup job from `resolveProgram` in `@zgeoff/rig/e2e`. Outside a
-  journey, pick the harness as the [nixie harnesses](./references/nixie-harnesses.md) reference
-  says.
-- Put a helper that `e2e/` suites share where the Test utils row of the facts table says, with its
-  own test beside it, such as
-  [`start-web-journey.ts`](../../../apps/server/src/test-utils/start-web-journey.ts).
-- Put each browser suite of `e2e/` in `apps/server/e2e/`, named `journey-<name>.browser.test.ts`,
-  and start it with `startWebJourney`, which starts nixie from the test bundle, then the built web
-  app.
+- Never set a time limit in a test. rig gives each test its lane's limit, and the
+  `zgeoff/max-test-timeout` lint rule fails a limit above the lane's.

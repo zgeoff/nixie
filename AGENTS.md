@@ -1,7 +1,8 @@
 # Agent Guidelines
 
 This repo is nixie, a self-hosted personal assistant platform that works for one person.
-`docs/architecture/` describes what is built, and `docs/design/` holds the designs for what is not.
+`docs/architecture/` describes what is built, and `docs/decisions/` records the choices the user
+agreed.
 
 ## Vision
 
@@ -29,7 +30,7 @@ The rules a task needs are not repeated here. Load the skill for the work before
 | `code-style`           | writing, reviewing, or renaming any TypeScript — the shared function-verb taxonomy |
 | `project-code-style`   | the same, beside `code-style` — library-called names and tool descriptions         |
 | `testing`              | designing, writing, or reviewing tests                                             |
-| `project-testing`      | the same, beside `testing` — nixie's lanes, harnesses and MSW server               |
+| `project-testing`      | the same, beside `testing` — nixie's lanes and testbeds                            |
 | `docs-writing`         | writing or editing any committed prose: `docs/`, READMEs, this file, skills        |
 | `project-docs-writing` | the same, beside `docs-writing` — nixie's own prose rules                          |
 | `ci-design`            | adding or changing a workflow, a job or a step                                     |
@@ -47,45 +48,13 @@ When you write or edit a skill:
 
 ## Repo structure
 
-nixie is one Bun workspace, which the [code layout](docs/architecture/code-layout.md) describes.
-Every package takes the name `@heynixie/<folder>`, and every package is private except the 2 that
-each release publishes to npm: the Pulumi component in `deploy/pulumi-k8s/` and the API contract in
-`libs/contract/`. A package that others import is consumed as source through an `exports` map that
-lists a few named subpaths, one per area, such as `@heynixie/tools/registry`. Each subpath points at
-a small entry file that re-exports only that area, and a package that is one area keeps `.`,
-pointing at `src/index.ts`. A package that offers several areas has no `.`, so each import names the
-area it uses.
-
-```text
-apps/              deployables
-  server/          composition root: wires each adapter into the module that owns its interface
-modules/           domain modules, one per design area
-adapters/          one outside system each, named <interface>-<system> (sandbox-imp)
-guests/            programs that run inside a sandbox; reach nixie only through libs/wire
-libs/              shared code that belongs to no domain
-testing/           private packages that only tests import
-verify/            the verify CLI, which checks a change in a running nixie
-research/<name>/   spikes: a Bun package each, indexed in research/README.md; CI typechecks
-                   those in the workspace and runs none, and product code never imports them
-deploy/            Compose recipe and reference Kubernetes manifests (outside the workspace)
-  pulumi-k8s/      the Pulumi component for Kubernetes, the one workspace package here
-preview/           throwaway test build of one pull request
-docs/
-  architecture/    what is built
-  decisions/       numbered decision records
-  design/          designs for work not yet built; only the user opens one
-  guides/          steps a user does
-  runbooks/        operator and contributor procedures
-  reference/       generated reference
-```
-
-Put a test that spans packages beside the source file that wires those packages. The server wires
-most of them, so most such tests sit in `apps/server/src/`.
+nixie is one Bun workspace. Find its folders, the tag each package takes, what each tag may depend
+on, and the check that holds each boundary in the [code layout](docs/architecture/code-layout.md).
+Name every package `@heynixie/<folder>`, and keep it private. Give every package but a testbed an
+`exports` map whose `.` points at `src/index.ts`, and consume it as source. Add a second named
+subpath, such as `./test-utils`, only when another package needs it, and never a wildcard.
 
 ## Packages
-
-These rules cover every workspace package except the spikes in `research/`. A spike pins the exact
-versions it ran against, and imports product files by path.
 
 Dependencies:
 
@@ -94,32 +63,23 @@ Dependencies:
 - Declare only tooling in the root `package.json`.
 - Pin exact versions, with no `^` or `~` ranges, in hand-written edits too. `bun add` saves exact
   versions.
-- The Pulumi component is the one exception. It declares the Pulumi SDKs as peer dependencies with a
-  `>=x <y` range, because the deployment's own program supplies them.
 
 Boundaries:
 
-- `turbo boundaries` checks each dependency against the tags in the root `turbo.json`.
-- A lib depends only on libs.
-- A module never imports an adapter and never forms a cycle with another module. A module tagged
-  `core` depends only on core modules and libs, never on a module tagged `feature`.
-- A lib tagged `server-only`, such as `libs/db`, is closed to guests and clients.
-- An adapter depends only on the module that owns its interface. The tags allow any module, so check
-  this rule yourself in review.
-- When `turbo boundaries` or an import-zones error refuses an import, move the code to the package
+- Give each package one tag in its `turbo.json`, from the tags the code layout lists. Tag a new
+  package under `packages/` as a feature, unless the user agrees to reserve another tag for it.
+- Keep each feature free of every other feature and of every adapter, so a distribution can leave
+  any feature out. Declare each port a feature needs in that feature, and wire it in the
+  distribution.
+- Put a test that needs a real SQLite store in `testbeds/<name>/`, beside a small module that wires
+  the package to the store. turbo counts dev dependencies, so a core or feature package can't list
+  the store even for its tests.
+- When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, or
+  `bun run check:name-leaks` finds a feature's name in a core package, move the code to the package
   that owns it. Loosen a tag or a zone only when the user agrees, because each one records a choice
   about architecture.
-
-The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
-
-- imp's client: `adapters/sandbox-imp`.
-- atc's client: `adapters/coding-atc`.
-- `bun:sqlite`: `libs/db`. Keep the Kysely dialect in `libs/db` yourself, because the rule has no
-  zone for it.
-- ONNX Runtime and its tokenizer: `adapters/encoder-onnx`.
-- The CEL library: `modules/policy`.
-- `web-push`: `adapters/push-webpush`.
-- The provider package `@earendil-works/pi-ai`: `guests/loop`.
+- When you add or change a tag rule or a lint zone, add the violation it refuses to
+  `turbo.heavy.test.ts`, as the `project-testing` skill says.
 
 ## Working here
 
@@ -134,20 +94,12 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
 
 ## Database
 
-- Every package outside `libs/db` takes its database handle from the writer that `startWriter` in
-  `modules/log` returns, and runs each write transaction through `withWriteTransaction`.
-- Every ID that keys the key store is random, from `crypto.randomUUID()`, and never a row number or
-  any other sequence. [The database](docs/architecture/core/database.md#key-store-ids) gives the
-  reason.
-- Add each migration as a new numbered file in `libs/db/src/migrations/`, and import and list it in
-  `index.ts` there. Give it the next free number, move it to the next free number when another PR
-  takes that number first, and never change a released migration.
-- Every new record the model can see exposes a short ID from `createShortID` in `libs/db`, and the
-  model reads and passes that ID, never the record's UUID.
-  [Short IDs](docs/architecture/core/database.md#short-ids) gives the reason.
-- One exception: the link IDs of the web fetch and search tools, such as `L12`, come from a count
-  per conversation session, as
-  [link IDs](docs/architecture/connectors/outbound-requests.md#link-ids) explains.
+- Every ID that names a record, an actor, a key or an event is random, from `crypto.randomUUID()`,
+  and never a row number or any other sequence.
+- Name a package's tables `<owner>_*`, and keep its schema revisions in a `*-schema.ts` file in that
+  package. Add a revision only at the end of the list. Never change a released revision: the store
+  records each revision's checksum and refuses to open on a change, and `breaking-change.yml` fails
+  a pull request that edits one without a `!` in its title.
 
 ## Public repo
 
@@ -155,7 +107,7 @@ The repo is public, and everything pushed to it stays public: commits, PRs, issu
 replies. Keep your own environment out of it, so your setup never leaks through your work.
 
 - Leave out home directory paths, host names, private network names, cloud details, and the names of
-  the tools and agents you work with. A private deployment repo holds a deployment's details.
+  the tools and agents you work with. Keep a deployment's details in a private deployment repo.
 - Explain each choice by what nixie needs, so the reason stays true when other products change.
 
 gitleaks scans each commit and each PR for secrets and tailnet host names, and the pre-push hook
@@ -174,9 +126,8 @@ a secret value, and never write one to a file in the repo.
   skill. The pre-push hook runs the unit tests related to the files you push, so don't run
   `bun run test:related` by hand first.
 - Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
-  Outside CI, rig and the test preload refuse a wide test run and say why. Run a whole lane only
-  when a runbook's command sets `RIG_ALLOW_WIDE_RUN=1`. CI skips the imp tests: to run one, name its
-  file, as the `project-testing` skill says.
+  Outside CI, rig and the test preload refuse a wide test run and say why. Never set
+  `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and

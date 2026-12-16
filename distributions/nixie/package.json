@@ -1,0 +1,29 @@
+{
+  "name": "@heynixie/nixie",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "nixie": "./src/main.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/core": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/notebook": "workspace:*",
+    "@heynixie/reminders": "workspace:*",
+    "@heynixie/scheduling": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

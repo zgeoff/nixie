@@ -10,7 +10,8 @@ In release builds, give each sandbox that calls tools its own channel to its too
 identifies the sandbox by its channel and accepts calls only with a live bearer token for that
 endpoint.
 
-See [how sandboxes reach the tool endpoint](../architecture/connectors/sandboxes.md#the-tool-route).
+See
+[how sandboxes reach the tool endpoint](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/connectors/sandboxes.md#the-tool-route).
 
 ## Why
 

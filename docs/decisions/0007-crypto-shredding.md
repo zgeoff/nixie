@@ -12,7 +12,8 @@ evidence from a forgotten source, it can keep the memory item's current text rea
 local erasure and erasure from its configured backups separately. Model providers control any copies
 they retain.
 
-See [how nixie forgets content](../architecture/core/forgetting.md).
+See
+[how nixie forgets content](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/forgetting.md).
 
 ## Why
 

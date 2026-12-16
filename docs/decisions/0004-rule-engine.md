@@ -9,7 +9,8 @@
 nixie defines the rule format and sets precedence among matching allow, ask and deny rules. It uses
 Common Expression Language (CEL) for optional rule conditions.
 
-See [how nixie matches rules and checks edits](../architecture/policy/rules.md).
+See
+[how nixie matches rules and checks edits](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/policy/rules.md).
 
 ## Why
 

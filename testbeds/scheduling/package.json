@@ -1,0 +1,16 @@
+{
+  "name": "@heynixie/scheduling-testbed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/scheduling": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

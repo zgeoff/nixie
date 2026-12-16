@@ -11,7 +11,8 @@ can start and read the records it needs while those features are off. Put provid
 integrations that use nixie's credentials behind adapters. Define the interface in the module that
 needs the service, even when there is only one provider.
 
-See [how feature switches affect startup and clients](../architecture/platform/feature-switches.md).
+See
+[how feature switches affect startup and clients](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/platform/feature-switches.md).
 
 ## Why
 
