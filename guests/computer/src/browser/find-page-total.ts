@@ -79,7 +79,7 @@ const markAlternatives = [...Object.keys(symbolCurrencies), ...sharedSymbols]
 const numberPattern = String.raw`\d{1,3}(?:[   .,]\d{3})+(?:[.,]\d{1,3})?|\d+(?:[.,]\d{1,3})?`;
 
 const amountPattern = new RegExp(
-  String.raw`(?:(?<before>[A-Z]{3}|${markAlternatives})\s?)?(?<number>${numberPattern})(?:\s?(?<after>[A-Z]{3}|${markAlternatives}))?`,
+  String.raw`(?:(?<before>[A-Z]{3}|${markAlternatives})\s?)?(?<number>${numberPattern})(?:\s?(?<after>[A-Z]{3}(?![A-Za-z])|${markAlternatives}))?`,
   'gu',
 );
 

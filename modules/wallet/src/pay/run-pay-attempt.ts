@@ -32,7 +32,8 @@ export async function runPayAttempt(
   const holder = options.paying.get(payment);
   const isHeld = holder === undefined ? false : await probeHeld(options, holder);
 
-  if (isHeld) {
+  // another waiting payment may have taken the hold while this one read the holder's action
+  if (isHeld || options.paying.get(payment) !== holder) {
     return refuseRepeatInFlight();
   }
 
