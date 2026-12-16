@@ -1,10 +1,16 @@
 import { isDamagedRecord } from '@heynixie/events';
 import { describeError } from '../describe-error.ts';
+import { parseCallContext } from '../runtime/parse-call-context.ts';
 import { parsePlainData } from '../runtime/parse-plain-data.ts';
-import type { EventLog, JsonValue, Sql } from '../types.ts';
+import type { CallContext, EventLog, JsonValue, Sql } from '../types.ts';
 
 export type HeldPayload =
-  | { readonly kind: 'present'; readonly input: JsonValue; readonly reason: string }
+  | {
+      readonly kind: 'present';
+      readonly input: JsonValue;
+      readonly reason: string;
+      readonly context: CallContext;
+    }
   | { readonly kind: 'erased' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
@@ -41,5 +47,13 @@ export function readHeldPayload(log: EventLog, sql: Sql, heldEventID: string): H
     return { kind: 'damaged', detail: `the core.held event ${heldEventID} has no input or reason` };
   }
 
-  return { kind: 'present', input: input.input, reason };
+  // A hold written before calls had a context holds none.
+  const storedContext = Object.hasOwn(read.payload, 'context') ? read.payload['context'] : {};
+  const context = parseCallContext(storedContext);
+
+  if (context.kind === 'invalid') {
+    return { kind: 'damaged', detail: `the core.held event ${heldEventID} has a bad context` };
+  }
+
+  return { kind: 'present', input: input.input, reason, context: context.input };
 }

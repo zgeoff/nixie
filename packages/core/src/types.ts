@@ -181,11 +181,22 @@ export type Decision =
   | { readonly kind: 'deny'; readonly reason: string }
   | { readonly kind: 'hold'; readonly reason: string };
 
+// What a call works for beyond its actor, such as the task or the scheduled job that made it. Only
+// the distribution sets it, when it makes a client, so no operation input can claim it. Core hands
+// it to every rule and keeps it on a hold, and gives it no meaning of its own.
+export interface CallContext {
+  readonly taskID?: string;
+  readonly jobID?: string;
+}
+
 export interface PolicyCall<Input> {
   readonly actor: Actor;
   readonly operation: string;
   readonly input: Input;
   readonly nowMs: number;
+
+  // Empty for a client made without one.
+  readonly context: CallContext;
 }
 
 export type Rule<Input> = (call: PolicyCall<Input>) => Decision | Promise<Decision>;
@@ -256,6 +267,9 @@ export interface Hold {
   readonly input: JsonValue;
   readonly reason: string;
   readonly atMs: number;
+
+  // The context of the client that made the held call.
+  readonly context: CallContext;
 }
 
 export type Settlement =
@@ -283,6 +297,7 @@ export interface Running<Ops> {
   readonly client: <const Grant extends keyof Ops & string>(
     actor: Actor,
     grant: readonly Grant[],
+    context?: CallContext,
   ) => Client<Pick<Ops, Grant>>;
 
   // Only an actor with the role `owner` settles.
