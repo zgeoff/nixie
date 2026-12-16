@@ -7,6 +7,9 @@ export interface RunEnd {
   readonly taskID: string;
   readonly jobID: string;
   readonly state: RunEndState;
+
+  // The hop of the report the run's end delivered, absent when it sent none.
+  readonly reportHop?: number | undefined;
 }
 
 // A run of a job's task rests the task, and opens the run of a slot that came due meanwhile. Once
@@ -17,14 +20,20 @@ export function writeRunEnd(tx: WriteTx, end: RunEnd): void {
   const queuedSlotMs = job?.queued_slot_ms ?? null;
 
   if (job === null || (job.state !== 'scheduled' && queuedSlotMs === null)) {
-    const open: TaskEndedOpen = { state: end.state };
+    const open: TaskEndedOpen =
+      end.reportHop === undefined
+        ? { state: end.state }
+        : { state: end.state, reportHop: end.reportHop };
 
     tx.append({ kind: 'tasks.ended', subject, open: { ...open }, payload: {} });
 
     return;
   }
 
-  const rested: TaskRestedOpen = { state: end.state };
+  const rested: TaskRestedOpen =
+    end.reportHop === undefined
+      ? { state: end.state }
+      : { state: end.state, reportHop: end.reportHop };
 
   tx.append({ kind: 'tasks.rested', subject, open: { ...rested }, payload: {} });
 

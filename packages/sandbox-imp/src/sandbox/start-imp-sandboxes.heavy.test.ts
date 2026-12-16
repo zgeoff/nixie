@@ -367,6 +367,51 @@ test('it destroys the imp once, however often destroy is called', async () => {
   });
 });
 
+test('it asks impd again on a destroy after one that failed, and removes the imp', async () => {
+  const ctx = await setupTest();
+
+  const sandbox = await ctx.adapter.create({
+    image: 'nixie-guest',
+    owner: 'garden',
+    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
+    toolRoute: false,
+  });
+
+  ctx.imp.removalsToRefuse = 1;
+
+  const first = await Promise.allSettled([sandbox.destroy()]);
+  const second = await Promise.allSettled([sandbox.destroy()]);
+  const names = await ctx.readImpNames();
+
+  expect({
+    first: first[0]?.status,
+    second: second[0]?.status,
+    removals: ctx.imp.removals,
+    names,
+  }).toStrictEqual({
+    first: 'rejected',
+    second: 'fulfilled',
+    removals: [sandbox.id, sandbox.id],
+    names: [],
+  });
+});
+
+test('it calls impd once after a destroy that succeeded', async () => {
+  const ctx = await setupTest();
+
+  const sandbox = await ctx.adapter.create({
+    image: 'nixie-guest',
+    owner: 'garden',
+    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
+    toolRoute: false,
+  });
+
+  await sandbox.destroy();
+  await sandbox.destroy();
+
+  expect(ctx.imp.removals).toStrictEqual([sandbox.id]);
+});
+
 test.each([
   ['a count', 3, { kind: 'count', kills: 3 }],
   ['no memory.events file', 'missing', { kind: 'unsupported' }],

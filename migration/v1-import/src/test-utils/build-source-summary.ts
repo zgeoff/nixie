@@ -11,7 +11,6 @@ export function buildSourceSummary(overrides: Partial<SourceSummary> = {}): Sour
     pauseCount: 0,
     openProposalCount: 0,
     openActionCount: 0,
-    otherTaskCount: 0,
     tableRowCounts: new Map([
       ['records', 1],
       ['record_attachments', 0],

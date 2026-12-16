@@ -36,6 +36,7 @@ import type {
 import { buildCaller } from './build-caller.ts';
 import type { Caller } from './build-caller.ts';
 import { buildClient } from './build-client.ts';
+import { buildPrepareAccess } from './build-prepare-access.ts';
 import { buildWriteTx, runSynchronously } from './build-write-tx.ts';
 import type { TxScope } from './build-write-tx.ts';
 import { createScrubber } from './create-scrubber.ts';
@@ -251,7 +252,9 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return writeHold(caller, name, copy.input, decision.reason);
     }
 
-    const prepared = await prepareSafely(owned, input);
+    const access = buildPrepareAccess(transactAs, actor, owned, caller.context);
+
+    const prepared = await runPrepare(owned.operation.prepare, input, abort.signal, access);
 
     if (prepared === STOPPED || !admitting) {
       return { kind: 'stopped' };
@@ -288,9 +291,6 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return { kind: 'failed', reason: describeError(error) };
     }
   };
-
-  const prepareSafely = (owned: OwnedOperation, input: unknown) =>
-    runPrepare(owned.operation.prepare, input, abort.signal);
 
   const writeHold = (
     caller: Caller,
@@ -430,6 +430,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
           ? store.transaction((sql) => readPreparableHold(sql, log, operations, holdID))
           : null,
       settle: (prepared) => settleHold(settler, holdID, verdict, prepared),
+      accessFor: (hold) => buildPrepareAccess(transactAs, hold.actor, hold.owned, hold.context),
       signal: abort.signal,
     });
 

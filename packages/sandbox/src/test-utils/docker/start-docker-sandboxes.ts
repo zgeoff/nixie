@@ -2,6 +2,7 @@ import { requireSandboxSpec } from '../../sandbox/require-sandbox-spec.ts';
 import type { Sandbox, SandboxAdapter, SandboxSpec, ToolTargetResolver } from '../../types.ts';
 import type { RelayServer } from '../relay/serve-relay.ts';
 import { serveRelay } from '../relay/serve-relay.ts';
+import type { RootProfile } from './build-create-argv.ts';
 import { OWNER_LABEL, buildCreateArgv } from './build-create-argv.ts';
 import { buildDockerSandbox } from './build-docker-sandbox.ts';
 import { requireDocker, runDocker } from './run-docker.ts';
@@ -13,6 +14,9 @@ export interface DockerSandboxesConfig {
 
   // the bundled relay, which a sandbox with a tool route runs with the Bun in its image
   readonly relayScript: string;
+
+  // null runs every exec as nobody
+  readonly root: RootProfile | null;
 }
 
 // Sandboxes as hardened containers on a local Docker daemon, for tests that need real isolation on
@@ -52,7 +56,7 @@ async function createSandbox(config: DockerSandboxesConfig, spec: SandboxSpec): 
     return removal.done;
   };
 
-  await requireDocker(config.dockerPath, 'create', buildCreateArgv(name, spec));
+  await requireDocker(config.dockerPath, 'create', buildCreateArgv(name, spec, config.root));
 
   const sandbox = buildDockerSandbox({ target, id, spec, destroy });
 

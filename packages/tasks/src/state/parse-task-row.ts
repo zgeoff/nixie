@@ -19,6 +19,8 @@ export function parseTaskRow(row: SqlRow): TaskRow {
   const createdAtMs = row['created_at_ms'];
   const endedAtMs = row['ended_at_ms'];
   const cleaned = row['cleaned'];
+  const hop = row['hop'];
+  const readMessageID = row['read_message_id'];
 
   invariant(typeof taskID === 'string', 'tasks_items.task_id is TEXT');
   invariant(jobID === null || typeof jobID === 'string', 'tasks_items.job_id is TEXT');
@@ -33,6 +35,8 @@ export function parseTaskRow(row: SqlRow): TaskRow {
   invariant(typeof createdAtMs === 'number', 'tasks_items.created_at_ms is INTEGER');
   invariant(endedAtMs === null || typeof endedAtMs === 'number', 'ended_at_ms is INTEGER');
   invariant(typeof cleaned === 'number', 'tasks_items.cleaned is INTEGER');
+  invariant(typeof hop === 'number', 'tasks_items.hop is INTEGER');
+  invariant(readMessageID === null || typeof readMessageID === 'string', 'read_message_id is TEXT');
 
   return {
     task_id: taskID,
@@ -48,5 +52,7 @@ export function parseTaskRow(row: SqlRow): TaskRow {
     created_at_ms: createdAtMs,
     ended_at_ms: endedAtMs,
     cleaned,
+    hop,
+    read_message_id: readMessageID,
   };
 }

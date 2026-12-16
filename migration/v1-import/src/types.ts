@@ -24,7 +24,6 @@ export type RefusalCode =
   | 'target-exists'
   | 'target-in-source'
   | 'hold-open'
-  | 'task-unsupported'
   | 'source-damaged'
   | 'staging-failed'
   | 'verify-failed';

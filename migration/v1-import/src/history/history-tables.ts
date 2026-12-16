@@ -18,9 +18,6 @@ export const historyTables = [
 
   // read to explain which keys an erasure removed
   'expired_keys',
-
-  // checked: only the conversation's own task row may exist; it carries no state v2 needs
-  'tasks',
 ] as const;
 
 // Tables v1 derives from its records or uses only for its own running, so their rows carry no
