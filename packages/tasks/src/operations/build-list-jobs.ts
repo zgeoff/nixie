@@ -33,7 +33,7 @@ function readJobView(tx: WriteTx, row: JobRow): JobView {
     nextFireAtMs: row.next_fire_at_ms,
     fires: row.fires,
     skips: row.skips,
-    lastTaskID: row.last_task_id,
+    taskID: row.task_id,
     createdAtMs: row.created_at_ms,
   };
 }

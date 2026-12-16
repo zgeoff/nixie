@@ -5,7 +5,7 @@ import { parseTrigger } from '../schedule/parse/parse-trigger.ts';
 import type { TaskEvent } from '../types.ts';
 import { parseArmedTimer } from './parse-armed-timer.ts';
 
-const SKIP_REASONS = ['too-late', 'catch-up-off', 'window-closed', 'still-running'] as const;
+const SKIP_REASONS = ['too-late', 'catch-up-off', 'window-closed'] as const;
 
 // The open fields of a job's events.
 export function parseJobEvent(kind: string, fields: JsonObject): Parsed<TaskEvent> {
@@ -14,11 +14,16 @@ export function parseJobEvent(kind: string, fields: JsonObject): Parsed<TaskEven
   return match(kind)
     .returnType<Parsed<TaskEvent>>()
     .with('tasks.scheduled', (named) => {
+      const taskID = fields['taskID'];
       const nameDigest = fields['nameDigest'];
       const briefDigest = fields['briefDigest'];
       const tools = fields['tools'];
       const trigger = parseTrigger(fields['trigger']);
       const afterMs = fields['afterMs'];
+
+      if (typeof taskID !== 'string' || taskID === '') {
+        return invalid(kind, 'taskID');
+      }
 
       if (typeof nameDigest !== 'string' || typeof briefDigest !== 'string') {
         return invalid(kind, 'nameDigest and briefDigest');
@@ -33,6 +38,7 @@ export function parseJobEvent(kind: string, fields: JsonObject): Parsed<TaskEven
       }
 
       const open = {
+        taskID,
         nameDigest,
         briefDigest,
         tools: tools.filter((tool) => typeof tool === 'string'),
@@ -78,6 +84,16 @@ export function parseJobEvent(kind: string, fields: JsonObject): Parsed<TaskEven
         kind: 'valid',
         input: { kind: named, open: { slotMs, missedCount, reason, armed } },
       };
+    })
+    .with('tasks.queued', (named) => {
+      const slotMs = fields['slotMs'];
+      const missedCount = fields['missedCount'];
+
+      if (typeof slotMs !== 'number' || typeof missedCount !== 'number' || armed === null) {
+        return invalid(kind, 'slotMs, missedCount and armed');
+      }
+
+      return { kind: 'valid', input: { kind: named, open: { slotMs, missedCount, armed } } };
     })
     .with('tasks.waited', (named) =>
       armed === null

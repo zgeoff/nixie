@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
@@ -188,11 +188,6 @@ export async function startTasks(options: TasksHostOptions) {
       running = await openRunning(plan, actors);
     },
 
-    // Every file in the store's folder as text, for a check that some words are gone.
-    readStoreText: (): string =>
-      readdirSync(folder)
-        .map((name) => readFileSync(join(folder, name)).toString('latin1'))
-        .join(''),
     stop: async () => {
       await running.stop();
 

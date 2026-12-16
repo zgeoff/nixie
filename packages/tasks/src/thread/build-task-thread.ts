@@ -1,5 +1,5 @@
 import type { WriteTx } from '@heynixie/core';
-import { TASK_SUBJECT_TYPE } from '../constants.ts';
+import { FORGET_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import { toThreadID } from '../to-thread-id.ts';
@@ -16,18 +16,21 @@ import type {
   ToolSpec,
   TurnEnded,
 } from '../types.ts';
+import type { LiveTurns } from './build-live-turns.ts';
 import { parseThreadMessages } from './parse-thread-messages.ts';
 import { pickTaskEnd } from './pick-task-end.ts';
+import { writeRunEnd } from './write-run-end.ts';
 
 export interface TaskThreadPorts {
   readonly dispatchFor: DispatchFor;
   readonly deliver: Deliver;
   readonly tools: readonly ToolSpec[];
+  readonly turns: LiveTurns;
 }
 
-// One task as a model loop thread. Its replies stay with the task, and its turn's end ends the task
+// One task as a model loop thread. Its replies stay with the task, and its turn's end ends the run
 // and tells the main thread, in the loop's transaction, so a kill can neither lose the end nor send
-// it twice.
+// it twice. A job's task rests between runs and keeps its thread, so each run sees the ones before.
 export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thread {
   const tools = ports.tools.filter((tool) => task.tools.includes(tool.name));
 
@@ -58,6 +61,8 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
     },
     turnEnded: (tx, end) => {
       writeTaskEnd(tx, ports.deliver, task.taskID, end);
+
+      ports.turns.remove(task.taskID);
     },
   };
 }
@@ -123,7 +128,16 @@ function writeTaskEnd(tx: WriteTx, deliver: Deliver, taskID: string, end: TurnEn
   const row = readTaskRow(tx, taskID);
   const subject = { type: TASK_SUBJECT_TYPE, id: taskID };
 
+  // The task was forgotten while this turn ran, so cleanup may now erase the thread for good.
   if (row === null) {
+    if (tx.get('SELECT 1 FROM tasks_forgets WHERE task_id = ?', taskID) !== undefined) {
+      tx.append({
+        kind: 'tasks.forget-ready',
+        subject: { type: FORGET_SUBJECT_TYPE, id: taskID },
+        payload: {},
+      });
+    }
+
     return;
   }
 
@@ -153,7 +167,13 @@ function writeTaskEnd(tx: WriteTx, deliver: Deliver, taskID: string, end: TurnEn
     }
   }
 
-  const open: TaskEndedOpen = { state: taskEnd.state };
+  if (row.job_id === null) {
+    const open: TaskEndedOpen = { state: taskEnd.state };
 
-  tx.append({ kind: 'tasks.ended', subject, open: { ...open }, payload: {} });
+    tx.append({ kind: 'tasks.ended', subject, open: { ...open }, payload: {} });
+
+    return;
+  }
+
+  writeRunEnd(tx, { taskID, jobID: row.job_id, state: taskEnd.state });
 }

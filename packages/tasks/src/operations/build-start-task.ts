@@ -33,7 +33,7 @@ export function buildStartTask(
 
       const running = tx.get(
         `SELECT task_id, tools FROM tasks_items
-          WHERE name_digest = ? AND brief_digest = ? AND state = 'running'`,
+          WHERE name_digest = ? AND brief_digest = ? AND state = 'running' AND job_id IS NULL`,
         nameDigest,
         briefDigest,
       );

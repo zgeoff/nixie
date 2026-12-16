@@ -15,6 +15,7 @@ export const tasksProjection: Projection = {
   reset(sql) {
     sql.run('DELETE FROM tasks_items');
     sql.run('DELETE FROM tasks_jobs');
+    sql.run('DELETE FROM tasks_forgets');
   },
   apply(sql, event) {
     applyTaskEvent(sql, event);
@@ -35,15 +36,16 @@ function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
     .with({ kind: 'tasks.started' }, (started) => {
       sql.run(
         `INSERT INTO tasks_items
-          (task_id, job_id, started_event_id, name_digest, brief_digest, state, tools, created_at_ms,
-            cleaned)
-          VALUES (?, ?, ?, ?, ?, 'running', ?, ?, 0)`,
+          (task_id, started_event_id, name_digest, brief_digest, state, tools, run_event_id,
+            run_at_ms, created_at_ms, cleaned)
+          VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?, 0)`,
         taskID,
-        started.open.jobID ?? null,
         event.eventID,
         started.open.nameDigest,
         started.open.briefDigest,
         JSON.stringify(started.open.tools),
+        event.eventID,
+        event.atMs,
         event.atMs,
       );
     })
@@ -62,8 +64,31 @@ function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
     })
     .with({ kind: 'tasks.ended' }, (ended) => {
       sql.run(
-        `UPDATE tasks_items SET state = ?, ended_at_ms = ? WHERE task_id = ? AND state = 'running'`,
+        `UPDATE tasks_items SET state = ?, ended_at_ms = ?
+          WHERE task_id = ? AND state IN ('running', 'idle')`,
         ended.open.state,
+        event.atMs,
+        taskID,
+      );
+    })
+    .with({ kind: 'tasks.forgotten' }, (forgotten) => {
+      sql.run(
+        `INSERT INTO tasks_forgets (task_id, boot_id, ready, forgotten_at_ms) VALUES (?, ?, 0, ?)
+          ON CONFLICT (task_id) DO UPDATE SET boot_id = excluded.boot_id, ready = 0`,
+        taskID,
+        forgotten.open.bootID,
+        event.atMs,
+      );
+    })
+    .with({ kind: 'tasks.forget-ready' }, () => {
+      sql.run('UPDATE tasks_forgets SET ready = 1 WHERE task_id = ?', taskID);
+    })
+    .with({ kind: 'tasks.forget-settled' }, () => {
+      sql.run('DELETE FROM tasks_forgets WHERE task_id = ?', taskID);
+    })
+    .with({ kind: 'tasks.rested' }, () => {
+      sql.run(
+        "UPDATE tasks_items SET state = 'idle', ended_at_ms = ? WHERE task_id = ? AND state = 'running'",
         event.atMs,
         taskID,
       );
@@ -80,6 +105,7 @@ function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
           'tasks.scheduled',
           'tasks.fired',
           'tasks.skipped',
+          'tasks.queued',
           'tasks.waited',
           'tasks.unscheduled',
         ),
@@ -92,10 +118,11 @@ function applyTaskEvent(sql: Sql, event: ProjectedEvent): void {
 }
 
 // Task and job events are erased as a whole subject, which erases tasks.started or tasks.scheduled
-// and so the row.
+// and so the rows. A job's task row goes with the job's tasks.scheduled.
 function forgetTaskEvent(sql: Sql, event: EventEnvelope): void {
   if (event.subject.type === JOB_SUBJECT_TYPE && event.kind === 'tasks.scheduled') {
     sql.run('DELETE FROM tasks_jobs WHERE job_id = ?', event.subject.id);
+    sql.run('DELETE FROM tasks_items WHERE job_id = ?', event.subject.id);
 
     return;
   }

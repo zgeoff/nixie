@@ -4,15 +4,24 @@ export const TASK_EVENT_KINDS = [
   'tasks.ended',
   'tasks.cleaned',
   'tasks.cleanup-due',
+  'tasks.rested',
+  'tasks.forgotten',
+  'tasks.forget-ready',
+  'tasks.forget-settled',
   'tasks.scheduled',
   'tasks.fired',
   'tasks.skipped',
+  'tasks.queued',
   'tasks.waited',
   'tasks.unscheduled',
 ] as const;
 
 export const TASK_SUBJECT_TYPE = 'task';
 export const JOB_SUBJECT_TYPE = 'task-job';
+
+// The marker a forget leaves while a turn of the forgotten task may still write. It holds IDs only,
+// so no forget erases it.
+export const FORGET_SUBJECT_TYPE = 'task-forget';
 
 // The scheduling topic of a job's timers, and the start of each timer key.
 export const TIMER_TOPIC = 'tasks';

@@ -16,7 +16,8 @@ export function parseJobRow(row: SqlRow): JobRow {
   const armedKey = row['armed_key'];
   const fires = row['fires'];
   const skips = row['skips'];
-  const lastTaskID = row['last_task_id'];
+  const taskID = row['task_id'];
+  const queuedSlotMs = row['queued_slot_ms'];
   const createdAtMs = row['created_at_ms'];
 
   invariant(typeof jobID === 'string', 'tasks_jobs.job_id is TEXT');
@@ -32,7 +33,8 @@ export function parseJobRow(row: SqlRow): JobRow {
 
   invariant(armedKey === null || typeof armedKey === 'string', 'tasks_jobs.armed_key is TEXT');
   invariant(typeof fires === 'number' && typeof skips === 'number', 'fires and skips are INTEGER');
-  invariant(lastTaskID === null || typeof lastTaskID === 'string', 'last_task_id is TEXT');
+  invariant(typeof taskID === 'string', 'tasks_jobs.task_id is TEXT');
+  invariant(queuedSlotMs === null || typeof queuedSlotMs === 'number', 'queued_slot_ms is INTEGER');
   invariant(typeof createdAtMs === 'number', 'tasks_jobs.created_at_ms is INTEGER');
 
   return {
@@ -46,7 +48,8 @@ export function parseJobRow(row: SqlRow): JobRow {
     armed_key: armedKey,
     fires,
     skips,
-    last_task_id: lastTaskID,
+    task_id: taskID,
+    queued_slot_ms: queuedSlotMs,
     created_at_ms: createdAtMs,
   };
 }

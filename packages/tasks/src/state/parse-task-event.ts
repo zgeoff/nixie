@@ -1,7 +1,7 @@
 import type { JsonObject, Parsed } from '@heynixie/core';
 import { isOneOf } from '@zgeoff/std';
 import { match } from 'ts-pattern';
-import type { TaskEvent, TaskState } from '../types.ts';
+import type { RunEndState, TaskEvent } from '../types.ts';
 import { parseJobEvent } from './parse-job-event.ts';
 
 const ENDED_STATES = [
@@ -9,7 +9,7 @@ const ENDED_STATES = [
   'failed',
   'interrupted',
   'stopped',
-] as const satisfies readonly Exclude<TaskState, 'running'>[];
+] as const satisfies readonly RunEndState[];
 
 // Checks one event's kind and open fields against the public event shapes. The projection applies
 // only what passes, and an importer can check what it builds before appending it.
@@ -22,7 +22,6 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
       const nameDigest = fields['nameDigest'];
       const briefDigest = fields['briefDigest'];
       const tools = fields['tools'];
-      const jobID = fields['jobID'];
 
       if (typeof nameDigest !== 'string' || nameDigest === '') {
         return invalid(kind, 'nameDigest');
@@ -36,10 +35,6 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
         return invalid(kind, 'tools');
       }
 
-      if (jobID !== undefined && (typeof jobID !== 'string' || jobID === '')) {
-        return invalid(kind, 'jobID');
-      }
-
       return {
         kind: 'valid',
         input: {
@@ -48,7 +43,6 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
             nameDigest,
             briefDigest,
             tools: tools.filter((tool) => typeof tool === 'string'),
-            ...(jobID === undefined ? {} : { jobID }),
           },
         },
       };
@@ -67,7 +61,7 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
 
       return { kind: 'valid', input: { kind: named, open: { key, final } } };
     })
-    .with('tasks.ended', (named) => {
+    .with('tasks.ended', 'tasks.rested', (named) => {
       const state = fields['state'];
 
       if (typeof state !== 'string' || !isOneOf(state, ENDED_STATES)) {
@@ -76,10 +70,23 @@ export function parseTaskEvent(kind: string, open: JsonObject | null): Parsed<Ta
 
       return { kind: 'valid', input: { kind: named, open: { state } } };
     })
-    .with('tasks.cleaned', 'tasks.cleanup-due', (named) => ({
-      kind: 'valid',
-      input: { kind: named },
-    }))
+    .with('tasks.forgotten', (named) => {
+      const bootID = fields['bootID'];
+
+      return typeof bootID === 'string' && bootID !== ''
+        ? { kind: 'valid', input: { kind: named, open: { bootID } } }
+        : invalid(kind, 'bootID');
+    })
+    .with(
+      'tasks.cleaned',
+      'tasks.cleanup-due',
+      'tasks.forget-ready',
+      'tasks.forget-settled',
+      (named) => ({
+        kind: 'valid',
+        input: { kind: named },
+      }),
+    )
     .otherwise(() => parseJobEvent(kind, fields));
 }
 

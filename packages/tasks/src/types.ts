@@ -149,10 +149,12 @@ export interface TasksOptions {
 
 // State.
 
-// running: listed for the model loop. done: its turn finished, with or without a report.
-// failed: its turn failed or hit the request limit. interrupted: the owner cut its turn.
-// stopped: stopped before its turn ended.
-export type TaskState = 'running' | 'done' | 'failed' | 'interrupted' | 'stopped';
+// running: listed for the model loop. idle: a job's task between runs. done, failed, interrupted
+// and stopped: how its last turn ended, or a stop before it ended.
+export type TaskState = 'running' | 'idle' | 'done' | 'failed' | 'interrupted' | 'stopped';
+
+// How one run of a task ended.
+export type RunEndState = Exclude<TaskState, 'running' | 'idle'>;
 
 export interface TaskView {
   readonly taskID: string;
@@ -174,6 +176,10 @@ export interface TaskRow {
   readonly brief_digest: string;
   readonly state: TaskState;
   readonly tools: string;
+
+  // The event that opened the current run: the start of a task, or the fire of a job's run.
+  readonly run_event_id: string;
+  readonly run_at_ms: number;
   readonly reply_event_id: string | null;
   readonly created_at_ms: number;
   readonly ended_at_ms: number | null;
@@ -219,13 +225,18 @@ export type StopTaskOutput =
   | { readonly kind: 'not-found' }
   | { readonly kind: 'ended'; readonly state: TaskState };
 
-export type ForgetTaskOutput = { readonly kind: 'forgotten' } | { readonly kind: 'not-found' };
+export type ForgetTaskOutput =
+  | { readonly kind: 'forgotten' }
+  | { readonly kind: 'not-found' }
+
+  // A job's task goes with its job: forget the job instead.
+  | { readonly kind: 'belongs-to-job'; readonly jobID: string };
 
 export interface RunnableTask {
   readonly taskID: string;
   readonly tools: readonly string[];
 
-  // The job whose fire started the task.
+  // The job the task runs for.
   readonly jobID?: string;
 }
 
@@ -253,7 +264,9 @@ export interface JobView {
   readonly nextFireAtMs: number | null;
   readonly fires: number;
   readonly skips: number;
-  readonly lastTaskID: string | null;
+
+  // The job's one task, whose thread every run continues.
+  readonly taskID: string;
   readonly createdAtMs: number;
 }
 
@@ -268,7 +281,10 @@ export interface JobRow {
   readonly armed_key: string | null;
   readonly fires: number;
   readonly skips: number;
-  readonly last_task_id: string | null;
+  readonly task_id: string;
+
+  // The newest slot that came due while a run worked, which runs when that run ends.
+  readonly queued_slot_ms: number | null;
   readonly created_at_ms: number;
 }
 
@@ -346,9 +362,6 @@ export interface TaskStartedOpen {
   readonly nameDigest: string;
   readonly briefDigest: string;
   readonly tools: readonly string[];
-
-  // The job whose fire started the task. Its started event copies the job.
-  readonly jobID?: string;
 }
 
 export interface TaskStartedPayload {
@@ -366,7 +379,17 @@ export interface TaskRepliedPayload {
 }
 
 export interface TaskEndedOpen {
-  readonly state: Exclude<TaskState, 'running'>;
+  readonly state: RunEndState;
+}
+
+// A run of a job's task ended, and the task waits for the job's next run.
+export interface TaskRestedOpen {
+  readonly state: RunEndState;
+}
+
+// A task was forgotten while a turn of its thread may still run in the process named.
+export interface TaskForgottenOpen {
+  readonly bootID: string;
 }
 
 // The timer a job's event leaves armed: its key and due time, or null for none.
@@ -376,6 +399,8 @@ export interface ArmedTimer {
 }
 
 export interface JobScheduledOpen {
+  // The job's one task, whose thread every run continues.
+  readonly taskID: string;
   readonly nameDigest: string;
   readonly briefDigest: string;
   readonly tools: readonly string[];
@@ -396,7 +421,15 @@ export interface JobFiredOpen {
 export interface JobSkippedOpen {
   readonly slotMs: number;
   readonly missedCount: number;
-  readonly reason: SkipReason | 'still-running';
+  readonly reason: SkipReason;
+  readonly armed: ArmedTimer;
+}
+
+// A slot came due while the job's task ran. It runs when that run ends, unless a newer slot
+// replaces it first.
+export interface JobQueuedOpen {
+  readonly slotMs: number;
+  readonly missedCount: number;
   readonly armed: ArmedTimer;
 }
 
@@ -411,10 +444,15 @@ export type TaskEvent =
     }
   | { readonly kind: 'tasks.replied'; readonly open: TaskRepliedOpen }
   | { readonly kind: 'tasks.ended'; readonly open: TaskEndedOpen }
+  | { readonly kind: 'tasks.rested'; readonly open: TaskRestedOpen }
+  | { readonly kind: 'tasks.forgotten'; readonly open: TaskForgottenOpen }
+  | { readonly kind: 'tasks.forget-ready' }
+  | { readonly kind: 'tasks.forget-settled' }
   | { readonly kind: 'tasks.cleaned' }
   | { readonly kind: 'tasks.cleanup-due' }
   | { readonly kind: 'tasks.scheduled'; readonly open: JobScheduledOpen }
   | { readonly kind: 'tasks.fired'; readonly open: JobFiredOpen }
   | { readonly kind: 'tasks.skipped'; readonly open: JobSkippedOpen }
+  | { readonly kind: 'tasks.queued'; readonly open: JobQueuedOpen }
   | { readonly kind: 'tasks.waited'; readonly open: JobWaitedOpen }
   | { readonly kind: 'tasks.unscheduled' };

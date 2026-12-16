@@ -49,6 +49,7 @@ export function buildScheduleTask(
       }
 
       const jobID = tx.newID();
+      const taskID = tx.newID();
       const trigger = checked.trigger;
       const zone = resolveZone(trigger, ports.ownerZone);
       const armed = writeNextTimer(tx, ports.timers, { jobID, trigger, afterMs: tx.nowMs, zone });
@@ -57,6 +58,7 @@ export function buildScheduleTask(
         kind: 'tasks.scheduled',
         subject: { type: JOB_SUBJECT_TYPE, id: jobID },
         open: {
+          taskID,
           nameDigest,
           briefDigest,
           tools: picked.tools,

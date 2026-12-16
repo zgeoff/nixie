@@ -1,8 +1,8 @@
 import { match } from 'ts-pattern';
-import type { TaskState, TurnOutcome } from '../types.ts';
+import type { RunEndState, TurnOutcome } from '../types.ts';
 
 export interface TaskEnd {
-  readonly state: Exclude<TaskState, 'running' | 'stopped'>;
+  readonly state: Exclude<RunEndState, 'stopped'>;
 
   // What the main thread hears, or null for a silent end.
   readonly notice: string | null;

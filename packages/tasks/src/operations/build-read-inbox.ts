@@ -6,8 +6,9 @@ import { readEventText } from '../state/read-event-text.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import type { InboxInput, InboxOutput } from '../types.ts';
 
-// A task's one message is its brief, from the owner's side, since the assistant wrote it for the
-// owner. Its copy in the transcript copies the task, so forgetting the task erases it.
+// Each run's one message is the brief, from the owner's side, since the assistant wrote it for the
+// owner. A job's task gets it again with each run, after the runs before it. Its copy in the
+// transcript copies the task, so forgetting the task erases it.
 export function buildReadInbox(): Operation<InboxInput, InboxOutput> {
   return operation<InboxInput, InboxOutput>({
     parse: parseInboxInput,
@@ -18,7 +19,7 @@ export function buildReadInbox(): Operation<InboxInput, InboxOutput> {
         return { kind: 'ended' };
       }
 
-      if (input.afterMessageID !== null) {
+      if (input.afterMessageID === row.run_event_id) {
         return { kind: 'messages', messages: [] };
       }
 
@@ -26,8 +27,8 @@ export function buildReadInbox(): Operation<InboxInput, InboxOutput> {
         kind: 'messages',
         messages: [
           {
-            messageID: row.started_event_id,
-            atMs: row.created_at_ms,
+            messageID: row.run_event_id,
+            atMs: row.run_at_ms,
             from: 'owner',
             text: readEventText(tx, row.started_event_id, 'brief'),
             source: { type: TASK_SUBJECT_TYPE, id: row.task_id },

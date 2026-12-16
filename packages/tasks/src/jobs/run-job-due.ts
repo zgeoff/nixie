@@ -1,20 +1,21 @@
 import type { WriteTx } from '@heynixie/core';
 import { match } from 'ts-pattern';
-import { JOB_SUBJECT_TYPE } from '../constants.ts';
+import { JOB_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { pickDueFire } from '../schedule/pick-due-fire.ts';
 import type { DueSlots, SkipReason } from '../schedule/pick-due-fire.ts';
 import { parseTriggerColumn } from '../state/parse-trigger-column.ts';
 import { readJobRow } from '../state/read-job-row.ts';
+import { readTaskRow } from '../state/read-task-row.ts';
 import type {
   ArmedTimer,
   Due,
   DueResult,
   JobRow,
   ReadLastOwnerMessageAtMs,
+  TaskEndedOpen,
   Timers,
 } from '../types.ts';
 import { resolveZone } from './resolve-zone.ts';
-import { writeJobTask } from './write-job-task.ts';
 import { writeNextTimer } from './write-next-timer.ts';
 import type { NextTimer } from './write-next-timer.ts';
 
@@ -26,7 +27,7 @@ export interface JobDuePorts {
 
 const DONE: DueResult = { kind: 'done' };
 
-// Runs in scheduling's transaction for the timer, so the fire's task, its record and the next
+// Runs in scheduling's transaction for the timer, so the run it opens, its record and the next
 // timer commit with the timer's own fired mark, or none of them do.
 export function runJobDue(ports: JobDuePorts, tx: WriteTx, due: Due): DueResult {
   const jobID = due.payload['jobID'];
@@ -51,7 +52,9 @@ export function runJobDue(ports: JobDuePorts, tx: WriteTx, due: Due): DueResult 
     .returnType<DueResult>()
     .with({ kind: 'none' }, () => ({ kind: 'retry', reason: 'the slot is not due yet' }))
     .with({ kind: 'wait' }, (wait) => {
-      const key = `${due.key}/idle/${wait.retryAtMs}`;
+      // Built from the slot's own key, so a run of waits never grows the key.
+      const slotKey = due.key.split('/idle/')[0] ?? due.key;
+      const key = `${slotKey}/idle/${wait.retryAtMs}`;
 
       ports.timers.at(tx, { key, topic: due.topic, dueAtMs: wait.retryAtMs, payload: due.payload });
 
@@ -64,14 +67,18 @@ export function runJobDue(ports: JobDuePorts, tx: WriteTx, due: Due): DueResult 
 
       return DONE;
     })
-    .with({ kind: 'fire' }, (fire) => writeFire(tx, ports.timers, { row, next, slots: fire }))
+    .with({ kind: 'fire' }, (fire) => {
+      writeFire(tx, ports.timers, { row, next, slots: fire });
+
+      return DONE;
+    })
     .exhaustive();
 }
 
 function appendJobEvent(
   tx: WriteTx,
   row: JobRow,
-  kind: 'tasks.fired' | 'tasks.skipped' | 'tasks.waited',
+  kind: 'tasks.fired' | 'tasks.skipped' | 'tasks.queued' | 'tasks.waited',
   open: NonNullable<Parameters<WriteTx['append']>[0]['open']>,
 ): void {
   tx.append({ kind, subject: { type: JOB_SUBJECT_TYPE, id: row.job_id }, open, payload: {} });
@@ -86,12 +93,9 @@ interface SlotStep {
 function writeSkip(
   tx: WriteTx,
   timers: Timers,
-  step: SlotStep & { readonly reason: SkipReason | 'still-running' },
+  step: SlotStep & { readonly reason: SkipReason },
 ): void {
-  const armed: ArmedTimer = writeNextTimer(tx, timers, {
-    ...step.next,
-    afterMs: step.slots.slot.scheduledFor,
-  });
+  const armed = writeNextTimer(tx, timers, { ...step.next, afterMs: step.slots.slot.scheduledFor });
 
   appendJobEvent(tx, step.row, 'tasks.skipped', {
     slotMs: step.slots.slot.scheduledFor,
@@ -99,35 +103,55 @@ function writeSkip(
     reason: step.reason,
     armed: { ...armed },
   });
+
+  writeSpentEnd(tx, step.row, armed);
 }
 
-// A job runs one task at a time, so a fire while its last task still runs is skipped.
-function writeFire(tx: WriteTx, timers: Timers, step: SlotStep): DueResult {
-  const running = tx.get(
-    "SELECT 1 FROM tasks_items WHERE job_id = ? AND state = 'running'",
-    step.row.job_id,
-  );
-
-  if (running !== undefined) {
-    writeSkip(tx, timers, { ...step, reason: 'still-running' });
-
-    return DONE;
+// A job with no slot left ends its idle task, so cleanup erases the task's transcript.
+function writeSpentEnd(tx: WriteTx, row: JobRow, armed: ArmedTimer): void {
+  if (armed.key !== null || readTaskRow(tx, row.task_id)?.state !== 'idle') {
+    return;
   }
 
-  const taskID = writeJobTask(tx, step.row);
+  const open: TaskEndedOpen = { state: 'done' };
 
-  if (taskID === null) {
-    return { kind: 'retry', reason: 'the job name and brief could not be read' };
+  tx.append({
+    kind: 'tasks.ended',
+    subject: { type: TASK_SUBJECT_TYPE, id: row.task_id },
+    open: { ...open },
+    payload: {},
+  });
+}
+
+// A job's runs share one task, so a slot that comes due while a run works waits for that run to
+// end, as v1 ran the newest unread fire of a definition's task.
+function writeFire(tx: WriteTx, timers: Timers, step: SlotStep): void {
+  const task = readTaskRow(tx, step.row.task_id);
+
+  // The job's task ended outside the job, so the job can run no more.
+  if (task?.state !== 'running' && task?.state !== 'idle') {
+    tx.append({
+      kind: 'tasks.unscheduled',
+      subject: { type: JOB_SUBJECT_TYPE, id: step.row.job_id },
+      payload: {},
+    });
+
+    return;
   }
 
   const armed = writeNextTimer(tx, timers, { ...step.next, afterMs: step.slots.slot.scheduledFor });
 
-  appendJobEvent(tx, step.row, 'tasks.fired', {
+  const slot = {
     slotMs: step.slots.slot.scheduledFor,
     missedCount: step.slots.missedCount,
-    taskID,
     armed: { ...armed },
-  });
+  };
 
-  return DONE;
+  if (task.state === 'running') {
+    appendJobEvent(tx, step.row, 'tasks.queued', slot);
+
+    return;
+  }
+
+  appendJobEvent(tx, step.row, 'tasks.fired', { ...slot, taskID: task.task_id });
 }

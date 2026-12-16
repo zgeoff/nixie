@@ -3,7 +3,7 @@ import { isOneOf } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { TaskRow } from '../types.ts';
 
-const STATES = ['running', 'done', 'failed', 'interrupted', 'stopped'] as const;
+const STATES = ['running', 'idle', 'done', 'failed', 'interrupted', 'stopped'] as const;
 
 export function parseTaskRow(row: SqlRow): TaskRow {
   const taskID = row['task_id'];
@@ -13,6 +13,8 @@ export function parseTaskRow(row: SqlRow): TaskRow {
   const briefDigest = row['brief_digest'];
   const state = row['state'];
   const tools = row['tools'];
+  const runEventID = row['run_event_id'];
+  const runAtMs = row['run_at_ms'];
   const replyEventID = row['reply_event_id'];
   const createdAtMs = row['created_at_ms'];
   const endedAtMs = row['ended_at_ms'];
@@ -25,6 +27,8 @@ export function parseTaskRow(row: SqlRow): TaskRow {
   invariant(typeof briefDigest === 'string', 'tasks_items.brief_digest is TEXT');
   invariant(typeof state === 'string' && isOneOf(state, STATES), 'tasks_items.state is a state');
   invariant(typeof tools === 'string', 'tasks_items.tools is TEXT');
+  invariant(typeof runEventID === 'string', 'tasks_items.run_event_id is TEXT');
+  invariant(typeof runAtMs === 'number', 'tasks_items.run_at_ms is INTEGER');
   invariant(replyEventID === null || typeof replyEventID === 'string', 'reply_event_id is TEXT');
   invariant(typeof createdAtMs === 'number', 'tasks_items.created_at_ms is INTEGER');
   invariant(endedAtMs === null || typeof endedAtMs === 'number', 'ended_at_ms is INTEGER');
@@ -38,6 +42,8 @@ export function parseTaskRow(row: SqlRow): TaskRow {
     brief_digest: briefDigest,
     state,
     tools,
+    run_event_id: runEventID,
+    run_at_ms: runAtMs,
     reply_event_id: replyEventID,
     created_at_ms: createdAtMs,
     ended_at_ms: endedAtMs,

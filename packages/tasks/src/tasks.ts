@@ -13,13 +13,14 @@ import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUnscheduleJob } from './operations/build-unschedule-job.ts';
 import { tasksProjection } from './state/tasks-projection.ts';
 import { TASKS_SCHEMA } from './state/tasks-schema.ts';
+import { buildLiveTurns } from './thread/build-live-turns.ts';
 import { buildTaskThread } from './thread/build-task-thread.ts';
 import type { RunnableTask, Tasks, TasksOptions } from './types.ts';
 import { isTimeZone } from './zone/is-time-zone.ts';
 
-// Background tasks the assistant starts, now or on a schedule. Each runs as its own model loop
-// thread in the pool, with only the tools its start names, and ends with its first turn: the final
-// reply goes to the main thread as its report.
+// Background tasks, each a model loop thread with only the tools its start names. A started task
+// ends with its first turn and reports its final reply to the main thread. A job's task reports
+// each run, and rests between runs with its thread kept.
 export function tasks(options: TasksOptions): Tasks {
   const nested = options.tools.filter((tool) => tool.operation.startsWith('tasks.'));
 
@@ -35,12 +36,16 @@ export function tasks(options: TasksOptions): Tasks {
     );
   }
 
+  const turns = buildLiveTurns();
+
   const ports = {
     dispatchFor: options.dispatchFor,
     deliver: options.deliver,
     tools: options.tools,
+    turns,
   };
 
+  const forgetPorts = { eraseTranscript: options.eraseTranscript, turns };
   const readRunnable = options.dispatchFor(['tasks.runnable']);
 
   return {
@@ -51,11 +56,11 @@ export function tasks(options: TasksOptions): Tasks {
       'tasks.start': buildStartTask(options.tools),
       'tasks.list': buildListTasks(),
       'tasks.stop': buildStopTask(),
-      'tasks.forget': buildForgetTask(options.eraseTranscript),
+      'tasks.forget': buildForgetTask(forgetPorts),
       'tasks.schedule': buildScheduleTask(options),
       'tasks.jobs': buildListJobs(),
       'tasks.unschedule': buildUnscheduleJob(options.timers),
-      'tasks.forget-job': buildForgetJob(options.timers, options.eraseTranscript),
+      'tasks.forget-job': buildForgetJob({ ...forgetPorts, timers: options.timers }),
       'tasks.runnable': buildReadRunnable(),
       'tasks.inbox': buildReadInbox(),
     },
@@ -65,9 +70,18 @@ export function tasks(options: TasksOptions): Tasks {
       list: async () => {
         const result = await readRunnable('tasks.runnable', {});
 
-        return result.kind === 'done'
-          ? parseRunnable(result.value).map((task) => buildTaskThread(ports, task))
-          : [];
+        if (result.kind !== 'done') {
+          return [];
+        }
+
+        const runnable = parseRunnable(result.value);
+
+        // Listed, so the loop may start a turn of it before the next list.
+        for (const task of runnable) {
+          turns.add(task.taskID);
+        }
+
+        return runnable.map((task) => buildTaskThread(ports, task));
       },
     },
     onDue: (tx, due) => runJobDue(options, tx, due),
@@ -77,7 +91,7 @@ export function tasks(options: TasksOptions): Tasks {
         everyMs: options.cleanupEveryMs ?? DEFAULT_CLEANUP_EVERY_MS,
         run: (ctx) =>
           Promise.try(() => {
-            runTaskCleanup(ctx, options.eraseTranscript);
+            runTaskCleanup(ctx, forgetPorts);
           }),
       },
     ],

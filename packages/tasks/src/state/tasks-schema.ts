@@ -15,8 +15,12 @@ export const TASKS_SCHEMA: Schema = {
           started_event_id TEXT NOT NULL,
           name_digest TEXT NOT NULL,
           brief_digest TEXT NOT NULL,
-          state TEXT NOT NULL CHECK (state IN ('running', 'done', 'failed', 'interrupted', 'stopped')),
+          state TEXT NOT NULL CHECK (
+            state IN ('running', 'idle', 'done', 'failed', 'interrupted', 'stopped')
+          ),
           tools TEXT NOT NULL,
+          run_event_id TEXT NOT NULL,
+          run_at_ms INTEGER NOT NULL,
           reply_event_id TEXT,
           reply_seq INTEGER,
           created_at_ms INTEGER NOT NULL,
@@ -39,10 +43,19 @@ export const TASKS_SCHEMA: Schema = {
           armed_key TEXT,
           fires INTEGER NOT NULL,
           skips INTEGER NOT NULL,
-          last_task_id TEXT,
+          task_id TEXT NOT NULL,
+          queued_slot_ms INTEGER,
           created_at_ms INTEGER NOT NULL
         ) STRICT`,
         'CREATE INDEX tasks_jobs_repeat ON tasks_jobs (name_digest, brief_digest, state)',
+
+        // A forgotten task whose turn may still write. ready: the turn ended.
+        `CREATE TABLE tasks_forgets (
+          task_id TEXT PRIMARY KEY,
+          boot_id TEXT NOT NULL,
+          ready INTEGER NOT NULL CHECK (ready IN (0, 1)),
+          forgotten_at_ms INTEGER NOT NULL
+        ) STRICT`,
       ],
     },
   ],

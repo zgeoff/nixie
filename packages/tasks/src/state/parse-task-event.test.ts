@@ -31,3 +31,24 @@ test('it reads an end in each ended state', () => {
     ),
   ).toSatisfyAll((parsed: Parsed<TaskEvent>) => parsed.kind === 'valid');
 });
+
+test('it reads a forget marker that names the process it was left in', () => {
+  expect(parseTaskEvent('tasks.forgotten', { bootID: 'boot-1' })).toStrictEqual({
+    kind: 'valid',
+    input: { kind: 'tasks.forgotten', open: { bootID: 'boot-1' } },
+  });
+});
+
+test('it refuses a forget marker that names no process', () => {
+  expect(parseTaskEvent('tasks.forgotten', {})).toStrictEqual({
+    kind: 'invalid',
+    issue: 'tasks.forgotten needs a valid bootID',
+  });
+});
+
+test('it reads the rest of a run that a stop cut', () => {
+  expect(parseTaskEvent('tasks.rested', { state: 'stopped' })).toStrictEqual({
+    kind: 'valid',
+    input: { kind: 'tasks.rested', open: { state: 'stopped' } },
+  });
+});
