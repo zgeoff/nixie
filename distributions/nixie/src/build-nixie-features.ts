@@ -285,7 +285,7 @@ export const nixieAssistantEffects = Object.freeze({
   'tasks.send': ['write'],
   'time.now': ['read'],
   'skills.read': ['read'],
-  'skills.list': ['read'],
+  'skills.list': null,
   'skills.write': ['write'],
   'skills.edit': ['write'],
   'skills.retire': ['write'],

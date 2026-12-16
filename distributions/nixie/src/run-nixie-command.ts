@@ -198,6 +198,24 @@ function readServeConfig(env: Env): NixieServeConfig | 'invalid-port' | undefine
   return { ownerTokenPath, port, ...(webDir === undefined ? {} : { webDir }) };
 }
 
+function readPromptConfig(env: Env): Pick<NixieConfig, 'definitionsDir' | 'ownerName'> {
+  const definitionsDir = readSetting(env, 'NIXIE_DEFINITIONS_DIR');
+  const ownerName = readSetting(env, 'NIXIE_OWNER_NAME');
+
+  return {
+    ...(definitionsDir === undefined ? {} : { definitionsDir }),
+    ...(ownerName === undefined ? {} : { ownerName }),
+  };
+}
+
+const NOTICE_OPERATIONS = ['memory.notices', 'memory.undo'];
+
+function isNoticeGranted(): boolean {
+  const ownerOperations: readonly string[] = nixieGrants.owner;
+
+  return NOTICE_OPERATIONS.every((operation) => ownerOperations.includes(operation));
+}
+
 // Reads the owner's rules from NIXIE_RULES_DIR, printing each field it can't read. A rules file it
 // refuses stops the start, so no call runs under rules the owner didn't write.
 function readRules(io: CommandIO): readonly NixieRule[] | null {
@@ -232,22 +250,4 @@ function readRules(io: CommandIO): readonly NixieRule[] | null {
   }
 
   return parsed.rules;
-}
-
-function readPromptConfig(env: Env): Pick<NixieConfig, 'definitionsDir' | 'ownerName'> {
-  const definitionsDir = readSetting(env, 'NIXIE_DEFINITIONS_DIR');
-  const ownerName = readSetting(env, 'NIXIE_OWNER_NAME');
-
-  return {
-    ...(definitionsDir === undefined ? {} : { definitionsDir }),
-    ...(ownerName === undefined ? {} : { ownerName }),
-  };
-}
-
-const NOTICE_OPERATIONS = ['memory.notices', 'memory.undo'];
-
-function isNoticeGranted(): boolean {
-  const ownerOperations: readonly string[] = nixieGrants.owner;
-
-  return NOTICE_OPERATIONS.every((operation) => ownerOperations.includes(operation));
 }
