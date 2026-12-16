@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/wire": "workspace:*"
+  },
+  "devDependencies": {
+    "@zgeoff/std": "catalog:"
+  }
+}
