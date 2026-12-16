@@ -65,3 +65,14 @@ test('it ends at the newest message read when the clear took the open turn too',
 test('it has no end before the thread read anything', () => {
   expect(pickHistoryEnd([])).toBeNull();
 });
+
+test('it ends at the newest message read when the open turn only woke', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    { kind: 'cursor', messageID: 'm-2', erased: false },
+    { kind: 'input', wake: true, turnID: 't-1', key: 'clock-1', erased: false },
+  );
+
+  expect(pickHistoryEnd(records)).toStrictEqual({ messageID: 'm-2', isIncluded: true });
+});

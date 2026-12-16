@@ -71,3 +71,16 @@ test('it reads after the message before an older readable summary when a forget 
 
   expect(pickHistoryAnchor(records)).toBe('m-1');
 });
+
+test('it reads after the message before a summary made in a woken turn, past the wakes', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    { kind: 'input', wake: false, turnID: 't-1', messageID: 'm-1', source: ctx.source },
+    { kind: 'input', wake: true, turnID: 't-2', key: 'clock-1' },
+    { kind: 'input', wake: true, turnID: 't-3', key: 'clock-2' },
+    { kind: 'compacted', turnID: 't-3', requestID: 'r-1', covers: [], unlinked: false },
+  );
+
+  expect(pickHistoryAnchor(records)).toBe('m-1');
+});

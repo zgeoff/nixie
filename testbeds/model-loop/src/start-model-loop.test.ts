@@ -1340,3 +1340,87 @@ test('it tells the owner once when a woken turn fails, and gives no idle time un
     replies: ['Hello.', expect.stringContaining('could not answer'), 'Back again.'],
   });
 });
+
+test('it renews after a forget that follows a silent wake from the thread alone, with no wake in it', async () => {
+  const ctx = await setupTest(
+    [{ text: 'Noted.' }, { calls: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Sure.' }],
+    { canEndSilently: true },
+  );
+
+  const secret = await ctx.host.say('My locker code is QX7ZK-LOCKER-4417.');
+
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+  await ctx.host.forgetMessage(secret);
+  await ctx.host.say('What else?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  const renewal = ctx.readTexts(2)[0] ?? '';
+
+  expect({
+    replies,
+    requests: ctx.requests.length,
+    texts: ctx.readTexts(2),
+    wakeInRenewal: renewal.includes("It's 09:30."),
+    secretInRenewal: renewal.includes('QX7ZK'),
+  }).toStrictEqual({
+    replies: ['Noted.', 'Sure.'],
+    requests: 3,
+    texts: [expect.stringContaining('nixie cleared your transcript'), 'What else?'],
+    wakeInRenewal: false,
+    secretInRenewal: false,
+  });
+});
+
+test('it sends nothing for a woken turn a forget cleared mid-request, and renews the next turn without the wake', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest(
+    [
+      { text: 'Hello.' },
+      { calls: [{ name: 'turn_end_silently', input: {} }], gate: gate.promise },
+      { text: 'Sure.' },
+    ],
+    { canEndSilently: true },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+
+  ctx.host.advance();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const noteID = await ctx.host.writeNote('buy oats');
+
+  await ctx.host.forgetNote(noteID);
+
+  gate.resolve();
+
+  await ctx.host.idle();
+  await ctx.host.runWorkers();
+  await ctx.host.say('Again.');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  const texts = ctx.readTexts(2);
+
+  expect({
+    replies,
+    requests: ctx.requests.length,
+    texts,
+    wakeInRenewal: texts[0]?.includes("It's 09:30."),
+  }).toStrictEqual({
+    replies: ['Hello.', 'Sure.'],
+    requests: 3,
+    texts: [expect.stringContaining('nixie cleared your transcript'), 'Again.'],
+    wakeInRenewal: false,
+  });
+});

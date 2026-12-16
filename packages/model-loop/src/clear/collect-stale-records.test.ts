@@ -217,3 +217,18 @@ test('it leaves out a record already erased', () => {
 
   expect(collectStaleRecords(records, [ctx.forget(2)])).toBeNull();
 });
+
+test('it clears a wake from before the forget and keeps one written after it', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    { seq: 1, kind: 'input', wake: true, turnID: 't-1', key: 'clock-1' },
+    { seq: 3, kind: 'input', wake: true, turnID: 't-2', key: 'clock-2' },
+  );
+
+  expect(collectStaleRecords(records, [ctx.forget(2)])).toStrictEqual({
+    forgetSeq: 2,
+    eventIDs: ['e-1'],
+    untracedSummaries: 0,
+  });
+});
