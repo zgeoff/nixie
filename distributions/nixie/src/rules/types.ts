@@ -27,7 +27,7 @@ export const EFFECTS = [
 
 export type Effect = (typeof EFFECTS)[number];
 
-export type RuleOutcome = 'allow' | 'ask' | 'deny';
+type RuleOutcome = 'allow' | 'ask' | 'deny';
 
 type Scalar = string | number | boolean;
 

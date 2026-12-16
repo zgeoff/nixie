@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { EFFECTS } from './types.ts';
 
-export const RULE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const RULE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 const DESTINATION_KEYWORDS = new Set(['@known', '@owner', '@assistant', '@task', '@self']);
 
@@ -49,7 +49,7 @@ const exceptBlockSchema = z
     message: 'an except block needs at least one field, or it would skip every call',
   });
 
-export const ruleBodySchema = z
+const ruleBodySchema = z
   .strictObject({
     outcome: z.enum(['allow', 'ask', 'deny']),
     ...matchFields,

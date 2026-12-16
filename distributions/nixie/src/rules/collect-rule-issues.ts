@@ -1,3 +1,4 @@
+import { isPatternMatch } from './is-pattern-match.ts';
 import type { RuleBody } from './rules-file-schema.ts';
 import type { RuleCatalog, RuleMatchFields } from './types.ts';
 import { V1_TOOL_NAMES } from './v1-tool-names.ts';
@@ -65,6 +66,24 @@ function collectFieldIssues(
   const unmatched: string[] = [];
 
   const tools = fields.tools?.map((name) => {
+    if (name.includes('/')) {
+      unmatched.push(
+        `tools names the variant ${name}, but this release's operations have no variants; name the operation before the /`,
+      );
+
+      return name;
+    }
+
+    if (name.includes('*')) {
+      if (!isAssistantPattern(catalog, name)) {
+        unmatched.push(
+          `tools names ${name}, which matches no operation of this release; name a pattern or an operation the grants list, such as notebook.*`,
+        );
+      }
+
+      return name;
+    }
+
     const old = catalog.has(name) ? undefined : V1_TOOL_NAMES[name];
 
     if (old?.kind === 'renamed') {
@@ -125,6 +144,13 @@ function collectFieldIssues(
   };
 }
 
+// v1 matched a pattern against each tool a call could name; only the assistant's calls meet a rule.
+function isAssistantPattern(catalog: RuleCatalog, pattern: string): boolean {
+  return [...catalog].some(
+    ([operation, entry]) => entry.isAssistant && isPatternMatch(pattern, operation),
+  );
+}
+
 interface ArgumentScope {
   readonly tools: RuleMatchFields['tools'] | undefined;
   readonly effects: RuleMatchFields['effects'] | undefined;
@@ -135,14 +161,17 @@ interface ArgumentScope {
 function collectArguments(catalog: RuleCatalog, scope: ArgumentScope): ReadonlySet<string> | null {
   const taken = new Set<string>();
 
+  const tools = scope.tools;
+  const wanted = scope.effects;
+
   for (const [operation, entry] of catalog) {
     const effects = entry.effects;
 
     if (
       !entry.isAssistant ||
       effects === null ||
-      (scope.tools !== undefined && !scope.tools.includes(operation)) ||
-      (scope.effects !== undefined && !effects.some((effect) => scope.effects?.includes(effect)))
+      (tools !== undefined && !tools.some((pattern) => isPatternMatch(pattern, operation))) ||
+      (wanted !== undefined && !effects.some((effect) => wanted.includes(effect)))
     ) {
       continue;
     }

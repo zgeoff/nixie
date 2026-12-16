@@ -397,3 +397,82 @@ test.each([
     expect(pickRuleDecision(rules, call)).toStrictEqual(decision);
   },
 );
+
+test.each([
+  ['deny', { kind: 'deny', reason: 'the rule memory-rule refuses memory.remember' }],
+  ['ask', { kind: 'hold', reason: 'the rule memory-rule asks before memory.remember' }],
+  ['allow', { kind: 'allow' }],
+] as const)(
+  'it reads a v1 tool pattern in a %s rule as every operation it matches, with no warning',
+  (outcome, decision) => {
+    const parsed = parseRuleFiles(
+      new Map([['rules/v1.yaml', `memory-rule:\n  outcome: ${outcome}\n  tools: [memory.*]\n`]]),
+    );
+
+    const call = buildMockRuleCall({
+      operation: 'memory.remember',
+      effects: ['memory_write'],
+      input: { text: 'The owner keeps bees.', subject: 'owner' },
+    });
+
+    const rules = parsed.kind === 'parsed' ? parsed.rules : [];
+
+    expect({
+      warnings: parsed.kind === 'parsed' ? parsed.warnings : parsed,
+      decision: pickRuleDecision(rules, call),
+    }).toStrictEqual({ warnings: [], decision });
+  },
+);
+
+test("it reads a v1 tool pattern in an allow rule's except block as a carve-out that holds the calls it matches", () => {
+  const parsed = parseRuleFiles(
+    new Map([
+      [
+        'rules/v1.yaml',
+        [
+          'allow-memory:',
+          '  outcome: allow',
+          '  effects: [memory_write]',
+          '  except:',
+          '    - tools: [memory.rem*]',
+        ].join('\n'),
+      ],
+    ]),
+  );
+
+  const call = buildMockRuleCall({
+    operation: 'memory.remember',
+    effects: ['memory_write'],
+    input: { text: 'The owner keeps bees.', subject: 'owner' },
+  });
+
+  const rules = parsed.kind === 'parsed' ? parsed.rules : [];
+
+  expect({
+    warnings: parsed.kind === 'parsed' ? parsed.warnings : parsed,
+    decision: pickRuleDecision(rules, call),
+  }).toStrictEqual({
+    warnings: [],
+    decision: { kind: 'hold', reason: 'no rule allows memory.remember' },
+  });
+});
+
+test.each([
+  [
+    'mail.*',
+    'deny-tools: tools names mail.*, which matches no operation of this release; name a pattern or an operation the grants list, such as notebook.*',
+  ],
+  [
+    'memory.pin/unpin',
+    "deny-tools: tools names the variant memory.pin/unpin, but this release's operations have no variants; name the operation before the /",
+  ],
+] as const)('it refuses a deny rule whose tool %s can match no call', (tool, reason) => {
+  const parsed = parseRuleFiles(
+    new Map([['rules/v1.yaml', `deny-tools:\n  outcome: deny\n  tools: ["${tool}"]\n`]]),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    problems: [{ path: 'rules/v1.yaml', reason }],
+  });
+});

@@ -7,13 +7,13 @@ import { RULE_FIELD_NAMES, rulesFileSchema } from './rules-file-schema.ts';
 import type { RuleBody } from './rules-file-schema.ts';
 import type { NixieRule } from './types.ts';
 
-export interface RuleFileProblem {
+interface RuleFileProblem {
   readonly path: string;
   readonly reason: string;
 }
 
 // What nixie did with a part of a rule it can't read or match, in words for the owner.
-export interface RuleFileWarning {
+interface RuleFileWarning {
   readonly path: string;
   readonly ruleID: string;
   readonly message: string;
