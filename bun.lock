@@ -99,10 +99,12 @@
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/conversation": "workspace:*",
         "@heynixie/core": "workspace:*",
         "@heynixie/nixie": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/v1-conversation": "workspace:*",
       },
     },
     "migration/v1-notebook": {

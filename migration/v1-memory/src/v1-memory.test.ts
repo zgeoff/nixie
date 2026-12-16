@@ -2,12 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { conversation } from '@heynixie/conversation';
 import { start } from '@heynixie/core';
 import { stageImport } from '@heynixie/core/import';
 import { importEvents } from '@heynixie/events/import';
 import { memory } from '@heynixie/memory';
 import { openNixieKeyRing } from '@heynixie/nixie';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import invariant from 'tiny-invariant';
@@ -428,12 +430,70 @@ function setupTest() {
           targetPath: fixture.targetPath,
           targetKeyFile: config.rootKeyPath,
         },
-        [v1Memory()],
-        { features: [memory({ keywordIndex: openKeywordIndex() })], openKeyRing: openNixieKeyRing },
+        [v1Conversation(), v1Memory()],
+        {
+          features: [conversation(), memory({ keywordIndex: openKeywordIndex() })],
+          openKeyRing: openNixieKeyRing,
+        },
       );
     },
 
-    recallFixture: (itemIDs: readonly string[]) => recallFrom(fixture.targetPath, itemIDs),
+    startFixture: async () => {
+      const running = await start(async (scope) => {
+        const store = await scope.open('store', () => {
+          const opened = openSqliteStore(fixture.targetPath);
+
+          invariant(opened.kind === 'opened', 'the imported store opens');
+
+          return opened.store;
+        });
+
+        const keyRing = openNixieKeyRing(config.rootKeyPath);
+
+        invariant(keyRing.kind === 'opened', 'the root key opens');
+
+        return {
+          store,
+          keyRing: keyRing.keyRing,
+          features: [conversation(), memory({ keywordIndex: openKeywordIndex() })],
+          policy: {
+            'memory.recall': () => ({ kind: 'allow' }) as const,
+            'conversation.read': () => ({ kind: 'allow' }) as const,
+            'conversation.forget': () => ({ kind: 'allow' }) as const,
+          },
+        };
+      });
+
+      invariant(running.kind === 'running', 'nixie starts on the imported file');
+      onTestFinished(() => running.stop());
+
+      const owner = running.actors().find((actor) => actor.role === 'owner');
+
+      invariant(owner !== undefined, 'the import made an owner');
+
+      const client = running.client(owner, [
+        'memory.recall',
+        'conversation.read',
+        'conversation.forget',
+      ]);
+
+      return {
+        recall: (itemIDs: readonly string[]) =>
+          client.call('memory.recall', {
+            items: itemIDs,
+            includeRetired: true,
+            includeHistory: false,
+            limit: 10,
+          }),
+        readMessages: () => client.call('conversation.read', { limit: 10 }),
+        forgetMessage: (messageID: string) => client.call('conversation.forget', { messageID }),
+        readQuotes: () =>
+          running
+            .history({ limit: 1000 })
+            .filter((event) => event.kind === 'memory.quoted')
+            .map((event) => event.payload.kind),
+      };
+    },
 
     readFixtureTarget: () =>
       readdirSync(join(folder, 'v2')).map((name) => readFileSync(join(folder, 'v2', name))),
@@ -519,51 +579,56 @@ test('it imports a store v1 wrote, with its versions, labels, pin, retirement an
   const ctx = setupTest();
 
   const outcome = await ctx.importFixture();
+  const running = await ctx.startFixture();
 
-  const recalled = await ctx.recallFixture([
-    '12e795b6-25d0-475e-b55e-3b32af941ca0',
-    '2c2047cc-2b39-4e3c-8d59-62f8a6a30943',
-    '6717c289-f6c0-4f97-8acb-b39165c56cf2',
-    'e148dc4b-d65b-466b-b65c-adbec9d49c7c',
+  const recalled = await running.recall([
+    'cb1dc327-eb1f-411c-9d26-d608b53f89e6',
+    '2332e9dc-1c31-46bb-9431-b13f4c23076e',
+    'f5d49f58-0a57-498b-821b-fcc9bc6de40e',
+    'c6a2e50f-0869-4f65-b82c-99448009187d',
   ]);
 
   expect(outcome).toMatchObject({
     kind: 'imported',
     counts: {
-      'history.events': 22,
+      'history.events': 23,
       'memory.items': 3,
       'memory.forgotten': 1,
       'memory.versions': 6,
+      'memory.quotes': 1,
     },
   });
 
   expect(recalled).toMatchObject({
-    kind: 'recalled',
-    missing: ['e148dc4b-d65b-466b-b65c-adbec9d49c7c'],
-    items: expect.arrayContaining([
-      expect.objectContaining({
-        itemID: '12e795b6-25d0-475e-b55e-3b32af941ca0',
-        version: 2,
-        state: 'active',
-        isPinned: true,
-        text: 'The shed padlock code is 9902 since the spring',
-        gist: 'Shed padlock code, changed in spring',
-        topic: 'home',
-        triggers: ['shed'],
-      }),
-      expect.objectContaining({
-        itemID: '2c2047cc-2b39-4e3c-8d59-62f8a6a30943',
-        version: 2,
-        state: 'retired',
-        subject: 'shared',
-      }),
-      expect.objectContaining({
-        itemID: '6717c289-f6c0-4f97-8acb-b39165c56cf2',
-        version: 1,
-        subject: 'self',
-        text: 'The fern on the landing gets water every Thursday',
-      }),
-    ]),
+    kind: 'done',
+    value: {
+      kind: 'recalled',
+      missing: ['c6a2e50f-0869-4f65-b82c-99448009187d'],
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          itemID: 'cb1dc327-eb1f-411c-9d26-d608b53f89e6',
+          version: 2,
+          state: 'active',
+          isPinned: true,
+          text: 'The shed padlock code is 9902 since the spring',
+          gist: 'Shed padlock code, changed in spring',
+          topic: 'home',
+          triggers: ['shed'],
+        }),
+        expect.objectContaining({
+          itemID: '2332e9dc-1c31-46bb-9431-b13f4c23076e',
+          version: 2,
+          state: 'retired',
+          subject: 'shared',
+        }),
+        expect.objectContaining({
+          itemID: 'f5d49f58-0a57-498b-821b-fcc9bc6de40e',
+          version: 1,
+          subject: 'self',
+          text: 'The fern on the landing gets water every Thursday',
+        }),
+      ]),
+    },
   });
 
   const words = ['padlock', 'kettle', 'fern', 'Thursday'];
@@ -575,10 +640,46 @@ test('it imports a store v1 wrote, with its versions, labels, pin, retirement an
   expect(leaked).toStrictEqual([]);
 });
 
+test('it erases the imported quote of a message when the owner forgets that imported message, and keeps the item', async () => {
+  const ctx = setupTest();
+
+  await ctx.importFixture();
+
+  const running = await ctx.startFixture();
+  const messages = await running.readMessages();
+
+  invariant(messages.kind === 'done', 'the imported conversation reads');
+
+  const quoted = messages.value.find(
+    (message) => 'text' in message && message.text.includes('padlock'),
+  );
+
+  invariant(quoted !== undefined, 'the imported conversation holds the quoted message');
+
+  const before = running.readQuotes();
+
+  const forgotten = await running.forgetMessage(quoted.messageID);
+
+  const after = running.readQuotes();
+
+  const recalled = await running.recall(['cb1dc327-eb1f-411c-9d26-d608b53f89e6']);
+
+  expect(before).toStrictEqual(['present']);
+  expect(forgotten).toMatchObject({ kind: 'done' });
+  expect(after).toStrictEqual(['erased']);
+
+  expect(recalled).toMatchObject({
+    kind: 'done',
+    value: {
+      items: [{ itemID: 'cb1dc327-eb1f-411c-9d26-d608b53f89e6', version: 2, state: 'active' }],
+    },
+  });
+});
+
 test('it refuses a v1-written store whose sealed memory text was damaged, and writes nothing', async () => {
   const ctx = setupTest();
 
-  ctx.damageFixtureText('6717c289-f6c0-4f97-8acb-b39165c56cf2', 1);
+  ctx.damageFixtureText('f5d49f58-0a57-498b-821b-fcc9bc6de40e', 1);
 
   const outcome = await ctx.importFixture();
 
@@ -587,7 +688,7 @@ test('it refuses a v1-written store whose sealed memory text was damaged, and wr
     refusals: [
       expect.objectContaining({
         code: 'memory-item-unreadable',
-        detail: expect.stringContaining('6717c289-f6c0-4f97-8acb-b39165c56cf2'),
+        detail: expect.stringContaining('f5d49f58-0a57-498b-821b-fcc9bc6de40e'),
       }),
     ],
   });
