@@ -19,10 +19,13 @@ test.each([
   [['/repo/src/kettle.test.ts'], {}],
   [['--retry', '1', 'src/kettle.test.ts'], {}],
   [['--parallel', 'src/kettle.test.ts'], {}],
+  [['--shard', '1/1', 'src/kettle.test.ts'], {}],
+  [['--shard=1/1', 'src/kettle.test.ts'], {}],
+  [['--timings', 'timings.json', 'src/kettle.test.ts'], {}],
+  [['--parallel-delay', '5', 'src/kettle.test.ts'], {}],
   [[], { RIG_TEST_RUN: '1' }],
   [[], { CI: 'true' }],
   [['src'], { RIG_ALLOW_WIDE_RUN: '1' }],
-  [null, {}],
 ])('it lets bun test %p go ahead given %p', (args, environment) => {
   expect(setupTest().readRefusal(args, environment)).toBeNull();
 });
@@ -45,5 +48,15 @@ test.each([
 ])('it refuses bun test %p given %p', (args, environment) => {
   expect(setupTest().readRefusal(args, environment)).toStartWith(
     'You may be running in a small sandbox.',
+  );
+});
+
+test('it names the files to run, and never a way past the refusal, in its message', () => {
+  expect(setupTest().readRefusal(['src'], {})).not.toContain('RIG_ALLOW_WIDE_RUN');
+});
+
+test('it says it could not read the command line when the host has no /proc', () => {
+  expect(setupTest().readRefusal(null, {})).toContain(
+    "nixie's test preload could not read the command line",
   );
 });

@@ -1,8 +1,8 @@
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { isRecord } from '@zgeoff/std';
 import { $ } from 'bun';
+import { pickLintCodes } from './pick-lint-codes.ts';
 
 type CheckResult = 'pass' | 'fail';
 
@@ -124,7 +124,7 @@ async function runChecks(root: string): Promise<BoundaryChecks> {
 
   return {
     boundaries: toResult(boundaries.exitCode),
-    lint: collectRuleCodes(lint.stdout.toString()),
+    lint: pickLintCodes(lint.exitCode, lint.stdout.toString()),
     nameLeaks: toResult(nameLeaks.exitCode),
     typecheck: toResult(typecheck.exitCode),
   };
@@ -132,19 +132,6 @@ async function runChecks(root: string): Promise<BoundaryChecks> {
 
 function toResult(exitCode: number): CheckResult {
   return exitCode === 0 ? 'pass' : 'fail';
-}
-
-function collectRuleCodes(output: string): string[] {
-  const report: unknown = JSON.parse(output);
-
-  const diagnostics =
-    isRecord(report) && Array.isArray(report['diagnostics']) ? report['diagnostics'] : [];
-
-  const codes = diagnostics.map((diagnostic: unknown) =>
-    isRecord(diagnostic) ? String(diagnostic['code']) : 'unknown',
-  );
-
-  return [...new Set(codes)].toSorted();
 }
 
 async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {

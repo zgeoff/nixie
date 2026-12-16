@@ -20,10 +20,13 @@ export function readWideRunRefusal(request: Readonly<WideRunRequest>): string | 
   if (
     isSwitchedOn(environment['RIG_TEST_RUN']) ||
     isSwitchedOn(environment['CI']) ||
-    isSwitchedOn(environment['RIG_ALLOW_WIDE_RUN']) ||
-    request.args === null
+    isSwitchedOn(environment['RIG_ALLOW_WIDE_RUN'])
   ) {
     return null;
+  }
+
+  if (request.args === null) {
+    return formatUnreadMessage();
   }
 
   const paths = collectPaths(request.args);
@@ -37,6 +40,16 @@ export function readWideRunRefusal(request: Readonly<WideRunRequest>): string | 
 
 function isSwitchedOn(value: string | undefined): boolean {
   return value !== undefined && value !== '' && value !== '0' && value !== 'false';
+}
+
+// Without /proc, as on macOS, the preload can't tell a named file from a folder, so it refuses
+// every bare run and points at rig, which checks its own arguments.
+function formatUnreadMessage(): string {
+  return [
+    "nixie's test preload could not read the command line, because this host has no /proc, so it refused a bare `bun test`.",
+    'Instead, run `bun run test <file>` or `bun run test:heavy <file>`, which go through rig.',
+    '',
+  ].join('\n');
 }
 
 // The options of `bun test` that take their value as the next argument, so that value is no path.
@@ -59,6 +72,9 @@ const valueOptions = new Set([
   '--env-file',
   '--tsconfig-override',
   '--retry',
+  '--shard',
+  '--timings',
+  '--parallel-delay',
 ]);
 
 // An option from the list takes the next argument as its value, whatever that argument holds.
@@ -96,7 +112,6 @@ function formatWideRunMessage(commandLine: string): string {
     `You may be running in a small sandbox. A run over a folder, a lane or the whole suite is slow there and can time out tests your change didn't break, and a bare \`bun test\` runs other lanes' files under the unit lane's settings, so nixie's test preload refused \`${commandLine}\`.`,
     "Instead, run `bun run test:related` for the tests your change reaches, or name the test files you're working on.",
     'CI runs the full suite on every push.',
-    'If you mean to run it here, set RIG_ALLOW_WIDE_RUN=1.',
     '',
   ].join('\n');
 }
