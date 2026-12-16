@@ -41,6 +41,7 @@ export function tasks(options: TasksOptions): Tasks {
   const turns = buildLiveTurns();
 
   const ports = {
+    system: options.system,
     dispatchFor: options.dispatchFor,
     deliver: options.deliver,
     tools: options.tools,

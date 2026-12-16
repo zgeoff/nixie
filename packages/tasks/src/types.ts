@@ -114,6 +114,9 @@ export interface TurnEnded {
 
 export interface Thread {
   readonly threadID: string;
+
+  // The thread's own system prompt. A thread that leaves it out uses the loop's.
+  readonly system?: string;
   readonly read: (afterMessageID: string | null, limit: number) => Promise<ThreadRead>;
   readonly deliver: (tx: WriteTx, item: ReplyItem) => Replied;
   readonly receiptType: string;
@@ -135,6 +138,9 @@ export interface TasksOptions {
 
   // The tools a task may be given. A start names some of them, or gets them all.
   readonly tools: readonly ToolSpec[];
+
+  // The system prompt of every task's thread. Leave it out to give tasks the loop's own.
+  readonly system?: string;
 
   readonly timers: Timers;
 

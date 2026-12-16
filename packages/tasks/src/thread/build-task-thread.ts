@@ -26,6 +26,7 @@ import { pickTaskEnd } from './pick-task-end.ts';
 import { writeRunEnd } from './write-run-end.ts';
 
 export interface TaskThreadPorts {
+  readonly system?: string | undefined;
   readonly dispatchFor: DispatchFor;
   readonly deliver: Deliver;
   readonly tools: readonly ToolSpec[];
@@ -52,6 +53,7 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
   let runEventID = task.runEventID;
 
   return {
+    ...(ports.system === undefined ? {} : { system: ports.system }),
     threadID: toThreadID(task.taskID),
     receiptType: TASK_SUBJECT_TYPE,
     tools,
