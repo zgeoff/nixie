@@ -122,11 +122,6 @@ function buildWritten(
 
   const excluded = [
     ...[...excludedTables].map(([table, reason]) => ({ table, rows: rowsOf(table), reason })),
-    {
-      table: 'tasks',
-      rows: rowsOf('tasks'),
-      reason: "the v1 conversation's own task row; v2's conversation needs none",
-    },
     ...reports.flatMap((report) => report.excluded),
   ];
 

@@ -16,6 +16,7 @@
     "@heynixie/v1-import": "workspace:*",
     "@heynixie/v1-memory": "workspace:*",
     "@heynixie/v1-notebook": "workspace:*",
-    "@heynixie/v1-reminders": "workspace:*"
+    "@heynixie/v1-reminders": "workspace:*",
+    "@heynixie/v1-tasks": "workspace:*"
   }
 }

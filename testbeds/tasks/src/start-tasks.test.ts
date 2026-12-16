@@ -71,7 +71,7 @@ test('it runs a task the assistant starts on its own thread and reports its fina
   ]);
 });
 
-test('it gives a task only the tools its start names, and keeps progress text out of the conversation', async () => {
+test('it gives a task only the tools its start names and the message tool, and keeps progress text out of the conversation', async () => {
   const brief = 'Write down the tide times.';
 
   const ctx = await setupTest();
@@ -105,7 +105,7 @@ test('it gives a task only the tools its start names, and keeps progress text ou
     notes,
     reports,
   }).toStrictEqual({
-    tools: ['notes_list'],
+    tools: ['notes_list', 'tasks_message'],
     notes: [],
     reports: ['Report from the task "Tides":\n\nI could not write a note.'],
   });
@@ -1239,5 +1239,491 @@ test("it keeps a job's stopped run's reply out of the next run, which ends in si
   expect({ reports, listed: listed.map((item) => [item.state, item.report]) }).toStrictEqual({
     reports: [],
     listed: [['idle', null]],
+  });
+});
+
+test('it lets a task ask the main thread and wakes it with the answer, holds messages past the hop limit, and tells the owner once', async () => {
+  const brief = 'Plan the trip to the coast.';
+  const asking = Promise.withResolvers<void>();
+  const waiting = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({ hopLimit: 3 });
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Trip', brief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    {
+      text: 'Asking. ',
+      calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which day?' } }],
+      gate: asking.promise,
+      when: makeBriefCheck(brief),
+    },
+    { text: 'Asked. ', gate: waiting.promise, when: makeBriefCheck(brief) },
+  );
+
+  await ctx.host.say('Plan our trip.');
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(brief))).toHaveLength(1);
+  });
+
+  const [trip] = await ctx.host.readTasks();
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_message', input: { to: trip?.taskID ?? 'no task', text: 'Friday.' } }],
+      when: isConversationRequest,
+    },
+    { text: 'Answered.', when: isConversationRequest },
+    {
+      calls: [
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Book Friday?' } },
+        { name: 'tasks_message', input: { to: 'conversation', text: 'Still there?' } },
+      ],
+      when: makeBriefCheck(brief),
+    },
+    { text: 'Booked for Friday.', when: makeBriefCheck(brief) },
+    { text: 'The task hit the limit.', when: isConversationRequest },
+    { text: 'Booked.', when: isConversationRequest },
+  );
+
+  asking.resolve();
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(isConversationRequest)).toHaveLength(4);
+  });
+
+  waiting.resolve();
+
+  await waitFor(async () => {
+    await ctx.host.runWorkers();
+
+    const listed = await ctx.host.readTasks();
+
+    expect(listed.map((task) => task.state)).toStrictEqual(['done']);
+  });
+
+  await ctx.host.runWorkers();
+
+  const reports = await ctx.readTaskReports();
+
+  const woken = ctx.requests.findLast(makeBriefCheck(brief));
+
+  const sent = woken?.messages.flatMap((message): unknown[] =>
+    message.role === 'result' && message.name === 'tasks_message' ? [JSON.parse(message.text)] : [],
+  );
+
+  expect(reports).toStrictEqual([
+    'Message from the task "Trip":\n\nWhich day?',
+    expect.stringMatching(/^Tasks and you passed 3 messages in a row without the owner writing\./u),
+    'Report from the task "Trip":\n\nBooked for Friday.',
+  ]);
+
+  expect({
+    answer: woken?.messages.some(
+      (message) =>
+        message.role === 'user' && message.text === '[Delivered by the main thread]\nFriday.',
+    ),
+    sent,
+  }).toStrictEqual({
+    answer: true,
+    sent: [
+      { kind: 'sent', messageID: expect.any(String), hop: 2, woke: true, hold: null },
+      { kind: 'sent', messageID: expect.any(String), hop: 4, woke: false, hold: 'hop-limit' },
+      { kind: 'sent', messageID: expect.any(String), hop: 4, woke: false, hold: 'hop-limit' },
+    ],
+  });
+});
+
+test('it refuses a start whose report would pass the hop limit, and starts it once the owner writes again', async () => {
+  const brief = 'Sort the seed packets.';
+  const againBrief = 'Sort the seed packets again.';
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({ hopLimit: 2 });
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Seeds', brief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    {
+      calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Halfway.' } }],
+      when: makeBriefCheck(brief),
+    },
+    { text: 'Sorted.', gate: gate.promise, when: makeBriefCheck(brief) },
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Again', brief: againBrief } }],
+      when: isConversationRequest,
+    },
+    { text: 'I cannot start another yet.', when: isConversationRequest },
+    { text: 'Noted.', when: isConversationRequest },
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Again', brief: againBrief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started again.', when: isConversationRequest },
+    { text: 'Sorted again.', when: makeBriefCheck(againBrief) },
+    { text: 'All sorted.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Sort the seeds.');
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(isConversationRequest)).toHaveLength(4);
+  });
+
+  gate.resolve();
+
+  await waitFor(async () => {
+    await ctx.host.runWorkers();
+
+    expect(ctx.requests.filter(isConversationRequest)).toHaveLength(5);
+  });
+
+  await ctx.host.say('Start it again.');
+
+  await waitFor(async () => {
+    await ctx.host.runWorkers();
+
+    const listed = await ctx.host.readTasks();
+
+    expect(listed.map((task) => task.state)).toStrictEqual(['done', 'done']);
+  });
+
+  const starts = ctx.requests
+    .findLast(isConversationRequest)
+    ?.messages.flatMap((message): unknown[] =>
+      message.role === 'result' && message.name === 'tasks_start' ? [JSON.parse(message.text)] : [],
+    );
+
+  expect(starts).toStrictEqual([
+    { kind: 'started', taskID: expect.any(String), tools: expect.any(Array), isRepeat: false },
+    { kind: 'hop-limit', hopLimit: 2 },
+    { kind: 'started', taskID: expect.any(String), tools: expect.any(Array), isRepeat: false },
+  ]);
+});
+
+test("it keeps a message to a job's resting task for the job's next run", async () => {
+  const brief = 'Water the garden beds.';
+
+  const ctx = await setupTest();
+
+  const scheduled = await ctx.host.scheduleTask(
+    { name: 'Garden', brief },
+    { at: '2026-03-02T09:00:00+11:00' },
+  );
+
+  const [job] = await ctx.host.readJobs();
+
+  ctx.script(
+    {
+      calls: [
+        { name: 'tasks_message', input: { to: job?.taskID ?? 'no job', text: 'Skip the roses.' } },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'I told the garden task.', when: isConversationRequest },
+    { text: 'Watered all but the roses.', when: makeBriefCheck(brief) },
+    { text: 'The garden is watered.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Tell the garden task to skip the roses.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(60 * 60_000);
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const sent = ctx.requests
+    .filter(isConversationRequest)
+    .flatMap((request) => request.messages)
+    .find((message) => message.role === 'result' && message.name === 'tasks_message');
+
+  const run = ctx.requests.find(makeBriefCheck(brief));
+
+  const reports = await ctx.readTaskReports();
+
+  expect(scheduled).toMatchObject({ kind: 'scheduled' });
+
+  const sentResult: unknown = sent?.role === 'result' ? JSON.parse(sent.text) : null;
+
+  expect({
+    sent: sentResult,
+    inputs: run?.messages.flatMap((message) => (message.role === 'user' ? [message.text] : [])),
+    reports,
+  }).toStrictEqual({
+    sent: { kind: 'sent', messageID: expect.any(String), hop: 1, woke: false, hold: 'next-run' },
+    inputs: [brief, '[Delivered by the main thread]\nSkip the roses.'],
+    reports: ['Report from the task "Garden":\n\nWatered all but the roses.'],
+  });
+});
+
+test("it erases a task's message from the receiving task's transcript when the sender is forgotten", async () => {
+  const keeperBrief = 'Keep the house keys safe.';
+  const scoutBrief = 'Find where the spare key is.';
+  const keeping = Promise.withResolvers<void>();
+  const holding = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Keeper', brief: keeperBrief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    { text: 'Keeping. ', gate: keeping.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Keep the keys.');
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(1);
+  });
+
+  const [keeper] = await ctx.host.readTasks();
+
+  const keeperID = keeper?.taskID ?? 'no task';
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Scout', brief: scoutBrief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    {
+      calls: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'The key is under the mat.' } },
+      ],
+      when: makeBriefCheck(scoutBrief),
+    },
+    { text: 'Told the keeper.', when: makeBriefCheck(scoutBrief) },
+    { text: 'The scout is done.', when: isConversationRequest },
+    { text: 'Noted. ', gate: holding.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Send a scout.');
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const listed = await ctx.host.readTasks();
+
+    expect(listed.map((task) => task.state)).toStrictEqual(['running', 'done']);
+  });
+
+  keeping.resolve();
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(2);
+  });
+
+  const listed = await ctx.host.readTasks();
+
+  await ctx.host.forgetTask(listed[1]?.taskID ?? 'no task');
+
+  const transcript = await ctx.host.readTaskTranscript(keeperID);
+
+  const woken = ctx.requests.findLast(makeBriefCheck(keeperBrief));
+
+  holding.resolve();
+
+  expect({
+    delivered: woken?.messages.some(
+      (message) => message.role === 'user' && message.text.endsWith('The key is under the mat.'),
+    ),
+    kept: transcript.filter((entry) => entry.text?.includes('under the mat') === true),
+  }).toStrictEqual({ delivered: true, kept: [] });
+});
+
+test('it ends the receiving task once its turn ends when the sender of the message it read last is forgotten', async () => {
+  const keeperBrief = 'Keep the garden gate shut.';
+  const scoutBrief = 'Find the gate latch.';
+  const keeping = Promise.withResolvers<void>();
+  const holding = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Keeper', brief: keeperBrief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    { text: 'Keeping. ', gate: keeping.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Keep the gate.');
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(1);
+  });
+
+  const [keeper] = await ctx.host.readTasks();
+
+  const keeperID = keeper?.taskID ?? 'no task';
+
+  ctx.script(
+    {
+      calls: [
+        {
+          name: 'tasks_message',
+          input: { to: keeperID, text: 'Check the side gate too.', wake: true },
+        },
+        { name: 'tasks_start', input: { name: 'Scout', brief: scoutBrief } },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'Asked and started.', when: isConversationRequest },
+    {
+      calls: [
+        {
+          name: 'tasks_message',
+          input: { to: keeperID, text: 'The latch is rusty.', wake: true },
+        },
+      ],
+      when: makeBriefCheck(scoutBrief),
+    },
+    { text: 'Told the keeper.', when: makeBriefCheck(scoutBrief) },
+    { text: 'The scout is done.', when: isConversationRequest },
+    { text: 'Noted. ', gate: holding.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Ask the keeper about the side gate, and send a scout.');
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const listed = await ctx.host.readTasks();
+
+    expect(listed.map((task) => task.state)).toStrictEqual(['running', 'done']);
+  });
+
+  keeping.resolve();
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(2);
+  });
+
+  const listed = await ctx.host.readTasks();
+
+  await ctx.host.forgetTask(listed[1]?.taskID ?? 'no task');
+
+  holding.resolve();
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const tasksLeft = await ctx.host.readTasks();
+
+    expect(tasksLeft.map((task) => task.state)).toStrictEqual(['done']);
+  });
+});
+
+test('it ends the receiving task when the sender of the message it read last is forgotten and the tasks rows are rebuilt', async () => {
+  const keeperBrief = 'Keep the shed door shut.';
+  const scoutBrief = 'Find the shed key.';
+  const keeping = Promise.withResolvers<void>();
+  const holding = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Keeper', brief: keeperBrief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    { text: 'Keeping. ', gate: keeping.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Keep the gate.');
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(1);
+  });
+
+  const [keeper] = await ctx.host.readTasks();
+
+  const keeperID = keeper?.taskID ?? 'no task';
+
+  ctx.script(
+    {
+      calls: [
+        {
+          name: 'tasks_message',
+          input: { to: keeperID, text: 'Check the side gate too.', wake: true },
+        },
+        { name: 'tasks_start', input: { name: 'Scout', brief: scoutBrief } },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'Asked and started.', when: isConversationRequest },
+    {
+      calls: [
+        {
+          name: 'tasks_message',
+          input: { to: keeperID, text: 'The latch is rusty.', wake: true },
+        },
+      ],
+      when: makeBriefCheck(scoutBrief),
+    },
+    { text: 'Told the keeper.', when: makeBriefCheck(scoutBrief) },
+    { text: 'The scout is done.', when: isConversationRequest },
+    { text: 'Noted. ', gate: holding.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Ask the keeper about the side gate, and send a scout.');
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const listed = await ctx.host.readTasks();
+
+    expect(listed.map((task) => task.state)).toStrictEqual(['running', 'done']);
+  });
+
+  keeping.resolve();
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(2);
+  });
+
+  const listed = await ctx.host.readTasks();
+
+  await ctx.host.forgetTask(listed[1]?.taskID ?? 'no task');
+  await ctx.host.restartWithRebuild();
+
+  holding.resolve();
+  ctx.script({ text: 'Noted. ', when: makeBriefCheck(keeperBrief) });
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const tasksLeft = await ctx.host.readTasks();
+
+    expect(tasksLeft.map((task) => task.state)).toStrictEqual(['done']);
   });
 });

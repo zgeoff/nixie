@@ -16,6 +16,8 @@ export function parseThreadMessages(value: unknown): ThreadMessage[] | null {
     }
 
     const messageID = message['messageID'];
+    const from = message['from'];
+    const sender = message['sender'];
     const atMs = message['atMs'];
     const text = message['text'];
     const source = message['source'];
@@ -31,8 +33,10 @@ export function parseThreadMessages(value: unknown): ThreadMessage[] | null {
       return [];
     }
 
-    return [
-      { messageID, atMs, from: 'owner', text, source: { type: source['type'], id: source['id'] } },
-    ];
+    const base = { messageID, atMs, text, source: { type: source['type'], id: source['id'] } };
+
+    return from === 'sender' && typeof sender === 'string'
+      ? [{ ...base, from: 'sender', sender }]
+      : [{ ...base, from: 'owner' }];
   });
 }
