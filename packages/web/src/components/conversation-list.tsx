@@ -18,6 +18,7 @@ export interface ConversationListProps {
   readonly isWorking: boolean;
   readonly onRetry: (clientMessageID: string) => void;
   readonly onDiscard: (clientMessageID: string) => void;
+  readonly onForgotten: (messageID: string) => void;
 }
 
 const column = {
@@ -70,7 +71,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
           ))}
         {props.messages.map((message) => (
           <Fragment key={message.messageID}>
-            <MessageItem message={message} />
+            <MessageItem message={message} onForgotten={props.onForgotten} />
             {placed.has(message.messageID)
               ? props.endedTurns
                   .filter((turn) => turn.afterMessageID === message.messageID)

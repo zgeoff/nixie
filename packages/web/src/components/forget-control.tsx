@@ -7,6 +7,7 @@ import { useNixieClient } from '../utils/use-nixie-client.ts';
 
 export interface ForgetControlProps {
   readonly messageID: string;
+  readonly onForgotten: (messageID: string) => void;
 }
 
 const control = css({ color: 'textMuted', display: 'block', fontSize: 'sm', marginTop: '1' });
@@ -20,11 +21,21 @@ const confirmation = css({
   marginTop: '1',
 });
 
-// The stream reports the forget, which turns the message into its forgotten place.
+// The view drops the words as soon as the API confirms the forget, so the owner sees the result
+// even when no live event follows: the stream may be down, or another device forgot it first.
 export function ForgetControl(props: ForgetControlProps): ReactNode {
   const nixie = useNixieClient();
   const [isOpen, setOpen] = useState(false);
-  const forget = useMutation(nixie.queryUtils.conversation.forget.mutationOptions());
+
+  const forget = useMutation(
+    nixie.queryUtils.conversation.forget.mutationOptions({
+      onSuccess: () => {
+        setOpen(false);
+
+        props.onForgotten(props.messageID);
+      },
+    }),
+  );
 
   if (!isOpen) {
     return (

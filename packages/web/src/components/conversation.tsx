@@ -108,6 +108,7 @@ export function Conversation(props: ConversationProps): ReactNode {
           isWorking={working}
           messages={conversation.messages}
           onDiscard={outbox.discard}
+          onForgotten={conversation.onForgotten}
           onRetry={outbox.retry}
           turn={conversation.turn}
         />

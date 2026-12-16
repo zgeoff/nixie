@@ -7,6 +7,7 @@ import { ReplyText } from './reply-text.tsx';
 
 export interface MessageItemProps {
   readonly message: Message;
+  readonly onForgotten: (messageID: string) => void;
 }
 
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
@@ -32,7 +33,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
             ) : (
               <ReplyText text={present.text} />
             )}
-            <ForgetControl messageID={present.messageID} />
+            <ForgetControl messageID={present.messageID} onForgotten={props.onForgotten} />
           </>
         ))
         .exhaustive()}

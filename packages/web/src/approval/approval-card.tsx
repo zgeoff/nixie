@@ -1,18 +1,22 @@
+import { ORPCError } from '@orpc/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { match } from 'ts-pattern';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { css } from '../styled-system/css';
-import type { Hold, HoldAnswer } from '../types.ts';
+import type { Hold } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatHoldActor } from './format-hold-actor.ts';
+import type { AnswerResult, CardOutcome } from './pick-approval-cards.ts';
 
 export interface ApprovalCardProps {
   readonly hold: Hold;
 
-  // set once this page answered the hold, which then leaves the list of held calls
-  readonly answer: HoldAnswer | null;
-  readonly onAnswered: (hold: Hold, answer: HoldAnswer) => void;
+  // null while the hold still waits for the owner
+  readonly outcome: CardOutcome | null;
+  readonly onSettled: (hold: Hold, result: AnswerResult) => void;
 }
 
 const card = css({
@@ -78,15 +82,22 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
   const answer = useMutation(
     nixie.queryUtils.approvals.answer.mutationOptions({
       onSuccess: (result) => {
-        props.onAnswered(hold, result);
+        props.onSettled(hold, { kind: 'answered', answer: result });
+      },
+      onError: (error) => {
+        const isClosed = error instanceof ORPCError && error.code === 'CLOSED';
+
+        const result: AnswerResult = isClosed
+          ? { kind: 'closed', text: describeCallError(error) }
+          : { kind: 'failed' };
+
+        props.onSettled(hold, result);
       },
       onSettled: () => {
         void queryClient.invalidateQueries({ queryKey: nixie.queryUtils.approvals.key() });
       },
     }),
   );
-
-  const isAnswered = props.answer !== null;
 
   return (
     <section aria-label={`Held call ${hold.operation}`} className={card}>
@@ -97,9 +108,11 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
           <time dateTime={new Date(hold.atMs).toISOString()}>{formatTime(hold.atMs)}</time>.
         </p>
       </div>
-      {props.answer === null ? null : <p role="status">{formatAnswer(props.answer)}</p>}
-      {answer.isError ? <p role="alert">{describeCallError(answer.error)}</p> : null}
-      {isAnswered ? null : (
+      {props.outcome === null ? null : renderOutcome(props.outcome)}
+      {props.outcome === null && answer.isError ? (
+        <p role="alert">{describeCallError(answer.error)}</p>
+      ) : null}
+      {props.outcome === null ? (
         <div className={controls}>
           <button
             disabled={answer.isPending}
@@ -122,11 +135,28 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
             Reject
           </button>
         </div>
-      )}
+      ) : null}
     </section>
   );
 }
 
 function formatTime(atMs: number): string {
   return new Date(atMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+const link = css({ color: 'link', textDecoration: 'underline' });
+
+function renderOutcome(outcome: CardOutcome): ReactNode {
+  return match(outcome)
+    .with({ kind: 'answered' }, (answered) => <p role="status">{formatAnswer(answered.answer)}</p>)
+    .with({ kind: 'closed' }, (closed) => <p role="status">{closed.text}</p>)
+    .with({ kind: 'unknown' }, () => (
+      <p role="status">
+        nixie did not confirm your answer, and this call no longer waits.{' '}
+        <Link className={link} to="/activity">
+          See Activity for how it ended.
+        </Link>
+      </p>
+    ))
+    .exhaustive();
 }

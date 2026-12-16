@@ -3,9 +3,11 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { css } from '../styled-system/css';
-import type { Hold, HoldAnswer } from '../types.ts';
+import type { Hold } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ApprovalCard } from './approval-card.tsx';
+import type { AnswerResult, TrackedHold } from './pick-approval-cards.ts';
+import { pickApprovalCards } from './pick-approval-cards.ts';
 
 const page = css({
   display: 'flex',
@@ -16,26 +18,19 @@ const page = css({
   padding: '4',
 });
 
-// A hold this page answered keeps its card, with how it ended, until the owner leaves the page.
-interface AnsweredHold {
-  readonly hold: Hold;
-  readonly answer: HoldAnswer;
-}
-
 const heading = css({ fontSize: 'xl', fontWeight: 'bold' });
 const muted = css({ color: 'textMuted' });
 
 export function ApprovalsPage(): ReactNode {
   const nixie = useNixieClient();
   const approvals = useQuery(nixie.queryUtils.approvals.list.queryOptions({ input: {} }));
-  const [answered, setAnswered] = useState<readonly AnsweredHold[]>([]);
 
-  const answeredIDs = new Set(answered.map((entry) => entry.hold.holdID));
+  // A hold this page answered keeps its card, with how it ended, until the owner leaves the page.
+  const [tracked, setTracked] = useState<readonly TrackedHold[]>([]);
+  const cards = pickApprovalCards(approvals.data?.holds ?? [], tracked);
 
-  const waiting = approvals.data?.holds.filter((hold) => !answeredIDs.has(hold.holdID)) ?? [];
-
-  const onAnswered = (hold: Hold, answer: HoldAnswer): void => {
-    setAnswered((current) => [...current, { hold, answer }]);
+  const onSettled = (hold: Hold, result: AnswerResult): void => {
+    setTracked((current) => [...current, { hold, result }]);
   };
 
   return (
@@ -55,18 +50,15 @@ export function ApprovalsPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {approvals.isSuccess && waiting.length === 0 && answered.length === 0 ? (
+      {approvals.isSuccess && cards.length === 0 ? (
         <p className={muted}>Nothing waits for your approval.</p>
       ) : null}
-      {waiting.map((hold) => (
-        <ApprovalCard answer={null} hold={hold} key={hold.holdID} onAnswered={onAnswered} />
-      ))}
-      {answered.map((entry) => (
+      {cards.map((card) => (
         <ApprovalCard
-          answer={entry.answer}
-          hold={entry.hold}
-          key={entry.hold.holdID}
-          onAnswered={onAnswered}
+          hold={card.hold}
+          key={card.hold.holdID}
+          onSettled={onSettled}
+          outcome={card.outcome}
         />
       ))}
     </main>

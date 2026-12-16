@@ -20,6 +20,9 @@ export interface ConversationView {
   readonly isEarlierFailed: boolean;
   readonly onEarlierRetry: () => void;
   readonly onReloadRetry: () => void;
+
+  // drops the words of a message the API confirmed forgotten, whether or not the stream says so
+  readonly onForgotten: (messageID: string) => void;
 }
 
 interface Earlier {
@@ -199,6 +202,9 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
     onEarlierRetry: loadEarlier,
     onReloadRetry: () => {
       void page.refetch();
+    },
+    onForgotten: (messageID) => {
+      setLive((current) => applyLiveEvent(current, { kind: 'forgotten', messageID }, null));
     },
   };
 }
