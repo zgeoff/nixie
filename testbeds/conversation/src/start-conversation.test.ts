@@ -875,3 +875,123 @@ test("it still reads the time of an actor's newest message once that message is 
 
   expect(heard).toStrictEqual({ kind: 'done', value: 1_800_000_000_000 });
 });
+
+test('it delivers a file reference with its caption, and returns both from read', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('garden.send', {
+    key: 'chart/1',
+    text: 'The rain chart for March',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+    file: { file: 'file-1', name: 'rain.png', bytes: 2048, mediaType: 'image/png' },
+  });
+
+  const result = await host.client.call('conversation.read', {});
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: [
+      {
+        messageID: expect.any(String),
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'garden-bot' },
+        state: 'present',
+        text: 'The rain chart for March',
+        file: { file: 'file-1', name: 'rain.png', bytes: 2048, mediaType: 'image/png' },
+      },
+    ],
+  });
+});
+
+test('it delivers a file reference with a blank caption', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('garden.send', {
+    key: 'chart/2',
+    text: '',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+    file: { file: 'file-2', name: 'beds.csv', bytes: 12, mediaType: 'text/csv' },
+  });
+
+  const result = await host.client.call('conversation.read', {});
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: [{ state: 'present', text: '', file: { file: 'file-2', name: 'beds.csv' } }],
+  });
+});
+
+test('it refuses a delivery with neither text nor a file', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  const result = await host.client.call('garden.send', {
+    key: 'blank/1',
+    text: ' ',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+  });
+
+  expect(result).toMatchObject({ kind: 'failed' });
+});
+
+test('it forgets a delivered file reference when its source is erased', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  const noteID = crypto.randomUUID();
+
+  await host.client.call('garden.send', {
+    key: 'chart/3',
+    text: 'The frost chart',
+    noteID,
+    failAfter: false,
+    file: { file: 'file-3', name: 'frost.png', bytes: 99, mediaType: 'image/png' },
+  });
+
+  await host.client.call('garden.forget', { noteID });
+
+  const result = await host.client.call('conversation.read', {});
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: [
+      {
+        messageID: expect.any(String),
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'garden-bot' },
+        state: 'forgotten',
+      },
+    ],
+  });
+});
+
+test('it keeps the name of a delivered file out of every data file', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('garden.send', {
+    key: 'chart/4',
+    text: 'Seed tally',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+    file: { file: 'file-4', name: 'tally-zq81vx.csv', bytes: 5, mediaType: 'text/csv' },
+  });
+
+  await host.running.stop();
+
+  const stored = readdirSync(ctx.folder)
+    .map((name) => readFileSync(join(ctx.folder, name)).toString('latin1'))
+    .join('');
+
+  expect(stored).not.toContain('tally-zq81vx');
+});

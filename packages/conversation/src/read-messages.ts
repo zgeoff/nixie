@@ -1,6 +1,7 @@
 import type { WriteTx } from '@heynixie/core';
 import { operation } from '@heynixie/core';
 import { collectMessages } from './collect-messages.ts';
+import { parseMessagePayload } from './messages/parse-message-payload.ts';
 import { MESSAGE_COLUMNS, parseMessageRow } from './messages/parse-message-row.ts';
 import type { ConversationMessage, MessageRow, OpenedText, ReadInput } from './types.ts';
 
@@ -147,9 +148,5 @@ function openText(tx: WriteTx, row: MessageRow): OpenedText {
     return opened;
   }
 
-  const text = opened.payload['text'];
-
-  return typeof text === 'string'
-    ? { kind: 'present', text }
-    : { kind: 'damaged', detail: `event ${row.event_id} has no text` };
+  return parseMessagePayload(opened.payload, row.event_id);
 }
