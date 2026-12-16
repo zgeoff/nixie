@@ -141,6 +141,7 @@ function startPlan<Features extends readonly AnyFeature[]>(
   const running = createRuntime<OperationsOf<Features>>({
     store,
     log: host.log,
+    keyRing: plan.keyRing,
     operations: host.operations,
     features: plan.features,
     rules: collected.rules,

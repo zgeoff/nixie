@@ -1,12 +1,16 @@
 import { isDamagedRecord } from '@heynixie/events';
 import { describeError } from '../describe-error.ts';
-import type { Actor, Attempt, EventLog, PayloadOpened, Sql, WriteTx } from '../types.ts';
+import type { Actor, Attempt, EventLog, KeyRing, PayloadOpened, Sql, WriteTx } from '../types.ts';
 import { freezeDeep } from './freeze-deep.ts';
 import { isReadStatement } from './is-read-statement.ts';
 
 export interface TxScope {
   readonly log: EventLog;
+  readonly keyRing: KeyRing;
   readonly actor: Actor;
+
+  // The feature whose code runs in the transaction, or null when core writes its own events.
+  readonly feature: string | null;
   readonly nowMs: number;
 
   // The name of each installed feature, whose events readPayload may open.
@@ -55,6 +59,7 @@ export function buildWriteTx(sql: Sql, scope: TxScope): WriteTx {
 
       return erased;
     },
+    fingerprint: (value) => fingerprintText(scope, value),
     readPayload: (eventID) => {
       const reused = scope.opened.get(eventID);
 
@@ -86,6 +91,18 @@ function refuseWrite(text: string): void {
   if (!isReadStatement(text)) {
     throw new Error('read with a SELECT, and write only by appending an event');
   }
+}
+
+// Hashes the UTF-16 code units, so no two strings share bytes: UTF-8 would turn every lone
+// surrogate into the same replacement character.
+function fingerprintText(scope: TxScope, value: string): string {
+  if (scope.feature === null) {
+    throw new Error("fingerprint text inside a feature's transaction");
+  }
+
+  const digest = scope.keyRing.fingerprint(scope.feature, Buffer.from(value, 'utf16le'));
+
+  return Buffer.from(digest).toString('hex');
 }
 
 // Only a damaged record reads as damaged. A store error is not damage, so it throws and fails the

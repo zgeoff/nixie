@@ -74,6 +74,10 @@ export interface WriteTx {
   // Opens one event's sealed payload. Damage is a value, so a caller reports it and never drops
   // it. Throws for an unknown event, and for an event no installed feature owns.
   readonly readPayload: (eventID: string) => PayloadOpened;
+
+  // The same text gives the same lowercase hex under this installation's key, and another feature
+  // gets a different one. Lets a feature find a repeat without storing the text.
+  readonly fingerprint: (value: string) => string;
 }
 
 export type Attempt<T> =

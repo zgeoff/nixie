@@ -18,6 +18,7 @@ import type {
   EventQuery,
   Hold,
   JsonValue,
+  KeyRing,
   Parsed,
   PayloadOpened,
   PolicyCall,
@@ -36,13 +37,16 @@ import { buildClient } from './build-client.ts';
 import { buildWriteTx, runSynchronously } from './build-write-tx.ts';
 import type { TxScope } from './build-write-tx.ts';
 import { createScrubber } from './create-scrubber.ts';
+import { forgetWhenSettled } from './forget-when-settled.ts';
 import { freezeDeep } from './freeze-deep.ts';
 import { parseDecision } from './parse-decision.ts';
 import { parsePlainData } from './parse-plain-data.ts';
+import { waitForPasses } from './wait-for-passes.ts';
 
 export interface RuntimeConfig {
   readonly store: Store;
   readonly log: EventLog;
+  readonly keyRing: KeyRing;
   readonly operations: OperationTable;
   readonly features: readonly AnyFeature[];
   readonly rules: ReadonlyMap<string, UntypedRule>;
@@ -52,6 +56,8 @@ export interface RuntimeConfig {
   readonly stopTimeoutMs: number;
   readonly handles: HandleScope;
 }
+
+type ScopeFor = (actor: Actor, feature: string | null) => TxScope;
 
 interface FailureRecord {
   readonly kind: string;
@@ -68,6 +74,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
   const log = config.log;
   const operations = config.operations;
   const clock = config.clock;
+  const keyRing = config.keyRing;
 
   const featureNames: ReadonlySet<string> = new Set(config.features.map((feature) => feature.name));
   const abort = new AbortController();
@@ -95,7 +102,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
 
   // One transaction. Each WriteTx inside it shares the erasure count, so the store is scrubbed once
   // after the commit when anything erased.
-  const transact = <T>(work: (scopeFor: (actor: Actor) => TxScope, sql: Sql) => T): T => {
+  const transact = <T>(work: (scopeFor: ScopeFor, sql: Sql) => T): T => {
     if (sealed) {
       throw new Error('the host stopped, so a pass that outlived the stop timeout cannot write');
     }
@@ -106,7 +113,19 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     const opened = new Map<string, PayloadOpened>();
 
     const value = store.transaction((sql) =>
-      work((actor) => ({ log, actor, nowMs, features: featureNames, opened, erasures }), sql),
+      work(
+        (actor, feature) => ({
+          log,
+          keyRing,
+          actor,
+          feature,
+          nowMs,
+          features: featureNames,
+          opened,
+          erasures,
+        }),
+        sql,
+      ),
     );
 
     if (erasures.count > 0) {
@@ -116,8 +135,10 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     return value;
   };
 
-  const transactAs = <T>(actor: Actor, work: (tx: WriteTx) => T): T =>
-    transact((scopeFor, sql) => runSynchronously(work, buildWriteTx(sql, scopeFor(actor))));
+  const transactAs = <T>(actor: Actor, feature: string | null, work: (tx: WriteTx) => T): T =>
+    transact((scopeFor, sql) =>
+      runSynchronously(work, buildWriteTx(sql, scopeFor(actor, feature))),
+    );
 
   const scrubber = createScrubber(store, clock);
   const scrubStore = scrubber.request;
@@ -128,7 +149,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
 
   const recordSafely = (actor: Actor, failure: FailureRecord) => {
     try {
-      transactAs(actor, (tx) =>
+      transactAs(actor, null, (tx) =>
         tx.append({
           kind: failure.kind,
           subject: failure.subject,
@@ -267,7 +288,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     try {
       return {
         kind: 'done',
-        value: transactAs(actor, (tx) => owned.operation.run(tx, input)),
+        value: transactAs(actor, owned.feature, (tx) => owned.operation.run(tx, input)),
       };
     } catch (error) {
       const reason = describeError(error);
@@ -292,7 +313,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     try {
       const holdID = crypto.randomUUID();
 
-      transactAs(actor, (tx) =>
+      transactAs(actor, null, (tx) =>
         tx.append({
           kind: CORE_KINDS.held,
           subject: { type: 'hold', id: holdID },
@@ -348,13 +369,11 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         const row = parseHoldRow(found);
 
         const settlement: Settlement =
-          verdict === 'reject'
-            ? { kind: 'rejected' }
-            : runHeld(sql, row, buildWriteTx(sql, scopeFor(row.actor)));
+          verdict === 'reject' ? { kind: 'rejected' } : runHeld(sql, row, scopeFor);
 
         const reason = readSettlementReason(settlement);
 
-        buildWriteTx(sql, scopeFor(owner)).append({
+        buildWriteTx(sql, scopeFor(owner, null)).append({
           kind: CORE_KINDS.settled,
           subject: { type: 'hold', id: holdID },
           open: { operation: row.operation, verdict, outcome: settlement.kind },
@@ -363,7 +382,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
 
         // The settled hold needs neither its input nor its reason, which can quote what the actor
         // sent. The envelope keeps the operation and the actor's role.
-        buildWriteTx(sql, scopeFor(owner)).erase({ eventID: row.heldEventID });
+        buildWriteTx(sql, scopeFor(owner, null)).erase({ eventID: row.heldEventID });
 
         return settlement;
       });
@@ -374,13 +393,14 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
 
   // The policy is not asked again. The savepoint rolls back a failing run's own writes while the
   // settlement still commits, so the hold settles once whatever the run does.
-  const runHeld = (sql: Sql, row: HoldRow, tx: WriteTx): Settlement => {
+  const runHeld = (sql: Sql, row: HoldRow, scopeFor: ScopeFor): Settlement => {
     const owned = operations.get(row.operation);
 
     if (owned === undefined) {
       return { kind: 'invalid', issue: `${row.operation} is not installed` };
     }
 
+    const tx = buildWriteTx(sql, scopeFor(row.actor, owned.feature));
     const held = readHeldPayload(log, sql, row.heldEventID);
 
     if (held.kind === 'erased') {
@@ -446,7 +466,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     const ctx = Object.freeze({
       clock,
       signal: abort.signal,
-      transaction: <T>(work: (tx: WriteTx) => T): T => transactAs(actor, work),
+      transaction: <T>(work: (tx: WriteTx) => T): T => transactAs(actor, feature.name, work),
     });
 
     const pass = (async () => {
@@ -586,36 +606,4 @@ function readSettlementReason(settlement: Settlement): string | null {
   }
 
   return null;
-}
-
-async function forgetWhenSettled(
-  passes: Map<Promise<void>, string>,
-  pass: Promise<void>,
-): Promise<void> {
-  await pass;
-
-  passes.delete(pass);
-}
-
-async function waitForPasses(
-  passes: ReadonlyMap<Promise<void>, string>,
-  timeoutMs: number,
-): Promise<readonly string[]> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const timedOut = new Promise<'timed-out'>((resolve) => {
-    timer = setTimeout(() => resolve('timed-out'), timeoutMs);
-  });
-
-  const settled = (async () => {
-    await Promise.allSettled(passes.keys());
-
-    return 'settled' as const;
-  })();
-
-  const result = await Promise.race([settled, timedOut]);
-
-  clearTimeout(timer);
-
-  return result === 'settled' ? [] : [...passes.values()];
 }

@@ -11,6 +11,10 @@ interface EventInput {
   readonly eventID: string;
 }
 
+interface TextsInput {
+  readonly texts: readonly string[];
+}
+
 interface StampInput {
   readonly stamp: string;
 }
@@ -23,6 +27,7 @@ export interface GardenOperations {
   readonly 'garden.sow-later': Operation<SowInput, Promise<string>>;
   readonly 'garden.stamp': Operation<StampInput, string>;
   readonly 'garden.read-payload': Operation<EventInput, PayloadOpened>;
+  readonly 'garden.fingerprint': Operation<TextsInput, readonly string[]>;
 }
 
 export interface GardenOptions {
@@ -115,6 +120,11 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
       }),
 
       // Opens any event's payload, so a test can see what readPayload answers.
+      'garden.fingerprint': operation({
+        parse: (input: unknown) => parseTexts(input),
+        run: (tx, input: TextsInput) => input.texts.map((text) => tx.fingerprint(text)),
+      }),
+
       'garden.read-payload': operation({
         parse: (input: unknown) =>
           typeof input === 'object' &&
@@ -207,4 +217,18 @@ function parseEraseInput(input: unknown): Parsed<EraseInput> {
   }
 
   return { kind: 'valid', input: { type: input.type, id: input.id } };
+}
+
+function parseTexts(input: unknown): Parsed<TextsInput> {
+  if (typeof input !== 'object' || input === null || !('texts' in input)) {
+    return { kind: 'invalid', issue: 'send { texts } with the strings to fingerprint' };
+  }
+
+  const texts = input.texts;
+
+  if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) {
+    return { kind: 'invalid', issue: 'send texts as an array of strings' };
+  }
+
+  return { kind: 'valid', input: { texts: texts.filter((text) => typeof text === 'string') } };
 }

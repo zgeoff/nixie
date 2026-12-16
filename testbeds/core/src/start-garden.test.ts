@@ -39,6 +39,7 @@ function setupTest() {
     'garden.sow-later': () => ({ kind: 'allow' }),
     'garden.stamp': () => ({ kind: 'allow' }),
     'garden.read-payload': () => ({ kind: 'allow' }),
+    'garden.fingerprint': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -1455,4 +1456,46 @@ test.each([
         ? "open the payload of an installed feature's event, not a core.held event"
         : `open the payload of an event in the log, not ${eventID}`,
   });
+});
+
+test('#fingerprint gives repeated text one hex fingerprint and every other text its own', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const result = await running
+    .client(ctx.owner, ['garden.fingerprint'])
+    .call('garden.fingerprint', { texts: ['yarrow', 'yarrow', 'borage', '\uD800', '\uD801'] });
+
+  const fingerprints = result.kind === 'done' ? result.value : [];
+
+  expect({
+    repeatMatches: fingerprints[0] === fingerprints[1],
+    distinct: new Set(fingerprints).size,
+    fingerprints,
+  }).toStrictEqual({
+    repeatMatches: true,
+    distinct: 4,
+    fingerprints: Array.from({ length: 5 }, () => expect.stringMatching(/^[0-9a-f]{64}$/v)),
+  });
+});
+
+test('#fingerprint gives the same text the same fingerprint after a restart', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.startWith({ policy: ctx.allowAll });
+
+  const before = await first
+    .client(ctx.owner, ['garden.fingerprint'])
+    .call('garden.fingerprint', { texts: ['yarrow'] });
+
+  await first.stop();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const after = await running
+    .client(ctx.owner, ['garden.fingerprint'])
+    .call('garden.fingerprint', { texts: ['yarrow'] });
+
+  expect(after).toStrictEqual(before);
 });
