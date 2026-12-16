@@ -66,6 +66,25 @@ test.skipIf(modelDir === '')(
   },
 );
 
+test.skipIf(modelDir === '')(
+  'it finishes an encode that is running when it stops, and refuses an encode after',
+  async () => {
+    const encoder = await startONNXEncoder(process.env['NIXIE_ENCODER_DIR'] ?? '');
+
+    const running = encoder.encode(['The boiler service is booked for the 14th'], 'document');
+
+    await encoder.stop();
+
+    const vectors = await running;
+
+    expect(vectors.map((vector) => vector.length)).toStrictEqual([768]);
+
+    expect(encoder.encode(['Ana cannot digest lactose'], 'query')).rejects.toThrow(
+      'the encoder is stopped',
+    );
+  },
+);
+
 test('it refuses a folder that holds no model, naming each missing file', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-encoder-'));
 

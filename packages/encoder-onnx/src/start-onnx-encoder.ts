@@ -81,16 +81,34 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
     return normalizeVector(pooled.data);
   };
 
+  // Stop can come while a run is in flight, such as when the host stops during a recall. Releasing
+  // the session under a run is unsafe, so stop waits for that run and later encodes refuse.
+  let isStopped = false;
+
+  const runs = new Set<Promise<void>>();
+
   return {
     encode: async (texts, kind) => {
       const vectors: Float32Array[] = [];
 
       for (const text of texts) {
+        if (isStopped) {
+          throw new Error('the encoder is stopped');
+        }
+
         const input = kind === 'query' ? `${queryPrefix}${text}` : text;
+        const settled = Promise.withResolvers<void>();
 
-        const vector = await encodeText(input);
+        runs.add(settled.promise);
 
-        vectors.push(vector);
+        try {
+          const vector = await encodeText(input);
+
+          vectors.push(vector);
+        } finally {
+          settled.resolve();
+          runs.delete(settled.promise);
+        }
       }
 
       return vectors;
@@ -99,7 +117,12 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
       countTokens(text) <= windowTokens
         ? [text]
         : collectTextChunks(text, countTokens, chunkTokens),
-    stop: () => session.release(),
+    stop: async () => {
+      isStopped = true;
+
+      await Promise.all(runs);
+      await session.release();
+    },
   };
 }
 
