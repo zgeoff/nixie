@@ -41,6 +41,7 @@ import type { ImageSettings } from './create-image-settings';
 import type { ListenSettings } from './create-listen-settings';
 import type { SearchSettings } from './create-search-settings';
 import { loadServerInputs } from './load-server-inputs';
+import { readServerClock } from './read-server-clock';
 import { startServerWork } from './start-server-work';
 
 export type ServerOptions = ServerClock & {
@@ -52,6 +53,9 @@ export type ServerOptions = ServerClock & {
 
   readonly encoderDir?: string;
   readonly log: Logger;
+
+  // the fetch that every request the server makes leaves by
+  readonly fetch: typeof fetch;
 
   readonly createSandboxAdapter?: (options: SandboxAdapterOptions) => SandboxAdapter;
 
@@ -126,14 +130,12 @@ export async function startServer(options: ServerOptions): Promise<Server> {
     await cleanup.defer(() => encoder.stop());
   }
 
-  const writerClock = options.clock ?? options.harness?.link.clock;
-
   try {
     const writer = await startLoggedWriter(inputs.config.server.dataDir, {
       log: inputs.log,
       features: listFeaturesOn(inputs.config),
       cleanup,
-      ...(writerClock === undefined ? {} : { clock: writerClock }),
+      clock: readServerClock(options),
     });
 
     // the release before writes turn records with no fold, so each start counts the ones it left
@@ -160,14 +162,14 @@ interface LoggedWriterOptions {
   readonly features: readonly FeatureID[];
   readonly cleanup: Cleanup;
 
-  readonly clock?: Clock;
+  readonly clock: Clock;
 }
 
 async function startLoggedWriter(dataDir: string, options: LoggedWriterOptions): Promise<Writer> {
   const writer = await startWriter({
     dataDir,
     installsRestorePause: true,
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    clock: options.clock,
   });
 
   registerServerRecordTopics(writer, options.features);

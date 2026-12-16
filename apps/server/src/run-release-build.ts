@@ -1,4 +1,5 @@
 import { writeReleaseBundle } from './release/write-release-bundle';
+import { startPreviewBuild } from './start-preview-build';
 
 const outdir = process.argv.at(2);
 
@@ -7,7 +8,7 @@ if (outdir === undefined) {
   process.exit(2);
 }
 
-const bundle = await writeReleaseBundle(outdir);
+const bundle = await writeReleaseBundle(outdir, false, startPreviewBuild);
 
 if (bundle.testBuildIDs.length > 0) {
   process.stderr.write(

@@ -32,6 +32,7 @@ import { buildSeedInputs } from '../seed/build-seed-inputs';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { buildServerReset } from '../server/build-server-reset';
 import { createServerContext } from '../server/create-server-context';
+import { readServerClock } from '../server/read-server-clock';
 import { startHTTPServer } from '../server/start-http-server';
 import { fillSpendLists } from '../spend/fill-spend-lists';
 import { buildServerTaskRunners } from '../task/build-server-task-runners';
@@ -63,6 +64,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         config: options.config,
         secrets: options.secrets,
         log: options.log,
+        clock: readServerClock(options),
         testGatewayURL: NIXIE_TEST_BUILD ? (options.harness?.atcURL ?? null) : null,
       });
 

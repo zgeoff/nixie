@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { webFetchDefaults } from '@heynixie/connectors/web';
 import type { Logger } from '@heynixie/logger';
 import { makeSecretFinder } from '@heynixie/secret-scan';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import { makeOwnValueSearch } from '../turn/make-own-value-search';
 import { loadServerInputs } from './load-server-inputs';
@@ -36,6 +37,8 @@ test('it resolves the export text from the templates, the first agent name and t
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   expect(inputs.definitionsExport?.text).toStrictEqual({
@@ -68,6 +71,8 @@ test('it makes the default web fetch and turn-input scans refuse the push key fr
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   const readOwnValues = () =>
@@ -106,6 +111,8 @@ test('it refuses a manifest that lacks the image a part needs, before any image 
       manifestPath: files.manifestPath,
       sopsArgv: [files.sopsPath],
       log: mock<Logger>(),
+      clock: createFakeClock(),
+      fetch,
     }),
   ).rejects.toThrow(
     'nixie refuses to start: the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds loop',
@@ -135,6 +142,8 @@ test('it starts with a manifest that holds no render image, and holds none for i
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   expect(Object.keys(inputs.images)).toStrictEqual(['loop', 'fetch', 'computer', 'code']);
@@ -153,6 +162,8 @@ test('it gives the images that the profiles and the parts need', async () => {
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   expect(Object.keys(inputs.images)).toStrictEqual(['loop', 'fetch', 'computer', 'render', 'code']);
@@ -173,6 +184,8 @@ test('it logs a warning that names each config key it does not know', async () =
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log,
+    clock: createFakeClock(),
+    fetch,
   });
 
   const warnings = log.mock.calls.filter(([event]) => event === 'config.unknown_key');
@@ -205,6 +218,8 @@ test('it loads a config that still holds the retired memory retrieval keys, and 
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log,
+    clock: createFakeClock(),
+    fetch,
   });
 
   const warnings = log.mock.calls.filter(([event]) => event === 'config.unknown_key');

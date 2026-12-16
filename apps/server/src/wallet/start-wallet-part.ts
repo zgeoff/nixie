@@ -44,6 +44,9 @@ interface WalletPartInputs {
 
   // the exchange-rate source's base URL; the spend display's when the deployment sets one
   readonly ratesURL: string | null;
+
+  // the fetch that reads the exchange rates
+  readonly fetch: typeof fetch;
 }
 
 // The wallet over the vault: it switches the vault's card entries on, and offers the tools that pay,
@@ -80,7 +83,7 @@ export async function startWalletPart(
       computer: inputs.computer.toolOptions,
       rates: buildFrankfurterRates({
         apiURL: inputs.ratesURL ?? defaultRatesURL,
-        fetch: globalThis.fetch,
+        fetch: inputs.fetch,
       }),
       conversionMargin: inputs.conversionMargin,
     },

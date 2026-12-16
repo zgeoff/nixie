@@ -85,11 +85,20 @@ export interface ServerParts {
 // A crash harness brings the clock it advances, so a test passes either a harness or a clock of its
 // own, and the server never runs on 2 clocks.
 export type ServerClock =
+  | { readonly harness: CrashHarness; readonly clock?: never }
+  | { readonly harness?: never; readonly clock: Clock };
+
+// what the CLI carries before a command picks the server's clock: main passes the system clock, and
+// a command that never starts the server needs none
+export type CLIClock =
   | { readonly harness?: CrashHarness; readonly clock?: never }
   | { readonly harness?: never; readonly clock?: Clock };
 
-export type CLIIO = ServerClock & {
+export type CLIIO = CLIClock & {
   readonly log: Logger;
+
+  // the fetch that every request leaves the server by, which main passes and serve requires
+  readonly fetch?: typeof fetch;
 
   readonly print: (text: string) => void;
 

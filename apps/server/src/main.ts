@@ -1,3 +1,4 @@
+import { systemClock } from '@heynixie/clock';
 import { makeLogger, startLineLog } from '@heynixie/logger';
 import { runCLI } from './cli/run-cli';
 
@@ -34,7 +35,8 @@ const exitCode = await runCLI(process.argv.slice(2), {
     process.stdout.write(bytes);
   },
   waitForSignal: () => received.promise,
-  ...(harness === null ? {} : { harness }),
+  fetch,
+  ...(harness === null ? { clock: systemClock } : { harness }),
 });
 
 harness?.stopDescendants();

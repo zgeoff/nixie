@@ -22,6 +22,7 @@ import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createServerCoding } from '../coding/create-server-coding';
@@ -50,6 +51,7 @@ function setupTest() {
       readFileValue: () => 'atcs_token-value',
     },
     log: () => {},
+    clock: createFakeClock(),
     testGatewayURL: null,
   });
 

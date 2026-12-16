@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { readDevicePreviewInputs } from '../release/read-device-preview-build';
 import type { ReleaseBundle } from '../release/write-release-bundle';
 import { writeReleaseBundle } from '../release/write-release-bundle';
+import { startPreviewBuild } from '../start-preview-build';
 
 export interface TestBundle extends ReleaseBundle {
   readonly entry: string;
@@ -81,7 +82,11 @@ function writeBundleTemplate(isTestBuild: boolean): Promise<string> {
       '{modules,libs,adapters,guests}/*/src/**/*.test.{ts,tsx}',
     ],
     write: async (building) => {
-      const bundle = await writeReleaseBundle(join(building, 'out'), isTestBuild);
+      const bundle = await writeReleaseBundle(
+        join(building, 'out'),
+        isTestBuild,
+        startPreviewBuild,
+      );
 
       await Bun.write(join(building, 'bundle.json'), JSON.stringify(bundle));
     },

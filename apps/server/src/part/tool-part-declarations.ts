@@ -155,6 +155,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           cleanup: options.cleanup,
           conversionMargin: options.config.wallet?.conversion_margin ?? 0,
           ratesURL: options.config.display?.rates_url ?? null,
+          fetch: options.fetch,
         },
         parts.get('context').apiContext,
       );
@@ -342,7 +343,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           testTools:
             NIXIE_TEST_BUILD && options.harness !== undefined
               ? testSendKinds.map((kind) =>
-                  buildTestSendTool(kind, { providerURL: options.harness?.providerURL ?? null }),
+                  buildTestSendTool(kind, {
+                    providerURL: options.harness?.providerURL ?? null,
+                    fetch: options.fetch,
+                  }),
                 )
               : [],
           ...(NIXIE_TEST_BUILD && options.harness !== undefined

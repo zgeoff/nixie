@@ -26,7 +26,7 @@ import { makePageGuard } from './make-page-guard';
 export interface ComputerPartInputs {
   readonly options: Pick<
     ServerPartsOptions,
-    'sandbox' | 'images' | 'config' | 'cleanup' | 'log' | 'harness' | 'vaultSlot'
+    'sandbox' | 'images' | 'config' | 'cleanup' | 'log' | 'harness' | 'vaultSlot' | 'fetch'
   > & {
     readonly secrets: Pick<Secrets, 'ownValues' | 'readSetting'>;
   };
@@ -84,7 +84,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
       ? undefined
       : makeCapsolverSolver({
           key: readCaptchaSolverKey(computerConfig.captcha_solver, options.secrets),
-          fetch: globalThis.fetch,
+          fetch: options.fetch,
           clock: systemClock,
         });
 

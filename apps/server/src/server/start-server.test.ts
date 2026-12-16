@@ -376,10 +376,11 @@ test('it removes each listed key from the key store at start and empties the lis
   });
 });
 
-test('#ServerOptions refuses a crash harness and a clock of its own together, and takes either alone', () => {
+test('#ServerOptions refuses a crash harness and a clock of its own together, refuses neither, and takes either alone', () => {
   type Base = Omit<ServerOptions, 'harness' | 'clock'>;
 
   expectTypeOf<Base & { harness: CrashHarness; clock: Clock }>().not.toExtend<ServerOptions>();
+  expectTypeOf<Base>().not.toExtend<ServerOptions>();
   expectTypeOf<Base & { harness: CrashHarness }>().toExtend<ServerOptions>();
   expectTypeOf<Base & { clock: Clock }>().toExtend<ServerOptions>();
 });

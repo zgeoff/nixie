@@ -21,6 +21,7 @@ import { buildTestCredentialChecks } from './build-test-credential-checks';
 import { createImageSettings } from './create-image-settings';
 import { createListenSettings } from './create-listen-settings';
 import { createSearchSettings } from './create-search-settings';
+import { readServerClock } from './read-server-clock';
 import type { ServerOptions, ServerPartsOptions } from './start-server';
 
 export type ServerInputs = Pick<
@@ -86,11 +87,16 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
   });
 
   const credentials: ModelCredentials = { resolveCredential: secrets.resolveCredential, store };
+  const clock = readServerClock(options);
 
-  const definitionsExport = resolveDefinitionsExport(config, {
-    token: secrets.definitionsExportToken,
-    appKey: secrets.definitionsExportAppKey,
-  });
+  const definitionsExport = resolveDefinitionsExport(
+    config,
+    {
+      token: secrets.definitionsExportToken,
+      appKey: secrets.definitionsExportAppKey,
+    },
+    clock,
+  );
 
   const search = createSearchSettings(loaded.search, credentials);
   const listenSettings = createListenSettings(loaded.listen, credentials);
@@ -99,7 +105,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
     credentials,
     wake: loaded.wake_rules,
     isFaked: options.harness !== undefined,
-    now: () => (options.harness === undefined ? Date.now() : options.harness.link.clock.now()),
+    now: () => clock.now(),
   });
 
   const imageSettings = createImageSettings(loaded.images, credentials);
@@ -107,6 +113,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
   const spend = createSpendInputs(loaded.spendStop, credentials, {
     config: loaded.display,
     log,
+    fetch: options.fetch,
   });
 
   const manifest = await loadSandboxManifest(options.manifestPath);

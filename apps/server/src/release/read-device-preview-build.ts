@@ -1,7 +1,20 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readTestTemplate } from '@heynixie/testing';
-import { $ } from 'bun';
+
+export interface PreviewBuildRun {
+  // the build script, which a Bun process runs
+  readonly script: string;
+
+  // the web app's folder, where the process runs
+  readonly directory: string;
+
+  // the folder the build writes into
+  readonly folder: string;
+}
+
+// starts the process that runs the preview build
+export type StartPreviewBuild = (run: PreviewBuildRun) => Promise<void>;
 
 const repoRoot = join(import.meta.dir, '..', '..', '..', '..');
 
@@ -20,7 +33,7 @@ export function readDevicePreviewInputs(): string[] {
 
 // The test and release bundles use the same browser files. Share the build under the template
 // lock so concurrent builds never write into the web app's output directory.
-export function readDevicePreviewBuild(): Promise<string> {
+export function readDevicePreviewBuild(startBuild: StartPreviewBuild): Promise<string> {
   return readTestTemplate({
     name: 'nixie-device-preview',
     root: repoRoot,
@@ -39,7 +52,7 @@ export function readDevicePreviewBuild(): Promise<string> {
       const web = join(repoRoot, 'apps', 'web');
       const script = join(web, 'src/run-device-preview-build.ts');
 
-      await $`bun ${script} ${folder}`.cwd(web).quiet();
+      await startBuild({ script, directory: web, folder });
     },
   });
 }

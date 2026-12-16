@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startE2ENixie, writeReleaseBundle } from '@heynixie/server/test-utils';
+import { startE2ENixie, startPreviewBuild, writeReleaseBundle } from '@heynixie/server/test-utils';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-release-loop-'));
@@ -15,7 +15,7 @@ async function setupTest() {
 test('it loads a release bundle with the conversation and task roles on a loop profile, and goes on to add its images to the imp host', async () => {
   const ctx = await setupTest();
 
-  await writeReleaseBundle(ctx.outdir);
+  await writeReleaseBundle(ctx.outdir, false, startPreviewBuild);
 
   const nixie = await startE2ENixie({
     release: join(ctx.outdir, 'main.js'),
@@ -32,7 +32,7 @@ test('it loads a release bundle with the conversation and task roles on a loop p
 test('it refuses to start a release bundle with a role on a loop profile and no loop image, and names the image', async () => {
   const ctx = await setupTest();
 
-  await writeReleaseBundle(ctx.outdir);
+  await writeReleaseBundle(ctx.outdir, false, startPreviewBuild);
 
   const nixie = await startE2ENixie({
     release: join(ctx.outdir, 'main.js'),

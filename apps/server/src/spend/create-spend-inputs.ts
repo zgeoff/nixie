@@ -26,6 +26,7 @@ export interface SpendInputs {
 export interface SpendDisplayInputs {
   readonly config: DisplayConfig | undefined;
   readonly log: Logger;
+  readonly fetch: typeof fetch;
 }
 
 // The deployment runs the gateway and names its control URL in the config, so only this fetcher
@@ -70,7 +71,7 @@ export function createSpendInputs(
             currency: display.config.currency,
             source: buildFrankfurterRates({
               apiURL: display.config.rates_url,
-              fetch: globalThis.fetch,
+              fetch: display.fetch,
             }),
             clock: systemClock,
             log: display.log,
