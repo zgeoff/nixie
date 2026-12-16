@@ -84,3 +84,15 @@ test('it sets the profile to open a new tab on start, not the last session', asy
 
   expect(written).toMatchObject({ session: { restore_on_startup: 5 } });
 });
+
+test('it turns off the offer to translate a page', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePreferences(JSON.stringify({ translate: { enabled: true } }));
+
+  await writeBrowserPreferences(ctx.profile);
+
+  const written = await ctx.readPreferences();
+
+  expect(written).toMatchObject({ translate: { enabled: false } });
+});

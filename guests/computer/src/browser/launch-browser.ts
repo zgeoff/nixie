@@ -27,6 +27,34 @@ export interface BrowserLaunch {
   readonly extraArgs?: readonly string[];
 }
 
+// Chromium keeps only the last --disable-features switch, so this one repeats the list that
+// Playwright passes before it. The launch test fails when a Playwright update changes that list.
+const playwrightDisabledFeatures = [
+  'AvoidUnnecessaryBeforeUnloadCheckSync',
+  'DestroyProfileOnBrowserClose',
+  'HttpsUpgrades',
+  'HttpsFirstBalancedModeAutoEnable',
+  'LensOverlay',
+  'MediaRouter',
+  'PaintHolding',
+  'ThirdPartyStoragePartitioning',
+  'AvoidCorsURLLoaderRestartOnRedirect',
+  'TcpPortRandomizationWin',
+  'OptimizationHints',
+  'NetworkTimeServiceQuerying',
+  'AimEnabled',
+  'PreconnectToSearch',
+  'msForceBrowserSignIn',
+  'msEdgeUpdateLaunchServicesPreferredVersion',
+];
+
+const disabledFeatures = [
+  ...playwrightDisabledFeatures,
+  'WebRtcHideLocalIpsWithMdns',
+  'PasswordManagerOnboarding',
+  'AutofillServerCommunication',
+];
+
 // Starts Chromium on the profile in the home folder. Every connection goes to the checking proxy,
 // QUIC and WebRTC are off, and each request is scanned here through the guest's scan channel,
 // because the proxy cannot read inside an encrypted tunnel. Its Cookie header has its own scan.
@@ -56,6 +84,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
     acceptDownloads: true,
     ...(launch.downloadsPath === undefined ? {} : { downloadsPath: launch.downloadsPath }),
     serviceWorkers: 'block',
+    reducedMotion: 'reduce',
     proxy: { server: `http://127.0.0.1:${String(launch.proxyPort)}`, bypass: '<-loopback>' },
     args: [
       '--disable-quic',
@@ -67,7 +96,11 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
 
       // the computer stops Chromium without closing it, and the next start would offer to restore
       '--hide-crash-restore-bubble',
-      '--disable-features=WebRtcHideLocalIpsWithMdns,PasswordManagerOnboarding,AutofillServerCommunication',
+      `--disable-features=${disabledFeatures.join(',')}`,
+
+      // a page that asks for notifications, the camera or the location gets no, and the window
+      // shows no prompt over the page
+      '--deny-permission-prompts',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',
       ...(launch.extraArgs ?? []),
