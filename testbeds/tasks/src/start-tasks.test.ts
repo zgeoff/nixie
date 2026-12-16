@@ -1840,3 +1840,57 @@ test('it never wakes the conversation with the idle clock left off', async () =>
     tools: ctx.requests[0]?.tools.map((tool) => tool.name),
   }).toMatchObject({ requests: 1, tools: expect.not.arrayContaining(['turn_end_silently']) });
 });
+
+test('it tells the owner once when the model fails a woken turn, and wakes again only after the owner writes', async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000, settings: { retryDelayMs: 1 } });
+
+  ctx.script({ text: 'Hello.', when: isConversationRequest });
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const messages = await ctx.host.readMessages();
+
+    expect(messages).toHaveLength(3);
+  });
+
+  const failedAfter = ctx.requests.length;
+
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers(920_000);
+
+  const quiet = ctx.requests.length;
+
+  ctx.script(
+    { text: 'Back again.', when: isConversationRequest },
+    { text: 'Morning.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Still there?');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers();
+
+  const messages = await ctx.host.readMessages();
+
+  expect({
+    quiet: quiet - failedAfter,
+    woke: ctx.requests.at(-1)?.messages.at(-1),
+    sent: messages.map((message) => (message.state === 'present' ? message.text : null)),
+  }).toStrictEqual({
+    quiet: 0,
+    woke: { role: 'user', text: expect.stringMatching(/^It's \d\d:\d\d\.$/u) },
+    sent: [
+      'Hi.',
+      'Hello.',
+      expect.stringContaining('could not answer'),
+      'Still there?',
+      'Back again.',
+      'Morning.',
+    ],
+  });
+});

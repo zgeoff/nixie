@@ -85,7 +85,8 @@ export function buildModelRequest(
   return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
 }
 
-// A quiet wake's turn keeps its records, and the model never sees them again.
+// A quiet wake's turn keeps its records, and the model never sees them again. A summary made in
+// that turn stays, since it covers the conversation before the wake.
 function dropOmittedTurns(records: readonly LoopRecord[]): readonly LoopRecord[] {
   const omitted = new Set(
     records.flatMap((record) =>
@@ -96,7 +97,9 @@ function dropOmittedTurns(records: readonly LoopRecord[]): readonly LoopRecord[]
   return omitted.size === 0
     ? records
     : records.filter(
-        (record) => !('turnID' in record && record.turnID !== null && omitted.has(record.turnID)),
+        (record) =>
+          record.kind === 'compacted' ||
+          !('turnID' in record && record.turnID !== null && omitted.has(record.turnID)),
       );
 }
 

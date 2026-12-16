@@ -1256,3 +1256,87 @@ test('it gives no idle time while a turn is open', async () => {
 
   expect(idleSinceMs).toBeNull();
 });
+
+test('it keeps a summary made in a woken turn that ends silently, and sends the next turn the same conversation', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        text: 'Pancakes it is.',
+        usage: { inputTokens: 90_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'We settled on pancakes for Sunday.' },
+      { calls: [{ name: 'turn_end_silently', input: {} }] },
+      { text: 'Maple syrup, then.' },
+    ],
+    { canEndSilently: true, settings: { contextWindow: 100_000, compactionThreshold: 0.8 } },
+  );
+
+  await ctx.host.say('Pancakes for Sunday breakfast?');
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+  await ctx.host.say('Which syrup?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  const woken = ctx.readTexts(2);
+
+  expect({
+    replies,
+    requests: ctx.requests.length,
+    summarised: ctx.readTexts(1).slice(0, -1),
+    summary: ctx.readTexts(3)[0]?.includes('We settled on pancakes for Sunday.'),
+    next: ctx.readTexts(3),
+    sameSummary: ctx.requests[3]?.cacheKey === ctx.requests[2]?.cacheKey,
+  }).toStrictEqual({
+    replies: ['Pancakes it is.', 'Maple syrup, then.'],
+    requests: 4,
+    summarised: ['Pancakes for Sunday breakfast?', 'Pancakes it is.'],
+    summary: true,
+    next: [...woken.filter((text) => text !== "It's 09:30."), 'Which syrup?'],
+    sameSummary: true,
+  });
+});
+
+test('it tells the owner once when a woken turn fails, and gives no idle time until another turn ends', async () => {
+  const ctx = await setupTest(
+    [
+      { text: 'Hello.' },
+      {
+        text: 'Back again.',
+        when: (request) =>
+          request.messages.some(
+            (message) => message.role === 'user' && message.text === 'Still there?',
+          ),
+      },
+    ],
+    { canEndSilently: true, settings: { retryDelayMs: 1 } },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const sofar = await ctx.readReplies();
+
+    expect(sofar).toHaveLength(2);
+  });
+
+  const afterFailure = await ctx.host.readIdleSinceMs();
+
+  await ctx.host.say('Still there?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+  const afterOwner = await ctx.host.readIdleSinceMs();
+
+  expect({ afterFailure, afterOwner, replies }).toStrictEqual({
+    afterFailure: null,
+    afterOwner: ctx.clock.now(),
+    replies: ['Hello.', expect.stringContaining('could not answer'), 'Back again.'],
+  });
+});
