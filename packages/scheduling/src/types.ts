@@ -87,8 +87,5 @@ export interface TimerRow {
   readonly dueAtMs: number;
   readonly nextTryAtMs: number;
   readonly attempts: number;
-
-  // JSON text while pending, null once fired.
-  readonly payload: string | null;
   readonly state: TimerState;
 }

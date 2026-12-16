@@ -1,7 +1,8 @@
 import type { JsonObject, WorkContext, WriteTx } from '@heynixie/core';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { readTimer } from '../timers/read-timer.ts';
-import type { Due, DueHandler } from '../types.ts';
+import type { Due, DueHandler, TimerRow } from '../types.ts';
 import { parseDueResult } from './parse-due-result.ts';
 import { pickTimerCompletion } from './pick-timer-completion.ts';
 
@@ -80,7 +81,7 @@ function deliverTimer(
     topic: delivered.topic,
     dueAtMs: delivered.dueAtMs,
     attempt: delivered.attempts + 1,
-    payload: parsePayload(delivered.payload),
+    payload: readTimerPayload(tx, delivered),
   };
 
   const outcome = tx.attempt((scope) => parseDueResult(handler(scope, due)));
@@ -92,15 +93,26 @@ function deliverTimer(
   }
 }
 
-function parsePayload(text: string | null): JsonObject {
-  const value: unknown = JSON.parse(text ?? 'null');
+// The table holds no payload, so the text stays sealed in the set event until delivery opens it.
+function readTimerPayload(tx: WriteTx, timer: TimerRow): JsonObject {
+  return match(tx.readPayload(timer.setEventID))
+    .with({ kind: 'present' }, (opened) => {
+      const payload = opened.payload['payload'];
 
-  invariant(isJsonObject(value), 'a pending timer has no payload object');
+      invariant(isJsonObject(payload), `the set event of timer ${timer.key} has no payload object`);
 
-  return value;
+      return payload;
+    })
+    .with({ kind: 'erased' }, () => {
+      throw new Error(`the set event of timer ${timer.key} is erased, but its row remains`);
+    })
+    .with({ kind: 'damaged' }, (opened) => {
+      throw new Error(`the set event of timer ${timer.key} could not be opened: ${opened.detail}`);
+    })
+    .exhaustive();
 }
 
-// The text came from JSON.stringify of a JSON object, so an object here holds only JSON values.
+// The payload came from JSON, so an object here holds only JSON values.
 function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

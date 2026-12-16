@@ -1,15 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WriteTx } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { timers } from '@heynixie/scheduling';
 import type { Due, DueHandler } from '@heynixie/scheduling';
+import invariant from 'tiny-invariant';
 import { callProbe } from './call-probe.ts';
 import { recordDelivery } from './record-delivery.ts';
 import { startScheduling } from './start-scheduling.ts';
-import { seedDamagedTimer } from './test-utils/seed-damaged-timer.ts';
+import { seedDamagedEvent } from './test-utils/seed-damaged-event.ts';
+import { seedStaleStore } from './test-utils/seed-stale-store.ts';
 
 interface ArmInput {
   readonly key: string;
@@ -40,10 +42,21 @@ async function setupTest(
   onTestFinished(() => running.stop());
 
   return {
+    path,
     clock,
     arm: (timer: ArmInput) => callProbe(running, 'probe.arm', { payload: {}, ...timer }),
+    armMany: (list: readonly ArmInput[]) =>
+      callProbe(running, 'probe.arm-many', {
+        timers: list.map((timer) => ({ payload: {}, ...timer })),
+      }),
     cancel: (key: string) => callProbe(running, 'probe.cancel', { key }),
     erase: (key: string) => callProbe(running, 'probe.erase', { key }),
+    eraseEvent: (eventID: string) => callProbe(running, 'probe.erase-event', { eventID }),
+    readEventIDs: (kind: string) =>
+      running
+        .history({ limit: 1000 })
+        .filter((event) => event.kind === kind)
+        .map((event) => event.eventID),
     readTimer: (key: string) => callProbe(running, 'probe.timer', { key }),
     readDeliveries: () => callProbe(running, 'probe.deliveries', {}),
     readKinds: () =>
@@ -62,10 +75,18 @@ async function setupTest(
       running = await startHost();
     },
 
-    damageTimerPayload: async (key: string) => {
+    rebuild: async () => {
       await running.stop();
 
-      seedDamagedTimer(path, key);
+      seedStaleStore(path);
+
+      running = await startHost();
+    },
+
+    damageEvent: async (eventID: string) => {
+      await running.stop();
+
+      seedDamagedEvent(path, eventID);
 
       running = await startHost();
     },
@@ -104,7 +125,7 @@ test('it delivers a due timer once, with attempt 1, and marks it fired', async (
 
   const timer = await ctx.readTimer('garden/a1');
 
-  expect(timer).toMatchObject({ state: 'fired', payload: null });
+  expect(timer).toMatchObject({ state: 'fired' });
 });
 
 test('it delivers an overdue timer on the first pass with its original due time', async () => {
@@ -234,9 +255,13 @@ test('it keeps delivering other timers while one recipient keeps waiting', async
     garden: recordDelivery,
   });
 
-  for (let index = 0; index < 150; index += 1) {
-    await ctx.arm({ key: `slow/${index}`, topic: 'slow', dueAtMs: 1_800_000_000_000 });
-  }
+  await ctx.armMany(
+    Array.from({ length: 150 }, (_, index) => ({
+      key: `slow/${index}`,
+      topic: 'slow',
+      dueAtMs: 1_800_000_000_000,
+    })),
+  );
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_500 });
   await ctx.runPass();
@@ -351,7 +376,6 @@ test('it leaves a timer whose topic has no handler pending and untried', async (
     dueAtMs: 1_800_000_000_000,
     nextTryAtMs: 1_800_000_000_000,
     attempts: 0,
-    payload: '{}',
     state: 'pending',
   });
 });
@@ -413,6 +437,163 @@ test('it forgets a timer whose events are erased, so it never fires', async () =
   const timer = await ctx.readTimer('garden/a1');
 
   expect(timer).toBeNull();
+});
+
+test('it keeps a timer payload out of the store files, and delivery still opens it', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({
+    key: 'garden/a1',
+    topic: 'garden',
+    dueAtMs: 1_800_000_001_000,
+    payload: { note: 'Prune the quince by the north wall' },
+  });
+
+  const files = [ctx.path, `${ctx.path}-wal`, `${ctx.path}-shm`].filter((file) => existsSync(file));
+  const leaks = files.filter((file) => readFileSync(file).includes('quince by the north wall'));
+
+  await ctx.runPass();
+
+  expect({ files, leaks }).toStrictEqual({ files: expect.arrayContaining([ctx.path]), leaks: [] });
+
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries).toStrictEqual([
+    {
+      key: 'garden/a1',
+      attempt: 1,
+      dueAtMs: 1_800_000_001_000,
+      payload: '{"note":"Prune the quince by the north wall"}',
+    },
+  ]);
+});
+
+test('it keeps a cancelled timer gone after a rebuild when the cancellation is erased', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
+  await ctx.cancel('garden/a1');
+
+  const [cancelledID] = ctx.readEventIDs('scheduling.cancelled');
+
+  invariant(cancelledID !== undefined);
+
+  await ctx.eraseEvent(cancelledID);
+
+  const live = await ctx.readTimer('garden/a1');
+
+  await ctx.rebuild();
+  await ctx.runPass();
+
+  const rebuilt = await ctx.readTimer('garden/a1');
+
+  expect({ live, rebuilt }).toStrictEqual({ live: null, rebuilt: null });
+
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries).toStrictEqual([]);
+});
+
+test('it never fires a timer again after a rebuild when its fired event is erased', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
+  await ctx.runPass();
+
+  const [firedID] = ctx.readEventIDs('scheduling.fired');
+
+  invariant(firedID !== undefined);
+
+  await ctx.eraseEvent(firedID);
+
+  const live = await ctx.readTimer('garden/a1');
+
+  await ctx.rebuild();
+  await ctx.runPass();
+
+  const rebuilt = await ctx.readTimer('garden/a1');
+
+  expect({ live, rebuilt }).toStrictEqual({ live: null, rebuilt: null });
+
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries).toHaveLength(1);
+});
+
+test('it keeps a replaced timer gone after a rebuild when the replacement is erased', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_002_000 });
+
+  const [, replacementID] = ctx.readEventIDs('scheduling.set');
+
+  invariant(replacementID !== undefined);
+
+  await ctx.eraseEvent(replacementID);
+
+  const live = await ctx.readTimer('garden/a1');
+
+  await ctx.rebuild();
+  await ctx.runPass();
+
+  const rebuilt = await ctx.readTimer('garden/a1');
+
+  expect({ live, rebuilt }).toStrictEqual({ live: null, rebuilt: null });
+
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries).toStrictEqual([]);
+});
+
+test('it keeps the replacement after a rebuild when the replaced set is erased', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_009_000 });
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
+
+  const [replacedID] = ctx.readEventIDs('scheduling.set');
+
+  invariant(replacedID !== undefined);
+
+  await ctx.eraseEvent(replacedID);
+
+  const live = await ctx.readTimer('garden/a1');
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.readTimer('garden/a1');
+
+  const pending = {
+    topic: 'garden',
+    dueAtMs: 1_800_000_001_000,
+    nextTryAtMs: 1_800_000_001_000,
+    attempts: 0,
+    state: 'pending',
+  };
+
+  expect({ live, rebuilt }).toStrictEqual({ live: pending, rebuilt: pending });
+});
+
+test('it drops a deferred timer both live and after a rebuild when the deferral is erased', async () => {
+  const ctx = await setupTest({ garden: () => ({ kind: 'retry', reason: 'the shed is locked' }) });
+
+  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_001_000 });
+  await ctx.runPass();
+
+  const [deferredID] = ctx.readEventIDs('scheduling.deferred');
+
+  invariant(deferredID !== undefined);
+
+  await ctx.eraseEvent(deferredID);
+
+  const live = await ctx.readTimer('garden/a1');
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.readTimer('garden/a1');
+
+  expect({ live, rebuilt }).toStrictEqual({ live: null, rebuilt: null });
 });
 
 test.each([
@@ -492,12 +673,17 @@ test('it backs off a handler that returns a malformed result, and still delivers
   expect(timer).toMatchObject({ state: 'pending', attempts: 1, nextTryAtMs: 1_800_000_061_000 });
 });
 
-test('it backs off a timer whose delivery cannot commit, and still delivers others in the pass', async () => {
+test('it backs off a timer whose set event cannot be opened, and still delivers others in the pass', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
   await ctx.arm({ key: 'garden/a2', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.damageTimerPayload('garden/a1');
+
+  const [damagedID] = ctx.readEventIDs('scheduling.set');
+
+  invariant(damagedID !== undefined);
+
+  await ctx.damageEvent(damagedID);
   await ctx.runPass();
 
   const deliveries = await ctx.readDeliveries();

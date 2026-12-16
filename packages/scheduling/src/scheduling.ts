@@ -17,7 +17,7 @@ export function scheduling(options: SchedulingOptions): Feature {
   for (const topic of Object.keys(handlers)) {
     if (!topicPattern.test(topic)) {
       throw new RangeError(
-        `name each topic with lowercase letters and digits, starting with a letter: ${JSON.stringify(topic)}`,
+        `name each topic as lowercase words of letters and digits joined by hyphens, starting with a letter: ${JSON.stringify(topic)}`,
       );
     }
   }

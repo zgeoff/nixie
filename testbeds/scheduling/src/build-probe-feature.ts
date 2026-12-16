@@ -10,7 +10,6 @@ interface ProbeTimer {
   readonly dueAtMs: number;
   readonly nextTryAtMs: number;
   readonly attempts: number;
-  readonly payload: string | null;
   readonly state: string;
 }
 
@@ -23,8 +22,10 @@ interface ProbeDelivery {
 
 export interface ProbeOperations {
   readonly 'probe.arm': Operation<TimerDraft, SetTimer>;
+  readonly 'probe.arm-many': Operation<{ readonly timers: readonly TimerDraft[] }, SetTimer[]>;
   readonly 'probe.cancel': Operation<{ readonly key: string }, CancelTimer>;
   readonly 'probe.erase': Operation<{ readonly key: string }, number>;
+  readonly 'probe.erase-event': Operation<{ readonly eventID: string }, number>;
   readonly 'probe.timer': Operation<{ readonly key: string }, ProbeTimer | null>;
   readonly 'probe.deliveries': Operation<Readonly<Record<never, never>>, ProbeDelivery[]>;
 }
@@ -78,6 +79,10 @@ export function buildProbeFeature(): Feature<ProbeOperations> {
     ],
     operations: {
       'probe.arm': operation({ parse: parseTimerDraft, run: (tx, input) => timers.at(tx, input) }),
+      'probe.arm-many': operation({
+        parse: parseTimerDrafts,
+        run: (tx, input) => input.timers.map((timer) => timers.at(tx, timer)),
+      }),
       'probe.cancel': operation({
         parse: parseKey,
         run: (tx, input) => timers.cancel(tx, input.key),
@@ -87,11 +92,15 @@ export function buildProbeFeature(): Feature<ProbeOperations> {
         run: (tx, input) =>
           tx.erase({ subject: { type: 'timer', id: input.key } }).erasedEventIDs.length,
       }),
+      'probe.erase-event': operation({
+        parse: parseEventID,
+        run: (tx, input) => tx.erase({ eventID: input.eventID }).erasedEventIDs.length,
+      }),
       'probe.timer': operation({
         parse: parseKey,
         run: (tx, input) => {
           const row = tx.get(
-            'SELECT topic, due_at_ms, next_try_at_ms, attempts, payload, state FROM scheduling_timers WHERE key = ?',
+            'SELECT topic, due_at_ms, next_try_at_ms, attempts, state FROM scheduling_timers WHERE key = ?',
             input.key,
           );
 
@@ -136,6 +145,31 @@ function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function parseTimerDrafts(input: unknown): Parsed<{ readonly timers: readonly TimerDraft[] }> {
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('timers' in input) ||
+    !Array.isArray(input.timers)
+  ) {
+    return { kind: 'invalid', issue: 'send { timers: [{ key, topic, dueAtMs, payload }] }' };
+  }
+
+  const drafts: TimerDraft[] = [];
+
+  for (const timer of input.timers) {
+    const parsed = parseTimerDraft(timer);
+
+    if (parsed.kind === 'invalid') {
+      return parsed;
+    }
+
+    drafts.push(parsed.input);
+  }
+
+  return { kind: 'valid', input: { timers: drafts } };
+}
+
 function parseKey(input: unknown): Parsed<{ readonly key: string }> {
   if (
     typeof input !== 'object' ||
@@ -149,12 +183,24 @@ function parseKey(input: unknown): Parsed<{ readonly key: string }> {
   return { kind: 'valid', input: { key: input.key } };
 }
 
+function parseEventID(input: unknown): Parsed<{ readonly eventID: string }> {
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('eventID' in input) ||
+    typeof input.eventID !== 'string'
+  ) {
+    return { kind: 'invalid', issue: 'send { eventID }' };
+  }
+
+  return { kind: 'valid', input: { eventID: input.eventID } };
+}
+
 function parseProbeTimer(row: SqlRow): ProbeTimer {
   const topic = row['topic'];
   const dueAtMs = row['due_at_ms'];
   const nextTryAtMs = row['next_try_at_ms'];
   const attempts = row['attempts'];
-  const payload = row['payload'];
   const state = row['state'];
 
   invariant(
@@ -169,12 +215,7 @@ function parseProbeTimer(row: SqlRow): ProbeTimer {
 
   invariant(typeof attempts === 'number', 'a timer row has no number attempts');
 
-  invariant(
-    typeof payload === 'string' || payload === null,
-    'a timer row has a payload that is not text',
-  );
-
-  return { topic, dueAtMs, nextTryAtMs, attempts, payload, state };
+  return { topic, dueAtMs, nextTryAtMs, attempts, state };
 }
 
 function parseProbeDelivery(row: SqlRow): ProbeDelivery {

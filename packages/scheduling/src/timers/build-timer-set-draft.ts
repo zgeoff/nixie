@@ -7,7 +7,7 @@ import type { TimerDraft, TimerSetPayload } from '../types.ts';
 export function buildTimerSetDraft(timer: TimerDraft): EventDraft {
   if (!topicPattern.test(timer.topic)) {
     throw new RangeError(
-      `name the topic with lowercase letters and digits, starting with a letter: ${JSON.stringify(timer.topic)}`,
+      `name the topic as lowercase words of letters and digits joined by hyphens, starting with a letter: ${JSON.stringify(timer.topic)}`,
     );
   }
 

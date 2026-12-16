@@ -10,7 +10,6 @@ export function parseTimerRow(row: SqlRow): TimerRow {
   const dueAtMs = row['due_at_ms'];
   const nextTryAtMs = row['next_try_at_ms'];
   const attempts = row['attempts'];
-  const payload = row['payload'];
   const state = row['state'];
 
   invariant(typeof key === 'string', 'a timer row has no text key');
@@ -19,13 +18,7 @@ export function parseTimerRow(row: SqlRow): TimerRow {
   invariant(typeof dueAtMs === 'number', `timer ${key} has no number due_at_ms`);
   invariant(typeof nextTryAtMs === 'number', `timer ${key} has no number next_try_at_ms`);
   invariant(typeof attempts === 'number', `timer ${key} has no number attempts`);
-
-  invariant(
-    typeof payload === 'string' || payload === null,
-    `timer ${key} has a payload that is not text`,
-  );
-
   invariant(state === 'pending' || state === 'fired', `timer ${key} has an unknown state`);
 
-  return { key, topic, setEventID, dueAtMs, nextTryAtMs, attempts, payload, state };
+  return { key, topic, setEventID, dueAtMs, nextTryAtMs, attempts, state };
 }

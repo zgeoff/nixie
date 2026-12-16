@@ -63,8 +63,10 @@ export async function startScheduling(
       clock: options.clock,
       policy: {
         'probe.arm': allow,
+        'probe.arm-many': allow,
         'probe.cancel': allow,
         'probe.erase': allow,
+        'probe.erase-event': allow,
         'probe.timer': allow,
         'probe.deliveries': allow,
       },

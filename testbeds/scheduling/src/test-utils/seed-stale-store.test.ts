@@ -3,10 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/core/test-utils';
+import invariant from 'tiny-invariant';
 import { callProbe } from '../call-probe.ts';
 import { recordDelivery } from '../record-delivery.ts';
 import { startScheduling } from '../start-scheduling.ts';
-import { seedDamagedTimer } from './seed-damaged-timer.ts';
+import { seedDamagedEvent } from './seed-damaged-event.ts';
+import { seedStaleStore } from './seed-stale-store.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'scheduling-seed-'));
@@ -24,7 +26,7 @@ function setupTest() {
   };
 }
 
-test('it leaves the timer pending with a payload that is not a JSON object', async () => {
+test('it makes the next start rebuild, which opens every timer event in the log', async () => {
   const ctx = setupTest();
 
   const first = await ctx.startHost();
@@ -36,15 +38,16 @@ test('it leaves the timer pending with a payload that is not a JSON object', asy
     payload: {},
   });
 
+  const set = first.history({ limit: 10 }).find((event) => event.kind === 'scheduling.set');
+
+  invariant(set !== undefined);
+
   await first.stop();
 
-  seedDamagedTimer(ctx.path, 'garden/a1');
+  seedDamagedEvent(ctx.path, set.eventID);
+  seedStaleStore(ctx.path);
 
-  const running = await ctx.startHost();
+  const started = ctx.startHost();
 
-  onTestFinished(() => running.stop());
-
-  const timer = await callProbe(running, 'probe.timer', { key: 'garden/a1' });
-
-  expect(timer).toMatchObject({ state: 'pending', payload: '[]' });
+  await expect(started).rejects.toThrow(/could not be opened/u);
 });

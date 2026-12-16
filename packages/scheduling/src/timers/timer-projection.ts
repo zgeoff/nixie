@@ -4,9 +4,9 @@ import { match } from 'ts-pattern';
 import { schedulingEventKinds } from '../constants.ts';
 import { readTimer } from './read-timer.ts';
 
-// Reads only the event and the timer table, so a rebuild from the log gives the same rows. Every
-// change after the set names the set event it applies to, so a late event for a replaced timer
-// changes nothing.
+// Reads only the event and the timer table. Every change after the set names the set event it
+// applies to. Erasing any event drops the timer set at or before it, so a rebuild, which forgets
+// that event at its place in the log, leaves the same rows as the live erasure.
 export const timerProjection: Projection = {
   owner: 'scheduling',
   name: 'timers',
@@ -31,7 +31,11 @@ export const timerProjection: Projection = {
   },
 
   forget: (sql, event) => {
-    sql.run('DELETE FROM scheduling_timers WHERE set_event_id = ?', event.eventID);
+    sql.run(
+      'DELETE FROM scheduling_timers WHERE key = ? AND set_seq <= ?',
+      event.subject.id,
+      event.seq,
+    );
   },
 };
 
@@ -42,27 +46,21 @@ function applySet(sql: Sql, event: ProjectedEvent): void {
     return;
   }
 
-  const payload = event.data['payload'];
-
-  invariant(
-    typeof payload === 'object' && payload !== null && !Array.isArray(payload),
-    `scheduling.set ${event.eventID} has no payload object`,
-  );
-
   const dueAtMs = readNumber(event.data, 'dueAtMs');
 
   sql.run(
-    `INSERT INTO scheduling_timers (key, topic, set_event_id, due_at_ms, next_try_at_ms, attempts, payload, state)
-     VALUES (?, ?, ?, ?, ?, 0, ?, 'pending')
+    `INSERT INTO scheduling_timers (key, topic, set_event_id, set_seq, due_at_ms, next_try_at_ms, attempts, state)
+     VALUES (?, ?, ?, ?, ?, ?, 0, 'pending')
      ON CONFLICT (key) DO UPDATE SET
-       topic = excluded.topic, set_event_id = excluded.set_event_id, due_at_ms = excluded.due_at_ms,
-       next_try_at_ms = excluded.next_try_at_ms, attempts = 0, payload = excluded.payload, state = 'pending'`,
+       topic = excluded.topic, set_event_id = excluded.set_event_id, set_seq = excluded.set_seq,
+       due_at_ms = excluded.due_at_ms,
+       next_try_at_ms = excluded.next_try_at_ms, attempts = 0, state = 'pending'`,
     key,
     readString(event.data, 'topic'),
     event.eventID,
+    event.seq,
     dueAtMs,
     dueAtMs,
-    JSON.stringify(payload),
   );
 }
 
@@ -105,7 +103,7 @@ function applyRetry(sql: Sql, data: JsonObject): void {
 
 function applyFired(sql: Sql, data: JsonObject): void {
   sql.run(
-    "UPDATE scheduling_timers SET attempts = ?, payload = NULL, state = 'fired' WHERE key = ? AND set_event_id = ? AND state = 'pending'",
+    "UPDATE scheduling_timers SET attempts = ?, state = 'fired' WHERE key = ? AND set_event_id = ? AND state = 'pending'",
     readNumber(data, 'attempt'),
     readString(data, 'key'),
     readString(data, 'setEventID'),
