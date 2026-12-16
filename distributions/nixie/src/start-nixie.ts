@@ -124,7 +124,15 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
         ...(encoder === undefined ? {} : { encoder }),
         ...(deps.model === undefined || prompt === null
           ? {}
-          : { assistant: { model: deps.model, system: prompt.system, host } }),
+          : {
+              assistant: {
+                model: deps.model,
+                system: prompt.system,
+                renderTaskSystem: prompt.renderTaskSystem,
+                host,
+                ...(config.wakeAfterMs === undefined ? {} : { wakeAfterMs: config.wakeAfterMs }),
+              },
+            }),
         ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
         ...(ownerID === null ? {} : { ownerID }),
         ...(prompt === null ? {} : { skills: prompt.skills }),

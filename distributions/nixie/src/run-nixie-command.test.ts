@@ -21,7 +21,7 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
   // Writes each named rules file into a folder of the test's own, and returns the folder.
   const makeRulesDir = (files: Readonly<Record<string, string>>) => {
@@ -392,6 +392,22 @@ test('it refuses an owner zone that is not an IANA time zone with the usage line
     last: `${ctx.usage}; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney`,
   });
 });
+
+test.each(['15', '0m', '1.5h', 'soon'])(
+  'it refuses to start with NIXIE_WAKE_AFTER set to %p, and says how to write it',
+  async (wakeAfter) => {
+    const ctx = setupTest();
+
+    await ctx.run(['install'], Promise.resolve());
+
+    const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_WAKE_AFTER: wakeAfter });
+
+    expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
+      code: 2,
+      last: `${ctx.usage}; NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h`,
+    });
+  },
+);
 
 test.each(['Etc/UTC', 'US/Eastern', 'Asia/Calcutta'])(
   'it starts with the owner zone %s, which is a valid alias outside the canonical list',

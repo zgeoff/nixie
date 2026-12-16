@@ -4,12 +4,16 @@ import { DEFAULT_OWNER_NAME, readDefinitions, renderPrompt } from '@heynixie/ins
 import type { WiredPlaces } from '@heynixie/instructions';
 import { readSkills } from '@heynixie/skills';
 import type { ParsedSkills, Skill } from '@heynixie/skills';
+import type { RenderTaskSystem } from '@heynixie/tasks';
 import { readOptionalText } from '@zgeoff/std';
 
 export type NixiePrompt =
   | {
       readonly kind: 'read';
       readonly system: string;
+
+      // Each task's own system prompt, from its name and brief.
+      readonly renderTaskSystem: RenderTaskSystem;
       readonly skills: readonly Skill[];
 
       // Each file nixie read past and why, such as a setting this release doesn't apply.
@@ -22,7 +26,7 @@ const NIXIE_PLACES: WiredPlaces = {
   memory: true,
   reminders: true,
   skills: true,
-  notebook: false,
+  notebook: true,
   tasks: true,
 };
 
@@ -55,21 +59,23 @@ export async function readNixiePrompt(
     return { kind: 'refused', detail };
   }
 
+  const persona = read.definitions.persona;
+  const owner = { name: ownerName ?? DEFAULT_OWNER_NAME };
+
   const system = renderPrompt(
     'session',
-    {
-      persona: read.definitions.persona,
-      owner: { name: ownerName ?? DEFAULT_OWNER_NAME },
-      places: NIXIE_PLACES,
-    },
+    { persona, owner, places: NIXIE_PLACES },
     read.definitions.prompts,
   );
+
+  const renderTaskSystem: RenderTaskSystem = (task) =>
+    renderPrompt('task', { persona, owner, task }, read.definitions.prompts);
 
   const warnings = [...read.definitions.warnings, ...skillsRead.warnings].map(
     (warning) => `${warning.path}: ${warning.reason}`,
   );
 
-  return { kind: 'read', system, skills: skillsRead.skills, warnings };
+  return { kind: 'read', system, renderTaskSystem, skills: skillsRead.skills, warnings };
 }
 
 // A folder or file that isn't there means no skills, as in v1. Any other read error, such as a

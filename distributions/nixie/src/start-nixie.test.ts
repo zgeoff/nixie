@@ -1557,11 +1557,13 @@ test("it gives the model the owner's persona and name, and names only the places
   expect({
     hasPersona: system.includes('You tend a rooftop garden with care.'),
     hasOwner: system.includes('Juniper'),
+    namesNotebook: system.includes('Write a note for research'),
     tools: host.requests[0]?.tools.map((tool) => tool.name.split('_')[0]),
   }).toStrictEqual({
     hasPersona: true,
     hasOwner: true,
-    tools: expect.arrayContaining(['memory', 'reminders', 'tasks']),
+    namesNotebook: true,
+    tools: expect.arrayContaining(['memory', 'reminders', 'tasks', 'notebook']),
   });
 });
 
@@ -2117,6 +2119,104 @@ test('it runs a task the model starts with only the tools it names, and reports 
     recalled: { kind: 'done', value: { kind: 'recalled', items: [] } },
     reports: ['Report from the task "Seeds":\n\nSow the beans this week.'],
     listed: { kind: 'done', value: [{ name: 'Seeds', state: 'done' }] },
+  });
+});
+
+test('it gives a task the task prompt that names it, apart from the conversation prompt', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Count the seed packets in the shed.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Packets', brief, tools: [] } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    { text: 'Twelve packets.', when: isTaskRequest },
+    { text: 'The task counted twelve.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'How many packets do I have?' });
+  await host.runTurns();
+
+  const taskSystem = host.requests.find(isTaskRequest)?.system;
+  const conversationSystem = host.requests.find(isConversationRequest)?.system;
+
+  expect({ taskSystem, conversationSystem }).toStrictEqual({
+    taskSystem: expect.stringContaining('You are "Packets", a task working for'),
+    conversationSystem: expect.not.stringContaining('You are "Packets"'),
+  });
+});
+
+test("it wakes the idle conversation with the owner's time once NIXIE_WAKE_AFTER has passed, and offers a silent end", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost(
+    [{ text: 'Hello.' }, { calls: [{ name: 'turn_end_silently', input: {} }] }],
+    false,
+    { wakeAfterMs: 900_000 },
+  );
+
+  await host.client.call('conversation.post', { text: 'Hi.' });
+  await host.runTurns();
+
+  const early = host.requests.length;
+
+  ctx.clock.advance(921_000);
+
+  await host.runTurns();
+
+  const [, woken] = host.requests;
+
+  const read = await host.client.call('conversation.read', {});
+
+  expect({
+    early,
+    woke: woken?.messages.at(-1),
+    system: woken?.system,
+    canEndSilently: woken?.tools.some((tool) => tool.name === 'turn_end_silently'),
+    messages: read.kind === 'done' ? read.value.length : read,
+  }).toStrictEqual({
+    early: 1,
+    woke: { role: 'user', text: expect.stringMatching(/^It's 09:1\d\.$/u) },
+    system: expect.stringContaining('The clock occasionally wakes you when nothing else has.'),
+    canEndSilently: true,
+    messages: 2,
+  });
+});
+
+test('it never wakes the conversation, or offers a silent end, without NIXIE_WAKE_AFTER', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost([{ text: 'Hello.' }, { text: 'Awake.' }]);
+
+  await host.client.call('conversation.post', { text: 'Hi.' });
+  await host.runTurns();
+
+  ctx.clock.advance(86_400_000);
+
+  await host.runTurns();
+
+  expect({
+    requests: host.requests.length,
+    canEndSilently: host.requests[0]?.tools.some((tool) => tool.name === 'turn_end_silently'),
+    system: host.requests[0]?.system,
+  }).toStrictEqual({
+    requests: 1,
+    canEndSilently: false,
+    system: expect.not.stringContaining('The clock occasionally wakes you'),
   });
 });
 

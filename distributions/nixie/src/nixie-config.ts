@@ -28,6 +28,10 @@ export interface NixieConfig {
   // The IANA zone a task schedule set in the owner's zone reads in, such as Australia/Sydney. Unset,
   // UTC.
   readonly ownerZone?: string;
+
+  // How long the conversation idles after a turn before the clock wakes the model, as v1's
+  // conversation.wake_after. Unset, the clock stays off.
+  readonly wakeAfterMs?: number;
 }
 
 // Serving the API signs browsers in with device sessions: a code from nixie enrol-code enrols one.

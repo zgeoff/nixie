@@ -18,7 +18,14 @@ import { REMINDER_TOOL_SPECS, presentReminderCall, reminders } from '@heynixie/r
 import { scheduling, timers } from '@heynixie/scheduling';
 import { SKILLS_TOOL_SPECS, skills, skillsContext, skillsGate } from '@heynixie/skills';
 import type { Skill, SkillsListOutput } from '@heynixie/skills';
-import { TASK_MESSAGE_TOOL, TASK_SENDER, TASK_TOOL_SPECS, tasks } from '@heynixie/tasks';
+import {
+  IDLE_CLOCK_PROMPT,
+  TASK_MESSAGE_TOOL,
+  TASK_SENDER,
+  TASK_TOOL_SPECS,
+  tasks,
+} from '@heynixie/tasks';
+import type { RenderTaskSystem } from '@heynixie/tasks';
 import { TIME_TOOL_SPECS, time } from '@heynixie/time';
 import { match } from 'ts-pattern';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
@@ -57,7 +64,12 @@ export interface NixieModel {
 interface NixieAssistant {
   readonly model: NixieModel;
   readonly system: string;
+  readonly renderTaskSystem: RenderTaskSystem;
   readonly host: NixieHostPorts;
+
+  // How long the conversation idles before the clock wakes it, as v1's conversation.wake_after.
+  // Left out, the clock stays off.
+  readonly wakeAfterMs?: number;
 }
 
 export interface NixieFeaturePorts {
@@ -111,6 +123,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
   const reminding = reminders({ timers, deliver: inbox.receiveFrom('reminders') });
   const assistant = ports.assistant;
   const host = assistant?.host;
+  const wakeAfterMs = assistant?.wakeAfterMs;
 
   const delegating = tasks({
     dispatchFor: (operations, context) =>
@@ -120,10 +133,23 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
       tx.erase({ subject: { type: THREAD_SUBJECT_TYPE, id: threadID } });
     },
     tools: TASK_HELD_TOOLS,
+    ...(assistant === undefined ? {} : { system: assistant.renderTaskSystem }),
     timers,
     ownerZone: ports.ownerZone ?? 'UTC',
     readLastOwnerMessageAtMs: (tx) =>
       ports.ownerID === undefined ? null : inbox.readLastMessageAtMs(tx, ports.ownerID),
+    ...(wakeAfterMs === undefined
+      ? {}
+      : {
+          idleClock: {
+            threadID: CONVERSATION_THREAD_ID,
+            wakeAfterMs,
+            readIdleSinceMs: (tx, threadID) => loop.readIdleSinceMs(tx, threadID),
+            wake: (tx, item) => {
+              loop.wake(tx, item);
+            },
+          },
+        }),
   });
 
   const loop =
@@ -133,14 +159,20 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
           provider: assistant.model.provider,
           dispatch: assistant.host.dispatch,
           threads: [
-            buildConversationThread(
-              inbox,
-              assistant.host.readMessages,
-              assistant.host.readAssistantID,
-            ),
+            {
+              ...buildConversationThread(
+                inbox,
+                assistant.host.readMessages,
+                assistant.host.readAssistantID,
+              ),
+              canEndSilently: wakeAfterMs !== undefined,
+            },
           ],
           pools: [delegating.pool],
-          system: assistant.system,
+          system:
+            wakeAfterMs === undefined
+              ? assistant.system
+              : `${assistant.system}\n\n${IDLE_CLOCK_PROMPT}`,
           tools: NIXIE_TOOL_SPECS,
           context: [
             memoryContext({ callContext: assistant.host.callContext }),
