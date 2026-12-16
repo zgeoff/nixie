@@ -289,8 +289,9 @@ test('it closes opened storage and rejects ready when assembly fails during star
     await life.take(() => ({ close: () => void log.push('close store') }));
 
     const notebook = feature('notebook', 'Find notes', {});
+    const other = feature('notebook', 'Other notes', {});
 
-    return assemble({ policy: () => 'allow', features: [notebook, notebook] });
+    return assemble({ policy: () => 'allow', features: [notebook, other] });
   });
 
   expect(server.ready).rejects.toThrow('assembled twice');

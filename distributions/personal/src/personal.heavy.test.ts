@@ -2,12 +2,13 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { assemble } from '@heynixie/core';
 import { evaluate } from '@heynixie/evaluator';
 import { fakeClock, fixedPolicy, openMemoryStore } from '@heynixie/fixtures';
 import { makeClaudeListen } from '@heynixie/harness-sdk';
 import { reminder } from '@heynixie/reminders';
 import { z } from 'zod';
-import { assemblePersonal } from './assemble-personal.ts';
+import { personal } from './personal.ts';
 
 // One live Haiku turn on the owner's Claude plan. It runs only when the plan token, injected by
 // `op run`, and a path for the scrubbed evidence are both set.
@@ -40,10 +41,9 @@ async function setupTest() {
     .space('notes')
     .put({ id: 'note-kitchen', title: 'Descale the kettle', tag: 'kitchen' });
 
-  const app = assemblePersonal({
-    store,
-    clock: fakeClock('2030-04-01T08:00:00Z'),
+  const app = assemble({
     policy: fixedPolicy({ 'notebook.search': 'allow', 'reminders.set': 'allow' }),
+    features: [personal({ store, clock: fakeClock('2030-04-01T08:00:00Z') })],
     evaluate,
   });
 

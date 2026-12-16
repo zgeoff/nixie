@@ -1,11 +1,12 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import type { Decision, Space, Store } from '@heynixie/core';
+import type { Client, Decision, Space, Store } from '@heynixie/core';
+import { assemble } from '@heynixie/core';
 import { evaluate } from '@heynixie/evaluator';
 import { fakeClock, openMemoryStore } from '@heynixie/fixtures';
 import type { Note } from '@heynixie/notebook';
 import { note } from '@heynixie/notebook';
 import { reminder } from '@heynixie/reminders';
-import { assemblePersonal } from './assemble-personal.ts';
+import { personal } from './personal.ts';
 
 async function setupTest(rules: Record<string, Decision>) {
   const store = await openMemoryStore();
@@ -33,10 +34,9 @@ async function setupTest(rules: Record<string, Decision>) {
     close: () => store.close(),
   };
 
-  const app = assemblePersonal({
-    store: countedStore,
-    clock,
+  const app = assemble({
     policy: (attempt) => decisions.get(attempt.operation) ?? 'deny',
+    features: [personal({ store: countedStore, clock })],
   });
 
   return {
@@ -630,10 +630,9 @@ test('it answers unknown for a step ID that was never held', async () => {
 test('it stops a model program at the step limit with the host reason and a receipt per step', async () => {
   const store = await openMemoryStore();
 
-  const app = assemblePersonal({
-    store,
-    clock: fakeClock('2030-04-01T08:00:00Z'),
+  const app = assemble({
     policy: () => 'allow',
+    features: [personal({ store, clock: fakeClock('2030-04-01T08:00:00Z') })],
     evaluate,
   });
 
@@ -657,10 +656,9 @@ test('it stops a model program whose result is over the byte limit with the host
 
   const notes = store.space('notes');
 
-  const app = assemblePersonal({
-    store,
-    clock: fakeClock('2030-04-01T08:00:00Z'),
+  const app = assemble({
     policy: () => 'allow',
+    features: [personal({ store, clock: fakeClock('2030-04-01T08:00:00Z') })],
     evaluate,
   });
 
@@ -684,10 +682,9 @@ test('it stops a model program whose result is over the byte limit with the host
 test('it records a failed step when a model program describes a feature by a number', async () => {
   const store = await openMemoryStore();
 
-  const app = assemblePersonal({
-    store,
-    clock: fakeClock('2030-04-01T08:00:00Z'),
+  const app = assemble({
     policy: () => 'allow',
+    features: [personal({ store, clock: fakeClock('2030-04-01T08:00:00Z') })],
     evaluate,
   });
 
@@ -702,9 +699,7 @@ test('it records a failed step when a model program describes a feature by a num
   });
 });
 
-type PersonalCaller = ReturnType<ReturnType<typeof assemblePersonal>['forActor']>;
-
-type PersonalClient = Parameters<Parameters<PersonalCaller['run']>[0]>[0];
+type PersonalClient = Client<ReturnType<typeof personal>['features']>;
 
 type SearchInput = Parameters<PersonalClient['notebook']['search']>[0];
 

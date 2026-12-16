@@ -33,6 +33,20 @@ export interface Feature<N extends string = string, Ops extends Operations = Ope
   requires: readonly string[];
 }
 
+export type AttachHook = (app: App<unknown>, life: Life) => Promise<void> | void;
+
+// Features flattened at construction, so the client's type never recurses through nested bundles.
+export interface Bundle<X extends object = object, L extends Feature = Feature> {
+  readonly features: readonly L[];
+  readonly exports: X;
+  readonly resources: readonly Closable[];
+  readonly attach: readonly AttachHook[];
+}
+
+export type Part = Feature | Bundle;
+
+export type LeafOf<P> = P extends Bundle<object, infer L> ? L : P;
+
 export interface Space {
   list: <T>(schema: z.ZodType<T>) => Promise<T[]>;
   read: <T>(schema: z.ZodType<T>, id: string) => Promise<T | undefined>;

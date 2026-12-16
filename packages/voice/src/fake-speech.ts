@@ -21,6 +21,11 @@ export type FakeSpeech = Speech & {
 export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
   signal?.throwIfAborted();
 
+  return Promise.resolve(createFakeSpeech());
+}
+
+// The same fake, ready at once, for a bundle that hands it to start to close.
+export function createFakeSpeech(): FakeSpeech {
   const live = new Map<string, (end: LineEnd) => void>();
 
   const dialed: string[] = [];
@@ -85,7 +90,7 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
     return { id, done: transcript.promise };
   };
 
-  return Promise.resolve({
+  return {
     answer: (handler) => {
       state.onLine = handler;
 
@@ -126,5 +131,5 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
     },
     ring,
     dialed,
-  });
+  };
 }
