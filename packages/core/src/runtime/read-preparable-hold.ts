@@ -1,12 +1,14 @@
 import { parseHoldRow } from '../holds/parse-hold-row.ts';
 import { readHeldPayload } from '../holds/read-held-payload.ts';
 import type { OperationTable, OwnedOperation } from '../host/collect-operations.ts';
-import type { EventLog, Sql } from '../types.ts';
+import type { Actor, CallContext, EventLog, Sql } from '../types.ts';
 import { freezeDeep } from './freeze-deep.ts';
 
 export interface PreparableHold {
   readonly owned: OwnedOperation;
   readonly input: unknown;
+  readonly actor: Actor;
+  readonly context: CallContext;
 }
 
 // The operation and parsed input of a hold whose approval must prepare first. Null for any other
@@ -40,7 +42,9 @@ export function readPreparableHold(
   try {
     const parsed = owned.operation.parse(held.input);
 
-    return parsed.kind === 'valid' ? { owned, input: freezeDeep(parsed.input) } : null;
+    return parsed.kind === 'valid'
+      ? { owned, input: freezeDeep(parsed.input), actor: hold.actor, context: held.context }
+      : null;
   } catch {
     return null;
   }

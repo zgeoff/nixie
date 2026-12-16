@@ -1,4 +1,4 @@
-import type { Conversation, Receive, Received } from '@heynixie/conversation';
+import type { Conversation, MessageFile, Receive, Received } from '@heynixie/conversation';
 import { conversation } from '@heynixie/conversation';
 import type {
   Actor,
@@ -118,6 +118,9 @@ interface SendInput {
   readonly text: string;
   readonly noteID: string;
   readonly failAfter: boolean;
+
+  // a file the note refers to, delivered with its text
+  readonly file?: MessageFile;
 }
 
 interface GardenOperations {
@@ -161,6 +164,7 @@ function buildGarden(deliver: Receive): Feature<GardenOperations> {
                   text: input.text,
                   noteID: input.noteID,
                   failAfter: input.failAfter,
+                  ...pickSentFile(input),
                 },
               }
             : { kind: 'invalid', issue: 'send key, text, noteID and failAfter' },
@@ -175,6 +179,7 @@ function buildGarden(deliver: Receive): Feature<GardenOperations> {
             key: input.key,
             text: input.text,
             source: buildNoteRef(input.noteID),
+            ...(input.file === undefined ? {} : { file: input.file }),
           });
 
           if (input.failAfter) {
@@ -196,6 +201,26 @@ function buildGarden(deliver: Receive): Feature<GardenOperations> {
       }),
     },
   };
+}
+
+// The stand-in trusts its test to send a whole file reference.
+function pickSentFile(input: object): { readonly file?: MessageFile } {
+  if (!('file' in input) || typeof input.file !== 'object' || input.file === null) {
+    return {};
+  }
+
+  const file = input.file;
+
+  return 'file' in file &&
+    typeof file.file === 'string' &&
+    'name' in file &&
+    typeof file.name === 'string' &&
+    'bytes' in file &&
+    typeof file.bytes === 'number' &&
+    'mediaType' in file &&
+    typeof file.mediaType === 'string'
+    ? { file: { file: file.file, name: file.name, bytes: file.bytes, mediaType: file.mediaType } }
+    : {};
 }
 
 function buildNoteRef(noteID: string): Ref {

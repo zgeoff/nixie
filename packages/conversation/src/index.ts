@@ -19,6 +19,7 @@ export type {
   ForgetInput,
   Forgotten,
   MessageAuthor,
+  MessageFile,
   MessageSource,
   MessagePayload,
   Posted,
