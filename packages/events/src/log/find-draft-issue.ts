@@ -28,7 +28,12 @@ export function findDraftIssue(draft: AppendDraft): string | undefined {
 
   const references: unknown = draft.references ?? [];
 
-  if (!Array.isArray(references) || ![...references].every((reference) => isReference(reference))) {
+  if (
+    !Array.isArray(references) ||
+    !Array.from(references, (reference: unknown) => reference).every((reference) =>
+      isReference(reference),
+    )
+  ) {
     return 'give each reference a non-empty role and a target { type, id }';
   }
 
@@ -91,7 +96,7 @@ function isJsonValueWithin(value: unknown, ancestors: Set<unknown>): value is Js
 
 function collectChildren(value: unknown): unknown[] | undefined {
   if (Array.isArray(value)) {
-    return [...value];
+    return Array.from(value, (item: unknown) => item);
   }
 
   return isPlainObject(value) ? Object.values(value) : undefined;

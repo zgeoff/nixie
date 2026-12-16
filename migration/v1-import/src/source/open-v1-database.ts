@@ -12,7 +12,9 @@ export function openV1Database(bytes: Uint8Array): V1Database {
   return {
     all: (text, ...params) => database.query(text).all(...params),
     get: (text, ...params) => database.query(text).get(...params) ?? undefined,
-    close: () => database.close(),
+    close: () => {
+      database.close();
+    },
   };
 }
 

@@ -7,7 +7,9 @@ import { runNixieCommand } from './run-nixie-command.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-command-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const rootKeyPath = join(folder, 'root.key');
 
@@ -20,7 +22,14 @@ function setupTest() {
     env,
     lines,
     run: (argv: readonly string[], stopRequested: Promise<void>) =>
-      runNixieCommand({ argv, env, print: (line) => lines.push(line), stopRequested }),
+      runNixieCommand({
+        argv,
+        env,
+        print: (line) => {
+          lines.push(line);
+        },
+        stopRequested,
+      }),
   };
 }
 

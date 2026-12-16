@@ -34,7 +34,9 @@ export function createGardenPlace(): GardenPlace {
   return {
     dataPath: join(folder, 'garden.db'),
     rootKey: crypto.getRandomValues(new Uint8Array(32)),
-    remove: () => rmSync(folder, { recursive: true, force: true }),
+    remove: () => {
+      rmSync(folder, { recursive: true, force: true });
+    },
   };
 }
 

@@ -92,7 +92,7 @@ async function runUnderLock(
     opener: createSealedOpener(deploymentKey),
   };
 
-  return await runOnCopy(run);
+  return runOnCopy(run);
 }
 
 async function runOnCopy(run: ImportRun): Promise<ImportOutcome> {

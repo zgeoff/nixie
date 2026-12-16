@@ -18,12 +18,17 @@ import { v1Notebook } from './v1-notebook';
 function setupTest(data: V1NotebookSource, forgottenAtMs: number) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-notebook-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const v1Opened = openSqliteStore(join(folder, 'v1.db'));
 
   invariant(v1Opened.kind === 'opened', 'the v1 copy opens');
-  onTestFinished(() => v1Opened.store.close());
+
+  onTestFinished(() => {
+    v1Opened.store.close();
+  });
 
   const source = seedV1NotebookSource(v1Opened.store, data);
   const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
@@ -67,7 +72,10 @@ function setupTest(data: V1NotebookSource, forgottenAtMs: number) {
       const opened = openSqliteStore(config.dataPath);
 
       invariant(keyRing.kind === 'opened' && opened.kind === 'opened', 'the target opens');
-      onTestFinished(() => opened.store.close());
+
+      onTestFinished(() => {
+        opened.store.close();
+      });
 
       const staged = stageImport({
         store: opened.store,

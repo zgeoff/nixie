@@ -201,8 +201,14 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     };
 
     const answered = Promise.withResolvers<Decision | typeof STOPPED>();
-    const onStop = () => answered.resolve(STOPPED);
-    const timer = setTimeout(() => answered.resolve(late), config.policyTimeoutMs);
+
+    const onStop = () => {
+      answered.resolve(STOPPED);
+    };
+
+    const timer = setTimeout(() => {
+      answered.resolve(late);
+    }, config.policyTimeoutMs);
 
     abort.signal.addEventListener('abort', onStop, { once: true });
 
@@ -572,7 +578,9 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       do {
         const tick = Promise.withResolvers<undefined>();
 
-        setTimeout(() => tick.resolve(undefined), 0);
+        setTimeout(() => {
+          tick.resolve(undefined);
+        }, 0);
 
         await tick.promise;
 

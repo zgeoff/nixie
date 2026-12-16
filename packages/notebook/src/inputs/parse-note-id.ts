@@ -1,7 +1,7 @@
 import type { Parsed } from '@heynixie/core';
 
 export function parseNoteID(input: object, field = 'noteID'): Parsed<string> {
-  const value =
+  const value: unknown =
     field in input ? Object.entries(input).find(([key]) => key === field)?.[1] : undefined;
 
   if (typeof value !== 'string' || value.trim() === '') {

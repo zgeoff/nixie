@@ -20,12 +20,17 @@ import { v1Reminders } from './v1-reminders';
 function setupTest(data: V1ReminderSource) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-reminders-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const v1Opened = openSqliteStore(join(folder, 'v1.db'));
 
   invariant(v1Opened.kind === 'opened', 'the v1 copy opens');
-  onTestFinished(() => v1Opened.store.close());
+
+  onTestFinished(() => {
+    v1Opened.store.close();
+  });
 
   const source = seedV1Source(v1Opened.store, data);
   const dataPath = join(folder, 'nixie.db');
@@ -80,7 +85,10 @@ function setupTest(data: V1ReminderSource) {
       const opened = openSqliteStore(dataPath);
 
       invariant(opened.kind === 'opened', 'the target opens');
-      onTestFinished(() => opened.store.close());
+
+      onTestFinished(() => {
+        opened.store.close();
+      });
 
       const staged = stageImport({
         store: opened.store,
@@ -380,12 +388,17 @@ test('it refuses a v1 value that its column type cannot hold before any write', 
 test('it refuses a v1 source with no reminders table before any write', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'v1-reminders-empty-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const opened = openSqliteStore(join(folder, 'empty.db'));
 
   invariant(opened.kind === 'opened', 'the empty copy opens');
-  onTestFinished(() => opened.store.close());
+
+  onTestFinished(() => {
+    opened.store.close();
+  });
 
   const source = {
     head: { recordedAtMs: 0 },

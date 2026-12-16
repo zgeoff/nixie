@@ -15,7 +15,9 @@ import { startNixie } from './start-nixie.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-distribution-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
 

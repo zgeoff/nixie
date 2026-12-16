@@ -3,7 +3,7 @@ import type { ProbeOperations } from './build-probe-feature.ts';
 
 // Calls one probe operation as the install's owner, and returns its value. Any other result
 // throws, because every probe operation is allowed and only a broken test reaches one.
-export async function callProbe<Name extends keyof ProbeOperations & string>(
+export async function callProbe<Name extends keyof ProbeOperations>(
   running: Running<ProbeOperations>,
   operation: Name,
   input: InputOf<ProbeOperations[Name]>,

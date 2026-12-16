@@ -310,7 +310,7 @@ function createStore(db: Database, releaseLock: () => void): Store {
     };
 
     const sql: Sql = {
-      run: (text, ...params) => ({ changes: Number(prepare(text).run(...params).changes) }),
+      run: (text, ...params) => ({ changes: prepare(text).run(...params).changes }),
       get: (text, ...params) => {
         const row: unknown = prepare(text).get(...params);
 
@@ -329,7 +329,7 @@ function createStore(db: Database, releaseLock: () => void): Store {
     };
 
     ledgerWrites.set(sql, (text, params) => ({
-      changes: Number(prepare(text, true).run(...params).changes),
+      changes: prepare(text, true).run(...params).changes,
     }));
 
     return sql;

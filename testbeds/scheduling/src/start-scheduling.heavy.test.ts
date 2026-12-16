@@ -10,7 +10,9 @@ import { startScheduling } from './start-scheduling.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'scheduling-crash-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const clock = manualClock(1_800_000_000_000);
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
@@ -32,7 +34,9 @@ function setupTest() {
         stderr: 'inherit',
       });
 
-      onTestFinished(() => child.kill('SIGKILL'));
+      onTestFinished(() => {
+        child.kill('SIGKILL');
+      });
 
       const reader = child.stdout.getReader();
       let said = '';

@@ -351,6 +351,8 @@ test('it refuses an active repeating reminder and leaves out a cancelled one', (
     updated_sequence: sequence,
   });
 
+  const triggerValue: unknown = JSON.parse(trigger);
+
   const set = (id: string, sequence: number) => ({
     sequence,
     recorded_at: 1,
@@ -360,7 +362,7 @@ test('it refuses an active repeating reminder and leaves out a cancelled one', (
       reminderID: id,
       shortID: `s-${id}`,
       hash: `hash-${id}`,
-      trigger: JSON.parse(trigger),
+      trigger: triggerValue,
       origin: 'conversation',
     }),
   });

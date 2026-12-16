@@ -7,7 +7,9 @@ export async function waitForPasses(
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const timedOut = new Promise<'timed-out'>((resolve) => {
-    timer = setTimeout(() => resolve('timed-out'), timeoutMs);
+    timer = setTimeout(() => {
+      resolve('timed-out');
+    }, timeoutMs);
   });
 
   const settled = (async () => {

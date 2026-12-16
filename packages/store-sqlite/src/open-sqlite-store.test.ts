@@ -15,18 +15,20 @@ import { migrationRunnerCases, storeContractCases } from '@heynixie/storage/test
 import { openSqliteStore } from './open-sqlite-store.ts';
 import { openTestStore } from './test-utils/open-test-store.ts';
 
-test.each(storeContractCases)('#openSqliteStore $name', (storeCase) =>
-  storeCase.run(openTestStore),
-);
+test.each(storeContractCases)('#openSqliteStore $name', (storeCase) => {
+  storeCase.run(openTestStore);
+});
 
-test.each(migrationRunnerCases)('#openSqliteStore $name', (runnerCase) =>
-  runnerCase.run(openTestStore),
-);
+test.each(migrationRunnerCases)('#openSqliteStore $name', (runnerCase) => {
+  runnerCase.run(openTestStore);
+});
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'store-sqlite-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const path = join(folder, 'store.db');
 
@@ -37,7 +39,9 @@ function setupTest() {
       const opened = openSqliteStore(path);
 
       if (opened.kind === 'opened') {
-        onTestFinished(() => opened.store.close());
+        onTestFinished(() => {
+          opened.store.close();
+        });
       }
 
       return opened;
@@ -49,7 +53,9 @@ function setupTest() {
         throw new Error(`the store did not open: ${opened.kind}`);
       }
 
-      onTestFinished(() => opened.store.close());
+      onTestFinished(() => {
+        opened.store.close();
+      });
 
       return opened.store;
     },
@@ -58,7 +64,9 @@ function setupTest() {
     openReader: () => {
       const reader = new Database(path, { readonly: true });
 
-      onTestFinished(() => reader.close());
+      onTestFinished(() => {
+        reader.close();
+      });
 
       return reader;
     },
@@ -71,7 +79,9 @@ function setupTest() {
         },
       );
 
-      onTestFinished(() => child.kill('SIGKILL'));
+      onTestFinished(() => {
+        child.kill('SIGKILL');
+      });
 
       // The writer prints one line once it has committed or taken the lock, then keeps running.
       const decoder = new TextDecoder();
@@ -249,7 +259,7 @@ test('it throws and keeps no write when a statement makes the engine roll back t
     sql.run('INSERT INTO demo_items (id) VALUES (?)', 'existing');
   });
 
-  const run = () =>
+  const run = () => {
     store.transaction((sql) => {
       sql.run('INSERT INTO demo_items (id) VALUES (?)', 'before');
 
@@ -261,6 +271,7 @@ test('it throws and keeps no write when a statement makes the engine roll back t
 
       sql.run('INSERT INTO demo_items (id) VALUES (?)', 'after');
     });
+  };
 
   expect(run).toThrow('the database rolled back the transaction');
 
@@ -337,7 +348,7 @@ test('it rolls back a savepoint whose work returns a promise and keeps the outer
     sql.run('INSERT INTO demo_items (id) VALUES (?)', 'outer');
 
     try {
-      sql.savepoint((inner) => {
+      void sql.savepoint((inner) => {
         inner.run('INSERT INTO demo_items (id) VALUES (?)', 'inner');
 
         return Promise.resolve();
@@ -356,7 +367,7 @@ test('it rolls back a savepoint whose work returns a promise and keeps the outer
   ]);
 });
 
-test('it refuses a write that async work makes after its transaction ended', async () => {
+test('it refuses a write that async work makes after its transaction ended', () => {
   const ctx = setupTest();
   const store = ctx.openStore();
 
@@ -376,15 +387,19 @@ test('it refuses a write that async work makes after its transaction ended', asy
     }),
   ).toThrow('a transaction must be synchronous');
 
-  await expect(lateWrite).rejects.toThrow('this transaction has ended');
-
+  expect(lateWrite).rejects.toThrow('this transaction has ended');
   expect(ctx.openReader().query('SELECT id FROM demo_items').all()).toStrictEqual([]);
 });
 
 test('it refuses close inside a transaction and stays usable', () => {
   const ctx = setupTest();
   const store = ctx.openStore();
-  const run = () => store.transaction(() => store.close());
+
+  const run = () => {
+    store.transaction(() => {
+      store.close();
+    });
+  };
 
   expect(run).toThrow('the store cannot close inside a transaction');
   expect(store.transaction((sql) => sql.get('SELECT 1 AS one'))).toStrictEqual({ one: 1 });
@@ -405,7 +420,9 @@ test('it refuses scrub while a reader holds the write-ahead log', () => {
   reader.query('SELECT id FROM demo_items').all();
   store.transaction((sql) => sql.run('DELETE FROM demo_items'));
 
-  expect(() => store.scrub()).toThrow('a reader kept the write-ahead log from being cleared');
+  expect(() => {
+    store.scrub();
+  }).toThrow('a reader kept the write-ahead log from being cleared');
 });
 
 test('it refuses a handle from another store in readCatalog', () => {
@@ -478,7 +495,9 @@ test('it returns locked for an open by the real path while a symlink holds the s
 
   const holder = openTestStore(link);
 
-  onTestFinished(() => holder.close());
+  onTestFinished(() => {
+    holder.close();
+  });
 
   expect(openSqliteStore(ctx.path)).toStrictEqual({ kind: 'locked', path: ctx.path });
 });

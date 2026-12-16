@@ -27,7 +27,7 @@ export interface ProbeOperations {
   readonly 'probe.erase': Operation<{ readonly key: string }, number>;
   readonly 'probe.erase-event': Operation<{ readonly eventID: string }, number>;
   readonly 'probe.timer': Operation<{ readonly key: string }, ProbeTimer | null>;
-  readonly 'probe.deliveries': Operation<Readonly<Record<never, never>>, ProbeDelivery[]>;
+  readonly 'probe.deliveries': Operation<Readonly<Record<string, never>>, ProbeDelivery[]>;
 }
 
 // A stand-in recipient for scheduling's tests: it arms timers through the public port, and its due

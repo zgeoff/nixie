@@ -19,12 +19,18 @@ export const timerProjection: Projection = {
 
   apply: (sql, event) => {
     match(event.kind)
-      .with(schedulingEventKinds.set, () => applySet(sql, event))
-      .with(schedulingEventKinds.cancelled, () => applyCancelled(sql, event.data))
-      .with(schedulingEventKinds.deferred, schedulingEventKinds.failed, () =>
-        applyRetry(sql, event.data),
-      )
-      .with(schedulingEventKinds.fired, () => applyFired(sql, event.data))
+      .with(schedulingEventKinds.set, () => {
+        applySet(sql, event);
+      })
+      .with(schedulingEventKinds.cancelled, () => {
+        applyCancelled(sql, event.data);
+      })
+      .with(schedulingEventKinds.deferred, schedulingEventKinds.failed, () => {
+        applyRetry(sql, event.data);
+      })
+      .with(schedulingEventKinds.fired, () => {
+        applyFired(sql, event.data);
+      })
       .otherwise((kind) => {
         throw new Error(`the timer projection got an event it does not list: ${kind}`);
       });

@@ -40,8 +40,7 @@ test.each<NotebookEvent>([
     payload: { to: { kind: 'event', eventID: 'e-9' }, type: 'cites', reason: 'the order' },
   },
 ])('it accepts a well-formed $kind', (event) => {
-  const text = JSON.stringify(event.payload);
-  const payload: JsonObject = JSON.parse(text);
+  const payload: JsonObject = { ...event.payload };
 
   expect(parseNotebookEvent(event.kind, payload)).toStrictEqual({
     kind: 'valid',

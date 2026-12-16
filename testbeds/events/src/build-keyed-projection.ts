@@ -35,12 +35,15 @@ export function buildKeyedProjection(version: string): KeyedProjection {
       sql.run('DELETE FROM keyed_items');
     },
     apply: (sql, event) => {
+      const raw = event.data['value'];
+      const value = typeof raw === 'string' ? raw : JSON.stringify(raw);
+
       sql.run(
         `INSERT INTO keyed_items (key, set_seq, value) VALUES (?, ?, ?)
          ON CONFLICT (key) DO UPDATE SET set_seq = excluded.set_seq, value = excluded.value`,
         event.subject.id,
         event.seq,
-        String(event.data['value']),
+        value,
       );
     },
     forget: (sql, event) => {

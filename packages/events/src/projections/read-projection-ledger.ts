@@ -25,5 +25,7 @@ function parseKinds(text: string): string[] {
     throw new TypeError('a projection ledger row holds kinds that are not a list');
   }
 
-  return [...parsed].filter((kind): kind is string => typeof kind === 'string');
+  return Array.from(parsed, (kind: unknown) => kind).filter(
+    (kind): kind is string => typeof kind === 'string',
+  );
 }

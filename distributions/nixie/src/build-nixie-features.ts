@@ -62,7 +62,7 @@ export const nixieGrants = Object.freeze({
     'notebook.retire',
     'notebook.forget',
   ] as const),
-}) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations & string)[]>>;
+}) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations)[]>>;
 
 export type NixieGrant = (typeof nixieGrants)[keyof typeof nixieGrants][number];
 

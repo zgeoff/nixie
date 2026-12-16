@@ -8,7 +8,9 @@ import { startConversationAlone } from './start-conversation-alone.ts';
 test('it posts and reads messages with no sender wired', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'conversation-alone-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const host = await startConversationAlone({
     dataPath: join(folder, 'data.db'),

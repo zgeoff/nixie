@@ -48,5 +48,7 @@ test.each([
 ])('it refuses to damage %s', (_name, stored) => {
   const ctx = setupTest(stored);
 
-  expect(() => seedDamagedPayload(ctx.store, 'e-1')).toThrow('has no sealed payload to damage');
+  expect(() => {
+    seedDamagedPayload(ctx.store, 'e-1');
+  }).toThrow('has no sealed payload to damage');
 });

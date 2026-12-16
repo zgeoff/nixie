@@ -50,11 +50,11 @@ test('#operation refuses a run that returns a promise', () => {
     readonly run: (tx: WriteTx, input: number) => Promise<number>;
   }
 
-  expectTypeOf<AsyncSpec>().not.toMatchTypeOf<
+  expectTypeOf<AsyncSpec>().not.toExtend<
     Parameters<typeof operation<number, Promise<number>>>[0]
   >();
 
-  expectTypeOf<Omit<AsyncSpec, 'run'> & { readonly run: () => number }>().toMatchTypeOf<
+  expectTypeOf<Omit<AsyncSpec, 'run'> & { readonly run: () => number }>().toExtend<
     Parameters<typeof operation<number, number>>[0]
   >();
 });

@@ -46,7 +46,9 @@ export function runDueTimers(
     }
 
     try {
-      ctx.transaction((tx) => deliverTimer(tx, key, handlers));
+      ctx.transaction((tx) => {
+        deliverTimer(tx, key, handlers);
+      });
     } catch (error) {
       errors.push(error);
 

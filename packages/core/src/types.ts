@@ -103,6 +103,8 @@ export interface AnyOperation {
 // A map from operation name to operation. An interface fits as well as a type literal.
 export type Operations<Ops> = { readonly [Name in keyof Ops]: AnyOperation };
 
+// A feature with no operations has no keys; a string index would widen every policy to never.
+// oxlint-disable-next-line typescript/no-generated-empty-object-type -- no keys is the meaning
 export type NoOperations = Readonly<Record<never, never>>;
 
 export interface WorkContext {

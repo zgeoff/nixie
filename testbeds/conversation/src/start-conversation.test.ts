@@ -13,7 +13,9 @@ import { installConversation, startConversation } from './start-conversation.ts'
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'conversation-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const dataPath = join(folder, 'data.db');
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(7));
@@ -23,7 +25,9 @@ function setupTest() {
   return {
     folder,
     owner,
-    damagePayload: (eventID: string) => damagePayload(dataPath, eventID),
+    damagePayload: (eventID: string) => {
+      damagePayload(dataPath, eventID);
+    },
     startHost: async (inbox: Conversation) => {
       const host = await startConversation({ dataPath, keyRing, clock, owner, inbox });
 

@@ -511,7 +511,9 @@ function setupTest(openStore: OpenTestStore) {
   const open = (): Store => {
     const store = openStore(path);
 
-    onTestFinished(() => store.close());
+    onTestFinished(() => {
+      store.close();
+    });
 
     return store;
   };

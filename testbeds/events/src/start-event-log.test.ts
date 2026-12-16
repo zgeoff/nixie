@@ -1316,8 +1316,12 @@ test.each([
     });
 
     const seeds: Record<string, () => void> = {
-      flipped: () => seedDamagedPayload(ctx.store, 'e-1'),
-      text: () => seedTextPayload(ctx.store, 'e-1'),
+      flipped: () => {
+        seedDamagedPayload(ctx.store, 'e-1');
+      },
+      text: () => {
+        seedTextPayload(ctx.store, 'e-1');
+      },
     };
 
     seeds[damage]?.();
@@ -1356,8 +1360,12 @@ test.each([
     });
 
     const seeds: Record<string, () => void> = {
-      flipped: () => seedDamagedPayload(ctx.store, 'e-1'),
-      'lost-attachment': () => seedLostAttachment(ctx.store, 'a-2'),
+      flipped: () => {
+        seedDamagedPayload(ctx.store, 'e-1');
+      },
+      'lost-attachment': () => {
+        seedLostAttachment(ctx.store, 'a-2');
+      },
     };
 
     seeds[damage]?.();

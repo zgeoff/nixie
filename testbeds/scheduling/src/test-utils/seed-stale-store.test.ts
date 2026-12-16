@@ -13,7 +13,9 @@ import { seedStaleStore } from './seed-stale-store.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'scheduling-seed-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const path = join(folder, 'nixie.db');
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
@@ -49,5 +51,5 @@ test('it makes the next start rebuild, which opens every timer event in the log'
 
   const started = ctx.startHost();
 
-  await expect(started).rejects.toThrow(/could not be opened/u);
+  expect(started).rejects.toThrow(/could not be opened/u);
 });

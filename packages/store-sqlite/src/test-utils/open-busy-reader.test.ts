@@ -8,12 +8,16 @@ import { openTestStore } from './open-test-store.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'open-busy-reader-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const path = join(folder, 'store.db');
   const store = openTestStore(path);
 
-  onTestFinished(() => store.close());
+  onTestFinished(() => {
+    store.close();
+  });
 
   store.transaction((sql) => {
     sql.run('CREATE TABLE demo_items (id TEXT PRIMARY KEY)');
@@ -27,11 +31,15 @@ test('it makes scrub throw while the reader is held', () => {
   const ctx = setupTest();
   const reader = openBusyReader(ctx.path);
 
-  onTestFinished(() => reader.release());
+  onTestFinished(() => {
+    reader.release();
+  });
 
   ctx.store.transaction((sql) => sql.run('DELETE FROM demo_items'));
 
-  expect(() => ctx.store.scrub()).toThrow('a reader kept the write-ahead log from being cleared');
+  expect(() => {
+    ctx.store.scrub();
+  }).toThrow('a reader kept the write-ahead log from being cleared');
 });
 
 test('it lets scrub succeed after release', () => {
@@ -41,5 +49,7 @@ test('it lets scrub succeed after release', () => {
   ctx.store.transaction((sql) => sql.run('DELETE FROM demo_items'));
   reader.release();
 
-  expect(() => ctx.store.scrub()).not.toThrow();
+  expect(() => {
+    ctx.store.scrub();
+  }).not.toThrow();
 });

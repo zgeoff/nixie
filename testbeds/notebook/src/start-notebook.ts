@@ -19,7 +19,7 @@ export interface RestartOptions {
   readonly projectionVersion?: string;
 }
 
-type OperationName = keyof NotebookOperations & string;
+type OperationName = keyof NotebookOperations;
 
 const NOTEBOOK_OPERATIONS = [
   'notebook.write',

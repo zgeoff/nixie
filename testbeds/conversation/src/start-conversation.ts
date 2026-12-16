@@ -129,9 +129,9 @@ const notesProjection: Projection = {
   name: 'notes',
   version: '1',
   kinds: ['garden.noted'],
-  reset: () => null,
-  apply: () => null,
-  forget: () => null,
+  reset: () => {},
+  apply: () => {},
+  forget: () => {},
 };
 
 function buildGarden(deliver: Receive): Feature<GardenOperations> {

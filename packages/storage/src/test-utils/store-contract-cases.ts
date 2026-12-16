@@ -196,12 +196,13 @@ export const storeContractCases: readonly StoreCase[] = [
       const ctx = setupTest(openStore);
       const store = ctx.open();
 
-      const run = () =>
+      const run = () => {
         store.transaction((sql) => {
           const kept = sql.savepoint((inner) => inner);
 
           kept.run('CREATE TABLE demo_late (id TEXT)');
         });
+      };
 
       expect(run).toThrow();
     },
@@ -419,7 +420,12 @@ export const storeContractCases: readonly StoreCase[] = [
     run: (openStore) => {
       const ctx = setupTest(openStore);
       const store = ctx.open();
-      const run = () => store.transaction(() => store.scrub());
+
+      const run = () => {
+        store.transaction(() => {
+          store.scrub();
+        });
+      };
 
       expect(run).toThrow();
     },
@@ -433,7 +439,9 @@ export const storeContractCases: readonly StoreCase[] = [
 
       store.close();
 
-      const run = () => store.scrub();
+      const run = () => {
+        store.scrub();
+      };
 
       expect(run).toThrow();
     },
@@ -538,7 +546,9 @@ function setupTest(openStore: OpenTestStore) {
   const open = (): Store => {
     const store = openStore(path);
 
-    onTestFinished(() => store.close());
+    onTestFinished(() => {
+      store.close();
+    });
 
     return store;
   };

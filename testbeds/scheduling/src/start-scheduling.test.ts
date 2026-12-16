@@ -30,7 +30,9 @@ async function setupTest(
 ) {
   const folder = mkdtempSync(join(tmpdir(), 'scheduling-testbed-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const clock = manualClock(1_800_000_000_000);
   const rootKey = crypto.getRandomValues(new Uint8Array(32));

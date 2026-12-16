@@ -26,7 +26,9 @@ async function setupTest(
 ) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-import-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const files = await createV1Source(folder, {
     deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),

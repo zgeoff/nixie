@@ -30,7 +30,10 @@ export function scheduling(options: SchedulingOptions): Feature {
       {
         name: 'due-timers',
         everyMs: options.everyMs ?? 1000,
-        run: (ctx) => Promise.try(() => runDueTimers(ctx, handlers)),
+        run: (ctx) =>
+          Promise.try(() => {
+            runDueTimers(ctx, handlers);
+          }),
       },
     ],
   };

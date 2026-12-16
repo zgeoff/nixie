@@ -21,7 +21,7 @@ interface StampInput {
 
 export interface GardenOperations {
   readonly 'garden.sow': Operation<SowInput, { packetID: string }>;
-  readonly 'garden.count': Operation<Readonly<Record<never, never>>, number>;
+  readonly 'garden.count': Operation<Readonly<Record<string, never>>, number>;
   readonly 'garden.erase': Operation<EraseInput, readonly string[]>;
   readonly 'garden.sow-with-nettle': Operation<SowInput, string>;
   readonly 'garden.sow-later': Operation<SowInput, Promise<string>>;

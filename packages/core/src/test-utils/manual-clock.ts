@@ -40,7 +40,9 @@ export function manualClock(startMs: number): ManualClock {
 
       const sleeper: Sleeper = {
         wakeAtMs: nowMs + Math.max(0, durationMs),
-        wake: () => woken.resolve(undefined),
+        wake: () => {
+          woken.resolve(undefined);
+        },
       };
 
       sleepers.add(sleeper);

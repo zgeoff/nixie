@@ -78,7 +78,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       const issue = findDraftIssue(draft);
 
       if (issue !== undefined) {
-        throw new Error(`cannot append ${String(draft.kind)}: ${issue}`);
+        throw new Error(`cannot append ${draft.kind}: ${issue}`);
       }
 
       if (draft.kind.startsWith(RESERVED_PREFIX)) {

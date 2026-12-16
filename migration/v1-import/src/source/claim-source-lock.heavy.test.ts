@@ -7,7 +7,9 @@ import { claimSourceLock } from './claim-source-lock.ts';
 function setupTest() {
   const dataDir = mkdtempSync(join(tmpdir(), 'v1-import-lock-'));
 
-  onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(dataDir, { recursive: true, force: true });
+  });
 
   return { dataDir };
 }
@@ -25,7 +27,9 @@ test('it refuses a second lock on a source another process holds', async () => {
     { stdout: 'pipe' },
   );
 
-  onTestFinished(() => holder.kill());
+  onTestFinished(() => {
+    holder.kill();
+  });
 
   await holder.stdout.getReader().read();
 

@@ -265,7 +265,7 @@ export interface NoteLinkedPayload {
 export type NotebookEvent =
   | { readonly kind: 'notebook.written'; readonly payload: NoteWrittenPayload }
   | { readonly kind: 'notebook.edited'; readonly payload: NoteEditedPayload }
-  | { readonly kind: 'notebook.retired'; readonly payload: Readonly<Record<never, never>> }
+  | { readonly kind: 'notebook.retired'; readonly payload: Readonly<Record<string, never>> }
   | { readonly kind: 'notebook.linked'; readonly payload: NoteLinkedPayload };
 
 export type NotebookEventKind = NotebookEvent['kind'];

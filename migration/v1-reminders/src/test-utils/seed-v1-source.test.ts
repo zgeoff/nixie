@@ -10,12 +10,17 @@ import { seedV1Source } from './seed-v1-source';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'seed-v1-source-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const opened = openSqliteStore(join(folder, 'v1.db'));
 
   invariant(opened.kind === 'opened', 'the v1 copy opens');
-  onTestFinished(() => opened.store.close());
+
+  onTestFinished(() => {
+    opened.store.close();
+  });
 
   return { store: opened.store };
 }

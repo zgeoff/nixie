@@ -7,7 +7,9 @@ import { join } from 'node:path';
 export function createStorePath(): string {
   const folder = mkdtempSync(join(tmpdir(), 'storage-suite-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   return join(folder, 'store.db');
 }

@@ -12,7 +12,9 @@ import { seedDamagedEvent } from './seed-damaged-event.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'scheduling-seed-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const path = join(folder, 'nixie.db');
   const rootKey = crypto.getRandomValues(new Uint8Array(32));

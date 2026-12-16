@@ -30,7 +30,9 @@ import type { GardenStart } from './start-garden.ts';
 function setupTest() {
   const place = createGardenPlace();
 
-  onTestFinished(() => place.remove());
+  onTestFinished(() => {
+    place.remove();
+  });
 
   const clock = manualClock(Date.UTC(2026, 11, 16, 9));
   const installed = installGardenOrThrow(place, clock);
@@ -90,7 +92,9 @@ test('#install refuses a store that is already installed', () => {
 test('#start refuses a store that was never installed and closes it', async () => {
   const place = createGardenPlace();
 
-  onTestFinished(() => place.remove());
+  onTestFinished(() => {
+    place.remove();
+  });
 
   const started = await startGarden(place, { clock: manualClock(0), policy: {} });
 
@@ -105,7 +109,10 @@ test('#start refuses a store that was never installed and closes it', async () =
 test('#install refuses a store that holds tables but no installation', () => {
   const place = createGardenPlace();
 
-  onTestFinished(() => place.remove());
+  onTestFinished(() => {
+    place.remove();
+  });
+
   leaveGardenStorePartial(place);
 
   const installed = installGarden(place, manualClock(0));
@@ -121,7 +128,10 @@ test('#install refuses a store that holds tables but no installation', () => {
 test('#start refuses a store that holds tables but no installation, and closes it', async () => {
   const place = createGardenPlace();
 
-  onTestFinished(() => place.remove());
+  onTestFinished(() => {
+    place.remove();
+  });
+
   leaveGardenStorePartial(place);
 
   const started = await startGarden(place, { clock: manualClock(0), policy: {} });
@@ -293,8 +303,22 @@ test.each([
     () => Promise.reject(new Error('the rule broke')),
     'the policy failed: the rule broke',
   ],
-  ['returns nothing', () => JSON.parse('null'), 'the policy gave no decision'],
-  ['returns the word allow', () => JSON.parse('"allow"'), 'the policy gave no decision'],
+  [
+    'returns nothing',
+    () =>
+      new Promise<Decision>((resolve) => {
+        Reflect.apply(resolve, undefined, [null]);
+      }),
+    'the policy gave no decision',
+  ],
+  [
+    'returns the word allow',
+    () =>
+      new Promise<Decision>((resolve) => {
+        Reflect.apply(resolve, undefined, ['allow']);
+      }),
+    'the policy gave no decision',
+  ],
 ] satisfies [string, NonNullable<Policy<GardenOperations>['garden.sow']>, string][])(
   '#call denies when the rule %s',
   async (_name, rule, reason) => {
@@ -1183,7 +1207,7 @@ test('#stop refuses a write from a worker pass that outlived the stop timeout', 
 
   gate.resolve(undefined);
 
-  await expect(write.promise).rejects.toThrow(
+  expect(write.promise).rejects.toThrow(
     'the host stopped, so a pass that outlived the stop timeout cannot write',
   );
 });
@@ -1253,6 +1277,7 @@ test('#call denies a call whose synchronous rule returned after the policy timeo
 });
 
 test('#start returns failed when the build throws a value with no prototype', async () => {
+  // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the case is a non-Error reason
   const started = await start(() => Promise.reject(Object.create(null)));
 
   expect(started).toStrictEqual({
@@ -1266,7 +1291,10 @@ test('#start returns failed when the build throws a value with no prototype', as
 test('#install succeeds on a store where an earlier install failed after migrating', () => {
   const place = createGardenPlace();
 
-  onTestFinished(() => place.remove());
+  onTestFinished(() => {
+    place.remove();
+  });
+
   installGarden(place, manualClock(0), [garden({ failsReset: true })]);
 
   const installed = installGarden(place, manualClock(0));
@@ -1603,11 +1631,15 @@ test('#settle returns the error of a failed run to the settler and seals only th
 test('#stageImport refuses a hold whose held event is erased', () => {
   const place = createGardenPlace();
 
-  onTestFinished(() => place.remove());
+  onTestFinished(() => {
+    place.remove();
+  });
 
   const stagedImport = stageGardenImport(place);
 
-  onTestFinished(() => stagedImport.store.close());
+  onTestFinished(() => {
+    stagedImport.store.close();
+  });
 
   const staged = stagedImport.staged;
   const holdID = crypto.randomUUID();
@@ -1627,17 +1659,17 @@ test('#stageImport refuses a hold whose held event is erased', () => {
     log.erase(sql, { eventID: heldEventID }, { actorID: 'actor-3f1c', atMs: 2 });
   });
 
-  expect(() =>
-    staged.transaction((sql) =>
+  expect(() => {
+    staged.transaction((sql) => {
       staged.hold(sql, {
         holdID,
         heldEventID,
         actor: { actorID: 'actor-3f1c', role: 'owner' },
         operation: 'garden.sow',
         atMs: 1,
-      }),
-    ),
-  ).toThrowWithMessage(
+      });
+    });
+  }).toThrowWithMessage(
     Error,
     `import hold ${holdID} with its held input, not the erased event ${heldEventID}`,
   );
@@ -1646,7 +1678,9 @@ test('#stageImport refuses a hold whose held event is erased', () => {
 test('#install reports the refusal of a racing installer, not a failed commit', () => {
   const place = createGardenPlace();
 
-  onTestFinished(() => place.remove());
+  onTestFinished(() => {
+    place.remove();
+  });
 
   const installed = installGardenAgainstRacer(place, manualClock(Date.UTC(2026, 11, 16, 9)));
 

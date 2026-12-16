@@ -10,7 +10,9 @@ import { startNixie } from './start-nixie.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-command-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const rootKeyPath = join(folder, 'root.key');
 
@@ -55,7 +57,9 @@ function setupTest() {
   const openReader = () => {
     const reader = openBusyReader(dataPath);
 
-    onTestFinished(() => reader.release());
+    onTestFinished(() => {
+      reader.release();
+    });
   };
 
   return {
@@ -64,7 +68,14 @@ function setupTest() {
     forgetThenCrash,
     openReader,
     run: (argv: readonly string[], stopRequested: Promise<void>) =>
-      runNixieCommand({ argv, env, print: (line) => lines.push(line), stopRequested }),
+      runNixieCommand({
+        argv,
+        env,
+        print: (line) => {
+          lines.push(line);
+        },
+        stopRequested,
+      }),
     runMain: (argv: readonly string[]) =>
       Bun.spawn(['bun', join(import.meta.dir, 'main.ts'), ...argv], {
         env: { ...process.env, ...env },

@@ -23,7 +23,9 @@ import { runImport } from './run-import.ts';
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'v1-import-kill-'));
 
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   const deploymentKeyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
 
@@ -64,7 +66,9 @@ async function setupTest() {
       },
     );
 
-    onTestFinished(() => child.kill('SIGKILL'));
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
 
     await waitForStopped(child.pid);
 
@@ -110,7 +114,9 @@ async function setupTest() {
       { env: { ...process.env, V1_IMPORT_STOP_AT: point }, stdout: 'pipe', stderr: 'pipe' },
     );
 
-    onTestFinished(() => child.kill('SIGKILL'));
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
 
     const output = await new Response(child.stdout).text();
 
