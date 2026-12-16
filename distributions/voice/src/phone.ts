@@ -4,14 +4,13 @@ import type { Speech } from '@heynixie/voice';
 import { voice } from '@heynixie/voice';
 
 // Phone calls on one speech line. Each call gets its own actor, so a reused line ID never
-// inherits a past call's runs, and reaches only the operations in the grant.
+// inherits a past call's runs, and reaches only the operations in the grant and hang-up.
 export function phone<S extends Speech>(speech: S, grant: readonly string[]) {
   const calls = voice(speech);
+  const answering = answerCalls(calls, [...grant, 'voice.hangUp']);
 
   return bundle({
-    features: [calls],
-    resources: [speech],
-    workers: [answerCalls(calls, grant)],
+    features: [{ ...calls, resources: [speech], workers: [answering] }],
     exports: { speech },
   });
 }

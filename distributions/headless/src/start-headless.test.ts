@@ -104,7 +104,14 @@ test('it refuses a tick after stop and closes cleanly', async () => {
   const report = await ctx.server.stop();
 
   expect(report).toStrictEqual({ ok: true, cleanupErrors: [] });
-  expect(ctx.headless.tick()).rejects.toThrow();
+
+  const tick = await ctx.headless.tick();
+
+  expect(tick).toStrictEqual({
+    kind: 'stopped',
+    steps: [],
+    reason: 'not admitted: host is stopping',
+  });
 });
 
 test('it reaches no model, harness, evaluator, chat or voice package', () => {
@@ -139,6 +146,7 @@ test('it reaches no model, harness, evaluator, chat or voice package', () => {
     '@heynixie/distribution-headless',
     '@heynixie/fixtures',
     '@heynixie/mail',
+    '@heynixie/runtime',
     '@zgeoff/std',
     'zod',
   ]);

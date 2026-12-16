@@ -1,8 +1,8 @@
 import type { Evaluate, Policy } from '@heynixie/core';
 import { memoryStore } from '@heynixie/fixtures';
+import { knowledge } from '@heynixie/knowledge';
 import { plan, start } from '@heynixie/runtime';
 import { fakeSpeech } from '@heynixie/voice/fake';
-import { knowledge } from './knowledge.ts';
 import { phone } from './phone.ts';
 
 interface VoiceDependencies {
@@ -10,19 +10,17 @@ interface VoiceDependencies {
   evaluate: Evaluate;
 }
 
-// what a caller on the phone may reach; remove a line to take it away from every call
-const callGrant = Object.freeze(['notebook.search', 'voice.hangUp']);
-
-// Notebook and voice in one assistant. Making the plan opens nothing; start opens the store and
-// the speech line, then answers calls.
+// Notebook and voice in one assistant. A call reaches only the notebook's reads and hang-up.
+// Planning opens nothing; start opens the store and the speech line, then answers calls.
 export function planVoice(dependencies: VoiceDependencies) {
   const store = memoryStore();
-  const calls = phone(fakeSpeech(), callGrant);
+  const library = knowledge(store);
+  const calls = phone(fakeSpeech(), library.exports.reads);
 
   return {
     store,
     speech: calls.exports.speech,
-    plan: plan({ store, ...dependencies, features: [knowledge(store), calls] }),
+    plan: plan({ store, ...dependencies, features: [library, calls] }),
   };
 }
 

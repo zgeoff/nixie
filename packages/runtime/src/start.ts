@@ -1,12 +1,12 @@
-import type { Feature, Life, Server } from '@heynixie/core';
+import type { Life, Server } from '@heynixie/core';
 import { host } from '@heynixie/core';
 import { assemblePlan } from './assemble-plan.ts';
-import type { Plan, PlannedApp, Resource, Worker } from './types.ts';
+import type { Leaf, Plan, PlannedApp, Resource, Worker } from './types.ts';
 
 // Starts a plan under a host. Assembly and every worker's grant are checked before anything
 // opens. Then the store opens, the other resources open in plan order, and the workers attach.
 // A stop closes the workers first and the store last.
-export function start<L extends Feature>(planned: Plan<L>): Server<PlannedApp<L>> {
+export function start<L extends Leaf>(planned: Plan<L>): Server<PlannedApp<L>> {
   return host(async (life) => {
     const app = assemblePlan(planned, life.run);
 
@@ -34,7 +34,7 @@ export function start<L extends Feature>(planned: Plan<L>): Server<PlannedApp<L>
 }
 
 // throws when the grant names an operation the app lacks, so startup fails before the first call
-function checkGrant(app: PlannedApp<Feature>, worker: Worker): void {
+function checkGrant(app: PlannedApp<Leaf>, worker: Worker): void {
   app.forActor({ id: `grant-check-${worker.name}`, role: 'worker' }, worker.grant);
 }
 

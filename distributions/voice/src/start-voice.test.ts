@@ -2,10 +2,10 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import type { App } from '@heynixie/core';
 import { evaluate } from '@heynixie/evaluator';
 import { fixedPolicy, memoryStore } from '@heynixie/fixtures';
+import { knowledge } from '@heynixie/knowledge';
 import { assemblePlan, plan, start } from '@heynixie/runtime';
 import { fakeSpeech } from '@heynixie/voice/fake';
 import { z } from 'zod';
-import { knowledge } from './knowledge.ts';
 import { phone } from './phone.ts';
 import { startVoice } from './start-voice.ts';
 
@@ -144,7 +144,7 @@ test('it serves the same notebook with no voice package assembled', async () => 
 });
 
 test('it fails startup when the call scope names an operation the app lacks', async () => {
-  const calls = phone(fakeSpeech(), ['notebook.serch', 'voice.hangUp']);
+  const calls = phone(fakeSpeech(), ['notebook.serch']);
 
   const planned = plan({
     store: memoryStore(),

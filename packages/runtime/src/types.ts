@@ -34,16 +34,20 @@ export interface Worker {
   attach: (ctx: AttachContext, signal: AbortSignal) => Closable | Promise<Closable>;
 }
 
+// A feature with the adapters it holds open and the workers it attaches.
+export type Leaf = Feature & {
+  readonly resources?: readonly Resource[];
+  readonly workers?: readonly Worker[];
+};
+
 // A read-only record of the leaves under it and the author's own typed handles. Exports never
 // change which operations assembly registers.
-export interface Bundle<X extends object = object, L extends Feature = Feature> {
+export interface Bundle<X extends object = object, L extends Leaf = Leaf> {
   readonly features: readonly L[];
-  readonly resources: readonly Resource[];
-  readonly workers: readonly Worker[];
   readonly exports: X;
 }
 
-export type Part = Feature | Bundle;
+export type Part = Leaf | Bundle;
 
 export type LeafOf<P> = P extends Bundle<object, infer L> ? L : P;
 
@@ -53,20 +57,20 @@ export interface PlanOptions<Ps extends readonly Part[]> {
   policy: Policy;
   features: Ps;
   clock?: Clock;
-  evaluate?: Evaluate;
+  evaluate?: Evaluate | undefined;
   limits?: Partial<Limits>;
 }
 
 // Everything a start needs, built from inert values. Making a plan opens and runs nothing.
-export interface Plan<L extends Feature = Feature> {
+export interface Plan<L extends Leaf = Leaf> {
   readonly store: Resource;
   readonly policy: Policy;
   readonly features: readonly L[];
   readonly resources: readonly Resource[];
   readonly workers: readonly Worker[];
   readonly clock?: Clock;
-  readonly evaluate?: Evaluate;
+  readonly evaluate?: Evaluate | undefined;
   readonly limits?: Partial<Limits>;
 }
 
-export type PlannedApp<L extends Feature> = App<Client<readonly L[]>>;
+export type PlannedApp<L extends Leaf> = App<Client<readonly L[]>>;
