@@ -1,0 +1,285 @@
+import type {
+  EraseResult,
+  EraseTarget,
+  EventDraft,
+  EventEnvelope,
+  EventQuery,
+  JsonValue,
+  KeyRing,
+  Projection,
+} from '@heynixie/events';
+import type { Schema, SqlRow, SqlValue, Store } from '@heynixie/storage';
+
+export type {
+  EraseResult,
+  EraseTarget,
+  EventDraft,
+  EventEnvelope,
+  EventLog,
+  EventQuery,
+  JsonObject,
+  JsonValue,
+  KeyRing,
+  ProjectedEvent,
+  Projection,
+  Ref,
+  Reference,
+} from '@heynixie/events';
+
+export type { Revision, Schema, Sql, SqlRow, SqlValue, Store } from '@heynixie/storage';
+
+// actorID is a durable UUID, or `system/<feature>` for a feature's worker. Core gives the role
+// `owner` one power of its own: settling holds.
+export interface Actor {
+  readonly actorID: string;
+  readonly role: string;
+}
+
+export interface Clock {
+  // Whole milliseconds since 1970.
+  readonly now: () => number;
+
+  // Resolves after the duration, or early on abort. Never rejects.
+  readonly sleep: (durationMs: number, signal: AbortSignal) => Promise<void>;
+}
+
+export interface Closable {
+  readonly close: () => void | Promise<void>;
+}
+
+// What an operation, a worker transaction and a receiver get. Reads see every table, only a SELECT
+// reads, and the caller parses the fields it reads. Writes happen only through append, whose projections run in this transaction.
+export interface WriteTx {
+  readonly actor: Actor;
+  readonly nowMs: number;
+  readonly get: (text: string, ...params: SqlValue[]) => SqlRow | undefined;
+  readonly all: (text: string, ...params: SqlValue[]) => SqlRow[];
+  readonly newID: () => string;
+
+  // Core fills in the event ID, the actor and the time.
+  readonly append: (draft: EventDraft) => EventEnvelope;
+
+  // Core scrubs the store after the transaction commits.
+  readonly erase: (target: EraseTarget) => EraseResult;
+
+  // Runs work in a nested scope. A throw, or a returned promise, rolls back only work's writes.
+  readonly attempt: <T>(work: (tx: WriteTx) => T) => Attempt<T>;
+}
+
+export type Attempt<T> =
+  | { readonly kind: 'returned'; readonly value: T }
+  | { readonly kind: 'threw'; readonly error: string };
+
+export type Parsed<Input> =
+  | { readonly kind: 'valid'; readonly input: Input }
+  | { readonly kind: 'invalid'; readonly issue: string };
+
+// parse gets a frozen copy of plain JSON data and does no I/O. run is synchronous.
+export interface Operation<Input, Output> {
+  readonly parse: (input: unknown) => Parsed<Input>;
+  readonly run: (tx: WriteTx, input: Input) => Output;
+}
+
+// Every operation fits here: its parse gives some input, and its run takes one.
+export interface AnyOperation {
+  readonly parse: (input: unknown) => Parsed<unknown>;
+  readonly run: (tx: WriteTx, input: never) => unknown;
+}
+
+// A map from operation name to operation. An interface fits as well as a type literal.
+export type Operations<Ops> = { readonly [Name in keyof Ops]: AnyOperation };
+
+export type NoOperations = Readonly<Record<never, never>>;
+
+export interface WorkContext {
+  readonly clock: Clock;
+
+  // Aborted on stop.
+  readonly signal: AbortSignal;
+
+  // The transaction's actor is `system/<feature>`.
+  readonly transaction: <T>(work: (tx: WriteTx) => T) => T;
+}
+
+// Core sleeps everyMs between passes, never overlaps two passes of one worker, and awaits a running
+// pass on stop.
+export interface Worker {
+  readonly name: string;
+  readonly everyMs: number;
+  readonly run: (ctx: WorkContext) => Promise<void>;
+}
+
+// The name is the schema owner and the prefix of every table, operation, projection kind and event
+// kind the feature declares: `<name>_items`, `<name>.set`.
+export interface Feature<Ops extends Operations<Ops> = NoOperations> {
+  readonly name: string;
+  readonly schema?: Schema;
+  readonly projections?: readonly Projection[];
+  readonly operations?: Ops;
+  readonly workers?: readonly Worker[];
+}
+
+export type InputOf<Op> = Op extends Operation<infer Input, unknown> ? Input : never;
+
+export type OutputOf<Op> = Op extends { readonly run: (tx: WriteTx, input: never) => infer Output }
+  ? Output
+  : never;
+
+type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
+  value: infer I,
+) => void
+  ? I
+  : never;
+
+// Any feature, whatever its operations. Core checks each operation when it starts.
+export type AnyFeature = Feature<object>;
+
+type OperationsOfFeature<F> = F extends Feature<infer Ops> ? Ops : never;
+
+export type OperationsOf<Features extends readonly AnyFeature[]> = UnionToIntersection<
+  OperationsOfFeature<Features[number]>
+>;
+
+export type Decision =
+  | { readonly kind: 'allow' }
+  | { readonly kind: 'deny'; readonly reason: string }
+  | { readonly kind: 'hold'; readonly reason: string };
+
+export interface PolicyCall<Input> {
+  readonly actor: Actor;
+  readonly operation: string;
+  readonly input: Input;
+  readonly nowMs: number;
+}
+
+export type Rule<Input> = (call: PolicyCall<Input>) => Decision | Promise<Decision>;
+
+// One rule per operation. Only a returned { kind: 'allow' } admits a call. An operation with no
+// rule, and a rule that throws, rejects, returns anything else or runs past the timeout, denies.
+export type Policy<Ops> = {
+  readonly [Name in keyof Ops & string]?: Rule<InputOf<Ops[Name]>>;
+};
+
+export interface Scope {
+  // Opens a resource that core closes on stop or on a failed start, in reverse order of opening.
+  readonly open: <Handle extends Closable>(
+    name: string,
+    open: (signal: AbortSignal) => Handle | Promise<Handle>,
+  ) => Promise<Handle>;
+}
+
+export interface Plan<Features extends readonly AnyFeature[]> {
+  readonly store: Store;
+  readonly keyRing: KeyRing;
+  readonly features: Features;
+  readonly policy: Policy<OperationsOf<Features>>;
+  readonly clock?: Clock;
+  readonly policyTimeoutMs?: number;
+  readonly stopTimeoutMs?: number;
+}
+
+export type InstallPlan<Features extends readonly AnyFeature[]> = Pick<
+  Plan<Features>,
+  'store' | 'keyRing' | 'features' | 'clock'
+>;
+
+export type Installed =
+  | {
+      readonly kind: 'installed';
+      readonly installationID: string;
+      readonly actors: readonly Actor[];
+    }
+  | {
+      readonly kind: 'refused';
+      readonly reason: 'already-installed' | 'partial' | 'check' | 'migrate' | 'key';
+      readonly detail: string;
+    };
+
+export type CallResult<Output> =
+  | { readonly kind: 'done'; readonly value: Output }
+  | { readonly kind: 'held'; readonly holdID: string; readonly reason: string }
+  | { readonly kind: 'denied'; readonly reason: string }
+  | { readonly kind: 'invalid'; readonly issue: string }
+  | { readonly kind: 'out-of-scope'; readonly operation: string }
+  | { readonly kind: 'failed'; readonly reason: string }
+  | { readonly kind: 'stopped' };
+
+export interface Client<Ops> {
+  readonly call: <Name extends keyof Ops & string>(
+    operation: Name,
+    input: InputOf<Ops[Name]>,
+  ) => Promise<CallResult<OutputOf<Ops[Name]>>>;
+}
+
+export type Verdict = 'approve' | 'reject';
+
+export interface Hold {
+  readonly holdID: string;
+  readonly actor: Actor;
+  readonly operation: string;
+  readonly input: JsonValue;
+  readonly reason: string;
+  readonly atMs: number;
+}
+
+export type Settlement =
+  | { readonly kind: 'done'; readonly value: unknown }
+  | { readonly kind: 'rejected' }
+  | { readonly kind: 'failed'; readonly reason: string }
+  | { readonly kind: 'invalid'; readonly issue: string }
+  | { readonly kind: 'already-settled'; readonly verdict: Verdict }
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'not-owner' }
+  | { readonly kind: 'stopped' };
+
+export interface Shutdown {
+  readonly closed: readonly string[];
+
+  // Worker passes still running when the stop timeout ran out.
+  readonly abandoned: readonly string[];
+  readonly errors: readonly string[];
+}
+
+export interface Running<Ops> {
+  readonly kind: 'running';
+  readonly installationID: string;
+  readonly actors: () => readonly Actor[];
+  readonly client: <const Grant extends keyof Ops & string>(
+    actor: Actor,
+    grant: readonly Grant[],
+  ) => Client<Pick<Ops, Grant>>;
+
+  // Only an actor with the role `owner` settles.
+  readonly settle: (actor: Actor, holdID: string, verdict: Verdict) => Promise<Settlement>;
+  readonly holds: () => readonly Hold[];
+  readonly history: (query: EventQuery) => readonly EventEnvelope[];
+
+  // Resolves once no worker pass is running.
+  readonly idle: () => Promise<void>;
+
+  // Whether every erasure so far is scrubbed from the files on disk.
+  readonly cleanup: () => Cleanup;
+  readonly stop: () => Promise<Shutdown>;
+}
+
+// Pending means an erasure committed but its bytes may still be on disk, because the scrub has not
+// yet succeeded. Core retries on its own until it does.
+export type Cleanup =
+  | { readonly kind: 'clean' }
+  | {
+      readonly kind: 'pending';
+      readonly sinceMs: number;
+      readonly attempts: number;
+      readonly lastError: string;
+    };
+
+export type StartStep = 'build' | 'check' | 'migrate' | 'project';
+
+export interface Failed {
+  readonly kind: 'failed';
+  readonly step: StartStep;
+  readonly error: string;
+  readonly closed: readonly string[];
+}
+
+export type Started<Ops> = Running<Ops> | Failed;

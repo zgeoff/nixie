@@ -28,6 +28,14 @@
         "typescript": "catalog:",
       },
     },
+    "packages/core": {
+      "name": "@heynixie/core",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+      },
+    },
     "packages/events": {
       "name": "@heynixie/events",
       "version": "0.0.0",
@@ -44,6 +52,18 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/storage": "workspace:*",
+      },
+    },
+    "testbeds/core": {
+      "name": "@heynixie/core-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "testbeds/events": {
@@ -131,6 +151,10 @@
     "@eslint/object-schema": ["@eslint/object-schema@3.0.5", "", {}, "sha512-vqTaUEgxzm+YDSdElad6PiRoX4t8VGDjCtt05zn4nU810UIx/uNEV7/lZJ6KwFThKZOzOxzXy48da+No7HZaMw=="],
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.7.3", "", { "dependencies": { "@eslint/core": "^1.2.1", "levn": "^0.4.1" } }, "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q=="],
+
+    "@heynixie/core": ["@heynixie/core@workspace:packages/core"],
+
+    "@heynixie/core-testbed": ["@heynixie/core-testbed@workspace:testbeds/core"],
 
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
 
