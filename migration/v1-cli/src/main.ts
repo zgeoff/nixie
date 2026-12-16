@@ -3,6 +3,7 @@ import { buildNixieFeatures, openNixieKeyRing } from '@heynixie/nixie';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
+import { v1Loop } from '@heynixie/v1-loop';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
@@ -18,12 +19,13 @@ if (parsed.kind === 'invalid') {
 
   process.exitCode = 64;
 } else {
-  // Memory's quotes copy imported conversation messages, so both import in the same run.
+  // Memory's quotes copy imported conversation messages, so both import in the same run. The loop
+  // reads the imported messages, so it runs after the conversation.
   const keywordIndex = openKeywordIndex();
 
   const outcome = await runImport(
     parsed.options,
-    [v1Reminders(), v1Notebook(), v1Conversation(), v1Memory()],
+    [v1Reminders(), v1Notebook(), v1Conversation(), v1Loop(), v1Memory()],
     { features: buildNixieFeatures({ keywordIndex }), openKeyRing: openNixieKeyRing },
   ).finally(() => {
     keywordIndex.close();
