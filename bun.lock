@@ -168,6 +168,7 @@
       "dependencies": {
         "@heynixie/core": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
       },
       "devDependencies": {
@@ -332,6 +333,20 @@
         "@heynixie/model-loop": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@orpc/client": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "testbeds/code": {
+      "name": "@heynixie/code-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/code": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
@@ -616,6 +631,8 @@
     "@heynixie/api-testbed": ["@heynixie/api-testbed@workspace:testbeds/api"],
 
     "@heynixie/code": ["@heynixie/code@workspace:packages/code"],
+
+    "@heynixie/code-testbed": ["@heynixie/code-testbed@workspace:testbeds/code"],
 
     "@heynixie/contract": ["@heynixie/contract@workspace:packages/contract"],
 
