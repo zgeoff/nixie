@@ -17,8 +17,9 @@ export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 export type NixieOperations = OperationsOf<NixieFeatures>;
 
 // The operations each role's client may name. Any other name is out of scope before policy runs.
-export const nixieGrants = {
-  owner: [
+// Frozen, so no caller can widen a role's grant at run time.
+export const nixieGrants = Object.freeze({
+  owner: Object.freeze([
     'conversation.post',
     'conversation.read',
     'conversation.forget',
@@ -27,8 +28,8 @@ export const nixieGrants = {
     'reminders.reschedule',
     'reminders.cancel',
     'reminders.forget',
-  ],
-  assistant: [
+  ] as const),
+  assistant: Object.freeze([
     'conversation.post',
     'conversation.read',
     'reminders.set',
@@ -36,10 +37,8 @@ export const nixieGrants = {
     'reminders.reschedule',
     'reminders.cancel',
     'reminders.forget',
-  ],
-} as const satisfies Readonly<
-  Record<'owner' | 'assistant', readonly (keyof NixieOperations & string)[]>
->;
+  ] as const),
+}) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations & string)[]>>;
 
 export type NixieGrant = (typeof nixieGrants)[keyof typeof nixieGrants][number];
 

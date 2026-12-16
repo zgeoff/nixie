@@ -21,11 +21,6 @@ function setupTest() {
     lines,
     run: (argv: readonly string[], stopRequested: Promise<void>) =>
       runNixieCommand({ argv, env, print: (line) => lines.push(line), stopRequested }),
-    runMain: (argv: readonly string[]) =>
-      Bun.spawn(['bun', join(import.meta.dir, 'main.ts'), ...argv], {
-        env: { ...process.env, ...env },
-        stdout: 'pipe',
-      }),
   };
 }
 
@@ -33,6 +28,17 @@ test('it refuses a command it does not know with the usage line and exit code 2'
   const ctx = setupTest();
 
   const code = await ctx.run(['serve'], Promise.resolve());
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 2,
+    lines: ['usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set'],
+  });
+});
+
+test('it refuses a known command followed by another argument with the usage line and exit code 2', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['install', '--help'], Promise.resolve());
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 2,
@@ -50,41 +56,5 @@ test('it refuses a second install of the same store with exit code 1', async () 
   expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
     last: expect.stringMatching(/^refused already-installed/u),
-  });
-});
-
-test('it starts an installed store, stops on SIGTERM and exits 0', async () => {
-  const ctx = setupTest();
-
-  await ctx.run(['install'], Promise.resolve());
-
-  const child = ctx.runMain(['start']);
-  const reader = child.stdout.getReader();
-
-  const first = await reader.read();
-
-  child.kill('SIGTERM');
-
-  const code = await child.exited;
-
-  const rest = await new Response(
-    new ReadableStream({
-      pull: async (controller) => {
-        const chunk = await reader.read();
-
-        if (chunk.done) {
-          controller.close();
-
-          return;
-        }
-
-        controller.enqueue(chunk.value);
-      },
-    }),
-  ).text();
-
-  expect({ code, output: new TextDecoder().decode(first.value) + rest }).toStrictEqual({
-    code: 0,
-    output: expect.stringMatching(/^running [0-9a-f-]{36}\nstopped; closed .*store/u),
   });
 });

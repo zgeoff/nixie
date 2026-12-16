@@ -9,7 +9,7 @@ export {
 
 export { installNixie } from './install-nixie.ts';
 export { nixieActorRoles } from './nixie-actor-roles.ts';
-export type { NixieConfig, NixieDeps } from './nixie-config.ts';
+export type { NixieConfig, NixieDeps, NixieInstallDeps } from './nixie-config.ts';
 export { openNixieKeyRing, type OpenedKeyRing } from './open-nixie-key-ring.ts';
 
 export {

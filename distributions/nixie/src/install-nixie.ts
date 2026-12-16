@@ -3,11 +3,11 @@ import type { Installed } from '@heynixie/core';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { buildNixieFeatures } from './build-nixie-features.ts';
 import { nixieActorRoles } from './nixie-actor-roles.ts';
-import type { NixieConfig, NixieDeps } from './nixie-config.ts';
+import type { NixieConfig, NixieInstallDeps } from './nixie-config.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 
 // Creates a fresh installation with the owner and assistant actors. Refuses a store that already holds one.
-export function installNixie(config: NixieConfig, deps: NixieDeps = {}): Installed {
+export function installNixie(config: NixieConfig, deps: NixieInstallDeps = {}): Installed {
   const opened = openNixieKeyRing(config.rootKeyPath);
 
   if (opened.kind === 'refused') {

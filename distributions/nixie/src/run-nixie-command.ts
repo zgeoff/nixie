@@ -14,7 +14,8 @@ export interface CommandIO {
 const usage =
   'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set';
 
-// Returns the process exit code: 0 done, 1 refused or failed, 2 a usage mistake.
+// Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
+// usage mistake.
 export async function runNixieCommand(io: CommandIO): Promise<number> {
   const dataPath = io.env['NIXIE_DATA_PATH'];
   const rootKeyPath = io.env['NIXIE_ROOT_KEY_PATH'];
@@ -23,6 +24,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   if (
     dataPath === undefined ||
     rootKeyPath === undefined ||
+    io.argv.length !== 1 ||
     (command !== 'install' && command !== 'start')
   ) {
     io.print(usage);
@@ -61,5 +63,16 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   io.print(`stopped; closed ${shutdown.closed.join(', ')}`);
 
-  return shutdown.errors.length === 0 && shutdown.abandoned.length === 0 ? 0 : 1;
+  const cleanup = started.cleanup();
+
+  if (cleanup.kind === 'pending') {
+    io.print(
+      `cleanup pending: forgotten bytes may remain in ${dataPath} until the next start (${cleanup.lastError})`,
+    );
+  }
+
+  const isClean =
+    shutdown.errors.length === 0 && shutdown.abandoned.length === 0 && cleanup.kind === 'clean';
+
+  return isClean ? 0 : 1;
 }

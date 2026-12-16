@@ -8,9 +8,11 @@ export interface NixieConfig {
   readonly rootKeyPath: string;
 }
 
-export interface NixieDeps {
+export interface NixieInstallDeps {
   readonly clock?: Clock;
+}
 
+export interface NixieDeps extends NixieInstallDeps {
   // Replaces the standard policy, which allows every granted call.
   readonly policy?: Policy<NixieOperations>;
 }
