@@ -1,0 +1,121 @@
+import { isOneOf, isRecord } from '@zgeoff/std';
+import type { Effort, ProviderAPI, ProviderCredential, ProviderProfile } from '../types.ts';
+
+const APIS = ['anthropic-messages', 'openai-responses'] as const satisfies readonly ProviderAPI[];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly Effort[];
+const LIFETIMES = ['short', 'long'] as const;
+
+export type ParsedProfile =
+  | { readonly kind: 'valid'; readonly profile: ProviderProfile }
+  | { readonly kind: 'invalid'; readonly issue: string };
+
+// Reads a profile from plain settings, such as a distribution's environment. Each refusal names the
+// setting and how to fix it, and never repeats a value, since a misplaced key could sit in one.
+export function parseProviderProfile(input: unknown): ParsedProfile {
+  if (!isRecord(input)) {
+    return { kind: 'invalid', issue: 'pass the provider settings as an object' };
+  }
+
+  const api = input['api'];
+  const model = input['model'];
+  const baseURL = input['baseURL'];
+  const effort = input['effort'];
+  const cacheLifetime = input['cacheLifetime'] ?? 'short';
+
+  if (typeof api !== 'string' || !isOneOf(api, APIS)) {
+    return { kind: 'invalid', issue: 'set api to anthropic-messages or openai-responses' };
+  }
+
+  if (typeof model !== 'string' || model.trim() === '') {
+    return { kind: 'invalid', issue: "set model to the provider's model ID" };
+  }
+
+  if (typeof effort !== 'string' || !isOneOf(effort, EFFORTS)) {
+    return { kind: 'invalid', issue: 'set effort to low, medium, high or xhigh' };
+  }
+
+  if (typeof cacheLifetime !== 'string' || !isOneOf(cacheLifetime, LIFETIMES)) {
+    return { kind: 'invalid', issue: 'set cacheLifetime to short or long' };
+  }
+
+  const urlIssue = pickBaseURLIssue(baseURL);
+
+  if (urlIssue !== null || typeof baseURL !== 'string') {
+    return { kind: 'invalid', issue: urlIssue ?? 'set baseURL' };
+  }
+
+  const credential = parseCredential(api, input);
+
+  if (typeof credential === 'string') {
+    return { kind: 'invalid', issue: credential };
+  }
+
+  return {
+    kind: 'valid',
+    profile: { api, model, baseURL, credential, effort, cacheLifetime },
+  };
+}
+
+// The guest's request carries the whole URL, so a credential in it would reach the guest.
+function pickBaseURLIssue(baseURL: unknown): string | null {
+  const url = typeof baseURL === 'string' ? URL.parse(baseURL) : null;
+
+  if (
+    typeof baseURL !== 'string' ||
+    url === null ||
+    (url.protocol !== 'https:' && url.protocol !== 'http:')
+  ) {
+    return "set baseURL to the provider's https URL";
+  }
+
+  if (url.username !== '' || url.password !== '') {
+    return 'baseURL holds a user name or password: put the credential in its file instead';
+  }
+
+  if (url.search !== '' || url.hash !== '' || baseURL.includes('?') || baseURL.includes('#')) {
+    return 'baseURL holds a query or fragment: give an origin and a path only';
+  }
+
+  return null;
+}
+
+// A Claude plan takes the Messages API, and a ChatGPT plan the Responses API through the model
+// gateway's plan route, which holds the login of the account it names.
+function parseCredential(
+  api: ProviderAPI,
+  input: Readonly<Record<string, unknown>>,
+): ProviderCredential | string {
+  const kind = input['credential'] ?? 'api_key';
+
+  if (kind === 'api_key') {
+    return { kind };
+  }
+
+  if (kind === 'claude_plan') {
+    return api === 'anthropic-messages'
+      ? { kind }
+      : 'a claude_plan credential takes api anthropic-messages';
+  }
+
+  if (kind !== 'chatgpt_plan') {
+    return 'set credential to api_key, claude_plan or chatgpt_plan';
+  }
+
+  if (api !== 'openai-responses') {
+    return 'a chatgpt_plan credential takes api openai-responses';
+  }
+
+  const accountID = input['accountID'];
+  const planType = input['planType'];
+
+  if (
+    typeof accountID !== 'string' ||
+    accountID === '' ||
+    typeof planType !== 'string' ||
+    planType === ''
+  ) {
+    return "a chatgpt_plan credential needs accountID and planType, from the model gateway's login";
+  }
+
+  return { kind, accountID, planType };
+}
