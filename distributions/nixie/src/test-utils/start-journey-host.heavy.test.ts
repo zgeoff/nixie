@@ -765,11 +765,10 @@ test.skipIf((process.env['NIXIE_ENCODER_DIR'] ?? '') === '')(
     const byKeyword = await first.served.memory.find({ query: 'honey insects' });
 
     expect({
-      byMeaning,
-      byKeyword: byKeyword.items.map((item) => item.text),
-    }).toStrictEqual({
-      byMeaning: expect.arrayContaining(['The owner keeps bees in the orchard.']),
-      byKeyword: expect.not.arrayContaining(['The owner keeps bees in the orchard.']),
-    });
+      isFoundByMeaning: byMeaning.includes('The owner keeps bees in the orchard.'),
+      isFoundByKeyword: byKeyword.items.some(
+        (item) => item.text === 'The owner keeps bees in the orchard.',
+      ),
+    }).toStrictEqual({ isFoundByMeaning: true, isFoundByKeyword: false });
   },
 );

@@ -24,7 +24,7 @@ test('it installs a fresh store with a new root key when no imported store is na
       rootKeyPath: join(ctx.folder, 'root.key'),
     },
     key: 32,
-    again: expect.not.stringMatching(/^installed$/u),
+    again: 'refused',
   });
 });
 
