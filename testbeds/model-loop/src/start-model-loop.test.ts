@@ -896,6 +896,46 @@ test("it reads no forget into the loop's own upkeep or a settled hold", async ()
   }).toStrictEqual({ erasures: 2, isCleared: false, isReadable: true });
 });
 
+test('it tells the model what the owner decided on a held call when the turn renews after a forget', async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'water the ferns' } }] },
+      { text: 'Noted.' },
+      { calls: [{ name: 'notes_write', input: { text: 'the safe word' } }] },
+      { text: 'That waits for your approval.' },
+      { text: 'It is noted now.' },
+    ],
+    { holdWord: 'safe' },
+  );
+
+  await ctx.host.say('Remind me to water the ferns.');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Note the safe word.');
+  await ctx.host.runWorkers();
+
+  const ferns = ctx.host.readHistory().find((event) => event.kind === 'notes.written');
+
+  await ctx.host.forgetNote(ferns?.subject.id ?? '');
+  await ctx.host.runWorkers();
+
+  const [hold] = ctx.host.holds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'approve');
+  await ctx.host.runWorkers();
+
+  const texts = ctx.readTexts(ctx.requests.length - 1);
+
+  expect({
+    requests: ctx.requests.length,
+    isRenewed: texts.some((text) => text.includes('Remind me to water the ferns.')),
+    notice: texts.at(-1),
+  }).toStrictEqual({
+    requests: 5,
+    isRenewed: true,
+    notice: expect.stringContaining('was approved, and it ran.'),
+  });
+});
+
 test('it erases the input of a held write the owner approved once the owner forgets what it made', async () => {
   const ctx = await setupTest(
     [
