@@ -6,7 +6,7 @@ import type { CodeOperations, FileItem } from '@heynixie/code';
 import { install, start, systemClock } from '@heynixie/core';
 import type { Actor, CallContext, Client, EventEnvelope, Running, Store } from '@heynixie/core';
 import { openLocalKeyRing } from '@heynixie/events';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedDamagedAttachment, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { setupTestSandboxes } from '@heynixie/sandbox/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -75,6 +75,19 @@ export async function startCode(image: string) {
       const store = openStore(dataPath);
 
       seedStaleProjections(store);
+
+      store.close();
+
+      running = await openRunning(plan);
+    },
+
+    // Stops, flips a bit of one stored file on disk, as a bad sector would, and starts again.
+    damageStoredFile: async (file: string) => {
+      await running.stop();
+
+      const store = openStore(dataPath);
+
+      seedDamagedAttachment(store, file);
 
       store.close();
 

@@ -293,3 +293,58 @@ test.skipIf(!hasPythonImage)(
     });
   },
 );
+
+test('it tells the model a damaged input file is damaged, not forgotten, and runs nothing', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.assistant().call('code.run', {
+    language: 'bash',
+    program: 'printf "radish" > out/radish.txt',
+  });
+
+  const file =
+    made.kind === 'done' && made.value.kind === 'ran' ? (made.value.files[0]?.file ?? '') : '';
+
+  await ctx.damageStoredFile(file);
+
+  const result = await ctx.assistant().call('code.run', {
+    language: 'bash',
+    program: 'cat radish.txt',
+    files: [{ path: 'radish.txt', file }],
+  });
+
+  expect({ result, created: ctx.created.length }).toStrictEqual({
+    result: {
+      kind: 'done',
+      value: {
+        kind: 'refused',
+        message: `The stored copy of the file ${file} is damaged, so nixie cannot read it.`,
+      },
+    },
+    created: 1,
+  });
+});
+
+test('it answers a read of a damaged file as damaged, not as missing', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.assistant().call('code.run', {
+    language: 'bash',
+    program: 'printf "radish" > out/radish.txt',
+  });
+
+  const file =
+    made.kind === 'done' && made.value.kind === 'ran' ? (made.value.files[0]?.file ?? '') : '';
+
+  await ctx.damageStoredFile(file);
+
+  const read = await ctx.owner().call('code.read-file', { file });
+
+  expect(read).toStrictEqual({
+    kind: 'done',
+    value: {
+      kind: 'damaged',
+      message: `The stored copy of the file ${file} is damaged, so nixie cannot read it.`,
+    },
+  });
+});

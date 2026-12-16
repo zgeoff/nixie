@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/core';
 import { isRecord } from '@zgeoff/std';
+import { describeUnreadable } from '../run/describe-unreadable.ts';
 
 export interface StoredFile {
   readonly file: string;
@@ -11,14 +12,19 @@ export interface StoredFile {
   readonly content: Uint8Array<ArrayBuffer>;
 }
 
-// A file the caller's scope holds, or one a send handed to it, with its name and bytes. Undefined
-// for an unknown file, another scope's file, and a forgotten one.
+export type StoredRead =
+  | { readonly kind: 'found'; readonly stored: StoredFile }
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'damaged'; readonly message: string };
+
+// A file the caller's scope holds, or one a send handed to it, with its name and bytes. An unknown
+// file, another scope's file and a forgotten one are not found; a damaged one says so.
 export function readStoredFile(
   tx: ReadTx,
   scope: string,
   file: string,
   isSentFileVisible: boolean,
-): StoredFile | undefined {
+): StoredRead {
   const isSentShown = isSentFileVisible ? 1 : 0;
 
   const row = tx.get(
@@ -34,14 +40,18 @@ export function readStoredFile(
   const run = row?.['run_id'];
 
   if (typeof eventID !== 'string' || typeof run !== 'string') {
-    return undefined;
+    return { kind: 'not-found' };
   }
 
   const payload = tx.readPayload(eventID);
   const content = tx.readAttachment(eventID, file);
 
-  if (payload.kind !== 'present' || content.kind !== 'present') {
-    return undefined;
+  if (payload.kind === 'damaged' || content.kind === 'damaged') {
+    return { kind: 'damaged', message: describeUnreadable(file, 'damaged') };
+  }
+
+  if (payload.kind === 'erased' || content.kind === 'erased') {
+    return { kind: 'not-found' };
   }
 
   const paths = payload.payload['paths'];
@@ -53,12 +63,15 @@ export function readStoredFile(
   const path = isRecord(entry) && typeof entry['path'] === 'string' ? entry['path'] : file;
 
   return {
-    file,
-    run,
-    eventID,
-    name: path.slice(path.lastIndexOf('/') + 1),
-    bytes: Number(row?.['bytes']),
-    mediaType: String(row?.['media_type']),
-    content: content.bytes,
+    kind: 'found',
+    stored: {
+      file,
+      run,
+      eventID,
+      name: path.slice(path.lastIndexOf('/') + 1),
+      bytes: Number(row?.['bytes']),
+      mediaType: String(row?.['media_type']),
+      content: content.bytes,
+    },
   };
 }

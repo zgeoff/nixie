@@ -2,6 +2,7 @@ import type { ReadTx } from '@heynixie/core';
 import type { FileSpec } from '@heynixie/sandbox';
 import { WORK_DIRECTORY } from '../constants.ts';
 import type { CodeRunFileInput, UsedInput } from '../types.ts';
+import { describeUnreadable } from './describe-unreadable.ts';
 
 export type InputFiles =
   | {
@@ -39,7 +40,7 @@ export function readInputFiles(
     const opened = tx.readAttachment(eventID, entry.file);
 
     if (opened.kind !== 'present') {
-      return { kind: 'refused', message: `The file ${entry.file} was forgotten.` };
+      return { kind: 'refused', message: describeUnreadable(entry.file, opened.kind) };
     }
 
     files.push({ path: `${WORK_DIRECTORY}/${entry.path}`, content: opened.bytes });

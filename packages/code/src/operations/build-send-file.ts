@@ -15,12 +15,13 @@ export function buildSendFile(
     parse: parseSendFileInput,
     prepare: (_input, _signal, scope) => Promise.resolve(pickScope(scope.context)),
     run(tx, input, scope) {
-      const stored = readStoredFile(tx, scope, input.file, false);
+      const read = readStoredFile(tx, scope, input.file, false);
 
-      if (stored === undefined) {
-        return { kind: 'not-found' };
+      if (read.kind !== 'found') {
+        return read;
       }
 
+      const stored = read.stored;
       const runRef = { type: RUN_SUBJECT_TYPE, id: stored.run };
 
       const sent = tx.append({

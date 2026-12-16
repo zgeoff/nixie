@@ -11,16 +11,18 @@ export function buildReadFile(): Operation<CodeFileInput, ReadFileOutput, string
     parse: parseFileInput,
     prepare: (_input, _signal, scope) => Promise.resolve(pickScope(scope.context)),
     run(tx, input, scope) {
-      const stored = readStoredFile(tx, scope, input.file, true);
+      const read = readStoredFile(tx, scope, input.file, true);
 
-      return stored === undefined
-        ? { kind: 'not-found' }
-        : {
-            kind: 'file',
-            name: stored.name,
-            mediaType: stored.mediaType,
-            content: Buffer.from(stored.content).toString('base64'),
-          };
+      if (read.kind !== 'found') {
+        return read;
+      }
+
+      return {
+        kind: 'file',
+        name: read.stored.name,
+        mediaType: read.stored.mediaType,
+        content: Buffer.from(read.stored.content).toString('base64'),
+      };
     },
   });
 }

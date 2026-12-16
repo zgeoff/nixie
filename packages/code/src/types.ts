@@ -54,7 +54,8 @@ export type ReadFileOutput =
       // the file's bytes, base64
       readonly content: string;
     }
-  | { readonly kind: 'not-found' };
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'damaged'; readonly message: string };
 
 export interface SendFileInput {
   readonly file: string;
@@ -71,7 +72,8 @@ export interface SentFile {
 
 export type SendFileOutput =
   | ({ readonly kind: 'sent'; readonly run: string } & SentFile)
-  | { readonly kind: 'not-found' };
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'damaged'; readonly message: string };
 
 export interface ForgetRunInput {
   readonly run: string;

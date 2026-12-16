@@ -1,10 +1,10 @@
 import { operation } from '@heynixie/core';
-import type { Operation } from '@heynixie/core';
+import type { Operation, WriteTx } from '@heynixie/core';
 import { CODE_KINDS, RUN_SUBJECT_TYPE } from '../constants.ts';
 import { parseCodeRunInput } from '../inputs/parse-code-run-input.ts';
 import type { CodeRunPlan } from '../run/prepare-code-run.ts';
 import { prepareCodeRun } from '../run/prepare-code-run.ts';
-import type { CodeRunInput, CodeRunOutput, PreparedRun } from '../types.ts';
+import type { CodeRunInput, CodeRunOutput, PreparedRun, UsedInput } from '../types.ts';
 
 // The run stores the program's output and files in one sealed event, but only when every input it
 // read is still stored, so a forget during the run leaves no copy of a forgotten file.
@@ -19,15 +19,10 @@ export function buildRunCode(
         return prepared;
       }
 
-      const lost = prepared.inputs.find(
-        (used) => tx.readAttachment(used.eventID, used.file).kind !== 'present',
-      );
+      const lost = readLostInput(tx, prepared.inputs);
 
-      if (lost !== undefined) {
-        return {
-          kind: 'refused',
-          message: `The file ${lost.file} was forgotten during the run, so nixie kept nothing from it.`,
-        };
+      if (lost !== null) {
+        return { kind: 'refused', message: lost };
       }
 
       const runID = tx.newID();
@@ -74,4 +69,21 @@ export function buildRunCode(
       };
     },
   });
+}
+
+// Says why an input the program read can no longer be read, or null when every one can.
+function readLostInput(tx: WriteTx, inputs: readonly UsedInput[]): string | null {
+  for (const used of inputs) {
+    const opened = tx.readAttachment(used.eventID, used.file);
+
+    if (opened.kind === 'erased') {
+      return `The file ${used.file} was forgotten during the run, so nixie kept nothing from it.`;
+    }
+
+    if (opened.kind === 'damaged') {
+      return `The stored copy of the file ${used.file} is damaged, so nixie kept nothing from the run.`;
+    }
+  }
+
+  return null;
 }
