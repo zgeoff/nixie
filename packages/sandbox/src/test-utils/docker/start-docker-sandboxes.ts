@@ -5,6 +5,7 @@ import { serveRelay } from '../relay/serve-relay.ts';
 import type { RootProfile } from './build-create-argv.ts';
 import { OWNER_LABEL, buildCreateArgv } from './build-create-argv.ts';
 import { buildDockerSandbox } from './build-docker-sandbox.ts';
+import { requireImage } from './require-image.ts';
 import { requireDocker, runDocker } from './run-docker.ts';
 
 export interface DockerSandboxesConfig {
@@ -56,6 +57,7 @@ async function createSandbox(config: DockerSandboxesConfig, spec: SandboxSpec): 
     return removal.done;
   };
 
+  await requireImage(config.dockerPath, spec.image);
   await requireDocker(config.dockerPath, 'create', buildCreateArgv(name, spec, config.root));
 
   const sandbox = buildDockerSandbox({ target, id, spec, destroy });
