@@ -7,8 +7,10 @@ import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { installNixie } from '../install-nixie.ts';
+import { buildTaskRoute } from './build-task-route.ts';
 import { collectToolResults } from './collect-tool-results.ts';
 import { startJourneyHost } from './start-journey-host.ts';
+import type { JourneyHostPlan } from './start-journey-host.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-journey-'));
@@ -24,10 +26,14 @@ async function setupTest() {
 
   invariant(installed.kind === 'installed', 'the install was refused');
 
-  const start = async (rulesText: string, answers: readonly ScriptedAnswer[]) => {
-    const api = buildScriptedFetch(answers);
+  // Starts the journey host on this store with the owner's rules and the provider's API.
+  const startOn = async (
+    plan: Pick<JourneyHostPlan, 'rulesText' | 'api' | 'definitionsDir'> &
+      Partial<Pick<JourneyHostPlan, 'port'>>,
+  ) => {
+    const api = plan.api;
 
-    const host = await startJourneyHost({ folder, dataPath, rootKeyPath, rulesText, api });
+    const host = await startJourneyHost({ folder, dataPath, rootKeyPath, port: 0, ...plan });
 
     // The owner's view of the conversation through the served API, one entry per message.
     const readTexts = async () => {
@@ -46,10 +52,28 @@ async function setupTest() {
         { timeoutMs: 50_000 },
       );
 
-    return { ...host, api, readTexts, waitForMessages };
+    return {
+      ...host,
+      api,
+      readTexts,
+      waitForMessages,
+      port: Number(new URL(host.running.url ?? '').port),
+    };
   };
 
-  return { start };
+  const start = (rulesText: string, answers: readonly ScriptedAnswer[]) =>
+    startOn({ rulesText, api: buildScriptedFetch(answers) });
+
+  const writeSkill = async (name: string, skillText: string) => {
+    const definitionsDir = join(folder, 'definitions');
+
+    await Bun.write(join(definitionsDir, 'nixie.yaml'), `format: 7\nskills: [${name}]\n`);
+    await Bun.write(join(definitionsDir, 'skills', name, 'SKILL.md'), skillText);
+
+    return definitionsDir;
+  };
+
+  return { start, startOn, writeSkill };
 }
 
 test('it remembers a fact through the sandboxed model guest and hands the tool result back to the model, over the served API', async () => {
@@ -293,5 +317,357 @@ test("it refuses the model's memory write under the owner's deny rule, keeps not
         text: expect.stringContaining("The owner's rules refuse this call"),
       },
     ],
+  });
+});
+
+test('it recalls a remembered fact into the model request after a restart, for a device enrolled before it, and leaves it out once the owner forgets it', async () => {
+  const ctx = await setupTest();
+
+  const rulesText = ['allow-memory-writes:', '  outcome: allow', '  effects: [memory_write]'].join(
+    '\n',
+  );
+
+  const first = await ctx.start(rulesText, [
+    buildMessagesStream({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_journey_5',
+          name: 'memory_remember',
+          input: { text: 'The owner keeps bees at hive-plot-QX7ZK.', subject: 'owner' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await first.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'My bees are at hive-plot-QX7ZK.',
+  });
+
+  await first.waitForMessages(2);
+  await first.stop();
+
+  const api = buildScriptedFetch([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Your bees are at hive-plot-QX7ZK.' }],
+      stopReason: 'end_turn',
+    }),
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'I hold nothing about your bees.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const second = await ctx.startOn({ rulesText, api, port: first.port });
+
+  await first.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Where are my bees?',
+  });
+
+  await second.waitForMessages(4);
+
+  const found = await first.served.memory.find({ query: 'bees hive' });
+
+  const [item] = found.items;
+
+  invariant(item !== undefined, 'the remembered fact did not survive the restart');
+
+  await first.served.memory.forget({ item: item.itemID, version: item.version });
+
+  await first.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'And now, where are my bees?',
+  });
+
+  await second.waitForMessages(6);
+
+  const texts = await second.readTexts();
+  const after = await first.served.memory.find({ query: 'bees hive' });
+
+  expect({
+    recalledAfterRestart: api.requests[0]?.body.includes(
+      'The owner keeps bees at hive-plot-QX7ZK.',
+    ),
+    afterForget: api.requests[1]?.body.includes('The owner keeps bees at hive-plot-QX7ZK.'),
+    found: after.items,
+    lastReply: texts.at(-1),
+  }).toStrictEqual({
+    recalledAfterRestart: true,
+    afterForget: false,
+    found: [],
+    lastReply: 'I hold nothing about your bees.',
+  });
+});
+
+test("it shows the model the owner's skill on its first call of a tool the skill covers, then runs the retried call", async () => {
+  const ctx = await setupTest();
+
+  const definitionsDir = await ctx.writeSkill(
+    'seedlings',
+    '---\nname: seedlings\ndescription: Times the watering of seedlings.\ncovered-tools: [reminder.set]\n---\nSet each reminder for early morning.\n',
+  );
+
+  const dueAtMs = Date.now() + 86_400_000;
+
+  const call = {
+    type: 'tool_use',
+    name: 'reminders_set',
+    input: { text: 'Water the seedlings', dueAtMs },
+  } as const;
+
+  const api = buildScriptedFetch([
+    buildMessagesStream({ blocks: [{ ...call, id: 'toolu_journey_6a' }], stopReason: 'tool_use' }),
+    buildMessagesStream({ blocks: [{ ...call, id: 'toolu_journey_6b' }], stopReason: 'tool_use' }),
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Set.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const host = await ctx.startOn({
+    rulesText: ['allow-scheduling:', '  outcome: allow', '  effects: [schedule]'].join('\n'),
+    api,
+    definitionsDir,
+  });
+
+  await host.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Remind me to water the seedlings.',
+  });
+
+  await host.waitForMessages(2);
+
+  const listed = await host.served.reminders.list({});
+
+  expect({
+    catalog: api.requests[0]?.body.includes('seedlings: Times the watering'),
+    results: collectToolResults(api.requests[2]?.body ?? '{}'),
+    reminders: listed.reminders.map((reminder) => [reminder.text, reminder.state]),
+  }).toStrictEqual({
+    catalog: true,
+    results: [
+      {
+        toolUseID: 'toolu_journey_6a',
+        isError: true,
+        text: expect.stringMatching(
+          /^reminders_set did not run\. The skill seedlings covers it\./u,
+        ),
+      },
+      { toolUseID: 'toolu_journey_6b', isError: false, text: expect.any(String) },
+    ],
+    reminders: [['Water the seedlings', 'scheduled']],
+  });
+});
+
+test('it runs a task the model delegates in its own sandboxed guest, and the owner reads its report and the activity over the served API', async () => {
+  const ctx = await setupTest();
+
+  const conversation = buildScriptedFetch([
+    buildMessagesStream({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_journey_7',
+          name: 'tasks_start',
+          input: { name: 'Seeds', brief: 'Find which seeds want sowing this week.', tools: [] },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'I have started a task on it.' }],
+      stopReason: 'end_turn',
+    }),
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'The task says to sow the beans.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const task = buildScriptedFetch([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Sow the beans this week.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const host = await ctx.startOn({
+    rulesText: ['allow-writes:', '  outcome: allow', '  effects: [write]'].join('\n'),
+    api: buildTaskRoute('Seeds', task, conversation),
+  });
+
+  await host.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'What should I sow?',
+  });
+
+  await host.waitForMessages(4);
+
+  const texts = await host.readTexts();
+  const activity = await host.served.activity.list({ limit: 200 });
+
+  expect({
+    texts,
+    taskRequests: task.requests.length,
+    taskActivity: activity.entries
+      .filter((entry) => entry.subject.type === 'task')
+      .map((entry) => [entry.kind, entry.actor]),
+  }).toStrictEqual({
+    texts: [
+      'What should I sow?',
+      'I have started a task on it.',
+      'Report from the task "Seeds":\n\nSow the beans this week.',
+      'The task says to sow the beans.',
+    ],
+    taskRequests: 1,
+    taskActivity: [
+      ['tasks.started', 'assistant'],
+      ['tasks.replied', 'system'],
+      ['tasks.ended', 'system'],
+    ],
+  });
+});
+
+test('it runs a task the model scheduled once nixie starts again after its time passed while stopped', async () => {
+  const ctx = await setupTest();
+
+  const rulesText = ['allow-scheduling:', '  outcome: allow', '  effects: [schedule]'].join('\n');
+  const atMs = Date.now() + 5000;
+
+  const first = await ctx.start(rulesText, [
+    buildMessagesStream({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_journey_8',
+          name: 'tasks_schedule',
+          input: {
+            name: 'Watering',
+            brief: 'Check whether the raised beds need water.',
+            tools: [],
+            at: new Date(atMs).toISOString(),
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'I scheduled the check.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  await first.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Check the raised beds in a moment.',
+  });
+
+  await first.waitForMessages(2);
+  await first.stop();
+
+  await waitFor(
+    () => {
+      expect(Date.now()).toBeGreaterThan(atMs);
+    },
+    { timeoutMs: 10_000 },
+  );
+
+  const task = buildScriptedFetch([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'The beds are dry.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const conversation = buildScriptedFetch([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'The watering check says the beds are dry.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const second = await ctx.startOn({
+    rulesText,
+    api: buildTaskRoute('Watering', task, conversation),
+  });
+
+  await second.waitForMessages(4);
+
+  const texts = await second.readTexts();
+
+  expect(texts).toStrictEqual([
+    'Check the raised beds in a moment.',
+    'I scheduled the check.',
+    'Report from the task "Watering":\n\nThe beds are dry.',
+    'The watering check says the beds are dry.',
+  ]);
+});
+
+test("it compacts a full context into the model's summary, continues from it, and erases the summary once the owner forgets a message it covers", async () => {
+  const ctx = await setupTest();
+
+  const api = buildScriptedFetch([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Leeks like deep trenches.' }],
+      stopReason: 'end_turn',
+      usage: { input: 170_000, output: 9, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+    }),
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'SUMMARY-MARKER-71: the owner plants leeks in trenches.' }],
+      stopReason: 'end_turn',
+    }),
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Earth them up in a month.' }],
+      stopReason: 'end_turn',
+    }),
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Water them weekly.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const host = await ctx.startOn({
+    rulesText: ['allow-reads:', '  outcome: allow', '  effects: [read]'].join('\n'),
+    api,
+  });
+
+  const planted = await host.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'I planted LEEK-ROW-42 in trenches.',
+  });
+
+  await host.waitForMessages(2);
+
+  await host.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'What next for the leeks?',
+  });
+
+  await host.waitForMessages(4);
+  await host.served.conversation.forget({ messageID: planted.messageID });
+
+  await host.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'And after that?',
+  });
+
+  await host.waitForMessages(6);
+
+  const continued = api.requests[2]?.body ?? '';
+  const afterForget = api.requests[3]?.body ?? '';
+
+  expect({
+    requests: api.requests.length,
+    continuedFromSummary: continued.includes('SUMMARY-MARKER-71'),
+    keptRecentExchange: continued.includes('LEEK-ROW-42'),
+    summaryAfterForget: afterForget.includes('SUMMARY-MARKER-71'),
+    originalAfterForget: afterForget.includes('LEEK-ROW-42'),
+  }).toStrictEqual({
+    requests: 4,
+    continuedFromSummary: true,
+    keptRecentExchange: true,
+    summaryAfterForget: false,
+    originalAfterForget: false,
   });
 });

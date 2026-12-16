@@ -25,6 +25,12 @@ export interface JourneyHostPlan {
 
   // The provider's API, which only the host broker reaches.
   readonly api: ScriptedFetch;
+
+  // 0 picks a free port; a restart passes the port it had, so an enrolled device reaches it again.
+  readonly port: number;
+
+  // The owner's definitions folder, as NIXIE_DEFINITIONS_DIR names it.
+  readonly definitionsDir?: string;
 }
 
 export interface JourneyHost {
@@ -84,7 +90,8 @@ export async function startJourneyHost(plan: JourneyHostPlan): Promise<JourneyHo
       dataPath: plan.dataPath,
       rootKeyPath: plan.rootKeyPath,
       rules: rules.rules,
-      serve: { port: 0 },
+      serve: { port: plan.port },
+      ...(plan.definitionsDir === undefined ? {} : { definitionsDir: plan.definitionsDir }),
     },
     { model: model.model },
   );
