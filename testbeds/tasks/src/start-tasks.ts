@@ -16,6 +16,7 @@ import type {
   JsonValue,
   Operation,
   OperationsOf,
+  PolicyCall,
   Rule,
   Running,
   Store,
@@ -41,6 +42,7 @@ export interface TasksHostOptions {
 
   // The rule for notes.write. Allows every call when left out.
   readonly notesWriteRule?: Rule<{ readonly text: string }>;
+  readonly hopLimit?: number;
 }
 
 // The tools a task may hold: notes, a stand-in feature that knows nothing of tasks.
@@ -71,6 +73,8 @@ const ASSISTANT_GRANT = [
   'tasks.schedule',
   'tasks.jobs',
   'tasks.unschedule',
+  'tasks.message',
+  'tasks.send',
 ] as const;
 
 const OWNER_GRANT = [
@@ -188,6 +192,24 @@ export async function startTasks(options: TasksHostOptions) {
       running = await openRunning(plan, actors);
     },
 
+    // Stops core, marks the tasks projection stale as a version bump does, and starts again, so
+    // the start rebuilds the tasks rows from the log.
+    restartWithRebuild: async () => {
+      binding.running = null;
+
+      await running.stop();
+
+      const store = openStore(plan.dataPath);
+
+      store.transaction((sql) => {
+        sql.run("UPDATE events_projections SET stale = 1 WHERE owner = 'tasks'");
+      });
+
+      store.close();
+
+      running = await openRunning(plan, actors);
+    },
+
     stop: async () => {
       await running.stop();
 
@@ -241,6 +263,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     ownerZone: plan.ownerZone ?? 'Australia/Sydney',
     readLastOwnerMessageAtMs: (tx) => inbox.readLastMessageAtMs(tx, actors?.owner.actorID ?? ''),
     ...(plan.slots === undefined ? {} : { slots: plan.slots }),
+    ...(plan.hopLimit === undefined ? {} : { hopLimit: plan.hopLimit }),
     cleanupEveryMs: 60_000,
   });
 
@@ -409,6 +432,8 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'tasks.jobs': allow,
       'tasks.unschedule': allow,
       'tasks.forget-job': allow,
+      'tasks.message': allow,
+      'tasks.send': allowOwnTask,
       'loop.interrupt': allow,
       'loop.transcript': allow,
     },
@@ -426,4 +451,11 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
 
 function allow(): Decision {
   return { kind: 'allow' };
+}
+
+// A task speaks only as itself.
+function allowOwnTask(call: PolicyCall<{ readonly from: string }>): Decision {
+  return call.context.taskID === call.input.from
+    ? { kind: 'allow' }
+    : { kind: 'deny', reason: 'a task sends only as itself' };
 }

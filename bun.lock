@@ -72,6 +72,7 @@
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
+        "@heynixie/v1-tasks": "workspace:*",
       },
     },
     "migration/v1-conversation": {
@@ -144,6 +145,23 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-tasks": {
+      "name": "@heynixie/v1-tasks",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/tasks": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
         "@heynixie/core": "workspace:*",
@@ -793,6 +811,8 @@
     "@heynixie/v1-notebook": ["@heynixie/v1-notebook@workspace:migration/v1-notebook"],
 
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
+
+    "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 
     "@heynixie/web": ["@heynixie/web@workspace:packages/web"],
 
