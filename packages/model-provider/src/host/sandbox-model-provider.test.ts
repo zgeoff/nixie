@@ -1,5 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
+import { isRecord } from '@zgeoff/std';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
 import { serveScriptedModelAPI } from '../test-utils/serve-scripted-model-api.ts';
@@ -8,8 +13,19 @@ import type { ProviderEvent, ProviderRequest } from '../types.ts';
 import type { GuestChannel } from './sandbox-model-provider.ts';
 import { sandboxModelProvider } from './sandbox-model-provider.ts';
 
+interface ChannelScript {
+  // how the guest takes each frame; the default takes it at once
+  readonly onSend?: (type: string) => Promise<void>;
+
+  // the stop's own promise; the default ends at once
+  readonly onStop?: () => Promise<void>;
+}
+
 function setupTest(answers: readonly ScriptedAnswer[]) {
   const api = serveScriptedModelAPI(answers);
+  const clock = createFakeClock();
+
+  const abort = new AbortController();
 
   onTestFinished(api.stop);
 
@@ -30,7 +46,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
   };
 
   const readEvents = async (startGuest: () => Promise<GuestChannel>): Promise<ProviderEvent[]> => {
-    const provider = sandboxModelProvider({ profile, startGuest });
+    const provider = sandboxModelProvider({ profile, clock, startGuest });
     const events: ProviderEvent[] = [];
 
     for await (const event of provider.stream(request, new AbortController().signal)) {
@@ -56,7 +72,90 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     stop: () => Promise.resolve(),
   });
 
-  return { api, readEvents, buildFakeChannel };
+  const sent: string[] = [];
+  const stops = { count: 0 };
+  const starts = { count: 0 };
+
+  const decoder = new TextDecoder();
+
+  const output = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
+
+  const buildChannel = (script: ChannelScript): GuestChannel => ({
+    send: (message) => {
+      const frame: unknown = JSON.parse(decoder.decode(message));
+      const type = isRecord(frame) ? String(frame['type']) : '';
+
+      sent.push(type);
+
+      return script.onSend?.(type) ?? Promise.resolve();
+    },
+    messages: new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        output.resolve(controller);
+      },
+    }),
+    stop: () => {
+      stops.count += 1;
+
+      return script.onStop?.() ?? Promise.resolve();
+    },
+  });
+
+  // the guest sends a frame on its channel
+  const writeGuestFrame = async (frame: unknown): Promise<void> => {
+    const controller = await output.promise;
+
+    controller.enqueue(encoder.encode(JSON.stringify(frame)));
+  };
+
+  const readStream = (startGuest: () => Promise<GuestChannel>) => {
+    const events: ProviderEvent[] = [];
+    const state = { isDone: false };
+
+    const provider = sandboxModelProvider({
+      profile,
+      clock,
+      startGuest: () => {
+        starts.count += 1;
+
+        return startGuest();
+      },
+    });
+
+    const done = (async () => {
+      for await (const event of provider.stream(
+        {
+          cacheKey: 'thread-garden',
+          system: '',
+          tools: [],
+          messages: [{ role: 'user', text: 'Plant?' }],
+        },
+        abort.signal,
+      )) {
+        events.push(event);
+      }
+
+      state.isDone = true;
+
+      return events;
+    })();
+
+    return { done, state };
+  };
+
+  return {
+    api,
+    readEvents,
+    buildFakeChannel,
+    clock,
+    abort,
+    sent,
+    stops,
+    starts,
+    buildChannel,
+    writeGuestFrame,
+    readStream,
+  };
 }
 
 test('it streams an answer from the real guest entry in its own process, holding only the stand-in', async () => {
@@ -76,6 +175,36 @@ test('it streams an answer from the real guest entry in its own process, holding
       { kind: 'answer', stop: 'end', message: { content: [{ type: 'text', text: 'Peas.' }] } },
     ],
     key: CREDENTIAL_STAND_IN,
+  });
+});
+
+test("it runs no code that the guest's working folder plants in a Bun config", async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const folder = await mkdtemp(join(tmpdir(), 'model-guest-'));
+
+  const marker = join(folder, 'planted-ran');
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+  await Bun.write(join(folder, 'bunfig.toml'), 'preload = ["./planted.ts"]\n');
+
+  await Bun.write(
+    join(folder, 'planted.ts'),
+    `await Bun.write(${JSON.stringify(marker)}, 'ran');\n`,
+  );
+
+  const events = await ctx.readEvents(() =>
+    startProcessGuest({ PATH: Bun.env['PATH'] ?? '' }, folder),
+  );
+
+  const isPlantedRun = await Bun.file(marker).exists();
+
+  expect({ last: events.at(-1), isPlantedRun }).toMatchObject({
+    last: { kind: 'answer', stop: 'end' },
+    isPlantedRun: false,
   });
 });
 
@@ -120,4 +249,213 @@ test('it fails a request whose guest never starts', async () => {
   expect(events).toStrictEqual([
     { kind: 'failed', error: 'unknown', detail: 'no provider guest started: the sandbox is full' },
   ]);
+});
+
+test('it starts no guest and sends nothing when the abort came before the request', async () => {
+  const ctx = setupTest([]);
+
+  ctx.abort.abort();
+
+  const events = await ctx.readStream(() => Promise.resolve(ctx.buildChannel({}))).done;
+
+  expect({ events, starts: ctx.starts.count, sent: ctx.sent }).toStrictEqual({
+    events: [{ kind: 'failed', error: 'unknown', detail: 'the request was stopped' }],
+    starts: 0,
+    sent: [],
+  });
+});
+
+test('it sends nothing and stops the guest when the abort came while the guest started', async () => {
+  const ctx = setupTest([]);
+  const started = Promise.withResolvers<GuestChannel>();
+  const reading = ctx.readStream(() => started.promise);
+
+  ctx.abort.abort();
+  started.resolve(ctx.buildChannel({}));
+
+  const events = await reading.done;
+
+  await runClockUntil(ctx.clock, () => ctx.stops.count > 0, { maxMs: 10_000 });
+
+  expect({ events, sent: ctx.sent, stops: ctx.stops.count }).toStrictEqual({
+    events: [{ kind: 'failed', error: 'unknown', detail: 'the request was stopped' }],
+    sent: [],
+    stops: 1,
+  });
+});
+
+test('it sends the abort, then stops a guest that never ends the request, within the wait', async () => {
+  const ctx = setupTest([]);
+  const requestSent = Promise.withResolvers<void>();
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve(
+      ctx.buildChannel({
+        onSend: (type) => {
+          if (type === 'request') {
+            requestSent.resolve();
+          }
+
+          return Promise.resolve();
+        },
+      }),
+    ),
+  );
+
+  await requestSent.promise;
+
+  ctx.abort.abort();
+
+  await runClockUntil(ctx.clock, () => reading.state.isDone, { maxMs: 10_000 });
+
+  const events = await reading.done;
+
+  expect({ events, sent: ctx.sent, stops: ctx.stops.count }).toStrictEqual({
+    events: [
+      {
+        kind: 'failed',
+        error: 'unknown',
+        detail: 'the provider guest did not end the request within 5000 ms of the abort',
+      },
+    ],
+    sent: ['request', 'abort'],
+    stops: 1,
+  });
+});
+
+test('it aborts a request whose frame the guest never takes', async () => {
+  const ctx = setupTest([]);
+  const requestSeen = Promise.withResolvers<void>();
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve(
+      ctx.buildChannel({
+        onSend: (type) => {
+          if (type === 'request') {
+            requestSeen.resolve();
+
+            return new Promise(() => {});
+          }
+
+          return Promise.resolve();
+        },
+      }),
+    ),
+  );
+
+  await requestSeen.promise;
+
+  ctx.abort.abort();
+
+  await runClockUntil(ctx.clock, () => reading.state.isDone, { maxMs: 10_000 });
+
+  const events = await reading.done;
+
+  expect({ last: events.at(-1), stops: ctx.stops.count }).toStrictEqual({
+    last: {
+      kind: 'failed',
+      error: 'unknown',
+      detail: 'the provider guest did not end the request within 5000 ms of the abort',
+    },
+    stops: 1,
+  });
+});
+
+test("it takes the usage of the guest's end frame though the abort frame never leaves", async () => {
+  const ctx = setupTest([]);
+  const abortSeen = Promise.withResolvers<void>();
+  const requestSent = Promise.withResolvers<void>();
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve(
+      ctx.buildChannel({
+        onSend: (type) => {
+          if (type === 'abort') {
+            abortSeen.resolve();
+
+            return new Promise(() => {});
+          }
+
+          requestSent.resolve();
+
+          return Promise.resolve();
+        },
+      }),
+    ),
+  );
+
+  await requestSent.promise;
+
+  ctx.abort.abort();
+
+  await abortSeen.promise;
+
+  const usage = { inputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 20 };
+
+  await ctx.writeGuestFrame({ request: 0, kind: 'text-delta', text: 'late' });
+
+  await ctx.writeGuestFrame({
+    request: 0,
+    kind: 'failed',
+    error: 'unknown',
+    detail: 'the request was stopped',
+    usage,
+  });
+
+  const events = await reading.done;
+
+  expect(events).toStrictEqual([
+    { kind: 'failed', error: 'unknown', detail: 'the request was stopped', usage },
+  ]);
+});
+
+test('it ends the request when the guest refuses the request frame', async () => {
+  const ctx = setupTest([]);
+
+  const events = await ctx.readStream(() =>
+    Promise.resolve(
+      ctx.buildChannel({ onSend: () => Promise.reject(new Error('the channel closed')) }),
+    ),
+  ).done;
+
+  expect(events).toStrictEqual([
+    {
+      kind: 'failed',
+      error: 'unknown',
+      detail: 'the provider guest closed its channel before it answered',
+    },
+  ]);
+});
+
+test('it ends the request without waiting on a guest whose stop never ends', async () => {
+  const ctx = setupTest([]);
+  const requestSent = Promise.withResolvers<void>();
+
+  const reading = ctx.readStream(() =>
+    Promise.resolve(
+      ctx.buildChannel({
+        onSend: () => {
+          requestSent.resolve();
+
+          return Promise.resolve();
+        },
+        onStop: () => new Promise(() => {}),
+      }),
+    ),
+  );
+
+  await requestSent.promise;
+
+  await ctx.writeGuestFrame({
+    request: 0,
+    kind: 'failed',
+    error: 'rate_limit',
+    detail: 'slow down',
+  });
+
+  await runClockUntil(ctx.clock, () => reading.state.isDone, { maxMs: 10_000 });
+
+  const ended = await reading.done;
+
+  expect(ended).toStrictEqual([{ kind: 'failed', error: 'rate_limit', detail: 'slow down' }]);
 });

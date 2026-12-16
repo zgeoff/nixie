@@ -182,6 +182,7 @@ function buildStreamOptions(route: PackageRoute, plan: StreamPlan): SimpleStream
     ...(route.apiKey === undefined ? {} : { apiKey: route.apiKey }),
     ...(route.transport === undefined ? {} : { transport: route.transport }),
     maxRetries: 0,
+    ...(plan.profile.maxTokens === undefined ? {} : { maxTokens: plan.profile.maxTokens }),
     cacheRetention: plan.profile.cacheLifetime,
     sessionId: plan.request.cacheKey,
     disableContinuation: true,

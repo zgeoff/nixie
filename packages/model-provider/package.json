@@ -16,5 +16,8 @@
     "@heynixie/wire": "workspace:*",
     "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }

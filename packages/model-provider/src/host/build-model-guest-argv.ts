@@ -11,8 +11,8 @@ const LAUNCH_SCRIPT = [
   'exec env -i "$@"',
 ].join('\n');
 
-// Bun loads a .env file from the working folder, which the sandbox can write, so the flag that
-// stops it goes straight after Bun, before the entry, where Bun would hand it to the guest instead.
+// Bun loads a .env file and a bunfig.toml, whose preload runs code first, from the working folder,
+// which the sandbox can write. The flags that stop both go straight after Bun, before the entry.
 export function buildModelGuestArgv(bunPath: string, entryPath: string): readonly string[] {
   const marker = MODEL_GUEST_ENVIRONMENT.marker;
 
@@ -24,6 +24,7 @@ export function buildModelGuestArgv(bunPath: string, entryPath: string): readonl
     `${marker.name}=${marker.value}`,
     bunPath,
     '--no-env-file',
+    '--config=/dev/null',
     entryPath,
   ];
 }

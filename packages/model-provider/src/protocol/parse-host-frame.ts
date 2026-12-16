@@ -64,7 +64,21 @@ function parseProfile(value: unknown): ProviderProfile | null {
     return null;
   }
 
-  return { api, model, baseURL, credential, effort, cacheLifetime };
+  const maxTokens = value['maxTokens'];
+
+  if (maxTokens !== undefined && !isRequestNumber(maxTokens)) {
+    return null;
+  }
+
+  return {
+    api,
+    model,
+    baseURL,
+    credential,
+    effort,
+    cacheLifetime,
+    ...(maxTokens === undefined ? {} : { maxTokens }),
+  };
 }
 
 function parseCredential(value: unknown): ProviderCredential | null {

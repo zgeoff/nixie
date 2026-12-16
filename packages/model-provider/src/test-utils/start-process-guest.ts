@@ -6,10 +6,14 @@ import { GUEST_FRAME_LIMIT_BYTES } from '../protocol/constants.ts';
 const ENTRY_PATH = new URL('../guest/main.ts', import.meta.url).pathname;
 
 // Starts the real guest entry as a local process, with no sandbox, as a test's stand-in for a
-// sandbox's spawn. env is the environment the sandbox would give it.
-export function startProcessGuest(env: Readonly<Record<string, string>>): Promise<GuestChannel> {
+// sandbox's spawn. env is the environment the sandbox would give it, and cwd its working folder.
+export function startProcessGuest(
+  env: Readonly<Record<string, string>>,
+  cwd?: string,
+): Promise<GuestChannel> {
   const guest = Bun.spawn([...buildModelGuestArgv(process.execPath, ENTRY_PATH)], {
     env: { ...env },
+    ...(cwd === undefined ? {} : { cwd }),
     stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'ignore',

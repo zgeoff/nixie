@@ -116,6 +116,9 @@ export interface ProviderProfile {
 
   // short keeps the provider's prompt cache for minutes, long for an hour
   readonly cacheLifetime: 'short' | 'long';
+
+  // the most output tokens of one answer; the provider package's own limit for the model when unset
+  readonly maxTokens?: number;
 }
 
 export type SendRequest = (url: string, init: RequestInit) => Promise<Response>;

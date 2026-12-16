@@ -151,8 +151,9 @@ async function writeAnswer(frame: RequestFrame, plan: AnswerPlan): Promise<void>
   }
 }
 
-// Neither the stand-in nor a frame the host would refuse leaves the guest. An API that echoes the
-// stand-in in its error text gets a fixed failure in its place.
+// No single frame that holds the stand-in, or that the host would refuse, leaves the guest, so an
+// API that echoes the stand-in gets a fixed failure. A stand-in split across two deltas still goes
+// out; the stand-in is public, so nothing secret leaks.
 function pickSafeFrame(frame: GuestFrame): GuestFrame {
   const text = JSON.stringify(frame);
 

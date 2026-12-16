@@ -163,6 +163,9 @@
         "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
     "packages/notebook": {
       "name": "@heynixie/notebook",

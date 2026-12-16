@@ -45,6 +45,11 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
   }
 
   const credential = parseCredential(api, input);
+  const maxTokens = input['maxTokens'];
+
+  if (maxTokens !== undefined && !isPositiveInteger(maxTokens)) {
+    return { kind: 'invalid', issue: 'set maxTokens to a whole number above 0, or leave it out' };
+  }
 
   if (typeof credential === 'string') {
     return { kind: 'invalid', issue: credential };
@@ -52,7 +57,15 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
 
   return {
     kind: 'valid',
-    profile: { api, model, baseURL, credential, effort, cacheLifetime },
+    profile: {
+      api,
+      model,
+      baseURL,
+      credential,
+      effort,
+      cacheLifetime,
+      ...(maxTokens === undefined ? {} : { maxTokens }),
+    },
   };
 }
 
@@ -68,6 +81,11 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
     return "set baseURL to the provider's https URL";
   }
 
+  // the broker sends the real key to the base URL, so plain http stays on this machine or network
+  if (url.protocol === 'http:' && !isLocalHost(url.hostname)) {
+    return 'baseURL uses http to a public host: use https, or http only to a loopback or private address';
+  }
+
   if (url.username !== '' || url.password !== '') {
     return 'baseURL holds a user name or password: put the credential in its file instead';
   }
@@ -77,6 +95,16 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
   }
 
   return null;
+}
+
+const PRIVATE_IPV4 = [/^127\./u, /^10\./u, /^192\.168\./u, /^172\.(?:1[6-9]|2\d|3[01])\./u];
+
+function isLocalHost(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname === '[::1]' ||
+    PRIVATE_IPV4.some((pattern) => pattern.test(hostname))
+  );
 }
 
 // A Claude plan takes the Messages API, and a ChatGPT plan the Responses API through the model
@@ -118,4 +146,8 @@ function parseCredential(
   }
 
   return { kind, accountID, planType };
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }

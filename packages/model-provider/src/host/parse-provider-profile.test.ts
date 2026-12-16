@@ -34,6 +34,16 @@ test.each([
     },
     credential: { kind: 'chatgpt_plan', accountID: 'acct-1', planType: 'plus' },
   },
+  {
+    name: 'an http base URL on the loopback address',
+    overrides: { baseURL: 'http://127.0.0.1:8080' },
+    credential: { kind: 'api_key' },
+  },
+  {
+    name: 'an http base URL on a private network address',
+    overrides: { baseURL: 'http://192.168.1.20/gateway' },
+    credential: { kind: 'api_key' },
+  },
 ])('it reads $name', (row) => {
   const ctx = setupTest(row.overrides);
 
@@ -57,6 +67,12 @@ test.each([
     overrides: { baseURL: 'https://model.test/?key=k' },
     issue: 'query or fragment',
   },
+  {
+    name: 'an http base URL to a public host',
+    overrides: { baseURL: 'http://model.test' },
+    issue: 'use https',
+  },
+  { name: 'a maxTokens of 0', overrides: { maxTokens: 0 }, issue: 'set maxTokens' },
   {
     name: 'a base URL that is not http',
     overrides: { baseURL: 'file:///tmp/x' },

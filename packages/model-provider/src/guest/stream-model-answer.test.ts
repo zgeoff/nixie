@@ -316,3 +316,15 @@ test('it ends a stream the caller aborts with a failure', async () => {
 
   expect(events.at(-1)).toMatchObject({ kind: 'failed', detail: 'the request was stopped' });
 });
+
+test("it sends the profile's maxTokens as the answer's output limit", async () => {
+  const ctx = setupTest([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.readEvents({ ...ctx.messagesProfile({ kind: 'api_key' }), maxTokens: 256 });
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
+
+  expect(body).toMatchObject({ max_tokens: 256 });
+});
