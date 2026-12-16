@@ -162,6 +162,18 @@
         "zod": "catalog:",
       },
     },
+    "packages/code": {
+      "name": "@heynixie/code",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "packages/contract": {
       "name": "@heynixie/contract",
       "version": "0.0.0",
@@ -602,6 +614,8 @@
     "@heynixie/api": ["@heynixie/api@workspace:packages/api"],
 
     "@heynixie/api-testbed": ["@heynixie/api-testbed@workspace:testbeds/api"],
+
+    "@heynixie/code": ["@heynixie/code@workspace:packages/code"],
 
     "@heynixie/contract": ["@heynixie/contract@workspace:packages/contract"],
 
