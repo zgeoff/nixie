@@ -5,16 +5,34 @@ test('it returns a message row whose columns have their declared types', () => {
   expect(
     parseMessageRow({
       message_id: 'm-1',
+      event_id: 'e-1',
+      seq: 4,
       at_ms: 5,
       author_kind: 'actor',
       author: 'a-1',
-      text: null,
+      forgotten: 1,
     }),
-  ).toStrictEqual({ message_id: 'm-1', at_ms: 5, author_kind: 'actor', author: 'a-1', text: null });
+  ).toStrictEqual({
+    message_id: 'm-1',
+    event_id: 'e-1',
+    seq: 4,
+    at_ms: 5,
+    author_kind: 'actor',
+    author: 'a-1',
+    forgotten: true,
+  });
 });
 
-test('it throws on a row whose text column is not text or null', () => {
+test('it throws on a row whose forgotten column is neither 0 nor 1', () => {
   expect(() =>
-    parseMessageRow({ message_id: 'm-1', at_ms: 5, author_kind: 'actor', author: 'a-1', text: 7 }),
+    parseMessageRow({
+      message_id: 'm-1',
+      event_id: 'e-1',
+      seq: 4,
+      at_ms: 5,
+      author_kind: 'actor',
+      author: 'a-1',
+      forgotten: 2,
+    }),
   ).toThrow();
 });

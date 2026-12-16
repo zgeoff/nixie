@@ -1,10 +1,13 @@
+import type { WriteTx } from '@heynixie/core';
 import { operation } from '@heynixie/core';
+import invariant from 'tiny-invariant';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
-import { parseMessageRow } from './messages/parse-message-row.ts';
-import type { ForgetInput, Forgotten } from './types.ts';
+import { MESSAGE_COLUMNS, parseMessageRow } from './messages/parse-message-row.ts';
+import type { ForgetInput, Forgotten, MessageSource } from './types.ts';
 
-// Erases every event about the message, so its text can no longer be read from the log or from
-// the conversation's own tables. The message keeps its place, author and time.
+// Erases every event about the message, so its text can no longer be read. The message keeps its
+// place, author and time. A delivered message is a copy: forgetting it leaves the record it copied
+// untouched, and the result names that record so the caller can forget it too.
 export const forgetMessage = operation<ForgetInput, Forgotten>({
   parse(input) {
     if (
@@ -24,7 +27,7 @@ export const forgetMessage = operation<ForgetInput, Forgotten>({
   },
   run(tx, input) {
     const found = tx.get(
-      'SELECT message_id, at_ms, author_kind, author, text FROM conversation_messages WHERE message_id = ?',
+      `SELECT ${MESSAGE_COLUMNS} FROM conversation_messages WHERE message_id = ?`,
       input.messageID,
     );
 
@@ -32,12 +35,36 @@ export const forgetMessage = operation<ForgetInput, Forgotten>({
       return { kind: 'not-found' };
     }
 
-    if (parseMessageRow(found).text === null) {
+    const row = parseMessageRow(found);
+
+    if (row.forgotten) {
       return { kind: 'already-forgotten' };
     }
 
     tx.erase({ subject: { type: MESSAGE_SUBJECT_TYPE, id: input.messageID } });
 
-    return { kind: 'forgotten' };
+    return {
+      kind: 'forgotten',
+      sources: row.author_kind === 'sender' ? readSources(tx, row.message_id, row.author) : [],
+    };
   },
 });
+
+function readSources(tx: WriteTx, messageID: string, sender: string): MessageSource[] {
+  return tx
+    .all(
+      'SELECT source_type, source_id FROM conversation_sources WHERE message_id = ? ORDER BY source_type, source_id',
+      messageID,
+    )
+    .map((source) => {
+      const type = source['source_type'];
+      const id = source['source_id'];
+
+      invariant(
+        typeof type === 'string' && typeof id === 'string',
+        'conversation_sources columns are TEXT',
+      );
+
+      return { sender, type, id };
+    });
+}

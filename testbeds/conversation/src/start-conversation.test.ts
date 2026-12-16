@@ -7,6 +7,7 @@ import { conversation } from '@heynixie/conversation';
 import type { Projection } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
+import { damagePayload } from './damage-payload.ts';
 import { installConversation, startConversation } from './start-conversation.ts';
 
 function setupTest() {
@@ -22,6 +23,7 @@ function setupTest() {
   return {
     folder,
     owner,
+    damagePayload: (eventID: string) => damagePayload(dataPath, eventID),
     startHost: async (inbox: Conversation) => {
       const host = await startConversation({ dataPath, keyRing, clock, owner, inbox });
 
@@ -181,7 +183,7 @@ test('it keeps a forgotten message in place with no text, and erases its event',
 
   const forgotten = await host.client.call('conversation.forget', { messageID });
 
-  expect(forgotten).toStrictEqual({ kind: 'done', value: { kind: 'forgotten' } });
+  expect(forgotten).toStrictEqual({ kind: 'done', value: { kind: 'forgotten', sources: [] } });
 
   const result = await host.client.call('conversation.read', {});
 
@@ -411,5 +413,214 @@ test.each([
   expect({ sent, read }).toStrictEqual({
     sent: { kind: 'failed', reason: expect.any(String) },
     read: { kind: 'done', value: [] },
+  });
+});
+
+test('it posts both items when one sender uses two keys that differ only in a lone surrogate', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('garden.send', {
+    key: '\uD800',
+    text: 'Frost on the cold frame',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+  });
+
+  await host.client.call('garden.send', {
+    key: '\uD801',
+    text: 'Hose left running',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+  });
+
+  const read = await host.client.call('conversation.read', {});
+
+  expect(read).toStrictEqual({
+    kind: 'done',
+    value: [
+      expect.objectContaining({ text: 'Frost on the cold frame' }),
+      expect.objectContaining({ text: 'Hose left running' }),
+    ],
+  });
+});
+
+test('it erases only the copy when a delivered message is forgotten, and names the source it copied', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  const noteID = crypto.randomUUID();
+
+  const sent = await host.client.call('garden.send', {
+    key: 'probe/7',
+    text: 'Soil is dry in bed 3',
+    noteID,
+    failAfter: false,
+  });
+
+  const receipt = sent.kind === 'done' && sent.value.kind === 'accepted' ? sent.value.receipt : '';
+
+  const forgotten = await host.client.call('conversation.forget', { messageID: receipt });
+
+  const events = host.running
+    .history({})
+    .map((event) => ({ kind: event.kind, payload: event.payload.kind }));
+
+  expect({ forgotten, events }).toStrictEqual({
+    forgotten: {
+      kind: 'done',
+      value: {
+        kind: 'forgotten',
+        sources: [{ sender: 'garden-bot', type: 'garden.note', id: noteID }],
+      },
+    },
+    events: expect.arrayContaining([
+      { kind: 'garden.noted', payload: 'present' },
+      { kind: 'conversation.received', payload: 'erased' },
+    ]),
+  });
+});
+
+test('it still names the source of a forgotten copy after a projection rebuild', async () => {
+  const ctx = setupTest();
+
+  const before = await ctx.startHost(conversation());
+
+  const noteID = crypto.randomUUID();
+
+  const sent = await before.client.call('garden.send', {
+    key: 'probe/7',
+    text: 'Soil is dry in bed 3',
+    noteID,
+    failAfter: false,
+  });
+
+  const receipt = sent.kind === 'done' && sent.value.kind === 'accepted' ? sent.value.receipt : '';
+
+  await before.running.stop();
+
+  const inbox = conversation();
+
+  const projections: Projection[] = (inbox.projections ?? []).map((projection) => ({
+    owner: projection.owner,
+    name: projection.name,
+    version: 'rebuild-check',
+    kinds: projection.kinds,
+    reset: projection.reset,
+    apply: projection.apply,
+    forget: projection.forget,
+  }));
+
+  const after = await ctx.startHost({ ...inbox, projections });
+  const forgotten = await after.client.call('conversation.forget', { messageID: receipt });
+
+  expect(forgotten).toStrictEqual({
+    kind: 'done',
+    value: {
+      kind: 'forgotten',
+      sources: [{ sender: 'garden-bot', type: 'garden.note', id: noteID }],
+    },
+  });
+});
+
+test('it keeps live message text out of every data file while read still returns it', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('conversation.post', { text: 'sentinel-quartz-lantern-7710' });
+
+  await host.client.call('garden.send', {
+    key: 'probe/7',
+    text: 'sentinel-maple-kettle-3048',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+  });
+
+  const read = await host.client.call('conversation.read', {});
+
+  const files = readdirSync(ctx.folder);
+
+  const holdingText = files.filter((name) =>
+    /sentinel-(?:quartz-lantern-7710|maple-kettle-3048)/u.test(
+      readFileSync(join(ctx.folder, name)).toString('latin1'),
+    ),
+  );
+
+  expect({ read, holdingText }).toStrictEqual({
+    read: {
+      kind: 'done',
+      value: [
+        expect.objectContaining({ state: 'present', text: 'sentinel-quartz-lantern-7710' }),
+        expect.objectContaining({ state: 'present', text: 'sentinel-maple-kettle-3048' }),
+      ],
+    },
+    holdingText: [],
+  });
+
+  expect(files).toIncludeAllMembers(['data.db', 'data.db-wal']);
+});
+
+test('it reports a message whose sealed text is damaged, and keeps the messages around it', async () => {
+  const ctx = setupTest();
+
+  const before = await ctx.startHost(conversation());
+
+  await before.client.call('conversation.post', { text: 'Morning' });
+  await before.client.call('conversation.post', { text: 'Lunch at one' });
+
+  const posted = before.running.history({}).find((event) => event.kind === 'conversation.posted');
+
+  await before.running.stop();
+
+  ctx.damagePayload(posted?.eventID ?? 'missing');
+
+  const after = await ctx.startHost(conversation());
+  const read = await after.client.call('conversation.read', {});
+
+  expect(read).toStrictEqual({
+    kind: 'done',
+    value: [
+      expect.objectContaining({ state: 'damaged', detail: expect.any(String) }),
+      expect.objectContaining({ state: 'present', text: 'Lunch at one' }),
+    ],
+  });
+});
+
+test('it returns messages a page at a time, in order', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('conversation.post', { text: 'One' });
+  await host.client.call('conversation.post', { text: 'Two' });
+  await host.client.call('conversation.post', { text: 'Three' });
+
+  const first = await host.client.call('conversation.read', { limit: 2 });
+
+  const lastID = first.kind === 'done' ? (first.value.at(-1)?.messageID ?? '') : '';
+
+  const next = await host.client.call('conversation.read', { afterMessageID: lastID, limit: 2 });
+
+  expect({ first, next }).toStrictEqual({
+    first: {
+      kind: 'done',
+      value: [expect.objectContaining({ text: 'One' }), expect.objectContaining({ text: 'Two' })],
+    },
+    next: { kind: 'done', value: [expect.objectContaining({ text: 'Three' })] },
+  });
+});
+
+test.each([0, 501, 1.5])('it refuses a page limit of %p', async (limit) => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+  const read = await host.client.call('conversation.read', { limit });
+
+  expect(read).toStrictEqual({
+    kind: 'invalid',
+    issue: 'set limit to a whole number from 1 to 500',
   });
 });

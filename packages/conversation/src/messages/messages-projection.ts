@@ -1,46 +1,53 @@
 import type { EventEnvelope, Projection, Sql } from '@heynixie/core';
 import { POSTED_KIND, RECEIVED_KIND } from '../constants.ts';
-import type { ReceivedOpen } from '../types.ts';
 
-// Writes conversation_messages and conversation_deliveries from conversation's own events. forget
-// works from the envelope alone, because a rebuild calls it for an erased event in place of apply
-// then forget: either way the message keeps its place, author and time, and loses its text.
+// Writes conversation's tables from the envelope alone, so they hold no words, and so a rebuild,
+// which calls forget for an erased event in place of apply then forget, gives the same rows.
 export const messagesProjection: Projection = {
   owner: 'conversation',
   name: 'messages',
-  version: '1',
+  version: '2',
   kinds: [POSTED_KIND, RECEIVED_KIND],
   reset(sql) {
     sql.run('DELETE FROM conversation_deliveries');
+    sql.run('DELETE FROM conversation_sources');
     sql.run('DELETE FROM conversation_messages');
   },
   apply(sql, event) {
-    const text = event.data['text'];
-
-    if (typeof text !== 'string') {
-      throw new TypeError(`${event.kind} ${event.eventID} has no text`);
-    }
-
-    writeMessage(sql, event, text);
+    writeMessage(sql, event, false);
   },
   forget(sql, event) {
-    writeMessage(sql, event, null);
+    writeMessage(sql, event, true);
   },
 };
 
-function writeMessage(sql: Sql, event: EventEnvelope, text: string | null): void {
+function writeMessage(sql: Sql, event: EventEnvelope, forgotten: boolean): void {
   const author = readAuthor(event);
+  const forgottenFlag = forgotten ? 1 : 0;
 
   sql.run(
-    `INSERT INTO conversation_messages (message_id, seq, at_ms, author_kind, author, text) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (message_id) DO UPDATE SET text = excluded.text`,
+    `INSERT INTO conversation_messages (message_id, event_id, seq, at_ms, author_kind, author, forgotten)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (message_id) DO UPDATE SET forgotten = excluded.forgotten`,
     event.subject.id,
+    event.eventID,
     event.seq,
     event.atMs,
     author.kind,
     author.name,
-    text,
+    forgottenFlag,
   );
+
+  for (const reference of event.references) {
+    if (reference.role === 'copies') {
+      sql.run(
+        'INSERT INTO conversation_sources (message_id, source_type, source_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+        event.subject.id,
+        reference.target.type,
+        reference.target.id,
+      );
+    }
+  }
 
   if (author.kind === 'sender') {
     sql.run(
@@ -54,7 +61,7 @@ function writeMessage(sql: Sql, event: EventEnvelope, text: string | null): void
 
 type Author =
   | { readonly kind: 'actor'; readonly name: string }
-  | ({ readonly kind: 'sender'; readonly name: string } & Pick<ReceivedOpen, 'keyDigest'>);
+  | { readonly kind: 'sender'; readonly name: string; readonly keyDigest: string };
 
 function readAuthor(event: EventEnvelope): Author {
   if (event.kind === POSTED_KIND) {

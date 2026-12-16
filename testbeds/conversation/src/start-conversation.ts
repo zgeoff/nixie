@@ -1,6 +1,15 @@
 import type { Conversation, Receive, Received } from '@heynixie/conversation';
 import { conversation } from '@heynixie/conversation';
-import type { Actor, Clock, Feature, KeyRing, Operation, Ref, Store } from '@heynixie/core';
+import type {
+  Actor,
+  Clock,
+  Feature,
+  KeyRing,
+  Operation,
+  Projection,
+  Ref,
+  Store,
+} from '@heynixie/core';
 import { install, operation, start } from '@heynixie/core';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 
@@ -19,8 +28,8 @@ export interface ConversationInstallOptions {
 }
 
 // Starts conversation on a real SQLite file beside two stand-in senders that know nothing of it.
-// garden.send hands one item to its receiver inside the call's transaction, then throws when asked,
-// as a sender would whose own later write failed. garden.forget erases the record the item copied.
+// garden.send records a note, delivers its text in the same transaction, and throws when asked, as a
+// sender whose later write failed. garden.forget erases the note, which the delivery copied.
 export async function startConversation(options: ConversationHostOptions) {
   const started = await start(async (scope) => ({
     store: await scope.open('store', () => openStore(options.dataPath)),
@@ -113,9 +122,22 @@ interface GardenOperations {
   readonly 'garden.forget': Operation<{ readonly noteID: string }, number>;
 }
 
+// The log needs a projection to list garden.noted. The stand-in keeps no tables, so a test reads the
+// note's state from the log.
+const notesProjection: Projection = {
+  owner: 'garden',
+  name: 'notes',
+  version: '1',
+  kinds: ['garden.noted'],
+  reset: () => null,
+  apply: () => null,
+  forget: () => null,
+};
+
 function buildGarden(deliver: Receive): Feature<GardenOperations> {
   return {
     name: 'garden',
+    projections: [notesProjection],
     operations: {
       'garden.send': operation<SendInput, Received>({
         parse: (input) =>
@@ -140,6 +162,12 @@ function buildGarden(deliver: Receive): Feature<GardenOperations> {
               }
             : { kind: 'invalid', issue: 'send key, text, noteID and failAfter' },
         run(tx, input) {
+          tx.append({
+            kind: 'garden.noted',
+            subject: buildNoteRef(input.noteID),
+            payload: { text: input.text },
+          });
+
           const received = deliver(tx, {
             key: input.key,
             text: input.text,

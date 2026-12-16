@@ -1,19 +1,29 @@
 import type { Schema } from '@heynixie/core';
 
+// The tables hold no words. A message's text stays sealed in its event, and conversation.read
+// opens it from there.
 export const conversationSchema: Schema = {
   owner: 'conversation',
   revisions: [
     {
       name: 'create-messages',
       statements: [
-        // text is NULL once the message's event is erased.
         `CREATE TABLE conversation_messages (
           message_id TEXT PRIMARY KEY,
+          event_id TEXT NOT NULL UNIQUE,
           seq INTEGER NOT NULL UNIQUE,
           at_ms INTEGER NOT NULL,
           author_kind TEXT NOT NULL CHECK (author_kind IN ('actor', 'sender')),
           author TEXT NOT NULL,
-          text TEXT
+          forgotten INTEGER NOT NULL CHECK (forgotten IN (0, 1))
+        ) STRICT`,
+
+        // The records a received message copies, from its event's copies references.
+        `CREATE TABLE conversation_sources (
+          message_id TEXT NOT NULL,
+          source_type TEXT NOT NULL,
+          source_id TEXT NOT NULL,
+          PRIMARY KEY (message_id, source_type, source_id)
         ) STRICT`,
 
         // Kept when a message is forgotten, so a sender's retry still gets its first receipt. The

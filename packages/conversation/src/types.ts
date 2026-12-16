@@ -34,6 +34,14 @@ export type ConversationMessage =
       readonly atMs: number;
       readonly author: MessageAuthor;
       readonly state: 'forgotten';
+    }
+  | {
+      // The sealed text would not open. The message is reported, never dropped.
+      readonly messageID: string;
+      readonly atMs: number;
+      readonly author: MessageAuthor;
+      readonly state: 'damaged';
+      readonly detail: string;
     };
 
 export interface PostInput {
@@ -44,14 +52,26 @@ export interface Posted {
   readonly messageID: string;
 }
 
-export type ReadInput = Readonly<Record<never, never>>;
+// Messages come in order. Pass the last message ID of one page as afterMessageID to get the next.
+export interface ReadInput {
+  readonly afterMessageID?: string;
+  readonly limit?: number;
+}
 
 export interface ForgetInput {
   readonly messageID: string;
 }
 
+// A record a forgotten message copied. Forgetting the message leaves the record itself untouched.
+// sender is the name the app gave the receiver that delivered the copy.
+export interface MessageSource {
+  readonly sender: string;
+  readonly type: string;
+  readonly id: string;
+}
+
 export type Forgotten =
-  | { readonly kind: 'forgotten' }
+  | { readonly kind: 'forgotten'; readonly sources: readonly MessageSource[] }
   | { readonly kind: 'already-forgotten' }
   | { readonly kind: 'not-found' };
 
@@ -80,8 +100,15 @@ export interface ReceivedOpen {
 
 export interface MessageRow {
   readonly message_id: string;
+  readonly event_id: string;
+  readonly seq: number;
   readonly at_ms: number;
   readonly author_kind: string;
   readonly author: string;
-  readonly text: string | null;
+  readonly forgotten: boolean;
 }
+
+export type OpenedText =
+  | { readonly kind: 'present'; readonly text: string }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
