@@ -68,6 +68,30 @@ export const TASK_TOOL_SPECS: readonly ToolSpec[] = [
     },
   },
   {
+    name: 'tasks_message',
+    operation: 'tasks.message',
+    description:
+      'Sends a message to a task by its ID, such as an answer to its question or a change to ' +
+      'its brief. A running task reads it after its current turn, and by default wakes for it; ' +
+      "set wake to false to leave it for its next turn. A job's task resting between runs reads " +
+      'it in its next run. An ended task reads nothing, so start a new one instead. Messages ' +
+      'passed back and forth without the owner are limited; past the limit, a task gets the ' +
+      'message without a wake until the owner writes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        to: { type: 'string', description: 'The task ID, as tasks_list gives it.' },
+        text: { type: 'string', description: 'The message, up to 8000 characters.' },
+        wake: {
+          type: 'boolean',
+          description:
+            "false leaves the message for the task's next turn. Leave it out to wake it.",
+        },
+      },
+      required: ['to', 'text'],
+    },
+  },
+  {
     name: 'tasks_schedule',
     operation: 'tasks.schedule',
     description:

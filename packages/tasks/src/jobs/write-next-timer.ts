@@ -1,35 +1,23 @@
 import type { WriteTx } from '@heynixie/core';
 import { TIMER_TOPIC } from '../constants.ts';
-import { pickNextFire } from '../schedule/pick-next-fire.ts';
-import type { Trigger } from '../schedule/types.ts';
 import type { ArmedTimer, Timers } from '../types.ts';
+import { pickNextTimer } from './pick-next-timer.ts';
+import type { NextTimer } from './pick-next-timer.ts';
 
-export interface NextTimer {
-  readonly jobID: string;
-  readonly trigger: Trigger;
-
-  // The slot the timer arms for comes after this time.
-  readonly afterMs: number;
-  readonly zone: string;
-}
-
-// Arms the timer of the job's next slot, keyed by the slot, so a slot is armed once whatever
-// retries. A one-shot has no slot after its own.
+// Arms the timer of the job's next slot, as the slot's pick names it.
 export function writeNextTimer(tx: WriteTx, timers: Timers, next: NextTimer): ArmedTimer {
-  const fire = pickNextFire(next.jobID, next.trigger, next.afterMs, next.zone);
+  const slot = pickNextTimer(next);
 
-  if (fire === null || fire.scheduledFor <= next.afterMs) {
+  if (slot === null) {
     return { key: null, dueAtMs: null };
   }
 
-  const key = `${TIMER_TOPIC}/${fire.dedupeKey}`;
-
   timers.at(tx, {
-    key,
+    key: slot.key,
     topic: TIMER_TOPIC,
-    dueAtMs: fire.scheduledFor,
+    dueAtMs: slot.dueAtMs,
     payload: { jobID: next.jobID },
   });
 
-  return { key, dueAtMs: fire.scheduledFor };
+  return { key: slot.key, dueAtMs: slot.dueAtMs };
 }

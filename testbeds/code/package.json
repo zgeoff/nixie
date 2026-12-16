@@ -1,0 +1,20 @@
+{
+  "name": "@heynixie/code-testbed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/code": "workspace:*",
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/core": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

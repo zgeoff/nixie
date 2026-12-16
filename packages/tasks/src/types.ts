@@ -114,6 +114,9 @@ export interface TurnEnded {
 
 export interface Thread {
   readonly threadID: string;
+
+  // The thread's own system prompt. A thread that leaves it out uses the loop's.
+  readonly system?: string;
   readonly read: (afterMessageID: string | null, limit: number) => Promise<ThreadRead>;
   readonly deliver: (tx: WriteTx, item: ReplyItem) => Replied;
   readonly receiptType: string;
@@ -136,6 +139,9 @@ export interface TasksOptions {
   // The tools a task may be given. A start names some of them, or gets them all.
   readonly tools: readonly ToolSpec[];
 
+  // The system prompt of every task's thread. Leave it out to give tasks the loop's own.
+  readonly system?: string;
+
   readonly timers: Timers;
 
   // The IANA zone a schedule whose zone is owner reads in.
@@ -144,6 +150,9 @@ export interface TasksOptions {
 
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
+
+  // How many messages may pass between tasks and the main thread before one waits for the owner.
+  readonly hopLimit?: number;
   readonly cleanupEveryMs?: number;
 }
 
@@ -184,6 +193,13 @@ export interface TaskRow {
   readonly created_at_ms: number;
   readonly ended_at_ms: number | null;
   readonly cleaned: number;
+
+  // How many messages led to the current run: 0 for a job's fire, the starter's count plus 1 for a
+  // start.
+  readonly hop: number;
+
+  // The newest message of the current run that the task's thread has read, or null for none yet.
+  readonly read_message_id: string | null;
 }
 
 // Operations.
@@ -209,7 +225,10 @@ export type StartTaskOutput =
       readonly kind: 'unknown-tools';
       readonly unknown: readonly string[];
       readonly available: readonly string[];
-    };
+    }
+
+  // The start would pass the hop limit: the owner writes first.
+  | { readonly kind: 'hop-limit'; readonly hopLimit: number };
 
 export interface ListTasksInput {
   // running (the default): tasks still at work. all: every task, ended ones too.
@@ -249,8 +268,48 @@ export interface InboxInput {
 }
 
 export type InboxOutput =
-  | { readonly kind: 'messages'; readonly messages: readonly ThreadMessage[] }
+  | {
+      readonly kind: 'messages';
+
+      // The event that opened the run these messages belong to.
+      readonly runEventID: string;
+      readonly messages: readonly ThreadMessage[];
+    }
   | { readonly kind: 'ended' };
+
+// The main thread's message to a task.
+export interface MessageTaskInput {
+  // A task's ID, as tasks_list shows it.
+  readonly to: string;
+  readonly text: string;
+
+  // false leaves the message for the task's next turn. A task resting between a job's runs reads
+  // it in its next run either way.
+  readonly wake?: boolean;
+}
+
+// A task's message to another task or to the main thread. The task's thread fills from.
+export interface SendTaskMessageInput extends MessageTaskInput {
+  readonly from: string;
+}
+
+// held: past the hop limit; a task gets it with no wake, and the main thread not at all.
+// next-run: the task rests between a job's runs and reads it in its next run.
+export type MessageHold = 'hop-limit' | 'next-run';
+
+export type MessageTaskOutput =
+  | {
+      readonly kind: 'sent';
+      readonly messageID: string;
+      readonly hop: number;
+      readonly woke: boolean;
+      readonly hold: MessageHold | null;
+    }
+  | {
+      readonly kind: 'refused';
+      readonly reason: 'self' | 'not-found' | 'ended' | 'sender-ended';
+      readonly sentence: string;
+    };
 
 // scheduled: its timer is armed. unscheduled: the owner or the assistant took it off. spent: no
 // slot is left, such as a one-shot that fired.
@@ -343,6 +402,9 @@ export interface TaskOperations {
   readonly 'tasks.unschedule': Operation<JobIDInput, UnscheduleJobOutput>;
   readonly 'tasks.forget-job': Operation<JobIDInput, ForgetJobOutput>;
 
+  readonly 'tasks.message': Operation<MessageTaskInput, MessageTaskOutput>;
+  readonly 'tasks.send': Operation<SendTaskMessageInput, MessageTaskOutput>;
+
   // The model loop's reads, through the assistant's client.
   readonly 'tasks.runnable': Operation<Readonly<Record<string, never>>, readonly RunnableTask[]>;
   readonly 'tasks.inbox': Operation<InboxInput, InboxOutput>;
@@ -365,6 +427,9 @@ export interface TaskStartedOpen {
   readonly nameDigest: string;
   readonly briefDigest: string;
   readonly tools: readonly string[];
+
+  // How many messages led to the start. Absent reads as 0.
+  readonly hop?: number;
 }
 
 export interface TaskStartedPayload {
@@ -383,11 +448,46 @@ export interface TaskRepliedPayload {
 
 export interface TaskEndedOpen {
   readonly state: RunEndState;
+
+  // The hop of the report or notice the end delivered to the main thread, absent when it sent none.
+  readonly reportHop?: number;
 }
 
 // A run of a job's task ended, and the task waits for the job's next run.
 export interface TaskRestedOpen {
   readonly state: RunEndState;
+  readonly reportHop?: number;
+}
+
+// A message, on the receiving task's subject, or on the sending task's for one to the main thread.
+// from and to are task IDs or conversation.
+export interface TaskMessagedOpen {
+  readonly from: string;
+  readonly to: string;
+  readonly hop: number;
+
+  // sent: delivered. held: past the hop limit, kept from the main thread. next-run: waits for the
+  // receiver's next run.
+  readonly state: 'sent' | 'held' | 'next-run';
+
+  // true when the message keeps its receiver's run going for another turn.
+  readonly wakes: boolean;
+}
+
+export interface TaskMessagedPayload {
+  readonly text: string;
+}
+
+// The owner was told that messages passed the hop limit.
+export interface TaskLimitedOpen {
+  readonly hop: number;
+}
+
+// The task's thread read its run's messages up to the one named, so a turn that ends knows whether
+// a message came after the ones it read.
+export interface TaskReadOpen {
+  readonly runEventID: string;
+  readonly messageID: string;
 }
 
 // A task was forgotten while a turn of its thread may still run in the process named.
@@ -458,4 +558,7 @@ export type TaskEvent =
   | { readonly kind: 'tasks.skipped'; readonly open: JobSkippedOpen }
   | { readonly kind: 'tasks.queued'; readonly open: JobQueuedOpen }
   | { readonly kind: 'tasks.waited'; readonly open: JobWaitedOpen }
+  | { readonly kind: 'tasks.messaged'; readonly open: TaskMessagedOpen }
+  | { readonly kind: 'tasks.limited'; readonly open: TaskLimitedOpen }
+  | { readonly kind: 'tasks.read'; readonly open: TaskReadOpen }
   | { readonly kind: 'tasks.unscheduled' };

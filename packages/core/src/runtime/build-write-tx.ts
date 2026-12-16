@@ -1,6 +1,15 @@
 import { isDamagedRecord } from '@heynixie/events';
 import { describeError } from '../describe-error.ts';
-import type { Actor, Attempt, EventLog, KeyRing, PayloadOpened, Sql, WriteTx } from '../types.ts';
+import type {
+  Actor,
+  AttachmentOpened,
+  Attempt,
+  EventLog,
+  KeyRing,
+  PayloadOpened,
+  Sql,
+  WriteTx,
+} from '../types.ts';
 import { freezeDeep } from './freeze-deep.ts';
 import { isReadStatement } from './is-read-statement.ts';
 
@@ -73,6 +82,7 @@ export function buildWriteTx(sql: Sql, scope: TxScope): WriteTx {
 
       return opened;
     },
+    readAttachment: (eventID, attachmentID) => openAttachment(sql, scope, eventID, attachmentID),
     attempt: <T>(work: (inner: WriteTx) => T): Attempt<T> => {
       // The scope reads through its own copy of the opened payloads, which a roll back discards.
       const scoped: TxScope = { ...scope, opened: new Map(scope.opened) };
@@ -141,6 +151,47 @@ function openPayload(sql: Sql, scope: TxScope, eventID: string): PayloadOpened {
     return read.kind === 'present'
       ? { kind: 'present', payload: read.payload }
       : { kind: 'erased' };
+  } catch (error) {
+    if (isDamagedRecord(error)) {
+      return { kind: 'damaged', detail: describeError(error) };
+    }
+
+    throw error;
+  }
+}
+
+// A feature opens only its own events' attachments. An erased event has none left, so erasure reads
+// from the event, and an attachment of another event throws as a caller's mistake.
+function openAttachment(
+  sql: Sql,
+  scope: TxScope,
+  eventID: string,
+  attachmentID: string,
+): AttachmentOpened {
+  try {
+    const envelope = scope.log.readEvent(sql, eventID);
+    const [prefix = ''] = envelope?.kind.split('.') ?? [];
+
+    if (envelope === null || scope.feature === null || prefix !== scope.feature) {
+      throw new Error(`open an attachment of this feature's own event, not of ${eventID}`);
+    }
+
+    if (scope.log.readPayload(sql, eventID).kind === 'erased') {
+      return { kind: 'erased' };
+    }
+
+    const owner = sql.get(
+      'SELECT event_id FROM events_attachments WHERE attachment_id = ?',
+      attachmentID,
+    );
+
+    const read = scope.log.readAttachment(sql, attachmentID);
+
+    if (owner?.['event_id'] !== eventID || read.kind === 'missing') {
+      throw new Error(`open an attachment of the event ${eventID}, not ${attachmentID}`);
+    }
+
+    return { kind: 'present', bytes: new Uint8Array(read.bytes) };
   } catch (error) {
     if (isDamagedRecord(error)) {
       return { kind: 'damaged', detail: describeError(error) };
