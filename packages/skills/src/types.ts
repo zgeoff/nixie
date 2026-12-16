@@ -151,6 +151,7 @@ export interface CatalogBlock {
 
 // What the model loop asks a gate before a call runs, and the decision it gets back.
 export interface GateQuery {
+  readonly threadID: string;
   readonly name: string;
   readonly seen: readonly Ref[];
 }
@@ -162,4 +163,8 @@ export type GateDecision =
 // skills.list, called through the assistant's granted client so grants and policy apply.
 export interface SkillsListPorts {
   readonly callList: () => Promise<CallResult<SkillsListOutput>>;
+
+  // v1 gave the conversation's skills to the conversation's model only; a task with no list of its
+  // own, and every other thread, had none.
+  readonly conversationThreadID: string;
 }

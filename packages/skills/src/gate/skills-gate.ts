@@ -9,6 +9,10 @@ export function skillsGate(
   options: SkillsListPorts,
 ): (query: GateQuery, signal: AbortSignal) => Promise<GateDecision> {
   return async (query) => {
+    if (query.threadID !== options.conversationThreadID) {
+      return { kind: 'run' };
+    }
+
     const listed = await options.callList();
 
     if (listed.kind !== 'done') {

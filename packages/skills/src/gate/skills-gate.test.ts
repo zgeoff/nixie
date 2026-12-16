@@ -27,9 +27,13 @@ test('it stops a covered call and names the skills it shows as the sources', asy
           ],
         },
       }),
+    conversationThreadID: 'conversation',
   });
 
-  const decision = await gate({ name: 'notebook_write', seen: [] }, new AbortController().signal);
+  const decision = await gate(
+    { threadID: 'conversation', name: 'notebook_write', seen: [] },
+    new AbortController().signal,
+  );
 
   expect(decision).toStrictEqual({
     kind: 'stop',
@@ -67,10 +71,12 @@ test('it shows only the covering skills the model does not hold', async () => {
           ],
         },
       }),
+    conversationThreadID: 'conversation',
   });
 
   const decision = await gate(
     {
+      threadID: 'conversation',
       name: 'notebook_write',
       seen: [
         { type: 'skill', id: 'garden' },
@@ -88,9 +94,20 @@ test('it shows only the covering skills the model does not hold', async () => {
 });
 
 test.each([
-  ['a tool no skill covers', 'time_now', []],
-  ['a tool whose skills the model holds', 'notebook_write', [{ type: 'skill', id: 'garden' }]],
-])('it lets %s run', async (_case, name, seen) => {
+  ['a tool no skill covers', 'conversation', 'time_now', []],
+  [
+    'a tool whose skills the model holds',
+    'conversation',
+    'notebook_write',
+    [{ type: 'skill', id: 'garden' }],
+  ],
+  [
+    "a task's covered call, as v1 gave a task without a skill list none",
+    'task-7',
+    'notebook_write',
+    [],
+  ],
+])('it lets %s run', async (_case, threadID, name, seen) => {
   const gate = skillsGate({
     callList: () =>
       Promise.resolve({
@@ -108,9 +125,10 @@ test.each([
           ],
         },
       }),
+    conversationThreadID: 'conversation',
   });
 
-  const decision = await gate({ name, seen }, new AbortController().signal);
+  const decision = await gate({ threadID, name, seen }, new AbortController().signal);
 
   expect(decision).toStrictEqual({ kind: 'run' });
 });

@@ -40,6 +40,9 @@ export interface InstructionsHostOptions {
   readonly definitions: Readonly<Record<string, string>>;
   readonly ownerName?: string;
   readonly settings?: Partial<LoopSettings>;
+
+  // The model's context window in tokens; the skill catalog gets 2% of it.
+  readonly contextWindow?: number;
 }
 
 const ASSISTANT_GRANT = [
@@ -293,8 +296,15 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     ],
     system: plan.system,
     tools: TOOL_SPECS,
-    context: [recall, skillsContext({ callList: listSkills, capTokens: 4000 })],
-    gate: skillsGate({ callList: listSkills }),
+    context: [
+      recall,
+      skillsContext({
+        callList: listSkills,
+        conversationThreadID: CONVERSATION_THREAD_ID,
+        contextWindow: plan.contextWindow ?? 200_000,
+      }),
+    ],
+    gate: skillsGate({ callList: listSkills, conversationThreadID: CONVERSATION_THREAD_ID }),
     settings: { everyMs: 1, retryDelayMs: 1, ...plan.settings },
   });
 
