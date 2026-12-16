@@ -2,96 +2,55 @@
   "$schema": "./node_modules/turbo/schema.json",
   // turbo otherwise writes a guidance block into the generated AGENTS.md
   "agentGuidance": false,
-  // every package's tsconfig extends one of the base tsconfigs, and both load the shared
-  // declarations, so a change to one reruns every package's cached typecheck
-  "globalDependencies": [
-    "tsconfig.base.json",
-    "research/tsconfig.base.json",
-    "nixie-test-build.d.ts",
-    "bun-serve-options.d.ts"
-  ],
+  // every package's tsconfig extends the base tsconfig, so a change to it reruns every package's
+  // cached typecheck
+  "globalDependencies": ["tsconfig.base.json"],
   "tasks": {
     "typecheck": {
       // a package typechecks against its dependencies' source, which its own hash leaves out
       "cache": false
     }
   },
+  // turbo checks each package's dependencies, dev dependencies and their dependencies in turn, so
+  // an allow list also bans an indirect path. `bun run boundaries` also fails a package with no
+  // tag, or with a tag that its folder doesn't allow.
   "boundaries": {
     "tags": {
-      // an app's e2e suite runs the other deployables as programs and reads their test helpers, so
-      // an app also depends on them as dev dependencies
-      "app": {
-        "dependencies": {
-          "allow": ["app", "client", "sidecar", "core", "leaking", "feature", "adapter", "lib"]
-        }
-      },
-      "client": {
-        "dependencies": { "allow": ["lib"] }
-      },
-      // the backup job's own source imports libs alone; its e2e suites seed real log data, so its
-      // dev dependencies reach the modules
-      "sidecar": {
-        "dependencies": { "allow": ["core", "leaking", "feature", "lib"] }
-      },
-      // a core module depends only on core modules and libs, so no core module can name a feature
-      "core": {
-        "dependencies": { "allow": ["core", "lib"] }
-      },
-      // a core module that reaches a feature module today, directly or through the modules it
-      // depends on. It has no dependency rule of its own, because turbo checks a package's
-      // transitive dependencies and so cannot take a rule per exception. The deny list keeps what a
-      // module never reaches. The exceptions file holds each direct import of a feature module, and
-      // a test in apps/server fails on a direct dependency that it lacks. The retrofits remove the
-      // tag, so a package tagged core is checked in full
-      "leaking": {
-        "dependencies": {
-          "deny": ["app", "client", "sidecar", "adapter", "guest", "verify", "deploy"]
-        }
-      },
-      // a feature module may also depend on core modules; the tags cannot say which other feature
-      // modules it may reach, so review holds the rule that it reaches only the features it requires
-      "feature": {
-        "dependencies": { "allow": ["core", "leaking", "feature", "lib"] }
-      },
-      "adapter": {
-        "dependencies": { "allow": ["core", "leaking", "feature", "lib"] }
-      },
-      "guest": {
-        "dependencies": { "allow": ["lib"] }
-      },
+      // a pure library with no state, below everything that uses it
       "lib": {
         "dependencies": { "allow": ["lib"] }
       },
-      // a deployment's own program imports the Kubernetes component, which nothing in the
-      // workspace imports and which imports no workspace package
-      "deploy": {
-        "dependencies": { "allow": [] }
+      // storage, events and core: they never name a feature, an adapter or a distribution
+      "core": {
+        "dependencies": { "allow": ["core", "lib"] }
       },
-      // the verify CLI starts the server and the web client behind one origin, and nothing depends
-      // on it
-      "verify": {
+      // a concrete driver of a core port, such as SQLite; only a distribution, migration or a
+      // testbed depends on one
+      "adapter": {
+        "dependencies": { "allow": ["core", "lib"] }
+      },
+      // a feature takes the shapes it needs from core and declares the ports it needs itself, and
+      // never depends on another feature or an adapter, so a distribution can leave any one
+      // feature out
+      "feature": {
+        "dependencies": { "allow": ["core", "lib"] }
+      },
+      // a distribution wires plain packages together; nothing depends on it but migration
+      "distribution": {
+        "dependencies": { "allow": ["core", "lib", "adapter", "feature"] }
+      },
+      // the offline import; nothing outside migration/ depends on it, so deleting migration/ leaves
+      // a working build
+      "migration": {
         "dependencies": {
-          "allow": ["app", "client", "sidecar", "core", "leaking", "feature", "adapter", "lib"]
+          "allow": ["core", "lib", "adapter", "feature", "distribution", "migration"]
         }
       },
-      // the notebook depends on memory and never the other way, so no path that builds a turn's
-      // context can reach a note
-      "memory": {
-        "dependencies": { "deny": ["notebook"] }
-      },
-      "server-only": {
-        "dependents": {
-          "allow": [
-            "app",
-            "sidecar",
-            "core",
-            "leaking",
-            "feature",
-            "adapter",
-            "server-only",
-            "verify"
-          ]
-        }
+      // tests that need a real SQLite store. turbo counts dev dependencies, so a core or feature
+      // package can't list the store even for its tests; its tests on real SQLite live in a testbed
+      // that wires the package to the store. No tag allows a testbed, so nothing depends on one
+      "testbed": {
+        "dependencies": { "allow": ["core", "lib", "adapter", "feature"] }
       }
     }
   }

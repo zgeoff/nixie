@@ -9,7 +9,8 @@
 
 In your rules, set which memory writes need approval. The starter rules allow memory writes. nixie
 applies allowed writes at once and posts a notice. You can undo the write. When an ask rule matches
-or no rule matches, nixie [asks you to approve the write](../architecture/policy/approvals.md).
+or no rule matches, nixie
+[asks you to approve the write](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/policy/approvals.md).
 
 The assistant cites the events that support a memory's text. nixie labels each source by its event
 type.

@@ -11,7 +11,8 @@ nixie runs and recovers its own tasks. The event log is the authoritative record
 approvals, and recorded action outcomes. nixie can rebuild its copy of task progress and control
 state from the log.
 
-See [task claims and recovery](../architecture/core/tasks.md#claims-and-leases).
+See
+[task claims and recovery](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/tasks.md#claims-and-leases).
 
 ## Why
 

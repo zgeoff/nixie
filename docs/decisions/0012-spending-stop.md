@@ -11,7 +11,9 @@ Set each model spending limit once. Use the provider's limit when the provider c
 you want to cap. nixie's model gateway on the host enforces a limit only where no provider can, and
 it refuses new model requests when it cannot account for spending.
 
-See [the model gateway](../architecture/policy/model-gateway.md) for how it counts and refuses.
+See
+[the model gateway](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/policy/model-gateway.md)
+for how it counts and refuses.
 
 ## Why
 

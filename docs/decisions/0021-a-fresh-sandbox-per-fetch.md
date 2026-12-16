@@ -8,7 +8,8 @@
 
 Run each queued fetch in a fresh sandbox.
 
-See [how fetch sandboxes work](../architecture/connectors/outbound-requests.md#the-fetch-sandbox).
+See
+[how fetch sandboxes work](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/connectors/outbound-requests.md#the-fetch-sandbox).
 
 ## Why
 

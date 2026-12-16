@@ -14,8 +14,10 @@ adding a site to a saved password, and using a locked entry. When policy allows 
 rule, nixie can attempt it without asking if the card is unlocked and the safety checks pass. nixie
 relies on any card limit you set with your bank.
 
-Read how nixie [authorizes actions](../architecture/policy/decision-point.md) and
-[handles checkout](../architecture/policy/spending.md).
+Read how nixie
+[authorizes actions](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/policy/decision-point.md)
+and
+[handles checkout](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/policy/spending.md).
 
 ## Why
 

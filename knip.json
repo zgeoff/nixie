@@ -1,99 +1,18 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  // repo-sync delivers .claude/ verbatim, and the CLI loads the SDK contract probes' mods by their
-  // paths, so no import reaches their files
+  // repo-sync delivers .claude/ verbatim, so no import reaches its files
   "ignore": [".claude/**"],
-  "ignoreWorkspaces": ["research/**"],
   // the Bun plugin takes its test files from a `bun test` script, and rig runs the root's tests
-  // and runs each benchmark by its path
-  "bun": { "entry": ["**/*.test.{ts,tsx}", "**/*.bench.ts"] },
+  "bun": { "entry": ["**/*.test.{ts,tsx}"] },
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
-  // the prod target reads the cluster with the kubectl on the caller's PATH, which no package
-  // provides, and a gateway test makes a named pipe with the host's mkfifo
-  "ignoreBinaries": ["kubectl", "mkfifo"],
   "workspaces": {
-    // a test spawns the stub program as its own process, so no import reaches it
-    "modules/log": { "entry": ["src/test-utils/run-stub-*.ts"] },
-    "modules/credentials": { "entry": ["src/test-utils/run-stub-*.ts"] },
-    // the task.yaml format check runs the samples script by its path, so no import reaches it
-    "modules/definitions": { "entry": ["src/run-task-yaml-samples.ts"] },
-    // the backup image runs the bundle of main.ts, and tests spawn the restic stand-in, so no
-    // import reaches either
-    "apps/backup-job": { "entry": ["src/main.ts", "src/test-utils/run-stub-*.ts"] },
-    "libs/testing": { "entry": ["src/test-utils/run-stub-*.ts"] },
-    // the stub fetcher in the server's test utils spawns the site fetcher, so no import reaches it
-    "guests/fetch": { "entry": ["src/main.ts", "src/test-utils/run-site-fetcher.ts"] },
-    // the image build and `bun run models` run the pinned download by its path, so no import
-    // reaches it
-    "adapters/encoder-onnx": { "entry": ["src/run-pinned-download.ts"] },
-    // the nixie image runs the bundle of main.ts, the image build runs the release build, tests
-    // spawn the sops and fetcher stand-ins, and the workflows run the config schema check and the release.json
-    // script, and a package script runs the template step, so no import reaches them
-    // the release builds the model gateway binary from main.ts, so no import reaches it
-    "apps/model-gateway": { "entry": ["src/main.ts"] },
-    "apps/server": {
-      "entry": [
-        "src/main.ts",
-        "src/run-release-build.ts",
-        "src/test-utils/write-previous-release-build.ts",
-        "src/test-utils/write-test-templates.ts",
-        "src/test-utils/write-test-program.ts",
-        "src/test-utils/run-stub-*.ts",
-        "src/run-config-schema-check.ts",
-        "src/run-release-manifest.ts",
-        "src/run-preview-route-config.ts"
-      ]
-    },
-    // the release jobs run the migration check and the schema report by their paths, and the
-    // schema loader reaches each migration file by listing its folder, so no import reaches them
-    "libs/db": {
-      "entry": [
-        "src/run-migration-check.ts",
-        "src/run-schema-report.ts",
-        "src/migrations/[0-9][0-9][0-9][0-9]-*.ts"
-      ]
-    },
-    // the test build runs these in place of main.ts, so no import reaches them
-    "guests/computer": { "entry": ["src/main.ts", "src/test-main.ts", "src/shell/bridge-main.ts"] },
-    "guests/render": { "entry": ["src/main.ts", "src/test-main.ts"] },
-    // the image build bundles the guest's entry and runs the bundle script by its path, so no import
-    // reaches them
-    "guests/loop": { "entry": ["src/main.ts", "src/write-guest-bundle.ts"] },
-    // an eval run is a script a contributor runs by its path
-    "modules/memory": { "entry": ["evals/*/run-*-eval.ts"] },
-    // TanStack Router loads each route file by its path, and Vite loads the PostCSS config by its
-    // name, so no import reaches them
-    // the browser loads the service worker by its own URL, so no import reaches it
-    "apps/web": {
-      "entry": [
-        "src/routes/**/*.tsx",
-        "src/run-device-preview-build.ts",
-        "src/device/preview.tsx",
-        "postcss.config.js",
-        "public/service-worker.js",
-        "public/voice/audio.js"
-      ]
-    },
-    // `bun verify` runs the verify CLI by its path, and the CLI launches the harness and the mailbox
-    // round trip by their paths, so no import reaches any of them
-    "verify": {
-      "entry": [
-        "src/verify/verify.ts",
-        "src/verify/harness/run-verify-harness.ts",
-        "src/verify/mailbox/print-mailbox-round-trip.ts"
-      ]
-    },
-    // rig and chex load their configs and the lane start hooks by path, and the web image build and
-    // the preview doctor run the source lister by its path
+    // the store's tests start the writer helper as a child process by its path
+    "packages/store-sqlite": { "entry": ["src/test-utils/run-store-writer.ts"] },
+    // rig and chex load their configs by path
     ".": {
-      "entry": [
-        "rig.config.ts",
-        "chex.config.ts",
-        "scripts/test-utils/prepare-*-lane.ts",
-        "preview/write-source-blobs.ts"
-      ]
+      "entry": ["rig.config.ts", "chex.config.ts"]
     }
   }
 }

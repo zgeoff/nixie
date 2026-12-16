@@ -12,7 +12,7 @@ task definition version only if your rules allow the change and the agent can ex
 ## Why
 
 - You can reverse the change yourself when
-  [Undo is available](../architecture/core/definitions.md#task-changes-from-the-conversation).
+  [Undo is available](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/definitions.md#task-changes-from-the-conversation).
 - If the agent could use Undo, someone could use instructions on a web page or in a message to trick
   it into restoring a task definition with tools you removed.
 

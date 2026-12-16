@@ -1,129 +1,46 @@
 # Code layout
 
-nixie keeps the rules for the user's work in domain modules. Define an adapter's interface in the
-module that uses it. The server chooses the implementations and connects them, so a module can use
-an outside system without depending on its client library. The web client and sandbox guests use
-shared contracts to cross process boundaries.
+nixie is one Bun workspace. Every package is private, takes the name `@heynixie/<folder>`, and is
+consumed as source through an `exports` map whose `.` points at `src/index.ts`.
 
-Before you move code between packages, add a dependency, or change how the server starts a service,
-find which package owns the code. Check the imports and startup dependencies the change needs.
+## Folders
 
-```mermaid
-flowchart TD
-    Server["Server · apps/server"] --> Modules["Domain modules · modules/"]
-    Server --> Adapters["Adapters · adapters/"]
-    Adapters -->|implement an interface| Modules
-    Server --> Libraries["Shared libraries · libs/"]
-    Modules --> Libraries
-    Adapters --> Libraries
-    Web["Web client · apps/web"] --> Libraries
-    Guests["Sandbox guests · guests/"] --> Libraries
-```
+| Folder           | Holds                                                                            |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `packages/`      | core packages, adapters, features and pure libraries, one package each           |
+| `distributions/` | programs that wire plain packages together; `nixie` is the standard distribution |
+| `migration/`     | the offline import from v1; deleting this folder leaves a working build          |
+| `testbeds/`      | tests that run one package on a real SQLite store; nothing depends on a testbed  |
+| `scripts/`       | repo tooling, such as the boundary checks, outside the workspace                 |
 
-A guest is a program nixie starts inside a sandbox. Use the server, the composition root, to select
-adapters, supply them to modules, and set when the services start and stop.
+## Tags
 
-See the [API](./channels/api.md) for the client boundary and [sandboxes](./connectors/sandboxes.md)
-for the guest boundary. See what runs together in [deployment](./platform/deployment.md) and what
-happens when you turn off a feature in [feature switches](./platform/feature-switches.md).
+Each package names one tag in its `turbo.json`. `turbo boundaries` checks every dependency, dev
+dependency and indirect dependency against the rules in the root `turbo.json`.
 
-## Packages
+| Tag            | Folder           | May depend on                                        |
+| -------------- | ---------------- | ---------------------------------------------------- |
+| `lib`          | `packages/`      | lib                                                  |
+| `core`         | `packages/`      | core, lib                                            |
+| `adapter`      | `packages/`      | core, lib                                            |
+| `feature`      | `packages/`      | core, lib                                            |
+| `distribution` | `distributions/` | core, lib, adapter, feature                          |
+| `migration`    | `migration/`     | core, lib, adapter, feature, distribution, migration |
+| `testbed`      | `testbeds/`      | core, lib, adapter, feature                          |
 
-In product packages, import another workspace package by a name in its `exports` map. Bun loads the
-exported TypeScript source directly. Import the registry and its dependencies through
-`@heynixie/tools/registry`. If the package covers one area, you can keep `.`. The type checker
-refuses subpaths excluded by the package's `exports` map, and Turbo refuses string-literal relative
-`import`s that leave a checked workspace package. Tests check the subpaths and entry files of
-selected packages with several areas.
+No tag allows `migration` outside `migration/`, so the runtime never reaches the import. No tag
+allows `testbed`, so nothing depends on a test package. A feature never depends on another feature
+or an adapter, so a distribution can leave any feature out: a feature declares each port it needs,
+and the distribution wires an implementation in.
 
-Name product packages `@heynixie/<folder>`. Use `workspace:*` for internal dependencies and
-`catalog:` for external dependencies. Pin external versions in the workspace catalog. In the Pulumi
-component, declare the Pulumi SDKs as peers because the deployment supplies them. The API contract
-in `libs/contract` and the component in `deploy/pulumi-k8s` ship to npm with built JavaScript and
-type declarations. The other product packages are private.
+## Checks
 
-Keep deployable programs in `apps/` and sandbox programs in `guests/`. Put types and schemas for
-messages between the host and guests in `libs/wire` so neither side has to import the other's
-implementation. The web client shares the API contract with the server through `libs/contract`.
+| Check                      | Refuses                                                                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run boundaries`       | a dependency that a tag rule bans, an import of a package the importer doesn't list, a relative import that leaves its package, a package with no tag or a tag its folder doesn't allow, a package named unlike its folder, and a wildcard export |
+| `bun run typecheck`        | an import of a path that a package's `exports` map doesn't list                                                                                                                                                                                   |
+| `bun run lint`             | `bun:sqlite` outside the SQLite store and the v1 reader; `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files; `@heynixie/store-sqlite` outside distributions, migration and testbeds                                  |
+| `bun run check:name-leaks` | the folder name of a feature package in the `src/` of a core package                                                                                                                                                                              |
 
-The Compose recipe and Kubernetes manifests live under `deploy/`. The Pulumi component is the
-workspace package there, and its `deploy` tag keeps it independent of other workspace packages. Use
-the CLI in `verify/` to start the server and web client for local checks. Package a test deployment
-with `preview/`. Keep product code independent of the spikes under `research/`, even when you
-include a spike in the workspace for type checking.
-
-Keep packages that only tests and local checks use, such as the mock server, in `testing/`. Product
-code must not import them.
-
-## Dependency boundaries
-
-Keep an outside system's interface with the module that calls it. For example, `modules/sandbox`
-owns the sandbox interface, `adapters/sandbox-imp` implements it, and `apps/server` supplies the
-implementation. In an adapter's production code, limit module dependencies to the module that owns
-the adapter's interface. Put wiring tests beside the code that connects the packages, so they
-exercise the same interfaces as the running service.
-
-Run `bun run boundaries` to check the workspace graph against the tags in Turbo's root
-configuration. Keep module dependencies acyclic and keep adapters out of modules. In a `core`
-module, depend only on core modules and libraries. In a `feature` module, you can also depend on
-other feature modules. In review, check which module owns the adapter's interface. Turbo allows
-adapters to depend on any module. In libraries, the web client, and guests, depend only on libraries
-from the workspace. Keep libraries tagged `server-only`, such as `libs/db`, out of guests and the
-web client. Turbo enforces that restriction. The backup job uses libraries in its service code and
-reaches modules in tests that seed real data.
-
-Keep feature and provider names out of core module and API contract code covered by the name-leak
-check. List exceptions to the name-leak check in the server. The server's name-leak tests reject
-feature modules in a core module's dependencies or dev dependencies. Turbo permits feature
-dependencies for modules tagged `leaking`, subject to a deny list. Use the tag only if the module
-depends on a feature module or another module with the tag. The tests reject the tag otherwise.
-Turbo keeps the memory package from depending on the notebook package.
-
-## Import zones
-
-Keep module specifiers visible to Oxlint. In files Oxlint checks, the `zgeoff/import-zones` rule
-rejects imports of the listed libraries outside their zones and import expressions whose module name
-it cannot determine. Call a restricted library from product code only in the package listed below.
-Import `@earendil-works/pi-ai` only in the loop guest. The guest sends one request and parses the
-provider response inside the sandbox.
-
-| Library                        | Import zone             |
-| ------------------------------ | ----------------------- |
-| imp client                     | `adapters/sandbox-imp`  |
-| atc client                     | `adapters/coding-atc`   |
-| `bun:sqlite`                   | `libs/db`               |
-| ONNX Runtime and its tokenizer | `adapters/encoder-onnx` |
-| CEL                            | `modules/policy`        |
-| `web-push`                     | `adapters/push-webpush` |
-| `@earendil-works/pi-ai`        | `guests/loop`           |
-
-In tests alongside database migrations, Oxlint blocks imports of the migration runner or its entry
-file. Use the migrated test database helper so the test starts from a copy of a template. Read
-credential groups through `modules/credentials` to resolve credential references and pass the
-separate lint check.
-
-## The composition root
-
-The server loads deployment inputs and starts the log writer before it builds the startup graph. A
-part is a named unit of startup that returns a value other parts can use. The server skips startup
-parts for features that are off and the image requirements those parts declare. Declare a required
-dependency on another feature in `requires`. For parts that will start, the planner rejects a
-`requires` entry for a disabled feature and a core part's `needs` entry for a feature part.
-
-Use `needs` for a value that must exist during startup and `uses` for a dependency that need not
-start first. For planned parts, the graph rejects undeclared dependency names and cycles in `needs`.
-Declare each part you read. The part reader rejects undeclared reads and synchronous required reads
-before the requested parts finish starting. Use an optional read when the requested part can be
-absent or still waiting to start. During startup, wait only for earlier parts because the server
-starts parts one at a time and waiting for a later part blocks both. Give the sandbox adapter a
-callback to read the tool endpoint on demand so the endpoint can depend on services backed by the
-adapter without a startup cycle.
-
-Use the graph's completion signal when a caller needs startup to finish. The server can bind HTTP
-while parts are still starting. If a part throws or rejects during startup, the graph rejects
-pending waits and starts no further parts. Register cleanup as the server acquires resources so each
-cleanup stack attempts queued stops in reverse order.
-
-Put test substitutes at the same wiring boundary as the real implementation so the module keeps
-calling the same interface. The server can select the local-process sandbox in a test build. A
-release build refuses that substitute.
+[`turbo.heavy.test.ts`](../../turbo.heavy.test.ts) proves that each check refuses a real violation,
+in a scratch copy of the workspace.
