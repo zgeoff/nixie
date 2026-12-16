@@ -67,6 +67,7 @@ async function runImageCheck(image: string): Promise<number> {
 
     const wrongKey = runDocker(['run', '--rm', ...withKey(otherKey), image, 'start']);
     const missingKey = runDocker(['run', '--rm', ...onVolume, image, 'start']);
+    const encoderCheck = runDocker(['run', '--rm', ...hardened, image, 'check-encoder']);
 
     const served = await runServedCheck(image, withKey(rootKey), folder);
     const delivery = await runDeliveryCheck(image, folder);
@@ -81,6 +82,7 @@ async function runImageCheck(image: string): Promise<number> {
         restart,
         wrongKey,
         missingKey,
+        encoderCheck,
         served,
         ...delivery,
       },
@@ -93,7 +95,7 @@ async function runImageCheck(image: string): Promise<number> {
 
     if (failures.length === 0) {
       console.log(
-        `${image} installs, restarts, refuses a wrong or missing key, serves the owner's client, and delivers a due reminder once`,
+        `${image} installs, restarts, refuses a wrong or missing key, matches by meaning with its encoder, serves the owner's client, and delivers a due reminder once`,
       );
     }
 

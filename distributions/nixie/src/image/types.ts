@@ -26,6 +26,9 @@ export interface ImageObservations {
   readonly wrongKey: RunResult;
   readonly missingKey: RunResult;
 
+  // nixie check-encoder in the image, on the encoder it carries.
+  readonly encoderCheck: RunResult;
+
   // A run with an owner token, which serves the API and the web client on loopback.
   readonly served: ServedObservations;
 

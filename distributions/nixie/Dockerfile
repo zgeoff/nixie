@@ -1,12 +1,20 @@
-# The nixie image: Bun on a slim base and the standard distribution bundled into one file with bun
-# build. It holds no node_modules, no tests and no importer, and runs as a non-root user on a
-# read-only root filesystem, with /data its one writable mount, a tmpfs at /tmp for SQLite's temp
-# files, and the root key mounted as a file.
+# The nixie image: Bun on a slim base, the standard distribution bundled into one file with bun
+# build, the web client's build, and the memory encoder's pinned model files with the ONNX Runtime
+# package the bundle leaves external. It holds no other node_modules, no tests and no importer, and
+# runs as a non-root user on a read-only root filesystem, with /data its one writable mount, a tmpfs
+# at /tmp for SQLite's temp files, and the root key mounted as a file.
 # Build it from the repository root:
 #   docker build -f distributions/nixie/Dockerfile -t nixie .
 
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
 WORKDIR /repo
+
+# the encoder's model files at a fixed revision, each checked against the checksum the repo
+# recorded; a file that differs fails the build. The list and the script go in first, so a source
+# change leaves the download cached
+COPY packages/encoder-onnx/model-files.txt packages/encoder-onnx/model-files.txt
+COPY packages/encoder-onnx/src/download/ packages/encoder-onnx/src/download/
+RUN bun packages/encoder-onnx/src/download/run-pinned-download.ts packages/encoder-onnx/model-files.txt /out/encoder
 
 COPY . .
 
@@ -18,8 +26,21 @@ RUN bun install --frozen-lockfile --ignore-scripts \
   && bun x panda codegen --silent \
   && bun x vite build --outDir /out/app/web --emptyOutDir --logLevel error
 
+# a bundle cannot inline a native addon, so onnxruntime-node sits beside it with its linux-x64
+# binary alone, and onnxruntime-common, the one package it loads
+RUN ORT=$(echo node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-node) \
+  && COMMON=$(echo node_modules/.bun/onnxruntime-common@*/node_modules/onnxruntime-common) \
+  && mkdir -p /out/app/node_modules/onnxruntime-node/bin/napi-v6/linux /out/app/node_modules/onnxruntime-common \
+  && cp -r "$ORT/package.json" "$ORT/dist" /out/app/node_modules/onnxruntime-node/ \
+  && cp -r "$ORT/bin/napi-v6/linux/x64" /out/app/node_modules/onnxruntime-node/bin/napi-v6/linux/ \
+  && cp -r "$COMMON/package.json" "$COMMON/dist" /out/app/node_modules/onnxruntime-common/
+
 FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
 COPY --from=build /out/app/ /app/
+COPY --from=build /out/encoder/ /app/encoder/
+
+# ONNX Runtime reads this when it loads, so it sends no telemetry and logs no telemetry warning
+ENV ORT_DISABLE_TELEMETRY=1
 
 # nixie on the PATH runs a command by its name, so a deployment's scripts call nixie install and
 # never name a file in /app
@@ -39,6 +60,8 @@ ENV NIXIE_DATA_PATH=/data/nixie.db
 ENV NIXIE_ROOT_KEY_PATH=/run/secrets/nixie-root-key
 # the web client nixie serves once the deployment sets NIXIE_OWNER_TOKEN_PATH; unset, it runs headless
 ENV NIXIE_WEB_DIR=/app/web
+# memory searches by meaning with the pinned encoder the image carries
+ENV NIXIE_ENCODER_DIR=/app/encoder
 
 ENTRYPOINT ["bun", "/app/main.js"]
 CMD ["start"]

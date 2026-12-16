@@ -12,9 +12,9 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
     failures.push(`the image runs as user ${seen.user}, not the nixie user 10001`);
   }
 
-  if (seen.appFiles.join(',') !== 'main.js,web') {
+  if (seen.appFiles.join(',') !== 'encoder,main.js,node_modules,web') {
     failures.push(
-      `/app holds ${seen.appFiles.join(', ')}, not the bundle main.js and the web client`,
+      `/app holds ${seen.appFiles.join(', ')}, not the encoder, the bundle main.js, its node_modules and the web client`,
     );
   }
 
@@ -30,7 +30,7 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
     ['start', seen.start],
     ['restart', seen.restart],
   ] as const) {
-    const expected = `running ${installationID ?? '<no installation>'}\nstopped; closed keyword-index, store`;
+    const expected = `running ${installationID ?? '<no installation>'}\nstopped; closed encoder, keyword-index, store`;
 
     if (run.exitCode !== 0 || !run.output.startsWith(expected)) {
       failures.push(`${name} exited ${run.exitCode}, not 0 with the installed ID: ${run.output}`);
@@ -38,6 +38,17 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
   }
 
   failures.push(...collectServedFailures(seen, installationID));
+
+  if (
+    seen.encoderCheck.exitCode !== 0 ||
+    !seen.encoderCheck.output.startsWith(
+      'the encoder in /app/encoder encoded a query as 768 numbers and matched it by meaning',
+    )
+  ) {
+    failures.push(
+      `check-encoder exited ${seen.encoderCheck.exitCode}: ${seen.encoderCheck.output}`,
+    );
+  }
 
   if (seen.wrongKey.exitCode !== 1 || !seen.wrongKey.output.includes('key-mismatched')) {
     failures.push(`a start with another root key was not refused: ${seen.wrongKey.output}`);

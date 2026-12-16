@@ -9,16 +9,16 @@ function setupTest() {
 
   const passing: ImageObservations = {
     user: '10001',
-    appFiles: ['main.js', 'web'],
+    appFiles: ['encoder', 'main.js', 'node_modules', 'web'],
     install: { exitCode: 0, output: `installed ${installationID}\n` },
     reinstall: { exitCode: 1, output: 'refused check: a file is already at /data/nixie.db' },
     start: {
       exitCode: 0,
-      output: `running ${installationID}\nstopped; closed keyword-index, store\n`,
+      output: `running ${installationID}\nstopped; closed encoder, keyword-index, store\n`,
     },
     restart: {
       exitCode: 0,
-      output: `running ${installationID}\nstopped; closed keyword-index, store\n`,
+      output: `running ${installationID}\nstopped; closed encoder, keyword-index, store\n`,
     },
     wrongKey: {
       exitCode: 1,
@@ -28,10 +28,15 @@ function setupTest() {
       exitCode: 1,
       output: 'start failed at build: missing-root: put the 32-byte root key at /k',
     },
+    encoderCheck: {
+      exitCode: 0,
+      output:
+        'the encoder in /app/encoder encoded a query as 768 numbers and matched it by meaning\n',
+    },
     served: {
       run: {
         exitCode: 0,
-        output: `running ${installationID}\nserving ${servedURL}\nstopped; closed keyword-index, store\n`,
+        output: `running ${installationID}\nserving ${servedURL}\nstopped; closed encoder, keyword-index, store\n`,
       },
       url: servedURL,
       page: '<!doctype html><html><body><div id="root"></div></body></html>',
@@ -43,12 +48,12 @@ function setupTest() {
       {
         exitCode: 0,
         output:
-          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed keyword-index, store\n',
+          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n',
       },
       {
         exitCode: 0,
         output:
-          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed keyword-index, store\n',
+          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n',
       },
     ],
     delivered: [reminderText],
@@ -80,8 +85,8 @@ test.each<[string, Partial<ImageObservations>, string]>([
   ['runs as root', { user: '0' }, 'the image runs as user 0, not the nixie user 10001'],
   [
     'carries more than the bundle',
-    { appFiles: ['main.js', 'node_modules', 'web'] },
-    '/app holds main.js, node_modules, web, not the bundle main.js and the web client',
+    { appFiles: ['encoder', 'main.js', 'node_modules', 'tests', 'web'] },
+    '/app holds encoder, main.js, node_modules, tests, web, not the encoder, the bundle main.js, its node_modules and the web client',
   ],
   [
     'installs twice',
@@ -94,10 +99,10 @@ test.each<[string, Partial<ImageObservations>, string]>([
       restart: {
         exitCode: 0,
         output:
-          'running 00000000-0000-0000-0000-000000000000\nstopped; closed keyword-index, store',
+          'running 00000000-0000-0000-0000-000000000000\nstopped; closed encoder, keyword-index, store',
       },
     },
-    'restart exited 0, not 0 with the installed ID: running 00000000-0000-0000-0000-000000000000\nstopped; closed keyword-index, store',
+    'restart exited 0, not 0 with the installed ID: running 00000000-0000-0000-0000-000000000000\nstopped; closed encoder, keyword-index, store',
   ],
   [
     'starts with another root key',
@@ -120,7 +125,7 @@ test.each<[string, Partial<ImageObservations>, string]>([
         {
           exitCode: 0,
           output:
-            'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed keyword-index, store\n',
+            'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n',
         },
       ],
     },
@@ -135,6 +140,11 @@ test.each<[string, Partial<ImageObservations>, string]>([
     'delivers the reminder again after a restart',
     { deliveredAfterRestart: ['water the tomato seedlings', 'water the tomato seedlings'] },
     'after a restart the conversation holds [water the tomato seedlings | water the tomato seedlings], not the reminder once',
+  ],
+  [
+    'matches a question to the wrong note',
+    { encoderCheck: { exitCode: 1, output: 'refused encoder: the question landed nearer x' } },
+    'check-encoder exited 1: refused encoder: the question landed nearer x',
   ],
 ])('it names an image that %s', (_, change, failure) => {
   const ctx = setupTest();
