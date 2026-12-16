@@ -275,30 +275,40 @@ type PickedTools =
   | { readonly kind: 'names'; readonly names: readonly string[] }
   | { readonly kind: 'unknown'; readonly unknown: readonly string[] };
 
-const SDK_PREFIX = 'mcp__nixie__';
+// v1 gave every task these, as task.list, task.message and task.report. A v2 task gets its own
+// message tool and can't hold the tasks tools, so they carry over to nothing.
+const V1_BASE_TOOLS = new Set(['task_list', 'task_message', 'task_report']);
 
-// A definition that lists no tools got v1's default set, so it gets every tool a v2 task may hold.
-// A listed v1 name matches the v2 tool of the same name once v1's SDK prefix and dots are gone.
+// v1's tools for a definition that lists none, past the base tools.
+const V1_DEFAULT_TOOLS = ['time_now'];
+
+// A listed v1 name matches the v2 tool of the same name once v1's SDK prefix and dots are gone. A
+// definition that lists no tools gets the v2 tools that match v1's default set, and no others.
 function pickTools(
   listed: readonly string[] | undefined,
   taskTools: readonly string[],
 ): PickedTools {
   if (listed === undefined) {
-    return { kind: 'names', names: taskTools };
+    return { kind: 'names', names: V1_DEFAULT_TOOLS.filter((name) => taskTools.includes(name)) };
   }
 
-  const names = listed.map((name) =>
-    (name.startsWith(SDK_PREFIX) ? name.slice(SDK_PREFIX.length) : name).replaceAll(
-      /[^a-zA-Z0-9_-]/gu,
-      '_',
-    ),
-  );
+  const pairs = listed
+    .map((v1Name) => ({ v1Name, name: toV2ToolName(v1Name) }))
+    .filter((pair) => !V1_BASE_TOOLS.has(pair.name));
 
-  const unknown = listed.filter((_name, index) => !taskTools.includes(names[index] ?? ''));
+  const unknown = pairs.filter((pair) => !taskTools.includes(pair.name)).map((pair) => pair.v1Name);
 
   return unknown.length > 0
     ? { kind: 'unknown', unknown }
-    : { kind: 'names', names: [...new Set(names)] };
+    : { kind: 'names', names: [...new Set(pairs.map((pair) => pair.name))] };
+}
+
+const SDK_PREFIX = 'mcp__nixie__';
+
+function toV2ToolName(v1Name: string): string {
+  const bare = v1Name.startsWith(SDK_PREFIX) ? v1Name.slice(SDK_PREFIX.length) : v1Name;
+
+  return bare.replaceAll(/[^a-zA-Z0-9_-]/gu, '_');
 }
 
 // A one-shot keeps its watermark, so one that fired is spent from its own time.

@@ -58,7 +58,7 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
       {
         definition_hash: 'h-new',
         definition_id: 'digest',
-        form: '{"name":"Morning digest","brief":"Sum up the overnight mail."}',
+        form: '{"name":"Morning digest","brief":"Sum up the overnight mail.","tools":["task.list","task.message","task.report","notes.list"]}',
         files: String.raw`{"tasks/digest/instructions.md":"Keep it short.\r\n\r\n"}`,
       },
     ],
@@ -83,7 +83,7 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
         taskID: 'digest-b',
         name: 'Morning digest',
         brief: 'Sum up the overnight mail.\n\nKeep it short.',
-        tools: ['notes_list', 'reminders_set'],
+        tools: ['notes_list'],
         trigger: {
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
         },
@@ -204,7 +204,7 @@ test.each([
     {
       versions: [
         buildMockV1VersionRow({
-          form: '{"name":"Digest","brief":"b","tools":["mcp__nixie__mail.send"]}',
+          form: '{"name":"Digest","brief":"b","tools":["task.list","task.message","task.report","mail.send"]}',
         }),
       ],
       triggers: [buildMockV1TaskTriggerRow()],
@@ -295,20 +295,77 @@ test('it imports nothing and refuses nothing for a withdrawn schedule, an ended 
   expect({ jobs: plan.jobs, refusals: plan.refusals }).toStrictEqual({ jobs: [], refusals: [] });
 });
 
-test("it gives a listed v1 tool the v2 tool of the same name, without v1's prefix and dots", () => {
+test.each([
+  [
+    'no tools, with a v2 match for v1 default time tool',
+    undefined,
+    ['notes_list', 'time_now'],
+    ['time_now'],
+  ],
+  [
+    'no tools, with no v2 match for the default set',
+    undefined,
+    ['notes_list', 'reminders_set'],
+    [],
+  ],
+  [
+    "a list with v1's base tools",
+    ['task.list', 'task.message', 'task.report', 'notes.list'],
+    ['notes_list', 'reminders_set'],
+    ['notes_list'],
+  ],
+  [
+    "a list with v1's base tools and the time tool",
+    ['task.list', 'task.message', 'task.report', 'time.now'],
+    ['notes_list', 'time_now'],
+    ['time_now'],
+  ],
+  [
+    'a list of SDK names',
+    ['mcp__nixie__task_list', 'mcp__nixie__notes.list', 'notes_list', 'reminders.set'],
+    ['notes_list', 'reminders_set', 'mail_read'],
+    ['notes_list', 'reminders_set'],
+  ],
+])(
+  'it gives a v1 definition with %s only the v2 tools that match',
+  (_case, listed, taskTools, tools) => {
+    const form = JSON.stringify({
+      name: 'Digest',
+      brief: 'b',
+      ...(listed === undefined ? {} : { tools: listed }),
+    });
+
+    const plan = collectTaskPlan(
+      buildMockV1TaskSource({
+        versions: [buildMockV1VersionRow({ form })],
+        triggers: [buildMockV1TaskTriggerRow()],
+      }),
+      { taskTools, ownerZone: null },
+    );
+
+    expect(plan.jobs.map((job) => job.tools)).toStrictEqual([tools]);
+  },
+);
+
+test("it names only the listed tools v2 has no match for, past v1's base tools", () => {
   const plan = collectTaskPlan(
     buildMockV1TaskSource({
       versions: [
         buildMockV1VersionRow({
-          form: '{"name":"Digest","brief":"b","tools":["mcp__nixie__notes.list","notes_list","reminders.set"]}',
+          form: '{"name":"Digest","brief":"b","tools":["task.list","task.message","task.report","mail.send"]}',
         }),
       ],
       triggers: [buildMockV1TaskTriggerRow()],
     }),
-    { taskTools: ['notes_list', 'reminders_set', 'mail_read'], ownerZone: null },
+    { taskTools: ['notes_list'], ownerZone: null },
   );
 
-  expect(plan.jobs.map((job) => job.tools)).toStrictEqual([['notes_list', 'reminders_set']]);
+  expect(plan.refusals).toStrictEqual([
+    {
+      code: 'task-tools-unknown',
+      detail: expect.stringMatching(/uses tools v2 has no match for: mail\.send\. /u),
+    },
+  ]);
 });
 
 test('it starts a schedule that never ran on no task, and reads an owner-zone schedule in the zone given', () => {

@@ -64,7 +64,7 @@ function setupTest(data: V1TaskSource, headAtMs: number) {
 
   return {
     source,
-    importer: v1Tasks({ taskTools: ['notes_list'], ownerZone }),
+    importer: v1Tasks({ taskTools: ['notes_list', 'reminders_set'], ownerZone }),
 
     // Starts the imported store on the given clock, and lists every job as the owner sees it.
     startTasks: async (clock: ReturnType<typeof manualClock>) => {
@@ -125,7 +125,7 @@ function setupTest(data: V1TaskSource, headAtMs: number) {
         staged.actor(sql, { actorID: actors.assistantID, role: 'assistant' });
       });
 
-      const importer = v1Tasks({ taskTools: ['notes_list'], ownerZone });
+      const importer = v1Tasks({ taskTools: ['notes_list', 'reminders_set'], ownerZone });
 
       const refusals = await importer.check(source);
       const report = await importer.run(source, target);
@@ -153,7 +153,11 @@ test('it schedules an armed v1 task schedule as a job on the task it ran as, whi
         }),
       ],
       runs: [{ task_id: 'digest-1', ended_sequence: 6 }],
-      versions: [buildMockV1VersionRow()],
+      versions: [
+        buildMockV1VersionRow({
+          form: '{"name":"Digest","brief":"Sum up the mail.","tools":["task.list","task.message","task.report","notes.list"]}',
+        }),
+      ],
       triggers: [buildMockV1TaskTriggerRow({ after: lastSlotMs })],
     }),
     Date.parse('2026-12-16T12:00:00.000Z'),
