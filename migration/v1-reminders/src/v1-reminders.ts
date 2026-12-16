@@ -4,7 +4,12 @@ import { REMINDER_SUBJECT_TYPE } from '@heynixie/reminders';
 import type { Sql, SqlValue } from '@heynixie/storage';
 import type { FeatureImporter, StagedStore, V1Source } from '@heynixie/v1-import/extension';
 import { buildReminderEvents } from './build-reminder-events';
-import type { StagedEvent, StagedItem, StagedTimer } from './collect-reminder-mismatches';
+import type {
+  StagedEvent,
+  StagedItem,
+  StagedSubject,
+  StagedTimer,
+} from './collect-reminder-mismatches';
 import { collectReminderMismatches } from './collect-reminder-mismatches';
 import { collectReminderPlan } from './collect-reminder-plan';
 import { readV1ReminderSource } from './read-v1-reminder-source';
@@ -105,6 +110,12 @@ function runReminderImport(source: V1Source, target: StagedStore) {
   return { counts, excluded: plan.excluded };
 }
 
+// Reads only the structural columns, through the log's kind and subject indexes.
+const stagedSubjectsQuery = `SELECT DISTINCT kind, subject_type, subject_id FROM events_log
+  WHERE (kind >= 'reminders.' AND kind < 'reminders/')
+    OR subject_type = 'reminder'
+    OR (subject_type = 'timer' AND subject_id >= 'reminders/' AND subject_id < 'reminders0')`;
+
 function readMismatches(source: V1Source, target: StagedStore) {
   const plan = readPlan(source);
 
@@ -135,6 +146,7 @@ function readMismatches(source: V1Source, target: StagedStore) {
       items: sql
         .all('SELECT reminder_id, occurrence_id, owner_id, due_at_ms, state FROM reminders_items')
         .map((row) => parseItemRow(row)),
+      subjects: sql.all(stagedSubjectsQuery).map((row) => parseSubjectRow(row)),
     };
   });
 
@@ -221,4 +233,16 @@ function parseItemRow(row: Readonly<Record<string, SqlValue>>): StagedItem {
     due_at_ms: dueAtMs,
     state,
   };
+}
+
+function parseSubjectRow(row: Readonly<Record<string, SqlValue>>): StagedSubject {
+  const kind = row['kind'];
+  const type = row['subject_type'];
+  const id = row['subject_id'];
+
+  if (typeof kind !== 'string' || typeof type !== 'string' || typeof id !== 'string') {
+    throw new TypeError(`events_log holds a row of an unexpected shape: ${JSON.stringify(kind)}`);
+  }
+
+  return { kind, subject: { type, id } };
 }

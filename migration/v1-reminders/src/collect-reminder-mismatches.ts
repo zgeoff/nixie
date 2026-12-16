@@ -38,6 +38,11 @@ export interface StagedItem {
   readonly state: string;
 }
 
+export interface StagedSubject {
+  readonly kind: string;
+  readonly subject: Ref;
+}
+
 export interface StagedReminders {
   // the events whose subject is each v1 reminder, in seq order
   readonly events: ReadonlyMap<string, readonly StagedEvent[]>;
@@ -46,6 +51,9 @@ export interface StagedReminders {
   readonly timerEvents: ReadonlyMap<string, readonly StagedEvent[]>;
   readonly timers: readonly StagedTimer[];
   readonly items: readonly StagedItem[];
+
+  // each kind and subject of an event that is a reminders kind, or about a reminder or its timer
+  readonly subjects: readonly StagedSubject[];
 }
 
 // Each staged event must match, field for field, the one the importer builds from v1, and so must
@@ -75,6 +83,8 @@ export function collectReminderMismatches(
     }
   }
 
+  const timerKeys = new Set<string>();
+
   for (const reminder of reminders) {
     const label = `reminder ${reminder.reminderID}`;
     const events = staged.events.get(reminder.reminderID) ?? [];
@@ -87,6 +97,8 @@ export function collectReminderMismatches(
 
     const expected = buildReminderEvents(reminder, { ...identity, newID: () => occurrenceID });
     const timerKey = `reminders/${occurrenceID}`;
+
+    timerKeys.add(timerKey);
 
     const differences = [
       ...collectEventDifferences(
@@ -114,6 +126,15 @@ export function collectReminderMismatches(
 
     for (const detail of differences) {
       mismatches.push({ what: label, detail });
+    }
+  }
+
+  for (const entry of staged.subjects) {
+    if (!isOwnedSubject(entry, expectedIDs, timerKeys)) {
+      mismatches.push({
+        what: `event ${entry.kind}`,
+        detail: `is about ${entry.subject.type} ${entry.subject.id}, which belongs to no imported reminder`,
+      });
     }
   }
 
@@ -230,4 +251,15 @@ function collectItemDifferences(
   return fields.length === 0
     ? []
     : [`its reminders projection row differs from v1 in ${fields.join(', ')}`];
+}
+
+function isOwnedSubject(
+  staged: StagedSubject,
+  reminderIDs: ReadonlySet<string>,
+  timerKeys: ReadonlySet<string>,
+): boolean {
+  return match(staged.subject.type)
+    .with(REMINDER_SUBJECT_TYPE, () => reminderIDs.has(staged.subject.id))
+    .with('timer', () => timerKeys.has(staged.subject.id))
+    .otherwise(() => false);
 }

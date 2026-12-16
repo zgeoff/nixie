@@ -12,7 +12,7 @@ function setupTest(occurrence: ImportedReminder['occurrence']) {
   };
 
   const reminder: ImportedReminder = {
-    reminderID: 'r-1',
+    reminderID: '00000000-0000-4000-8000-000000000001',
     shortID: 'aa1',
     text: 'Water the ferns',
     setAtMs: 1000,
@@ -20,6 +20,7 @@ function setupTest(occurrence: ImportedReminder['occurrence']) {
     isSetByOwner: true,
     updateSequence: null,
     dueAtMs: 5000,
+    sourceSequences: [1],
     occurrence,
   };
 
@@ -39,7 +40,7 @@ function setupTest(occurrence: ImportedReminder['occurrence']) {
   const staged: StagedReminders = {
     events: new Map([
       [
-        'r-1',
+        '00000000-0000-4000-8000-000000000001',
         built.records
           .filter((record) => record.subject.type === 'reminder')
           .map((record) => toStaged(record)),
@@ -63,9 +64,10 @@ function setupTest(occurrence: ImportedReminder['occurrence']) {
         next_try_at_ms: 5000,
         state: 'pending',
       })),
+    subjects: built.records.map((record) => ({ kind: record.kind, subject: record.subject })),
     items: [
       {
-        reminder_id: 'r-1',
+        reminder_id: '00000000-0000-4000-8000-000000000001',
         occurrence_id: 'o-1',
         owner_id: 'owner-1',
         due_at_ms: 5000,
@@ -127,21 +129,28 @@ test.each([
   },
 ])('it reports $fault', (row) => {
   const ctx = setupTest({ kind: 'delivered', deliveredAtMs: 5002, firedSequence: 2 });
-  const [set, delivered] = ctx.staged.events.get('r-1') ?? [];
+  const [set, delivered] = ctx.staged.events.get('00000000-0000-4000-8000-000000000001') ?? [];
 
   invariant(set !== undefined && delivered !== undefined, 'the arrangement stages two events');
 
   const changed = Object.assign(structuredClone(delivered), row.edit);
-  const staged = { ...ctx.staged, events: new Map([['r-1', [set, changed]]]) };
+
+  const staged = {
+    ...ctx.staged,
+    events: new Map([['00000000-0000-4000-8000-000000000001', [set, changed]]]),
+  };
 
   expect(ctx.collect(staged)).toStrictEqual([
-    { what: 'reminder r-1', detail: `its reminders.delivered differs from v1 in ${row.field}` },
+    {
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
+      detail: `its reminders.delivered differs from v1 in ${row.field}`,
+    },
   ]);
 });
 
 test('it reports a reminders.set for another owner', () => {
   const ctx = setupTest({ kind: 'pending', isOverdue: false });
-  const [set] = ctx.staged.events.get('r-1') ?? [];
+  const [set] = ctx.staged.events.get('00000000-0000-4000-8000-000000000001') ?? [];
 
   invariant(
     set?.payload !== undefined && set.payload !== null,
@@ -150,10 +159,17 @@ test('it reports a reminders.set for another owner', () => {
 
   const payload = Object.assign(structuredClone(set.payload), { ownerID: 'wrong-owner' });
   const changed = Object.assign(structuredClone(set), { payload });
-  const staged = { ...ctx.staged, events: new Map([['r-1', [changed]]]) };
+
+  const staged = {
+    ...ctx.staged,
+    events: new Map([['00000000-0000-4000-8000-000000000001', [changed]]]),
+  };
 
   expect(ctx.collect(staged)).toStrictEqual([
-    { what: 'reminder r-1', detail: 'its reminders.set differs from v1 in payload' },
+    {
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
+      detail: 'its reminders.set differs from v1 in payload',
+    },
   ]);
 });
 
@@ -171,7 +187,7 @@ test.each([
 
   expect(ctx.collect(staged)).toStrictEqual([
     {
-      what: 'reminder r-1',
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
       detail: `its reminders projection row differs from v1 in ${row.field}`,
     },
   ]);
@@ -183,11 +199,11 @@ test('it reports a pending reminder whose timer has no scheduling.set event', ()
 
   expect(ctx.collect(staged)).toStrictEqual([
     {
-      what: 'reminder r-1',
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
       detail: 'has 0 timer events [], expected 1 [scheduling.set]',
     },
     {
-      what: 'reminder r-1',
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
       detail:
         'is pending in v1 and needs one pending timer for its occurrence at 1970-01-01T00:00:05.000Z; found 1',
     },
@@ -213,7 +229,7 @@ test.each([
 
   expect(ctx.collect(staged)).toStrictEqual([
     {
-      what: 'reminder r-1',
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
       detail: `is pending in v1 and needs one pending timer for its occurrence at 1970-01-01T00:00:05.000Z; found ${row.found}`,
     },
   ]);
@@ -237,7 +253,10 @@ test('it reports a delivered reminder that still has a timer', () => {
   };
 
   expect(ctx.collect(staged)).toStrictEqual([
-    { what: 'reminder r-1', detail: 'is delivered in v1 and must have no timer; found 1' },
+    {
+      what: 'reminder 00000000-0000-4000-8000-000000000001',
+      detail: 'is delivered in v1 and must have no timer; found 1',
+    },
     { what: 'scheduling_timers', detail: 'holds 1 reminder timers for 0 pending reminders' },
   ]);
 });
@@ -255,7 +274,7 @@ test('it reports a staged reminder and timer that v1 does not have', () => {
     items: [
       ...ctx.staged.items,
       {
-        reminder_id: 'r-9',
+        reminder_id: '00000000-0000-4000-8000-000000000009',
         occurrence_id: 'o-9',
         owner_id: 'owner-1',
         due_at_ms: 5000,
@@ -275,7 +294,42 @@ test('it reports a staged reminder and timer that v1 does not have', () => {
   };
 
   expect(ctx.collect(staged)).toStrictEqual([
-    { what: 'reminder r-9', detail: 'is staged, and v1 has no such reminder to import' },
+    {
+      what: 'reminder 00000000-0000-4000-8000-000000000009',
+      detail: 'is staged, and v1 has no such reminder to import',
+    },
     { what: 'scheduling_timers', detail: 'holds 1 reminder timers for 0 pending reminders' },
+  ]);
+});
+
+test.each([
+  {
+    stray: 'about a reminder v1 does not have',
+    kind: 'reminders.cancelled',
+    subject: { type: 'reminder', id: '00000000-0000-4000-8000-000000000009' },
+  },
+  {
+    stray: 'about another kind of subject',
+    kind: 'reminders.cancelled',
+    subject: { type: 'note', id: 'n-1' },
+  },
+  {
+    stray: 'about a timer no imported reminder set',
+    kind: 'scheduling.set',
+    subject: { type: 'timer', id: 'reminders/o-9' },
+  },
+])('it reports a staged event $stray', (row) => {
+  const ctx = setupTest({ kind: 'pending', isOverdue: false });
+
+  const staged = {
+    ...ctx.staged,
+    subjects: [...ctx.staged.subjects, { kind: row.kind, subject: row.subject }],
+  };
+
+  expect(ctx.collect(staged)).toStrictEqual([
+    {
+      what: `event ${row.kind}`,
+      detail: `is about ${row.subject.type} ${row.subject.id}, which belongs to no imported reminder`,
+    },
   ]);
 });

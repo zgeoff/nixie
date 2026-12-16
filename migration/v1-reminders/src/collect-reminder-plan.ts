@@ -13,6 +13,7 @@ import type {
   V1ReminderSource,
   V1VersionRow,
 } from './types';
+import { parseV1Instant } from './v1-values/parse-v1-instant';
 
 const reminderPrefix = 'reminder:';
 
@@ -45,8 +46,8 @@ export function collectReminderPlan(source: V1ReminderSource): ReminderPlan {
     });
   }
 
-  for (const set of records.sets.values()) {
-    if (!rows.has(set.reminderID)) {
+  for (const [set] of records.sets.values()) {
+    if (set !== undefined && !rows.has(set.reminderID)) {
       refusals.push({
         code: 'reminder-state-inconsistent',
         detail: `reminder ${set.reminderID} has a reminder.set record (sequence ${set.sequence}) and no reminders row. Start v1 once so its projections catch up.`,
@@ -150,11 +151,29 @@ type Picked =
   | { readonly kind: 'left-out'; readonly reason: string }
   | Refused;
 
+// v1 gives each reminder the ID crypto.randomUUID() returns.
+const v1IDPattern = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u;
+
 function pickReminder(facts: ReminderFacts): Picked {
   const row = facts.row;
   const label = `reminder ${row.short_id} (${row.reminder_id})`;
   const latest = facts.records.latest.get(row.reminder_id);
-  const set = facts.records.sets.get(row.reminder_id);
+  const sets = facts.records.sets.get(row.reminder_id) ?? [];
+  const [set] = sets;
+
+  if (!v1IDPattern.test(row.reminder_id)) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has an ID that is not the lowercase UUID v1 gives every reminder. Restore the v1 data from a backup taken by v1, and import again.`,
+    );
+  }
+
+  if (sets.length > 1) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has ${sets.length} reminder.set records, and v1 writes one. Restore the v1 data from a backup taken by v1, and import again.`,
+    );
+  }
 
   if (set === undefined || latest === undefined || set.sequence !== row.set_sequence) {
     return refuse(
@@ -266,6 +285,7 @@ function pickReminder(facts: ReminderFacts): Picked {
       updateSequence: latest.sequence === set.sequence ? null : latest.sequence,
       dueAtMs: trigger.dueAtMs,
       occurrence: occurrence.value,
+      sourceSequences: collectSourceSequences(facts),
     },
   };
 }
@@ -298,45 +318,10 @@ function parseTrigger(text: string): Trigger {
     return { kind: 'repeating' };
   }
 
-  const dueAtMs = 'at' in parsed && typeof parsed.at === 'string' ? parseInstant(parsed.at) : null;
+  const dueAtMs =
+    'at' in parsed && typeof parsed.at === 'string' ? parseV1Instant(parsed.at) : null;
 
   return dueAtMs !== null && dueAtMs > 0 ? { kind: 'once', dueAtMs } : { kind: 'unreadable' };
-}
-
-const instantPattern =
-  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?(?:Z|[+-](?<offsetHours>\d{2}):(?<offsetMinutes>\d{2}))$/u;
-
-// v1 accepts only an ISO 8601 date-time with Z or an offset, and only a real calendar date, so a
-// value such as February 30 is damage that JavaScript's lenient parser would roll into March.
-function parseInstant(text: string): number | null {
-  const groups = instantPattern.exec(text)?.groups;
-
-  if (groups === undefined) {
-    return null;
-  }
-
-  const year = Number(groups['year']);
-  const month = Number(groups['month']);
-  const day = Number(groups['day']);
-  const hour = Number(groups['hour']);
-  const minute = Number(groups['minute']);
-  const second = Number(groups['second'] ?? '0');
-  const offsetHours = Number(groups['offsetHours'] ?? '0');
-  const offsetMinutes = Number(groups['offsetMinutes'] ?? '0');
-
-  const calendar = new Date(Date.UTC(year, month - 1, day));
-
-  const isRealDate =
-    calendar.getUTCFullYear() === year &&
-    calendar.getUTCMonth() === month - 1 &&
-    calendar.getUTCDate() === day;
-
-  const isRealTime =
-    hour < 24 && minute < 60 && second < 60 && offsetHours < 24 && offsetMinutes < 60;
-
-  const dueAtMs = Date.parse(text);
-
-  return isRealDate && isRealTime && Number.isSafeInteger(dueAtMs) ? dueAtMs : null;
 }
 
 // v1 hashes a version's content alone: the canonical JSON of its name, note and trigger.
@@ -370,7 +355,8 @@ function pickOccurrence(
   const keySequence = facts.keys.get(buildSourceKey(row.reminder_id, dueAtMs));
   const fires = facts.records.fires.filter((fact) => fact.definitionID === definitionID);
   const skips = facts.records.skips.filter((fact) => fact.definitionID === definitionID);
-  const cancel = facts.records.cancels.get(row.reminder_id);
+  const cancels = facts.records.cancels.get(row.reminder_id) ?? [];
+  const [cancel] = cancels;
   const latest = facts.records.latest.get(row.reminder_id);
   const [fire] = fires;
   const [skip] = skips;
@@ -383,7 +369,7 @@ function pickOccurrence(
 
   const newestSequence = Math.max(
     latest?.sequence ?? 0,
-    cancel?.sequence ?? 0,
+    ...cancels.map((fact) => fact.sequence),
     ...fires.map((fact) => fact.sequence),
     ...skips.map((fact) => fact.sequence),
   );
@@ -397,8 +383,15 @@ function pickOccurrence(
     );
   }
 
+  if (cancels.length > 1) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has ${cancels.length} reminder.cancelled records, and v1 writes at most one. Restore the v1 data from a backup taken by v1, and import again.`,
+    );
+  }
+
   const endings = [
-    ...(cancel === undefined ? [] : [cancel.sequence]),
+    ...cancels.map((fact) => fact.sequence),
     ...fires.map((fact) => fact.sequence),
     ...skips.map((fact) => fact.sequence),
   ];
@@ -520,6 +513,22 @@ function buildReminderText(version: V1VersionRow): string {
   const note = version.note.trim();
 
   return note === '' || note === version.name.trim() ? version.name : `${version.name}\n\n${note}`;
+}
+
+// The reminder's own v1 records. None holds its text, which v1 kept in its version table; they are
+// what forgetting the imported reminder erases. Conversation turns that mention it stay.
+function collectSourceSequences(facts: ReminderFacts): readonly number[] {
+  const reminderID = facts.row.reminder_id;
+  const definitionID = `${reminderPrefix}${reminderID}`;
+
+  return [
+    ...(facts.records.changes.get(reminderID) ?? []),
+    ...(facts.records.cancels.get(reminderID) ?? []),
+    ...facts.records.fires.filter((fact) => fact.definitionID === definitionID),
+    ...facts.records.skips.filter((fact) => fact.definitionID === definitionID),
+  ]
+    .map((fact) => fact.sequence)
+    .toSorted((left, right) => left - right);
 }
 
 function addExcluded(

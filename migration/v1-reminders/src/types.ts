@@ -90,12 +90,16 @@ export interface FireFact {
   readonly atMs: number;
 }
 
+// Every record of each reminder, by reminder ID, oldest first, so a repeated record can't hide.
 export interface ReminderRecords {
-  readonly sets: ReadonlyMap<string, SetFact>;
+  readonly sets: ReadonlyMap<string, readonly SetFact[]>;
+
+  // each reminder.set and reminder.updated of each reminder
+  readonly changes: ReadonlyMap<string, readonly SetFact[]>;
 
   // the newest reminder.set or reminder.updated of each reminder
   readonly latest: ReadonlyMap<string, SetFact>;
-  readonly cancels: ReadonlyMap<string, CancelFact>;
+  readonly cancels: ReadonlyMap<string, readonly CancelFact[]>;
   readonly fires: readonly FireFact[];
   readonly skips: readonly FireFact[];
   readonly problems: readonly string[];
@@ -130,6 +134,9 @@ export interface ImportedReminder {
 
   // the original slot, an absolute instant; never moved by the import
   readonly dueAtMs: number;
+
+  // the v1 reminder and trigger records about this reminder, oldest first
+  readonly sourceSequences: readonly number[];
   readonly occurrence: ReminderOccurrence;
 }
 

@@ -6,9 +6,9 @@ import type { ForgetReminderOutput, ReminderIDInput, Timers } from '../types.ts'
 import { buildReminderTimer } from './build-reminder-timer.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
 
-// One transaction erases the timer's events, every event about the reminder, the message a receiver
-// copied the text into (by its copies reference), and each history event an imported reminder's text
-// was copied from.
+// One transaction erases the timer, every event about the reminder, the message it delivered and
+// the imported v1 records it came from. Imported conversation turns that mention it are left to
+// conversation's own forget.
 export function buildForgetReminder(
   timers: Timers,
 ): Operation<ReminderIDInput, ForgetReminderOutput> {

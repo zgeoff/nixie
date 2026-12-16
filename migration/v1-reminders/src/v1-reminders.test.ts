@@ -6,6 +6,7 @@ import { start } from '@heynixie/core';
 import { stageImport } from '@heynixie/core/import';
 import { manualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
+import { importEvents } from '@heynixie/events/import';
 import { reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -53,6 +54,7 @@ function setupTest(data: V1ReminderSource) {
 
   return {
     source,
+    actors,
     deliveredKeys,
     importer: v1Reminders(),
 
@@ -68,11 +70,12 @@ function setupTest(data: V1ReminderSource) {
         }),
         keyRing: openLocalKeyRing(rootKey),
         features: buildFeatures(),
-        policy: {},
+        policy: { 'reminders.forget': () => ({ kind: 'allow' }) },
         clock,
       })),
 
-    // Stages a fresh store the way the general importer does, then runs check, run and verify.
+    // Stages a fresh store the way the general importer does, with a history event for each v1
+    // record, then runs check, run and verify.
     importReminders: async () => {
       const opened = openSqliteStore(dataPath);
 
@@ -87,16 +90,29 @@ function setupTest(data: V1ReminderSource) {
 
       invariant(staged.kind === 'staged', 'the target stages');
 
-      staged.transaction((sql) => {
-        staged.actor(sql, { actorID: actors.ownerID, role: 'owner' });
-        staged.actor(sql, { actorID: actors.assistantID, role: 'assistant' });
-      });
-
       const target: StagedStore = {
         transaction: (work) => staged.transaction(work),
         eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
         actors,
       };
+
+      staged.transaction((sql, log) => {
+        staged.actor(sql, { actorID: actors.ownerID, role: 'owner' });
+        staged.actor(sql, { actorID: actors.assistantID, role: 'assistant' });
+
+        importEvents(
+          sql,
+          log,
+          data.records.map((record) => ({
+            eventID: target.eventIDOf(record.sequence),
+            atMs: record.recorded_at,
+            actorID: actors.systemID,
+            kind: `history.${record.kind}`,
+            subject: { type: 'history', id: String(record.sequence) },
+            content: { kind: 'present', payload: { sequence: record.sequence } },
+          })),
+        );
+      });
 
       const importer = v1Reminders();
 
@@ -269,6 +285,59 @@ test('it delivers nothing again after a restart', async () => {
   await second.idle();
 
   expect(ctx.deliveredKeys).toHaveLength(1);
+});
+
+test('it erases the v1 history of an imported reminder when the owner forgets it, and keeps the rest', async () => {
+  const ctx = setupTest(
+    buildV1ReminderSource(
+      [
+        {
+          reminderID: 'aaaaaaaa-0000-4000-8000-000000000031',
+          shortID: 'fg1',
+          name: 'Return the ladder',
+          note: '',
+          at: '2026-12-16T01:00:00.000Z',
+          setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+          after: 'cancelled',
+        },
+        {
+          reminderID: 'aaaaaaaa-0000-4000-8000-000000000032',
+          shortID: 'kp1',
+          name: 'Book the hall',
+          note: '',
+          at: '2026-12-16T05:00:00.000Z',
+          setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
+          after: 'nothing',
+        },
+      ],
+      { headAtMs: Date.parse('2026-12-16T02:00:00.000Z') },
+    ),
+  );
+
+  await ctx.importReminders();
+
+  const running = await ctx.startReminders(manualClock(Date.parse('2026-12-16T02:00:00.000Z')));
+
+  invariant(running.kind === 'running', 'the store starts');
+  onTestFinished(() => running.stop());
+
+  const forgotten = await running
+    .client({ actorID: ctx.actors.ownerID, role: 'owner' }, ['reminders.forget'])
+    .call('reminders.forget', { reminderID: 'aaaaaaaa-0000-4000-8000-000000000031' });
+
+  const history = running
+    .history({ limit: 1000 })
+    .filter((event) => event.kind.startsWith('history.reminder.'))
+    .map((event) => ({ kind: event.kind, payload: event.payload.kind }));
+
+  expect({ forgotten, history }).toStrictEqual({
+    forgotten: { kind: 'done', value: { kind: 'forgotten' } },
+    history: [
+      { kind: 'history.reminder.set', payload: 'erased' },
+      { kind: 'history.reminder.cancelled', payload: 'erased' },
+      { kind: 'history.reminder.set', payload: 'present' },
+    ],
+  });
 });
 
 test('it refuses before any write when v1 has reminder moves it has not finished', async () => {

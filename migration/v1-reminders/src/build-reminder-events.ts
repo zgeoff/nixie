@@ -27,9 +27,9 @@ export interface ReminderEvents {
   readonly records: readonly ImportRecord[];
 }
 
-// The v2 events a live install would have written for this reminder, dated as v1 dated them. A
-// pending occurrence gets reminders.set and its scheduling timer at the original due time. A spent
-// occurrence gets reminders.set and its ending, and no timer, so it can never deliver again.
+// A pending occurrence gets reminders.set and its timer at the original due time; a spent one gets
+// its ending and no timer, so it can never deliver again. The set names each of the reminder's v1
+// records as copied from, so forgetting it erases them too.
 export function buildReminderEvents(
   reminder: ImportedReminder,
   identity: EventIdentity,
@@ -57,7 +57,13 @@ export function buildReminderEvents(
     actorID: setActorID,
     kind: 'reminders.set',
     subject,
-    references: buildCauses(setCauses, identity),
+    references: [
+      ...buildCauses(setCauses, identity),
+      ...reminder.sourceSequences.map((sequence) => ({
+        role: 'copied-from',
+        target: { type: 'event', id: identity.eventIDOf(sequence) },
+      })),
+    ],
     content: { kind: 'present', payload: toJsonObject(setPayload) },
   };
 

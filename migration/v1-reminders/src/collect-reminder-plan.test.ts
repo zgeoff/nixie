@@ -7,7 +7,7 @@ import type { V1ReminderSource } from './types';
 test('it imports an armed one-time reminder as pending at its original due time', () => {
   const source = buildV1ReminderSource([
     {
-      reminderID: 'r-1',
+      reminderID: '00000000-0000-4000-8000-000000000001',
       shortID: 'aa1',
       name: 'Water the ferns',
       note: '',
@@ -20,7 +20,7 @@ test('it imports an armed one-time reminder as pending at its original due time'
   expect(collectReminderPlan(source)).toStrictEqual({
     reminders: [
       {
-        reminderID: 'r-1',
+        reminderID: '00000000-0000-4000-8000-000000000001',
         shortID: 'aa1',
         text: 'Water the ferns',
         setAtMs: Date.parse('2026-12-16T00:00:00.000Z'),
@@ -29,6 +29,7 @@ test('it imports an armed one-time reminder as pending at its original due time'
         updateSequence: null,
         dueAtMs: Date.parse('2027-01-02T09:00:00.000Z'),
         occurrence: { kind: 'pending', isOverdue: false },
+        sourceSequences: [1],
       },
     ],
     refusals: [],
@@ -46,7 +47,7 @@ test('it keeps the original due time of a reminder that was overdue when v1 stop
   const source = buildV1ReminderSource(
     [
       {
-        reminderID: 'r-2',
+        reminderID: '00000000-0000-4000-8000-000000000002',
         shortID: 'aa2',
         name: 'Call the vet',
         note: '',
@@ -69,7 +70,7 @@ test('it keeps the original due time of a reminder that was overdue when v1 stop
 test('it imports a fired one-time reminder as delivered at its v1 fire time', () => {
   const source = buildV1ReminderSource([
     {
-      reminderID: 'r-3',
+      reminderID: '00000000-0000-4000-8000-000000000003',
       shortID: 'aa3',
       name: 'Stretch',
       note: 'Ten minutes',
@@ -89,6 +90,7 @@ test('it imports a fired one-time reminder as delivered at its v1 fire time', ()
           deliveredAtMs: Date.parse('2026-12-16T06:00:04.000Z'),
           firedSequence: 2,
         },
+        sourceSequences: [1, 2],
       }),
     ],
     refusals: [],
@@ -125,7 +127,7 @@ test.each([
 ] as const)('it imports a %s one-time reminder as spent', (after, occurrence) => {
   const source = buildV1ReminderSource([
     {
-      reminderID: 'r-4',
+      reminderID: '00000000-0000-4000-8000-000000000004',
       shortID: 'aa4',
       name: 'Bins out',
       note: '',
@@ -144,7 +146,7 @@ test.each([
 test('it refuses a reminder whose row says active while v1 holds its fire key', () => {
   const fired = buildV1ReminderSource([
     {
-      reminderID: 'r-5',
+      reminderID: '00000000-0000-4000-8000-000000000005',
       shortID: 'aa5',
       name: 'Bins out',
       note: '',
@@ -168,7 +170,7 @@ test('it refuses a reminder whose row says active while v1 holds its fire key', 
 test('it refuses a reminder whose row says fired while v1 holds no fire key', () => {
   const fired = buildV1ReminderSource([
     {
-      reminderID: 'r-6',
+      reminderID: '00000000-0000-4000-8000-000000000006',
       shortID: 'aa6',
       name: 'Bins out',
       note: '',
@@ -186,7 +188,7 @@ test('it refuses a reminder whose row says fired while v1 holds no fire key', ()
 test('it refuses an active reminder whose trigger v1 no longer arms', () => {
   const pending = buildV1ReminderSource([
     {
-      reminderID: 'r-7',
+      reminderID: '00000000-0000-4000-8000-000000000007',
       shortID: 'aa7',
       name: 'Bins out',
       note: '',
@@ -210,7 +212,7 @@ test('it refuses an active reminder whose trigger v1 no longer arms', () => {
 test('it refuses a reminder.set record that has no reminders row', () => {
   const pending = buildV1ReminderSource([
     {
-      reminderID: 'r-8',
+      reminderID: '00000000-0000-4000-8000-000000000008',
       shortID: 'aa8',
       name: 'Bins out',
       note: '',
@@ -224,7 +226,7 @@ test('it refuses a reminder.set record that has no reminders row', () => {
     { code: 'reminder-state-inconsistent', detail: expect.stringContaining('no reminders row') },
     {
       code: 'reminder-state-inconsistent',
-      detail: 'trigger definition reminder:r-8 names no reminder.',
+      detail: 'trigger definition reminder:00000000-0000-4000-8000-000000000008 names no reminder.',
     },
   ]);
 });
@@ -232,7 +234,7 @@ test('it refuses a reminder.set record that has no reminders row', () => {
 test('it refuses a reminder whose row lags its newest reminder.updated record', () => {
   const pending = buildV1ReminderSource([
     {
-      reminderID: 'r-9',
+      reminderID: '00000000-0000-4000-8000-000000000009',
       shortID: 'aa9',
       name: 'Bins out',
       note: '',
@@ -248,7 +250,7 @@ test('it refuses a reminder whose row lags its newest reminder.updated record', 
     kind: 'reminder.updated',
     content_source: 'owner',
     payload: JSON.stringify({
-      reminderID: 'r-9',
+      reminderID: '00000000-0000-4000-8000-000000000009',
       shortID: 'aa9',
       hash: 'hash-new',
       trigger: { at: '2027-01-02T06:00:00.000Z' },
@@ -268,7 +270,7 @@ test('it refuses a reminder whose row lags its newest reminder.updated record', 
 test('it imports the version and due time of the newest reminder.updated record', () => {
   const pending = buildV1ReminderSource([
     {
-      reminderID: 'r-10',
+      reminderID: '00000000-0000-4000-8000-000000000010',
       shortID: 'ab1',
       name: 'Bins out',
       note: '',
@@ -308,7 +310,7 @@ test('it imports the version and due time of the newest reminder.updated record'
         kind: 'reminder.updated',
         content_source: 'owner',
         payload: JSON.stringify({
-          reminderID: 'r-10',
+          reminderID: '00000000-0000-4000-8000-000000000010',
           shortID: 'ab1',
           hash,
           trigger: { at: '2027-01-02T06:00:00.000Z' },
@@ -325,6 +327,7 @@ test('it imports the version and due time of the newest reminder.updated record'
       text: 'Bins out early',
       updateSequence: 2,
       dueAtMs: Date.parse('2027-01-02T06:00:00.000Z'),
+      sourceSequences: [1, 2],
     }),
   ]);
 });
@@ -364,14 +367,20 @@ test('it refuses an active repeating reminder and leaves out a cancelled one', (
 
   const source = {
     ...base,
-    reminders: [row('daily', 'active', 1), row('weekly', 'cancelled', 2)],
-    records: [set('daily', 1), set('weekly', 2)],
+    reminders: [
+      row('00000000-0000-4000-8000-0000000000d1', 'active', 1),
+      row('00000000-0000-4000-8000-0000000000e1', 'cancelled', 2),
+    ],
+    records: [
+      set('00000000-0000-4000-8000-0000000000d1', 1),
+      set('00000000-0000-4000-8000-0000000000e1', 2),
+    ],
   };
 
   expect(collectReminderPlan(source)).toStrictEqual({
     reminders: [],
     refusals: [
-      { code: 'reminder-recurring-unsupported', detail: expect.stringContaining('s-daily') },
+      { code: 'reminder-recurring-unsupported', detail: expect.stringContaining('0000000000d1') },
     ],
     excluded: [
       {
@@ -386,7 +395,7 @@ test('it refuses an active repeating reminder and leaves out a cancelled one', (
 test('it refuses a pending reminder whose text v1 no longer stores', () => {
   const pending = buildV1ReminderSource([
     {
-      reminderID: 'r-11',
+      reminderID: '00000000-0000-4000-8000-000000000011',
       shortID: 'ab2',
       name: 'Bins out',
       note: '',
@@ -487,7 +496,7 @@ test('it refuses a record whose payload lacks the fields v1 writes', () => {
 test('it refuses a one-time reminder whose instant does not parse', () => {
   const pending = buildV1ReminderSource([
     {
-      reminderID: 'r-12',
+      reminderID: '00000000-0000-4000-8000-000000000012',
       shortID: 'ab3',
       name: 'Bins out',
       note: '',
@@ -508,7 +517,7 @@ test('it refuses a one-time reminder whose instant does not parse', () => {
 test('it refuses a pending reminder whose name and note are blank', () => {
   const pending = buildV1ReminderSource([
     {
-      reminderID: 'r-13',
+      reminderID: '00000000-0000-4000-8000-000000000013',
       shortID: 'ab4',
       name: '  ',
       note: '',
@@ -526,7 +535,7 @@ test('it refuses a pending reminder whose name and note are blank', () => {
 test('it leaves out a cancelled reminder whose name and note are blank', () => {
   const cancelled = buildV1ReminderSource([
     {
-      reminderID: 'r-14',
+      reminderID: '00000000-0000-4000-8000-000000000014',
       shortID: 'ab5',
       name: '  ',
       note: ' ',
@@ -712,7 +721,13 @@ test.each([
     code: 'reminder-state-inconsistent',
     edit: (source: V1ReminderSource) => ({
       ...source,
-      sourceKeys: [{ source_key: 'schedule\nreminder:r-20|2027-01-01T06:00:00.000Z', sequence: 2 }],
+      sourceKeys: [
+        {
+          source_key:
+            'schedule\nreminder:00000000-0000-4000-8000-000000000020|2027-01-01T06:00:00.000Z',
+          sequence: 2,
+        },
+      ],
     }),
   },
   {
@@ -721,7 +736,13 @@ test.each([
     code: 'reminder-state-inconsistent',
     edit: (source: V1ReminderSource) => ({
       ...source,
-      sourceKeys: [{ source_key: 'schedule\nreminder:r-20|2027-01-02T06:00:00.000Z', sequence: 2 }],
+      sourceKeys: [
+        {
+          source_key:
+            'schedule\nreminder:00000000-0000-4000-8000-000000000020|2027-01-02T06:00:00.000Z',
+          sequence: 2,
+        },
+      ],
     }),
   },
   {
@@ -755,11 +776,39 @@ test.each([
       ),
     }),
   },
+  {
+    fault: 'a second cancel after a cancel, set, cancel order',
+    after: 'cancelled',
+    code: 'reminder-state-inconsistent',
+    edit: (source: V1ReminderSource) => ({
+      ...source,
+      records: [
+        ...source.records
+          .filter((record) => record.kind === 'reminder.cancelled')
+          .map((record) => Object.assign(structuredClone(record), { sequence: 0 })),
+        ...source.records,
+      ],
+    }),
+  },
+  {
+    fault: 'a second reminder.set before its set',
+    after: 'nothing',
+    code: 'reminder-state-inconsistent',
+    edit: (source: V1ReminderSource) => ({
+      ...source,
+      records: [
+        ...source.records
+          .filter((record) => record.kind === 'reminder.set')
+          .map((record) => Object.assign(structuredClone(record), { sequence: 0 })),
+        ...source.records,
+      ],
+    }),
+  },
 ] as const)('it refuses a $after reminder with $fault', (row) => {
   const source = row.edit(
     buildV1ReminderSource([
       {
-        reminderID: 'r-20',
+        reminderID: '00000000-0000-4000-8000-000000000020',
         shortID: 'ac1',
         name: 'Feed the cat',
         note: '',
@@ -778,7 +827,7 @@ test.each([
 test('it refuses a one-time reminder due at or before the epoch', () => {
   const source = buildV1ReminderSource([
     {
-      reminderID: 'r-21',
+      reminderID: '00000000-0000-4000-8000-000000000021',
       shortID: 'ac2',
       name: 'Feed the cat',
       note: '',
@@ -796,11 +845,26 @@ test('it refuses a one-time reminder due at or before the epoch', () => {
 test.each([
   {
     fault: 'a due date that is not on the calendar',
-    reminderID: 'r-22',
+    reminderID: '00000000-0000-4000-8000-000000000022',
     at: '2030-02-30T00:00:00Z',
   },
-  { fault: 'a due time with no offset', reminderID: 'r-23', at: '2030-02-03T00:00:00' },
+  {
+    fault: 'a due time with no offset',
+    reminderID: '00000000-0000-4000-8000-000000000023',
+    at: '2030-02-03T00:00:00',
+  },
   { fault: 'an empty reminder ID', reminderID: '', at: '2030-02-03T00:00:00Z' },
+  { fault: 'a reminder ID that is not a v1 UUID', reminderID: 'ferns', at: '2030-02-03T00:00:00Z' },
+  {
+    fault: 'a reminder ID in capitals',
+    reminderID: '00000000-0000-4000-8000-00000000002A',
+    at: '2030-02-03T00:00:00Z',
+  },
+  {
+    fault: 'a reminder ID with a path after the UUID',
+    reminderID: '00000000-0000-4000-8000-000000000024/../timer',
+    at: '2030-02-03T00:00:00Z',
+  },
 ])('it refuses a pending reminder with $fault', (row) => {
   const source = buildV1ReminderSource([
     {

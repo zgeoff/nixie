@@ -3,9 +3,10 @@ import type { CancelFact, FireFact, ReminderRecords, SetFact, V1Record } from '.
 // Reads the plain payloads of the reminder and trigger records, oldest first. A payload that does not
 // hold the fields v1 wrote is a problem, never a guess.
 export function parseReminderRecords(records: readonly V1Record[]): ReminderRecords {
-  const sets = new Map<string, SetFact>();
+  const sets = new Map<string, SetFact[]>();
+  const changes = new Map<string, SetFact[]>();
   const latest = new Map<string, SetFact>();
-  const cancels = new Map<string, CancelFact>();
+  const cancels = new Map<string, CancelFact[]>();
 
   const fires: FireFact[] = [];
   const skips: FireFact[] = [];
@@ -29,9 +30,10 @@ export function parseReminderRecords(records: readonly V1Record[]): ReminderReco
       }
 
       if (record.kind === 'reminder.set') {
-        sets.set(fact.reminderID, fact);
+        sets.set(fact.reminderID, [...(sets.get(fact.reminderID) ?? []), fact]);
       }
 
+      changes.set(fact.reminderID, [...(changes.get(fact.reminderID) ?? []), fact]);
       latest.set(fact.reminderID, fact);
       continue;
     }
@@ -44,13 +46,14 @@ export function parseReminderRecords(records: readonly V1Record[]): ReminderReco
         continue;
       }
 
-      cancels.set(reminderID, {
+      const cancel = {
         sequence: record.sequence,
         atMs: record.recorded_at,
         isByOwner: record.content_source === 'owner',
         reminderID,
-      });
+      };
 
+      cancels.set(reminderID, [...(cancels.get(reminderID) ?? []), cancel]);
       continue;
     }
 
@@ -66,7 +69,7 @@ export function parseReminderRecords(records: readonly V1Record[]): ReminderReco
     }
   }
 
-  return { sets, latest, cancels, fires, skips, problems };
+  return { sets, changes, latest, cancels, fires, skips, problems };
 }
 
 type JsonObject = Readonly<Record<string, unknown>>;
