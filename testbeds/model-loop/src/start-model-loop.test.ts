@@ -449,3 +449,31 @@ test('it summarises the transcript after an overflow and answers the turn on the
   expect(ctx.readTexts(2)[0]).toContain('The owner asked what time the market opens.');
   expect(replies).toStrictEqual(['It opens at eight.']);
 });
+
+test('it carries the previous summary into the next compaction', async () => {
+  const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  const ctx = await setupTest(
+    [
+      { text: 'Lunch is at noon.', usage },
+      { text: 'First summary: lunch is at noon.' },
+      { text: 'The library closes at six.', usage },
+      { text: 'Second summary.' },
+      { text: 'Noted.' },
+    ],
+    { settings: { contextWindow: 1000, compactionThreshold: 0.8, summaryTokens: 100 } },
+  );
+
+  await ctx.host.say('When is lunch?');
+  await ctx.host.runWorkers();
+
+  for (const shelf of ['first', 'second', 'third', 'fourth', 'fifth', 'sixth']) {
+    await ctx.host.say(`The ${shelf} shelf holds ${'a long title, '.repeat(45)}`);
+  }
+
+  await ctx.host.runWorkers();
+  await ctx.host.say('Thanks.');
+  await ctx.host.runWorkers();
+
+  expect(ctx.readTexts(3)[0]).toContain('First summary: lunch is at noon.');
+});

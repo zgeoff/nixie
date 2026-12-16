@@ -12,6 +12,7 @@ import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
 import { runInboxRead } from './run-inbox-read.ts';
 import { runModelRequest } from './run-model-request.ts';
+import { sendUpdate } from './send-update.ts';
 import type { LoopRuntime, Moved, StepRun } from './types.ts';
 import { writeAnswer } from './write-answer.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
@@ -73,6 +74,14 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
       writeLoopEvent(run, LOOP_KINDS.callEnded, {
         open: { turnID: skip.turnID, callID: skip.call.id, outcome: 'interrupted' },
         payload: { text: 'This call did not run: the owner interrupted the turn.', isError: true },
+      });
+
+      sendUpdate(run.runtime, {
+        kind: 'call-ended',
+        threadID: run.thread.threadID,
+        turnID: skip.turnID,
+        name: skip.call.name,
+        outcome: 'interrupted',
       });
 
       return Promise.resolve('continue');

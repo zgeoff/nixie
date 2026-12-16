@@ -200,8 +200,8 @@ export interface ModelUsage {
   readonly outputTokens: number;
 }
 
-// A retry sends the same input, so overflow, invalid_request, auth, billing, quota, account and
-// model_not_found end the turn at once; the rest wait for the next pass.
+// A retry sends the same input, so invalid_request, auth, billing, quota, account and
+// model_not_found end the turn at once; an overflow asks for a compaction; the rest retry later.
 export type FailureKind =
   | 'overflow'
   | 'invalid_request'

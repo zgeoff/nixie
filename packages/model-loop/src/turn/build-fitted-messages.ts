@@ -1,19 +1,23 @@
 import type { ModelMessage } from '../types.ts';
+import { SUMMARY_LEAD } from './build-model-request.ts';
 
 // A token is about 4 characters of text.
 const CHARS_PER_TOKEN = 4;
 
-// The newest messages that fit the budget, so a compaction asked for by an overflow can itself be
-// read. A message larger than a quarter of the budget keeps only its start, and the oldest
-// messages go first. The kept part opens on a user message, since a result needs its call.
+// The previous summary, whole, then the newest messages that fit the budget, so a compaction asked
+// for by an overflow can itself be read and never loses the history the summary holds. A message
+// larger than a quarter of the budget keeps only its start, and the oldest go first.
 export function buildFittedMessages(
   messages: readonly ModelMessage[],
   budgetTokens: number,
 ): ModelMessage[] {
+  const [first] = messages;
+  const summary = first?.role === 'user' && first.text.startsWith(SUMMARY_LEAD) ? first : null;
+  const rest = summary === null ? messages : messages.slice(1);
   const maxChars = Math.floor(budgetTokens / 4) * CHARS_PER_TOKEN;
-  const clipped = messages.map((message) => clipMessage(message, maxChars));
+  const clipped = rest.map((message) => clipMessage(message, maxChars));
   const kept: ModelMessage[] = [];
-  let usedTokens = 0;
+  let usedTokens = summary === null ? 0 : Math.ceil(countChars(summary) / CHARS_PER_TOKEN);
 
   for (const message of clipped.toReversed()) {
     const tokens = Math.ceil(countChars(message) / CHARS_PER_TOKEN);
@@ -27,9 +31,11 @@ export function buildFittedMessages(
     kept.unshift(message);
   }
 
+  // The kept part opens on a user message, since a result needs its call.
   const start = kept.findIndex((message) => message.role === 'user');
+  const fitted = start === -1 ? [] : kept.slice(start);
 
-  return start === -1 ? [] : kept.slice(start);
+  return summary === null ? fitted : [summary, ...fitted];
 }
 
 function clipMessage(message: ModelMessage, maxChars: number): ModelMessage {

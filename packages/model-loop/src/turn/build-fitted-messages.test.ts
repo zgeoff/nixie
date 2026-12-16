@@ -59,3 +59,17 @@ test('it drops the oldest messages first and opens on a user message', () => {
     { role: 'user', text: 'd'.repeat(20) },
   ]);
 });
+
+test('it keeps the previous summary whole and fits the messages after it', () => {
+  const summary: ModelMessage = {
+    role: 'user',
+    text: `The transcript was shortened. This is the summary you wrote of it:\n\n${'s'.repeat(40)}`,
+  };
+
+  const fitted = buildFittedMessages(
+    [summary, { role: 'user', text: 'a'.repeat(40) }, { role: 'user', text: 'b'.repeat(40) }],
+    40,
+  );
+
+  expect(fitted).toStrictEqual([summary, { role: 'user', text: 'b'.repeat(40) }]);
+});

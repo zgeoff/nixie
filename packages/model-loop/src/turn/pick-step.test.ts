@@ -394,3 +394,23 @@ test('it waits out the retry delay, doubled for each failure in a row, before it
     pickStep(failedAt, { ...ctx.facts, nowMs: atMs + 1000 }),
   ]).toStrictEqual([{ kind: 'wait' }, { kind: 'request', turnID: 't-1' }]);
 });
+
+test('it doubles the retry delay after a second failure in a row', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'rate_limit'),
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'rate_limit'),
+  );
+
+  const atMs = records.at(-1)?.atMs ?? 0;
+  const facts = { ...ctx.facts, settings: { ...ctx.facts.settings, unansweredLimit: 3 } };
+
+  expect([
+    pickStep(records, { ...facts, nowMs: atMs + 1999 }),
+    pickStep(records, { ...facts, nowMs: atMs + 2000 }),
+  ]).toStrictEqual([{ kind: 'wait' }, { kind: 'request', turnID: 't-1' }]);
+});

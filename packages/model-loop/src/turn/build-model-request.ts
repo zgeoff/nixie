@@ -205,8 +205,11 @@ function pickTurnID(record: LoopRecord): string | null {
   return 'turnID' in record ? record.turnID : null;
 }
 
+// The words a summary message opens with, so a compaction can tell it from the messages after it.
+export const SUMMARY_LEAD = 'The transcript was shortened. This is the summary you wrote of it:';
+
 function renderSummary(summary: string): string {
-  return `The transcript was shortened. This is the summary you wrote of it:\n\n${summary}`;
+  return `${SUMMARY_LEAD}\n\n${summary}`;
 }
 
 // Newest first, whole exchanges only, until the next one would pass the budget. A token is about 4
