@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '@heynixie/core';
@@ -9,6 +9,7 @@ import { memory } from '@heynixie/memory';
 import type { RecallOutput } from '@heynixie/memory';
 import { openNixieKeyRing } from '@heynixie/nixie';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { runImport } from '@heynixie/v1-import';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import invariant from 'tiny-invariant';
 import { createV1KeyStore } from './test-utils/create-v1-key-store.ts';
@@ -159,8 +160,73 @@ function setupTest() {
     systemID: 'system/history',
   };
 
+  const fixtureDir = join(import.meta.dir, 'fixtures', 'v1-generated');
+
+  const fixture = {
+    sourceDir: join(folder, 'v1-generated'),
+    fingerprintFile: join(folder, 'v1-generated.sha256'),
+    targetPath: join(folder, 'v2', 'nixie.db'),
+  };
+
+  mkdirSync(fixture.sourceDir);
+  mkdirSync(join(folder, 'v2'));
+
+  for (const name of ['nixie.db', 'keys.db']) {
+    const packed = readFileSync(join(fixtureDir, `${name}.gz`));
+
+    writeFileSync(join(fixture.sourceDir, name), Bun.gunzipSync(packed));
+  }
+
+  const digest = (name: string) => {
+    const bytes = readFileSync(join(fixture.sourceDir, name));
+
+    return new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+  };
+
   const historyPrefix = '00000000-0000-4000-8000-';
   const eventIDOf = (sequence: number) => `${historyPrefix}${String(sequence).padStart(12, '0')}`;
+
+  const recallFrom = async (
+    dataPath: string,
+    itemIDs: readonly string[],
+  ): Promise<RecallOutput | null> => {
+    const running = await start(async (scope) => {
+      const store = await scope.open('store', () => {
+        const opened = openSqliteStore(dataPath);
+
+        invariant(opened.kind === 'opened', 'the imported store opens');
+
+        return opened.store;
+      });
+
+      const keyRing = openNixieKeyRing(config.rootKeyPath);
+
+      invariant(keyRing.kind === 'opened', 'the root key opens');
+
+      return {
+        store,
+        keyRing: keyRing.keyRing,
+        features: [memory({ keywordIndex: openKeywordIndex() })],
+        policy: { 'memory.recall': () => ({ kind: 'allow' }) as const },
+      };
+    });
+
+    invariant(running.kind === 'running', 'nixie starts');
+    onTestFinished(() => running.stop());
+
+    const owner = running.actors().find((actor) => actor.role === 'owner');
+
+    invariant(owner !== undefined, 'the imported owner exists');
+
+    const recalled = await running.client(owner, ['memory.recall']).call('memory.recall', {
+      items: itemIDs,
+      includeRetired: true,
+      includeHistory: false,
+      limit: 10,
+    });
+
+    return recalled.kind === 'done' ? recalled.value : null;
+  };
 
   return {
     walkerID,
@@ -226,44 +292,62 @@ function setupTest() {
       return { refusals, report, mismatches };
     },
 
-    recallImported: async (): Promise<RecallOutput | null> => {
-      const running = await start(async (scope) => {
-        const store = await scope.open('store', () => {
-          const opened = openSqliteStore(config.dataPath);
+    recallImported: () => recallFrom(config.dataPath, [walkerID, lapsedID, forgottenID]),
 
-          invariant(opened.kind === 'opened', 'the imported store opens');
+    // A stopped v1 data folder that v1's own memory store wrote at the reference commit, under a
+    // synthetic deployment key that opens nothing else.
+    damageFixtureText: (itemID: string, versionNumber: number) => {
+      const opened = openSqliteStore(join(fixture.sourceDir, 'nixie.db'));
 
-          return opened.store;
-        });
+      invariant(opened.kind === 'opened', 'the v1-generated copy opens');
 
-        const keyRing = openNixieKeyRing(config.rootKeyPath);
+      opened.store.transaction((sql) => {
+        const row = sql.get(
+          'SELECT sealed FROM memory_versions WHERE item_id = ? AND version = ?',
+          itemID,
+          versionNumber,
+        );
 
-        invariant(keyRing.kind === 'opened', 'the root key opens');
+        invariant(typeof row?.['sealed'] === 'string', 'the version is sealed text');
 
-        return {
-          store,
-          keyRing: keyRing.keyRing,
-          features: [memory({ keywordIndex: openKeywordIndex() })],
-          policy: { 'memory.recall': () => ({ kind: 'allow' }) as const },
-        };
+        const bytes = Uint8Array.fromBase64(row['sealed']);
+
+        bytes[20] = (bytes[20] ?? 0) ^ 0xff;
+
+        sql.run(
+          'UPDATE memory_versions SET sealed = ? WHERE item_id = ? AND version = ?',
+          bytes.toBase64(),
+          itemID,
+          versionNumber,
+        );
       });
 
-      invariant(running.kind === 'running', 'nixie starts');
-      onTestFinished(() => running.stop());
-
-      const owner = running.actors().find((actor) => actor.role === 'owner');
-
-      invariant(owner !== undefined, 'the imported owner exists');
-
-      const recalled = await running.client(owner, ['memory.recall']).call('memory.recall', {
-        items: [walkerID, lapsedID, forgottenID],
-        includeRetired: true,
-        includeHistory: false,
-        limit: 10,
-      });
-
-      return recalled.kind === 'done' ? recalled.value : null;
+      opened.store.close();
     },
+
+    importFixture: () => {
+      writeFileSync(
+        fixture.fingerprintFile,
+        `${digest('nixie.db')}  nixie.db\n${digest('keys.db')}  keys.db\n`,
+      );
+
+      return runImport(
+        {
+          sourceDir: fixture.sourceDir,
+          keyFile: join(fixtureDir, 'deployment.key'),
+          fingerprintFile: fixture.fingerprintFile,
+          targetPath: fixture.targetPath,
+          targetKeyFile: config.rootKeyPath,
+        },
+        [v1Memory()],
+        { features: [memory({ keywordIndex: openKeywordIndex() })], openKeyRing: openNixieKeyRing },
+      );
+    },
+
+    recallFixture: (itemIDs: readonly string[]) => recallFrom(fixture.targetPath, itemIDs),
+
+    readFixtureTarget: () =>
+      readdirSync(join(folder, 'v2')).map((name) => readFileSync(join(folder, 'v2', name))),
   };
 }
 
@@ -304,4 +388,84 @@ test('it imports v1 memory items with their IDs, versions, labels, pins, retirem
       { itemID: ctx.lapsedID, version: 2, state: 'retired', isPinned: false, untilMs: 20_000 },
     ],
   });
+});
+
+test('it imports a store v1 wrote, with its versions, labels, pin, retirement and forgotten item, and keeps the text off disk', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importFixture();
+
+  const recalled = await ctx.recallFixture([
+    '12e795b6-25d0-475e-b55e-3b32af941ca0',
+    '2c2047cc-2b39-4e3c-8d59-62f8a6a30943',
+    '6717c289-f6c0-4f97-8acb-b39165c56cf2',
+    'e148dc4b-d65b-466b-b65c-adbec9d49c7c',
+  ]);
+
+  expect(outcome).toMatchObject({
+    kind: 'imported',
+    counts: {
+      'history.events': 22,
+      'memory.items': 3,
+      'memory.forgotten': 1,
+      'memory.versions': 6,
+    },
+  });
+
+  expect(recalled).toMatchObject({
+    kind: 'recalled',
+    missing: ['e148dc4b-d65b-466b-b65c-adbec9d49c7c'],
+    items: expect.arrayContaining([
+      expect.objectContaining({
+        itemID: '12e795b6-25d0-475e-b55e-3b32af941ca0',
+        version: 2,
+        state: 'active',
+        isPinned: true,
+        text: 'The shed padlock code is 9902 since the spring',
+        gist: 'Shed padlock code, changed in spring',
+        topic: 'home',
+        triggers: ['shed'],
+      }),
+      expect.objectContaining({
+        itemID: '2c2047cc-2b39-4e3c-8d59-62f8a6a30943',
+        version: 2,
+        state: 'retired',
+        subject: 'shared',
+      }),
+      expect.objectContaining({
+        itemID: '6717c289-f6c0-4f97-8acb-b39165c56cf2',
+        version: 1,
+        subject: 'self',
+        text: 'The fern on the landing gets water every Thursday',
+      }),
+    ]),
+  });
+
+  const words = ['padlock', 'kettle', 'fern', 'Thursday'];
+
+  const leaked = ctx
+    .readFixtureTarget()
+    .flatMap((bytes) => words.filter((word) => bytes.includes(Buffer.from(word))));
+
+  expect(leaked).toStrictEqual([]);
+});
+
+test('it refuses a v1-written store whose sealed memory text was damaged, and writes nothing', async () => {
+  const ctx = setupTest();
+
+  ctx.damageFixtureText('6717c289-f6c0-4f97-8acb-b39165c56cf2', 1);
+
+  const outcome = await ctx.importFixture();
+
+  expect(outcome).toMatchObject({
+    kind: 'refused',
+    refusals: [
+      expect.objectContaining({
+        code: 'memory-item-unreadable',
+        detail: expect.stringContaining('6717c289-f6c0-4f97-8acb-b39165c56cf2'),
+      }),
+    ],
+  });
+
+  expect(ctx.readFixtureTarget()).toStrictEqual([]);
 });
