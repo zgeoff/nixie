@@ -5,6 +5,9 @@ import type { App, Bundle, Client, Closable, Feature, Life, Server } from '../ty
 
 type StartOptions = Pick<AssembleOptions<readonly []>, 'policy' | 'evaluate'>;
 
+// resources a running or stopped start owns; a second start of them would close them under the first
+const owned = new WeakSet<Closable>();
+
 // Hosts a root bundle: takes its resources, assembles its features under the root policy with every
 // run admitted by the host, then runs each attach hook. A stop or a failed startup closes the
 // resources in reverse order, as the host does for anything it takes.
@@ -18,11 +21,27 @@ export function start(
   options: StartOptions,
 ): Server<App<Client<readonly Feature[]>>> {
   return host(async (life) => {
-    claimResources(root.resources);
+    const foreign = root.resources.filter((resource) => owned.has(resource));
+    const mine = root.resources.filter((resource) => !owned.has(resource));
 
-    await takeResources(life, root.resources);
+    for (const resource of mine) {
+      owned.add(resource);
+    }
 
-    const app = assemble({ ...options, features: root.features, admit: life.run });
+    await takeResources(life, mine);
+
+    if (foreign.length > 0) {
+      throw new Error('a resource of this root belongs to another start; build a new root');
+    }
+
+    const evaluator = options.evaluate === undefined ? {} : { evaluate: options.evaluate };
+
+    const app = assemble({
+      policy: options.policy,
+      ...evaluator,
+      features: root.features,
+      admit: life.run,
+    });
 
     for (const attach of root.attach) {
       await attach(app, life);
@@ -30,19 +49,6 @@ export function start(
 
     return app;
   });
-}
-
-// resources a running or stopped start owns; a second start of them would close them under the first
-const owned = new WeakSet<Closable>();
-
-function claimResources(resources: readonly Closable[]): void {
-  if (resources.some((resource) => owned.has(resource))) {
-    throw new Error('a resource of this root belongs to another start; build a new root');
-  }
-
-  for (const resource of resources) {
-    owned.add(resource);
-  }
 }
 
 // A stop can arrive before every resource is taken. The host closes what it took; this closes the

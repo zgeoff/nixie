@@ -243,3 +243,42 @@ test('it refuses a second start of a root whose resources another start owns', a
     log: ['close store'],
   });
 });
+
+test('it closes the new resources of a root it refuses for a resource another start owns', async () => {
+  const log: string[] = [];
+
+  const shared = bundle({
+    features: [],
+    resources: [{ close: () => void log.push('close shared') }],
+  });
+
+  const first = start(shared, { policy: () => 'deny' });
+
+  await first.ready;
+
+  const pump = { close: () => void log.push('close pump') };
+  const second = start(bundle({ features: [shared], resources: [pump] }), { policy: () => 'deny' });
+
+  await Promise.allSettled([second.ready]);
+  await second.stop();
+
+  const closedBeforeFirstStops = [...log];
+
+  await first.stop();
+
+  expect({ closedBeforeFirstStops, log }).toStrictEqual({
+    closedBeforeFirstStops: ['close pump'],
+    log: ['close pump', 'close shared'],
+  });
+});
+
+test('it ignores assembly options that start does not take', async () => {
+  const options = { policy: () => 'deny' as const, limits: { maxSteps: 1 } };
+  const server = start(bundle({ features: [] }), options);
+
+  const app = await server.ready;
+
+  await server.stop();
+
+  expect(app.limits.maxSteps).toBe(20);
+});

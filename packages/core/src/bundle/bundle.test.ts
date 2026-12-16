@@ -118,3 +118,10 @@ test('it refuses two different features that share a name when assembled', () =>
     assemble({ policy: () => 'allow', features: [bundle({ features: [first] }), second] }),
   ).toThrow('assembled twice');
 });
+
+test('it refuses a resource that a second bundle declares', () => {
+  const store = { close: () => null };
+  const notes = bundle({ features: [], resources: [store] });
+
+  expect(() => bundle({ features: [notes], resources: [store] })).toThrow('belongs to one bundle');
+});

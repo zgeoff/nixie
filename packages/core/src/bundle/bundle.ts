@@ -23,6 +23,8 @@ export function bundle<const Ps extends readonly Part[]>(
 export function bundle(
   definition: BundleDefinition<readonly Part[]> & { exports?: object },
 ): Bundle {
+  claimResources(definition, definition.resources ?? []);
+
   const children = definition.features.filter((part) => isBundle(part));
   const childResources = children.map((child) => child.resources);
   const childHooks = children.map((child) => child.attach);
@@ -39,6 +41,23 @@ export function bundle(
   });
 }
 
+// the bundle that declared each resource; it alone closes it
+const declaredBy = new WeakMap<Closable, object>();
+
+// One owner per resource keeps the close order a tree order: a resource closes before the resources
+// of every bundle above it. Another bundle reaches it through the owner's exports.
+function claimResources(owner: object, resources: readonly Closable[]): void {
+  for (const resource of resources) {
+    const claimed = declaredBy.get(resource);
+
+    if (claimed !== undefined && claimed !== owner) {
+      throw new Error('a resource belongs to one bundle; export it to reach it from another');
+    }
+
+    declaredBy.set(resource, owner);
+  }
+}
+
 // The parts' features in declared order, each instance once. Assembly refuses two instances that
 // share a name.
 export function collectFeatures(parts: readonly Part[]): Feature[] {
@@ -49,8 +68,8 @@ function isBundle(part: Part): part is Bundle {
   return !('ops' in part);
 }
 
-// Keeps each item at its last place, so a resource shared by two bundles sits after both and closes
-// before either.
+// Keeps each item at its last place, so the resource of a bundle reached twice sits after both
+// parents and closes before either.
 function collectLastUnique<T>(lists: readonly (readonly T[])[]): T[] {
   return [...new Set(lists.flat().toReversed())].toReversed();
 }
