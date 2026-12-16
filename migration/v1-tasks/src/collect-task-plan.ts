@@ -177,6 +177,14 @@ function pickJob(
   }
 
   const parsedTrigger = parseJson(trigger.trigger);
+
+  if (options.ownerZone === null && isOwnerZoneTrigger(parsedTrigger)) {
+    return refuse(
+      'task-zone-missing',
+      `the task schedule ${id} runs in the owner's zone, and the import was given none. Give the owner's zone (nixie-v1-import reads NIXIE_OWNER_ZONE), the same zone nixie start runs with, and import again.`,
+    );
+  }
+
   const afterMs = pickAfterMs(parsedTrigger, trigger.after, source.firedDefinitionIDs.has(id));
 
   const checked = buildJobImport({
@@ -320,6 +328,12 @@ function toBareToolName(v1Name: string): string {
 
 function toV2ToolName(bare: string): string {
   return bare.replaceAll(/[^a-zA-Z0-9_-]/gu, '_');
+}
+
+function isOwnerZoneTrigger(trigger: unknown): boolean {
+  return (
+    isRecord(trigger) && isRecord(trigger['schedule']) && trigger['schedule']['zone'] === 'owner'
+  );
 }
 
 // A one-shot keeps its watermark, so one that fired is spent from its own time.

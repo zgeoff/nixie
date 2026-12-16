@@ -20,7 +20,7 @@ test('it reads every option', () => {
     ),
   ).toStrictEqual({
     kind: 'valid',
-    ownerZone: 'UTC',
+    ownerZone: null,
     options: {
       sourceDir: '/v1',
       keyFile: '/keys/deployment_key',
@@ -54,8 +54,8 @@ test('it never repeats a stray argument in its refusal', () => {
 });
 
 test.each([
-  ['an unset zone as UTC', {}, { kind: 'valid', ownerZone: 'UTC' }],
-  ['an empty zone as UTC', { NIXIE_OWNER_ZONE: '' }, { kind: 'valid', ownerZone: 'UTC' }],
+  ['an unset zone as none', {}, { kind: 'valid', ownerZone: null }],
+  ['an empty zone as none', { NIXIE_OWNER_ZONE: '' }, { kind: 'valid', ownerZone: null }],
   [
     'the owner zone',
     { NIXIE_OWNER_ZONE: 'Australia/Sydney' },

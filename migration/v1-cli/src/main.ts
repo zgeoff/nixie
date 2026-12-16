@@ -26,8 +26,8 @@ if (parsed.kind === 'invalid') {
   process.exitCode = 64;
 } else {
   // Memory's quotes copy imported conversation messages, so both import in the same run. An armed
-  // v1 task schedule becomes a job that holds the same tools a task of nixie start may hold, and
-  // reads the owner's zone as nixie start does.
+  // v1 task schedule becomes a job that holds the same tools a task of nixie start may hold. One
+  // that runs in the owner's zone needs NIXIE_OWNER_ZONE, so it never moves to another zone.
   const keywordIndex = openKeywordIndex();
 
   const importers = [
@@ -43,7 +43,10 @@ if (parsed.kind === 'invalid') {
   ];
 
   const outcome = await runImport(parsed.options, importers, {
-    features: buildNixieFeatures({ keywordIndex, ownerZone: parsed.ownerZone }),
+    features: buildNixieFeatures({
+      keywordIndex,
+      ...(parsed.ownerZone === null ? {} : { ownerZone: parsed.ownerZone }),
+    }),
     openKeyRing: openNixieKeyRing,
   }).finally(() => {
     keywordIndex.close();

@@ -225,7 +225,7 @@ test.each([
         }),
       ],
     },
-    'task-trigger-unsupported',
+    'task-zone-missing',
   ],
   [
     'a trigger v2 cannot read',
