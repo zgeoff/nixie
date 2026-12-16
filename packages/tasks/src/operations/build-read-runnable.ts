@@ -2,6 +2,7 @@ import { operation } from '@heynixie/core';
 import type { Operation } from '@heynixie/core';
 import { parseTaskRow } from '../state/parse-task-row.ts';
 import { parseToolsColumn } from '../state/parse-tools-column.ts';
+import { readEventText } from '../state/read-event-text.ts';
 import type { RunnableTask } from '../types.ts';
 
 type NoInput = Readonly<Record<string, never>>;
@@ -18,6 +19,8 @@ export function buildReadRunnable(): Operation<NoInput, readonly RunnableTask[]>
 
           const task = {
             taskID: row.task_id,
+            name: readEventText(tx, row.started_event_id, 'name') ?? row.task_id,
+            brief: readEventText(tx, row.started_event_id, 'brief') ?? '',
             tools: parseToolsColumn(row.tools),
             runEventID: row.run_event_id,
           };

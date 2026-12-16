@@ -262,6 +262,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       tx.erase({ subject: { type: THREAD_SUBJECT_TYPE, id: threadID } });
     },
     tools: NOTE_TOOLS,
+    system: (task) => `You are the task "${task.name}".`,
     timers,
     ownerZone: plan.ownerZone ?? 'Australia/Sydney',
     readLastOwnerMessageAtMs: (tx) => inbox.readLastMessageAtMs(tx, actors?.owner.actorID ?? ''),

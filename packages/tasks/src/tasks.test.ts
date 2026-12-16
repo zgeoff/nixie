@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
 import { tasks } from './tasks.ts';
 
-test("it gives each listed task's thread the system prompt it was made with", async () => {
+test("it gives each listed task's thread a system prompt rendered from that task's name", async () => {
   const delegating = tasks({
-    system: 'You work alone on one brief.',
+    system: (task) => `You are ${task.name}.`,
     dispatchFor: () => () =>
       Promise.resolve({
         kind: 'done',
-        value: [{ taskID: 'task-1', tools: [], runEventID: 'run-1' }],
+        value: [
+          { taskID: 'task-1', name: 'Seed order', brief: 'b', tools: [], runEventID: 'run-1' },
+          { taskID: 'task-2', name: 'Hedge quotes', brief: 'b', tools: [], runEventID: 'run-2' },
+        ],
       }),
     deliver: () => ({ kind: 'accepted', receipt: 'main' }),
     eraseTranscript: () => {
@@ -21,7 +24,10 @@ test("it gives each listed task's thread the system prompt it was made with", as
 
   const threads = await delegating.pool.list(new AbortController().signal);
 
-  expect(threads.map((thread) => thread.system)).toStrictEqual(['You work alone on one brief.']);
+  expect(threads.map((thread) => thread.system)).toStrictEqual([
+    'You are Seed order.',
+    'You are Hedge quotes.',
+  ]);
 });
 
 test.each([0, -1, Number.NaN])('it refuses an idle clock whose wait is %p', (wakeAfterMs) => {

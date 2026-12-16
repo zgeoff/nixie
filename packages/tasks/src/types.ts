@@ -146,6 +146,14 @@ export interface ThreadPool {
   readonly list: (signal: AbortSignal) => Promise<readonly Thread[]>;
 }
 
+// The task a system prompt is rendered for.
+export interface TaskFrame {
+  readonly name: string;
+  readonly brief: string;
+}
+
+export type RenderTaskSystem = (task: TaskFrame) => string;
+
 export interface TasksOptions {
   readonly dispatchFor: DispatchFor;
   readonly deliver: Deliver;
@@ -154,8 +162,9 @@ export interface TasksOptions {
   // The tools a task may be given. A start names some of them, or gets them all.
   readonly tools: readonly ToolSpec[];
 
-  // The system prompt of every task's thread. Leave it out to give tasks the loop's own.
-  readonly system?: string;
+  // Renders each task's system prompt from its name and brief. Leave it out to give tasks the
+  // loop's own.
+  readonly system?: RenderTaskSystem;
 
   readonly timers: Timers;
 
@@ -271,6 +280,10 @@ export type ForgetTaskOutput =
 
 export interface RunnableTask {
   readonly taskID: string;
+
+  // The name and brief the task started with, or the task's ID and an empty brief once erased.
+  readonly name: string;
+  readonly brief: string;
   readonly tools: readonly string[];
 
   // The event that opened the task's current run. A turn acts only for the run it started in.
