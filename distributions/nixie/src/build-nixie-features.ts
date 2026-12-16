@@ -224,8 +224,6 @@ export const nixieGrants = Object.freeze({
     'tasks.jobs',
     'tasks.unschedule',
     'tasks.forget-job',
-    'memory.notices',
-    'memory.undo',
     'loop.interrupt',
     'loop.transcript',
     'devices.issue-code',
