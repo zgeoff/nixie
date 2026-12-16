@@ -8,8 +8,9 @@ const DEFAULT_LIMIT = 100;
 
 export function createActivityProcedures(ports: APIPorts) {
   return {
-    // What happened, in log order, with no words: the kind, the time, who and which record. A
-    // core event also names the operation and its outcome, so a held, denied or failed call shows.
+    // What happened, in log order, with no words: the kind, the time, who and which record. An
+    // event that names an operation or an outcome in the clear shows them, so a held, denied or
+    // failed call shows, and so does an allowed call the loop ran.
     list: apiImplementer.activity.list.handler((options) => {
       const input = options.input;
       const context = options.context;
@@ -38,12 +39,13 @@ function toEntry(event: EventEnvelope, actors: readonly Actor[]) {
     subject: { type: event.subject.type, id: event.subject.id },
     origin: event.origin,
     erased: event.payload.kind === 'erased',
-    operation: event.kind.startsWith('core.') ? findOpenText(event, 'operation') : null,
-    outcome: event.kind.startsWith('core.') ? findOpenText(event, 'outcome') : null,
+    operation: findOpenText(event, 'operation'),
+    outcome: findOpenText(event, 'outcome'),
   };
 }
 
-// Core keeps only structure in the clear: the operation's name and how the call ended.
+// An event keeps only structure in the clear, never words: such as the operation's name and how the
+// call ended.
 function findOpenText(event: EventEnvelope, field: string): string | null {
   const value = event.open?.[field];
 

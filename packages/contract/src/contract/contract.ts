@@ -36,7 +36,7 @@ const activityEntrySchema = z.object({
   origin: z.enum(['native', 'imported']),
   erased: z.boolean(),
 
-  // set only on core's own events: the operation a call named, and how a settled hold ended
+  // from the event's clear fields: the operation a call named, and how the call or a settled hold ended
   operation: z.string().nullable(),
   outcome: z.string().nullable(),
 });

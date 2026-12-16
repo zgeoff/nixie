@@ -691,6 +691,38 @@ test('it shows a denied call and a settled hold in the activity, with no words',
   });
 });
 
+test('it names the operation of an allowed tool call in the activity across a restart, with no words', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notes_write', input: { text: 'Gate code 4471 for the allotment' } }] },
+    { text: 'Noted.' },
+  ]);
+
+  await ctx.host.client.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Keep the allotment gate code',
+  });
+
+  await ctx.host.runWorkers();
+  await ctx.host.restart();
+
+  const activity = await ctx.host.client.activity.list({ limit: 200 });
+
+  const calls = activity.entries.filter((entry) => entry.kind.startsWith('loop.call-'));
+  const text = JSON.stringify(activity);
+
+  expect({
+    calls: calls.map((entry) => [entry.kind, entry.operation, entry.outcome, entry.actor]),
+    words: ['Gate code', '4471', 'allotment'].filter((word) => text.includes(word)),
+  }).toStrictEqual({
+    calls: [
+      ['loop.call-input', null, null, 'system'],
+      ['loop.call-started', 'notes.write', null, 'system'],
+      ['loop.call-ended', null, 'done', 'system'],
+    ],
+    words: [],
+  });
+});
+
 test('it streams an approvals change when a call is held', async () => {
   const ctx = await setupTest([
     { calls: [{ name: 'notes_write', input: { text: `passport photo` } }] },
