@@ -1835,10 +1835,8 @@ test('it never wakes the conversation with the idle clock left off', async () =>
   await ctx.host.runWorkers(5 * 60 * 60_000);
   await ctx.host.runWorkers();
 
-  expect({
-    requests: ctx.requests.length,
-    tools: ctx.requests[0]?.tools.map((tool) => tool.name),
-  }).toMatchObject({ requests: 1, tools: expect.not.arrayContaining(['turn_end_silently']) });
+  expect(ctx.requests).toHaveLength(1);
+  expect(ctx.requests[0]?.tools.map((tool) => tool.name)).not.toContain('turn_end_silently');
 });
 
 test('it tells the owner once when the model fails a woken turn, and wakes again only after the owner writes', async () => {
