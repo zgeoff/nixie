@@ -6,7 +6,7 @@ import type {
   V1VersionRow,
 } from '../types';
 
-export interface MockVersion {
+interface MockVersion {
   readonly atMs: number;
   readonly isByOwner: boolean;
   readonly isPrivate: boolean;
