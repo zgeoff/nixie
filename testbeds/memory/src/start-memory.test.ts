@@ -54,7 +54,41 @@ async function setupTest(options: Omit<MemoryTestbedOptions, 'clock'> = {}) {
       limit: 20,
     });
 
-  return { clock, ...testbed, remember, recallTexts, recallNamed };
+  const rememberAsAssistant = async (text: string, extra: Partial<RememberInput> = {}) => {
+    const written: WriteOutput = await testbed.asAssistant('memory.remember', {
+      text,
+      subject: 'owner',
+      eventIDs: [],
+      gist: '',
+      topic: '',
+      triggers: [],
+      untilMs: null,
+      isPinned: false,
+      ...extra,
+    });
+
+    if (written.kind !== 'written') {
+      throw new Error(`remember refused: ${written.message}`);
+    }
+
+    return written;
+  };
+
+  const readNotices = async () => {
+    const listed = await testbed.asOwner('memory.notices', { limit: 50 });
+
+    return listed.notices;
+  };
+
+  return {
+    clock,
+    ...testbed,
+    remember,
+    rememberAsAssistant,
+    recallTexts,
+    recallNamed,
+    readNotices,
+  };
 }
 
 test('it recalls an item by the words of a query, with its sources, labels and owner provenance', async () => {
@@ -522,3 +556,283 @@ test.skipIf(process.env['NIXIE_ENCODER_DIR'] === undefined)(
     expect(found[0]).toBe('The boiler service is booked for the 14th');
   },
 );
+
+test('it gives exactly one notice, with the text and the cited message, for a memory the assistant writes, and none for the owner', async () => {
+  const ctx = await setupTest();
+  const message = await ctx.post('I cycle to work every day');
+  const written = await ctx.rememberAsAssistant('Cycles to work', { eventIDs: [message.eventID] });
+
+  await ctx.remember('Allergic to hazelnuts');
+
+  const notices = await ctx.readNotices();
+
+  expect(notices).toStrictEqual([
+    {
+      noticeID: expect.any(String),
+      seq: expect.toBePositive(),
+      atMs: ctx.clock.now(),
+      actorID: ctx.actors.assistant.actorID,
+      itemID: written.itemID,
+      shortID: written.shortID,
+      change: 'remembered',
+      version: 1,
+      text: 'Cycles to work',
+      sources: [{ eventID: message.eventID, isForgotten: false }],
+      state: 'active',
+      undo: 'available',
+    },
+  ]);
+});
+
+test('it retires a memory the assistant wrote when the owner undoes its notice, and adds no notice for the undo', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.rememberAsAssistant('Cycles to work');
+  const [notice] = await ctx.readNotices();
+
+  const noticeID = notice?.noticeID ?? '';
+
+  const undone = await ctx.asOwner('memory.undo', { notice: noticeID });
+  const recalled = await ctx.recallNamed(written.itemID);
+  const notices = await ctx.readNotices();
+
+  expect(undone).toStrictEqual({
+    kind: 'written',
+    itemID: written.itemID,
+    shortID: written.shortID,
+    version: 1,
+  });
+
+  expect(recalled.items).toMatchObject([{ state: 'retired', text: 'Cycles to work' }]);
+  expect(notices).toMatchObject([{ noticeID, state: 'retired', undo: 'undone' }]);
+});
+
+test('it answers a repeated undo with the first result and changes nothing more', async () => {
+  const ctx = await setupTest();
+
+  await ctx.rememberAsAssistant('Cycles to work');
+
+  const [notice] = await ctx.readNotices();
+
+  const noticeID = notice?.noticeID ?? '';
+
+  const first = await ctx.asOwner('memory.undo', { notice: noticeID });
+
+  const eventCount = ctx.readHistory().length;
+
+  const retried = await ctx.asOwner('memory.undo', { notice: noticeID });
+
+  expect(retried).toStrictEqual(first);
+  expect(ctx.readHistory()).toHaveLength(eventCount);
+});
+
+test("it brings back the text before an edit the assistant made, as a new version that keeps that text's provenance", async () => {
+  const ctx = await setupTest();
+  const owned = await ctx.remember('Lives on Elm Street');
+  const planted = await ctx.rememberAsAssistant('Works at the bakery');
+
+  await ctx.asAssistant('memory.edit', {
+    item: owned.itemID,
+    version: 1,
+    text: 'Lives on Oak Avenue',
+  });
+
+  await ctx.asAssistant('memory.edit', {
+    item: planted.itemID,
+    version: 1,
+    text: 'Works at the mill',
+  });
+
+  for (const itemID of [owned.itemID, planted.itemID]) {
+    const notices = await ctx.readNotices();
+
+    const edit = notices.find((notice) => notice.itemID === itemID && notice.change === 'edited');
+
+    invariant(edit !== undefined, 'the edit has a notice');
+
+    await ctx.asOwner('memory.undo', { notice: edit.noticeID });
+  }
+
+  const recalled = await ctx.asOwner('memory.recall', {
+    items: [owned.itemID, planted.itemID],
+    includeRetired: true,
+    includeHistory: false,
+    limit: 20,
+  });
+
+  expect(recalled.items).toMatchObject([
+    { version: 3, state: 'active', text: 'Lives on Elm Street', provenance: 'owner' },
+    { version: 3, state: 'active', text: 'Works at the bakery', provenance: 'untrusted' },
+  ]);
+});
+
+test('it refuses an undo once the owner changed the item after the notice, and changes nothing', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.rememberAsAssistant('Cycles to work');
+  const [notice] = await ctx.readNotices();
+
+  const noticeID = notice?.noticeID ?? '';
+
+  await ctx.asOwner('memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Cycles to work in summer',
+  });
+
+  const eventCount = ctx.readHistory().length;
+
+  const undo = await ctx.asOwner('memory.undo', { notice: noticeID });
+  const recalled = await ctx.recallNamed(written.itemID);
+
+  expect(undo).toMatchObject({ kind: 'refused', code: 'STALE_VERSION' });
+
+  expect(recalled.items).toMatchObject([
+    { version: 2, state: 'active', text: 'Cycles to work in summer' },
+  ]);
+
+  expect(ctx.readHistory()).toHaveLength(eventCount);
+});
+
+test('it refuses an undo once the item lapsed after the notice', async () => {
+  const ctx = await setupTest();
+
+  await ctx.rememberAsAssistant('Is in Lisbon this week', { untilMs: ctx.clock.now() + 60_000 });
+
+  const [notice] = await ctx.readNotices();
+
+  const noticeID = notice?.noticeID ?? '';
+
+  await ctx.runWorkers();
+
+  const undo = await ctx.asOwner('memory.undo', { notice: noticeID });
+  const notices = await ctx.readNotices();
+
+  expect(undo).toMatchObject({ kind: 'refused', code: 'STALE_VERSION' });
+  expect(notices).toMatchObject([{ noticeID, state: 'retired', undo: 'changed-since' }]);
+});
+
+test('it restores an item the assistant retired, and unpins one it pinned, when the owner undoes each notice', async () => {
+  const ctx = await setupTest();
+  const retired = await ctx.remember('Takes the early train on Mondays');
+  const pinned = await ctx.remember('Always books an aisle seat');
+
+  await ctx.asAssistant('memory.retire', { item: retired.itemID, version: 1 });
+  await ctx.asAssistant('memory.pin', { item: pinned.itemID, version: 1, isPinned: true });
+
+  for (const notice of await ctx.readNotices()) {
+    await ctx.asOwner('memory.undo', { notice: notice.noticeID });
+  }
+
+  const recalled = await ctx.asOwner('memory.recall', {
+    items: [retired.itemID, pinned.itemID],
+    includeRetired: true,
+    includeHistory: false,
+    limit: 20,
+  });
+
+  expect(recalled.items).toMatchObject([
+    { itemID: retired.itemID, state: 'active' },
+    { itemID: pinned.itemID, state: 'active', isPinned: false },
+  ]);
+});
+
+test('it gives a notice and an undo for a held memory write the owner approved', async () => {
+  const ctx = await setupTest({ heldOperations: ['memory.remember'] });
+
+  const held = await ctx.call('assistant', 'memory.remember', {
+    text: 'Keeps bees on the allotment',
+    subject: 'owner',
+    eventIDs: [],
+    gist: '',
+    topic: '',
+    triggers: [],
+    untilMs: null,
+    isPinned: false,
+  });
+
+  invariant(held.kind === 'held', 'the policy holds the write');
+
+  const settled = await ctx.settle(held.holdID, 'approve');
+
+  invariant(settled.kind === 'done', 'the approval applies the write');
+
+  const notices = await ctx.readNotices();
+  const undone = await ctx.asOwner('memory.undo', { notice: notices[0]?.noticeID ?? '' });
+
+  expect(notices).toMatchObject([
+    {
+      change: 'remembered',
+      text: 'Keeps bees on the allotment',
+      actorID: ctx.actors.assistant.actorID,
+    },
+  ]);
+
+  expect(undone).toMatchObject({ kind: 'written', version: 1 });
+});
+
+test('it keeps each notice and its undo across a restart, and keeps the notice text out of the store files', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.rememberAsAssistant('Hides the spare key under the heron statue');
+  const before = await ctx.readNotices();
+
+  await ctx.restart();
+
+  const after = await ctx.readNotices();
+  const undone = await ctx.asOwner('memory.undo', { notice: before[0]?.noticeID ?? '' });
+  const stored = await ctx.readStoreText();
+
+  expect(after).toStrictEqual(before);
+  expect(undone).toMatchObject({ kind: 'written', itemID: written.itemID });
+  expect(stored).not.toContain('heron statue');
+});
+
+test('it drops the notice of a forgotten item and refuses its undo', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.rememberAsAssistant('Hides the spare key under the heron statue');
+  const [notice] = await ctx.readNotices();
+
+  const noticeID = notice?.noticeID ?? '';
+
+  await ctx.asOwner('memory.forget', { item: written.itemID, version: 1 });
+
+  const notices = await ctx.readNotices();
+  const undo = await ctx.asOwner('memory.undo', { notice: noticeID });
+
+  await ctx.restart();
+
+  const rebuilt = await ctx.readNotices();
+
+  expect([notices, rebuilt]).toStrictEqual([[], []]);
+  expect(undo).toMatchObject({ kind: 'refused', code: 'NOT_FOUND' });
+});
+
+test('it shows a cited message as forgotten in the notice once the owner forgets the message', async () => {
+  const ctx = await setupTest();
+  const message = await ctx.post('I cycle to work every day');
+  const written = await ctx.rememberAsAssistant('Cycles to work', { eventIDs: [message.eventID] });
+
+  await ctx.forgetMessage(message.messageID);
+
+  const notices = await ctx.readNotices();
+
+  expect(notices).toMatchObject([
+    {
+      itemID: written.itemID,
+      text: 'Cycles to work',
+      sources: [{ eventID: message.eventID, isForgotten: true }],
+      undo: 'available',
+    },
+  ]);
+});
+
+test('it refuses an undo of a change the owner made, which has no notice', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Allergic to hazelnuts');
+
+  const event = ctx.readHistory().findLast((found) => found.subject.id === written.itemID);
+
+  invariant(event !== undefined, "the owner's write has an event");
+
+  const undo = await ctx.asOwner('memory.undo', { notice: event.eventID });
+
+  expect(undo).toMatchObject({ kind: 'refused', code: 'NOT_FOUND' });
+});

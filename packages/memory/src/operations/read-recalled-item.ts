@@ -1,6 +1,7 @@
 import type { WriteTx } from '@heynixie/core';
-import type { HistoryVersion, ItemRow, ItemSearch, RecalledItem, ShownSource } from '../types.ts';
+import type { HistoryVersion, ItemRow, ItemSearch, RecalledItem } from '../types.ts';
 import { readItemContent } from './read-item-content.ts';
+import { readShownSources } from './read-shown-sources.ts';
 
 export interface RecallShape {
   readonly search?: ItemSearch;
@@ -25,12 +26,6 @@ export function readRecalledItem(
     return undefined;
   }
 
-  const sources: ShownSource[] = content.eventIDs.map((eventID) => {
-    const opened = tx.attempt((scoped) => scoped.readPayload(eventID));
-
-    return { eventID, isForgotten: opened.kind === 'threw' || opened.value.kind === 'erased' };
-  });
-
   return {
     itemID: row.itemID,
     shortID: row.shortID,
@@ -46,7 +41,7 @@ export function readRecalledItem(
     untilMs: row.untilMs,
     createdAtMs: row.createdAtMs,
     editedAtMs: row.editedAtMs,
-    sources,
+    sources: readShownSources(tx, content.eventIDs),
     ...(options.search === undefined ? {} : { search: options.search }),
     ...(options.includeHistory ? { history: readHistory(tx, row.itemID) } : {}),
   };
