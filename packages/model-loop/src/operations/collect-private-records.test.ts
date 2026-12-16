@@ -36,7 +36,7 @@ function setupTest() {
   };
 }
 
-test('it hides a private call, the turn after it and every later summary', () => {
+test('it hides a private call, every message and call later in its turn, and every later summary', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -50,7 +50,14 @@ test('it hides a private call, the turn after it and every later summary', () =>
     { seq: 8, kind: 'compacted', turnID: 't-2', requestID: 'r-8', covers: [], unlinked: false },
   );
 
-  expect([...collectPrivateRecords(records)]).toStrictEqual(['e-2', 'e-3', 'e-4', 'e-8']);
+  expect([...collectPrivateRecords(records)]).toStrictEqual([
+    'e-2',
+    'e-3',
+    'e-4',
+    'e-5',
+    'e-6',
+    'e-8',
+  ]);
 });
 
 test('it hides nothing when no call is private', () => {
