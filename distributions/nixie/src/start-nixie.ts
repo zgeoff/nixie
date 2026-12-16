@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { start } from '@heynixie/core';
 import type { Actor, Client, Failed, Running } from '@heynixie/core';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -17,8 +18,15 @@ export type NixieRunning = Omit<Running<NixieOperations>, 'client'> & {
 export type NixieStarted = NixieRunning | Failed;
 
 // Starts the standard distribution on an installed store. A missing key, a store another process
-// holds, or a store that is not installed fails the start before any feature runs.
+// holds, or a store that is not installed fails the start before any feature runs. Start never
+// creates the data file: a missing or empty file fails before the store opens, and stays as it was.
 export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Promise<NixieStarted> {
+  const issue = checkDataFile(config.dataPath);
+
+  if (issue !== null) {
+    return { kind: 'failed', step: 'check', error: issue, closed: [] };
+  }
+
   const started = await start(async (scope) => {
     const opened = openNixieKeyRing(config.rootKeyPath);
 
@@ -50,6 +58,20 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
   }
 
   return { ...started, client: (actor) => started.client(actor, readGrant(actor.role)) };
+}
+
+function checkDataFile(dataPath: string): string | null {
+  const stats = statSync(dataPath, { throwIfNoEntry: false });
+
+  if (stats === undefined) {
+    return `not-installed: no store at ${dataPath}; run nixie install first`;
+  }
+
+  if (stats.size === 0) {
+    return `partial: the file at ${dataPath} is empty, left by an install or import that stopped part way; move the file aside and check what it holds before you run again`;
+  }
+
+  return null;
 }
 
 function readGrant(role: string): readonly NixieGrant[] {

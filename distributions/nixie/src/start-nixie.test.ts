@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Policy } from '@heynixie/core';
@@ -98,16 +98,50 @@ function setupTest() {
   };
 }
 
-test('it refuses to start a store that was never installed', async () => {
+test('it refuses to start when no store is at the data path', async () => {
   const ctx = setupTest();
 
   const started = await ctx.start();
 
-  expect(started).toMatchObject({
+  expect(started).toStrictEqual({
     kind: 'failed',
     step: 'check',
-    error: expect.stringMatching(/^not-installed/u),
+    error: `not-installed: no store at ${ctx.config.dataPath}; run nixie install first`,
+    closed: [],
   });
+});
+
+test('it leaves the data path empty when it refuses to start a missing store', async () => {
+  const ctx = setupTest();
+
+  await ctx.start();
+
+  expect(existsSync(ctx.config.dataPath)).toBeFalse();
+});
+
+test('it refuses to start an empty file left at the data path, such as an import stopped right after creating it', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.config.dataPath, '');
+
+  const started = await ctx.start();
+
+  expect(started).toStrictEqual({
+    kind: 'failed',
+    step: 'check',
+    error: `partial: the file at ${ctx.config.dataPath} is empty, left by an install or import that stopped part way; move the file aside and check what it holds before you run again`,
+    closed: [],
+  });
+});
+
+test('it leaves an empty file at the data path unchanged when it refuses to start', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.config.dataPath, '');
+
+  await ctx.start();
+
+  expect(statSync(ctx.config.dataPath).size).toBe(0);
 });
 
 test('it refuses to start with a root key other than the one the store was installed with', async () => {
