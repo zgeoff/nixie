@@ -7,6 +7,7 @@ import {
 } from '@heynixie/nixie';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
+import { v1Definitions } from '@heynixie/v1-definitions';
 import { runImport } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
 import { v1Memory } from '@heynixie/v1-memory';
@@ -31,7 +32,13 @@ if (parsed.kind === 'invalid') {
   // zone needs NIXIE_OWNER_ZONE, so it never moves to another zone.
   const keywordIndex = openKeywordIndex();
 
+  // The definitions folder nixie start reads, which the import checks against the one v1 ran.
+  const definitionsDir = process.env['NIXIE_DEFINITIONS_DIR'];
+
   const importers = [
+    v1Definitions({
+      definitionsDir: definitionsDir === undefined || definitionsDir === '' ? null : definitionsDir,
+    }),
     v1Reminders(),
     v1Notebook(),
     v1Conversation(),

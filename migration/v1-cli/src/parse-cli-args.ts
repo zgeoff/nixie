@@ -7,7 +7,7 @@ export type ParsedCLIArgs =
   | { readonly kind: 'invalid'; readonly issue: string };
 
 export const usage =
-  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key>; set NIXIE_OWNER_ZONE to the zone nixie start runs with when a v1 task schedule runs in the zone of the owner, which the import refuses without it';
+  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key>; set NIXIE_DEFINITIONS_DIR to the definitions folder v1 last read, if it read one, and set NIXIE_OWNER_ZONE to the zone nixie start runs with when a v1 task schedule runs in the zone of the owner, which the import refuses without it';
 
 export function parseCLIArgs(
   args: readonly string[],
