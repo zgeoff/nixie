@@ -1,9 +1,10 @@
 import { isRecord } from '@zgeoff/std';
 
-// oxlint exits 1 with an empty diagnostics list when it finds no files to lint, so an empty list
-// alone doesn't prove a clean run. Returns the code of each rule that fired, once and sorted.
+// oxlint exits 1 with an empty diagnostics list, or with a notice before its JSON, when it finds no
+// files to lint, so neither proves a clean run. Returns the code of each rule that fired, once and
+// sorted.
 export function pickLintCodes(exitCode: number, output: string): string[] {
-  const report: unknown = JSON.parse(output);
+  const report = parseReport(output);
 
   const diagnostics =
     isRecord(report) && Array.isArray(report['diagnostics']) ? report['diagnostics'] : [];
@@ -17,4 +18,14 @@ export function pickLintCodes(exitCode: number, output: string): string[] {
   }
 
   return [...new Set(codes)].toSorted();
+}
+
+// A clean run always prints JSON, so output that doesn't parse counts as no diagnostics, and the
+// exit status decides.
+function parseReport(output: string): unknown {
+  try {
+    return JSON.parse(output);
+  } catch {
+    return null;
+  }
 }

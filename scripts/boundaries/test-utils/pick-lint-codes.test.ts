@@ -25,3 +25,9 @@ test('it reports a failed run that printed no diagnostics, such as one that foun
     'oxlint exited 1 with no diagnostics',
   ]);
 });
+
+test('it reports a failed run whose output is not JSON, such as a no-files notice', () => {
+  expect(pickLintCodes(1, 'No files found to lint\n{ "diagnostics": [] }')).toStrictEqual([
+    'oxlint exited 1 with no diagnostics',
+  ]);
+});
