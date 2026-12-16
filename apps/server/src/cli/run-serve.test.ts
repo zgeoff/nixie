@@ -21,18 +21,18 @@ function setupTest() {
   return { flags, io };
 }
 
-test('it refuses to serve when main passes no fetch', async () => {
+test('it refuses to serve when main passes no fetch', () => {
   const ctx = setupTest();
 
-  await expect(runServe(ctx.flags, { ...ctx.io, clock: createFakeClock() })).rejects.toThrow(
+  expect(runServe(ctx.flags, { ...ctx.io, clock: createFakeClock() })).rejects.toThrow(
     'the serve command runs with the fetch that main passes',
   );
 });
 
-test('it refuses to serve when main passes no clock', async () => {
+test('it refuses to serve when main passes no clock', () => {
   const ctx = setupTest();
 
-  await expect(runServe(ctx.flags, { ...ctx.io, fetch })).rejects.toThrow(
+  expect(runServe(ctx.flags, { ...ctx.io, fetch })).rejects.toThrow(
     'the serve command runs with the clock that main passes',
   );
 });

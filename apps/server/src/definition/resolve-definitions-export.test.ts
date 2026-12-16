@@ -244,7 +244,7 @@ test('it times the installation token by the clock it is given, and mints again 
   const ctx = setupTest();
   const clock = createFakeClock({ startMs: Date.parse('2030-01-01T00:00:00Z') });
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const privateKey = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const privateKey = keys.privateKey.export({ type: 'pkcs8', format: 'pem' });
   const claims: unknown[] = [];
 
   network.use(

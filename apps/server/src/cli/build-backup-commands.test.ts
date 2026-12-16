@@ -251,9 +251,11 @@ test("it stamps a restore with the time of the crash harness's clock when a harn
     stopDescendants: () => {},
   };
 
+  const { clock: _, ...io } = ctx.io;
+
   const exitCode = await runCLI(
     ['restore', '--from', target, '--yes', '--config', files.configPath],
-    { log: ctx.io.log, print: ctx.io.print, waitForSignal: ctx.io.waitForSignal, harness },
+    { ...io, harness },
   );
 
   const marker: unknown = await Bun.file(join(files.dataDir, 'restore-incomplete')).json();
