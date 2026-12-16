@@ -14,7 +14,8 @@ import type { StateChange } from './read-state-refusal.ts';
 import { readUndoState } from './read-undo-state.ts';
 
 // Reverses a notice's change with a change of the caller's own that names it. A retry changes
-// nothing and answers with the item's current version. A notice whose item changed since is refused.
+// nothing and answers with the item's current version. A notice whose item changed since is
+// refused.
 export function buildUndo(pinnedCoreTokens: number): Operation<UndoInput, WriteOutput> {
   return operation<UndoInput, WriteOutput>({
     parse: parseUndoInput,
