@@ -1,3 +1,4 @@
+import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { installNixie } from './install-nixie.ts';
 import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
 import { startNixie } from './start-nixie.ts';
@@ -12,7 +13,7 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH, and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed';
+  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH, and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
 // usage mistake.
@@ -20,6 +21,18 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   const dataPath = io.env['NIXIE_DATA_PATH'];
   const rootKeyPath = io.env['NIXIE_ROOT_KEY_PATH'];
   const [command] = io.argv;
+
+  if (command === 'check-encoder' && io.argv.length === 1) {
+    const checkedDir = readSetting(io.env, 'NIXIE_ENCODER_DIR');
+
+    if (checkedDir === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    return checkNixieEncoder(checkedDir, io.print);
+  }
 
   if (
     dataPath === undefined ||
