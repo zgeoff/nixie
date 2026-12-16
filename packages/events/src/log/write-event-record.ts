@@ -122,11 +122,12 @@ interface SealedParts {
 function writeLogRow(sql: Sql, record: EventRecord, parts: SealedParts): void {
   const open = record.open === null ? null : JSON.stringify(record.open);
   const erased = record.content.kind === 'erased' ? 1 : 0;
+  const attachmentCount = record.content.kind === 'present' ? record.content.attachments.length : 0;
 
   sql.run(
     `INSERT INTO events_log (seq, event_id, at_ms, actor_id, kind, subject_type, subject_id, open, origin,
-       key_id, payload, erased, erased_at_ms)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       key_id, payload, erased, erased_at_ms, attachment_count)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     record.seq,
     record.eventID,
     record.atMs,
@@ -140,5 +141,6 @@ function writeLogRow(sql: Sql, record: EventRecord, parts: SealedParts): void {
     parts.sealedPayload,
     erased,
     parts.erasedAtMs,
+    attachmentCount,
   );
 }

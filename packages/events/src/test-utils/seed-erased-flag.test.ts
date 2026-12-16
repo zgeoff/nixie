@@ -21,6 +21,7 @@ function setupTest() {
   const store: Store = {
     transaction: (work) => work(sql),
     readCatalog: () => [],
+    writeLedger: (ledgerSql, text, ...params) => ledgerSql.run(text, ...params),
     scrub: () => {},
     close: () => {},
   };
@@ -28,17 +29,15 @@ function setupTest() {
   return { store, statements };
 }
 
-test('it runs its damaging statements in one transaction', () => {
+test('it marks the event erased and leaves its attachment rows', () => {
   const ctx = setupTest();
 
   seedErasedFlag(ctx.store, 'x-1');
 
   expect(ctx.statements).toStrictEqual([
-    { text: 'PRAGMA ignore_check_constraints = ON', params: [] },
     {
-      text: 'UPDATE events_log SET erased = 1, erased_at_ms = 1 WHERE event_id = ?',
+      text: 'UPDATE events_log SET key_id = NULL, payload = NULL, erased = 1, erased_at_ms = 1, attachment_count = 0 WHERE event_id = ?',
       params: ['x-1'],
     },
-    { text: 'PRAGMA ignore_check_constraints = OFF', params: [] },
   ]);
 });

@@ -18,7 +18,7 @@ export function eraseEventRecord(sql: Sql, eventID: string, erasedAtMs: number):
   sql.run('DELETE FROM events_attachments WHERE event_id = ?', eventID);
 
   sql.run(
-    'UPDATE events_log SET key_id = NULL, payload = NULL, erased = 1, erased_at_ms = ? WHERE event_id = ?',
+    'UPDATE events_log SET key_id = NULL, payload = NULL, erased = 1, erased_at_ms = ?, attachment_count = 0 WHERE event_id = ?',
     erasedAtMs,
     eventID,
   );

@@ -21,6 +21,7 @@ function setupTest(stored: SqlRow) {
   const store: Store = {
     transaction: (work) => work(sql),
     readCatalog: () => [],
+    writeLedger: (ledgerSql, text, ...params) => ledgerSql.run(text, ...params),
     scrub: () => {},
     close: () => {},
   };

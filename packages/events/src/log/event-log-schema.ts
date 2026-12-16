@@ -21,6 +21,8 @@ export const EVENT_LOG_SCHEMA: Schema = {
           payload BLOB,
           erased INTEGER NOT NULL CHECK (erased IN (0, 1)),
           erased_at_ms INTEGER,
+          attachment_count INTEGER NOT NULL CHECK (attachment_count >= 0),
+          CHECK (erased = 0 OR attachment_count = 0),
           CHECK ((erased = 0) = (key_id IS NOT NULL AND payload IS NOT NULL)),
           CHECK (erased = 1 OR erased_at_ms IS NULL))`,
         'CREATE INDEX events_log_subject ON events_log (subject_type, subject_id)',

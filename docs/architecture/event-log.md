@@ -87,13 +87,20 @@ the version and the kinds each projection lists in `events_projections`. Change 
 
 ## What the root key protects
 
-The root key protects the content of events: the log stores each payload and attachment sealed. It
-doesn't protect the projections. A projection's rows hold live content as plaintext, such as the
-text of each conversation message and each reminder, and so does any other row a feature derives
-from an event. Anyone who can read the store files can read that live content without the root key.
-Erasure still removes it: `forget` deletes the rows, and `scrub` clears the freed pages and the
-write-ahead log. Protect the store files with the disk and file permissions of the host that runs
-nixie.
+The root key protects every payload and attachment, which the log stores sealed. Keep user text only
+there. A projection may store references and structural fields, such as IDs, `seq`, times, sender,
+state and links, but never text a person wrote or text derived from it. That rule covers search
+indexes, caches and extra encrypted copies in feature tables.
+
+To show text, read the event's payload when an authorised read asks for it. Filter first by indexed
+structural fields, such as the subject, then page with `afterSeq` and `limit`, and open only the
+payloads that page needs. `log.readPayload(sql, eventID)` returns `present`, `erased` or `missing`.
+It throws a damaged-record error for a record that no write could have left, such as a payload that
+fails to open. Call `isDamagedRecord(error)` to tell that error from a store failure, and report it.
+Never treat it as erased.
+
+The envelope stays unsealed and survives erasure, so keep user text out of it too, as
+[What an event holds](#what-an-event-holds) says.
 
 ## Key ring
 

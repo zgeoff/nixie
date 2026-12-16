@@ -2,7 +2,8 @@ import type { Projection } from '@heynixie/events';
 import type { Schema, Sql } from '@heynixie/storage';
 
 // A synthetic feature's tables and projection: one row per written note, and a placeholder row
-// once a note is forgotten, built from the event's open part.
+// once a note is forgotten, built from the event's open part. It keeps note text unsealed, which a
+// real feature must not, so tests can find plaintext in the store files and prove erasure clears it.
 export const NOTES_SCHEMA: Schema = {
   owner: 'notes',
   revisions: [

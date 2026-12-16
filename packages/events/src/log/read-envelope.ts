@@ -9,7 +9,9 @@ import type {
   PayloadRead,
   Ref,
 } from '../types.ts';
+import { DamagedRecordError } from './damaged-record-error.ts';
 import { isJsonObject } from './find-draft-issue.ts';
+import { findRecordDamage } from './find-record-damage.ts';
 import { findRowField, getRowField } from './get-row-field.ts';
 
 export function readEnvelope(sql: Sql, eventID: string): EventEnvelope | null {
@@ -38,10 +40,11 @@ interface LogRow {
   payload: SqlValue;
   erased: number;
   erased_at_ms: number | null;
+  attachment_count: number;
 }
 
 const LOG_COLUMNS =
-  'seq, event_id, at_ms, actor_id, kind, subject_type, subject_id, open, origin, key_id, payload, erased, erased_at_ms';
+  'seq, event_id, at_ms, actor_id, kind, subject_type, subject_id, open, origin, key_id, payload, erased, erased_at_ms, attachment_count';
 
 function readLogRow(sql: Sql, eventID: string): LogRow | null {
   const row = sql.get(`SELECT ${LOG_COLUMNS} FROM events_log WHERE event_id = ?`, eventID);
@@ -74,6 +77,7 @@ function parseLogRow(row: SqlRow): LogRow {
     payload: row['payload'] ?? null,
     erased: getRowField(row, 'erased', 'integer'),
     erased_at_ms: findRowField(row, 'erased_at_ms', 'integer'),
+    attachment_count: getRowField(row, 'attachment_count', 'integer'),
   };
 }
 
@@ -101,6 +105,8 @@ function readEnvelopeOfRow(sql: Sql, row: LogRow): EventEnvelope {
       sizeBytes: getRowField(attachment, 'size_bytes', 'integer'),
     }));
 
+  assertRecordIntact(row, attachments.length);
+
   const payload: EventEnvelope['payload'] =
     row.erased === 1 ? { kind: 'erased', erasedAtMs: row.erased_at_ms } : { kind: 'present' };
 
@@ -112,19 +118,37 @@ function readEnvelopeOfRow(sql: Sql, row: LogRow): EventEnvelope {
     kind: row.kind,
     subject: { type: row.subject_type, id: row.subject_id },
     references,
-    open: parseOpenPart(row),
+    open: readOpenPart(row),
     origin: row.origin,
     payload,
     attachments,
   };
 }
 
-function parseOpenPart(row: LogRow): JsonObject | null {
+function assertRecordIntact(row: LogRow, attachmentsLeft: number): void {
+  const damage = findRecordDamage({
+    erased: row.erased === 1,
+    hasKey: row.key_id !== null,
+    hasPayload: row.payload !== null,
+    attachmentCount: row.attachment_count,
+    attachmentsLeft,
+  });
+
+  if (damage !== undefined) {
+    throw new DamagedRecordError(row.event_id, damage);
+  }
+}
+
+function readOpenPart(row: LogRow): JsonObject | null {
   if (row.open === null) {
     return null;
   }
 
-  return parseJsonObject(new TextEncoder().encode(row.open), `open part of ${row.event_id}`);
+  const text = row.open;
+
+  return openStoredPart(row.event_id, 'open part', () =>
+    parseJsonObject(new TextEncoder().encode(text)),
+  );
 }
 
 export interface EnvelopeQuery {
@@ -171,31 +195,32 @@ export function readPayloadOf(sql: Sql, keyRing: KeyRing, eventID: string): Payl
     )
     .map((attachment) => getRowField(attachment, 'attachment_id', 'text'));
 
-  // The schema's checks run only on writes, so a damaged file can mark an event erased and keep its
-  // content. Reading that as erased would let a rebuild forget rows with no error.
-  if (row.erased === 1) {
-    if (row.key_id !== null || row.payload !== null || attachmentIDs.length > 0) {
-      throw new Error(
-        `event ${eventID} is damaged: it is marked erased but still holds its key, payload or attachments`,
-      );
-    }
+  assertRecordIntact(row, attachmentIDs.length);
 
+  if (row.erased === 1) {
     return { kind: 'erased', erasedAtMs: row.erased_at_ms };
   }
 
   if (row.key_id === null || !(row.payload instanceof Uint8Array)) {
-    throw new Error(`event ${eventID} has no sealed payload but is not erased`);
+    throw new DamagedRecordError(eventID, 'its payload is not sealed bytes');
   }
 
-  const dataKey = readDataKey(sql, keyRing, row.key_id);
+  const wrapped = readWrappedKey(sql, row.event_id, row.key_id);
+  const sealed = row.payload;
 
-  const plain = unsealBytes(
-    dataKey,
-    row.payload,
-    buildSealContext(row.event_id, row.kind, { attachmentIDs }),
-  );
+  const payload = openStoredPart(row.event_id, 'payload', () => {
+    const dataKey = keyRing.unwrap(wrapped.keyID, wrapped.bytes);
 
-  return { kind: 'present', payload: parseJsonObject(plain, `payload of ${eventID}`) };
+    const plain = unsealBytes(
+      dataKey,
+      sealed,
+      buildSealContext(row.event_id, row.kind, { attachmentIDs }),
+    );
+
+    return parseJsonObject(plain);
+  });
+
+  return { kind: 'present', payload };
 }
 
 export function readAttachmentOf(sql: Sql, keyRing: KeyRing, attachmentID: string): AttachmentRead {
@@ -214,29 +239,61 @@ export function readAttachmentOf(sql: Sql, keyRing: KeyRing, attachmentID: strin
     throw new Error(`attachment ${attachmentID} outlived its event's key`);
   }
 
-  const dataKey = readDataKey(sql, keyRing, row.key_id);
-  const sealed = getRowField(attachment, 'content', 'blob');
+  const attachmentsLeft = sql.all(
+    'SELECT attachment_id FROM events_attachments WHERE event_id = ?',
+    row.event_id,
+  ).length;
+
+  assertRecordIntact(row, attachmentsLeft);
+
+  const wrapped = readWrappedKey(sql, row.event_id, row.key_id);
+  const sealed = findRowField(attachment, 'content', 'blob');
   const position = getRowField(attachment, 'position', 'integer');
   const context = buildSealContext(row.event_id, row.kind, { attachmentID, position });
 
-  return { kind: 'present', bytes: unsealBytes(dataKey, sealed, context) };
+  const bytes = openStoredPart(row.event_id, `attachment ${attachmentID}`, () => {
+    if (sealed === null) {
+      throw new Error('it is not sealed bytes');
+    }
+
+    return unsealBytes(keyRing.unwrap(wrapped.keyID, wrapped.bytes), sealed, context);
+  });
+
+  return { kind: 'present', bytes };
 }
 
-function readDataKey(sql: Sql, keyRing: KeyRing, keyID: string): Uint8Array {
+function readWrappedKey(
+  sql: Sql,
+  eventID: string,
+  keyID: string,
+): { readonly keyID: string; readonly bytes: Uint8Array } {
   const key = sql.get('SELECT wrapped FROM events_keys WHERE key_id = ?', keyID);
+  const bytes = key === undefined ? null : findRowField(key, 'wrapped', 'blob');
 
-  if (key === undefined) {
-    throw new Error(`data key ${keyID} is missing for an event that is not erased`);
+  if (bytes === null) {
+    throw new DamagedRecordError(eventID, `its data key ${keyID} is missing or not bytes`);
   }
 
-  return keyRing.unwrap(keyID, getRowField(key, 'wrapped', 'blob'));
+  return { keyID, bytes };
 }
 
-function parseJsonObject(bytes: Uint8Array, what: string): JsonObject {
+// Runs only steps that touch no store, such as a key unwrap, an unseal or a parse, so every error
+// here means damaged or foreign bytes. Store errors happen outside and keep their own type.
+function openStoredPart<T>(eventID: string, part: string, open: () => T): T {
+  try {
+    return open();
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+
+    throw new DamagedRecordError(eventID, `its ${part} could not be opened: ${cause}`);
+  }
+}
+
+function parseJsonObject(bytes: Uint8Array): JsonObject {
   const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
 
   if (!isJsonObject(parsed)) {
-    throw new Error(`the ${what} is not a JSON object`);
+    throw new Error('it is not a JSON object');
   }
 
   return parsed;

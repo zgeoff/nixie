@@ -1,4 +1,5 @@
 import type { Sql } from '@heynixie/storage';
+import { DamagedRecordError } from '../log/damaged-record-error.ts';
 import { findRowField } from '../log/get-row-field.ts';
 import { readEnvelopes, readPayloadOf } from '../log/read-envelope.ts';
 import type { EventEnvelope, KeyRing, PayloadRead, Projection, ProjectionSync } from '../types.ts';
@@ -36,7 +37,11 @@ export function syncAllProjections(
 
         rebuilt.push({ owner: projection.owner, name: projection.name, throughSeq });
       } catch (error) {
-        const eventID = error instanceof ReplayError ? error.eventID : null;
+        const eventID =
+          error instanceof ReplayError || error instanceof DamagedRecordError
+            ? error.eventID
+            : null;
+
         const detail = error instanceof Error ? error.message : String(error);
 
         return { kind: 'failed', owner: projection.owner, name: projection.name, eventID, detail };

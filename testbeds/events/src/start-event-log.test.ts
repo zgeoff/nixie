@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import { isDamagedRecord, openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { AppendDraft, EventEnvelope, ProjectedEvent } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import {
@@ -1189,7 +1189,7 @@ test('it still refuses the erasure after an import while the projection was left
   ).toThrow('cannot erase: projection notes/items read notes.written events and is not installed');
 });
 
-test('it refuses to read an event marked erased that still holds its key and payload', () => {
+test('it refuses every read of an event marked erased that still holds an attachment', () => {
   const ctx = setupTest();
 
   ctx.store.transaction((sql) => {
@@ -1202,23 +1202,30 @@ test('it refuses to read an event marked erased that still holds its key and pay
       kind: 'notes.written',
       subject: { type: 'note', id: 'n-1' },
       payload: { text: 'still sealed' },
+      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
     });
   });
 
   seedErasedFlag(ctx.store, 'e-1');
   seedStaleProjections(ctx.store);
 
-  expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow(
-    'event e-1 is damaged: it is marked erased but still holds its key, payload or attachments',
-  );
+  const damage =
+    'event e-1 is damaged: it is marked erased but still holds its key, payload or attachments';
 
-  expect(ctx.store.transaction((sql) => ctx.log.syncProjections(sql))).toMatchObject({
+  expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow(damage);
+  expect(() => ctx.store.transaction((sql) => ctx.log.readEvent(sql, 'e-1'))).toThrow(damage);
+  expect(() => ctx.store.transaction((sql) => ctx.log.read(sql, {}))).toThrow(damage);
+
+  expect(ctx.store.transaction((sql) => ctx.log.syncProjections(sql))).toStrictEqual({
     kind: 'failed',
+    owner: 'notes',
+    name: 'items',
     eventID: 'e-1',
+    detail: damage,
   });
 });
 
-test('it refuses to read a payload whose attachment row was lost', () => {
+test('it refuses every read of an event whose attachment row was lost, naming the event', () => {
   const ctx = setupTest();
 
   ctx.store.transaction((sql) => {
@@ -1239,8 +1246,22 @@ test('it refuses to read a payload whose attachment row was lost', () => {
   });
 
   seedLostAttachment(ctx.store, 'a-2');
+  seedStaleProjections(ctx.store);
 
-  expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow();
+  const damage = 'event e-1 is damaged: it was written with 2 attachments but 1 remain';
+
+  expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow(damage);
+  expect(() => ctx.store.transaction((sql) => ctx.log.readEvent(sql, 'e-1'))).toThrow(damage);
+  expect(() => ctx.store.transaction((sql) => ctx.log.read(sql, {}))).toThrow(damage);
+  expect(() => ctx.store.transaction((sql) => ctx.log.readAttachment(sql, 'a-1'))).toThrow(damage);
+
+  expect(ctx.store.transaction((sql) => ctx.log.syncProjections(sql))).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: 'e-1',
+    detail: damage,
+  });
 });
 
 test('it refuses to bind a key ring to a log that holds sealed keys but lost its key check', () => {
@@ -1271,3 +1292,39 @@ test('it refuses to bind a key ring to a log that holds sealed keys but lost its
     kind: 'unbound',
   });
 });
+
+test.each([
+  ['a flipped bit in the sealed payload', 'flipped'],
+  ['a payload stored as text', 'text'],
+])(
+  'it reports %s as a damaged record, so a reader can tell it from a store failure',
+  (_name, damage) => {
+    const ctx = setupTest();
+
+    ctx.store.transaction((sql) => {
+      ctx.log.syncProjections(sql);
+
+      ctx.log.append(sql, {
+        eventID: 'e-1',
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'note', id: 'n-1' },
+        payload: { text: 'sealed' },
+      });
+    });
+
+    const seeds: Record<string, () => void> = {
+      flipped: () => seedDamagedPayload(ctx.store, 'e-1'),
+      text: () => seedTextPayload(ctx.store, 'e-1'),
+    };
+
+    seeds[damage]?.();
+
+    expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow(
+      expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-1' }),
+    );
+
+    expect(isDamagedRecord(new Error('database is locked'))).toBe(false);
+  },
+);
