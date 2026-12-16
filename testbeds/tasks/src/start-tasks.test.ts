@@ -1316,7 +1316,7 @@ test('it lets a task ask the main thread and wakes it with the answer, holds mes
 
   const woken = ctx.requests.findLast(makeBriefCheck(brief));
 
-  const sent = woken?.messages.flatMap((message) =>
+  const sent = woken?.messages.flatMap((message): unknown[] =>
     message.role === 'result' && message.name === 'tasks_message' ? [JSON.parse(message.text)] : [],
   );
 
@@ -1403,7 +1403,7 @@ test('it refuses a start whose report would pass the hop limit, and starts it on
 
   const starts = ctx.requests
     .findLast(isConversationRequest)
-    ?.messages.flatMap((message) =>
+    ?.messages.flatMap((message): unknown[] =>
       message.role === 'result' && message.name === 'tasks_start' ? [JSON.parse(message.text)] : [],
     );
 
@@ -1455,8 +1455,10 @@ test("it keeps a message to a job's resting task for the job's next run", async 
 
   expect(scheduled).toMatchObject({ kind: 'scheduled' });
 
+  const sentResult: unknown = sent?.role === 'result' ? JSON.parse(sent.text) : null;
+
   expect({
-    sent: sent?.role === 'result' ? JSON.parse(sent.text) : null,
+    sent: sentResult,
     inputs: run?.messages.flatMap((message) => (message.role === 'user' ? [message.text] : [])),
     reports,
   }).toStrictEqual({

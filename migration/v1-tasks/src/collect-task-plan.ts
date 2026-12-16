@@ -313,7 +313,7 @@ function toV2ToolName(v1Name: string): string {
 
 // A one-shot keeps its watermark, so one that fired is spent from its own time.
 function pickAfterMs(trigger: unknown, after: number, hasFired: boolean): number {
-  const at =
+  const at: unknown =
     typeof trigger === 'object' && trigger !== null ? Reflect.get(trigger, 'at') : undefined;
 
   return typeof at === 'string' && hasFired ? Math.max(after, Date.parse(at)) : after;
