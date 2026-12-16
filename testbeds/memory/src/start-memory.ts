@@ -34,6 +34,8 @@ const OPERATIONS = [
   'memory.forget',
   'memory.recall',
   'memory.context',
+  'memory.notices',
+  'memory.undo',
   'conversation.post',
   'conversation.read',
   'conversation.forget',

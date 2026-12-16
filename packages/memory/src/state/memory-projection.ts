@@ -2,22 +2,24 @@ import type { EventEnvelope, ProjectedEvent, Projection, Sql } from '@heynixie/c
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { ITEM_SUBJECT_TYPE, MEMORY_EVENT_KINDS } from '../constants.ts';
-import type { ItemContent } from '../types.ts';
+import type { ItemContent, MemoryEvent } from '../types.ts';
 import { parseMemoryEvent } from './parse-memory-event.ts';
+import { pickChangeRow } from './pick-change-row.ts';
 
 // Reads only the event and the memory tables, never the clock, so a rebuild gives the same rows.
-// The tables keep structure only; text, labels and quotes stay sealed in the events, and each item
-// keeps the ID of the event that holds its current content.
+// The tables keep structure and changes only; text, labels and quotes stay sealed in the events,
+// and each item keeps the ID of the event that holds its current content.
 export const memoryProjection: Projection = {
   owner: 'memory',
   name: 'items',
-  version: '1',
+  version: '2',
   kinds: MEMORY_EVENT_KINDS,
 
   reset(sql) {
     sql.run('DELETE FROM memory_items');
     sql.run('DELETE FROM memory_versions');
     sql.run('DELETE FROM memory_sources');
+    sql.run('DELETE FROM memory_changes');
   },
 
   apply(sql, event) {
@@ -104,6 +106,8 @@ function applyMemoryEvent(sql: Sql, event: ProjectedEvent): void {
     })
     .with({ kind: 'memory.quoted' }, () => {})
     .exhaustive();
+
+  writeChange(sql, event, parsed.input);
 }
 
 function readOpenText(event: EventEnvelope, field: string): string {
@@ -145,9 +149,38 @@ function writeVersion(
   }
 }
 
+function writeChange(sql: Sql, event: ProjectedEvent, parsed: MemoryEvent): void {
+  const current = sql.get('SELECT version FROM memory_items WHERE item_id = ?', event.subject.id);
+  const currentVersion = current === undefined ? null : Number(current['version']);
+  const row = pickChangeRow(event, parsed, currentVersion);
+
+  if (row === null) {
+    return;
+  }
+
+  sql.run(
+    `INSERT INTO memory_changes
+      (event_id, item_id, seq, change, version, at_ms, actor_id, provenance, is_notice,
+        undoes_event_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    row.eventID,
+    row.itemID,
+    row.seq,
+    row.change,
+    row.version,
+    row.atMs,
+    row.actorID,
+    row.provenance,
+    toFlag(row.isNotice),
+    row.undoesEventID,
+  );
+}
+
 // Only forgetting a whole item erases its events. Erasing a content event leaves a forgotten stub
 // built from the envelope alone, so a rebuild and the live path agree; a quote holds no row.
 function forgetMemoryEvent(sql: Sql, event: EventEnvelope): void {
+  sql.run('DELETE FROM memory_changes WHERE event_id = ?', event.eventID);
+
   if (
     event.subject.type !== ITEM_SUBJECT_TYPE ||
     (event.kind !== 'memory.remembered' && event.kind !== 'memory.edited')

@@ -53,6 +53,7 @@ export function buildPin(pinnedCoreTokens: number): Operation<PinInput, WriteOut
       tx.append({
         kind: 'memory.pinned',
         subject: { type: ITEM_SUBJECT_TYPE, id: row.itemID },
+        open: { provenance: tx.actor.role === 'owner' ? 'owner' : 'untrusted' },
         payload: { isPinned: input.isPinned },
       });
 

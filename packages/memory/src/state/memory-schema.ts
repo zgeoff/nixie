@@ -42,5 +42,26 @@ export const MEMORY_SCHEMA: Schema = {
         'CREATE INDEX memory_sources_event ON memory_sources (event_id)',
       ],
     },
+    {
+      name: 'create-changes',
+      statements: [
+        `CREATE TABLE memory_changes (
+          event_id TEXT PRIMARY KEY,
+          item_id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          change TEXT NOT NULL
+            CHECK (change IN ('remembered', 'edited', 'retired', 'restored', 'pinned', 'unpinned')),
+          version INTEGER NOT NULL,
+          at_ms INTEGER NOT NULL,
+          actor_id TEXT NOT NULL,
+          provenance TEXT CHECK (provenance IN ('owner', 'untrusted')),
+          is_notice INTEGER NOT NULL CHECK (is_notice IN (0, 1)),
+          undoes_event_id TEXT
+        ) STRICT`,
+        'CREATE INDEX memory_changes_item ON memory_changes (item_id, seq)',
+        'CREATE INDEX memory_changes_notices ON memory_changes (is_notice, seq)',
+        'CREATE INDEX memory_changes_undoes ON memory_changes (undoes_event_id)',
+      ],
+    },
   ],
 };

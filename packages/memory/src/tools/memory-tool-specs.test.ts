@@ -20,10 +20,15 @@ test('it names each recalled item as a source of a recall result, and nothing fo
   expect(refused).toStrictEqual([]);
 });
 
-test('it offers no tool that forgets, and gives each tool a unique name and a closed input', () => {
+test('it offers no tool that forgets or undoes, and gives each tool a unique name and a closed input', () => {
   const names = MEMORY_TOOL_SPECS.map((spec) => spec.name);
 
-  expect(MEMORY_TOOL_SPECS.map((spec) => spec.operation)).not.toContain('memory.forget');
+  expect(MEMORY_TOOL_SPECS.map((spec) => spec.operation)).not.toIncludeAnyMembers([
+    'memory.forget',
+    'memory.notices',
+    'memory.undo',
+  ]);
+
   expect(new Set(names).size).toBe(names.length);
 
   expect(

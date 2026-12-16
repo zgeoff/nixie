@@ -261,6 +261,64 @@ export interface ContextQuery {
 
 export type WriteOutput = Written | Refused;
 
+export type MemoryChange = 'remembered' | 'edited' | 'retired' | 'restored' | 'pinned' | 'unpinned';
+
+// available: undo would reverse the change. undone: the owner undid it. changed-since: a later
+// change to the item came first, so undo would undo nothing the owner can see.
+export type UndoState = 'available' | 'undone' | 'changed-since';
+
+// One change that an actor other than the owner made to memory, which the owner can check and undo.
+export interface MemoryNotice {
+  // the ID of the event that made the change, which memory.undo takes
+  readonly noticeID: string;
+  readonly seq: number;
+  readonly atMs: number;
+  readonly actorID: string;
+  readonly itemID: string;
+  readonly shortID: string;
+  readonly change: MemoryChange;
+
+  // the item's version after the change
+  readonly version: number;
+
+  // the item's text at that version, or null once nothing of it can be read
+  readonly text: string | null;
+  readonly sources: readonly ShownSource[];
+
+  // the item's state now
+  readonly state: 'active' | 'retired';
+  readonly undo: UndoState;
+}
+
+// One change to an item, as memory_changes keeps it.
+export interface ChangeRow {
+  readonly eventID: string;
+  readonly itemID: string;
+  readonly seq: number;
+  readonly change: MemoryChange;
+  readonly version: number;
+  readonly atMs: number;
+  readonly actorID: string;
+  readonly provenance: Provenance | null;
+  readonly isNotice: boolean;
+  readonly undoesEventID: string | null;
+}
+
+export interface NoticesInput {
+  readonly limit: number;
+}
+
+export interface NoticesOutput {
+  readonly kind: 'notices';
+
+  // newest first
+  readonly notices: readonly MemoryNotice[];
+}
+
+export interface UndoInput {
+  readonly notice: string;
+}
+
 export type ForgetOutput = { readonly kind: 'forgotten'; readonly itemID: string } | Refused;
 
 export interface MemoryOperations {
@@ -270,6 +328,8 @@ export interface MemoryOperations {
   readonly 'memory.restore': Operation<ItemVersionInput, WriteOutput>;
   readonly 'memory.pin': Operation<PinInput, WriteOutput>;
   readonly 'memory.forget': Operation<ItemVersionInput, ForgetOutput>;
+  readonly 'memory.notices': Operation<NoticesInput, NoticesOutput>;
+  readonly 'memory.undo': Operation<UndoInput, WriteOutput>;
   readonly 'memory.recall': Operation<RecallInput, RecallOutput, QueryVector>;
   readonly 'memory.context': Operation<ContextInput, ContextOutput, ContextQuery>;
 }
