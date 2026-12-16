@@ -11,6 +11,9 @@ export interface PayAction {
 
   // where the call came from: the conversation, or a task
   readonly origin: PurchaseOrigin;
+
+  // the log sequence of the decision that queued the action
+  readonly queuedSequence: number;
 }
 
 // The action's task, and what let the call through, read from the decision that the queue stored.
@@ -39,6 +42,7 @@ export async function readPayAction(
 
   return {
     taskID: row.task_id,
+    queuedSequence: row.queued_sequence,
     allowedBy: pickAllowedBy(decision, { isApproved: row.is_approved === 1, actionID }),
     origin:
       decision?.inputs?.context === 'conversation'

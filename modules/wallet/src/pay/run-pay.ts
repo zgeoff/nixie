@@ -4,7 +4,7 @@ import type { GuardedValue } from '@heynixie/egress/credential';
 import { scrubJSONObject } from '@heynixie/tools/definition';
 import { buildCardHeldValues, buildFillScans, cardSecretSchema } from '@heynixie/vault';
 import type { VaultGuard } from '@heynixie/vault';
-import { probeUnconfirmedRepeat } from '../read/probe-unconfirmed-repeat';
+import { readUnconfirmedRepeat } from '../read/read-unconfirmed-repeat';
 import { buildSubmitting } from './build-submitting';
 import { payArguments } from './pay-arguments';
 import type { PickedFrames } from './probe-picked-frames';
@@ -45,18 +45,18 @@ export async function runPay(
     return refuseEntryChanged(expectation.account);
   }
 
-  // an earlier purchase may have turned unconfirmed while this one waited in the queue, after the
-  // decision that let this one through
-  const isRepeat = await probeUnconfirmedRepeat(options.context, expectation);
-
-  if (isRepeat && !expectation.isRepeat) {
-    return refuseUnconfirmedRepeat();
-  }
-
   const action = await readPayAction(options.context, attempt.actionID);
 
   if (action === null) {
     return { kind: 'refused', reason: 'UNKNOWN_ACTION: the action has no row' };
+  }
+
+  // an earlier purchase that turned unconfirmed after the decision that queued this one was never
+  // weighed by that decision
+  const repeated = await readUnconfirmedRepeat(options.context, expectation);
+
+  if (repeated !== null && repeated > action.queuedSequence) {
+    return refuseUnconfirmedRepeat();
   }
 
   const submitting = buildSubmitting({

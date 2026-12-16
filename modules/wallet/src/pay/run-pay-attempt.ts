@@ -1,6 +1,7 @@
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connectors/connector';
 import { CredentialRemovedError } from '@heynixie/credentials';
 import { refusePay } from './refuse-pay';
+import { refuseRepeatInFlight } from './refuse-repeat-in-flight';
 import { runPay } from './run-pay';
 import { toProviderRefusal } from './to-provider-refusal';
 import type { PayExpectation, PayToolOptions } from './types';
@@ -23,7 +24,19 @@ export async function runPayAttempt(
     );
   }
 
-  const response = await runHeld(options, attempt, expectation);
+  // a payment that is filling now may turn unconfirmed, so a second one of the same amount to the
+  // same site waits for its outcome
+  const payment = `${expectation.merchant} ${String(expectation.amountMicros)} ${expectation.currency}`;
+
+  if (options.paying.has(payment)) {
+    return refuseRepeatInFlight();
+  }
+
+  options.paying.add(payment);
+
+  const response = await runHeld(options, attempt, expectation).finally(() => {
+    options.paying.delete(payment);
+  });
 
   if (response.kind !== 'refused_retryable') {
     options.expectations.delete(attempt.actionHash);

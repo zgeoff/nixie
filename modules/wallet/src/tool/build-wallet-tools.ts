@@ -12,7 +12,7 @@ export type WalletToolInputs = WalletReadOptions & {
   readonly context: WalletContext;
 
   // what wallet.pay needs to pay; without it the wallet offers no payment tool
-  readonly pay?: Omit<PayToolOptions, 'context' | 'expectations'>;
+  readonly pay?: Omit<PayToolOptions, 'context' | 'expectations' | 'paying'>;
 };
 
 export interface WalletTools {
@@ -35,6 +35,7 @@ export function buildWalletTools(inputs: WalletToolInputs): WalletTools {
     ...inputs.pay,
     context: inputs.context,
     expectations: new Map<string, PayExpectation>(),
+    paying: new Set<string>(),
   };
 
   return {

@@ -36,10 +36,6 @@ export interface PayExpectation {
   readonly rate: string | null;
   readonly amountMicros: number;
   readonly currency: string;
-
-  // true when an earlier purchase of the same amount from this merchant was unconfirmed as the call
-  // was prepared, so the call asked the user
-  readonly isRepeat: boolean;
 }
 
 export interface PayToolOptions {
@@ -64,4 +60,7 @@ export interface PayToolOptions {
 
   // the expectation of each prepared call, by the hash its action is queued under
   readonly expectations: Map<string, PayExpectation>;
+
+  // the merchant, amount and currency of each payment that is filling now
+  readonly paying: Set<string>;
 }

@@ -1,3 +1,5 @@
+import { createAllowedAction } from '@heynixie/actions';
+import { createTestStep } from '@heynixie/actions/test-utils';
 import type { DatedRate, RateSource } from '@heynixie/budgets';
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
@@ -99,31 +101,48 @@ export async function startTestPay(options: TestPayOptions) {
     return tool.prepare(input, { run });
   };
 
-  // runs the call the action queue took from a prepared call, under the hash the endpoint gives it
-  const runPrepared = (input: JSONObject, prepared: Prepared) => {
-    const attempt: ActionAttempt = {
-      actionID: 'action-1',
+  // queues a prepared call as a rule allowed it, under the hash the endpoint gives it, and returns
+  // the attempt the action queue would run
+  const queuePay = async (input: JSONObject, prepared: Prepared): Promise<ActionAttempt> => {
+    const actionHash = buildActionHash({
+      tool: 'wallet.pay',
+      input,
+      destinations: [...prepared.destinations],
+      deadlineAt: null,
+      expectURL: prepared.expectURL,
+      expectWindow: prepared.expectWindow,
+    });
+
+    const step = await createTestStep(api.context);
+
+    const queued = await createAllowedAction(api.context, {
+      step,
+      tool: 'wallet.pay',
+      actionHash,
+      arguments: input,
+      decision: { outcome: 'allow', stage: 4, rule: { id: 'allow-spending', revision: 1 } },
+      effects: ['spend'],
+      callSequence: 1,
+    });
+
+    return {
+      actionID: queued.actionID,
       tool: 'wallet.pay',
       arguments: input,
       snapshotHash: 'sha256:test',
       attempt: 1,
-      idempotencyKey: 'key-1',
+      idempotencyKey: `key-${queued.actionID}`,
       destinations: [...prepared.destinations],
-      actionHash: buildActionHash({
-        tool: 'wallet.pay',
-        input,
-        destinations: [...prepared.destinations],
-        deadlineAt: null,
-        expectURL: prepared.expectURL,
-        expectWindow: prepared.expectWindow,
-      }),
+      actionHash,
       deadlineAt: null,
     };
+  };
 
+  const runAttempt = (attempt: ActionAttempt) => {
     invariant(wallet.connector, 'the wallet pays through its connector');
 
     return wallet.connector.run(attempt);
   };
 
-  return { api, context, guest, wallet, addCard, preparePay, runPrepared };
+  return { api, context, guest, wallet, addCard, preparePay, queuePay, runAttempt };
 }
