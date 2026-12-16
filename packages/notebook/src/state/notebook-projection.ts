@@ -1,13 +1,9 @@
 import type { EventEnvelope, ProjectedEvent, Projection, Sql } from '@heynixie/core';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import {
-  COPIED_FROM_ROLE,
-  EVENT_TARGET_TYPE,
-  NOTEBOOK_EVENT_KINDS,
-  NOTE_SUBJECT_TYPE,
-} from '../constants.ts';
+import { NOTEBOOK_EVENT_KINDS, NOTE_SUBJECT_TYPE } from '../constants.ts';
 import type { NoteContent } from '../types.ts';
+import { findCopiedFrom } from './find-copied-from.ts';
 import { parseNotebookEvent } from './parse-notebook-event.ts';
 
 // Reads only the event and the notebook tables, never the clock, so a rebuild gives the same rows.
@@ -102,15 +98,6 @@ function applyNotebookEvent(sql: Sql, event: ProjectedEvent): void {
       );
     })
     .exhaustive();
-}
-
-function findCopiedFrom(event: EventEnvelope): string | null {
-  const reference = event.references.find(
-    (candidate) =>
-      candidate.role === COPIED_FROM_ROLE && candidate.target.type === EVENT_TARGET_TYPE,
-  );
-
-  return reference?.target.id ?? null;
 }
 
 function toFlag(value: boolean): number {
