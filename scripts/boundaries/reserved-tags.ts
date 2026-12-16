@@ -1,0 +1,9 @@
+// The packages under packages/ that take a tag other than feature. Every other package there is a
+// feature, so a new feature needs no change here, and a new package can't tag itself core, adapter
+// or lib to reach past the feature rules. Add a package here only when the user agrees.
+export const reservedTags: Readonly<Record<string, string>> = {
+  'packages/core': 'core',
+  'packages/events': 'core',
+  'packages/storage': 'core',
+  'packages/store-sqlite': 'adapter',
+};

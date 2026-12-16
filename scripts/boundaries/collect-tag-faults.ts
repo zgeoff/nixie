@@ -1,4 +1,5 @@
 import { folderTags } from './folder-tags.ts';
+import { reservedTags } from './reserved-tags.ts';
 import type { WorkspacePackage } from './types.ts';
 
 // turbo boundaries checks a package only by the tags it has, so a package with no tag passes every
@@ -13,7 +14,8 @@ export function collectTagFaults(packages: readonly WorkspacePackage[]): string[
 }
 
 function collectTagFault(workspacePackage: WorkspacePackage): string[] {
-  const allowed = folderTags[workspacePackage.group];
+  const reserved = reservedTags[workspacePackage.folder];
+  const allowed = reserved === undefined ? folderTags[workspacePackage.group] : [reserved];
   const tags = workspacePackage.tags;
   const hint = `give ${workspacePackage.folder}/turbo.json "tags": ["<tag>"] with one of: ${allowed.join(', ')}`;
 
@@ -27,10 +29,15 @@ function collectTagFault(workspacePackage: WorkspacePackage): string[] {
 
   const [tag] = tags;
 
+  const reservedNote =
+    workspacePackage.group === 'packages' && reserved === undefined
+      ? '. Only the packages that scripts/boundaries/reserved-tags.ts names take a tag other than feature'
+      : '';
+
   return tag !== undefined && allowed.includes(tag)
     ? []
     : [
-        `${workspacePackage.folder} has the tag ${tag}, which ${workspacePackage.group}/ doesn't allow; ${hint}`,
+        `${workspacePackage.folder} has the tag ${tag}, which ${workspacePackage.folder} doesn't allow; ${hint}${reservedNote}`,
       ];
 }
 

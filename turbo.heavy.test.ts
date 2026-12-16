@@ -50,17 +50,73 @@ test('it fails boundaries when a feature lists the SQLite store, even for a test
   });
 });
 
-test('it fails boundaries when core reaches a feature through a library', async () => {
+test('it fails boundaries when core reaches a feature through another core package', async () => {
   const ctx = await setupTest();
 
-  await ctx.workspace.writePackage('packages/text', 'lib', ['@heynixie/beta']);
-  await ctx.workspace.writeFile('packages/text/src/index.ts', 'export const textName = "text";\n');
-  await ctx.workspace.writePackage('packages/core', 'core', ['@heynixie/text']);
+  await ctx.workspace.writePackage('packages/storage', 'core', ['@heynixie/beta']);
+
+  await ctx.workspace.writeFile(
+    'packages/storage/src/index.ts',
+    'export const storageName = "storage";\n',
+  );
+
+  await ctx.workspace.writePackage('packages/core', 'core', ['@heynixie/storage']);
 
   const checks = await ctx.workspace.runChecks();
 
   expect(checks).toStrictEqual({
     boundaries: 'fail',
+    lint: [],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
+});
+
+test.each([{ tag: 'core' }, { tag: 'adapter' }, { tag: 'lib' }])(
+  'it fails boundaries when a new package tags itself $tag',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.workspace.writePackage('packages/gamma', row.tag, []);
+
+    await ctx.workspace.writeFile(
+      'packages/gamma/src/index.ts',
+      'export const gammaName = "gamma";\n',
+    );
+
+    const checks = await ctx.workspace.runChecks();
+
+    expect(checks).toStrictEqual({
+      boundaries: 'fail',
+      lint: [],
+      nameLeaks: 'pass',
+      typecheck: 'pass',
+    });
+  },
+);
+
+test('it passes every check when a new feature joins the distribution, with no change to the tooling', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writePackage('packages/gamma', 'feature', ['@heynixie/core']);
+
+  await ctx.workspace.writeFile(
+    'packages/gamma/src/index.ts',
+    'export const gammaName = "gamma";\n',
+  );
+
+  await ctx.workspace.writePackage('distributions/nixie', 'distribution', [
+    '@heynixie/core',
+    '@heynixie/store-sqlite',
+    '@heynixie/alpha',
+    '@heynixie/beta',
+    '@heynixie/gamma',
+  ]);
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
     lint: [],
     nameLeaks: 'pass',
     typecheck: 'pass',

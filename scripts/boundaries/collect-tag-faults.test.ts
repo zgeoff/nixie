@@ -38,12 +38,12 @@ test.each([
   {
     case: 'a tag its folder refuses',
     tags: ['distribution'],
-    fault: /packages\/alpha has the tag distribution, which packages\/ doesn't allow/u,
+    fault: /packages\/alpha has the tag distribution, which packages\/alpha doesn't allow/u,
   },
   {
     case: 'a tag no rule defines',
     tags: ['runtime'],
-    fault: /packages\/alpha has the tag runtime, which packages\/ doesn't allow/u,
+    fault: /packages\/alpha has the tag runtime, which packages\/alpha doesn't allow/u,
   },
 ])('it reports a package with $case', (row) => {
   expect(
@@ -71,9 +71,7 @@ test('it reports a migration package tagged feature, so runtime packages can dep
       },
     ]),
   ).toStrictEqual([
-    expect.stringMatching(
-      /migration\/v1-import has the tag feature, which migration\/ doesn't allow/u,
-    ),
+    'migration/v1-import has the tag feature, which migration/v1-import doesn\'t allow; give migration/v1-import/turbo.json "tags": ["<tag>"] with one of: migration',
   ]);
 });
 
@@ -142,4 +140,52 @@ test('it reports a testbed with an exports map, since nothing may depend on it',
       },
     ]),
   ).toStrictEqual([expect.stringMatching(/testbeds\/alpha has an exports map/u)]);
+});
+
+test.each([{ tag: 'core' }, { tag: 'adapter' }, { tag: 'lib' }])(
+  'it reports a new package under packages/ that tags itself $tag',
+  (row) => {
+    expect(
+      collectTagFaults([
+        {
+          folder: 'packages/gamma',
+          group: 'packages',
+          name: '@heynixie/gamma',
+          tags: [row.tag],
+          exportKeys: ['.'],
+        },
+      ]),
+    ).toStrictEqual([
+      `packages/gamma has the tag ${row.tag}, which packages/gamma doesn't allow; give packages/gamma/turbo.json "tags": ["<tag>"] with one of: feature. Only the packages that scripts/boundaries/reserved-tags.ts names take a tag other than feature`,
+    ]);
+  },
+);
+
+test('it finds no fault in a new feature, with no change to the tooling', () => {
+  expect(
+    collectTagFaults([
+      {
+        folder: 'packages/gamma',
+        group: 'packages',
+        name: '@heynixie/gamma',
+        tags: ['feature'],
+        exportKeys: ['.'],
+      },
+    ]),
+  ).toStrictEqual([]);
+});
+
+test.each([
+  { folder: 'packages/storage', tag: 'feature', allowed: 'core' },
+  { folder: 'packages/store-sqlite', tag: 'core', allowed: 'adapter' },
+])('it reports the reserved package $folder tagged $tag', (row) => {
+  const name = `@heynixie/${row.folder.split('/')[1]}`;
+
+  expect(
+    collectTagFaults([
+      { folder: row.folder, group: 'packages', name, tags: [row.tag], exportKeys: ['.'] },
+    ]),
+  ).toStrictEqual([
+    `${row.folder} has the tag ${row.tag}, which ${row.folder} doesn't allow; give ${row.folder}/turbo.json "tags": ["<tag>"] with one of: ${row.allowed}`,
+  ]);
 });

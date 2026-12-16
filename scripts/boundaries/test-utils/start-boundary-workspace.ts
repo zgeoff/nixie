@@ -45,6 +45,7 @@ const configFiles = [
   'scripts/boundaries/pick-name-leaks.ts',
   'scripts/boundaries/read-lock-folders.ts',
   'scripts/boundaries/read-workspace-packages.ts',
+  'scripts/boundaries/reserved-tags.ts',
   'scripts/boundaries/run-tag-check.ts',
   'scripts/boundaries/types.ts',
 ];
