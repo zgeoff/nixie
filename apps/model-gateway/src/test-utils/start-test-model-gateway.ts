@@ -172,7 +172,8 @@ export async function createTestModelGateway(
     log: () => {},
     waitForDrainDeadline: () => Promise.resolve(),
     authFetch: () => Promise.resolve(new Response('{}', { status: 503 })),
-    ...(periods.now === undefined ? {} : { now: periods.now }),
+    now: periods.now ?? Date.now,
+    sendUpstream: fetch,
   });
 
   const readCount = createPeriodsCountReader(join(directory, 'counter.json'));

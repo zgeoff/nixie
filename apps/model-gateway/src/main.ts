@@ -34,6 +34,9 @@ const serve = define({
     const proxy = await startModelGateway({
       configPath: ctx.values.config,
       log,
+      now: Date.now,
+      authFetch: fetch,
+      sendUpstream: fetch,
       waitForDrainDeadline: () => Bun.sleep(drainTimeoutMs),
     });
 

@@ -27,11 +27,14 @@ export interface ModelGatewayOptions {
   readonly configPath: string;
   readonly log: Logger;
 
-  // the clock the periods reset by, which a caller passes only to move time
-  readonly now?: () => number;
+  // the clock the periods reset by
+  readonly now: () => number;
 
-  // the call that refreshes a plan login, which a caller passes only to answer it itself
-  readonly authFetch?: AuthFetch;
+  // the call that refreshes a plan login
+  readonly authFetch: AuthFetch;
+
+  // forwards each request to its model API
+  readonly sendUpstream: (url: string, init: RequestInit) => Promise<Response>;
 
   // waits for the refresh of a plan login, which a caller passes only to move time
   readonly sleep?: (delayMs: number, signal: AbortSignal) => Promise<void>;
@@ -44,17 +47,15 @@ export interface ModelGatewayOptions {
 export async function startModelGateway(options: ModelGatewayOptions): Promise<ModelGateway> {
   const config = await loadProxyConfig(options.configPath);
 
-  const now = options.now ?? Date.now;
-
   const logins = await createPlanLogins(config, {
-    send: options.authFetch ?? fetch,
-    now,
+    send: options.authFetch,
+    now: options.now,
     sleep: options.sleep ?? waitUnlessAborted,
     log: options.log,
   });
 
   const counting = await startPeriodsCounting(config, config.periods, {
-    now,
+    now: options.now,
     log: options.log,
     logins,
   });
@@ -72,7 +73,8 @@ export async function startModelGateway(options: ModelGatewayOptions): Promise<M
     planLogins: logins,
     ...counting.deps,
     capture,
-    sendUpstream: fetch,
+    sendUpstream: options.sendUpstream,
+    now: options.now,
     log: options.log,
   });
 

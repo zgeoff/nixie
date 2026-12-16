@@ -25,6 +25,7 @@ interface HandlerOptions {
   readonly capture: CaptureSpool | null;
   readonly sendUpstream: (url: string, init: RequestInit) => Promise<Response>;
   readonly api?: ModelAPI;
+  readonly now?: () => number;
   readonly storeText?: string;
   readonly providerPin?: string;
 }
@@ -66,6 +67,7 @@ async function setupTest() {
     await writeFile(storePath, options.storeText ?? '{"dollars":0,"tokens":0}');
 
     return makeProxyHandler({
+      now: options.now ?? (() => 0),
       routes: {
         preview: {
           api: options.api ?? 'anthropic-messages',
@@ -179,6 +181,7 @@ async function setupTest() {
       const upstreamCalls: { url: string; headers: Headers; body: string }[] = [];
 
       const handler = makeProxyHandler({
+        now: () => 0,
         routes: {
           'codex-plan': {
             api: 'openai-responses',
@@ -350,6 +353,7 @@ async function setupTest() {
       const openReplies = makeOpenReplies();
 
       const handler = makeProxyHandler({
+        now: () => 0,
         routes: {
           preview: {
             api: route.api,
@@ -397,6 +401,7 @@ async function setupTest() {
       }));
 
       const handler = makeProxyHandler({
+        now: () => 0,
         routes: {
           preview: {
             api: 'anthropic-messages',
@@ -446,6 +451,7 @@ test('it prices a reply through its route profile, the 1-hour cache write price 
   });
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -500,6 +506,7 @@ test('it prices a streamed reply from its message start and its last delta', asy
   });
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -560,6 +567,7 @@ test.each([
     });
 
     const handler = makeProxyHandler({
+      now: () => 0,
       routes: {
         review: {
           api: 'openai-responses',
@@ -601,6 +609,7 @@ test('it refuses a background Responses request, whose reply holds no usage, and
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       review: {
         api: 'openai-responses',
@@ -649,6 +658,7 @@ test('it refuses a Messages request on a Responses route and sends nothing on', 
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       review: {
         api: 'openai-responses',
@@ -694,6 +704,7 @@ test('it refuses every request once the replies it counted reach its dollar limi
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -756,6 +767,7 @@ test('it refuses every request once the replies it counted reach its token limit
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -802,6 +814,7 @@ test('it logs the limit once when a count reaches it', async () => {
   ctx.model.addReplies({ text: 'only', usage: { input_tokens: 600, output_tokens: 400 } });
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -848,6 +861,7 @@ test('it refuses every request when its counter store is down', async () => {
   ctx.model.addReplies({ text: 'never sent', usage: { input_tokens: 1, output_tokens: 1 } });
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -900,6 +914,7 @@ test('it refuses every request when its counter store holds no count it can read
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -954,6 +969,7 @@ test('it answers a 502 and counts the estimate, so the next request passes, when
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1029,6 +1045,7 @@ test('it counts the estimate, so the next request passes, when a streamed reply 
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1101,6 +1118,7 @@ test('it refuses every later request once a count fails to write, even after the
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1154,6 +1172,7 @@ test('it refuses a request for a model its route does not price', async () => {
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1205,6 +1224,7 @@ test('it refuses a message request whose body names no model', async () => {
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1260,6 +1280,7 @@ test.each([
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1294,6 +1315,7 @@ test('it sends on a request for the model list', async () => {
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1327,6 +1349,7 @@ test('it answers a path outside every route with a 404 and sends nothing on', as
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1366,6 +1389,7 @@ test('it sends a request on with its path past the route, its query and its cred
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1420,6 +1444,7 @@ test('it passes an upstream error through without counting it', async () => {
   ctx.model.addReplies({ refusal: 'the prompt is too long' });
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1462,6 +1487,7 @@ test('it answers a 502 when the upstream cannot be reached', async () => {
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1504,6 +1530,7 @@ test('it counts the estimate, so the next request passes, once a message call fa
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1571,6 +1598,7 @@ test('it admits a request again once an operator removes the lost mark, with no 
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1632,6 +1660,7 @@ test('it refuses a request that arrives while the lost mark is still being writt
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1688,6 +1717,7 @@ test('it refuses every request after a restart once a lost count marks its store
 
   // a handler on a store opened again stands for the proxy after a restart
   const restarted = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1749,6 +1779,7 @@ test('it counts the estimate, so the next request passes, once a successful mess
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -1803,6 +1834,7 @@ test('it keeps sending on after a call that spends nothing fails', async () => {
   );
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -2258,6 +2290,7 @@ test.each([
   const prices = { input: 1, cacheWrite: 1.25, cacheWrite1h: 2, cachedInput: 0.1, output: 5 };
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       claude: {
         api: 'anthropic-messages',
@@ -3568,6 +3601,7 @@ test.each([
   const store = await createCounterStore(ctx.storePath);
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -3614,6 +3648,7 @@ test('it charges the usage a stream reported when a stop cuts it off, and a late
   const openReplies = makeOpenReplies();
 
   const handler = makeProxyHandler({
+    now: () => 0,
     routes: {
       preview: {
         api: 'anthropic-messages',
@@ -3821,4 +3856,33 @@ test('it sets no credential on a route that holds no plan login', async () => {
   expect(sent.map((headers) => headers['authorization'])).toStrictEqual([
     'Bearer caller-credential',
   ]);
+});
+
+test('it stamps the capture of a request with the now it is given', async () => {
+  const ctx = await setupTest();
+  const spool = await ctx.startSpool();
+
+  const arrivedAt = Date.parse('2026-11-13T10:00:00Z');
+
+  const handler = await ctx.makeHandler({
+    capture: spool,
+    now: () => arrivedAt,
+    sendUpstream: () =>
+      Promise.resolve(Response.json({ usage: { input_tokens: 3, output_tokens: 2 } })),
+  });
+
+  await handler(
+    new Request(`http://proxy.test/preview/~in.${ctx.segment}/v1/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ model: 'model-small', messages: [] }),
+    }),
+  );
+
+  await spool.settle();
+
+  const names = await readdir(ctx.spoolDir);
+  const file = await readFile(join(ctx.spoolDir, names[0] ?? ''));
+  const opened = await openSpoolFile(new Uint8Array(file), ctx.recipient.privateKey);
+
+  expect(opened?.header).toMatchObject({ receivedAt: arrivedAt });
 });
