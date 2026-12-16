@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCheckingProxy } from '@heynixie/egress/address';
+import { readProcessArgs } from '../test-utils/read-process-args';
 import { startXvfb } from '../test-utils/start-xvfb';
 import { launchBrowser } from './launch-browser';
 
@@ -72,8 +73,10 @@ async function setupTest() {
     canTunnel: true,
   });
 
+  const home = join(folder, 'browser');
+
   const state = await launchBrowser({
-    home: join(folder, 'browser'),
+    home,
     proxyPort: proxy.port,
     gate,
     timeZone: 'Pacific/Auckland',
@@ -95,7 +98,7 @@ async function setupTest() {
   await cdp.send('Security.setIgnoreCertificateErrors', { ignore: true });
   await page.goto(`https://pages.test:${String(site.port)}/`);
 
-  return { page, received, scannedTexts, scannedCookies };
+  return { home, page, received, scannedTexts, scannedCookies };
 }
 
 test('it stops an HTTPS request that carries a secret in a header and a body', async () => {
@@ -211,6 +214,102 @@ test('it hides from the pages the flag that marks the browser driven', async () 
   const isDriven = await ctx.page.evaluate('navigator.webdriver');
 
   expect(isDriven).toBeFalse();
+});
+
+test('it tells the pages to reduce motion', async () => {
+  const ctx = await setupTest();
+
+  const isReduced = await ctx.page.evaluate(
+    "matchMedia('(prefers-reduced-motion: reduce)').matches",
+  );
+
+  expect(isReduced).toBeTrue();
+});
+
+test('it refuses a permission that a page asks for, with no prompt', async () => {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  const folder = await mkdtemp(join(tmpdir(), 'launch-browser-prompt-'));
+
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
+
+  const xvfb = await startXvfb();
+
+  stack.defer(() => {
+    xvfb.stop();
+  });
+
+  const site = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response('<html><body>ready</body></html>', {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+  });
+
+  stack.defer(() => site.stop(true));
+
+  const proxy = await startCheckingProxy({
+    checkAddress: () => true,
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    scanURL: () => Promise.resolve(),
+    scanText: () => Promise.resolve(),
+    canTunnel: true,
+  });
+
+  stack.defer(() => proxy.stop());
+
+  const state = await launchBrowser({
+    home: join(folder, 'browser'),
+    proxyPort: proxy.port,
+    gate: {
+      scan: () => Promise.resolve(),
+      scanText: () => Promise.resolve(),
+      scanCookies: () => Promise.resolve(),
+    },
+    timeZone: 'Pacific/Auckland',
+    isHeadless: false,
+    display: xvfb.display,
+  });
+
+  stack.defer(() => state.context.close());
+
+  const page = await state.context.newPage();
+
+  await page.goto(`http://127.0.0.1:${String(site.port)}/`);
+
+  // a prompt left open never answers, and the test runs out of time
+  const answer = await page.evaluate('Notification.requestPermission()');
+
+  expect(answer).toBe('denied');
+});
+
+test("it passes one last feature switch that holds Playwright's list and nixie's 3 features", async () => {
+  const ctx = await setupTest();
+
+  const args = await readProcessArgs([
+    `--user-data-dir=${join(ctx.home, 'profile')}`,
+    '--remote-debugging-pipe',
+  ]);
+
+  const lists = args
+    .filter((arg) => arg.startsWith('--disable-features='))
+    .map((arg) => arg.slice('--disable-features='.length).split(','));
+
+  const [playwrightList = [], readList = []] = lists;
+
+  expect({ switchCount: lists.length, read: readList.toSorted() }).toStrictEqual({
+    switchCount: 2,
+    read: [
+      ...playwrightList,
+      'WebRtcHideLocalIpsWithMdns',
+      'PasswordManagerOnboarding',
+      'AutofillServerCommunication',
+    ].toSorted(),
+  });
 });
 
 test('it opens a page on a profile that another host locked', async () => {

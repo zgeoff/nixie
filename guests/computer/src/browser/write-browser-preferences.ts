@@ -4,8 +4,9 @@ import { z } from 'zod';
 
 const preferencesSchema = z.record(z.string(), z.unknown());
 
-// Turns the password manager, autofill and tab restore off in the profile's preferences file, and
-// keeps every other preference the file holds. A file that cannot be read starts over.
+// Turns the password manager, autofill, translation and tab restore off in the profile's
+// preferences file, and keeps every other preference the file holds. A file that cannot be read
+// starts over.
 export async function writeBrowserPreferences(profile: string): Promise<void> {
   const folder = join(profile, 'Default');
   const path = join(folder, 'Preferences');
@@ -27,6 +28,9 @@ const offPreferences = {
   profile: { password_manager_enabled: false, password_manager_leak_detection: false },
   autofill: { profile_enabled: false, credit_card_enabled: false },
   payments: { can_make_payment_enabled: false },
+
+  // the offer to translate a page covers its top right corner
+  translate: { enabled: false },
 
   // 5 opens a new tab: a restored tab would load before the route handler scans its requests
   session: { restore_on_startup: 5 },
