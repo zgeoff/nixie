@@ -44,5 +44,11 @@ export const DEFAULT_HOP_LIMIT = 20;
 export const MAX_MESSAGE_CHARACTERS = 8000;
 export const DEFAULT_SLOTS = 2;
 export const DEFAULT_CLEANUP_EVERY_MS = 5000;
+
+// v1 checked the idle clock on each 20-second tick of its schedule source.
+export const IDLE_CLOCK_EVERY_MS = 20_000;
+
+// The line v1 added to the main thread's system prompt while the idle clock is on.
+export const IDLE_CLOCK_PROMPT = 'The clock occasionally wakes you when nothing else has.';
 export const MAX_NAME_CHARACTERS = 120;
 export const MAX_BRIEF_CHARACTERS = 20_000;

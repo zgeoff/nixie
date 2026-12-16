@@ -14,9 +14,21 @@ export const LOOP_KINDS = {
   settled: 'loop.settled',
   cleared: 'loop.cleared',
   renewed: 'loop.renewed',
+  wake: 'loop.wake',
 } as const;
 
 export const THREAD_SUBJECT_TYPE = 'loop-thread';
+
+// The loop's own tool, which ends a turn with nothing sent. The loop runs it, never an operation.
+export const SILENT_END_TOOL = {
+  name: 'turn_end_silently',
+  description:
+    'Ends this turn with nothing sent: no reply and no message. Use it when only a wake, a ' +
+    "task's message or a delivered notice woke you and nothing needs saying, in place of a " +
+    'reply that only says so. Call it last, and write nothing after it. When this turn holds a ' +
+    'message from the owner, it refuses, and you reply.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+} as const;
 
 export const DEFAULT_LOOP_SETTINGS = {
   everyMs: 500,

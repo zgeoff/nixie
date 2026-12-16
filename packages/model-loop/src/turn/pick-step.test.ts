@@ -38,7 +38,14 @@ function setupTest(hasContext = false) {
           erased: false,
         }),
       ),
-    input: (turnID = 't-1'): RecordSpec => ({ kind: 'input', turnID, messageID: 'm-1', source }),
+    input: (turnID = 't-1'): RecordSpec => ({
+      kind: 'input',
+      turnID,
+      wake: false,
+      messageID: 'm-1',
+      source,
+    }),
+    wake: (turnID = 't-1'): RecordSpec => ({ kind: 'input', turnID, wake: true, key: 'clock-1' }),
     started: (requestID = 'r-1', turnID = 't-1'): RecordSpec => ({
       kind: 'request-started',
       turnID,
@@ -72,6 +79,18 @@ function setupTest(hasContext = false) {
       holdID: null,
       isPrivate: false,
       isUntraced: false,
+      endsTurn: false,
+    }),
+    endedSilently: (callID: string): RecordSpec => ({
+      kind: 'call-ended',
+      turnID: 't-1',
+      callID,
+      outcome: 'done',
+      sources: [],
+      holdID: null,
+      isPrivate: false,
+      isUntraced: false,
+      endsTurn: true,
     }),
     failed: (requestID: string, error: 'rate_limit' | 'auth' | 'overflow'): RecordSpec => ({
       kind: 'request-ended',
@@ -85,6 +104,8 @@ function setupTest(hasContext = false) {
       kind: 'turn-ended',
       turnID,
       outcome: 'finished',
+      silent: false,
+      omitted: false,
     }),
   };
 }
@@ -482,4 +503,33 @@ test('it answers the calls of an open round before it renews', () => {
     turnID: 't-1',
     call: { id: 'c-1', name: 'notes.write' },
   });
+});
+
+test('it reads no context for a turn that only woke, and reads it for a wake beside a message', () => {
+  const ctx = setupTest(true);
+  const woke = ctx.build(ctx.wake());
+  const mixed = ctx.build(ctx.wake(), ctx.input());
+
+  expect([pickStep(woke, ctx.facts), pickStep(mixed, ctx.facts)]).toStrictEqual([
+    { kind: 'request', turnID: 't-1' },
+    { kind: 'context', turnID: 't-1' },
+  ]);
+});
+
+test('it ends the turn silently once a call that ends it has ended, and sends the next request after any other', () => {
+  const ctx = setupTest();
+
+  const silent = ctx.build(
+    ctx.wake(),
+    ctx.started(),
+    ctx.calls('r-1', ['c-1']),
+    ctx.endedSilently('c-1'),
+  );
+
+  const other = ctx.build(ctx.wake(), ctx.started(), ctx.calls('r-1', ['c-1']), ctx.ended('c-1'));
+
+  expect([pickStep(silent, ctx.facts), pickStep(other, ctx.facts)]).toStrictEqual([
+    { kind: 'end-turn', turnID: 't-1', end: { outcome: 'finished', silent: true } },
+    { kind: 'request', turnID: 't-1' },
+  ]);
 });

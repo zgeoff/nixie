@@ -80,6 +80,21 @@ type DueHandler = (tx: WriteTx, due: Due) => DueResult;
 // its quiet from it.
 export type ReadLastOwnerMessageAtMs = (tx: WriteTx) => number | null;
 
+export interface ClockWake {
+  readonly threadID: string;
+  readonly key: string;
+  readonly text: string;
+}
+
+// Wakes a thread, such as the main conversation, that has sat idle. The model loop answers both
+// reads: readIdleSinceMs gives when the thread's last turn ended, or null while it is busy.
+export interface IdleClock {
+  readonly threadID: string;
+  readonly wakeAfterMs: number;
+  readonly readIdleSinceMs: (tx: WriteTx, threadID: string) => number | null;
+  readonly wake: (tx: WriteTx, item: ClockWake) => void;
+}
+
 // The model loop's thread shapes, which a task fills.
 
 export interface ThreadMessage {
@@ -154,6 +169,9 @@ export interface TasksOptions {
   // How many messages may pass between tasks and the main thread before one waits for the owner.
   readonly hopLimit?: number;
   readonly cleanupEveryMs?: number;
+
+  // Left out, the clock stays off.
+  readonly idleClock?: IdleClock;
 }
 
 // State.

@@ -11,7 +11,7 @@ export interface ThreadActors {
   readonly assistantID: string;
 }
 
-const CONVERSATION_THREAD_ID = 'conversation';
+export const CONVERSATION_THREAD_ID = 'conversation';
 
 // The conversation as the loop's thread, wired as a distribution wires it: reads go through the
 // assistant's granted client, and replies arrive as the assistant sender, in the loop's transaction.

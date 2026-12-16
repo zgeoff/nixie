@@ -1,8 +1,8 @@
 import type { LoopRecord } from '../state/types.ts';
 
 // The message a renewal reads after: the one before the newest readable summary's turn, or the one
-// the newest renewal read after, so a renewal reads only what the summary does not hold. Null reads
-// the thread from its start.
+// the newest renewal read after, so a renewal reads only what the summary does not hold. A wake is
+// no message. Null reads the thread from its start.
 export function pickHistoryAnchor(records: readonly LoopRecord[]): string | null {
   const index = records.findLastIndex(
     (record) => (record.kind === 'compacted' && !record.erased) || record.kind === 'renewed',
@@ -23,8 +23,12 @@ export function pickHistoryAnchor(records: readonly LoopRecord[]): string | null
   const before = records
     .slice(0, index)
     .findLast(
-      (record) => record.kind === 'cursor' || (record.kind === 'input' && record.turnID !== turnID),
+      (record) =>
+        record.kind === 'cursor' ||
+        (record.kind === 'input' && !record.wake && record.turnID !== turnID),
     );
 
-  return before?.kind === 'cursor' || before?.kind === 'input' ? before.messageID : null;
+  return before?.kind === 'cursor' || (before?.kind === 'input' && !before.wake)
+    ? before.messageID
+    : null;
 }

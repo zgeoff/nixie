@@ -1,5 +1,5 @@
 import type { JsonObject, WriteTx } from '@heynixie/core';
-import { LOOP_KINDS } from '../constants.ts';
+import { LOOP_KINDS, SILENT_END_TOOL } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectSeenSources } from './collect-seen-sources.ts';
@@ -12,6 +12,10 @@ import { writeLoopEvent } from './write-loop-event.ts';
 // Records the call's intent, sends it as the assistant, and records its result. A call core stopped
 // before it ran records stopped, and the next pass sends it again.
 export async function runCall(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
+  if (call.name === SILENT_END_TOOL.name && run.thread.canEndSilently === true) {
+    return runSilentEnd(run, turnID, call);
+  }
+
   const spec = (run.thread.tools ?? run.runtime.tools).find((tool) => tool.name === call.name);
   const input = run.ctx.transaction((tx) => readCallInput(tx, run.records, call.id));
 
@@ -127,6 +131,35 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
   });
 
   return rendered.outcome === 'stopped' ? 'wait' : 'continue';
+}
+
+// Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.
+function runSilentEnd(run: StepRun, turnID: string, call: CallRef): Moved {
+  const hasOwnerMessage = run.ctx.transaction((tx) =>
+    run.records.some((record) => {
+      if (record.kind !== 'input' || record.turnID !== turnID || record.wake) {
+        return false;
+      }
+
+      const opened = tx.readPayload(record.eventID);
+
+      return opened.kind === 'present' && opened.payload['from'] === 'owner';
+    }),
+  );
+
+  writeLoopEvent(run, LOOP_KINDS.callEnded, {
+    open: {
+      turnID,
+      callID: call.id,
+      outcome: hasOwnerMessage ? 'invalid' : 'done',
+      ...(hasOwnerMessage ? {} : { endsTurn: true }),
+    },
+    payload: hasOwnerMessage
+      ? { text: 'This turn holds a message from the owner, so reply.', isError: true }
+      : { text: 'This turn ends with nothing sent. Write no more text.', isError: false },
+  });
+
+  return 'continue';
 }
 
 function readCallInput(

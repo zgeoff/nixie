@@ -23,9 +23,12 @@ export type LoopRecord = RecordBase &
     | {
         readonly kind: 'input';
         readonly turnID: string;
+        readonly wake: false;
         readonly messageID: string;
         readonly source: Ref;
       }
+    | { readonly kind: 'input'; readonly turnID: string; readonly wake: true; readonly key: string }
+    | { readonly kind: 'wake'; readonly key: string }
     | { readonly kind: 'cursor'; readonly messageID: string }
     | { readonly kind: 'context'; readonly turnID: string; readonly sources: readonly Ref[] }
     | {
@@ -67,6 +70,9 @@ export type LoopRecord = RecordBase &
 
         // The call finished, but its tool names no subject its words came from.
         readonly isUntraced: boolean;
+
+        // The call ended the turn, as the silent end does.
+        readonly endsTurn: boolean;
       }
     | {
         readonly kind: 'request-ended';
@@ -76,7 +82,15 @@ export type LoopRecord = RecordBase &
         readonly outcome: 'failed' | 'interrupted';
         readonly error: FailureKind | null;
       }
-    | { readonly kind: 'turn-ended'; readonly turnID: string; readonly outcome: TurnOutcome }
+    | {
+        readonly kind: 'turn-ended';
+        readonly turnID: string;
+        readonly outcome: TurnOutcome;
+        readonly silent: boolean;
+
+        // The turn leaves the model's transcript: it only woke, and ended silently with no word.
+        readonly omitted: boolean;
+      }
     | {
         readonly kind: 'compacted';
         readonly turnID: string | null;

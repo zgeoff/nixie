@@ -1819,3 +1819,150 @@ test("it withdraws a forgotten task's waiting calls, and keeps the conversation'
     [{ text: 'buy rope' }, {}],
   ]);
 });
+
+test("it wakes the idle conversation with the owner's local time once the wait has passed", async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000 });
+
+  ctx.script(
+    { text: 'Hello.', when: isConversationRequest },
+    { text: 'Still here.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(899_000);
+
+  const early = ctx.requests.length;
+
+  await ctx.host.runWorkers(21_000);
+  await ctx.host.runWorkers();
+
+  expect({ early, woke: ctx.requests[1]?.messages.at(-1) }).toStrictEqual({
+    early: 1,
+    woke: { role: 'user', text: "It's 08:15." },
+  });
+});
+
+test('it counts the wait again from the end of a later turn', async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000 });
+
+  ctx.script(
+    { text: 'Hello.', when: isConversationRequest },
+    { text: 'Yes, tea.', when: isConversationRequest },
+    { text: 'Still here.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(600_000);
+  await ctx.host.say('Tea later?');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(320_000);
+
+  const afterFirstWait = ctx.requests.length;
+
+  await ctx.host.runWorkers(600_000);
+  await ctx.host.runWorkers();
+
+  expect({ afterFirstWait, woke: ctx.requests[2]?.messages.at(-1) }).toStrictEqual({
+    afterFirstWait: 2,
+    woke: { role: 'user', text: "It's 08:25." },
+  });
+});
+
+test('it adds nothing to the conversation for a woken turn the model ends silently', async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000 });
+
+  ctx.script(
+    { text: 'Hello.', when: isConversationRequest },
+    { calls: [{ name: 'turn_end_silently', input: {} }], when: isConversationRequest },
+    { calls: [{ name: 'turn_end_silently', input: {} }], when: isConversationRequest },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers();
+
+  const messages = await ctx.host.readMessages();
+
+  expect({
+    sent: messages.map((message) => (message.state === 'present' ? message.text : null)),
+    requests: ctx.requests.length,
+    second: ctx.requests[2]?.messages.map((message) => message.role),
+  }).toStrictEqual({
+    sent: ['Hi.', 'Hello.'],
+    requests: 3,
+    second: ['user', 'assistant', 'user'],
+  });
+});
+
+test('it never wakes the conversation with the idle clock left off', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.', when: isConversationRequest });
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(5 * 60 * 60_000);
+  await ctx.host.runWorkers();
+
+  expect(ctx.requests).toHaveLength(1);
+  expect(ctx.requests[0]?.tools.map((tool) => tool.name)).not.toContain('turn_end_silently');
+});
+
+test('it tells the owner once when the model fails a woken turn, and wakes again only after the owner writes', async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000, settings: { retryDelayMs: 1 } });
+
+  ctx.script({ text: 'Hello.', when: isConversationRequest });
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const messages = await ctx.host.readMessages();
+
+    expect(messages).toHaveLength(3);
+  });
+
+  const failedAfter = ctx.requests.length;
+
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers(920_000);
+
+  const quiet = ctx.requests.length;
+
+  ctx.script(
+    { text: 'Back again.', when: isConversationRequest },
+    { text: 'Morning.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Still there?');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers();
+
+  const messages = await ctx.host.readMessages();
+
+  expect({
+    quiet: quiet - failedAfter,
+    woke: ctx.requests.at(-1)?.messages.at(-1),
+    sent: messages.map((message) => (message.state === 'present' ? message.text : null)),
+  }).toStrictEqual({
+    quiet: 0,
+    woke: { role: 'user', text: expect.stringMatching(/^It's \d\d:\d\d\.$/u) },
+    sent: [
+      'Hi.',
+      'Hello.',
+      expect.stringContaining('could not answer'),
+      'Still there?',
+      'Back again.',
+      'Morning.',
+    ],
+  });
+});

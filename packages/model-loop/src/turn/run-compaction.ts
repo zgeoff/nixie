@@ -10,11 +10,17 @@ import { runModelRequest } from './run-model-request.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
-// Sends the transcript with the summary instruction after it. A summary opens a new transcript and
-// copies every record it carries words from, so forgetting any of them erases the summary too. A
-// request that fails, or an answer that is no summary, leaves the turn on the transcript it has.
+// Sends the transcript with the summary instruction after it. A summary copies every record it
+// carries words from, so forgetting any of them erases it. A failed request or an answer that is no
+// summary leaves the transcript as it is. The turn's wakes stay out, as v1 left its clock out.
 export async function runCompaction(run: StepRun, turnID: string): Promise<Moved> {
-  const built = readModelRequest(run);
+  const built = readModelRequest({
+    ...run,
+    records: run.records.filter(
+      (record) => !(record.kind === 'input' && record.wake && record.turnID === turnID),
+    ),
+  });
+
   const settings = run.runtime.settings;
 
   const budgetTokens =
@@ -87,7 +93,7 @@ function collectCovers(records: readonly LoopRecord[]): Ref[] {
 
 function collectRecordRefs(record: LoopRecord): readonly Ref[] {
   if (record.kind === 'input') {
-    return [record.source];
+    return record.wake ? [] : [record.source];
   }
 
   if (record.kind === 'context' || record.kind === 'call-ended' || record.kind === 'renewed') {

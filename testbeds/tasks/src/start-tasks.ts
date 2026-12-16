@@ -29,7 +29,7 @@ import { scheduling, timers } from '@heynixie/scheduling';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { TASK_SENDER, TASK_TOOL_SPECS, tasks, toThreadID } from '@heynixie/tasks';
 import type { JobView, ScheduleTaskOutput, TaskView, Trigger } from '@heynixie/tasks';
-import { buildConversationThread } from './build-conversation-thread.ts';
+import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 
 export interface TasksHostOptions {
   readonly clock: ManualClock;
@@ -43,6 +43,9 @@ export interface TasksHostOptions {
   // The rule for notes.write. Allows every call when left out.
   readonly notesWriteRule?: Rule<{ readonly text: string }>;
   readonly hopLimit?: number;
+
+  // Turns the idle clock on for the conversation, which may then end a turn silently.
+  readonly wakeAfterMs?: number;
 }
 
 // The tools a task may hold: notes, a stand-in feature that knows nothing of tasks.
@@ -265,6 +268,18 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     ...(plan.slots === undefined ? {} : { slots: plan.slots }),
     ...(plan.hopLimit === undefined ? {} : { hopLimit: plan.hopLimit }),
     cleanupEveryMs: 60_000,
+    ...(plan.wakeAfterMs === undefined
+      ? {}
+      : {
+          idleClock: {
+            threadID: CONVERSATION_THREAD_ID,
+            wakeAfterMs: plan.wakeAfterMs,
+            readIdleSinceMs: (tx, threadID) => loop.readIdleSinceMs(tx, threadID),
+            wake: (tx, item) => {
+              loop.wake(tx, item);
+            },
+          },
+        }),
   });
 
   const timing = scheduling({ handlers: { tasks: delegating.onDue }, everyMs: 1 });
@@ -273,9 +288,12 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     provider: plan.provider,
     dispatch: dispatchFor(ASSISTANT_GRANT),
     threads: [
-      buildConversationThread(inbox, readMessages, {
-        assistantID: actors?.assistant.actorID ?? '',
-      }),
+      {
+        ...buildConversationThread(inbox, readMessages, {
+          assistantID: actors?.assistant.actorID ?? '',
+        }),
+        canEndSilently: plan.wakeAfterMs !== undefined,
+      },
     ],
     pools: [delegating.pool],
     system: 'You are a helpful assistant.',

@@ -1233,3 +1233,329 @@ test('it stops a call its gate stops, shows the model the gate text, and passes 
     ],
   });
 });
+
+test('it opens a turn for a wake with no message waiting, with the wake text and no context', async () => {
+  const ctx = await setupTest([{ text: 'Morning.' }], {
+    canEndSilently: true,
+    context: [
+      () => Promise.resolve([{ title: 'Memory', text: 'The owner likes plums.', sources: [] }]),
+    ],
+  });
+
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+
+  expect(ctx.readTexts(0)).toStrictEqual(["It's 09:30."]);
+});
+
+test('it ends a woken turn with nothing sent and leaves that turn out of the next request', async () => {
+  const ctx = await setupTest(
+    [{ calls: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Hello.' }],
+    { canEndSilently: true },
+  );
+
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  expect({ replies, requests: ctx.requests.length, next: ctx.readTexts(1) }).toStrictEqual({
+    replies: ['Hello.'],
+    requests: 2,
+    next: ['Hi.'],
+  });
+});
+
+test('it keeps a woken turn that ended silently in the stored transcript', async () => {
+  const ctx = await setupTest([{ calls: [{ name: 'turn_end_silently', input: {} }] }], {
+    canEndSilently: true,
+  });
+
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect(transcript.map((entry) => entry.kind)).toStrictEqual([
+    'wake',
+    'input',
+    'request-started',
+    'message',
+    'call-input',
+    'call-ended',
+    'turn-ended',
+  ]);
+});
+
+test('it offers the silent end only to a thread that allows it', async () => {
+  const ctx = await setupTest([{ text: 'Hello.' }, { text: 'Hello again.' }]);
+  const silent = await setupTest([{ text: 'Hello.' }], { canEndSilently: true });
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await silent.host.say('Hi.');
+  await silent.host.runWorkers();
+
+  expect([
+    ctx.requests[0]?.tools.map((tool) => tool.name),
+    silent.requests[0]?.tools.map((tool) => tool.name),
+  ]).toStrictEqual([
+    NOTE_TOOLS.map((tool) => tool.name),
+    [...NOTE_TOOLS.map((tool) => tool.name), 'turn_end_silently'],
+  ]);
+});
+
+test('it refuses a silent end in a turn that holds a message from the owner, and the model replies', async () => {
+  const ctx = await setupTest(
+    [{ calls: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Here.' }],
+    { canEndSilently: true },
+  );
+
+  await ctx.host.say('Are you there?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  expect({ replies, result: ctx.requests[1]?.messages.at(-1) }).toMatchObject({
+    replies: ['Here.'],
+    result: { role: 'result', name: 'turn_end_silently', isError: true },
+  });
+});
+
+test('it drops a wake that waits beside a message, and answers the message alone', async () => {
+  const ctx = await setupTest([{ text: 'Hello.' }], { canEndSilently: true });
+
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  expect({ requests: ctx.requests.length, sent: ctx.readTexts(0) }).toStrictEqual({
+    requests: 1,
+    sent: ['Hi.'],
+  });
+});
+
+test('it wakes the thread once for a wake key queued twice', async () => {
+  const ctx = await setupTest([{ text: 'Morning.' }, { text: 'Again.' }], { canEndSilently: true });
+
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  expect({ requests: ctx.requests.length, sent: ctx.readTexts(0) }).toStrictEqual({
+    requests: 1,
+    sent: ["It's 09:30."],
+  });
+});
+
+test('it gives no idle time before the first turn or while a wake waits, and the last turn end after', async () => {
+  const ctx = await setupTest([{ text: 'Hello.' }], { canEndSilently: true });
+  const before = await ctx.host.readIdleSinceMs();
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+
+  const ended = await ctx.host.readIdleSinceMs();
+
+  const endedAtMs = ctx.clock.now();
+
+  await ctx.host.wake('clock-1', "It's 09:30.");
+
+  const waiting = await ctx.host.readIdleSinceMs();
+
+  expect([before, ended, waiting]).toStrictEqual([null, endedAtMs, null]);
+});
+
+test('it gives no idle time while a turn is open', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([{ text: 'A slow answer.', gate: gate.promise }]);
+
+  onTestFinished(() => {
+    gate.resolve();
+  });
+
+  await ctx.host.say('Hi.');
+
+  ctx.host.advance();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const idleSinceMs = await ctx.host.readIdleSinceMs();
+
+  expect(idleSinceMs).toBeNull();
+});
+
+test('it keeps a summary made in a woken turn that ends silently, and sends the next turn the same conversation', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        text: 'Pancakes it is.',
+        usage: { inputTokens: 90_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'We settled on pancakes for Sunday.' },
+      { calls: [{ name: 'turn_end_silently', input: {} }] },
+      { text: 'Maple syrup, then.' },
+    ],
+    { canEndSilently: true, settings: { contextWindow: 100_000, compactionThreshold: 0.8 } },
+  );
+
+  await ctx.host.say('Pancakes for Sunday breakfast?');
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+  await ctx.host.say('Which syrup?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  const woken = ctx.readTexts(2);
+
+  expect({
+    replies,
+    requests: ctx.requests.length,
+    summarised: ctx.readTexts(1).slice(0, -1),
+    summary: ctx.readTexts(3)[0]?.includes('We settled on pancakes for Sunday.'),
+    next: ctx.readTexts(3),
+    sameSummary: ctx.requests[3]?.cacheKey === ctx.requests[2]?.cacheKey,
+  }).toStrictEqual({
+    replies: ['Pancakes it is.', 'Maple syrup, then.'],
+    requests: 4,
+    summarised: ['Pancakes for Sunday breakfast?', 'Pancakes it is.'],
+    summary: true,
+    next: [...woken.filter((text) => text !== "It's 09:30."), 'Which syrup?'],
+    sameSummary: true,
+  });
+});
+
+test('it tells the owner once when a woken turn fails, and gives no idle time until another turn ends', async () => {
+  const ctx = await setupTest(
+    [
+      { text: 'Hello.' },
+      {
+        text: 'Back again.',
+        when: (request) =>
+          request.messages.some(
+            (message) => message.role === 'user' && message.text === 'Still there?',
+          ),
+      },
+    ],
+    { canEndSilently: true, settings: { retryDelayMs: 1 } },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const sofar = await ctx.readReplies();
+
+    expect(sofar).toHaveLength(2);
+  });
+
+  const afterFailure = await ctx.host.readIdleSinceMs();
+
+  await ctx.host.say('Still there?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+  const afterOwner = await ctx.host.readIdleSinceMs();
+
+  expect({ afterFailure, afterOwner, replies }).toStrictEqual({
+    afterFailure: null,
+    afterOwner: ctx.clock.now(),
+    replies: ['Hello.', expect.stringContaining('could not answer'), 'Back again.'],
+  });
+});
+
+test('it renews after a forget that follows a silent wake from the thread alone, with no wake in it', async () => {
+  const ctx = await setupTest(
+    [{ text: 'Noted.' }, { calls: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Sure.' }],
+    { canEndSilently: true },
+  );
+
+  const secret = await ctx.host.say('My locker code is QX7ZK-LOCKER-4417.');
+
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+  await ctx.host.runWorkers();
+  await ctx.host.forgetMessage(secret);
+  await ctx.host.say('What else?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  const renewal = ctx.readTexts(2)[0] ?? '';
+
+  expect({
+    replies,
+    requests: ctx.requests.length,
+    texts: ctx.readTexts(2),
+    wakeInRenewal: renewal.includes("It's 09:30."),
+    secretInRenewal: renewal.includes('QX7ZK'),
+  }).toStrictEqual({
+    replies: ['Noted.', 'Sure.'],
+    requests: 3,
+    texts: [expect.stringContaining('nixie cleared your transcript'), 'What else?'],
+    wakeInRenewal: false,
+    secretInRenewal: false,
+  });
+});
+
+test('it sends nothing for a woken turn a forget cleared mid-request, and renews the next turn without the wake', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest(
+    [
+      { text: 'Hello.' },
+      { calls: [{ name: 'turn_end_silently', input: {} }], gate: gate.promise },
+      { text: 'Sure.' },
+    ],
+    { canEndSilently: true },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.wake('clock-1', "It's 09:30.");
+
+  ctx.host.advance();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const noteID = await ctx.host.writeNote('buy oats');
+
+  await ctx.host.forgetNote(noteID);
+
+  gate.resolve();
+
+  await ctx.host.idle();
+  await ctx.host.runWorkers();
+  await ctx.host.say('Again.');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  const texts = ctx.readTexts(2);
+
+  expect({
+    replies,
+    requests: ctx.requests.length,
+    texts,
+    wakeInRenewal: texts[0]?.includes("It's 09:30."),
+  }).toStrictEqual({
+    replies: ['Hello.', 'Sure.'],
+    requests: 3,
+    texts: [expect.stringContaining('nixie cleared your transcript'), 'Again.'],
+    wakeInRenewal: false,
+  });
+});

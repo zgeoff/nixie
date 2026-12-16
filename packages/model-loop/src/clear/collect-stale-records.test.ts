@@ -36,6 +36,7 @@ test('it finds nothing stale before any forget', () => {
   const records = ctx.build({
     seq: 1,
     kind: 'input',
+    wake: false,
     turnID: 't-1',
     messageID: 'm-1',
     source: ctx.message,
@@ -48,7 +49,7 @@ test('it clears every transcript record from before the forget and keeps structu
   const ctx = setupTest();
 
   const records = ctx.build(
-    { seq: 1, kind: 'input', turnID: 't-1', messageID: 'm-1', source: ctx.message },
+    { seq: 1, kind: 'input', wake: false, turnID: 't-1', messageID: 'm-1', source: ctx.message },
     { seq: 2, kind: 'context', turnID: 't-1', sources: [] },
     { seq: 3, kind: 'request-started', turnID: 't-1', requestID: 'r-1', purpose: 'turn' },
     {
@@ -65,6 +66,7 @@ test('it clears every transcript record from before the forget and keeps structu
     {
       seq: 6,
       kind: 'call-ended',
+      endsTurn: false,
       turnID: 't-1',
       callID: 'c-1',
       outcome: 'done',
@@ -81,7 +83,14 @@ test('it clears every transcript record from before the forget and keeps structu
       covers: [ctx.message],
       unlinked: false,
     },
-    { seq: 8, kind: 'turn-ended', turnID: 't-1', outcome: 'finished' },
+    {
+      seq: 8,
+      kind: 'turn-ended',
+      silent: false,
+      omitted: false,
+      turnID: 't-1',
+      outcome: 'finished',
+    },
     { seq: 9, kind: 'cursor', messageID: 'm-2' },
   );
 
@@ -111,6 +120,7 @@ test('it clears an answer a request that started before the forget wrote after i
     {
       seq: 5,
       kind: 'call-ended',
+      endsTurn: false,
       turnID: 't-1',
       callID: 'c-1',
       outcome: 'done',
@@ -181,6 +191,7 @@ test('it clears a copy written after the forget of the subject it copies', () =>
   const records = ctx.build({
     seq: 2,
     kind: 'input',
+    wake: false,
     turnID: 't-1',
     messageID: 'm-1',
     source: ctx.message,
@@ -199,6 +210,7 @@ test('it leaves out a record already erased', () => {
   const records = ctx.build({
     seq: 1,
     kind: 'input',
+    wake: false,
     turnID: 't-1',
     messageID: 'm-1',
     source: ctx.message,
@@ -206,4 +218,19 @@ test('it leaves out a record already erased', () => {
   });
 
   expect(collectStaleRecords(records, [ctx.forget(2)])).toBeNull();
+});
+
+test('it clears a wake from before the forget and keeps one written after it', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    { seq: 1, kind: 'input', wake: true, turnID: 't-1', key: 'clock-1' },
+    { seq: 3, kind: 'input', wake: true, turnID: 't-2', key: 'clock-2' },
+  );
+
+  expect(collectStaleRecords(records, [ctx.forget(2)])).toStrictEqual({
+    forgetSeq: 2,
+    eventIDs: ['e-1'],
+    untracedSummaries: 0,
+  });
 });

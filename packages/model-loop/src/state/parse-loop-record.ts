@@ -70,6 +70,10 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
 
   const kind = getText(row, 'kind');
 
+  if (kind === LOOP_KINDS.input && open['wake'] === true) {
+    return { ...base, kind: 'input', turnID: field('turnID'), wake: true, key: field('key') };
+  }
+
   if (kind === LOOP_KINDS.input) {
     const [source] = parseRefs([open['source']], eventID);
 
@@ -81,9 +85,14 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       ...base,
       kind: 'input',
       turnID: field('turnID'),
+      wake: false,
       messageID: field('messageID'),
       source,
     };
+  }
+
+  if (kind === LOOP_KINDS.wake) {
+    return { ...base, kind: 'wake', key: field('key') };
   }
 
   if (kind === LOOP_KINDS.cursor) {
@@ -149,6 +158,7 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       holdID: typeof open['holdID'] === 'string' ? open['holdID'] : null,
       isPrivate: open['private'] === true,
       isUntraced: open['untraced'] === true,
+      endsTurn: open['endsTurn'] === true,
     };
   }
 
@@ -172,6 +182,8 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       kind: 'turn-ended',
       turnID: field('turnID'),
       outcome: pickLiteral(field('outcome'), TURN_OUTCOMES, eventID),
+      silent: open['silent'] === true,
+      omitted: open['omitted'] === true,
     };
   }
 

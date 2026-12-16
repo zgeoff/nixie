@@ -25,6 +25,7 @@ test('it collects the sources of results that ran or a gate stopped, after the l
     holdID: null,
     isPrivate: false,
     isUntraced: false,
+    endsTurn: false,
   }));
 
   const compacted: LoopRecord = {

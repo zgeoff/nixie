@@ -26,6 +26,7 @@ import type {
   HoldView,
   LoopSettings,
   LoopUpdate,
+  ModelLoop,
   ModelProvider,
   ReadContext,
   ToolSpec,
@@ -53,6 +54,9 @@ export interface LoopHostOptions {
   readonly cutAfterCall?: { count: number };
 
   readonly gate?: GateCall;
+
+  // Lets the conversation thread end a turn with nothing sent.
+  readonly canEndSilently?: boolean;
 }
 
 // The tools the model may call: notes as a stand-in feature, and one tool whose operation the
@@ -98,6 +102,8 @@ const OWNER_GRANT = [
   'notes.forget',
   'loop.interrupt',
   'loop.transcript',
+  'waker.wake',
+  'waker.idle',
 ] as const;
 
 type HostFeatures = ReturnType<typeof buildFeatures>;
@@ -171,6 +177,12 @@ export async function startModelLoop(options: LoopHostOptions) {
     forgetMessage: (messageID: string) => call('conversation.forget', { messageID }),
     forgetNote: (noteID: string) => call('notes.forget', { noteID }),
     interrupt: () => call('loop.interrupt', { threadID: CONVERSATION_THREAD_ID }),
+    wake: (key: string, text: string) => call('waker.wake', { key, text }),
+    readIdleSinceMs: async (): Promise<number | null> => {
+      const read = await call('waker.idle', {});
+
+      return read.idleSinceMs;
+    },
     holds: () => running.holds(),
     settle: (holdID: string, verdict: 'approve' | 'reject') =>
       running.settle(actors.owner, holdID, verdict),
@@ -256,9 +268,12 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     provider: plan.provider,
     dispatch,
     threads: [
-      buildConversationThread(inbox, readMessages, {
-        assistantID: actors?.assistant.actorID ?? '',
-      }),
+      {
+        ...buildConversationThread(inbox, readMessages, {
+          assistantID: actors?.assistant.actorID ?? '',
+        }),
+        canEndSilently: plan.canEndSilently ?? false,
+      },
     ],
     pools: [
       {
@@ -278,7 +293,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     settings: { everyMs: 1, ...plan.settings },
   });
 
-  return [inbox, buildNotes(), loop] as const;
+  return [inbox, buildNotes(), buildWaker(loop), loop] as const;
 }
 
 type UntypedCall = (operation: string, input: unknown) => Promise<CallResult<unknown>>;
@@ -393,6 +408,53 @@ function buildNotes(): Feature<NoteOperations> {
   };
 }
 
+interface WakerOperations {
+  readonly 'waker.wake': Operation<
+    { readonly key: string; readonly text: string },
+    { readonly queued: true }
+  >;
+  readonly 'waker.idle': Operation<
+    Readonly<Record<string, never>>,
+    { readonly idleSinceMs: number | null }
+  >;
+}
+
+// A stand-in for a feature that wakes the conversation, such as an idle clock, through the loop's
+// own wake and idle reads.
+function buildWaker(loop: ModelLoop): Feature<WakerOperations> {
+  return {
+    name: 'waker',
+    operations: {
+      'waker.wake': operation<
+        { readonly key: string; readonly text: string },
+        { readonly queued: true }
+      >({
+        parse: (input) =>
+          typeof input === 'object' &&
+          input !== null &&
+          'key' in input &&
+          typeof input.key === 'string' &&
+          'text' in input &&
+          typeof input.text === 'string'
+            ? { kind: 'valid', input: { key: input.key, text: input.text } }
+            : { kind: 'invalid', issue: 'set key and text' },
+        run: (tx, input) => {
+          loop.wake(tx, { threadID: CONVERSATION_THREAD_ID, key: input.key, text: input.text });
+
+          return { queued: true };
+        },
+      }),
+      'waker.idle': operation<
+        Readonly<Record<string, never>>,
+        { readonly idleSinceMs: number | null }
+      >({
+        parse: () => ({ kind: 'valid', input: {} }),
+        run: (tx) => ({ idleSinceMs: loop.readIdleSinceMs(tx, CONVERSATION_THREAD_ID) }),
+      }),
+    },
+  };
+}
+
 function installHost(plan: HostPlan): HostActors {
   const store = openStore(plan.dataPath);
 
@@ -448,6 +510,8 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'notes.forget': () => allow,
       'loop.interrupt': () => allow,
       'loop.transcript': () => allow,
+      'waker.wake': () => allow,
+      'waker.idle': () => allow,
     },
   }));
 

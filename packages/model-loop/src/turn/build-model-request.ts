@@ -24,10 +24,11 @@ export interface RequestPlan {
 // then the turn that compacted and everything after. A forgotten answer takes its calls' results
 // with it, since a result needs the call it answers.
 export function buildModelRequest(
-  records: readonly LoopRecord[],
+  allRecords: readonly LoopRecord[],
   payloads: OpenedPayloads,
   plan: RequestPlan,
 ): ModelRequest {
+  const records = dropOmittedTurns(allRecords);
   const inputs = collectCallInputs(records, payloads);
 
   const openingIndex = records.findLastIndex(
@@ -82,6 +83,24 @@ export function buildModelRequest(
   );
 
   return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
+}
+
+// A quiet wake's turn keeps its records, and the model never sees them again. A summary made in
+// that turn stays, since it covers the conversation before the wake.
+function dropOmittedTurns(records: readonly LoopRecord[]): readonly LoopRecord[] {
+  const omitted = new Set(
+    records.flatMap((record) =>
+      record.kind === 'turn-ended' && record.omitted ? [record.turnID] : [],
+    ),
+  );
+
+  return omitted.size === 0
+    ? records
+    : records.filter(
+        (record) =>
+          record.kind === 'compacted' ||
+          !('turnID' in record && record.turnID !== null && omitted.has(record.turnID)),
+      );
 }
 
 // Each call's input from its newest input record. A forgotten input reads as an empty one.

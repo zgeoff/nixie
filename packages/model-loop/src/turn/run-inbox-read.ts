@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import { LOOP_KINDS } from '../constants.ts';
+import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { HoldState, ThreadMessage } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -9,8 +10,9 @@ import type { Moved, StepRun } from './types.ts';
 
 const PAGE_LIMIT = 100;
 
-// Opens one turn with the new messages after the cursor and each held call the owner decided. The
-// assistant's own replies stay behind the cursor, so the next read pages past them again.
+// Opens one turn with the new messages after the cursor and each held call the owner decided, or
+// else with the queued wakes: a wake beside a message or a decision is dropped. The assistant's own
+// replies stay behind the cursor, so the next read pages past them again.
 export async function runInboxRead(run: StepRun): Promise<Moved> {
   const messages: ThreadMessage[] = [];
   let after = findCursor(run.records);
@@ -41,7 +43,7 @@ export async function runInboxRead(run: StepRun): Promise<Moved> {
   const settled = readSettled(run);
 
   if (inputs.length === 0 && settled.length === 0) {
-    return 'wait';
+    return writeWakeTurn(run);
   }
 
   const turnID = crypto.randomUUID();
@@ -133,6 +135,32 @@ function getOperation(records: readonly LoopRecord[], callID: string): string {
   );
 
   return started?.kind === 'call-started' ? started.operation : 'a tool';
+}
+
+function writeWakeTurn(run: StepRun): Moved {
+  const wakes = collectPendingWakes(run.records);
+
+  if (wakes.length === 0) {
+    return 'wait';
+  }
+
+  const turnID = crypto.randomUUID();
+
+  run.ctx.transaction((tx) => {
+    for (const wake of wakes) {
+      const opened = tx.readPayload(wake.eventID);
+      const text = opened.kind === 'present' ? opened.payload['text'] : undefined;
+
+      appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
+        open: { turnID, wake: true, key: wake.key },
+        payload: { text: typeof text === 'string' ? text : '' },
+      });
+    }
+  });
+
+  sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });
+
+  return 'continue';
 }
 
 function renderSettled(decision: Settled): string {

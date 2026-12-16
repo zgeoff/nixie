@@ -8,7 +8,7 @@ import type { HistoryEnd } from './pick-recent-messages.ts';
 export function pickHistoryEnd(records: readonly LoopRecord[]): HistoryEnd | null {
   const kept = collectOpenTurnStart(records).find((record) => record.kind === 'input');
 
-  if (kept?.kind === 'input') {
+  if (kept?.kind === 'input' && !kept.wake) {
     return { messageID: kept.messageID, isIncluded: false };
   }
 
