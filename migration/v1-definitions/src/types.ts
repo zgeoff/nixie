@@ -1,0 +1,77 @@
+// The v1 rows the definitions importer reads, as v1 at 47e72bf47 stores them.
+
+// A written_skills row joined to its skill_versions row. files is v1's JSON object of path to text.
+export interface V1WrittenSkillRow {
+  readonly approval_id: string;
+  readonly proposal_id: string;
+  readonly name: string;
+  readonly skill_hash: string;
+  readonly state: string;
+  readonly approved_at: number;
+  readonly updated_at: number;
+  readonly files: string;
+}
+
+export interface V1DefinitionsSource {
+  readonly writtenSkills: readonly V1WrittenSkillRow[];
+
+  // the v1 records of each written skill's approval or proposal, by approval ID, oldest first
+  readonly recordSequences: ReadonlyMap<string, readonly number[]>;
+
+  readonly promptApprovals: readonly V1PromptApproval[];
+
+  // the seed v1 ran last, which decided the definitions in force; null when v1 never seeded any
+  readonly lastSeed: V1Seed | null;
+  readonly tableRowCounts: ReadonlyMap<string, number>;
+}
+
+// An owner-approved prompt or persona override. v1 ran one only after its export merged into the
+// definitions and v1 seeded them again.
+export interface V1PromptApproval {
+  readonly promptID: string;
+  readonly state: string;
+
+  // the export's state, or none when v1 never exported it
+  readonly exportState: 'none' | 'opened' | 'closed';
+}
+
+export interface V1Seed {
+  readonly sourceKind: string;
+  readonly revision: string;
+  readonly contentHash: string;
+}
+
+// The definitions folder the owner gives the import, read with v1's rules: the hash of its
+// definitions files, with and without the voice folder, which v1 read only with voice on.
+export type DefinitionsFolder =
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'read'; readonly path: string; readonly contentHashes: readonly string[] }
+  | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
+
+export interface ImportedSkill {
+  readonly name: string;
+  readonly version: string;
+  readonly files: Readonly<Record<string, string>>;
+  readonly writtenAtMs: number;
+
+  // the time v1 retired it, or null for a skill in force
+  readonly retiredAtMs: number | null;
+  readonly sourceSequences: readonly number[];
+}
+
+export interface Refusal {
+  readonly code: string;
+  readonly detail: string;
+}
+
+export interface Excluded {
+  readonly table: string;
+  readonly rows: number;
+  readonly reason: string;
+}
+
+export interface DefinitionsPlan {
+  readonly skills: readonly ImportedSkill[];
+  readonly refusals: readonly Refusal[];
+  readonly excluded: readonly Excluded[];
+}

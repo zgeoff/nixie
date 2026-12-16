@@ -1,15 +1,16 @@
 import { operation } from '@heynixie/core';
 import type { Operation } from '@heynixie/core';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
-import { parseNoteIDInput } from '../inputs/parse-note-id-input.ts';
-import type { ForgetNoteOutput, NoteIDInput } from '../types.ts';
+import { parseForgetNoteInput } from '../inputs/parse-forget-note-input.ts';
+import type { ForgetNoteInput, ForgetNoteOutput } from '../types.ts';
 import { readVisibleNote } from './read-visible-note.ts';
 
-// Erases the note's events, links to it or its events (their 'copies' references), and every
-// history event those were copied from, so no copy of the text is left in the log.
-export function buildForgetNote(): Operation<NoteIDInput, ForgetNoteOutput> {
-  return operation<NoteIDInput, ForgetNoteOutput>({
-    parse: parseNoteIDInput,
+// Erases the note's events, links to it or its events, and every history event those were copied
+// from, so no copy of the text is left in the log. The version keeps an edit made since from being
+// erased unseen. A link made since goes with the note, because a link leaves the version as it was.
+export function buildForgetNote(): Operation<ForgetNoteInput, ForgetNoteOutput> {
+  return operation<ForgetNoteInput, ForgetNoteOutput>({
+    parse: parseForgetNoteInput,
 
     run(tx, input) {
       const row = readVisibleNote(tx, input.noteID);
@@ -20,6 +21,10 @@ export function buildForgetNote(): Operation<NoteIDInput, ForgetNoteOutput> {
 
       if (row.state === 'forgotten') {
         return { kind: 'already-forgotten' };
+      }
+
+      if (input.version !== row.version) {
+        return { kind: 'stale', version: row.version };
       }
 
       const sources = tx

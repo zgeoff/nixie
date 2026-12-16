@@ -8,15 +8,21 @@
   },
   "dependencies": {
     "@heynixie/api": "workspace:*",
+    "@heynixie/code": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@heynixie/conversation": "workspace:*",
     "@heynixie/core": "workspace:*",
+    "@heynixie/devices": "workspace:*",
     "@heynixie/events": "workspace:*",
+    "@heynixie/memory": "workspace:*",
     "@heynixie/model-loop": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@orpc/client": "catalog:"
   },
   "devDependencies": {
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/std": "catalog:",
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
   }
 }

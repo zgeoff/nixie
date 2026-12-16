@@ -133,7 +133,7 @@ test("it erases the transcript's copies of a note's words when the assistant for
   const noteID = notes[0]?.noteID ?? '';
 
   ctx.pushReplies(
-    { calls: [{ name: 'notebook_forget', input: { noteID } }] },
+    { calls: [{ name: 'notebook_forget', input: { noteID, version: 1 } }] },
     { text: 'Forgotten.' },
   );
 
@@ -183,7 +183,7 @@ test("it erases a link's reason from the transcript when the assistant forgets t
   ]);
 
   await ctx.runTurn('Forget flat B.', [
-    { calls: [{ name: 'notebook_forget', input: { noteID: flatB } }] },
+    { calls: [{ name: 'notebook_forget', input: { noteID: flatB, version: 1 } }] },
     { text: 'Forgotten.' },
   ]);
 
@@ -229,7 +229,7 @@ test("it erases a read's copy of a link reason when the assistant forgets the ot
   ]);
 
   await ctx.runTurn('Forget flat B.', [
-    { calls: [{ name: 'notebook_forget', input: { noteID: flatB } }] },
+    { calls: [{ name: 'notebook_forget', input: { noteID: flatB, version: 1 } }] },
     { text: 'Forgotten.' },
   ]);
 
@@ -256,7 +256,7 @@ test("it erases an edit's copy of a note's words when the edit changed nothing a
 
   await ctx.runTurn('Check the pond note.', [
     { calls: [{ name: 'notebook_edit', input: { noteID: pond, body: 'It is 40 cm deep.' } }] },
-    { calls: [{ name: 'notebook_forget', input: { noteID: pond } }] },
+    { calls: [{ name: 'notebook_forget', input: { noteID: pond, version: 1 } }] },
     { text: 'Forgotten.' },
   ]);
 

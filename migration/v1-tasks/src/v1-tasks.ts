@@ -6,15 +6,22 @@ import { buildJobImport } from '@heynixie/tasks';
 import type {
   FeatureImporter,
   Mismatch,
+  Refusal,
   StagedStore,
   V1Source,
 } from '@heynixie/v1-import/extension';
 import { collectTaskPlan } from './collect-task-plan';
 import type { PlanOptions } from './collect-task-plan';
+import { pickRuleCandidate } from './pick-rule-candidate';
+import type { RuleCandidateOptions } from './pick-rule-candidate';
 import { readV1TaskSource } from './read-v1-task-source';
 import type { PlannedJob, TaskPlan, V1TaskSource } from './types';
 
-export type V1TasksOptions = PlanOptions;
+export interface V1TasksOptions extends PlanOptions {
+  // How to read v1's rules in force as a candidate rules file, or null to refuse a source that
+  // holds any.
+  readonly rules: RuleCandidateOptions | null;
+}
 
 // Imports v1's armed task schedules as jobs, each on the task it ran as, and refuses v1 tasks still
 // at work. It reads only the stopped source and writes only events.
@@ -28,16 +35,46 @@ export function v1Tasks(options: V1TasksOptions): FeatureImporter {
       'task_waits',
       'timers',
       'task_definition_versions',
+      'runtime_task_definitions',
+      'rules',
+      'rule_revisions',
+      'rule_versions',
+      'runtime_rules',
+      'snapshot_rules',
+      'definition_rules',
+      'seeded_rules',
+      'rule_fires',
     ],
-    check: (source) => Promise.resolve(readPlan(source, options).refusals),
+    check: (source) => Promise.resolve(readRefusals(source, options)),
     run: (source, target) => Promise.resolve(runTaskImport(source, target, options)),
     verify: (source, target) => Promise.resolve(readMismatches(source, target, options)),
   };
 }
 
+// Check reads the rules against stand-in job IDs, since the jobs get their IDs only when staged.
+function readRefusals(source: V1Source, options: V1TasksOptions): readonly Refusal[] {
+  const plan = readPlan(source, options);
+
+  if (plan.data === null) {
+    return plan.refusals;
+  }
+
+  const placeholders = new Map(
+    plan.jobs.map((job) => [job.definitionID, '00000000-0000-4000-8000-000000000000']),
+  );
+
+  return [
+    ...plan.refusals,
+    ...pickRuleCandidate(plan.data.rules, placeholders, options.rules).refusals,
+  ];
+}
+
 // A source missing a table or column the importer reads is damaged. Check reports it as a refusal,
 // so the import stops before any write.
-function readPlan(source: V1Source, options: V1TasksOptions): TaskPlan {
+function readPlan(
+  source: V1Source,
+  options: V1TasksOptions,
+): TaskPlan & { readonly data: V1TaskSource | null } {
   let data: V1TaskSource;
 
   try {
@@ -51,6 +88,7 @@ function readPlan(source: V1Source, options: V1TasksOptions): TaskPlan {
     }
 
     return {
+      data: null,
       jobs: [],
       refusals: [
         {
@@ -62,22 +100,39 @@ function readPlan(source: V1Source, options: V1TasksOptions): TaskPlan {
     };
   }
 
-  return collectTaskPlan(data, options);
+  return { ...collectTaskPlan(data, options), data };
 }
 
 function runTaskImport(source: V1Source, target: StagedStore, options: V1TasksOptions) {
   const plan = readPlan(source, options);
 
-  if (plan.refusals.length > 0) {
+  const jobIDs = new Map(plan.jobs.map((job) => [job.definitionID, crypto.randomUUID()]));
+
+  const rules =
+    plan.data === null ? null : pickRuleCandidate(plan.data.rules, jobIDs, options.rules);
+
+  const refusals = [...plan.refusals, ...(rules?.refusals ?? [])];
+
+  if (refusals.length > 0 || rules === null) {
     throw new Error(
-      `run called on a source that check refused: ${plan.refusals.map((refusal) => refusal.code).join(', ')}`,
+      `run called on a source that check refused: ${refusals.map((refusal) => refusal.code).join(', ')}`,
     );
   }
 
   const atMs = source.head.recordedAtMs;
 
+  const actorIDs = {
+    assistant: target.actors.assistantID,
+    owner: target.actors.ownerID,
+  };
+
   const records = plan.jobs.flatMap((job) =>
-    buildJobRecords(job, { atMs, actorID: target.actors.systemID, ownerZone: options.ownerZone }),
+    buildJobRecords(job, {
+      jobID: jobIDs.get(job.definitionID) ?? crypto.randomUUID(),
+      atMs,
+      actorID: job.definedBy === null ? target.actors.systemID : actorIDs[job.definedBy],
+      ownerZone: options.ownerZone,
+    }),
   );
 
   const result = target.transaction((sql, log) => importEvents(sql, log, records));
@@ -88,23 +143,28 @@ function runTaskImport(source: V1Source, target: StagedStore, options: V1TasksOp
     );
   }
 
+  options.rules?.keep(rules.candidate);
+
   return {
     counts: {
       'tasks.jobs': plan.jobs.length,
       'tasks.jobsOnTheirTask': plan.jobs.filter((job) => job.taskID !== null).length,
+      'tasks.rulesCarried': rules.candidate.carried.length,
+      'tasks.rulesLeftOut': rules.candidate.leftOut.length,
     },
-    excluded: plan.excluded,
+    excluded: [...plan.excluded, ...rules.excluded],
   };
 }
 
 interface RecordFacts {
+  readonly jobID: string;
   readonly atMs: number;
   readonly actorID: string;
   readonly ownerZone: string | null;
 }
 
 function buildJobRecords(job: PlannedJob, facts: RecordFacts): ImportRecord[] {
-  const jobID = crypto.randomUUID();
+  const jobID = facts.jobID;
 
   const built = buildJobImport({
     jobID,

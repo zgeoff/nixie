@@ -387,6 +387,39 @@ test('it takes a retired item out of search and lists, and a restore brings it b
   expect(restoredSearch).toStrictEqual(['Waters the ferns every Tuesday']);
 });
 
+test('it leaves a retired item out of a search that asks for retired items', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Waters the ferns every Tuesday');
+
+  await ctx.asOwner('memory.retire', { item: written.itemID, version: 1 });
+
+  const searched = await ctx.asOwner('memory.recall', {
+    query: 'ferns',
+    includeRetired: true,
+    includeHistory: false,
+    limit: 20,
+  });
+
+  expect(searched.items).toStrictEqual([]);
+});
+
+test('it lists a retired item when a list asks for retired items', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Waters the ferns every Tuesday');
+
+  await ctx.asOwner('memory.retire', { item: written.itemID, version: 1 });
+
+  const listed = await ctx.asOwner('memory.recall', {
+    includeRetired: true,
+    includeHistory: false,
+    limit: 20,
+  });
+
+  expect(listed.items.map((item) => [item.itemID, item.state])).toStrictEqual([
+    [written.itemID, 'retired'],
+  ]);
+});
+
 test('it leaves an item out of search once its end time passes, and the lapse sweep retires it', async () => {
   const ctx = await setupTest();
 

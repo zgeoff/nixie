@@ -21,6 +21,7 @@ test('it reads every option', () => {
   ).toStrictEqual({
     kind: 'valid',
     ownerZone: null,
+    rulesOut: null,
     options: {
       sourceDir: '/v1',
       keyFile: '/keys/deployment_key',
@@ -31,7 +32,40 @@ test('it reads every option', () => {
   });
 });
 
+test('it reads the folder for the candidate rules file', () => {
+  expect(
+    parseCLIArgs(
+      [
+        '--source',
+        '/v1',
+        '--key-file',
+        '/k',
+        '--fingerprint',
+        '/v1.sha256',
+        '--target',
+        '/v2/nixie.db',
+        '--target-key-file',
+        '/r',
+        '--rules-out',
+        '/v2/rules-from-v1',
+      ],
+      {},
+    ),
+  ).toMatchObject({ kind: 'valid', rulesOut: '/v2/rules-from-v1' });
+});
+
 test.each([
+  [
+    'an empty rules folder',
+    [
+      '--source=/v1',
+      '--key-file=/k',
+      '--fingerprint=/f',
+      '--target=/t',
+      '--target-key-file=/r',
+      '--rules-out=',
+    ],
+  ],
   [
     'a missing fingerprint',
     ['--source', '/v1', '--key-file', '/k', '--target', '/v2/nixie.db', '--target-key-file', '/r'],

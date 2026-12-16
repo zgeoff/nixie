@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
+import { NO_RULES_WARNING } from './rules/constants.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 
 function setupTest() {
@@ -20,7 +21,7 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
   // Writes each named rules file into a folder of the test's own, and returns the folder.
   const makeRulesDir = (files: Readonly<Record<string, string>>) => {
@@ -198,6 +199,84 @@ test('it starts under a rules folder and warns about each field it skips', async
   });
 });
 
+test('it prints an operator code from the running host, and removes its socket once stopped', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const stop = Promise.withResolvers<void>();
+  const running = ctx.run(['start'], stop.promise);
+
+  await waitFor(() => {
+    expect(ctx.lines.at(-1)).toMatch(/^running /u);
+  });
+
+  const socketMode = statSync(`${ctx.env.NIXIE_DATA_PATH}.host.sock`).mode & 0o777;
+
+  const code = await ctx.run(['enrol-code'], Promise.resolve());
+
+  const printed = ctx.lines.at(-1);
+
+  stop.resolve();
+
+  await running;
+
+  expect({
+    code,
+    printed,
+    socketMode,
+    socketLeft: existsSync(`${ctx.env.NIXIE_DATA_PATH}.host.sock`),
+  }).toStrictEqual({
+    code: 0,
+    printed: expect.stringMatching(/^enrolment code [A-Z0-9-]+, works once until \d{4}-/u),
+    socketMode: 0o600,
+    socketLeft: false,
+  });
+});
+
+test('it refuses an operator code when no nixie runs', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['enrol-code'], Promise.resolve());
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused not-running: no nixie answers at .*host\.sock; run nixie start first$/u,
+      ),
+    ],
+  });
+});
+
+test('it stops the host and exits 1 when the host socket cannot open, and a later start works', async () => {
+  const ctx = setupTest();
+  const socketPath = `${ctx.env.NIXIE_DATA_PATH}.host.sock`;
+
+  await ctx.run(['install'], Promise.resolve());
+
+  // A folder at the socket's path, which nixie never removes.
+  mkdirSync(socketPath);
+
+  const failed = await ctx.run(['start'], Promise.resolve());
+
+  rmSync(socketPath, { recursive: true });
+
+  const started = await ctx.run(['start'], Promise.resolve());
+
+  expect({ failed, started, lines: ctx.lines.slice(1) }).toStrictEqual({
+    failed: 1,
+    started: 0,
+    lines: [
+      NO_RULES_WARNING,
+      expect.stringMatching(/^start failed at host-socket: .*host\.sock: /u),
+      NO_RULES_WARNING,
+      expect.stringMatching(/^running /u),
+      expect.stringMatching(/^stopped; closed /u),
+    ],
+  });
+});
+
 test('it refuses a second install of the same store with exit code 1', async () => {
   const ctx = setupTest();
 
@@ -211,12 +290,8 @@ test('it refuses a second install of the same store with exit code 1', async () 
   });
 });
 
-test('it prints where it serves when given an owner token, and stops cleanly', async () => {
+test('it prints where it serves when given a port, and stops cleanly', async () => {
   const ctx = setupTest();
-  const ownerTokenPath = `${ctx.env.NIXIE_DATA_PATH}.owner-token`;
-
-  // A synthetic owner token for a local test identity, served on loopback only.
-  writeFileSync(ownerTokenPath, 'synthetic-owner-token-0123456789abcdef\n');
 
   await ctx.run(['install'], Promise.resolve());
 
@@ -224,10 +299,7 @@ test('it prints where it serves when given an owner token, and stops cleanly', a
     expect(ctx.lines.at(-1)).toStartWith('serving ');
   });
 
-  const code = await ctx.run(['start'], served, {
-    NIXIE_OWNER_TOKEN_PATH: ownerTokenPath,
-    NIXIE_PORT: '0',
-  });
+  const code = await ctx.run(['start'], served, { NIXIE_PORT: '0' });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 0,
@@ -246,10 +318,7 @@ test.each(['http', '-1', '70000', '1.5'])(
   async (port) => {
     const ctx = setupTest();
 
-    const code = await ctx.run(['start'], Promise.resolve(), {
-      NIXIE_OWNER_TOKEN_PATH: `${ctx.env.NIXIE_DATA_PATH}.owner-token`,
-      NIXIE_PORT: port,
-    });
+    const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_PORT: port });
 
     expect({ code, lines: ctx.lines }).toStrictEqual({
       code: 2,
@@ -258,12 +327,30 @@ test.each(['http', '-1', '70000', '1.5'])(
   },
 );
 
-test('it starts headless when NIXIE_OWNER_TOKEN_PATH is empty, as if it were unset', async () => {
+test('it refuses to start while NIXIE_OWNER_TOKEN_PATH is set, and says how browsers sign in', async () => {
   const ctx = setupTest();
 
   await ctx.run(['install'], Promise.resolve());
 
-  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_OWNER_TOKEN_PATH: '' });
+  const code = await ctx.run(['start'], Promise.resolve(), {
+    NIXIE_OWNER_TOKEN_PATH: `${ctx.env.NIXIE_DATA_PATH}.owner-token`,
+    NIXIE_PORT: '0',
+  });
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused owner-token: nixie signs browsers in with enrolment codes now; unset NIXIE_OWNER_TOKEN_PATH, set NIXIE_PORT to serve, and run nixie enrol-code for a code',
+    ],
+  });
+});
+
+test('it starts headless when NIXIE_PORT is empty, as if it were unset', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_PORT: '' });
 
   expect({ code, lines: ctx.lines.slice(2, 4) }).toStrictEqual({
     code: 0,

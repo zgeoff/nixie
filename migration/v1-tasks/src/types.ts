@@ -55,6 +55,71 @@ export interface V1TaskTriggerRow {
   readonly hold_slot: number | null;
 }
 
+// A runtime change of a task definition, made by the owner or by the assistant in the conversation.
+export interface V1DefinitionChangeRow {
+  readonly change_id: string;
+  readonly definition_id: string;
+
+  // add, change, remove or undo.
+  readonly operation: string;
+  readonly definition_hash: string | null;
+
+  // conversation (the assistant) or owner.
+  readonly caller: string;
+
+  // in_force, adopted, superseded or retired.
+  readonly state: string;
+}
+
+// A rule as v1 holds it now. A null hash is a removed rule.
+export interface V1RuleRow {
+  readonly rule_id: string;
+  readonly rule_hash: string | null;
+
+  // definitions (from the definitions folder) or nixie (a change made at runtime).
+  readonly origin: string;
+}
+
+// A runtime change of a rule, and who made it.
+export interface V1RuleChangeRow {
+  readonly change_id: string;
+  readonly rule_id: string;
+  readonly rule_hash: string | null;
+
+  // in_force, adopted, superseded or retired.
+  readonly state: string;
+
+  // owner or nixie.
+  readonly changed_by: string;
+  readonly reason: string;
+  readonly changed_at: number;
+}
+
+interface V1RuleVersionRow {
+  readonly rule_hash: string;
+
+  // The rule as JSON text, in the rules file's fields, with its ID.
+  readonly rule: string;
+}
+
+// A rule the definitions folder holds, by the path of its file.
+interface V1FolderRuleRow {
+  readonly rule_id: string;
+  readonly path: string;
+}
+
+export interface V1RuleSource {
+  readonly rules: readonly V1RuleRow[];
+  readonly changes: readonly V1RuleChangeRow[];
+  readonly versions: readonly V1RuleVersionRow[];
+  readonly folderRules: readonly V1FolderRuleRow[];
+
+  // Rows of the tables the import reads only to account for, by table.
+  readonly historyRows: Readonly<Record<RuleHistoryTable, number>>;
+}
+
+export type RuleHistoryTable = 'rule_revisions' | 'snapshot_rules' | 'seeded_rules' | 'rule_fires';
+
 export interface V1TaskSource {
   readonly tasks: readonly V1TaskRow[];
   readonly runs: readonly V1RunRow[];
@@ -63,6 +128,8 @@ export interface V1TaskSource {
   readonly timers: readonly V1TimerRow[];
   readonly versions: readonly V1VersionRow[];
   readonly triggers: readonly V1TaskTriggerRow[];
+  readonly changes: readonly V1DefinitionChangeRow[];
+  readonly rules: V1RuleSource;
 
   // The definitions a fire key names, so a one-shot that fired is known as spent.
   readonly firedDefinitionIDs: ReadonlySet<string>;
@@ -79,6 +146,9 @@ export interface PlannedJob {
   readonly tools: readonly string[];
   readonly trigger: unknown;
   readonly afterMs: number;
+
+  // Who put the definition in force at runtime, or null for one from the definitions folder.
+  readonly definedBy: 'assistant' | 'owner' | null;
 }
 
 export interface Excluded {

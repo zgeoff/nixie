@@ -1,5 +1,6 @@
 import type { Actor, EventEnvelope } from '@heynixie/core';
 import { apiImplementer } from '../api-implementer.ts';
+import { pickActorRole } from '../pick-actor-role.ts';
 import { requireOwner } from '../require-owner.ts';
 import type { APIPorts } from '../types.ts';
 
@@ -14,7 +15,7 @@ export function createActivityProcedures(ports: APIPorts) {
       const context = options.context;
       const errors = options.errors;
 
-      requireOwner(context, errors.UNAUTHORIZED);
+      requireOwner(context, errors);
 
       const afterSeq = input.afterSeq ?? 0;
       const events = ports.history({ afterSeq, limit: input.limit ?? DEFAULT_LIMIT });
@@ -33,23 +34,13 @@ function toEntry(event: EventEnvelope, actors: readonly Actor[]) {
     seq: event.seq,
     atMs: event.atMs,
     kind: event.kind,
-    actor: pickRole(event.actorID, actors),
+    actor: pickActorRole(event.actorID, actors),
     subject: { type: event.subject.type, id: event.subject.id },
     origin: event.origin,
     erased: event.payload.kind === 'erased',
     operation: event.kind.startsWith('core.') ? findOpenText(event, 'operation') : null,
     outcome: event.kind.startsWith('core.') ? findOpenText(event, 'outcome') : null,
   };
-}
-
-function pickRole(actorID: string, actors: readonly Actor[]) {
-  if (actorID.startsWith('system/')) {
-    return 'system' as const;
-  }
-
-  const role = actors.find((actor) => actor.actorID === actorID)?.role;
-
-  return role === 'owner' || role === 'assistant' ? role : ('unknown' as const);
 }
 
 // Core keeps only structure in the clear: the operation's name and how the call ended.

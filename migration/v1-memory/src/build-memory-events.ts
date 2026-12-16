@@ -15,6 +15,10 @@ export interface EventIdentity {
   // the imported history event that holds a v1 record
   readonly eventIDOf: (sequence: number) => string;
 
+  // the event a version cites for a v1 record: the imported message's own event, which memory can
+  // read and a forget of the message erases, or the history event of any other record
+  readonly citedEventIDOf: (sequence: number) => string;
+
   // when the history event of a forgotten v1 record was erased; null when the source kept no time
   readonly erasedAtOf: (sequence: number) => number | null;
   readonly newID: () => string;
@@ -71,7 +75,7 @@ function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedR
         subject,
         references: version.citedSequences.map((sequence): Reference => ({
           role: CITES_ROLE,
-          target: { type: EVENT_TARGET_TYPE, id: identity.eventIDOf(sequence) },
+          target: { type: EVENT_TARGET_TYPE, id: identity.citedEventIDOf(sequence) },
         })),
         open: {
           version: version.version,
@@ -83,7 +87,7 @@ function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedR
             ? { kind: 'erased', erasedAtMs: identity.erasedAtOf(version.sequence) }
             : {
                 kind: 'present',
-                payload: buildContentPayload(item, version, start, identity.eventIDOf),
+                payload: buildContentPayload(item, version, start, identity.citedEventIDOf),
               },
       },
     },
@@ -177,7 +181,7 @@ function buildContentPayload(
   item: ImportedItem,
   version: ImportedVersion,
   start: ItemStart,
-  eventIDOf: (sequence: number) => string,
+  citedEventIDOf: (sequence: number) => string,
 ): JsonObject {
   const content = version.content;
 
@@ -196,7 +200,7 @@ function buildContentPayload(
     text: content.text,
     subject: version.subject,
     untilMs: version.untilMs,
-    eventIDs: version.citedSequences.map((sequence) => eventIDOf(sequence)),
+    eventIDs: version.citedSequences.map((sequence) => citedEventIDOf(sequence)),
     gist: content.gist,
     topic: content.topic,
     triggers: [...content.triggers],

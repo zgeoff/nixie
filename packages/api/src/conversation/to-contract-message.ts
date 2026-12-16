@@ -7,7 +7,14 @@ export function toContractMessage(message: PortMessage, actors: readonly Actor[]
   const head = { messageID: message.messageID, atMs: message.atMs, ...pickFrom(message, actors) };
 
   if (message.state === 'present') {
-    return { ...head, state: 'present', text: message.text };
+    const file = message.file;
+
+    return {
+      ...head,
+      state: 'present',
+      text: message.text,
+      ...(file === undefined ? {} : { file }),
+    };
   }
 
   return { ...head, state: message.state };

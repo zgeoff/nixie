@@ -3,11 +3,12 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { describeCallError } from '../errors/describe-call-error.ts';
 import { css } from '../styled-system/css';
+import type { MessageSource } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 
 export interface ForgetControlProps {
   readonly messageID: string;
-  readonly onForgotten: (messageID: string) => void;
+  readonly onForgotten: (messageID: string, sources: readonly MessageSource[]) => void;
 }
 
 const control = css({ color: 'textMuted', display: 'block', fontSize: 'sm', marginTop: '1' });
@@ -29,10 +30,10 @@ export function ForgetControl(props: ForgetControlProps): ReactNode {
 
   const forget = useMutation(
     nixie.queryUtils.conversation.forget.mutationOptions({
-      onSuccess: () => {
+      onSuccess: (forgotten) => {
         setOpen(false);
 
-        props.onForgotten(props.messageID);
+        props.onForgotten(props.messageID, forgotten.sources);
       },
     }),
   );

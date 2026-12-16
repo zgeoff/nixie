@@ -98,7 +98,7 @@ function collectServedFailures(
   }
 
   if (served.refusedStatus !== 401) {
-    failures.push(`a wrong owner token got ${String(served.refusedStatus)}, not 401`);
+    failures.push(`a wrong session token got ${String(served.refusedStatus)}, not 401`);
   }
 
   if (!served.isShownInBrowser) {

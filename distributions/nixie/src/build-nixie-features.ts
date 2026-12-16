@@ -1,16 +1,26 @@
-import { conversation } from '@heynixie/conversation';
-import type { CallContext, CallResult, JsonValue, OperationsOf } from '@heynixie/core';
+import { conversation, presentConversationCall } from '@heynixie/conversation';
+import type {
+  CallCard,
+  CallContext,
+  CallResult,
+  Client,
+  Hold,
+  JsonValue,
+  OperationsOf,
+} from '@heynixie/core';
+import { devices } from '@heynixie/devices';
 import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
 import { THREAD_SUBJECT_TYPE, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
 import type { ModelProvider, ReadHold, WriteUpdate } from '@heynixie/model-loop';
-import { NOTEBOOK_TOOL_SPECS, notebook } from '@heynixie/notebook';
-import { REMINDER_TOOL_SPECS, reminders } from '@heynixie/reminders';
+import { NOTEBOOK_TOOL_SPECS, notebook, presentNotebookCall } from '@heynixie/notebook';
+import { REMINDER_TOOL_SPECS, presentReminderCall, reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { SKILLS_TOOL_SPECS, skills, skillsContext, skillsGate } from '@heynixie/skills';
 import type { Skill, SkillsListOutput } from '@heynixie/skills';
-import { TASK_SENDER, TASK_TOOL_SPECS, tasks } from '@heynixie/tasks';
+import { TASK_MESSAGE_TOOL, TASK_SENDER, TASK_TOOL_SPECS, tasks } from '@heynixie/tasks';
 import { TIME_TOOL_SPECS, time } from '@heynixie/time';
+import { match } from 'ts-pattern';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 import type { ReadMessages } from './build-conversation-thread.ts';
 import type { Effect } from './rules/types.ts';
@@ -89,6 +99,11 @@ export const NIXIE_TOOL_NAMES = NIXIE_TOOL_SPECS.map((spec) => spec.name);
 // The tools a task may hold, by name, which an imported v1 task schedule's tools must match.
 export const NIXIE_TASK_TOOL_NAMES = TASK_HELD_TOOLS.map((spec) => spec.name);
 
+// Every operation a task's call can be: the tools it may hold, and the message tool each task gets.
+export const NIXIE_TASK_OPERATIONS = [...TASK_HELD_TOOLS, TASK_MESSAGE_TOOL].map(
+  (spec) => spec.operation,
+);
+
 // The one file that decides which features this distribution runs. Leaving a feature out means
 // deleting its import, its line below, its grants and its policy rules here, and nothing else.
 export function buildNixieFeatures(ports: NixieFeaturePorts) {
@@ -157,6 +172,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
     time({ ownerZone: ports.ownerZone ?? 'UTC' }),
     skills({ skills: ports.skills ?? [], tools: NIXIE_TOOL_NAMES }),
     loop,
+    devices(),
   ] as const;
 }
 
@@ -170,8 +186,8 @@ export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 export type NixieOperations = OperationsOf<NixieFeatures>;
 
 // The operations each role's client may name; any other is out of scope. Only the owner may forget
-// a reminder, a message or a memory, and read or interrupt the loop. The assistant owns the
-// notebook and may forget its own notes. Frozen, so no caller can widen a grant at run time.
+// a reminder, a message or a memory, read or interrupt the loop, or sign devices in. The assistant
+// owns the notebook and may forget its own notes. Frozen, so no caller widens a grant at run time.
 export const nixieGrants = Object.freeze({
   owner: Object.freeze([
     'conversation.post',
@@ -210,6 +226,12 @@ export const nixieGrants = Object.freeze({
     'tasks.forget-job',
     'loop.interrupt',
     'loop.transcript',
+    'devices.issue-code',
+    'devices.enrol',
+    'devices.check',
+    'devices.list',
+    'devices.revoke',
+    'devices.sign-out',
   ] as const),
   assistant: Object.freeze([
     'conversation.post',
@@ -257,6 +279,14 @@ export type NixieGrant = (typeof nixieGrants)[keyof typeof nixieGrants][number];
 
 type AssistantGrant = (typeof nixieGrants.assistant)[number];
 
+// What the operator's host commands may call, as the owner. No role's grant names it, so the API,
+// which calls with the owner's grant, can't reach it.
+export const nixieHostGrant = Object.freeze([
+  'devices.issue-operator-code',
+] as const) satisfies readonly (keyof NixieOperations)[];
+
+export type NixieHostGrant = (typeof nixieHostGrant)[number];
+
 // What each operation the assistant may call does, in v1's effect words, which the owner's rules
 // name. null marks a call the host makes for the loop, such as reading the thread or posting a
 // reply: v1 made it without a tool, and no rule decided it.
@@ -300,3 +330,26 @@ export const nixieAssistantEffects = Object.freeze({
   'skills.edit': ['write'],
   'skills.retire': ['write'],
 } as const) satisfies Readonly<Record<AssistantGrant, readonly Effect[] | null>>;
+
+export type CardReader = Client<
+  Pick<NixieOperations, 'conversation.read' | 'reminders.list' | 'notebook.read'>
+>;
+
+// A held call's card, from its feature, read through the owner's client so it shows only what the
+// owner may see. A policy that holds or denies conversation.read, reminders.list or notebook.read
+// records a hold or a denial each time the approvals list is read, so a policy should allow them.
+export function presentNixieHold(hold: Hold, owner: CardReader): Promise<CallCard | null> {
+  const [feature] = hold.operation.split('.');
+
+  return match(feature)
+    .with('conversation', () =>
+      presentConversationCall(hold.operation, hold.input, (name, input) => owner.call(name, input)),
+    )
+    .with('reminders', () =>
+      presentReminderCall(hold.operation, hold.input, (name, input) => owner.call(name, input)),
+    )
+    .with('notebook', () =>
+      presentNotebookCall(hold.operation, hold.input, (name, input) => owner.call(name, input)),
+    )
+    .otherwise(() => Promise.resolve(null));
+}

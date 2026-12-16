@@ -11,6 +11,9 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import { tasks } from '@heynixie/tasks';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import invariant from 'tiny-invariant';
+import type { RuleCandidate, RuleCandidateOptions } from './pick-rule-candidate';
+import { buildMockRuleNames } from './test-utils/build-mock-rule-names';
+import { buildMockV1RuleSource } from './test-utils/build-mock-v1-rule-source';
 import { buildMockV1TaskRow } from './test-utils/build-mock-v1-task-row';
 import { buildMockV1TaskSource } from './test-utils/build-mock-v1-task-source';
 import { buildMockV1TaskTriggerRow } from './test-utils/build-mock-v1-task-trigger-row';
@@ -64,7 +67,12 @@ function setupTest(data: V1TaskSource, headAtMs: number) {
 
   return {
     source,
-    importer: v1Tasks({ taskTools: ['notes_list', 'reminders_set'], ownerZone, toolRenames: {} }),
+    importer: v1Tasks({
+      taskTools: ['notes_list', 'reminders_set'],
+      ownerZone,
+      toolRenames: {},
+      rules: null,
+    }),
 
     // Starts the imported store on the given clock, and lists every job as the owner sees it.
     startTasks: async (clock: ReturnType<typeof manualClock>) => {
@@ -96,8 +104,11 @@ function setupTest(data: V1TaskSource, headAtMs: number) {
       };
     },
 
-    // Stages a fresh store the way the general importer does, then runs check, run and verify.
-    importTasks: async () => {
+    actors,
+
+    // Stages a fresh store the way the general importer does, then runs check, run and verify, and
+    // reads who each staged job's schedule event names.
+    importTasks: async (rules: RuleCandidateOptions | null) => {
       const opened = openSqliteStore(dataPath);
 
       invariant(opened.kind === 'opened', 'the target opens');
@@ -126,19 +137,27 @@ function setupTest(data: V1TaskSource, headAtMs: number) {
       });
 
       const importer = v1Tasks({
-        taskTools: ['notes_list', 'reminders_set'],
+        taskTools: ['notes_list', 'reminders_set', 'time_now'],
         ownerZone,
         toolRenames: {},
+        rules,
       });
 
       const refusals = await importer.check(source);
       const report = await importer.run(source, target);
       const mismatches = await importer.verify(source, target);
 
+      const scheduledBy = staged.transaction((sql, log) =>
+        log
+          .read(sql, {})
+          .filter((event) => event.kind === 'tasks.scheduled')
+          .map((event) => event.actorID),
+      );
+
       staged.activate({ sourceFingerprint: 'synthetic', counts: report.counts });
       opened.store.close();
 
-      return { refusals, report, mismatches };
+      return { refusals, report, mismatches, scheduledBy };
     },
   };
 }
@@ -167,7 +186,7 @@ test('it schedules an armed v1 task schedule as a job on the task it ran as, whi
     Date.parse('2026-12-16T12:00:00.000Z'),
   );
 
-  const imported = await ctx.importTasks();
+  const imported = await ctx.importTasks(null);
 
   const clock = manualClock(Date.parse('2026-12-16T12:00:00.000Z'));
 
@@ -183,8 +202,14 @@ test('it schedules an armed v1 task schedule as a job on the task it ran as, whi
   expect({ imported, beforeSlot, afterSlot }).toStrictEqual({
     imported: {
       refusals: [],
+      scheduledBy: ['system/history'],
       report: {
-        counts: { 'tasks.jobs': 1, 'tasks.jobsOnTheirTask': 1 },
+        counts: {
+          'tasks.jobs': 1,
+          'tasks.jobsOnTheirTask': 1,
+          'tasks.rulesCarried': 0,
+          'tasks.rulesLeftOut': 0,
+        },
         excluded: [
           {
             table: 'tasks',
@@ -248,5 +273,77 @@ test('it refuses to run on a source that check refused', () => {
     0,
   );
 
-  expect(ctx.importTasks()).rejects.toThrowWithMessage(Error, /task-active/u);
+  expect(ctx.importTasks(null)).rejects.toThrowWithMessage(Error, /task-active/u);
+});
+
+test("it hands over the job's approved v1 rules as a candidate naming the staged job, which the assistant defined", async () => {
+  const ctx = setupTest(
+    buildMockV1TaskSource({
+      tasks: [buildMockV1TaskRow({ task_id: 'seeds-1', definition_id: 'weekly-seed-check' })],
+      versions: [buildMockV1VersionRow({ definition_id: 'weekly-seed-check' })],
+      triggers: [buildMockV1TaskTriggerRow({ definition_id: 'weekly-seed-check' })],
+      changes: [
+        {
+          change_id: 'change-seeds',
+          definition_id: 'weekly-seed-check',
+          operation: 'add',
+          definition_hash: 'h1',
+          caller: 'conversation',
+          state: 'in_force',
+        },
+      ],
+      rules: buildMockV1RuleSource([
+        {
+          id: 'task-rule0',
+          outcome: 'allow',
+          tools: ['task.message'],
+          contexts: ['task'],
+          tasks: ['weekly-seed-check'],
+        },
+        {
+          id: 'task-rule1',
+          outcome: 'allow',
+          tools: ['time.now'],
+          contexts: ['task'],
+          tasks: ['weekly-seed-check'],
+        },
+      ]),
+    }),
+    Date.parse('2026-12-16T12:00:00.000Z'),
+  );
+
+  const kept: RuleCandidate[] = [];
+
+  const imported = await ctx.importTasks({
+    ...buildMockRuleNames(),
+    parseRules: () => ({ problems: [], warnings: [] }),
+    keep: (candidate) => {
+      kept.push(candidate);
+    },
+  });
+
+  const running = await ctx.startTasks(manualClock(Date.parse('2026-12-16T12:00:00.000Z')));
+  const jobs = await running.listJobs();
+
+  invariant(jobs.kind === 'done', 'the owner lists the jobs');
+
+  const jobID = jobs.value[0]?.jobID ?? 'no job';
+
+  expect({ imported, kept }).toStrictEqual({
+    imported: {
+      refusals: [],
+      mismatches: [],
+      scheduledBy: [ctx.actors.assistantID],
+      report: expect.objectContaining({
+        counts: expect.objectContaining({ 'tasks.rulesCarried': 1, 'tasks.rulesLeftOut': 1 }),
+      }),
+    },
+    kept: [
+      {
+        text: expect.stringContaining(`tasks:\n    - ${jobID}\n`),
+        carried: [{ id: 'task-rule1', attention: [] }],
+        leftOut: [{ id: 'task-rule0', reason: expect.stringContaining('tasks.send') }],
+      },
+    ],
+  });
 });

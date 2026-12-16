@@ -1,6 +1,9 @@
+import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { describeCallError } from '../errors/describe-call-error.ts';
+import { RetryNotice } from '../session/retry-notice.tsx';
 import { css } from '../styled-system/css';
 import { ThemePicker } from './theme-picker.tsx';
 
@@ -14,6 +17,9 @@ const entries = [
   { exact: true, label: 'Conversation', to: '/' },
   { exact: false, label: 'Approvals', to: '/approvals' },
   { exact: false, label: 'Activity', to: '/activity' },
+  { exact: false, label: 'Notebook', to: '/notebook' },
+  { exact: false, label: 'Reminders', to: '/reminders' },
+  { exact: false, label: 'Memory', to: '/memory' },
 ] as const satisfies readonly NavEntry[];
 
 const bar = css({
@@ -105,15 +111,18 @@ const closeButton = css({
   paddingInline: '3',
 });
 
+const alert = css({ marginInline: 'auto', maxWidth: '3xl', paddingInline: '4', paddingTop: '2' });
+
 export interface AppShellProps {
   readonly children: ReactNode;
-  readonly onSignOut: () => void;
+  readonly signOut: () => Promise<void>;
 }
 
 export function AppShell(props: AppShellProps): ReactNode {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const signOut = useMutation({ mutationFn: props.signOut });
 
   const handleOpen = (): void => {
     dialogRef.current?.showModal();
@@ -144,7 +153,14 @@ export function AppShell(props: AppShellProps): ReactNode {
             </Link>
           ))}
         </nav>
-        <button className={menuButton} onClick={props.onSignOut} type="button">
+        <button
+          className={menuButton}
+          disabled={signOut.isPending}
+          onClick={() => {
+            signOut.mutate();
+          }}
+          type="button"
+        >
           Sign out
         </button>
         <button
@@ -190,6 +206,13 @@ export function AppShell(props: AppShellProps): ReactNode {
           </div>
         </dialog>
       </header>
+      <RetryNotice />
+      {signOut.isError ? (
+        <p className={alert} role="alert">
+          Sign-out did not finish, so this browser stays signed in.{' '}
+          {describeCallError(signOut.error)}
+        </p>
+      ) : null}
       {props.children}
     </>
   );

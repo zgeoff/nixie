@@ -251,7 +251,7 @@ test('it follows from the newest message when nixie has no message with its curs
   ]);
 });
 
-test('it stops following for good and reports the refusal when the API refuses the token', async () => {
+test('it stops following for good and reports the refusal when the API refuses the session', async () => {
   const ctx = setupTest();
 
   ctx.streams.refuseNext(new ORPCError('UNAUTHORIZED'), 1);

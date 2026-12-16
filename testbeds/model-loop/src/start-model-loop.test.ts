@@ -1248,6 +1248,36 @@ test('it opens a turn for a wake with no message waiting, with the wake text and
   expect(ctx.readTexts(0)).toStrictEqual(["It's 09:30."]);
 });
 
+test("it opens one turn for the owner's decision and drops a wake queued before it", async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'the safe code' } }] },
+      { calls: [{ name: 'turn_end_silently', input: {} }] },
+      { text: 'Understood, I will not note it.' },
+      { text: 'Morning.' },
+    ],
+    { holdWord: 'safe', canEndSilently: true },
+  );
+
+  await ctx.host.wake('clock-1', "It's 09:00.");
+  await ctx.host.runWorkers();
+
+  const [hold] = ctx.host.holds();
+
+  await ctx.host.wake('clock-2', "It's 09:30.");
+  await ctx.host.settle(hold?.holdID ?? '', 'reject');
+  await ctx.host.runWorkers();
+  await ctx.host.restart();
+  await ctx.host.runWorkers();
+
+  expect({ requests: ctx.requests.length, sent: ctx.readTexts(2).slice(-1) }).toStrictEqual({
+    requests: 3,
+    sent: [
+      'Your call to notes.write that waited for the owner was rejected by the owner, so it did not run.',
+    ],
+  });
+});
+
 test('it ends a woken turn with nothing sent and leaves that turn out of the next request', async () => {
   const ctx = await setupTest(
     [{ calls: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Hello.' }],

@@ -12,6 +12,14 @@ test('it builds an empty source with the given tables in place', () => {
     timers: [],
     versions: [],
     triggers: [],
+    changes: [],
+    rules: {
+      rules: [],
+      changes: [],
+      versions: [],
+      folderRules: [],
+      historyRows: { rule_revisions: 0, snapshot_rules: 0, seeded_rules: 0, rule_fires: 0 },
+    },
     firedDefinitionIDs: new Set(),
   });
 });

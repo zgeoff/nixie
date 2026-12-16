@@ -577,6 +577,7 @@ test('it imports an item whose first version a v1 purge removed, keeps its numbe
 
 test('it imports a store v1 wrote, with its versions, labels, pin, retirement and forgotten item, and keeps the text off disk', async () => {
   const ctx = setupTest();
+  const readableSource = { eventID: expect.any(String), isForgotten: false };
 
   const outcome = await ctx.importFixture();
   const running = await ctx.startFixture();
@@ -614,6 +615,7 @@ test('it imports a store v1 wrote, with its versions, labels, pin, retirement an
           gist: 'Shed padlock code, changed in spring',
           topic: 'home',
           triggers: ['shed'],
+          sources: [readableSource],
         }),
         expect.objectContaining({
           itemID: '2332e9dc-1c31-46bb-9431-b13f4c23076e',
@@ -640,7 +642,7 @@ test('it imports a store v1 wrote, with its versions, labels, pin, retirement an
   expect(leaked).toStrictEqual([]);
 });
 
-test('it erases the imported quote of a message when the owner forgets that imported message, and keeps the item', async () => {
+test('it erases the imported quote of a message when the owner forgets that imported message, and keeps the item citing it as forgotten', async () => {
   const ctx = setupTest();
 
   await ctx.importFixture();
@@ -671,7 +673,14 @@ test('it erases the imported quote of a message when the owner forgets that impo
   expect(recalled).toMatchObject({
     kind: 'done',
     value: {
-      items: [{ itemID: 'cb1dc327-eb1f-411c-9d26-d608b53f89e6', version: 2, state: 'active' }],
+      items: [
+        {
+          itemID: 'cb1dc327-eb1f-411c-9d26-d608b53f89e6',
+          version: 2,
+          state: 'active',
+          sources: [{ eventID: expect.any(String), isForgotten: true }],
+        },
+      ],
     },
   });
 });

@@ -110,10 +110,25 @@ async function runMemoryImport(source: V1Source, target: StagedStore): Promise<I
   };
 }
 
+// The imported conversation keeps a v1 message under the ID of the history event that holds it.
+const MESSAGE_SUBJECT_TYPE = 'conversation.message';
+const POSTED_KIND = 'conversation.posted';
+
 function readIdentity(target: StagedStore, newID: () => string) {
   return {
     actors: target.actors,
     eventIDOf: (sequence: number) => target.eventIDOf(sequence),
+    citedEventIDOf: (sequence: number) => {
+      const historyEventID = target.eventIDOf(sequence);
+
+      const posted = target.transaction((sql, log) =>
+        log
+          .read(sql, { subject: { type: MESSAGE_SUBJECT_TYPE, id: historyEventID } })
+          .find((event) => event.kind === POSTED_KIND),
+      );
+
+      return posted?.eventID ?? historyEventID;
+    },
     erasedAtOf: (sequence: number) =>
       target.transaction((sql, log) => {
         const event = log.readEvent(sql, target.eventIDOf(sequence));

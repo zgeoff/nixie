@@ -90,6 +90,10 @@ function collectItem(
   const versions: ImportedVersion[] = [];
   const changes: ImportedStateChange[] = [];
 
+  // v1 showed a quote's record apart from the sources, on the quoting version only. Recall shows only
+  // cited events, which an edit keeps, so each version cites every record quoted up to it.
+  const quoted = new Set<number>();
+
   for (const [index, row] of rows.entries()) {
     const nextSequence = rows[index + 1]?.sequence ?? Number.POSITIVE_INFINITY;
     const text = source.texts.get(`${item.item_id}/${String(row.version)}`);
@@ -114,6 +118,12 @@ function collectItem(
       continue;
     }
 
+    const quotes = isForgotten ? [] : collectQuotes(row, text);
+
+    for (const quote of quotes) {
+      quoted.add(quote.sequence);
+    }
+
     versions.push({
       version: row.version,
       sequence: row.sequence,
@@ -121,8 +131,8 @@ function collectItem(
       isByOwner: row.source === 'owner',
       subject: pickSubject(marks, nextSequence),
       untilMs: row.until,
-      citedSequences: parseVersionSources(row.sources),
-      quotes: isForgotten ? [] : collectQuotes(row, text),
+      citedSequences: [...new Set([...parseVersionSources(row.sources), ...quoted])],
+      quotes,
       content: isForgotten
         ? null
         : {
@@ -175,12 +185,6 @@ function collectStateChange(row: V1VersionRow): ImportedStateChange | null | 'un
     : 'unknown';
 }
 
-// The subject in effect when the next version began, so a mark written just after its version
-// counts for it.
-function pickSubject(marks: readonly SubjectMark[], beforeSequence: number): MemorySubject {
-  return marks.findLast((mark) => mark.sequence < beforeSequence)?.subject ?? 'owner';
-}
-
 function collectQuotes(row: V1VersionRow, text: Opened<VersionText> | undefined) {
   if (text?.kind !== 'open') {
     return [];
@@ -194,6 +198,12 @@ function collectQuotes(row: V1VersionRow, text: Opened<VersionText> | undefined)
       ? []
       : [{ sequence: pair.evidence.recordSequence, quote: pair.quote }],
   );
+}
+
+// The subject in effect when the next version began, so a mark written just after its version
+// counts for it.
+function pickSubject(marks: readonly SubjectMark[], beforeSequence: number): MemorySubject {
+  return marks.findLast((mark) => mark.sequence < beforeSequence)?.subject ?? 'owner';
 }
 
 const emptyLabels: Labels = { gist: '', topic: '', triggers: [] };

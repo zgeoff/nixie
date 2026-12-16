@@ -120,7 +120,7 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             isByOwner: false,
             subject: 'self',
             untilMs: null,
-            citedSequences: [],
+            citedSequences: [4],
             quotes: [],
             content: {
               text: 'Prefers green tea',
@@ -135,6 +135,50 @@ test('it keeps each version with its number, text, labels, subject, sources and 
       },
     ],
   });
+});
+
+test('it cites each record a version quotes, and keeps citing it after an edit, when v1 listed it in no source', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    versions: [
+      ctx.version({
+        evidence: JSON.stringify({ recordSequence: 4, start: 0, end: 10 }),
+        intent_evidence: JSON.stringify({ recordSequence: 6, start: 0, end: 13 }),
+      }),
+      ctx.version({
+        version: 2,
+        change: 'edited',
+        sequence: 20,
+        recorded_at: 2000,
+        source: 'untrusted',
+      }),
+    ],
+    texts: new Map([
+      ...ctx.source.texts,
+      [
+        `${ctx.itemID}/1`,
+        {
+          kind: 'open',
+          value: { text: 'Prefers tea', evidenceQuote: 'I like tea', intentQuote: 'Remember that' },
+        },
+      ],
+    ]),
+  });
+
+  expect(
+    plan.items[0]?.versions.map((version) => [version.citedSequences, version.quotes]),
+  ).toStrictEqual([
+    [
+      [4, 6],
+      [
+        { sequence: 4, quote: 'I like tea' },
+        { sequence: 6, quote: 'Remember that' },
+      ],
+    ],
+    [[4, 6], []],
+  ]);
 });
 
 test('it keeps a retire as a version of the same text and the retirement', () => {

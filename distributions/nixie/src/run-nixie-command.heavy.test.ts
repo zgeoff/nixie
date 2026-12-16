@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
@@ -80,7 +80,9 @@ function setupTest() {
       Bun.spawn(['bun', join(import.meta.dir, 'main.ts'), ...argv], {
         env: { ...process.env, ...env },
         stdout: 'pipe',
+        timeout: 30_000,
       }),
+    socketPath: `${dataPath}.host.sock`,
   };
 }
 
@@ -119,6 +121,97 @@ test('it starts an installed store, stops on SIGTERM and exits 0', async () => {
     output: expect.stringMatching(
       /^warning: no rules are in force[^\n]*\nrunning [0-9a-f-]{36}\nstopped; closed .*store/u,
     ),
+  });
+});
+
+test('it prints an operator code from a running nixie process, and refuses once that process stops', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const host = ctx.runMain(['start']);
+
+  await host.stdout.getReader().read();
+
+  const asked = ctx.runMain(['enrol-code']);
+
+  const askedCode = await asked.exited;
+
+  const askedText = await new Response(asked.stdout).text();
+
+  host.kill('SIGTERM');
+
+  const hostCode = await host.exited;
+
+  const late = ctx.runMain(['enrol-code']);
+
+  const lateCode = await late.exited;
+
+  const lateText = await new Response(late.stdout).text();
+
+  expect({ askedCode, askedText, hostCode, lateCode, lateText }).toStrictEqual({
+    askedCode: 0,
+    askedText: expect.stringMatching(/^enrolment code [A-Z0-9-]+, works once until \d{4}-/u),
+    hostCode: 0,
+    lateCode: 1,
+    lateText: expect.stringMatching(/^refused not-running: no nixie answers at /u),
+  });
+});
+
+test('it refuses an operator code as not-running when a crashed nixie left its socket behind', async () => {
+  const ctx = setupTest();
+  const socketPath = ctx.socketPath;
+
+  // A process that listens on the socket and dies without closing it, as a crashed host does.
+  const listener = Bun.spawn(
+    [
+      'bun',
+      '-e',
+      'Bun.listen({ unix: process.argv[1], socket: { data() {} } }); console.log("ready"); setInterval(() => {}, 1000);',
+      socketPath,
+    ],
+    { stdout: 'pipe' },
+  );
+
+  await listener.stdout.getReader().read();
+
+  listener.kill('SIGKILL');
+
+  await listener.exited;
+
+  const isLeft = existsSync(socketPath);
+
+  const code = await ctx.run(['enrol-code'], Promise.resolve());
+
+  expect({ isLeft, code, lines: ctx.lines }).toStrictEqual({
+    isLeft: true,
+    code: 1,
+    lines: [
+      expect.stringMatching(
+        /^refused not-running: no nixie answers at .*host\.sock; run nixie start first$/u,
+      ),
+    ],
+  });
+});
+
+test('it gives up on a socket that never answers, and says no nixie answers', async () => {
+  const ctx = setupTest();
+
+  // A listener that takes the connection and never replies, as a hung process would.
+  const silent = Bun.listen({ unix: ctx.socketPath, socket: { data: () => void 0 } });
+
+  onTestFinished(() => {
+    silent.stop(true);
+  });
+
+  const startedAtMs = Date.now();
+
+  const code = await ctx.run(['enrol-code'], Promise.resolve());
+
+  expect({ code, lines: ctx.lines, isBounded: Date.now() - startedAtMs < 10_000 }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused not-running: no nixie answers at /u)],
+    isBounded: true,
   });
 });
 

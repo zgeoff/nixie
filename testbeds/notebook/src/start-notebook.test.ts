@@ -569,7 +569,7 @@ test('it hides from the owner a link between an open note and a private one, bot
 test.each([
   ['notebook.edit', { body: 'Changed.' }],
   ['notebook.retire', {}],
-  ['notebook.forget', {}],
+  ['notebook.forget', { version: 1 }],
   ['notebook.versions', {}],
 ] as const)(
   'it answers %s on a private note to the owner as not found, and changes nothing',
@@ -674,7 +674,7 @@ test('it erases the content of every event about a forgotten note and keeps its 
 
   ctx.clock.advance(60_000);
 
-  await ctx.asOwner('notebook.forget', { noteID: written.noteID });
+  await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 2 });
 
   const noteEvents = ctx
     .readHistory()
@@ -724,7 +724,7 @@ test('it leaves no copy of a forgotten note text in the store files', async () =
     isPrivate: true,
   });
 
-  await ctx.asAssistant('notebook.forget', { noteID: written.noteID });
+  await ctx.asAssistant('notebook.forget', { noteID: written.noteID, version: 1 });
 
   const text = await ctx.readStoreText();
 
@@ -755,7 +755,7 @@ test('it removes the links that point at a forgotten note', async () => {
     reason: 'booking SYNTH-77 covers the train',
   });
 
-  await ctx.asOwner('notebook.forget', { noteID: tickets.noteID });
+  await ctx.asOwner('notebook.forget', { noteID: tickets.noteID, version: 1 });
 
   const read = await ctx.asOwner('notebook.read', { noteID: plan.noteID });
 
@@ -775,7 +775,7 @@ test('it hides forgotten notes from the owner, even in a list of all notes', asy
     isPrivate: false,
   });
 
-  await ctx.asAssistant('notebook.forget', { noteID: written.noteID });
+  await ctx.asAssistant('notebook.forget', { noteID: written.noteID, version: 1 });
 
   const seen = {
     owner: await ctx.asOwner('notebook.list', { include: 'all' }),
@@ -824,7 +824,7 @@ test('it rebuilds the same notes, versions and links from the log', async () => 
   });
 
   await ctx.asAssistant('notebook.retire', { noteID: kept.noteID });
-  await ctx.asAssistant('notebook.forget', { noteID: gone.noteID });
+  await ctx.asAssistant('notebook.forget', { noteID: gone.noteID, version: 1 });
 
   const readAll = async () => ({
     list: await ctx.asAssistant('notebook.list', { include: 'all' }),
@@ -989,7 +989,7 @@ test('it lists every note once across bounded pages, in the order of the whole l
     isPrivate: false,
   });
 
-  await ctx.asAssistant('notebook.forget', { noteID: first.noteID });
+  await ctx.asAssistant('notebook.forget', { noteID: first.noteID, version: 1 });
 
   const whole = await ctx.asAssistant('notebook.list', { include: 'all' });
   const page1 = await ctx.asAssistant('notebook.list', { include: 'all', limit: 2 });
@@ -1267,7 +1267,7 @@ test('it erases a link to an event of a note, and its reason, when that note is 
     reason: 'Priced at SYNTH-QUOTE-5150.',
   });
 
-  await ctx.asAssistant('notebook.forget', { noteID: cited.noteID });
+  await ctx.asAssistant('notebook.forget', { noteID: cited.noteID, version: 1 });
 
   const read = await ctx.asAssistant('notebook.read', { noteID: citing.noteID });
   const text = await ctx.readStoreText();
@@ -1276,4 +1276,44 @@ test('it erases a link to an event of a note, and its reason, when that note is 
     read: { kind: 'found', note: { links: [] } },
     hasReason: false,
   });
+});
+
+test('it refuses a forget at a version the note moved past, and keeps the note readable', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.asOwner('notebook.write', {
+    title: 'Shed list',
+    body: 'Rake and twine.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asAssistant('notebook.edit', {
+    noteID: written.noteID,
+    body: 'Rake, twine and SYNTH-2210.',
+  });
+
+  const stale = await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 1 });
+  const read = await ctx.asOwner('notebook.read', { noteID: written.noteID });
+  const current = await ctx.asOwner('notebook.forget', { noteID: written.noteID, version: 2 });
+
+  expect({ stale, read, current }).toStrictEqual({
+    stale: { kind: 'stale', version: 2 },
+    read: {
+      kind: 'found',
+      note: expect.objectContaining({ version: 2, body: 'Rake, twine and SYNTH-2210.' }),
+    },
+    current: { kind: 'forgotten' },
+  });
+});
+
+test.each([
+  [{ noteID: 'n', version: 0 }, 'set version to the version notebook.read returned'],
+  [{ noteID: 'n', version: 1.5 }, 'set version to the version notebook.read returned'],
+  [{ noteID: 'n', version: 1, extra: true }, 'remove extra; send only noteID and version'],
+] as const)('it refuses the forget input %p', async (input, issue) => {
+  const ctx = await setupTest();
+  const result = await ctx.owner().call('notebook.forget', input);
+
+  expect(result).toStrictEqual({ kind: 'invalid', issue });
 });

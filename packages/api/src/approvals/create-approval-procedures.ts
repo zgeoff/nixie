@@ -1,10 +1,12 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import type { Verdict } from '@heynixie/core';
+import type { Hold, Verdict } from '@heynixie/core';
 import { match } from 'ts-pattern';
 import { apiImplementer } from '../api-implementer.ts';
 import type { LiveHub } from '../live/create-live-hub.ts';
 import { requireOwner } from '../require-owner.ts';
-import type { APIPorts } from '../types.ts';
+import type { APIPorts, PresentedHold } from '../types.ts';
+import { digestCard } from './digest-card.ts';
+import type { DrawnCard } from './digest-card.ts';
 
 interface Answered {
   readonly state: 'done' | 'rejected' | 'failed' | 'invalid';
@@ -13,31 +15,57 @@ interface Answered {
 
 export function createApprovalProcedures(ports: APIPorts, hub: LiveHub) {
   return {
-    // A held call shows its operation, its reason and who asked. Its input stays out, since it can
-    // quote private words.
-    list: apiImplementer.approvals.list.handler((options) => {
+    // A held call shows its operation, its reason, who asked, and its feature's card. Its raw input
+    // stays out, since it can quote private words. A card that fails to build is left off.
+    list: apiImplementer.approvals.list.handler(async (options) => {
       const context = options.context;
       const errors = options.errors;
 
-      requireOwner(context, errors.UNAUTHORIZED);
+      requireOwner(context, errors);
+
+      const holds = ports.holds();
+
+      const drawn = await Promise.all(holds.map((hold) => drawCard(ports, hold)));
+
+      if (drawn.some((card) => card.isStopping)) {
+        throw errors.STOPPED();
+      }
 
       return {
-        holds: ports.holds().map((hold) => ({
+        holds: holds.map((hold, index) => ({
           holdID: hold.holdID,
           operation: hold.operation,
           reason: hold.reason,
           atMs: hold.atMs,
           actor: pickRole(hold.actor.role),
+          card: drawn[index]?.shown ?? null,
+          cardHash: drawn[index]?.cardHash ?? '',
+          context: { taskID: hold.context.taskID ?? null, jobID: hold.context.jobID ?? null },
         })),
       };
     }),
 
-    // Core settles a hold once. A repeat of the same verdict answers how the first one ended.
+    // Core settles a hold once. A repeat of the same verdict answers how the first one ended. An
+    // approval holds only while the card nixie would draw now is the one the owner saw.
     answer: apiImplementer.approvals.answer.handler(async (options) => {
       const input = options.input;
       const context = options.context;
       const errors = options.errors;
-      const owner = requireOwner(context, errors.UNAUTHORIZED);
+      const owner = requireOwner(context, errors);
+      const hold = ports.holds().find((open) => open.holdID === input.holdID);
+
+      if (input.verdict === 'approve' && hold !== undefined) {
+        const drawn = await drawCard(ports, hold);
+
+        // A card drawn while nixie stops differs from the one shown, and says nothing about it.
+        if (drawn.isStopping) {
+          throw errors.STOPPED();
+        }
+
+        if (drawn.cardHash !== input.cardHash) {
+          throw errors.CARD_STALE();
+        }
+      }
 
       const settled = await ports.settle(owner, input.holdID, input.verdict);
 
@@ -72,6 +100,21 @@ export function createApprovalProcedures(ports: APIPorts, hub: LiveHub) {
         .exhaustive();
     }),
   };
+}
+
+interface DrawnHold extends DrawnCard {
+  readonly isStopping: boolean;
+}
+
+// A card that fails to build is left off, and never replaced by the raw input.
+async function drawCard(ports: APIPorts, hold: Hold): Promise<DrawnHold> {
+  const presented = await ports
+    .presentHold(hold)
+    .catch((): PresentedHold => ({ kind: 'card', card: null }));
+
+  return presented.kind === 'stopped'
+    ? { ...digestCard(hold.holdID, null), isStopping: true }
+    : { ...digestCard(hold.holdID, presented.card), isStopping: false };
 }
 
 function pickRole(role: string) {

@@ -1,5 +1,6 @@
 import type {
   Actor,
+  CallCard,
   CallResult,
   Clock,
   EventEnvelope,
@@ -12,14 +13,25 @@ import type {
 // Sends one operation as the actor, through the actor's granted client, so grants, policy and holds apply.
 export type CallOperation = (operation: string, input: unknown) => Promise<CallResult<unknown>>;
 
+export type PresentedHold =
+  | { readonly kind: 'card'; readonly card: CallCard | null }
+  | { readonly kind: 'stopped' };
+
 // The parts of a running host the API reads, and the check of who sends a request. The
 // distribution passes the running host's own methods.
 export interface APIPorts {
-  // The owner the request speaks for, or null when its token is missing or wrong.
-  readonly authorize: (request: Request) => Actor | null;
+  // The actor every call runs as. A request speaks for the owner once its session token checks as
+  // live through devices.check, so an install without the devices feature answers every call
+  // UNAUTHORIZED.
+  readonly owner: Actor;
   readonly callAs: (actor: Actor) => CallOperation;
   readonly settle: (actor: Actor, holdID: string, verdict: Verdict) => Promise<Settlement>;
   readonly holds: () => readonly Hold[];
+
+  // The card of a held call, from the feature that owns its operation, or null. The distribution
+  // composes each feature's presentation function here, and answers stopped when a read it made
+  // found nixie stopping, so the API never takes that card for a changed one.
+  readonly presentHold: (hold: Hold) => Promise<PresentedHold>;
   readonly history: (query: EventQuery) => readonly EventEnvelope[];
   readonly actors: () => readonly Actor[];
   readonly clock: Clock;
@@ -77,6 +89,32 @@ export interface APIHandler {
   readonly writeUpdate: (update: LoopUpdate) => void;
 }
 
+// A request whose session token checked as live.
+export interface Caller {
+  readonly actor: Actor;
+  readonly sessionID: string;
+  readonly tokenSource: 'cookie' | 'bearer';
+
+  // Kept only for this request, so a long stream can check its session again.
+  readonly token: string;
+}
+
+// How the request's session token checked. Only a refusal signs the request out: while nixie stops,
+// or when the check fails, the session stays as it was.
+export type SignIn =
+  | { readonly kind: 'signed-in'; readonly caller: Caller }
+  | { readonly kind: 'signed-out' }
+  | { readonly kind: 'stopped' }
+  | { readonly kind: 'failed'; readonly reason: string };
+
+export interface SignInErrors {
+  readonly UNAUTHORIZED: () => Error;
+  readonly STOPPED: () => Error;
+}
+
 export interface RequestContext {
-  readonly actor: Actor | null;
+  readonly signIn: SignIn;
+
+  // Filled by oRPC's response headers plugin, so a procedure can set or drop the session cookie.
+  readonly resHeaders?: Headers;
 }

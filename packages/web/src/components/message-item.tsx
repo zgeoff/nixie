@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { pickCodeRuns } from '../conversation/pick-code-runs.ts';
 import { css } from '../styled-system/css';
 import type { Message } from '../types.ts';
 import { ForgetControl } from './forget-control.tsx';
 import { ReplyText } from './reply-text.tsx';
+import { RunForgetOffer } from './run-forget-offer.tsx';
+import { SentFile } from './sent-file.tsx';
 
 export interface MessageItemProps {
   readonly message: Message;
@@ -17,6 +21,9 @@ const ownerText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 export function MessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
   const isYours = message.from === 'owner';
+
+  // the code runs the owner just forgot a message from, kept past the forget that drops its words
+  const [runs, setRuns] = useState<readonly string[]>([]);
 
   return (
     <li>
@@ -33,10 +40,27 @@ export function MessageItem(props: MessageItemProps): ReactNode {
             ) : (
               <ReplyText text={present.text} />
             )}
-            <ForgetControl messageID={present.messageID} onForgotten={props.onForgotten} />
+            {present.file === undefined ? null : <SentFile file={present.file} />}
+            <ForgetControl
+              messageID={present.messageID}
+              onForgotten={(messageID, sources) => {
+                setRuns(pickCodeRuns(sources));
+
+                props.onForgotten(messageID);
+              }}
+            />
           </>
         ))
         .exhaustive()}
+      {runs.map((run) => (
+        <RunForgetOffer
+          key={run}
+          onClosed={() => {
+            setRuns(runs.filter((shown) => shown !== run));
+          }}
+          run={run}
+        />
+      ))}
     </li>
   );
 }

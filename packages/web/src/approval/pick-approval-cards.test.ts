@@ -8,6 +8,9 @@ test('it shows every listed hold as waiting when the page answered none', () => 
     reason: 'waits',
     actor: 'assistant',
     atMs: 1,
+    card: null,
+    cardHash: 'card-hash-1',
+    context: { taskID: null, jobID: null },
   } as const;
 
   expect(pickApprovalCards([hold], [])).toStrictEqual([{ hold, outcome: null }]);
@@ -20,6 +23,9 @@ test('it keeps the card of a hold this page answered after it leaves the list', 
     reason: 'waits',
     actor: 'assistant',
     atMs: 1,
+    card: null,
+    cardHash: 'card-hash-1',
+    context: { taskID: null, jobID: null },
   } as const;
 
   expect(
@@ -34,6 +40,9 @@ test('it keeps the card of a hold answered elsewhere with what nixie said', () =
     reason: 'waits',
     actor: 'assistant',
     atMs: 1,
+    card: null,
+    cardHash: 'card-hash-1',
+    context: { taskID: null, jobID: null },
   } as const;
 
   expect(
@@ -53,6 +62,9 @@ test('it leaves a hold answerable while it still waits after a failed answer', (
     reason: 'waits',
     actor: 'assistant',
     atMs: 1,
+    card: null,
+    cardHash: 'card-hash-1',
+    context: { taskID: null, jobID: null },
   } as const;
 
   expect(pickApprovalCards([hold], [{ hold, result: { kind: 'failed' } }])).toStrictEqual([
@@ -67,6 +79,9 @@ test('it marks the outcome unknown when a hold leaves the list after a failed an
     reason: 'waits',
     actor: 'assistant',
     atMs: 1,
+    card: null,
+    cardHash: 'card-hash-1',
+    context: { taskID: null, jobID: null },
   } as const;
 
   expect(pickApprovalCards([], [{ hold, result: { kind: 'failed' } }])).toStrictEqual([
@@ -81,6 +96,9 @@ test('it takes the latest answer when the owner retried a failed one', () => {
     reason: 'waits',
     actor: 'assistant',
     atMs: 1,
+    card: null,
+    cardHash: 'card-hash-1',
+    context: { taskID: null, jobID: null },
   } as const;
 
   expect(

@@ -17,7 +17,7 @@ export function createConversationProcedures(ports: APIPorts, hub: LiveHub) {
       const input = options.input;
       const context = options.context;
       const errors = options.errors;
-      const owner = requireOwner(context, errors.UNAUTHORIZED);
+      const owner = requireOwner(context, errors);
       const limit = input.limit ?? DEFAULT_PAGE;
       const isForward = input.after !== undefined;
       const cursor = pickReadCursor(input, limit);
@@ -47,7 +47,7 @@ export function createConversationProcedures(ports: APIPorts, hub: LiveHub) {
       const input = options.input;
       const context = options.context;
       const errors = options.errors;
-      const owner = requireOwner(context, errors.UNAUTHORIZED);
+      const owner = requireOwner(context, errors);
 
       const posted = await ports.callAs(owner)('conversation.post', {
         text: input.text,
@@ -69,7 +69,7 @@ export function createConversationProcedures(ports: APIPorts, hub: LiveHub) {
       const input = options.input;
       const context = options.context;
       const errors = options.errors;
-      const owner = requireOwner(context, errors.UNAUTHORIZED);
+      const owner = requireOwner(context, errors);
 
       const forgot = await ports.callAs(owner)('conversation.forget', {
         messageID: input.messageID,
@@ -85,13 +85,13 @@ export function createConversationProcedures(ports: APIPorts, hub: LiveHub) {
         hub.send({ kind: 'forgotten', messageID: input.messageID });
       }
 
-      return { state: value.kind };
+      return { state: value.kind, sources: value.kind === 'forgotten' ? value.sources : [] };
     }),
 
     interrupt: apiImplementer.conversation.interrupt.handler(async (options) => {
       const context = options.context;
       const errors = options.errors;
-      const owner: Actor = requireOwner(context, errors.UNAUTHORIZED);
+      const owner: Actor = requireOwner(context, errors);
 
       const interrupted = await ports.callAs(owner)('loop.interrupt', { threadID: ports.threadID });
 

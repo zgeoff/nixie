@@ -28,7 +28,6 @@ const hardened = [
 ];
 
 const keyMount = '/run/secrets/nixie-root-key';
-const tokenMount = '/run/secrets/nixie-owner-token';
 const reminderText = 'image check: sow the basil seeds';
 
 // Drives the image named by NIXIE_IMAGE through install, start, restart and its refusals on a
@@ -69,7 +68,7 @@ async function runImageCheck(image: string): Promise<number> {
     const missingKey = runDocker(['run', '--rm', ...onVolume, image, 'start']);
     const encoderCheck = runDocker(['run', '--rm', ...hardened, image, 'check-encoder']);
 
-    const served = await runServedCheck(image, withKey(rootKey), folder);
+    const served = await runServedCheck(image, withKey(rootKey));
     const delivery = await runDeliveryCheck(image, folder);
 
     const failures = collectImageFailures(
@@ -128,7 +127,7 @@ function runDocker(args: readonly string[]): RunResult {
 async function runUntilStopped(
   image: string,
   args: readonly string[],
-  whileRunning?: () => Promise<void>,
+  whileRunning?: (container: string) => Promise<void>,
 ): Promise<RunResult> {
   const started = runDocker(['run', '-d', ...args, image, 'start']);
   const container = started.output.trim();
@@ -150,7 +149,7 @@ async function runUntilStopped(
     // a due timer fires on the host's first scheduling pass, which runs once start returns
     await Bun.sleep(2000);
 
-    await whileRunning?.();
+    await whileRunning?.(container);
 
     runDocker(['stop', '-t', '10', container]);
 
@@ -162,28 +161,15 @@ async function runUntilStopped(
   }
 }
 
-// Starts the host with an owner token so it serves the API and the web client, then posts through
-// the API and signs in and posts through Chrome, as the owner would. This run shares the runner's
+// Starts the host on a port so it serves the API and the web client, enrols a device with a code from
+// nixie enrol-code, then posts through the API and signs in and posts through Chrome, as the owner would. This run shares the runner's
 // network, so the runner reaches the container's loopback; it keeps every other hardening.
-async function runServedCheck(
-  image: string,
-  args: readonly string[],
-  folder: string,
-): Promise<ServedObservations> {
-  const token = `image-check-owner-${crypto.randomUUID()}`;
-  const tokenPath = join(folder, 'owner-token');
-
-  writeFileSync(tokenPath, `${token}\n`, { mode: 0o644 });
-
+async function runServedCheck(image: string, args: readonly string[]): Promise<ServedObservations> {
   const port = readFreePort();
   const url = `http://127.0.0.1:${String(port)}`;
 
   const onHostNetwork = [
     ...args.map((arg) => (arg === 'none' ? 'host' : arg)),
-    '-v',
-    `${tokenPath}:${tokenMount}:ro`,
-    '-e',
-    `NIXIE_OWNER_TOKEN_PATH=${tokenMount}`,
     '-e',
     `NIXIE_PORT=${String(port)}`,
   ];
@@ -193,8 +179,10 @@ async function runServedCheck(
   let refusedStatus: number | null = null;
   let isShownInBrowser = false;
 
-  const run = await runUntilStopped(image, onHostNetwork, async () => {
+  const run = await runUntilStopped(image, onHostNetwork, async (container) => {
     page = await fetch(url).then((response) => response.text());
+
+    const token = await enrolDevice(url, readOperatorCode(container));
 
     const client = buildClient(url, token);
 
@@ -203,7 +191,7 @@ async function runServedCheck(
       text: SERVED_TEXTS[0],
     });
 
-    isShownInBrowser = await postInBrowser(url, token, SERVED_TEXTS[1]);
+    isShownInBrowser = await postInBrowser(url, readOperatorCode(container), SERVED_TEXTS[1]);
 
     const read = await client.conversation.read({});
 
@@ -229,28 +217,60 @@ function readFreePort(): number {
   return port;
 }
 
-function buildClient(url: string, token: string) {
+// The operator's command, run in the container as a deployment's operator would.
+function readOperatorCode(container: string): string {
+  const printed = runDocker(['exec', container, 'nixie', 'enrol-code']).output;
+  const code = /^enrolment code (?<code>\S+),/u.exec(printed)?.groups?.['code'];
+
+  invariant(code !== undefined, `nixie enrol-code printed no code: ${printed}`);
+
+  return code;
+}
+
+async function enrolDevice(url: string, code: string): Promise<string> {
+  const enrolled = await buildClient(url, null).sessions.enrol({
+    clientActionID: crypto.randomUUID(),
+    code,
+    deviceName: 'Image check',
+    tokenDelivery: 'bearer',
+  });
+
+  invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
+
+  return enrolled.token;
+}
+
+function buildClient(url: string, token: string | null) {
   return createORPCClient<ContractClient>(
     buildRPCLink({
       baseURL: url,
-      headers: { [clientHeaderName]: 'image-check', authorization: `Bearer ${token}` },
+      headers: {
+        [clientHeaderName]: 'image-check',
+        ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+      },
     }),
   );
 }
 
-// Signs in with the token in a Chrome tab, posts the text, and reports whether the page then shows it.
-async function postInBrowser(url: string, token: string, text: string): Promise<boolean> {
+// Enrols a Chrome tab with its own code through the enrol form, as the owner would, posts the text,
+// and reports whether the page then shows it.
+async function postInBrowser(url: string, code: string, text: string): Promise<boolean> {
   const view = new Bun.WebView({ backend: 'chrome', width: 1280, height: 860 });
 
   try {
     await view.navigate(`${url}/`);
 
-    if (!(await waitForPage(view, `document.querySelector('input[type=password]') !== null`))) {
+    if (
+      !(await waitForPage(
+        view,
+        `document.querySelector('input[autocomplete=one-time-code]') !== null`,
+      ))
+    ) {
       return false;
     }
 
-    await view.click('input[type=password]');
-    await view.type(token);
+    await view.click('input[autocomplete=one-time-code]');
+    await view.type(code);
     await view.press('Enter');
 
     if (!(await waitForPage(view, `document.querySelector('textarea') !== null`))) {

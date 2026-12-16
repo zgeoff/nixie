@@ -742,8 +742,11 @@ test('it erases the v1 history records an imported note was copied from when the
   await ctx.importNotebook();
 
   const started = await ctx.startImported();
+  const pond = await started.asOwner.call('notebook.read', { noteID: 'pondliner1' });
 
-  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1' });
+  const version = pond.kind === 'done' && pond.value.kind === 'found' ? pond.value.note.version : 0;
+
+  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1', version });
 
   const erased = started.running
     .history({ limit: 1000 })
@@ -788,8 +791,11 @@ test('it erases the record of a left-out link to a v1 memory when its note is fo
   await ctx.importNotebook();
 
   const started = await ctx.startImported();
+  const pond = await started.asOwner.call('notebook.read', { noteID: 'pondliner1' });
 
-  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1' });
+  const version = pond.kind === 'done' && pond.value.kind === 'found' ? pond.value.note.version : 0;
+
+  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1', version });
 
   const erased = started.running
     .history({ limit: 1000 })
@@ -902,8 +908,11 @@ test('it erases an imported link to a v1 record of a note when that note is forg
   await ctx.importNotebook();
 
   const started = await ctx.startImported();
+  const pond = await started.asOwner.call('notebook.read', { noteID: 'pondliner1' });
 
-  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1' });
+  const version = pond.kind === 'done' && pond.value.kind === 'found' ? pond.value.note.version : 0;
+
+  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1', version });
 
   const read = await started.asAssistant.call('notebook.read', { noteID: 'pondpump01' });
 

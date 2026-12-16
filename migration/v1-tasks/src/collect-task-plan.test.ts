@@ -92,6 +92,7 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
           schedule: { every: 'day', at: '07:30', zone: 'Australia/Sydney', catchUp: 'once' },
         },
         afterMs: Date.parse('2026-03-02T07:30:00+11:00'),
+        definedBy: null,
       },
     ],
     refusals: [],
@@ -420,6 +421,7 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         tools: [],
         trigger: { schedule: { every: 'day', at: '07:30', zone: 'owner', catchUp: 'once' } },
         afterMs: 0,
+        definedBy: null,
       },
     ],
     refusals: [],
@@ -441,4 +443,72 @@ test.each([
   );
 
   expect(plan.jobs.map((job) => job.afterMs)).toStrictEqual([afterMs]);
+});
+
+test('it records that the assistant defined a job whose v1 change in force came from the conversation', () => {
+  const source = buildMockV1TaskSource({
+    versions: [buildMockV1VersionRow()],
+    triggers: [buildMockV1TaskTriggerRow()],
+    changes: [
+      {
+        change_id: 'change-1',
+        definition_id: 'digest',
+        operation: 'add',
+        definition_hash: 'h1',
+        caller: 'conversation',
+        state: 'in_force',
+      },
+      {
+        change_id: 'change-0',
+        definition_id: 'digest',
+        operation: 'add',
+        definition_hash: 'h0',
+        caller: 'owner',
+        state: 'superseded',
+      },
+    ],
+  });
+
+  expect(
+    collectTaskPlan(source, { taskTools: [], ownerZone: 'UTC', toolRenames: {} }),
+  ).toMatchObject({
+    jobs: [{ definitionID: 'digest', definedBy: 'assistant' }],
+    refusals: [],
+    excluded: [
+      {
+        table: 'runtime_task_definitions',
+        reason:
+          "the change in force for an imported job; the job's schedule event names who made it",
+        rows: 1,
+      },
+      {
+        table: 'runtime_task_definitions',
+        reason: 'a definition change no imported job runs; its records stay in imported history',
+        rows: 1,
+      },
+    ],
+  });
+});
+
+test('it refuses a schedule that runs another version than the change in force for its definition', () => {
+  const source = buildMockV1TaskSource({
+    versions: [buildMockV1VersionRow()],
+    triggers: [buildMockV1TaskTriggerRow()],
+    changes: [
+      {
+        change_id: 'change-2',
+        definition_id: 'digest',
+        operation: 'change',
+        definition_hash: 'h2',
+        caller: 'owner',
+        state: 'in_force',
+      },
+    ],
+  });
+
+  expect(
+    collectTaskPlan(source, { taskTools: [], ownerZone: 'UTC', toolRenames: {} }).refusals,
+  ).toStrictEqual([
+    { code: 'task-definition-mismatch', detail: expect.stringContaining('change-2') },
+  ]);
 });

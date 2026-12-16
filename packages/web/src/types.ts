@@ -18,6 +18,14 @@ export type LiveEvent =
 
 export type Hold = ContractOutputs['approvals']['list']['holds'][number];
 
+export type MemoryNotice = ContractOutputs['memory']['notices']['notices'][number];
+
+export type MessageSource = ContractOutputs['conversation']['forget']['sources'][number];
+
+type ReadMessage = ContractOutputs['conversation']['read']['messages'][number];
+
+export type MessageFile = NonNullable<Extract<ReadMessage, { state: 'present' }>['file']>;
+
 export type ActivityEntry = ContractOutputs['activity']['list']['entries'][number];
 
 export type HoldAnswer = ContractOutputs['approvals']['answer'];
