@@ -72,19 +72,3 @@ test('it starts over from a preferences file it cannot read', async () => {
 
   expect(written).toMatchObject({ autofill: { profile_enabled: false } });
 });
-
-test('it marks a crashed exit as clean, so Chromium offers no restore', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writePreferences(
-    JSON.stringify({ profile: { name: 'Person 1', exit_type: 'Crashed', exited_cleanly: false } }),
-  );
-
-  await writeBrowserPreferences(ctx.profile);
-
-  const written = await ctx.readPreferences();
-
-  expect(written).toMatchObject({
-    profile: { name: 'Person 1', exit_type: 'Normal', exited_cleanly: true },
-  });
-});

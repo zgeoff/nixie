@@ -4,9 +4,8 @@ import { z } from 'zod';
 
 const preferencesSchema = z.record(z.string(), z.unknown());
 
-// Turns the password manager and autofill off in the profile's preferences file, marks the last
-// exit clean, and keeps every other preference the file holds. A file that cannot be read starts
-// over.
+// Turns the password manager and autofill off in the profile's preferences file, and keeps every
+// other preference the file holds. A file that cannot be read starts over.
 export async function writeBrowserPreferences(profile: string): Promise<void> {
   const folder = join(profile, 'Default');
   const path = join(folder, 'Preferences');
@@ -20,18 +19,12 @@ export async function writeBrowserPreferences(profile: string): Promise<void> {
   await writeFile(path, JSON.stringify(buildOffPreferences(held)));
 }
 
-// What the profile never does: offer to save a password or a card, fill a field of its own accord,
-// or offer to restore pages after the computer stops Chromium without closing it. The vault is the
-// only place a secret lives, and the server fills it.
+// What the profile never does: offer to save a password or a card, or fill a field of its own
+// accord. The vault is the only place a secret lives, and the server fills it.
 const offPreferences = {
   credentials_enable_service: false,
   credentials_enable_autosignin: false,
-  profile: {
-    password_manager_enabled: false,
-    password_manager_leak_detection: false,
-    exit_type: 'Normal',
-    exited_cleanly: true,
-  },
+  profile: { password_manager_enabled: false, password_manager_leak_detection: false },
   autofill: { profile_enabled: false, credit_card_enabled: false },
   payments: { can_make_payment_enabled: false },
 };
