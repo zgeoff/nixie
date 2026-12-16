@@ -1,0 +1,30 @@
+import type { Schema } from '@heynixie/core';
+
+export const conversationSchema: Schema = {
+  owner: 'conversation',
+  revisions: [
+    {
+      name: 'create-messages',
+      statements: [
+        // text is NULL once the message's event is erased.
+        `CREATE TABLE conversation_messages (
+          message_id TEXT PRIMARY KEY,
+          seq INTEGER NOT NULL UNIQUE,
+          at_ms INTEGER NOT NULL,
+          author_kind TEXT NOT NULL CHECK (author_kind IN ('actor', 'sender')),
+          author TEXT NOT NULL,
+          text TEXT
+        ) STRICT`,
+
+        // Kept when a message is forgotten, so a sender's retry still gets its first receipt. The
+        // key is a digest because a sender may put words of its own in it.
+        `CREATE TABLE conversation_deliveries (
+          sender TEXT NOT NULL,
+          key_digest TEXT NOT NULL,
+          message_id TEXT NOT NULL,
+          PRIMARY KEY (sender, key_digest)
+        ) STRICT`,
+      ],
+    },
+  ],
+};
