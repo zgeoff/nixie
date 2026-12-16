@@ -37,6 +37,7 @@ if (mode === 'forget-then-die') {
       return {
         transaction: inner.transaction.bind(inner),
         readCatalog: inner.readCatalog.bind(inner),
+        writeLedger: inner.writeLedger.bind(inner),
         scrub: () => {},
         close: () => {
           inner.close();

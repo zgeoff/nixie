@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/core/test-utils';
+import { openSqliteStore } from '@heynixie/store-sqlite';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -133,6 +134,26 @@ function setupTest() {
     return { child, firstLine: new TextDecoder().decode(firstRead.value) };
   };
 
+  // Reads the sealed payload of the reminder's set event, as bytes to look for in the store files.
+  const readSealedPayload = (reminderID: string) => {
+    const opened = openSqliteStore(config.dataPath);
+
+    invariant(opened.kind === 'opened', 'the store did not open');
+
+    const row = opened.store.transaction((sql) =>
+      sql.get(
+        "SELECT payload FROM events_log WHERE kind = 'reminders.set' AND subject_id = ?",
+        reminderID,
+      ),
+    );
+
+    opened.store.close();
+
+    invariant(row?.['payload'] instanceof Uint8Array, 'the set event has no sealed payload');
+
+    return Buffer.from(row['payload']).toString('latin1');
+  };
+
   const readStoreBytes = () =>
     readdirSync(folder)
       .filter((name) => name.startsWith('nixie.db'))
@@ -148,15 +169,19 @@ function setupTest() {
     holdStoreInChild,
     openReader,
     waitForCleanup,
+    readSealedPayload,
     readStoreBytes,
   };
 }
 
-test('it leaves the forgotten text on disk after a crash between the forget and any scrub', async () => {
+test('it leaves the forgotten sealed bytes on disk after a crash between the forget and any scrub', async () => {
   const ctx = setupTest();
   const startMs = Date.UTC(2031, 6, 12, 8);
 
   const reminderID = await ctx.setReminderAndStop(startMs, 'otter-copper-2290');
+
+  const sealed = ctx.readSealedPayload(reminderID);
+
   const crashed = await ctx.forgetThenCrash(startMs + 60_000, reminderID);
 
   expect(crashed).toStrictEqual({
@@ -164,14 +189,16 @@ test('it leaves the forgotten text on disk after a crash between the forget and 
     output: expect.stringContaining('"forgotten"'),
   });
 
-  expect(ctx.readStoreBytes()).toContain('otter-copper-2290');
+  expect(ctx.readStoreBytes()).toContain(sealed);
 });
 
-test('it clears the forgotten text at the next start after a crash between the forget and any scrub', async () => {
+test('it clears the forgotten sealed bytes at the next start after a crash between the forget and any scrub', async () => {
   const ctx = setupTest();
   const startMs = Date.UTC(2031, 6, 12, 8);
 
   const reminderID = await ctx.setReminderAndStop(startMs, 'otter-copper-2290');
+
+  const sealed = ctx.readSealedPayload(reminderID);
 
   await ctx.forgetThenCrash(startMs + 60_000, reminderID);
 
@@ -181,7 +208,7 @@ test('it clears the forgotten text at the next start after a crash between the f
 
   await next.stop();
 
-  expect(bytesWhileRunning).not.toContain('otter-copper-2290');
+  expect(bytesWhileRunning).not.toContain(sealed);
 });
 
 test('it refuses a second start while another process holds the store', async () => {
@@ -221,6 +248,9 @@ test('it reports cleanup pending and keeps the forgotten bytes while a reader bl
   const startMs = Date.UTC(2031, 6, 12, 8);
 
   const reminderID = await ctx.setReminderAndStop(startMs, 'lichen-anchor-5308');
+
+  const sealed = ctx.readSealedPayload(reminderID);
+
   const started = await ctx.startRunningHostAt(startMs + 60_000);
 
   ctx.openReader();
@@ -234,7 +264,7 @@ test('it reports cleanup pending and keeps the forgotten bytes while a reader bl
     lastError: expect.any(String),
   });
 
-  expect(ctx.readStoreBytes()).toContain('lichen-anchor-5308');
+  expect(ctx.readStoreBytes()).toContain(sealed);
 });
 
 test('it clears the forgotten bytes on its own once the blocking reader ends, while nixie keeps running', async () => {
@@ -242,6 +272,9 @@ test('it clears the forgotten bytes on its own once the blocking reader ends, wh
   const startMs = Date.UTC(2031, 6, 12, 8);
 
   const reminderID = await ctx.setReminderAndStop(startMs, 'lichen-anchor-5308');
+
+  const sealed = ctx.readSealedPayload(reminderID);
+
   const started = await ctx.startRunningHostAt(startMs + 60_000);
 
   const reader = ctx.openReader();
@@ -253,5 +286,5 @@ test('it clears the forgotten bytes on its own once the blocking reader ends, wh
   const cleanup = await ctx.waitForCleanup(started.host);
 
   expect(cleanup).toStrictEqual({ kind: 'clean' });
-  expect(ctx.readStoreBytes()).not.toContain('lichen-anchor-5308');
+  expect(ctx.readStoreBytes()).not.toContain(sealed);
 });
