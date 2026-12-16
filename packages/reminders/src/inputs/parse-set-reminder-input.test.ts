@@ -10,6 +10,22 @@ test('it accepts text and a due time', () => {
   });
 });
 
+test('it accepts long text, since the contract sets no length limit', () => {
+  const text = 'Pack '.repeat(1000);
+
+  expect(parseSetReminderInput({ text, dueAtMs: 1_800_000_000_000 })).toStrictEqual({
+    kind: 'valid',
+    input: { text, dueAtMs: 1_800_000_000_000 },
+  });
+});
+
+test.each([0, -1])('it accepts the due time %d, so set can answer in-the-past', (dueAtMs) => {
+  expect(parseSetReminderInput({ text: 'Stretch', dueAtMs })).toStrictEqual({
+    kind: 'valid',
+    input: { text: 'Stretch', dueAtMs },
+  });
+});
+
 test.each(['repeat', 'recurrence', 'rrule', 'every', 'interval', 'schedule'])(
   'it refuses the recurrence field %s',
   (field) => {
@@ -34,18 +50,8 @@ test.each([
   ['blank text', { text: '   ', dueAtMs: 1 }, 'set text to the words the reminder should say'],
   ['missing text', { dueAtMs: 1 }, 'set text to the words the reminder should say'],
   [
-    'text over 2000 characters',
-    { text: 'x'.repeat(2001), dueAtMs: 1 },
-    'shorten text to at most 2000 characters',
-  ],
-  [
     'a fractional due time',
     { text: 'Stretch', dueAtMs: 1.5 },
-    'set dueAtMs to whole milliseconds since 1970-01-01T00:00Z',
-  ],
-  [
-    'a zero due time',
-    { text: 'Stretch', dueAtMs: 0 },
     'set dueAtMs to whole milliseconds since 1970-01-01T00:00Z',
   ],
   [

@@ -1,5 +1,4 @@
 import type { Parsed } from '@heynixie/core';
-import { MAX_TEXT_LENGTH } from '../constants.ts';
 import type { SetReminderInput } from '../types.ts';
 import { parseDueAtMs } from './parse-due-at-ms.ts';
 
@@ -36,10 +35,6 @@ export function parseSetReminderInput(input: unknown): Parsed<SetReminderInput> 
 
   if (!('text' in input) || typeof input.text !== 'string' || input.text.trim() === '') {
     return { kind: 'invalid', issue: 'set text to the words the reminder should say' };
-  }
-
-  if (input.text.length > MAX_TEXT_LENGTH) {
-    return { kind: 'invalid', issue: `shorten text to at most ${MAX_TEXT_LENGTH} characters` };
   }
 
   const rawDueAtMs = 'dueAtMs' in input ? input.dueAtMs : undefined;

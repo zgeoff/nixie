@@ -2,7 +2,7 @@ import { operation } from '@heynixie/core';
 import type { Operation } from '@heynixie/core';
 import { parseListRemindersInput } from '../inputs/parse-list-reminders-input.ts';
 import { parseReminderRow } from '../state/parse-reminder-row.ts';
-import { toReminderView } from '../state/to-reminder-view.ts';
+import { readReminderView } from '../state/read-reminder-view.ts';
 import type { ListRemindersInput, ReminderView } from '../types.ts';
 
 export function buildListReminders(): Operation<ListRemindersInput, ReminderView[]> {
@@ -21,7 +21,7 @@ export function buildListReminders(): Operation<ListRemindersInput, ReminderView
           tx.actor.actorID,
           includesSettled,
         )
-        .map((row) => toReminderView(parseReminderRow(row)));
+        .map((row) => readReminderView(tx, parseReminderRow(row)));
     },
   });
 }

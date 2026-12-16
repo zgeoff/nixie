@@ -17,7 +17,7 @@ test('it records a wait and keeps the timer due', () => {
       kind: 'reminders.waiting',
       payload: { occurrenceID: 'o-1', reason: 'quiet hours', attempt: 1 },
     },
-    result: { kind: 'retry', reason: 'receiver asked to wait: quiet hours' },
+    result: { kind: 'retry', reason: 'the receiver asked to wait' },
   });
 });
 
@@ -27,6 +27,6 @@ test('it records a failure and keeps the timer due, at any attempt', () => {
       kind: 'reminders.delivery-failed',
       payload: { occurrenceID: 'o-1', reason: 'Error: disk full', attempt: 50 },
     },
-    result: { kind: 'retry', reason: 'receiver failed: Error: disk full' },
+    result: { kind: 'retry', reason: 'the delivery failed' },
   });
 });

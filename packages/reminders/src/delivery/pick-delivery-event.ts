@@ -11,9 +11,9 @@ export interface DeliveryStep {
   readonly result: DueResult;
 }
 
-// Every try is recorded, so the reminder shows its true attempt count and last reason. Wait and
-// failure keep the timer due: scheduling retries with its backoff (at most one try an hour) until
-// the receiver accepts, or the owner reschedules or cancels. Neither has a cap.
+// Every try is recorded. Wait and failure keep the timer due with no cap, until the receiver
+// accepts or the owner reschedules or cancels. Scheduling's retry reason is fixed text, because the
+// receiver's own words belong only in the sealed reminders event.
 export function pickDeliveryEvent(
   occurrenceID: string,
   outcome: DeliveryOutcome,
@@ -30,14 +30,14 @@ export function pickDeliveryEvent(
     }))
     .with({ kind: 'wait' }, (wait) => ({
       event: { kind: 'reminders.waiting', payload: { occurrenceID, reason: wait.reason, attempt } },
-      result: { kind: 'retry', reason: `receiver asked to wait: ${wait.reason}` },
+      result: { kind: 'retry', reason: 'the receiver asked to wait' },
     }))
     .with({ kind: 'threw' }, (threw) => ({
       event: {
         kind: 'reminders.delivery-failed',
         payload: { occurrenceID, reason: threw.error, attempt },
       },
-      result: { kind: 'retry', reason: `receiver failed: ${threw.error}` },
+      result: { kind: 'retry', reason: 'the delivery failed' },
     }))
     .exhaustive();
 }

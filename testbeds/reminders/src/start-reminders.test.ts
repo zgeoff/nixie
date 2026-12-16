@@ -519,7 +519,8 @@ test('it erases a delivered reminder and its message on forget, and leaves other
   const result = await ctx.owner().call('reminders.forget', { reminderID: set.reminderID });
   const reminders = await ctx.readReminders('all');
   const messages = await ctx.readMessages();
-  const storeText = await ctx.readStoreText();
+
+  const storeText = ctx.readStoreText();
 
   expect(result).toStrictEqual({ kind: 'done', value: { kind: 'forgotten' } });
 
@@ -657,4 +658,148 @@ test('it reproduces the same reminders when every projection rebuilds from the l
   const after = await ctx.readReminders('all');
 
   expect(after).toStrictEqual(before);
+});
+
+test('it keeps the newer wait reason, live and after a rebuild, when an older wait event is erased', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({ text: 'Stretch', dueAtMs: ctx.clock.now() + 1 });
+
+  ctx.receiver.mode = 'wait';
+  ctx.receiver.waitReason = 'in a meeting';
+
+  await ctx.runWorkers();
+
+  ctx.receiver.waitReason = 'asleep';
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorkers();
+
+  const olderWait = ctx.readHistory().find((event) => event.kind === 'reminders.waiting');
+
+  await ctx.owner().call('eraser.erase-event', { eventID: olderWait?.eventID ?? 'missing' });
+
+  const live = await ctx.readReminders('all');
+
+  await ctx.rebuild();
+
+  const replayed = await ctx.readReminders('all');
+
+  expect({ live, replayed }).toStrictEqual({
+    live: [expect.objectContaining({ state: 'waiting', attempts: 2, lastReason: 'asleep' })],
+    replayed: live,
+  });
+});
+
+test('it rolls back what a receiver wrote before it answered wait, and posts once when it accepts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({ text: 'Sort the spare buttons', dueAtMs: ctx.clock.now() + 1 });
+
+  ctx.receiver.mode = 'write-then-wait';
+
+  await ctx.runWorkers();
+
+  const messagesWhileWaiting = await ctx.readMessages();
+
+  ctx.receiver.mode = 'accept';
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorkers();
+
+  const messages = await ctx.readMessages();
+
+  expect(messagesWhileWaiting).toStrictEqual([]);
+
+  expect(messages).toStrictEqual([
+    expect.objectContaining({ state: 'present', text: 'Sort the spare buttons' }),
+  ]);
+});
+
+test.each([0, -1])('it refuses a reminder due at %d ms with in-the-past', async (dueAtMs) => {
+  const ctx = await setupTest();
+  const result = await ctx.owner().call('reminders.set', { text: 'Stretch', dueAtMs });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: { kind: 'in-the-past', nowMs: ctx.clock.now() },
+  });
+});
+
+test('it refuses a reschedule to 0 ms with in-the-past', async () => {
+  const ctx = await setupTest();
+  const set = await ctx.setReminder({ text: 'Stretch', dueAtMs: ctx.clock.now() + 60_000 });
+
+  const result = await ctx
+    .owner()
+    .call('reminders.reschedule', { reminderID: set.reminderID, dueAtMs: 0 });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: { kind: 'in-the-past', nowMs: ctx.clock.now() },
+  });
+});
+
+test('it keeps reminder text, wait reasons and error text out of every store file, and reads them back through list', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({ text: 'Water the ferns q9z-text', dueAtMs: ctx.clock.now() + 1 });
+  await ctx.setReminder({ text: 'Oil the hinge q9z-text', dueAtMs: ctx.clock.now() + 1 });
+
+  ctx.receiver.mode = 'wait';
+  ctx.receiver.waitReason = 'in a meeting q9z-reason';
+
+  await ctx.runWorkers();
+
+  ctx.receiver.mode = 'throw-after-write';
+  ctx.receiver.failText = 'inbox crashed q9z-error';
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorkers();
+
+  const storeText = ctx.readStoreText();
+
+  const reminders = await ctx.readReminders('all');
+
+  expect(storeText).not.toMatch(/q9z/u);
+
+  expect(reminders.map((reminder) => [reminder.text, reminder.lastReason])).toIncludeSameMembers([
+    ['Water the ferns q9z-text', 'inbox crashed q9z-error'],
+    ['Oil the hinge q9z-text', 'inbox crashed q9z-error'],
+  ]);
+});
+
+test('it fails the list, naming the reminder, when a reminder text event is damaged', async () => {
+  const ctx = await setupTest();
+  const set = await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 60_000 });
+
+  const setEvent = ctx.readHistory().find((event) => event.kind === 'reminders.set');
+
+  await ctx.damageEvent(setEvent?.eventID ?? 'missing');
+
+  const result = await ctx.owner().call('reminders.list', {});
+
+  expect(result).toStrictEqual({ kind: 'failed', reason: expect.stringContaining(set.reminderID) });
+});
+
+test('it records a failing delivery, and offers nothing, when a reminder text event is damaged', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({ text: 'Water the ferns', dueAtMs: ctx.clock.now() + 1 });
+
+  const setEvent = ctx.readHistory().find((event) => event.kind === 'reminders.set');
+
+  await ctx.damageEvent(setEvent?.eventID ?? 'missing');
+  await ctx.runWorkers();
+
+  const kinds = ctx
+    .readHistory()
+    .filter((event) => event.subject.type === 'reminder')
+    .map((event) => event.kind);
+
+  expect(ctx.receiver.offered).toStrictEqual([]);
+  expect(kinds).toStrictEqual(['reminders.set', 'reminders.delivery-failed']);
 });

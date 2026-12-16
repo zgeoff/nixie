@@ -29,6 +29,7 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
 
   const reminderID = event.subject.id;
   const atMs = event.atMs;
+  const seq = event.seq;
   const open = "state IN ('scheduled', 'waiting', 'failing')";
 
   match(parsed.input)
@@ -39,12 +40,12 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
 
       sql.run(
         `INSERT INTO reminders_items
-          (reminder_id, occurrence_id, owner_id, text, due_at_ms, state, attempts, created_at_ms)
+          (reminder_id, occurrence_id, owner_id, set_event_id, due_at_ms, state, attempts, created_at_ms)
           VALUES (?, ?, ?, ?, ?, 'scheduled', 0, ?)`,
         payload.reminderID,
         payload.occurrenceID,
         payload.ownerID,
-        payload.text,
+        event.eventID,
         payload.dueAtMs,
         atMs,
       );
@@ -53,9 +54,10 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
       const payload = reminderEvent.payload;
 
       sql.run(
-        `UPDATE reminders_items SET due_at_ms = ?, state = 'scheduled', attempts = 0, last_reason = NULL
-          WHERE reminder_id = ? AND occurrence_id = ? AND ${open}`,
+        `UPDATE reminders_items SET due_at_ms = ?, state = 'scheduled', attempts = 0, last_reason_event_id = NULL,
+          last_reason_seq = ? WHERE reminder_id = ? AND occurrence_id = ? AND ${open}`,
         payload.dueAtMs,
+        seq,
         reminderID,
         payload.occurrenceID,
       );
@@ -65,11 +67,12 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
       const payload = outcome.payload;
 
       sql.run(
-        `UPDATE reminders_items SET state = ?, attempts = ?, last_reason = ?
+        `UPDATE reminders_items SET state = ?, attempts = ?, last_reason_event_id = ?, last_reason_seq = ?
           WHERE reminder_id = ? AND occurrence_id = ? AND ${open}`,
         state,
         payload.attempt,
-        payload.reason,
+        event.eventID,
+        seq,
         reminderID,
         payload.occurrenceID,
       );
@@ -78,10 +81,12 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
       const payload = reminderEvent.payload;
 
       sql.run(
-        `UPDATE reminders_items SET state = 'delivered', attempts = ?, last_reason = NULL, receipt = ?, settled_at_ms = ?
-          WHERE reminder_id = ? AND occurrence_id = ? AND ${open}`,
+        `UPDATE reminders_items SET state = 'delivered', attempts = ?, last_reason_event_id = NULL, last_reason_seq = ?,
+          receipt = ?, receipt_seq = ?, settled_at_ms = ? WHERE reminder_id = ? AND occurrence_id = ? AND ${open}`,
         payload.attempt,
+        seq,
         payload.receipt,
+        seq,
         atMs,
         reminderID,
         payload.occurrenceID,
@@ -101,8 +106,8 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
     .exhaustive();
 }
 
-// Erasing reminders.set removes the reminder, text included. Erasing any later event blanks the
-// free text it carried, the reason and the receipt, and keeps the reminder's state.
+// Reminder events are erased as a whole subject. Erasing one waiting or failed event by ID gives other
+// attempt counts live and after a rebuild, so a feature that does that must first put attempts in open.
 function forgetReminderEvent(sql: Sql, event: EventEnvelope): void {
   if (event.subject.type !== REMINDER_SUBJECT_TYPE) {
     return;
@@ -114,8 +119,21 @@ function forgetReminderEvent(sql: Sql, event: EventEnvelope): void {
     return;
   }
 
+  // A rebuild forgets each erased event at its place in seq order, so blank a value only when this
+  // event or an older one wrote it, and the live rows match the rebuilt ones.
   sql.run(
-    'UPDATE reminders_items SET last_reason = NULL, receipt = NULL WHERE reminder_id = ?',
+    `UPDATE reminders_items SET last_reason_event_id = NULL, last_reason_seq = ?
+      WHERE reminder_id = ? AND (last_reason_seq IS NULL OR last_reason_seq <= ?)`,
+    event.seq,
     event.subject.id,
+    event.seq,
+  );
+
+  sql.run(
+    `UPDATE reminders_items SET receipt = NULL, receipt_seq = ?
+      WHERE reminder_id = ? AND (receipt_seq IS NULL OR receipt_seq <= ?)`,
+    event.seq,
+    event.subject.id,
+    event.seq,
   );
 }

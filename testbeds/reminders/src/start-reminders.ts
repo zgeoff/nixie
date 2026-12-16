@@ -1,19 +1,24 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import type { ConversationMessage, Receive } from '@heynixie/conversation';
-import { install, start } from '@heynixie/core';
-import type { Actor, EventEnvelope, Store } from '@heynixie/core';
+import { install, operation, start } from '@heynixie/core';
+import type { Actor, EraseResult, EventEnvelope, Feature, Operation, Store } from '@heynixie/core';
 import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { reminders } from '@heynixie/reminders';
 import type { Deliver, DueHandler, ReminderView, SetReminderInput } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 
-type ReceiverMode = 'accept' | 'wait' | 'throw-after-write' | 'throw-after-handler';
+type ReceiverMode =
+  | 'accept'
+  | 'wait'
+  | 'write-then-wait'
+  | 'throw-after-write'
+  | 'throw-after-handler';
 
 interface SetReminder {
   readonly reminderID: string;
@@ -28,10 +33,13 @@ const GRANTS = [
   'reminders.reschedule',
   'reminders.cancel',
   'reminders.forget',
+  'eraser.erase-event',
 ] as const;
 
 interface Receiver {
   mode: ReceiverMode;
+  waitReason: string;
+  failText: string;
   readonly offered: string[];
 }
 
@@ -42,7 +50,14 @@ export async function startReminders(clock: ManualClock) {
   const folder = mkdtempSync(join(tmpdir(), 'reminders-testbed-'));
   const dataPath = join(folder, 'nixie.db');
   const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
-  const receiver: Receiver = { mode: 'accept', offered: [] };
+
+  const receiver: Receiver = {
+    mode: 'accept',
+    waitReason: 'do not disturb',
+    failText: 'inbox crashed after writing',
+    offered: [],
+  };
+
   const plan = { dataPath, keyRing, clock, receiver };
   const actors = installReminders(plan);
 
@@ -112,14 +127,25 @@ export async function startReminders(clock: ManualClock) {
       running = await openRunning(plan);
     },
 
-    // Stops the host and returns the database and write-ahead log bytes as text, for an erasure check.
-    readStoreText: async (): Promise<string> => {
+    // Stops, damages one event's sealed payload, and starts again.
+    damageEvent: async (eventID: string) => {
       await running.stop();
 
-      const paths = [dataPath, `${dataPath}-wal`].filter((path) => existsSync(path));
+      const store = openStore(dataPath);
 
-      return paths.map((path) => readFileSync(path).toString('latin1')).join('');
+      seedDamagedPayload(store, eventID);
+
+      store.close();
+
+      running = await openRunning(plan);
     },
+
+    // Returns the bytes of every file in the store's folder, the database, its WAL and any sidecar,
+    // as text, while the host runs, for a check that some text is absent.
+    readStoreText: (): string =>
+      readdirSync(folder)
+        .map((name) => readFileSync(join(folder, name)).toString('latin1'))
+        .join(''),
     stop: async () => {
       await running.stop();
 
@@ -177,8 +203,9 @@ function createFeatures(receiver: Receiver) {
   });
 
   const handler = wrapDueHandler(reminding.onDue, receiver);
+  const timing = scheduling({ handlers: { reminders: handler }, everyMs: 1 });
 
-  return [inbox, reminding, scheduling({ handlers: { reminders: handler }, everyMs: 1 })] as const;
+  return [inbox, reminding, timing, buildEraser()] as const;
 }
 
 function wrapReceive(receive: Receive, receiver: Receiver): Deliver {
@@ -186,13 +213,17 @@ function wrapReceive(receive: Receive, receiver: Receiver): Deliver {
     receiver.offered.push(item.key);
 
     if (receiver.mode === 'wait') {
-      return { kind: 'wait', reason: 'do not disturb' };
+      return { kind: 'wait', reason: receiver.waitReason };
     }
 
     const received = receive(tx, item);
 
+    if (receiver.mode === 'write-then-wait') {
+      return { kind: 'wait', reason: receiver.waitReason };
+    }
+
     if (receiver.mode === 'throw-after-write') {
-      throw new Error('inbox crashed after writing');
+      throw new Error(receiver.failText);
     }
 
     return received;
@@ -208,6 +239,38 @@ function wrapDueHandler(handler: DueHandler, receiver: Receiver): DueHandler {
     }
 
     return result;
+  };
+}
+
+interface EraseEventInput {
+  readonly eventID: string;
+}
+
+interface EraserOperations {
+  readonly 'eraser.erase-event': Operation<EraseEventInput, EraseResult>;
+}
+
+// Erases one event by ID, as a general erase tool would, so a test can erase less than a subject.
+function buildEraser(): Feature<EraserOperations> {
+  return {
+    name: 'eraser',
+    operations: {
+      'eraser.erase-event': operation<EraseEventInput, EraseResult>({
+        parse: (input) => {
+          if (
+            typeof input !== 'object' ||
+            input === null ||
+            !('eventID' in input) ||
+            typeof input.eventID !== 'string'
+          ) {
+            return { kind: 'invalid', issue: 'send { eventID }' };
+          }
+
+          return { kind: 'valid', input: { eventID: input.eventID } };
+        },
+        run: (tx, input) => tx.erase({ eventID: input.eventID }),
+      }),
+    },
   };
 }
 
