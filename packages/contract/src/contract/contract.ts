@@ -6,6 +6,7 @@ import { memoryContract } from './features/memory-contract.ts';
 import { notebookContract } from './features/notebook-contract.ts';
 import { remindersContract } from './features/reminders-contract.ts';
 import { sessionsContract } from './features/sessions-contract.ts';
+import { tasksContract } from './features/tasks-contract.ts';
 import { liveEventSchema } from './live-event-schema.ts';
 import { messageSchema } from './message-schema.ts';
 import { called, signedIn } from './signed-in.ts';
@@ -35,7 +36,7 @@ const activityEntrySchema = z.object({
   origin: z.enum(['native', 'imported']),
   erased: z.boolean(),
 
-  // set only on core's own events: the operation a call named, and how a settled hold ended
+  // from the event's clear fields: the operation a call named, and how the call or a settled hold ended
   operation: z.string().nullable(),
   outcome: z.string().nullable(),
 });
@@ -70,8 +71,12 @@ const holdSchema = z.object({
   cardHash: z.string(),
 
   // The task and job that made the call, from nixie's record of the call and never from its input.
-  // Both are null for a call made outside a task.
-  context: z.object({ taskID: z.string().nullable(), jobID: z.string().nullable() }),
+  // All are null for a call made outside a task. taskName is the task's name, null once forgotten.
+  context: z.object({
+    taskID: z.string().nullable(),
+    taskName: z.string().nullable(),
+    jobID: z.string().nullable(),
+  }),
 });
 
 // A feature record a message came from, such as a code run that sent a file.
@@ -129,6 +134,7 @@ export const contract = {
   },
   notebook: notebookContract,
   reminders: remindersContract,
+  tasks: tasksContract,
   memory: memoryContract,
   files: filesContract,
   sessions: sessionsContract,

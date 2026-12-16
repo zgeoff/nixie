@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import type { APIHandler } from '@heynixie/api';
-import { start } from '@heynixie/core';
+import { start, systemClock } from '@heynixie/core';
 import type {
   Actor,
   CallContext,
@@ -18,10 +18,10 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
 import {
-  NIXIE_TOOL_NAMES,
   buildNixieFeatures,
   nixieGrants,
   nixieHostGrant,
+  pickNixieTools,
 } from './build-nixie-features.ts';
 import type {
   NixieGrant,
@@ -78,7 +78,11 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
   const prompt =
     deps.model === undefined
       ? null
-      : await readNixiePrompt(config.definitionsDir, config.ownerName, NIXIE_TOOL_NAMES);
+      : await readNixiePrompt(
+          config.definitionsDir,
+          config.ownerName,
+          pickNixieTools(deps.code !== undefined).conversation.map((spec) => spec.name),
+        );
 
   if (prompt?.kind === 'refused') {
     return { kind: 'failed', step: 'check', error: `definitions: ${prompt.detail}`, closed: [] };
@@ -104,6 +108,14 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
       return result.store;
     });
 
+    if (deps.claimSandboxes !== undefined) {
+      const installationID = readInstallationID(store);
+
+      if (installationID !== null) {
+        await deps.claimSandboxes(installationID);
+      }
+    }
+
     const keywordIndex = await scope.open('keyword-index', () => openKeywordIndex());
 
     // Core names the owner only once start returns, but each worker's first pass runs inside start,
@@ -124,10 +136,21 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
         ...(encoder === undefined ? {} : { encoder }),
         ...(deps.model === undefined || prompt === null
           ? {}
-          : { assistant: { model: deps.model, system: prompt.system, host } }),
+          : {
+              assistant: {
+                model: deps.model,
+                system: prompt.system,
+                renderTaskSystem: prompt.renderTaskSystem,
+                host,
+                ...(config.wakeAfterMs === undefined ? {} : { wakeAfterMs: config.wakeAfterMs }),
+              },
+            }),
         ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
         ...(ownerID === null ? {} : { ownerID }),
         ...(prompt === null ? {} : { skills: prompt.skills }),
+        ...(deps.code === undefined
+          ? {}
+          : { code: { ...deps.code, clock: deps.clock ?? systemClock } }),
       }),
       policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
       ...(deps.clock ? { clock: deps.clock } : {}),
@@ -251,6 +274,28 @@ function toUntypedCall<Ops>(client: Client<Ops>): UntypedCall;
 
 function toUntypedCall(client: UntypedClient): UntypedCall {
   return client.call;
+}
+
+// The ID of an active installation, read before core checks the store. Null for any other store,
+// such as a partial one, so core's check refuses it with its own reason.
+function readInstallationID(store: Store): string | null {
+  return store.transaction((sql) => {
+    const hasTable = store
+      .readCatalog(sql)
+      .some((entry) => entry.type === 'table' && entry.name === 'core_installation');
+
+    if (!hasTable) {
+      return null;
+    }
+
+    const row = sql.get(
+      'SELECT installation_id FROM core_installation WHERE activated_at_ms IS NOT NULL',
+    );
+
+    const installationID = row?.['installation_id'];
+
+    return typeof installationID === 'string' ? installationID : null;
+  });
 }
 
 function readOwnerID(store: Store): string | null {

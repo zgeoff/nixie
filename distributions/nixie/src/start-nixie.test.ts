@@ -19,6 +19,7 @@ import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-
 import type { ModelRequest } from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildTimerSetDraft } from '@heynixie/scheduling';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { buildJobImport } from '@heynixie/tasks';
@@ -395,6 +396,47 @@ test('it refuses to start an empty file left at the data path, such as an import
     closed: [],
   });
 });
+
+test.each([
+  ['without a model', false],
+  ['with a model that would claim its sandboxes', true],
+])(
+  'it refuses to start, %s, a store with tables but no installation, and claims no sandboxes',
+  async (_name, hasClaim) => {
+    const ctx = setupTest();
+
+    installNixie(ctx.config);
+
+    ctx.withStoppedStore((store) => {
+      store.transaction((sql) => sql.run('DROP TABLE core_installation'));
+    });
+
+    const claims: string[] = [];
+
+    const started = await startNixie(ctx.config, {
+      clock: ctx.clock,
+      ...(hasClaim
+        ? {
+            claimSandboxes: (installationID: string) => {
+              claims.push(installationID);
+
+              return Promise.resolve();
+            },
+          }
+        : {}),
+    });
+
+    expect({ started, claims }).toStrictEqual({
+      started: {
+        kind: 'failed',
+        step: 'check',
+        error: expect.stringMatching(/^partial: the store holds tables but no installation/u),
+        closed: expect.any(Array),
+      },
+      claims: [],
+    });
+  },
+);
 
 test('it leaves an empty file at the data path unchanged when it refuses to start', async () => {
   const ctx = setupTest();
@@ -1557,11 +1599,13 @@ test("it gives the model the owner's persona and name, and names only the places
   expect({
     hasPersona: system.includes('You tend a rooftop garden with care.'),
     hasOwner: system.includes('Juniper'),
+    namesNotebook: system.includes('Write a note for research'),
     tools: host.requests[0]?.tools.map((tool) => tool.name.split('_')[0]),
   }).toStrictEqual({
     hasPersona: true,
     hasOwner: true,
-    tools: expect.arrayContaining(['memory', 'reminders', 'tasks']),
+    namesNotebook: true,
+    tools: expect.arrayContaining(['memory', 'reminders', 'tasks', 'notebook']),
   });
 });
 
@@ -2117,6 +2161,162 @@ test('it runs a task the model starts with only the tools it names, and reports 
     recalled: { kind: 'done', value: { kind: 'recalled', items: [] } },
     reports: ['Report from the task "Seeds":\n\nSow the beans this week.'],
     listed: { kind: 'done', value: [{ name: 'Seeds', state: 'done' }] },
+  });
+});
+
+test('it gives a task the task prompt that names it, apart from the conversation prompt', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Count the seed packets in the shed.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Packets', brief, tools: [] } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    { text: 'Twelve packets.', when: isTaskRequest },
+    { text: 'The task counted twelve.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'How many packets do I have?' });
+  await host.runTurns();
+
+  const taskSystem = host.requests.find(isTaskRequest)?.system ?? '';
+  const conversationSystem = host.requests.find(isConversationRequest)?.system ?? '';
+
+  expect({
+    isTaskPrompt: taskSystem.includes('You are "Packets", a task working for'),
+    isConversationTaskPrompt: conversationSystem.includes('You are "Packets"'),
+    hasConversationPrompt: conversationSystem.length > 0,
+  }).toStrictEqual({
+    isTaskPrompt: true,
+    isConversationTaskPrompt: false,
+    hasConversationPrompt: true,
+  });
+});
+
+test("it wakes the idle conversation with the owner's time once NIXIE_WAKE_AFTER has passed, and offers a silent end", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost(
+    [{ text: 'Hello.' }, { calls: [{ name: 'turn_end_silently', input: {} }] }],
+    false,
+    { wakeAfterMs: 900_000 },
+  );
+
+  await host.client.call('conversation.post', { text: 'Hi.' });
+  await host.runTurns();
+
+  const early = host.requests.length;
+
+  ctx.clock.advance(921_000);
+
+  await host.runTurns();
+
+  const [, woken] = host.requests;
+
+  const read = await host.client.call('conversation.read', {});
+
+  expect({
+    early,
+    woke: woken?.messages.at(-1),
+    system: woken?.system,
+    canEndSilently: woken?.tools.some((tool) => tool.name === 'turn_end_silently'),
+    messages: read.kind === 'done' ? read.value.length : read,
+  }).toStrictEqual({
+    early: 1,
+    woke: { role: 'user', text: expect.stringMatching(/^It's 09:1\d\.$/u) },
+    system: expect.stringContaining('The clock occasionally wakes you when nothing else has.'),
+    canEndSilently: true,
+    messages: 2,
+  });
+});
+
+test('it never wakes the conversation, or offers a silent end, without NIXIE_WAKE_AFTER', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost([{ text: 'Hello.' }, { text: 'Awake.' }]);
+
+  await host.client.call('conversation.post', { text: 'Hi.' });
+  await host.runTurns();
+
+  ctx.clock.advance(86_400_000);
+
+  await host.runTurns();
+
+  expect({
+    requests: host.requests.length,
+    canEndSilently: host.requests[0]?.tools.some((tool) => tool.name === 'turn_end_silently'),
+    isWakeExplained: host.requests[0]?.system?.includes('The clock occasionally wakes you'),
+  }).toStrictEqual({
+    requests: 1,
+    canEndSilently: false,
+    isWakeExplained: false,
+  });
+});
+
+test('it offers the model the code tools, which a task may hold, only when a code image is set', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Add up the seed costs.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const scripted = buildScriptedProvider([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Costs', brief, tools: ['code_run'] } }],
+      when: (request) => !isTaskRequest(request),
+    },
+    { text: 'Started.', when: (request) => !isTaskRequest(request) },
+    { text: 'Forty dollars.', when: isTaskRequest },
+    { text: 'Forty dollars in all.', when: (request) => !isTaskRequest(request) },
+  ]);
+
+  const started = await startNixie(
+    { ...ctx.config, rules: [ctx.allowEveryCall] },
+    {
+      clock: ctx.clock,
+      model: { provider: scripted.provider, contextWindow: 200_000 },
+      code: { sandboxes: buildStubSandboxes().adapter, image: 'nixie-code' },
+    },
+  );
+
+  invariant(started.kind === 'running', 'the host did not start');
+  onTestFinished(() => started.stop());
+
+  const owner = started.actors().find((actor) => actor.role === 'owner');
+
+  invariant(owner, 'no owner actor');
+
+  await started.client(owner).call('conversation.post', { text: 'What do the seeds cost?' });
+
+  for (let pass = 0; pass < 10; pass += 1) {
+    await started.idle();
+
+    ctx.clock.advance(500);
+  }
+
+  const conversationTools = scripted.requests[0]?.tools.map((tool) => tool.name);
+  const taskTools = scripted.requests.find(isTaskRequest)?.tools.map((tool) => tool.name);
+
+  expect({ conversationTools, taskTools }).toStrictEqual({
+    conversationTools: expect.arrayContaining(['code_run', 'code_send_file']),
+    taskTools: ['code_run', 'tasks_message'],
   });
 });
 
@@ -2689,6 +2889,73 @@ test('it tells the model once after a restart that the rules now refuse the call
     last: {
       role: 'user',
       text: "Your call to memory.remember that waited for the owner was approved, but the owner's rules now refuse it, so it did not run.",
+    },
+  });
+});
+
+test("it runs a job's task with only the tools its schedule names, so a memory it asks for never lands", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Remind the owner to weed the beds.';
+
+  const isJobRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text.includes(brief));
+
+  const isConversationRequest = (request: ModelRequest) => !isJobRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [
+        {
+          name: 'tasks_schedule',
+          input: { name: 'Weeding', brief, tools: ['reminders_set'], at: '2031-03-04T09:10:00Z' },
+        },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'I scheduled it.', when: isConversationRequest },
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Weed on Saturdays.', subject: 'owner' } }],
+      when: isJobRequest,
+    },
+    { text: 'Weed the beds today.', when: isJobRequest },
+    { text: 'The weeding job reported.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Remind me to weed at ten past nine.' });
+  await host.runTurns();
+
+  ctx.clock.advance(660_000);
+
+  await host.runTurns();
+
+  const jobRequests = host.requests.filter(isJobRequest);
+
+  const recalled = await host.client.call('memory.recall', {
+    query: 'weed',
+    includeRetired: false,
+    includeHistory: false,
+    limit: 5,
+  });
+
+  expect({
+    tools: jobRequests[0]?.tools.map((tool) => tool.name),
+    refusal: jobRequests[1]?.messages.at(-1),
+    recalled,
+  }).toStrictEqual({
+    tools: ['reminders_set', 'tasks_message'],
+    refusal: {
+      role: 'result',
+      callID: expect.any(String),
+      name: 'memory_remember',
+      isError: true,
+      text: 'You have no tool named memory_remember.',
+    },
+    recalled: {
+      kind: 'done',
+      value: { kind: 'recalled', items: [], missing: [], searchMode: 'keyword' },
     },
   });
 });

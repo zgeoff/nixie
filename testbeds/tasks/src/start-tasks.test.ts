@@ -71,6 +71,32 @@ test('it runs a task the assistant starts on its own thread and reports its fina
   ]);
 });
 
+test("it gives a task's requests the system prompt rendered from the name it started with", async () => {
+  const brief = 'Price the three hedge trimmers.';
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Trimmers', brief } }],
+      when: isConversationRequest,
+    },
+    { text: 'I have started a task on it.', when: isConversationRequest },
+    { text: 'The cordless trimmer costs least.', when: makeBriefCheck(brief) },
+    { text: 'The task is done.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Which trimmer costs least?');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const taskSystems = ctx.requests
+    .filter((request) => makeBriefCheck(brief)(request))
+    .map((request) => request.system);
+
+  expect(taskSystems).toStrictEqual(['You are the task "Trimmers".']);
+});
+
 test('it gives a task only the tools its start names and the message tool, and keeps progress text out of the conversation', async () => {
   const brief = 'Write down the tide times.';
 

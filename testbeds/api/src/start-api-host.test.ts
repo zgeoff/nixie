@@ -560,7 +560,13 @@ test('it names the task and job that asked for a held call, from the call and no
     asked: listed.holds.map((hold) => [hold.operation, hold.actor, hold.context]),
   }).toStrictEqual({
     held: 'held',
-    asked: [['notes.write', 'assistant', { taskID: 'task-seedlings', jobID: 'job-weekly-check' }]],
+    asked: [
+      [
+        'notes.write',
+        'assistant',
+        { taskID: 'task-seedlings', taskName: null, jobID: 'job-weekly-check' },
+      ],
+    ],
   });
 });
 
@@ -607,7 +613,7 @@ test('it lists a held call with its feature card, approves it once, and refuses 
           atMs: expect.any(Number),
           actor: 'assistant',
           cardHash: expect.any(String),
-          context: { taskID: null, jobID: null },
+          context: { taskID: null, taskName: null, jobID: null },
           card: {
             sentence: 'Write a note',
             fields: [{ label: 'Text', value: 'my passport number is X1234567' }],
@@ -688,6 +694,41 @@ test('it shows a denied call and a settled hold in the activity, with no words',
     ],
     words: [],
     nextAfterSeq: activity.entries.at(-1)?.seq ?? -1,
+  });
+});
+
+test('it names the operation of an allowed tool call in the activity across a restart, with no words', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notes_write', input: { text: 'Gate code 4471 for the allotment' } }] },
+    { text: 'Noted.' },
+  ]);
+
+  await ctx.host.client.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Keep the allotment gate code',
+  });
+
+  await ctx.host.runWorkers();
+  await ctx.host.restart();
+
+  const activity = await ctx.host.client.activity.list({ limit: 200 });
+
+  const calls = activity.entries.filter((entry) => entry.kind.startsWith('loop.call-'));
+  const turnEnds = activity.entries.filter((entry) => entry.kind === 'loop.turn-ended');
+  const text = JSON.stringify(activity);
+
+  expect({
+    calls: calls.map((entry) => [entry.kind, entry.operation, entry.outcome, entry.actor]),
+    turnEnds: turnEnds.map((entry) => entry.outcome),
+    words: ['Gate code', '4471', 'allotment'].filter((word) => text.includes(word)),
+  }).toStrictEqual({
+    calls: [
+      ['loop.call-input', null, null, 'system'],
+      ['loop.call-started', 'notes.write', null, 'system'],
+      ['loop.call-ended', null, 'done', 'system'],
+    ],
+    turnEnds: ['finished'],
+    words: [],
   });
 });
 

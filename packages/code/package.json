@@ -13,7 +13,8 @@
     "@heynixie/core": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@zgeoff/std": "catalog:",
-    "tiny-invariant": "catalog:"
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
   },
   "devDependencies": {
     "@zgeoff/testing": "catalog:"

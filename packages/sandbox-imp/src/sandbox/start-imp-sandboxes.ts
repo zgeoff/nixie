@@ -92,7 +92,8 @@ export function startImpSandboxes(plan: ImpSandboxesPlan): ImpSandboxes {
       return sandbox;
     },
 
-    // assumes one nixie per impd: another nixie's sandboxes of the same owner go too
+    // Removes every imp with this owner label, whoever made it, so hosts that share one impd pass
+    // owners of their own.
     removeOwned: async (owner) => {
       const imps = await plan.port.listImps();
 

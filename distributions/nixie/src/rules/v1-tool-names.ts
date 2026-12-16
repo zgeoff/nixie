@@ -24,6 +24,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'skill.write': { kind: 'renamed', operation: 'skills.write' },
   'skill.edit': { kind: 'renamed', operation: 'skills.edit' },
   'skill.retire': { kind: 'renamed', operation: 'skills.retire' },
+  'file.send': { kind: 'renamed', operation: 'code.send-file' },
   'task.list_runs': {
     kind: 'gone',
     fix: 'this release lists a task with tasks.list and its schedule with tasks.jobs, so name those',

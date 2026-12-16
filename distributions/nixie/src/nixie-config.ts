@@ -1,5 +1,5 @@
 import type { Clock, Policy } from '@heynixie/core';
-import type { NixieModel, NixieOperations } from './build-nixie-features.ts';
+import type { NixieCodeRunner, NixieModel, NixieOperations } from './build-nixie-features.ts';
 import type { NixieRule } from './rules/types.ts';
 
 export interface NixieConfig {
@@ -28,6 +28,10 @@ export interface NixieConfig {
   // The IANA zone a task schedule set in the owner's zone reads in, such as Australia/Sydney. Unset,
   // UTC.
   readonly ownerZone?: string;
+
+  // How long the conversation idles after a turn before the clock wakes the model, as v1's
+  // conversation.wake_after. Unset, the clock stays off.
+  readonly wakeAfterMs?: number;
 }
 
 // Serving the API signs browsers in with device sessions: a code from nixie enrol-code enrols one.
@@ -49,4 +53,12 @@ export interface NixieDeps extends NixieInstallDeps {
 
   // The model the loop runs. Unset, the host runs no model thread.
   readonly model?: NixieModel;
+
+  // Where the model's code runs: sandboxes that hold the code image under the name given. Unset,
+  // the model has no code tools.
+  readonly code?: Omit<NixieCodeRunner, 'clock'>;
+
+  // Runs with the installation's ID once the store is open and its writer lock held, before any
+  // feature starts, so a second start of a held store never reaches it. A rejection fails the start.
+  readonly claimSandboxes?: (installationID: string) => Promise<unknown>;
 }

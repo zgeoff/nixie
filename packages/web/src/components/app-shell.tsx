@@ -19,6 +19,7 @@ const entries = [
   { exact: false, label: 'Activity', to: '/activity' },
   { exact: false, label: 'Notebook', to: '/notebook' },
   { exact: false, label: 'Reminders', to: '/reminders' },
+  { exact: false, label: 'Tasks', to: '/tasks' },
   { exact: false, label: 'Memory', to: '/memory' },
 ] as const satisfies readonly NavEntry[];
 

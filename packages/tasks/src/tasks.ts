@@ -136,6 +136,10 @@ function parseRunnable(value: unknown): RunnableTask[] {
     task !== null &&
     'taskID' in task &&
     typeof task.taskID === 'string' &&
+    'name' in task &&
+    typeof task.name === 'string' &&
+    'brief' in task &&
+    typeof task.brief === 'string' &&
     'runEventID' in task &&
     typeof task.runEventID === 'string' &&
     'tools' in task &&
@@ -143,6 +147,8 @@ function parseRunnable(value: unknown): RunnableTask[] {
       ? [
           {
             taskID: task.taskID,
+            name: task.name,
+            brief: task.brief,
             runEventID: task.runEventID,
             tools: task.tools.filter((tool) => typeof tool === 'string'),
             ...('jobID' in task && typeof task.jobID === 'string' ? { jobID: task.jobID } : {}),

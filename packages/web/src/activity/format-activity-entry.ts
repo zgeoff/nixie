@@ -9,7 +9,7 @@ export interface ActivityLine {
 }
 
 // One entry of the log as plain words. The log holds no words of the owner's or the model's, so
-// the line shows the kind, the operation and the outcome that core records in the clear.
+// the line shows the kind, the operation and the outcome that the event records in the clear.
 export function formatActivityEntry(entry: ActivityEntry): ActivityLine {
   const what = entry.operation === null ? entry.kind : `${entry.kind} · ${entry.operation}`;
 

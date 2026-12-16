@@ -15,6 +15,7 @@ import { NotePage } from '../notebook/note-page.tsx';
 import type { NotebookSearch } from '../notebook/notebook-page.tsx';
 import { NotebookPage } from '../notebook/notebook-page.tsx';
 import { RemindersPage } from '../reminders/reminders-page.tsx';
+import { TasksPage } from '../tasks/tasks-page.tsx';
 
 export interface RouterContext {
   // ends the session on nixie; rejects when nixie did not confirm it
@@ -69,6 +70,12 @@ const remindersRoute = createRoute({
   component: RemindersPage,
 });
 
+const tasksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/tasks',
+  component: TasksPage,
+});
+
 const memoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/memory',
@@ -88,6 +95,7 @@ const routeTree = rootRoute.addChildren([
   notebookRoute,
   noteRoute,
   remindersRoute,
+  tasksRoute,
   memoryRoute,
 ]);
 

@@ -10,6 +10,7 @@ import type {
   Deliver,
   Dispatch,
   DispatchFor,
+  RenderTaskSystem,
   ReplyItem,
   RunnableTask,
   TaskEndedOpen,
@@ -26,7 +27,7 @@ import { pickTaskEnd } from './pick-task-end.ts';
 import { writeRunEnd } from './write-run-end.ts';
 
 export interface TaskThreadPorts {
-  readonly system?: string | undefined;
+  readonly system?: RenderTaskSystem | undefined;
   readonly dispatchFor: DispatchFor;
   readonly deliver: Deliver;
   readonly tools: readonly ToolSpec[];
@@ -53,7 +54,9 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
   let runEventID = task.runEventID;
 
   return {
-    ...(ports.system === undefined ? {} : { system: ports.system }),
+    ...(ports.system === undefined
+      ? {}
+      : { system: ports.system({ name: task.name, brief: task.brief }) }),
     threadID: toThreadID(task.taskID),
     receiptType: TASK_SUBJECT_TYPE,
     tools,
