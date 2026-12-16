@@ -4,6 +4,7 @@ import type { GuardedValue } from '@heynixie/egress/credential';
 import { scrubJSONObject } from '@heynixie/tools/definition';
 import { buildCardHeldValues, buildFillScans, cardSecretSchema } from '@heynixie/vault';
 import type { VaultGuard } from '@heynixie/vault';
+import { probeUnconfirmedRepeat } from '../read/probe-unconfirmed-repeat';
 import { buildSubmitting } from './build-submitting';
 import { payArguments } from './pay-arguments';
 import type { PickedFrames } from './probe-picked-frames';
@@ -12,6 +13,7 @@ import { readPayAction } from './read-pay-action';
 import { refuseEntryChanged } from './refuse-entry-changed';
 import { refusePay } from './refuse-pay';
 import { refuseTapRequired } from './refuse-tap-required';
+import { refuseUnconfirmedRepeat } from './refuse-unconfirmed-repeat';
 import type { PayFacts } from './settle-reply';
 import { settleReply, settleUnconfirmed } from './settle-reply';
 import { toProviderRefusal } from './to-provider-refusal';
@@ -41,6 +43,14 @@ export async function runPay(
 
   if (entry === null || entry.state === 'forgotten' || entry.version !== expectation.version) {
     return refuseEntryChanged(expectation.account);
+  }
+
+  // an earlier purchase may have turned unconfirmed while this one waited in the queue, after the
+  // decision that let this one through
+  const isRepeat = await probeUnconfirmedRepeat(options.context, expectation);
+
+  if (isRepeat && !expectation.isRepeat) {
+    return refuseUnconfirmedRepeat();
   }
 
   const action = await readPayAction(options.context, attempt.actionID);

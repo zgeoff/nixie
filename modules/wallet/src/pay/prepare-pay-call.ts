@@ -102,6 +102,7 @@ export async function preparePayCall(
     rate: charge.rate,
     amountMicros: charge.amountMicros,
     currency,
+    isRepeat,
   });
 
   return {

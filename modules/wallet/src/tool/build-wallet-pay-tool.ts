@@ -59,9 +59,7 @@ export function buildWalletPayTool(options: PayToolOptions): ToolDefinition {
       'and what you buy in item. A subscription sets repeats. status paid means the page holds ' +
       'no card field and no bank check after the submit. When the submit may have gone out and ' +
       'nixie cannot tell whether the payment passed, status is unconfirmed, and its note says ' +
-      'where the fill stopped: tell {{ owner.name }} to check the bank’s app. Another payment ' +
-      'of the same amount to the same site waits for {{ owner.name }}’s approval until they ' +
-      'mark the first as never charged on the wallet page. Refused: ' +
+      'where the fill stopped: tell {{ owner.name }} to check the bank’s app. Refused: ' +
       'WHICH_CARD when the vault holds several cards and you name none, TOTAL_MISMATCH when the ' +
       'page shows another total than you declared, NO_CARD_FIELD when the page holds no card ' +
       'field it may fill, and TOTAL_CHANGED when the total moved before the submit, with nothing ' +

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { writePurchaseNotCharged } from '../store/write-purchase-not-charged';
 import { seedPurchase } from '../test-utils/seed-purchase';
 import { startTestPay } from '../test-utils/start-test-pay';
@@ -71,7 +72,19 @@ test('it leaves a purchase that repeats to the rules, as it does a one-off purch
   const ctx = await setupTest();
   const prepared = await ctx.preparePay({ ...ctx.input, repeats: 'monthly' });
 
-  expect(prepared).not.toHaveProperty('alwaysAsk');
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    amount: 8.9816,
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: '8.00 EUR',
+      charged: '8.98 USD',
+    },
+  });
 });
 
 test('it asks whatever a rule says when an earlier purchase of the same amount from the merchant is unconfirmed', async () => {
@@ -81,7 +94,37 @@ test('it asks whatever a rule says when an earlier purchase of the same amount f
 
   const prepared = await ctx.preparePay(ctx.input);
 
-  expect(prepared).toMatchObject({ alwaysAsk: true });
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    amount: 8.9816,
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: '8.00 EUR',
+      charged: '8.98 USD',
+    },
+    alwaysAsk: true,
+  });
+});
+
+test('it fills nothing when an earlier purchase of the same amount turned unconfirmed after the call was prepared', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.preparePay(ctx.input);
+
+  invariant('destinations' in prepared, 'the call was prepared');
+
+  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
+
+  const response = await ctx.runPrepared(ctx.input, prepared);
+
+  expect(response).toStrictEqual({
+    kind: 'refused',
+    reason:
+      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site became unconfirmed while this one waited, so nothing was filled. Call again to ask for approval',
+  });
 });
 
 test('it leaves a purchase to the rules once the earlier unconfirmed one is marked as never charged', async () => {
@@ -97,7 +140,19 @@ test('it leaves a purchase to the rules once the earlier unconfirmed one is mark
 
   const prepared = await ctx.preparePay(ctx.input);
 
-  expect(prepared).not.toHaveProperty('alwaysAsk');
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    amount: 8.9816,
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: '8.00 EUR',
+      charged: '8.98 USD',
+    },
+  });
 });
 
 test('it leaves a purchase to the rules when the unconfirmed one is from another merchant', async () => {
@@ -107,7 +162,44 @@ test('it leaves a purchase to the rules when the unconfirmed one is from another
 
   const prepared = await ctx.preparePay(ctx.input);
 
-  expect(prepared).not.toHaveProperty('alwaysAsk');
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    amount: 8.9816,
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: '8.00 EUR',
+      charged: '8.98 USD',
+    },
+  });
+});
+
+test('it leaves a purchase to the rules when the unconfirmed one from the merchant was for another amount', async () => {
+  const ctx = await setupTest(null);
+
+  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
+
+  const prepared = await ctx.preparePay({
+    ...ctx.input,
+    amount: { value: '9.00', currency: 'EUR' },
+  });
+
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    amount: 10.1043,
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: null,
+      charged: '10.10 USD',
+    },
+  });
 });
 
 test('it goes ahead with no amount when the source has no rate for the page’s currency', async () => {

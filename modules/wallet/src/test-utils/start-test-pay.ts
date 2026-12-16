@@ -1,6 +1,8 @@
 import type { DatedRate, RateSource } from '@heynixie/budgets';
+import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
-import type { ToolRun } from '@heynixie/tools/definition';
+import { buildActionHash } from '@heynixie/policy/action';
+import type { Prepared, ToolRun } from '@heynixie/tools/definition';
 import { startTestComputer, startTestVault } from '@heynixie/vault/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -97,5 +99,31 @@ export async function startTestPay(options: TestPayOptions) {
     return tool.prepare(input, { run });
   };
 
-  return { api, context, guest, wallet, addCard, preparePay };
+  // runs the call the action queue took from a prepared call, under the hash the endpoint gives it
+  const runPrepared = (input: JSONObject, prepared: Prepared) => {
+    const attempt: ActionAttempt = {
+      actionID: 'action-1',
+      tool: 'wallet.pay',
+      arguments: input,
+      snapshotHash: 'sha256:test',
+      attempt: 1,
+      idempotencyKey: 'key-1',
+      destinations: [...prepared.destinations],
+      actionHash: buildActionHash({
+        tool: 'wallet.pay',
+        input,
+        destinations: [...prepared.destinations],
+        deadlineAt: null,
+        expectURL: prepared.expectURL,
+        expectWindow: prepared.expectWindow,
+      }),
+      deadlineAt: null,
+    };
+
+    invariant(wallet.connector, 'the wallet pays through its connector');
+
+    return wallet.connector.run(attempt);
+  };
+
+  return { api, context, guest, wallet, addCard, preparePay, runPrepared };
 }

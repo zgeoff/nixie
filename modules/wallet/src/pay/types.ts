@@ -36,6 +36,10 @@ export interface PayExpectation {
   readonly rate: string | null;
   readonly amountMicros: number;
   readonly currency: string;
+
+  // true when an earlier purchase of the same amount from this merchant was unconfirmed as the call
+  // was prepared, so the call asked the user
+  readonly isRepeat: boolean;
 }
 
 export interface PayToolOptions {
