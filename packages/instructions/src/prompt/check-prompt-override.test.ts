@@ -1,0 +1,73 @@
+import { expect, test } from 'bun:test';
+import { checkPromptOverride } from './check-prompt-override.ts';
+
+test('it accepts parts and a template that read only the paths the prompt has', () => {
+  expect(
+    checkPromptOverride('task', {
+      parts: {
+        frame: 'Work for {{ owner.name }} as {{ task.name }}.',
+        safety: 'Ask {{ owner.name }}.',
+      },
+      template: '{{ parts.frame }}\n{{ parts.safety }}',
+    }),
+  ).toStrictEqual([]);
+});
+
+test('it reports a path that the template reads and the prompt does not have', () => {
+  expect(
+    checkPromptOverride('task', { parts: {}, template: '{{ parts.safety }} {{ places }}' }),
+  ).toStrictEqual([
+    {
+      part: null,
+      reason:
+        'the template of the task prompt reads {{ places }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, parts.persona, parts.frame, parts.inputs, parts.instructions, parts.safety',
+    },
+  ]);
+});
+
+test('it reports a path that a part reads and the prompt does not have, once however often it appears', () => {
+  expect(
+    checkPromptOverride('task', {
+      parts: { persona: 'Ask {{ places }}, then ask {{places}} again.' },
+      template: null,
+    }),
+  ).toStrictEqual([
+    {
+      part: 'persona',
+      reason:
+        'the persona part of the task prompt reads {{ places }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence',
+    },
+  ]);
+});
+
+test('it reports a part that reads itself or a later part', () => {
+  expect(
+    checkPromptOverride('task', {
+      parts: { frame: 'Go. {{ parts.frame }} {{ parts.safety }}' },
+      template: null,
+    }),
+  ).toStrictEqual([
+    {
+      part: 'frame',
+      reason:
+        'the frame part of the task prompt reads {{ parts.frame }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, parts.persona',
+    },
+    {
+      part: 'frame',
+      reason:
+        'the frame part of the task prompt reads {{ parts.safety }}, which it does not accept; it accepts persona, owner.name, task.name, task.brief, task.reportTargetSentence, parts.persona',
+    },
+  ]);
+});
+
+test.each([
+  ['skillCatalog', 'the skill list now reaches the model beside the conversation, so remove it'],
+  ['parts.deferredTools', 'every tool is loaded, so there is no list of tools to load; remove it'],
+])('it says how to fix a template that reads the v1 slot %s', (path, fix) => {
+  expect(checkPromptOverride('session', { parts: {}, template: `{{ ${path} }}` })).toStrictEqual([
+    {
+      part: null,
+      reason: `the template of the session prompt reads {{ ${path} }}, which it does not accept; ${fix}`,
+    },
+  ]);
+});

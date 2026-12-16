@@ -171,6 +171,14 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/instructions": {
+      "name": "@heynixie/instructions",
+      "version": "0.0.0",
+      "dependencies": {
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "packages/memory": {
       "name": "@heynixie/memory",
       "version": "0.0.0",
@@ -207,6 +215,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
@@ -216,6 +225,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
@@ -508,6 +518,8 @@
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
 
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
+
+    "@heynixie/instructions": ["@heynixie/instructions@workspace:packages/instructions"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:packages/memory"],
 
