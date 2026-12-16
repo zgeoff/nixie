@@ -12,6 +12,7 @@
   "dependencies": {
     "@heynixie/nixie": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
+    "@heynixie/v1-notebook": "workspace:*",
     "@heynixie/v1-reminders": "workspace:*"
   }
 }
