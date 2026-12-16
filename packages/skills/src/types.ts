@@ -73,12 +73,21 @@ export interface SkillsListOutput {
 
 export interface SkillsWriteInput {
   readonly name: string;
-  readonly files: Readonly<Record<string, string>>;
+
+  // the version read with skills_read, which the write replaces; absent for a new skill
+  readonly version?: string;
+  readonly files: readonly SkillFileInput[];
+}
+
+export interface SkillFileInput {
+  readonly path: string;
+  readonly text: string;
 }
 
 export type SkillsWriteOutput =
   | { readonly kind: 'applied'; readonly name: string; readonly version: string }
   | { readonly kind: 'unchanged'; readonly name: string; readonly version: string }
+  | { readonly kind: 'stale'; readonly name: string; readonly version: string | null }
   | { readonly kind: 'refused'; readonly problems: readonly string[] };
 
 export interface SkillsEditInput {
@@ -91,7 +100,6 @@ export interface SkillsEditInput {
 
 export type SkillsEditOutput =
   | SkillsWriteOutput
-  | { readonly kind: 'stale'; readonly name: string; readonly version: string }
   | { readonly kind: 'not-listed'; readonly skill: string };
 
 export interface SkillsRetireInput {

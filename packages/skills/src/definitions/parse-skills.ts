@@ -2,9 +2,10 @@ import { isRecord } from '@zgeoff/std';
 import type { ParsedSkills, SkillsProblem } from '../types.ts';
 import { checkSkillFolder } from './check-skill-folder.ts';
 import type { SkillFolder } from './check-skill-folder.ts';
-import { MANIFEST_PATH, MAX_TOTAL_BYTES, SKILLS_LOCK_PATH } from './constants.ts';
+import { MANIFEST_PATH, SKILLS_LOCK_PATH } from './constants.ts';
 import { parseSkillsLock } from './parse-skills-lock.ts';
 import type { SkillsLock } from './parse-skills-lock.ts';
+import { pickTotalProblem } from './pick-total-problem.ts';
 import { resolveCoveredTools } from './resolve-covered-tools.ts';
 
 // Refuses the folder when any skill, the lock or the manifest's skills list fails a check, as v1
@@ -82,20 +83,12 @@ function splitSkillFolders(files: ReadonlyMap<string, Uint8Array>): SplitFolders
     folders.set(name, folder);
   }
 
-  const totalBytes = [...files.values()].reduce((total, bytes) => total + bytes.byteLength, 0);
+  const totalProblem = pickTotalProblem([...files.values()].map((bytes) => bytes.byteLength));
 
   return {
     folders,
     problems:
-      totalBytes > MAX_TOTAL_BYTES
-        ? [
-            ...problems,
-            {
-              path: 'skills/',
-              reason: `the files are past the ${String(MAX_TOTAL_BYTES)}-byte limit in all`,
-            },
-          ]
-        : problems,
+      totalProblem === null ? problems : [...problems, { path: 'skills/', reason: totalProblem }],
   };
 }
 

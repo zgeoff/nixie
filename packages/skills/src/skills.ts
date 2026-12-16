@@ -42,7 +42,12 @@ export function skills(options: SkillsOptions): Skills {
       }),
       'skills.write': operation<SkillsWriteInput, SkillsWriteOutput>({
         parse: parseWriteInput,
-        run: (tx, input) => writeSkill(tx, options, input.name, input.files),
+        run: (tx, input) =>
+          writeSkill(tx, options, {
+            name: input.name,
+            base: input.version ?? null,
+            files: Object.fromEntries(input.files.map((file) => [file.path, file.text])),
+          }),
       }),
       'skills.edit': operation<SkillsEditInput, SkillsEditOutput>({
         parse: parseEditInput,
@@ -63,7 +68,11 @@ export function skills(options: SkillsOptions): Skills {
 
           return edited.kind === 'refused'
             ? edited
-            : writeSkill(tx, options, skill.name, edited.files);
+            : writeSkill(tx, options, {
+                name: skill.name,
+                base: skill.version,
+                files: edited.files,
+              });
         },
       }),
       'skills.retire': operation<SkillsRetireInput, SkillsRetireOutput>({
@@ -161,15 +170,26 @@ function toListedSkill(skill: Skill) {
 
 function parseWriteInput(input: unknown) {
   const unknown = isRecord(input)
-    ? Object.keys(input).find((key) => key !== 'name' && key !== 'files')
+    ? Object.keys(input).find((key) => key !== 'name' && key !== 'version' && key !== 'files')
     : undefined;
 
   if (!isRecord(input) || unknown !== undefined) {
-    return { kind: 'invalid', issue: 'send an object with name and files only' } as const;
+    return {
+      kind: 'invalid',
+      issue: 'send an object with name, files, and version to replace a skill',
+    } as const;
   }
 
   const name = input['name'];
+  const version = input['version'];
   const files = input['files'];
+
+  if (version !== undefined && typeof version !== 'string') {
+    return {
+      kind: 'invalid',
+      issue: 'version: give the version skills_read returned, or leave it out for a new skill',
+    } as const;
+  }
 
   if (typeof name !== 'string' || !Array.isArray(files) || files.length === 0) {
     return {
@@ -180,12 +200,19 @@ function parseWriteInput(input: unknown) {
 
   const entries = files.flatMap((file: unknown) =>
     isRecord(file) && typeof file['path'] === 'string' && typeof file['text'] === 'string'
-      ? [[file['path'], file['text']] as const]
+      ? [{ path: file['path'], text: file['text'] }]
       : [],
   );
 
   return entries.length === files.length
-    ? ({ kind: 'valid', input: { name, files: Object.fromEntries(entries) } } as const)
+    ? ({
+        kind: 'valid',
+        input: {
+          name,
+          ...(version === undefined ? {} : { version }),
+          files: entries,
+        },
+      } as const)
     : ({ kind: 'invalid', issue: 'files: give each file as { path, text }' } as const);
 }
 

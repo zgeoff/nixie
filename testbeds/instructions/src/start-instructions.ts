@@ -123,7 +123,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
     definitions.prompts,
   );
 
-  const plan: HostPlan = {
+  let plan: HostPlan = {
     ...options,
     skills: skillsRead.skills,
     dataPath: join(folder, 'nixie.db'),
@@ -163,11 +163,22 @@ export async function startInstructions(options: InstructionsHostOptions) {
     forgetReminder: (reminderID: string) => call('reminders.forget', { reminderID }),
     listNotes: () => call('notebook.list', {}),
     listHolds: () => running.holds(),
+
     settle: (holdID: string, verdict: Verdict) => running.settle(actors.owner, holdID, verdict),
 
-    // Stops the host and starts it again on the same store, as a restart of the process would.
-    restart: async () => {
+    // Stops the host, writes each changed definitions file, and starts it again on the same store,
+    // reading the folder again, as a restart of the process would.
+    restart: async (changed: Readonly<Record<string, string>> = {}) => {
       await running.stop();
+
+      for (const [path, text] of Object.entries(changed)) {
+        mkdirSync(dirname(join(definitionsPath, path)), { recursive: true });
+        writeFileSync(join(definitionsPath, path), text);
+      }
+
+      const reread = await readSkillsFolder(definitionsPath);
+
+      plan = { ...plan, skills: reread.skills };
 
       running = await openRunning(plan, actors);
     },

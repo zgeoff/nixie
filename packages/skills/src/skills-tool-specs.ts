@@ -48,8 +48,9 @@ export const SKILLS_TOOL_SPECS: readonly SkillsToolSpec[] = [
     operation: 'skills.write',
     description:
       'Creates or replaces a skill with all its files and returns applied with its version. Use ' +
-      'it to save steps that work for a recurring job. Read an existing skill with skills_read ' +
-      'before replacing it. To change one file, use skills_edit. In the SKILL.md frontmatter, ' +
+      'it to save steps that work for a recurring job. To replace a skill, read it with ' +
+      'skills_read and give its version; if the skill changed since, nothing is written and ' +
+      'stale names the current version. To change one file, use skills_edit. In the SKILL.md frontmatter, ' +
       'you can list up to 64 exact tool names under covered-tools. If you haven’t read the ' +
       'skill yet, your first valid call to one of those tools may show you the skill instead of ' +
       'running the tool. Read it before deciding whether to retry. For a skill that lists ' +
@@ -64,6 +65,11 @@ export const SKILLS_TOOL_SPECS: readonly SkillsToolSpec[] = [
           description:
             "The skill's name, which its folder takes, in lowercase words joined by hyphens, " +
             'up to 64 characters, such as invoice-format.',
+        },
+        version: {
+          type: 'string',
+          description:
+            'The version of the skill you read with skills_read. Leave it out for a new skill.',
         },
         files: {
           type: 'array',

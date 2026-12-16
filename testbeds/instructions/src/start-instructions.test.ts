@@ -610,3 +610,102 @@ test('it lets the assistant retire a skill it wrote, and refuses to retire a fol
     }),
   ]);
 });
+
+test('it refuses an approved write as stale when another approved write changed the skill first', async () => {
+  const ctx = await setupTest([], {});
+
+  await ctx.runTurn('Save how we compost, twice.', [
+    {
+      calls: [
+        {
+          name: 'skills_write',
+          input: {
+            name: 'compost',
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+              },
+            ],
+          },
+        },
+        {
+          name: 'skills_write',
+          input: {
+            name: 'compost',
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it daily.\n',
+              },
+            ],
+          },
+        },
+      ],
+    },
+    { text: 'Asked.' },
+  ]);
+
+  const [first, second] = ctx.host.listHolds();
+
+  await ctx.host.settle(second?.holdID ?? '', 'approve');
+
+  const settled = await ctx.host.settle(first?.holdID ?? '', 'approve');
+
+  expect(settled).toStrictEqual({
+    kind: 'done',
+    value: { kind: 'stale', name: 'compost', version: expect.stringMatching(/^[0-9a-f]{64}$/u) },
+  });
+});
+
+test('it refuses an approved write as stale when the owner changed the folder skill and restarted', async () => {
+  const ctx = await setupTest(
+    [{ calls: [{ name: 'skills_read', input: { name: 'garden' } }] }, { text: 'Read.' }],
+    {
+      'nixie.yaml': 'format: 7\nskills: [garden]\n',
+      'skills/garden/SKILL.md':
+        '---\nname: garden\ndescription: Plans a vegetable bed.\n---\nWater.\n',
+    },
+  );
+
+  await ctx.runTurn('Read the garden skill.', []);
+
+  const readResult = ctx.requests.at(-1)?.messages.at(-1);
+  const readText = readResult !== undefined && 'text' in readResult ? readResult.text : '{}';
+  const gardenVersion = JSON.parse(readText).version;
+
+  await ctx.runTurn('Rewrite it.', [
+    {
+      calls: [
+        {
+          name: 'skills_write',
+          input: {
+            name: 'garden',
+            version: gardenVersion,
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: garden\ndescription: Plans a vegetable bed.\n---\nWater at dawn.\n',
+              },
+            ],
+          },
+        },
+      ],
+    },
+    { text: 'Asked.' },
+  ]);
+
+  await ctx.host.restart({
+    'skills/garden/SKILL.md':
+      '---\nname: garden\ndescription: Plans a vegetable bed.\n---\nWater at dusk.\n',
+  });
+
+  const [hold] = ctx.host.listHolds();
+
+  const settled = await ctx.host.settle(hold?.holdID ?? '', 'approve');
+
+  expect(settled).toStrictEqual({
+    kind: 'done',
+    value: { kind: 'stale', name: 'garden', version: expect.not.stringMatching(gardenVersion) },
+  });
+});
