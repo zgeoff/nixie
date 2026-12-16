@@ -15,6 +15,7 @@
     "@heynixie/store-sqlite": "workspace:*"
   },
   "devDependencies": {
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
   }
 }

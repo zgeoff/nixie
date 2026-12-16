@@ -272,6 +272,7 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "testbeds/model-loop": {

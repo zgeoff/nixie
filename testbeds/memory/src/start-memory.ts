@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import type { ConversationOperations } from '@heynixie/conversation';
 import { install, start } from '@heynixie/core';
-import type { CallResult, EventEnvelope, InputOf, OutputOf } from '@heynixie/core';
+import type { CallResult, EventEnvelope, InputOf, OutputOf, Verdict } from '@heynixie/core';
 import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { memory } from '@heynixie/memory';
@@ -16,6 +16,9 @@ export interface MemoryTestbedOptions {
   readonly encoder?: Encoder;
   readonly pinnedCoreTokens?: number;
   readonly excludedWords?: readonly string[];
+
+  // operations the policy holds for the owner instead of allowing
+  readonly heldOperations?: readonly (keyof MemoryOperations)[];
 }
 
 type MemoryName = keyof MemoryOperations;
@@ -92,6 +95,7 @@ export async function startMemory(options: MemoryTestbedOptions) {
       return { messageID: posted.messageID, eventID: event.eventID };
     },
     forgetMessage: (messageID: string) => readDone('owner', 'conversation.forget', { messageID }),
+    settle: (holdID: string, verdict: Verdict) => running.settle(actors.owner, holdID, verdict),
     readHistory: (): readonly EventEnvelope[] => running.history({ limit: 1000 }),
 
     // Lets every worker run a few more passes: the lapse sweep and the encoder. A woken worker
@@ -176,8 +180,6 @@ function createFeatures(options: MemoryTestbedOptions) {
   ] as const;
 }
 
-const ALLOW_ALL = Object.fromEntries(OPERATIONS.map((name) => [name, allowCall]));
-
 async function openRunning(dataPath: string, rootKey: Uint8Array, options: MemoryTestbedOptions) {
   const started = await start(async (scope) => {
     const store = await scope.open('store', () => {
@@ -194,7 +196,7 @@ async function openRunning(dataPath: string, rootKey: Uint8Array, options: Memor
       store,
       keyRing: openLocalKeyRing(rootKey),
       features: createFeatures(options),
-      policy: ALLOW_ALL,
+      policy: buildPolicy(options),
       clock: options.clock,
     };
   });
@@ -204,6 +206,18 @@ async function openRunning(dataPath: string, rootKey: Uint8Array, options: Memor
   }
 
   return started;
+}
+
+function buildPolicy(options: MemoryTestbedOptions) {
+  const held: readonly string[] = options.heldOperations ?? [];
+
+  return Object.fromEntries(
+    OPERATIONS.map((name) => [name, held.includes(name) ? holdCall : allowCall]),
+  );
+}
+
+function holdCall() {
+  return { kind: 'hold', reason: 'the owner approves this change' } as const;
 }
 
 function allowCall() {

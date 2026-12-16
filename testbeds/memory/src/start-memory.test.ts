@@ -3,6 +3,7 @@ import { manualClock } from '@heynixie/core/test-utils';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import { memoryContext } from '@heynixie/memory';
 import type { RecallOutput, RememberInput, WriteOutput } from '@heynixie/memory';
+import invariant from 'tiny-invariant';
 import { createConceptEncoder } from './create-concept-encoder.ts';
 import { startMemory } from './start-memory.ts';
 import type { MemoryTestbedOptions } from './start-memory.ts';
@@ -182,6 +183,60 @@ test('it still brings pinned items and keyword matches into a turn when the enco
     searchMode: 'keyword',
     fallback: 'encoder-failed',
   });
+});
+
+test('it recalls only the train item of 10 for a query that shares only function words with the others', async () => {
+  const ctx = await setupTest();
+
+  for (const text of [
+    'Wants retrieved memories to be relevant to the current message',
+    'Drinks oat milk flat whites and no coffee after 2pm',
+    'Has a sister called Priya who lives in Lisbon',
+    'Allergic to hazelnuts and the cat',
+    'The dentist is on Tuesday at nine',
+    'Works from home on Mondays and Fridays',
+    'The library closes at six on Sundays',
+    'The spare key sits under the blue flowerpot',
+    'Waters the ferns every Tuesday',
+  ]) {
+    await ctx.remember(text);
+  }
+
+  await ctx.remember('Prefers window seats on trains');
+
+  const recalled = await ctx.recallTexts('I need to book a train to Manchester next week');
+
+  expect(recalled).toStrictEqual(['Prefers window seats on trains']);
+});
+
+test('it applies one of two approved holds that edit the same version, and refuses the other as stale', async () => {
+  const ctx = await setupTest({ heldOperations: ['memory.edit'] });
+  const written = await ctx.remember('Lives on Elm Street');
+
+  const first = await ctx.call('assistant', 'memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Lives on Oak Avenue',
+  });
+
+  const second = await ctx.call('assistant', 'memory.edit', {
+    item: written.itemID,
+    version: 1,
+    text: 'Lives on Pine Road',
+  });
+
+  invariant(first.kind === 'held' && second.kind === 'held', 'the policy holds each edit');
+
+  const settledFirst = await ctx.settle(first.holdID, 'approve');
+  const settledSecond = await ctx.settle(second.holdID, 'approve');
+  const recalled = await ctx.recallNamed(written.itemID, true);
+
+  expect([settledFirst, settledSecond]).toMatchObject([
+    { kind: 'done', value: { kind: 'written', version: 2 } },
+    { kind: 'done', value: { kind: 'refused', code: 'STALE_VERSION' } },
+  ]);
+
+  expect(recalled.items).toMatchObject([{ version: 2, text: 'Lives on Oak Avenue' }]);
 });
 
 test('it refuses an item that cites an unknown event, holds an invisible character, runs too long or ends in the past', async () => {
