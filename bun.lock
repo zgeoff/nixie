@@ -202,6 +202,14 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/instructions": {
+      "name": "@heynixie/instructions",
+      "version": "0.0.0",
+      "dependencies": {
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "packages/memory": {
       "name": "@heynixie/memory",
       "version": "0.0.0",
@@ -238,6 +246,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
@@ -247,6 +256,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
@@ -382,6 +392,23 @@
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+      },
+    },
+    "testbeds/instructions": {
+      "name": "@heynixie/instructions-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/instructions": "workspace:*",
+        "@heynixie/memory": "workspace:*",
+        "@heynixie/model-loop": "workspace:*",
+        "@heynixie/notebook": "workspace:*",
+        "@heynixie/reminders": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "@zgeoff/std": "catalog:",
       },
     },
     "testbeds/memory": {
@@ -682,6 +709,10 @@
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
 
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
+
+    "@heynixie/instructions": ["@heynixie/instructions@workspace:packages/instructions"],
+
+    "@heynixie/instructions-testbed": ["@heynixie/instructions-testbed@workspace:testbeds/instructions"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:packages/memory"],
 

@@ -5,6 +5,9 @@ export interface TaskSpec {
   readonly taskID: string;
   readonly brief: string;
 
+  // The task's own system prompt, in place of the loop's.
+  readonly system?: string;
+
   // The task's own tools, in place of the loop's.
   readonly tools?: readonly ToolSpec[];
 
@@ -39,6 +42,7 @@ export function buildTaskThread(inbox: Conversation, spec: TaskSpec): Thread {
 
       spec.seen?.push(end);
     },
+    ...(spec.system === undefined ? {} : { system: spec.system }),
     ...(spec.tools === undefined ? {} : { tools: spec.tools }),
     read: (afterMessageID) =>
       Promise.resolve({
