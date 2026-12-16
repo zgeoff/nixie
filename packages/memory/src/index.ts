@@ -25,6 +25,7 @@ export type {
   KeywordIndex,
   KeywordMatch,
   KeywordQuery,
+  Labels,
   Memory,
   MemoryEvent,
   MemoryEventKind,
