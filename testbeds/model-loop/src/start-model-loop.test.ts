@@ -637,3 +637,50 @@ test('it offers a task thread only its own tools', async () => {
 
   expect(ctx.requests[0]?.tools.map((tool) => tool.name)).toStrictEqual(['notes_write']);
 });
+
+test("it gives each thread its own system prompt, and a thread that sets none the loop's", async () => {
+  const ctx = await setupTest(
+    [
+      {
+        text: 'Watered.',
+        when: (request) =>
+          request.messages.some(
+            (message) => message.role === 'user' && message.text === 'Water the plants.',
+          ),
+      },
+      {
+        text: 'Fed.',
+        when: (request) =>
+          request.messages.some(
+            (message) => message.role === 'user' && message.text === 'Feed the cat.',
+          ),
+      },
+      {
+        text: 'Hello.',
+        when: (request) =>
+          request.messages.some((message) => message.role === 'user' && message.text === 'Hi.'),
+      },
+    ],
+    {
+      tasks: [
+        { taskID: 'plants', brief: 'Water the plants.', system: 'You are the plants task.' },
+        { taskID: 'cat', brief: 'Feed the cat.' },
+      ],
+    },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+
+  const systems = ctx.requests.map((request) => {
+    const [first] = request.messages;
+
+    return [first?.role === 'user' ? first.text : null, request.system];
+  });
+
+  expect(systems).toIncludeSameMembers([
+    ['Water the plants.', 'You are the plants task.'],
+    ['Feed the cat.', 'You are a helpful assistant.'],
+    ['Hi.', 'You are a helpful assistant.'],
+  ]);
+});

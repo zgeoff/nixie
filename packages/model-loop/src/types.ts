@@ -75,8 +75,9 @@ export interface Thread {
   // The subject type of a receipt, so forgetting the delivered reply erases the transcript copy.
   readonly receiptType: string;
 
-  // The tools and the dispatch of this thread, such as a task's narrower grant. A thread that sets
-  // neither uses the loop's own.
+  // The system prompt, the tools and the dispatch of this thread, such as a task's own frame and
+  // narrower grant. A thread that leaves one out uses the loop's own.
+  readonly system?: string;
   readonly tools?: readonly ToolSpec[];
   readonly dispatch?: Dispatch;
 
