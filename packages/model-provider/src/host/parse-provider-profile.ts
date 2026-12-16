@@ -1,3 +1,4 @@
+import { BlockList, isIPv4 } from 'node:net';
 import { isOneOf, isRecord } from '@zgeoff/std';
 import type { Effort, ProviderAPI, ProviderCredential, ProviderProfile } from '../types.ts';
 
@@ -97,14 +98,21 @@ function pickBaseURLIssue(baseURL: unknown): string | null {
   return null;
 }
 
-const PRIVATE_IPV4 = [/^127\./u, /^10\./u, /^192\.168\./u, /^172\.(?:1[6-9]|2\d|3[01])\./u];
+// Only an address literal counts: a DNS name that starts like a private address can resolve
+// anywhere. The URL parser already writes forms such as 0x7f000001 as 127.0.0.1.
+const LOCAL_IPV4 = new BlockList();
+
+LOCAL_IPV4.addSubnet('127.0.0.0', 8, 'ipv4');
+LOCAL_IPV4.addSubnet('10.0.0.0', 8, 'ipv4');
+LOCAL_IPV4.addSubnet('172.16.0.0', 12, 'ipv4');
+LOCAL_IPV4.addSubnet('192.168.0.0', 16, 'ipv4');
 
 function isLocalHost(hostname: string): boolean {
-  return (
-    hostname === 'localhost' ||
-    hostname === '[::1]' ||
-    PRIVATE_IPV4.some((pattern) => pattern.test(hostname))
-  );
+  if (hostname === 'localhost' || hostname === '[::1]') {
+    return true;
+  }
+
+  return isIPv4(hostname) && LOCAL_IPV4.check(hostname, 'ipv4');
 }
 
 // A Claude plan takes the Messages API, and a ChatGPT plan the Responses API through the model

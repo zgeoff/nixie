@@ -40,6 +40,16 @@ test.each([
     credential: { kind: 'api_key' },
   },
   {
+    name: 'an http base URL on localhost',
+    overrides: { baseURL: 'http://localhost:8080' },
+    credential: { kind: 'api_key' },
+  },
+  {
+    name: 'an http base URL on the IPv6 loopback address',
+    overrides: { baseURL: 'http://[::1]:8080' },
+    credential: { kind: 'api_key' },
+  },
+  {
     name: 'an http base URL on a private network address',
     overrides: { baseURL: 'http://192.168.1.20/gateway' },
     credential: { kind: 'api_key' },
@@ -72,6 +82,17 @@ test.each([
     overrides: { baseURL: 'http://model.test' },
     issue: 'use https',
   },
+  ...[
+    'http://127.0.0.1.nip.io',
+    'http://10.evil.example',
+    'http://192.168.attacker.example/x',
+    'http://172.16.x.example',
+    'http://172.32.0.1',
+  ].map((baseURL) => ({
+    name: `an http base URL to ${baseURL}, a name or address that is not private`,
+    overrides: { baseURL },
+    issue: 'use https',
+  })),
   { name: 'a maxTokens of 0', overrides: { maxTokens: 0 }, issue: 'set maxTokens' },
   {
     name: 'a base URL that is not http',
