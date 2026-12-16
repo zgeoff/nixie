@@ -34,12 +34,62 @@ export async function runSubmitClick(tab: Tab, request: SubmitRequest): Promise<
   return { kind: 'clicked', pageTotal };
 }
 
+// A checkout redraws parts of the page for a while after the card is typed, such as its shipping
+// line, and a redraw between the arm and the click cancels the click
+const guardedTries = 3;
+
+// Presses the control once the page's text holds still, and presses again while the page cancelled
+// only on a change that left the total as it was. A changed total ends at once.
+async function runGuardedClick(
+  tab: Tab,
+  request: SubmitRequest,
+  triesLeft = guardedTries,
+): Promise<SubmitClick> {
+  await awaitSteadyText(tab);
+
+  const click = await runGuardedTry(tab, request);
+
+  if (click.kind === 'clicked' || click.reason === 'total_changed' || triesLeft <= 1) {
+    return click;
+  }
+
+  return runGuardedClick(tab, request, triesLeft - 1);
+}
+
+// how often the text is read, and how long it may keep changing before the click goes ahead anyway
+const steadyPollMs = 250;
+const steadyLimitMs = 3000;
+
+// Waits until the page's text reads the same twice in a row. A page that never holds still gets its
+// click armed on the text of the moment, which the guard then compares as before.
+async function awaitSteadyText(tab: Tab): Promise<void> {
+  const key = `__nixieText${crypto.randomUUID().replaceAll('-', '')}`;
+
+  await tab.page
+    .waitForFunction(buildSteadyScript(key), undefined, {
+      polling: steadyPollMs,
+      timeout: steadyLimitMs,
+    })
+    .catch(() => null);
+
+  await tab.page.evaluate(`delete window[${JSON.stringify(key)}]`).catch(() => null);
+}
+
+function buildSteadyScript(key: string): string {
+  return `(() => {
+  const text = document.body ? document.body.innerText : '';
+  const isSame = window[${JSON.stringify(key)}] === text;
+  window[${JSON.stringify(key)}] = text;
+  return isSame;
+})()`;
+}
+
 // the longest the guarded click waits for the control, which took a trial click a moment before
 const clickNowMs = 1000;
 
 // Reads the page's text and arms a listener that runs before the page's own and cancels the click
 // unless the text is still the same. A click that can't happen at once goes out on no changed page.
-async function runGuardedClick(tab: Tab, request: SubmitRequest): Promise<SubmitClick> {
+async function runGuardedTry(tab: Tab, request: SubmitRequest): Promise<SubmitClick> {
   const page = tab.page;
 
   // a key the page can't guess, so it can neither read nor set the guard's outcome

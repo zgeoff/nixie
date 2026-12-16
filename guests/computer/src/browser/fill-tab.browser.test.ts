@@ -186,6 +186,15 @@ async function setupTest() {
         } });</script></body></html>`,
         html,
       ),
+      '/redraws-at-click': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p><p id="s">Shipping: calculating</p>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form>
+        <script>let isArmed = false;
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
+          if (!isArmed) { isArmed = true; document.getElementById('s').textContent = 'Shipping: €2.00'; }
+        } });</script></body></html>`,
+        html,
+      ),
       '/disables-at-click': new Response(
         `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
         <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
@@ -1277,6 +1286,17 @@ test.each([
     { kind: 'fill-refused', reason: row.reason, hasFilled: true },
     [],
     ['||'],
+  ]);
+});
+
+test('it presses again and pays when the page redraws other text at the click but keeps the total', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/redraws-at-click');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted]).toMatchObject([
+    { kind: 'filled', isNavigated: true, pageTotal: '8.00 EUR' },
+    ['n=4242424242424242&e=12%2F30&c=737'],
   ]);
 });
 
