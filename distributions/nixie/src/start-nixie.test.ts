@@ -1099,3 +1099,138 @@ test('it still shows the assistant the content of its formerly private versions'
     },
   });
 });
+
+test('it fails the owner reminder list, naming the event, when a reminder text payload is damaged', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const startMs = Date.UTC(2031, 6, 12, 8);
+
+  const set = await ctx.setReminderAndStop(startMs, 'water the fig', startMs + 600_000);
+
+  ctx.withStoppedStore((store) => {
+    seedDamagedPayload(store, set.setEventID);
+  });
+
+  const started = await ctx.startHostAt(startMs + 60_000);
+  const listed = await started.client.call('reminders.list', { include: 'all' });
+
+  expect(listed).toStrictEqual({ kind: 'failed', reason: expect.stringContaining(set.setEventID) });
+});
+
+test('it records a failed delivery, and posts nothing, when a due reminder text payload is damaged', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const startMs = Date.UTC(2031, 6, 12, 8);
+
+  const set = await ctx.setReminderAndStop(startMs, 'water the fig', startMs + 600_000);
+
+  ctx.withStoppedStore((store) => {
+    seedDamagedPayload(store, set.setEventID);
+  });
+
+  const started = await ctx.startHostAt(startMs + 3_600_000);
+
+  await started.host.idle();
+
+  expect({
+    failed: started.countKind('reminders.delivery-failed'),
+    delivered: started.countKind('reminders.delivered'),
+    received: started.countKind('conversation.received'),
+  }).toStrictEqual({ failed: 1, delivered: 0, received: 0 });
+});
+
+test('it shows a message whose payload is damaged as damaged, naming the event, among readable ones', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const startMs = Date.UTC(2031, 6, 12, 8);
+
+  const first = await ctx.startHostAt(startMs);
+
+  await first.client.call('conversation.post', { text: 'the kiln cools by noon' });
+  await first.client.call('conversation.post', { text: 'the shelves arrive friday' });
+
+  const posted = first.host
+    .history({ limit: 500 })
+    .find((event) => event.kind === 'conversation.posted');
+
+  invariant(posted, 'no conversation.posted event');
+
+  const damagedID = posted.eventID;
+
+  await first.host.stop();
+
+  ctx.withStoppedStore((store) => {
+    seedDamagedPayload(store, damagedID);
+  });
+
+  const second = await ctx.startHostAt(startMs + 60_000);
+  const messages = await second.client.call('conversation.read', {});
+
+  expect(messages).toStrictEqual({
+    kind: 'done',
+    value: [
+      {
+        messageID: expect.any(String),
+        atMs: startMs,
+        author: { kind: 'actor', actorID: expect.any(String) },
+        state: 'damaged',
+        detail: expect.stringContaining(damagedID),
+      },
+      {
+        messageID: expect.any(String),
+        atMs: startMs,
+        author: { kind: 'actor', actorID: expect.any(String) },
+        state: 'present',
+        text: 'the shelves arrive friday',
+      },
+    ],
+  });
+});
+
+test('it fails a note read, naming the event, when the note content payload is damaged', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const startMs = Date.UTC(2031, 6, 12, 8);
+
+  const first = await ctx.startHostAt(startMs);
+
+  const written = await first.client.call('notebook.write', {
+    title: 'kiln log',
+    body: 'cone six, slow cool',
+    tags: [],
+    isPrivate: false,
+  });
+
+  invariant(
+    written.kind === 'done' && written.value.kind === 'written',
+    'the note was not written',
+  );
+
+  const writtenEvent = first.host
+    .history({ limit: 500 })
+    .find((event) => event.kind === 'notebook.written');
+
+  invariant(writtenEvent, 'no notebook.written event');
+
+  await first.host.stop();
+
+  ctx.withStoppedStore((store) => {
+    seedDamagedPayload(store, writtenEvent.eventID);
+  });
+
+  const second = await ctx.startHostAt(startMs + 60_000);
+  const read = await second.client.call('notebook.read', { noteID: written.value.noteID });
+
+  expect(read).toStrictEqual({
+    kind: 'failed',
+    reason: expect.stringContaining(writtenEvent.eventID),
+  });
+});
