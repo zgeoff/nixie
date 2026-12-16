@@ -37,7 +37,10 @@
       "dependencies": {
         "@heynixie/conversation": "workspace:*",
         "@heynixie/core": "workspace:*",
+        "@heynixie/encoder-onnx": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/memory": "workspace:*",
+        "@heynixie/model-loop": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/scheduling": "workspace:*",
@@ -57,8 +60,10 @@
       },
       "dependencies": {
         "@heynixie/nixie": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
+        "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
       },

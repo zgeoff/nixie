@@ -15,7 +15,10 @@
   "dependencies": {
     "@heynixie/conversation": "workspace:*",
     "@heynixie/core": "workspace:*",
+    "@heynixie/encoder-onnx": "workspace:*",
     "@heynixie/events": "workspace:*",
+    "@heynixie/memory": "workspace:*",
+    "@heynixie/model-loop": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
