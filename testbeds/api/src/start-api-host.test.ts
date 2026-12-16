@@ -560,7 +560,13 @@ test('it names the task and job that asked for a held call, from the call and no
     asked: listed.holds.map((hold) => [hold.operation, hold.actor, hold.context]),
   }).toStrictEqual({
     held: 'held',
-    asked: [['notes.write', 'assistant', { taskID: 'task-seedlings', jobID: 'job-weekly-check' }]],
+    asked: [
+      [
+        'notes.write',
+        'assistant',
+        { taskID: 'task-seedlings', taskName: null, jobID: 'job-weekly-check' },
+      ],
+    ],
   });
 });
 
@@ -607,7 +613,7 @@ test('it lists a held call with its feature card, approves it once, and refuses 
           atMs: expect.any(Number),
           actor: 'assistant',
           cardHash: expect.any(String),
-          context: { taskID: null, jobID: null },
+          context: { taskID: null, taskName: null, jobID: null },
           card: {
             sentence: 'Write a note',
             fields: [{ label: 'Text', value: 'my passport number is X1234567' }],
