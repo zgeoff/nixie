@@ -40,7 +40,7 @@ test.each<NotebookEvent>([
     payload: { to: { kind: 'event', eventID: 'e-9' }, type: 'cites', reason: 'the order' },
   },
 ])('it accepts a well-formed $kind', (event) => {
-  const payload: JsonObject = { ...event.payload };
+  const payload: JsonObject = { ...structuredClone(event.payload) };
 
   expect(parseNotebookEvent(event.kind, payload)).toStrictEqual({
     kind: 'valid',
