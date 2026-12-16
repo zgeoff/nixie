@@ -1,6 +1,6 @@
 # Builds one nixie image for linux/amd64 from the checkout and pushes it by digest only, with no
-# tag, to the registry the caller names, such as the job's own local registry. Buildx's own provenance and SBOM stay off, so the push is a single image manifest with one
-# digest for impd, Renovate and the attestation subject. The caller sets up Buildx and logs in.
+# tag, to the registry the caller names. Buildx's own provenance and SBOM stay off, so the push is a
+# single image manifest whose one digest the caller's checks name. The caller sets up Buildx.
 name: Build an image
 description: Build one nixie image and push it by digest
 

@@ -42,6 +42,12 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
     failures.push(`a start with no root key was not refused: ${seen.missingKey.output}`);
   }
 
+  for (const [index, run] of seen.deliveryRuns.entries()) {
+    if (run.exitCode !== 0 || !run.output.startsWith('running ')) {
+      failures.push(`delivery run ${index + 1} exited ${run.exitCode}: ${run.output}`);
+    }
+  }
+
   if (seen.delivered.join('\n') !== reminderText) {
     failures.push(`the image delivered [${seen.delivered.join(' | ')}], not the due reminder once`);
   }

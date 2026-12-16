@@ -157,23 +157,18 @@ async function runDeliveryCheck(image: string, folder: string) {
     ...hardened,
     '--user',
     `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
-    '-e',
-    'NIXIE_DATA_PATH=/data/nixie.db',
     '-v',
     `${dataFolder}:/data`,
     '-v',
     `${config.rootKeyPath}:${keyMount}:ro`,
   ];
 
-  await runUntilStopped(image, asHost);
-
+  const firstRun = await runUntilStopped(image, asHost);
   const delivered = await readReminderTexts(config, heldBack);
-
-  await runUntilStopped(image, asHost);
-
+  const secondRun = await runUntilStopped(image, asHost);
   const deliveredAfterRestart = await readReminderTexts(config, heldBack);
 
-  return { delivered, deliveredAfterRestart };
+  return { deliveryRuns: [firstRun, secondRun], delivered, deliveredAfterRestart };
 }
 
 type OwnerClient = ReturnType<

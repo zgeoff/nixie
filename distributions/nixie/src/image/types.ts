@@ -14,6 +14,9 @@ export interface ImageObservations {
   readonly wrongKey: RunResult;
   readonly missingKey: RunResult;
 
+  // The two container runs on the host-seeded store, whose texts are read below.
+  readonly deliveryRuns: readonly RunResult[];
+
   // The texts the reminders sender posted, read on the host after each container run.
   readonly delivered: readonly string[];
   readonly deliveredAfterRestart: readonly string[];

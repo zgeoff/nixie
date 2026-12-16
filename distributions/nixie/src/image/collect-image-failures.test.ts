@@ -21,6 +21,16 @@ function setupTest() {
       exitCode: 1,
       output: 'start failed at build: missing-root: put the 32-byte root key at /k',
     },
+    deliveryRuns: [
+      {
+        exitCode: 0,
+        output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+      },
+      {
+        exitCode: 0,
+        output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+      },
+    ],
     delivered: [reminderText],
     deliveredAfterRestart: [reminderText],
   };
@@ -76,6 +86,22 @@ test.each<[string, Partial<ImageObservations>, string]>([
     'starts with no root key',
     { missingKey: { exitCode: 0, output: 'running x' } },
     'a start with no root key was not refused: running x',
+  ],
+  [
+    'fails to start on the seeded store',
+    {
+      deliveryRuns: [
+        {
+          exitCode: 1,
+          output: 'start failed at check: key-mismatched: the key ring does not open this log',
+        },
+        {
+          exitCode: 0,
+          output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+        },
+      ],
+    },
+    'delivery run 1 exited 1: start failed at check: key-mismatched: the key ring does not open this log',
   ],
   [
     'never delivers the reminder',
