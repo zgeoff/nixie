@@ -106,8 +106,9 @@ function buildSetFact(record: V1Record, payload: JsonObject): SetFact | null {
   };
 }
 
-// v1 stores a trigger as JSON with sorted keys, so the record's trigger compares equal to the row's.
-function toCanonicalJSON(value: unknown): string {
+// v1 stores a trigger as JSON with sorted keys, so the record's trigger compares equal to the row's,
+// and hashes a version as the same canonical JSON.
+export function toCanonicalJSON(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map((item) => toCanonicalJSON(item)).join(',')}]`;
   }

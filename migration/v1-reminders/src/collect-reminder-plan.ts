@@ -1,4 +1,5 @@
-import { parseReminderRecords } from './parse-reminder-records';
+import { parseReminderEvent } from '@heynixie/reminders';
+import { parseReminderRecords, toCanonicalJSON } from './parse-reminder-records';
 import type {
   Excluded,
   FireFact,
@@ -185,6 +186,13 @@ function pickReminder(facts: ReminderFacts): Picked {
     );
   }
 
+  if (facts.version !== undefined && buildVersionHash(facts.version) !== row.reminder_hash) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has a version whose name, note and trigger don't hash to its reminder hash. Restore the v1 data from a backup taken by v1, and import again.`,
+    );
+  }
+
   if (trigger.kind === 'repeating') {
     return row.state === 'active'
       ? refuse(
@@ -231,6 +239,21 @@ function pickReminder(facts: ReminderFacts): Picked {
         };
   }
 
+  const parsed = parseReminderEvent('reminders.set', {
+    reminderID: row.reminder_id,
+    occurrenceID: 'planned',
+    ownerID: 'owner',
+    text,
+    dueAtMs: trigger.dueAtMs,
+  });
+
+  if (parsed.kind === 'invalid') {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} can't become a v2 reminder: ${parsed.issue}. Restore the v1 data from a backup taken by v1, and import again.`,
+    );
+  }
+
   return {
     kind: 'imported',
     reminder: {
@@ -275,12 +298,60 @@ function parseTrigger(text: string): Trigger {
     return { kind: 'repeating' };
   }
 
-  const dueAtMs =
-    'at' in parsed && typeof parsed.at === 'string' ? Date.parse(parsed.at) : Number.NaN;
+  const dueAtMs = 'at' in parsed && typeof parsed.at === 'string' ? parseInstant(parsed.at) : null;
 
-  return Number.isSafeInteger(dueAtMs) && dueAtMs > 0
-    ? { kind: 'once', dueAtMs }
-    : { kind: 'unreadable' };
+  return dueAtMs !== null && dueAtMs > 0 ? { kind: 'once', dueAtMs } : { kind: 'unreadable' };
+}
+
+const instantPattern =
+  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?(?:Z|[+-](?<offsetHours>\d{2}):(?<offsetMinutes>\d{2}))$/u;
+
+// v1 accepts only an ISO 8601 date-time with Z or an offset, and only a real calendar date, so a
+// value such as February 30 is damage that JavaScript's lenient parser would roll into March.
+function parseInstant(text: string): number | null {
+  const groups = instantPattern.exec(text)?.groups;
+
+  if (groups === undefined) {
+    return null;
+  }
+
+  const year = Number(groups['year']);
+  const month = Number(groups['month']);
+  const day = Number(groups['day']);
+  const hour = Number(groups['hour']);
+  const minute = Number(groups['minute']);
+  const second = Number(groups['second'] ?? '0');
+  const offsetHours = Number(groups['offsetHours'] ?? '0');
+  const offsetMinutes = Number(groups['offsetMinutes'] ?? '0');
+
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+
+  const isRealDate =
+    calendar.getUTCFullYear() === year &&
+    calendar.getUTCMonth() === month - 1 &&
+    calendar.getUTCDate() === day;
+
+  const isRealTime =
+    hour < 24 && minute < 60 && second < 60 && offsetHours < 24 && offsetMinutes < 60;
+
+  const dueAtMs = Date.parse(text);
+
+  return isRealDate && isRealTime && Number.isSafeInteger(dueAtMs) ? dueAtMs : null;
+}
+
+// v1 hashes a version's content alone: the canonical JSON of its name, note and trigger.
+function buildVersionHash(version: V1VersionRow): string | null {
+  let trigger: unknown;
+
+  try {
+    trigger = JSON.parse(version.trigger);
+  } catch {
+    return null;
+  }
+
+  const content = { name: version.name, note: version.note, trigger };
+
+  return new Bun.CryptoHasher('sha256').update(toCanonicalJSON(content)).digest('hex');
 }
 
 // v1 marks an occurrence spent with its fire key, a fire or skip record, a withdrawn definition row
@@ -323,6 +394,19 @@ function pickOccurrence(
     return refuse(
       'reminder-state-inconsistent',
       `${label} was last updated at sequence ${row.updated_sequence}, but its newest record is ${newestSequence}. Start v1 once so its projections catch up.`,
+    );
+  }
+
+  const endings = [
+    ...(cancel === undefined ? [] : [cancel.sequence]),
+    ...fires.map((fact) => fact.sequence),
+    ...skips.map((fact) => fact.sequence),
+  ];
+
+  if (latest !== undefined && endings.some((sequence) => sequence < latest.sequence)) {
+    return refuse(
+      'reminder-state-inconsistent',
+      `${label} has a cancel, fire or skip record older than its newest set or update. Restore the v1 data from a backup taken by v1, and import again.`,
     );
   }
 

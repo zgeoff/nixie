@@ -36,7 +36,10 @@ export function buildV1ReminderSource(
   let sequence = 0;
 
   for (const oneOff of oneOffs) {
-    const hash = `hash-${oneOff.reminderID}`;
+    const hash = new Bun.CryptoHasher('sha256')
+      .update(JSON.stringify({ name: oneOff.name, note: oneOff.note, trigger: { at: oneOff.at } }))
+      .digest('hex');
+
     const trigger = JSON.stringify({ at: oneOff.at });
     const definitionID = `reminder:${oneOff.reminderID}`;
     const atMs = Date.parse(oneOff.at);

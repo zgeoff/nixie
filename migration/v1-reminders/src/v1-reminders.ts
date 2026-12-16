@@ -1,10 +1,10 @@
-import type { EventLog } from '@heynixie/events';
+import type { EventLog, Ref } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { REMINDER_SUBJECT_TYPE } from '@heynixie/reminders';
 import type { Sql, SqlValue } from '@heynixie/storage';
 import type { FeatureImporter, StagedStore, V1Source } from '@heynixie/v1-import/extension';
 import { buildReminderEvents } from './build-reminder-events';
-import type { StagedReminderEvent, StagedTimer } from './collect-reminder-mismatches';
+import type { StagedEvent, StagedItem, StagedTimer } from './collect-reminder-mismatches';
 import { collectReminderMismatches } from './collect-reminder-mismatches';
 import { collectReminderPlan } from './collect-reminder-plan';
 import { readV1ReminderSource } from './read-v1-reminder-source';
@@ -29,15 +29,18 @@ export function v1Reminders(): FeatureImporter {
   };
 }
 
-// A v1 value of a type its strict column can't hold breaks the source. Check reports it as a
-// refusal, so the import stops before any write with a reason.
+// A source missing a table or column the reminder importer reads, or holding a value its strict
+// column can't hold, is damaged. Check reports it as a refusal, so the import stops before any write.
 function readPlan(source: V1Source): ReminderPlan {
   let data: V1ReminderSource;
 
   try {
     data = readV1ReminderSource(source);
   } catch (error) {
-    if (!(error instanceof TypeError)) {
+    if (
+      !(error instanceof TypeError) &&
+      !(error instanceof Error && error.name === 'SQLiteError')
+    ) {
       throw error;
     }
 
@@ -45,8 +48,8 @@ function readPlan(source: V1Source): ReminderPlan {
       reminders: [],
       refusals: [
         {
-          code: 'reminder-state-inconsistent',
-          detail: `${error.message}. Restore the v1 data from a backup taken by v1, and import again.`,
+          code: 'source-damaged',
+          detail: `the v1 reminder tables can't be read: ${error.message}. Restore the v1 data from a backup taken by v1, and import again.`,
         },
       ],
       excluded: [],
@@ -105,53 +108,74 @@ function runReminderImport(source: V1Source, target: StagedStore) {
 function readMismatches(source: V1Source, target: StagedStore) {
   const plan = readPlan(source);
 
-  const staged = target.transaction((sql, log) => ({
-    events: new Map(
+  const staged = target.transaction((sql, log) => {
+    const events = new Map(
       plan.reminders.map((reminder) => [
         reminder.reminderID,
-        readReminderEvents(sql, log, reminder.reminderID),
+        readSubjectEvents(sql, log, { type: REMINDER_SUBJECT_TYPE, id: reminder.reminderID }),
       ]),
-    ),
-    timers: sql
-      .all('SELECT key, topic, due_at_ms, next_try_at_ms, state, payload FROM scheduling_timers')
-      .map((row) => parseTimerRow(row)),
-    stagedReminderIDs: readStagedReminderIDs(sql, log),
-  }));
+    );
 
-  return collectReminderMismatches(plan.reminders, staged);
+    const timerKeys = [...events.values()].flatMap((reminderEvents) => {
+      const occurrenceID = reminderEvents[0]?.payload?.['occurrenceID'];
+
+      return typeof occurrenceID === 'string' ? [`reminders/${occurrenceID}`] : [];
+    });
+
+    return {
+      events,
+      timerEvents: new Map(
+        timerKeys.map((key) => [key, readSubjectEvents(sql, log, { type: 'timer', id: key })]),
+      ),
+      timers: sql
+        .all(
+          'SELECT key, topic, set_event_id, due_at_ms, next_try_at_ms, state FROM scheduling_timers',
+        )
+        .map((row) => parseTimerRow(row)),
+      items: sql
+        .all('SELECT reminder_id, occurrence_id, owner_id, due_at_ms, state FROM reminders_items')
+        .map((row) => parseItemRow(row)),
+    };
+  });
+
+  return collectReminderMismatches(plan.reminders, staged, {
+    actors: target.actors,
+    eventIDOf: (sequence) => target.eventIDOf(sequence),
+  });
 }
 
 const pageSize = 1000;
 
-function readReminderEvents(
-  sql: Sql,
-  log: EventLog,
-  reminderID: string,
-): readonly StagedReminderEvent[] {
-  return log
-    .read(sql, { subject: { type: REMINDER_SUBJECT_TYPE, id: reminderID }, limit: pageSize })
-    .map((event) => {
-      const payload = log.readPayload(sql, event.eventID);
+// Reads one subject's events, with their payloads opened through the event log.
+function readSubjectEvents(sql: Sql, log: EventLog, subject: Ref): readonly StagedEvent[] {
+  return log.read(sql, { subject, limit: pageSize }).map((event) => {
+    const payload = log.readPayload(sql, event.eventID);
 
-      return {
-        kind: event.kind,
-        origin: event.origin,
-        payload: payload.kind === 'present' ? payload.payload : null,
-      };
-    });
+    return {
+      eventID: event.eventID,
+      kind: event.kind,
+      atMs: event.atMs,
+      actorID: event.actorID,
+      subject: event.subject,
+      references: event.references,
+      origin: event.origin,
+      payload: payload.kind === 'present' ? payload.payload : null,
+    };
+  });
 }
 
 function parseTimerRow(row: Readonly<Record<string, SqlValue>>): StagedTimer {
   const key = row['key'];
   const topic = row['topic'];
+  const setEventID = row['set_event_id'];
   const dueAtMs = row['due_at_ms'];
   const nextTryAtMs = row['next_try_at_ms'];
   const state = row['state'];
-  const payload = row['payload'];
 
   if (
     typeof key !== 'string' ||
     typeof topic !== 'string' ||
+    typeof setEventID !== 'string' ||
     typeof dueAtMs !== 'number' ||
     typeof nextTryAtMs !== 'number' ||
     typeof state !== 'string'
@@ -164,30 +188,37 @@ function parseTimerRow(row: Readonly<Record<string, SqlValue>>): StagedTimer {
   return {
     key,
     topic,
+    set_event_id: setEventID,
     due_at_ms: dueAtMs,
     next_try_at_ms: nextTryAtMs,
     state,
-    payload: typeof payload === 'string' ? payload : null,
   };
 }
 
-// Pages through the whole staged log, because the log reads by subject or by position only.
-function readStagedReminderIDs(sql: Sql, log: EventLog): readonly string[] {
-  const reminderIDs = new Set<string>();
+function parseItemRow(row: Readonly<Record<string, SqlValue>>): StagedItem {
+  const reminderID = row['reminder_id'];
+  const occurrenceID = row['occurrence_id'];
+  const ownerID = row['owner_id'];
+  const dueAtMs = row['due_at_ms'];
+  const state = row['state'];
 
-  let afterSeq = 0;
-  let page = log.read(sql, { afterSeq, limit: pageSize });
-
-  while (page.length > 0) {
-    for (const event of page) {
-      if (event.subject.type === REMINDER_SUBJECT_TYPE) {
-        reminderIDs.add(event.subject.id);
-      }
-    }
-
-    afterSeq = page.at(-1)?.seq ?? afterSeq;
-    page = page.length < pageSize ? [] : log.read(sql, { afterSeq, limit: pageSize });
+  if (
+    typeof reminderID !== 'string' ||
+    typeof occurrenceID !== 'string' ||
+    typeof ownerID !== 'string' ||
+    typeof dueAtMs !== 'number' ||
+    typeof state !== 'string'
+  ) {
+    throw new TypeError(
+      `reminders_items holds a row of an unexpected shape: ${JSON.stringify(reminderID)}`,
+    );
   }
 
-  return [...reminderIDs];
+  return {
+    reminder_id: reminderID,
+    occurrence_id: occurrenceID,
+    owner_id: ownerID,
+    due_at_ms: dueAtMs,
+    state,
+  };
 }

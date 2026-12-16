@@ -1,65 +1,76 @@
+import type { JsonObject, Ref, Reference } from '@heynixie/events';
+import type { ImportRecord } from '@heynixie/events/import';
+import { REMINDER_SUBJECT_TYPE } from '@heynixie/reminders';
 import type { Mismatch } from '@heynixie/v1-import/extension';
+import { match } from 'ts-pattern';
+import type { EventIdentity } from './build-reminder-events';
+import { buildReminderEvents } from './build-reminder-events';
+import { toCanonicalJSON } from './parse-reminder-records';
 import type { ImportedReminder } from './types';
 
-export interface StagedReminderEvent {
+export interface StagedEvent {
+  readonly eventID: string;
   readonly kind: string;
+  readonly atMs: number;
+  readonly actorID: string;
+  readonly subject: Ref;
+  readonly references: readonly Reference[];
   readonly origin: string;
-  readonly payload: Readonly<Record<string, unknown>> | null;
+  readonly payload: JsonObject | null;
 }
 
+// The structural columns of a scheduling timer; its payload lives only in its sealed event.
 export interface StagedTimer {
   readonly key: string;
   readonly topic: string;
+  readonly set_event_id: string;
   readonly due_at_ms: number;
   readonly next_try_at_ms: number;
   readonly state: string;
-  readonly payload: string | null;
+}
+
+// The structural columns of the reminders projection; its text lives only in sealed events.
+export interface StagedItem {
+  readonly reminder_id: string;
+  readonly occurrence_id: string;
+  readonly owner_id: string;
+  readonly due_at_ms: number;
+  readonly state: string;
 }
 
 export interface StagedReminders {
-  // the events whose subject is each v1 reminder, in seq order; a timer's subject is the timer
-  readonly events: ReadonlyMap<string, readonly StagedReminderEvent[]>;
-  readonly timers: readonly StagedTimer[];
+  // the events whose subject is each v1 reminder, in seq order
+  readonly events: ReadonlyMap<string, readonly StagedEvent[]>;
 
-  // every reminder the staged store holds events for, whether v1 has it or not
-  readonly stagedReminderIDs: readonly string[];
+  // the events whose subject is each reminder timer, by timer key, in seq order
+  readonly timerEvents: ReadonlyMap<string, readonly StagedEvent[]>;
+  readonly timers: readonly StagedTimer[];
+  readonly items: readonly StagedItem[];
 }
 
-// Compares the staged store with what v1 says each reminder is. A pending occurrence must have one
-// pending timer at its original due time, under its own occurrence key and naming that occurrence.
-// A spent one must have its ending for that occurrence and no timer, so it cannot deliver again.
+// Each staged event must match, field for field, the one the importer builds from v1, and so must
+// the timer and projection rows they fold into. A pending occurrence has one pending timer at its
+// original due time; a spent one has its ending and no timer, so it cannot deliver again.
 export function collectReminderMismatches(
   reminders: readonly ImportedReminder[],
   staged: StagedReminders,
+  identity: Omit<EventIdentity, 'newID'>,
 ): readonly Mismatch[] {
   const mismatches: Mismatch[] = [];
   const reminderTimers = staged.timers.filter((timer) => timer.topic === 'reminders');
 
-  const timerReminders = reminderTimers.map((timer) => ({
-    timer,
-    payload: parseTimerPayload(timer.payload),
-  }));
-
+  const items = new Map(staged.items.map((item) => [item.reminder_id, item]));
   const expectedIDs = new Set(reminders.map((reminder) => reminder.reminderID));
 
   const pendingCount = reminders.filter(
     (reminder) => reminder.occurrence.kind === 'pending',
   ).length;
 
-  for (const reminderID of staged.stagedReminderIDs) {
-    if (!expectedIDs.has(reminderID)) {
+  for (const item of staged.items) {
+    if (!expectedIDs.has(item.reminder_id)) {
       mismatches.push({
-        what: `reminder ${reminderID}`,
+        what: `reminder ${item.reminder_id}`,
         detail: 'is staged, and v1 has no such reminder to import',
-      });
-    }
-  }
-
-  for (const entry of timerReminders) {
-    if (entry.payload === null) {
-      mismatches.push({
-        what: `timer ${entry.timer.key}`,
-        detail: 'has a payload that names no reminder',
       });
     }
   }
@@ -67,69 +78,42 @@ export function collectReminderMismatches(
   for (const reminder of reminders) {
     const label = `reminder ${reminder.reminderID}`;
     const events = staged.events.get(reminder.reminderID) ?? [];
-    const kinds = events.map((event) => event.kind);
-    const expectedKinds = pickExpectedKinds(reminder);
-    const [set, ending] = events;
+    const occurrenceID = events[0]?.payload?.['occurrenceID'];
 
-    if (
-      kinds.join(',') !== expectedKinds.join(',') ||
-      events.some((event) => event.origin !== 'imported')
-    ) {
-      mismatches.push({
-        what: label,
-        detail: `has events [${kinds.join(', ')}], expected [${expectedKinds.join(', ')}], all imported`,
-      });
-
+    if (typeof occurrenceID !== 'string' || occurrenceID === '') {
+      mismatches.push({ what: label, detail: 'has no reminders.set that names an occurrence' });
       continue;
     }
 
-    const occurrenceID = set?.payload?.['occurrenceID'];
+    const expected = buildReminderEvents(reminder, { ...identity, newID: () => occurrenceID });
+    const timerKey = `reminders/${occurrenceID}`;
 
-    if (
-      set?.payload?.['reminderID'] !== reminder.reminderID ||
-      set.payload['text'] !== reminder.text ||
-      set.payload['dueAtMs'] !== reminder.dueAtMs ||
-      typeof occurrenceID !== 'string'
-    ) {
-      mismatches.push({
-        what: label,
-        detail: 'its reminders.set does not hold the v1 text and original due time',
-      });
+    const differences = [
+      ...collectEventDifferences(
+        'reminder events',
+        events,
+        expected.records.filter((record) => record.subject.type === REMINDER_SUBJECT_TYPE),
+      ),
+      ...collectEventDifferences(
+        'timer events',
+        staged.timerEvents.get(timerKey) ?? [],
+        expected.records.filter((record) => record.subject.type !== REMINDER_SUBJECT_TYPE),
+      ),
+      ...collectTimerDifferences(
+        reminder,
+        reminderTimers.filter((timer) => timer.key === timerKey),
+        staged.timerEvents.get(timerKey)?.[0]?.eventID,
+      ),
+      ...collectItemDifferences(
+        reminder,
+        occurrenceID,
+        identity.actors.ownerID,
+        items.get(reminder.reminderID),
+      ),
+    ];
 
-      continue;
-    }
-
-    if (ending !== undefined && ending.payload?.['occurrenceID'] !== occurrenceID) {
-      mismatches.push({ what: label, detail: `its ${ending.kind} names another occurrence` });
-      continue;
-    }
-
-    const timers = timerReminders.filter(
-      (entry) => entry.payload?.reminderID === reminder.reminderID,
-    );
-
-    if (reminder.occurrence.kind === 'pending') {
-      const [entry] = timers;
-
-      const isArmed =
-        timers.length === 1 &&
-        entry?.timer.key === `reminders/${occurrenceID}` &&
-        entry.payload?.occurrenceID === occurrenceID &&
-        entry.timer.state === 'pending' &&
-        entry.timer.due_at_ms === reminder.dueAtMs &&
-        entry.timer.next_try_at_ms === reminder.dueAtMs;
-
-      if (!isArmed) {
-        mismatches.push({
-          what: label,
-          detail: `is pending in v1 and needs one pending timer for its occurrence at ${new Date(reminder.dueAtMs).toISOString()}; found ${timers.length}`,
-        });
-      }
-    } else if (timers.length > 0) {
-      mismatches.push({
-        what: label,
-        detail: `is ${reminder.occurrence.kind} in v1 and must have no timer; found ${timers.length}`,
-      });
+    for (const detail of differences) {
+      mismatches.push({ what: label, detail });
     }
   }
 
@@ -143,38 +127,107 @@ export function collectReminderMismatches(
   return mismatches;
 }
 
-interface TimerPayload {
-  readonly reminderID: string;
-  readonly occurrenceID: unknown;
+const comparedFields = [
+  'kind',
+  'atMs',
+  'actorID',
+  'subject',
+  'references',
+  'origin',
+  'payload',
+] as const;
+
+function collectEventDifferences(
+  what: string,
+  events: readonly StagedEvent[],
+  expected: readonly ImportRecord[],
+): readonly string[] {
+  if (events.length !== expected.length) {
+    return [
+      `has ${events.length} ${what} [${events.map((event) => event.kind).join(', ')}], expected ${expected.length} [${expected.map((record) => record.kind).join(', ')}]`,
+    ];
+  }
+
+  return events.flatMap((event, index) => {
+    const record = expected[index];
+
+    if (record === undefined) {
+      return [];
+    }
+
+    const wanted = {
+      kind: record.kind,
+      atMs: record.atMs,
+      actorID: record.actorID,
+      subject: record.subject,
+      references: record.references ?? [],
+      origin: 'imported',
+      payload: record.content.kind === 'present' ? record.content.payload : null,
+    };
+
+    const fields = comparedFields.filter(
+      (field) => toCanonicalJSON(event[field]) !== toCanonicalJSON(wanted[field]),
+    );
+
+    return fields.length === 0
+      ? []
+      : [`its ${record.kind} differs from v1 in ${fields.join(', ')}`];
+  });
 }
 
-// A payload that is not JSON naming a reminder is a mismatch to report, never a crash.
-function parseTimerPayload(payload: string | null): TimerPayload | null {
-  let parsed: unknown;
-
-  try {
-    parsed = payload === null ? null : JSON.parse(payload);
-  } catch {
-    return null;
+// A pending occurrence's timer row is the one its own scheduling.set event folded into.
+function collectTimerDifferences(
+  reminder: ImportedReminder,
+  timers: readonly StagedTimer[],
+  setEventID: string | undefined,
+): readonly string[] {
+  if (reminder.occurrence.kind !== 'pending') {
+    return timers.length === 0
+      ? []
+      : [`is ${reminder.occurrence.kind} in v1 and must have no timer; found ${timers.length}`];
   }
 
-  if (typeof parsed !== 'object' || parsed === null || !('reminderID' in parsed)) {
-    return null;
-  }
+  const [timer] = timers;
 
-  const occurrenceID = 'occurrenceID' in parsed ? parsed.occurrenceID : null;
+  const isArmed =
+    timers.length === 1 &&
+    timer !== undefined &&
+    timer.set_event_id === setEventID &&
+    timer.state === 'pending' &&
+    timer.due_at_ms === reminder.dueAtMs &&
+    timer.next_try_at_ms === reminder.dueAtMs;
 
-  return typeof parsed.reminderID === 'string'
-    ? { reminderID: parsed.reminderID, occurrenceID }
-    : null;
+  return isArmed
+    ? []
+    : [
+        `is pending in v1 and needs one pending timer for its occurrence at ${new Date(reminder.dueAtMs).toISOString()}; found ${timers.length}`,
+      ];
 }
 
-function pickExpectedKinds(reminder: ImportedReminder): readonly string[] {
-  const kind = reminder.occurrence.kind;
-
-  if (kind === 'pending') {
-    return ['reminders.set'];
+function collectItemDifferences(
+  reminder: ImportedReminder,
+  occurrenceID: string,
+  ownerID: string,
+  item: StagedItem | undefined,
+): readonly string[] {
+  if (item === undefined) {
+    return ['has no row in the reminders projection'];
   }
 
-  return ['reminders.set', kind === 'delivered' ? 'reminders.delivered' : 'reminders.cancelled'];
+  const state = match(reminder.occurrence.kind)
+    .with('pending', () => 'scheduled')
+    .with('delivered', () => 'delivered')
+    .with('skipped', 'cancelled', () => 'cancelled')
+    .exhaustive();
+
+  const fields = [
+    ...(item.occurrence_id === occurrenceID ? [] : ['occurrence']),
+    ...(item.owner_id === ownerID ? [] : ['owner']),
+    ...(item.due_at_ms === reminder.dueAtMs ? [] : ['due time']),
+    ...(item.state === state ? [] : ['state']),
+  ];
+
+  return fields.length === 0
+    ? []
+    : [`its reminders projection row differs from v1 in ${fields.join(', ')}`];
 }

@@ -304,6 +304,29 @@ test('it refuses a v1 value that its column type cannot hold before any write', 
   const refusals = await ctx.importer.check(ctx.source);
 
   expect(refusals).toStrictEqual([
-    { code: 'reminder-state-inconsistent', detail: expect.stringContaining('updated_sequence') },
+    { code: 'source-damaged', detail: expect.stringContaining('updated_sequence') },
+  ]);
+});
+
+test('it refuses a v1 source with no reminders table before any write', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-reminders-empty-'));
+
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+
+  const opened = openSqliteStore(join(folder, 'empty.db'));
+
+  invariant(opened.kind === 'opened', 'the empty copy opens');
+  onTestFinished(() => opened.store.close());
+
+  const source = {
+    head: { recordedAtMs: 0 },
+    all: (text: string) => opened.store.transaction((sql) => sql.all(text)),
+    get: (text: string) => opened.store.transaction((sql) => sql.get(text)),
+  };
+
+  const refusals = await v1Reminders().check(source);
+
+  expect(refusals).toStrictEqual([
+    { code: 'source-damaged', detail: expect.stringContaining('no such table') },
   ]);
 });

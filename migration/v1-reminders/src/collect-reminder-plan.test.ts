@@ -279,6 +279,17 @@ test('it imports the version and due time of the newest reminder.updated record'
   ]);
 
   const trigger = JSON.stringify({ at: '2027-01-02T06:00:00.000Z' });
+
+  const hash = new Bun.CryptoHasher('sha256')
+    .update(
+      JSON.stringify({
+        name: 'Bins out early',
+        note: '',
+        trigger: { at: '2027-01-02T06:00:00.000Z' },
+      }),
+    )
+    .digest('hex');
+
   const [row] = pending.reminders;
   const [definition] = pending.definitions;
 
@@ -299,14 +310,14 @@ test('it imports the version and due time of the newest reminder.updated record'
         payload: JSON.stringify({
           reminderID: 'r-10',
           shortID: 'ab1',
-          hash: 'hash-new',
+          hash,
           trigger: { at: '2027-01-02T06:00:00.000Z' },
         }),
       },
     ],
-    reminders: [{ ...row, reminder_hash: 'hash-new', trigger, updated_sequence: 2 }],
-    versions: [{ reminder_hash: 'hash-new', name: 'Bins out early', note: '', trigger }],
-    definitions: [{ ...definition, definition_hash: 'hash-new', trigger }],
+    reminders: [{ ...row, reminder_hash: hash, trigger, updated_sequence: 2 }],
+    versions: [{ reminder_hash: hash, name: 'Bins out early', note: '', trigger }],
+    definitions: [{ ...definition, definition_hash: hash, trigger }],
   };
 
   expect(collectReminderPlan(source).reminders).toStrictEqual([
@@ -606,7 +617,7 @@ test.each([
         record.kind === 'trigger.fired'
           ? Object.assign(structuredClone(record), {
               payload: record.payload.replace(
-                '"definitionHash":"hash-r-20"',
+                /"definitionHash":"\w+"/u,
                 '"definitionHash":"other"',
               ),
             })
@@ -654,7 +665,9 @@ test.each([
     edit: (source: V1ReminderSource) => ({
       ...source,
       definitions: source.definitions.map((row) =>
-        Object.assign(structuredClone(row), { definition_hash: 'hash-r-20' }),
+        Object.assign(structuredClone(row), {
+          definition_hash: source.reminders.at(0)?.reminder_hash ?? null,
+        }),
       ),
     }),
   },
@@ -687,7 +700,9 @@ test.each([
     edit: (source: V1ReminderSource) => ({
       ...source,
       definitions: source.definitions.map((row) =>
-        Object.assign(structuredClone(row), { definition_hash: 'hash-r-20' }),
+        Object.assign(structuredClone(row), {
+          definition_hash: source.reminders.at(0)?.reminder_hash ?? null,
+        }),
       ),
     }),
   },
@@ -714,6 +729,31 @@ test.each([
     after: 'fired',
     code: 'reminder-state-inconsistent',
     edit: (source: V1ReminderSource) => ({ ...source, definitions: [] }),
+  },
+  {
+    fault: 'a version name changed under its original hash',
+    after: 'nothing',
+    code: 'reminder-state-inconsistent',
+    edit: (source: V1ReminderSource) => ({
+      ...source,
+      versions: source.versions.map((row) =>
+        Object.assign(structuredClone(row), { name: 'Feed the dog' }),
+      ),
+    }),
+  },
+  {
+    fault: 'a cancel recorded before its set',
+    after: 'cancelled',
+    code: 'reminder-state-inconsistent',
+    edit: (source: V1ReminderSource) => ({
+      ...source,
+      records: source.records.map((record) =>
+        Object.assign(structuredClone(record), { sequence: 3 - record.sequence }),
+      ),
+      reminders: source.reminders.map((row) =>
+        Object.assign(structuredClone(row), { set_sequence: 2, updated_sequence: 2 }),
+      ),
+    }),
   },
 ] as const)('it refuses a $after reminder with $fault', (row) => {
   const source = row.edit(
@@ -751,4 +791,32 @@ test('it refuses a one-time reminder due at or before the epoch', () => {
   expect(collectReminderPlan(source).refusals).toStrictEqual([
     { code: 'reminder-state-inconsistent', detail: expect.stringContaining('ac2') },
   ]);
+});
+
+test.each([
+  {
+    fault: 'a due date that is not on the calendar',
+    reminderID: 'r-22',
+    at: '2030-02-30T00:00:00Z',
+  },
+  { fault: 'a due time with no offset', reminderID: 'r-23', at: '2030-02-03T00:00:00' },
+  { fault: 'an empty reminder ID', reminderID: '', at: '2030-02-03T00:00:00Z' },
+])('it refuses a pending reminder with $fault', (row) => {
+  const source = buildV1ReminderSource([
+    {
+      reminderID: row.reminderID,
+      shortID: 'ac3',
+      name: 'Feed the cat',
+      note: '',
+      at: row.at,
+      setAtMs: Date.parse('2026-12-15T00:00:00.000Z'),
+      after: 'nothing',
+    },
+  ]);
+
+  expect(collectReminderPlan(source)).toStrictEqual({
+    reminders: [],
+    refusals: [{ code: 'reminder-state-inconsistent', detail: expect.stringContaining('ac3') }],
+    excluded: expect.any(Array),
+  });
 });
