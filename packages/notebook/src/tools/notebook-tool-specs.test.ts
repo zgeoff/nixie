@@ -146,6 +146,30 @@ test.each([
     expected: true,
   },
   {
+    name: 'a read of a public note linked to another',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: {
+      kind: 'found',
+      note: {
+        isPrivate: false,
+        links: [{ toNoteID: 'note-b', reason: 'Its key' }],
+        linkedFrom: [],
+      },
+    },
+    expected: true,
+  },
+  {
+    name: 'a read of a note another links to',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: {
+      kind: 'found',
+      note: { isPrivate: false, links: [], linkedFrom: [{ toNoteID: 'note-a', reason: 'See' }] },
+    },
+    expected: true,
+  },
+  {
     name: 'a read of a public note',
     operation: 'notebook.read',
     input: { noteID: 'note-a' },

@@ -13,9 +13,9 @@ export interface NotebookToolSpec {
   // The notes whose words a done result holds, so forgetting one erases the transcript's copy.
   readonly sources?: (value: unknown) => readonly Ref[];
 
-  // True when the call holds a private note's words, so only the assistant reads them in the
-  // transcript. An edit never says whether its note is private, so every edit counts unless it makes
-  // the note public; a link may cite a private note, so every link counts.
+  // True when the call holds a private note's words. An edit never says whether its note is
+  // private, so it counts unless it makes the note public; a link's reason may cite a private note,
+  // so every link and every read of a linked note counts.
   readonly isPrivate?: (input: JsonObject, value: unknown) => boolean;
 }
 
@@ -248,10 +248,24 @@ function toNoteRef(id: string): Ref {
   return { type: NOTE_SUBJECT_TYPE, id };
 }
 
+// A read is private when its note is, and when the note has any link: a link's reason may cite a
+// private note, and the read never says which linked note is private.
 function isPrivateRead(value: unknown): boolean {
   const note = isRecord(value) ? value['note'] : undefined;
 
-  return isRecord(note) && note['isPrivate'] === true;
+  if (!isRecord(note)) {
+    return false;
+  }
+
+  return (
+    note['isPrivate'] === true ||
+    pickRecords(note['links']).length > 0 ||
+    pickRecords(note['linkedFrom']).length > 0
+  );
+}
+
+function pickRecords(value: unknown): readonly Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter((item: unknown) => isRecord(item)) : [];
 }
 
 // The note read, and the other note of each of its links, whose forgetting erases that link's reason.
@@ -269,10 +283,6 @@ function collectReadSources(value: unknown): readonly Ref[] {
   ].filter((id) => typeof id === 'string');
 
   return [...new Set(noteIDs)].map((id) => toNoteRef(id));
-}
-
-function pickRecords(value: unknown): readonly Record<string, unknown>[] {
-  return Array.isArray(value) ? value.filter((item: unknown) => isRecord(item)) : [];
 }
 
 function hasPrivateSummary(value: unknown): boolean {
