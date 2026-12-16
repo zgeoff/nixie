@@ -280,7 +280,15 @@ function setupTest() {
 
     invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
 
-    return { served: buildServedClient(url, enrolled.token), requests };
+    return {
+      served: buildServedClient(url, enrolled.token),
+      requests,
+      stop: () => {
+        stop.resolve();
+
+        return exit;
+      },
+    };
   };
 
   return {
@@ -489,6 +497,8 @@ test("it runs the model's program in a code sandbox through nixie start, and sho
   invariant(sent?.state === 'present' && sent.file !== undefined, 'no file was sent');
 
   const served = await host.served.files.read({ file: sent.file.file });
+  const servedText = await served.text();
+  const exitCode = await host.stop();
 
   expect({
     texts: read.messages.map((message) => [
@@ -496,8 +506,9 @@ test("it runs the model's program in a code sandbox through nixie start, and sho
       message.state === 'present' ? message.text : null,
     ]),
     file: sent.file,
-    served: { type: served.type, name: served.name, text: await served.text() },
+    served: { type: served.type, name: served.name, text: servedText },
     isStdoutReturned: host.requests.some((request) => request.body.includes('wrote the bed plan')),
+    exitCode,
   }).toStrictEqual({
     texts: [
       ['owner', 'Write me the bed plan as a file.'],
@@ -507,6 +518,7 @@ test("it runs the model's program in a code sandbox through nixie start, and sho
     file: { file: expect.any(String), name: 'plan.txt', bytes: 22, mediaType: 'text/plain' },
     served: { type: 'application/octet-stream', name: 'plan.txt', text: 'Beans: row 3, by Sat.\n' },
     isStdoutReturned: true,
+    exitCode: 0,
   });
 });
 

@@ -52,10 +52,14 @@ async function setupTest(send: SendRequest) {
 
   const created: Sandbox[] = [];
 
+  // Each test labels its sandboxes with an owner of its own, as each host labels them with its
+  // installation, so another run on the same Docker daemon neither counts nor removes them.
+  const owner = `${MODEL_GUEST_OWNER}-${crypto.randomUUID()}`;
+
   const adapter: SandboxAdapter = {
     ...sandboxes.adapter,
     create: async (spec) => {
-      const sandbox = await sandboxes.adapter.create(spec);
+      const sandbox = await sandboxes.adapter.create({ ...spec, owner });
 
       created.push(sandbox);
 
@@ -121,7 +125,7 @@ async function setupTest(send: SendRequest) {
     clock,
     countModelContainers: async () => {
       const listed =
-        await Bun.$`docker ps --all --quiet --filter label=nixie.sandbox.owner=${MODEL_GUEST_OWNER}`
+        await Bun.$`docker ps --all --quiet --filter label=nixie.sandbox.owner=${owner}`
           .quiet()
           .text();
 
@@ -173,7 +177,7 @@ test('it refuses a guest request with no stand-in, or outside the base path, and
 
   const sandbox = await ctx.sandboxes.create({
     image: TEST_IMAGE,
-    owner: 'broker-probe',
+    owner: `broker-probe-${crypto.randomUUID()}`,
     limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
     toolRoute: true,
   });
