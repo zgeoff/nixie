@@ -1,13 +1,15 @@
 import type { WriteTx } from '@heynixie/core';
 import invariant from 'tiny-invariant';
 import { MESSAGE_SUBJECT_TYPE, RECEIVED_KIND } from '../constants.ts';
-import type { MessagePayload, Received, ReceivedItem, ReceivedOpen } from '../types.ts';
+import type { Received, ReceivedItem, ReceivedOpen } from '../types.ts';
 
 // Runs in the caller's transaction. A repeat of a key the sender already delivered appends
 // nothing and returns the first receipt, even after that message was forgotten.
 export function receiveMessage(tx: WriteTx, sender: string, item: ReceivedItem): Received {
-  if (item.key === '' || item.text.trim() === '') {
-    throw new Error(`${sender} delivered an item with an empty key or text`);
+  if (item.key === '' || (item.text.trim() === '' && item.file === undefined)) {
+    throw new Error(
+      `${sender} delivered an item with an empty key, or with neither text nor a file`,
+    );
   }
 
   const keyDigest = tx.fingerprint(item.key);
@@ -27,13 +29,13 @@ export function receiveMessage(tx: WriteTx, sender: string, item: ReceivedItem):
   }
 
   const messageID = tx.newID();
-  const payload: MessagePayload = { text: item.text };
   const open: ReceivedOpen = { sender, keyDigest };
 
   tx.append({
     kind: RECEIVED_KIND,
     subject: { type: MESSAGE_SUBJECT_TYPE, id: messageID },
-    payload: { ...payload },
+    payload:
+      item.file === undefined ? { text: item.text } : { text: item.text, file: { ...item.file } },
     open: { ...open },
     references: item.source === undefined ? [] : [{ role: 'copies', target: item.source }],
   });

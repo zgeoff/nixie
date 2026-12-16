@@ -7,7 +7,7 @@ const v1Tables = [
     state TEXT, origin TEXT, set_sequence INTEGER, fired_at INTEGER, updated_sequence INTEGER)`,
   'CREATE TABLE reminder_versions (reminder_hash TEXT PRIMARY KEY, name TEXT, note TEXT, trigger TEXT)',
   `CREATE TABLE trigger_definitions (definition_id TEXT PRIMARY KEY, source_id TEXT, definition_hash TEXT,
-    trigger TEXT, hold_slot INTEGER, hold_until INTEGER)`,
+    target TEXT, trigger TEXT, hold_slot INTEGER, hold_until INTEGER)`,
   'CREATE TABLE trigger_keys (source_key TEXT PRIMARY KEY, sequence INTEGER)',
   'CREATE TABLE records (sequence INTEGER PRIMARY KEY, recorded_at INTEGER, kind TEXT, content_source TEXT, payload TEXT)',
   'CREATE TABLE reminder_moves (definition_id TEXT PRIMARY KEY)',
@@ -49,10 +49,11 @@ export function seedV1Source(store: Store, data: V1ReminderSource): V1Source {
 
     for (const row of data.definitions) {
       sql.run(
-        'INSERT INTO trigger_definitions VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO trigger_definitions VALUES (?, ?, ?, ?, ?, ?, ?)',
         row.definition_id,
         row.source_id,
         row.definition_hash,
+        row.target,
         row.trigger,
         row.hold_slot,
         row.hold_until,

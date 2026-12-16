@@ -26,7 +26,6 @@ export interface V1Snapshot {
   readonly pauseCount: number;
   readonly openProposalCount: number;
   readonly openActionCount: number;
-  readonly otherTaskCount: number;
   readonly tableRowCounts: ReadonlyMap<string, number>;
 }
 
@@ -88,9 +87,6 @@ export function readV1Snapshot(nixie: V1Database, keys: V1Database): V1Snapshot 
           `select count(*) as n from actions where status not in (${settledActionStatuses.map(() => '?').join(', ')})`,
           ...settledActionStatuses,
         )
-      : 0,
-    otherTaskCount: has('tasks')
-      ? countWhere(nixie, 'select count(*) as n from tasks where is_conversation = 0')
       : 0,
     tableRowCounts,
   };

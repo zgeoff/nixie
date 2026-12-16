@@ -15,9 +15,9 @@ import type {
   TaskEndedOpen,
   Timers,
 } from '../types.ts';
+import type { NextTimer } from './pick-next-timer.ts';
 import { resolveZone } from './resolve-zone.ts';
 import { writeNextTimer } from './write-next-timer.ts';
-import type { NextTimer } from './write-next-timer.ts';
 
 export interface JobDuePorts {
   readonly timers: Timers;

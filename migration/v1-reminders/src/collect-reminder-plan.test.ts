@@ -418,13 +418,23 @@ test('it refuses reminder moves that v1 has not finished', () => {
   ]);
 });
 
-test('it refuses an armed task schedule and counts withdrawn ones, other keys and cursors', () => {
+test('it refuses an armed conversation wake, leaves armed task schedules to the tasks importer, and counts withdrawn ones, other keys and cursors', () => {
   const source = buildV1ReminderSource([], {
     definitions: [
       {
         definition_id: 'weekly-review',
         source_id: 'schedule',
         definition_hash: 'h1',
+        target: 'conversation',
+        trigger: '{}',
+        hold_slot: null,
+        hold_until: null,
+      },
+      {
+        definition_id: 'nightly-sweep',
+        source_id: 'schedule',
+        definition_hash: 'h2',
+        target: 'task',
         trigger: '{}',
         hold_slot: null,
         hold_until: null,
@@ -433,6 +443,7 @@ test('it refuses an armed task schedule and counts withdrawn ones, other keys an
         definition_id: 'old-digest',
         source_id: 'schedule',
         definition_hash: null,
+        target: 'task',
         trigger: '{}',
         hold_slot: null,
         hold_until: null,
@@ -450,6 +461,11 @@ test('it refuses an armed task schedule and counts withdrawn ones, other keys an
     reminders: [],
     refusals: [{ code: 'trigger-unsupported', detail: expect.stringContaining('weekly-review') }],
     excluded: [
+      {
+        table: 'trigger_definitions',
+        reason: "an armed task trigger; the tasks importer imports it as its task's job",
+        rows: 1,
+      },
       {
         table: 'trigger_definitions',
         reason: 'a withdrawn task trigger that can never fire',

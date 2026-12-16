@@ -14,7 +14,12 @@ export function collectMessages(
     }
 
     return opened.kind === 'present'
-      ? { ...head, state: 'present', text: opened.text }
+      ? {
+          ...head,
+          state: 'present',
+          text: opened.text,
+          ...(opened.file === undefined ? {} : { file: opened.file }),
+        }
       : { ...head, state: 'damaged', detail: opened.detail };
   });
 }

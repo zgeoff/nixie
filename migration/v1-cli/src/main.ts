@@ -7,6 +7,7 @@ import { v1Loop } from '@heynixie/v1-loop';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
+import { v1Tasks } from '@heynixie/v1-tasks';
 import { parseCLIArgs, usage } from './parse-cli-args.ts';
 
 // Exit 0: imported and activated. Exit 2: refused, with every reason on stdout as JSON and nothing
@@ -20,14 +21,23 @@ if (parsed.kind === 'invalid') {
   process.exitCode = 64;
 } else {
   // Memory's quotes copy imported conversation messages, so both import in the same run. The loop
-  // reads the imported messages, so it runs after the conversation.
+  // reads the imported messages, so it runs after the conversation. This build has no tasks
+  // feature, so an armed v1 task schedule refuses the import.
   const keywordIndex = openKeywordIndex();
 
-  const outcome = await runImport(
-    parsed.options,
-    [v1Reminders(), v1Notebook(), v1Conversation(), v1Loop(), v1Memory()],
-    { features: buildNixieFeatures({ keywordIndex }), openKeyRing: openNixieKeyRing },
-  ).finally(() => {
+  const importers = [
+    v1Reminders(),
+    v1Notebook(),
+    v1Conversation(),
+    v1Loop(),
+    v1Memory(),
+    v1Tasks({ taskTools: null, ownerZone: null }),
+  ];
+
+  const outcome = await runImport(parsed.options, importers, {
+    features: buildNixieFeatures({ keywordIndex }),
+    openKeyRing: openNixieKeyRing,
+  }).finally(() => {
     keywordIndex.close();
   });
 

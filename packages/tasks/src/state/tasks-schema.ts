@@ -58,5 +58,28 @@ export const TASKS_SCHEMA: Schema = {
         ) STRICT`,
       ],
     },
+    {
+      name: 'add-messages',
+      statements: [
+        'ALTER TABLE tasks_items ADD COLUMN hop INTEGER NOT NULL DEFAULT 0',
+        'ALTER TABLE tasks_items ADD COLUMN read_message_id TEXT',
+
+        // Messages between tasks and the main thread, and each report or notice that reached the
+        // main thread, with the hop each carried. run_event_id: the receiving task's run, or null
+        // for the main thread and for a message that waits for the next run.
+        `CREATE TABLE tasks_messages (
+          message_id TEXT PRIMARY KEY,
+          kind TEXT NOT NULL CHECK (kind IN ('message', 'report', 'notice')),
+          from_task TEXT NOT NULL,
+          to_task TEXT NOT NULL,
+          hop INTEGER NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('sent', 'held', 'next-run')),
+          wakes INTEGER NOT NULL CHECK (wakes IN (0, 1)),
+          run_event_id TEXT,
+          sent_at_ms INTEGER NOT NULL
+        ) STRICT`,
+        'CREATE INDEX tasks_messages_to ON tasks_messages (to_task, run_event_id, state)',
+      ],
+    },
   ],
 };

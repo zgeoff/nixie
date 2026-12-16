@@ -73,6 +73,7 @@
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
+        "@heynixie/v1-tasks": "workspace:*",
       },
     },
     "migration/v1-conversation": {
@@ -170,6 +171,23 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "migration/v1-tasks": {
+      "name": "@heynixie/v1-tasks",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/tasks": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "packages/api": {
       "name": "@heynixie/api",
       "version": "0.0.0",
@@ -179,6 +197,19 @@
         "@orpc/server": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "packages/code": {
+      "name": "@heynixie/code",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "packages/contract": {
@@ -377,6 +408,21 @@
         "@heynixie/model-loop": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@orpc/client": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "testbeds/code": {
+      "name": "@heynixie/code-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/code": "workspace:*",
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
@@ -713,6 +759,10 @@
 
     "@heynixie/api-testbed": ["@heynixie/api-testbed@workspace:testbeds/api"],
 
+    "@heynixie/code": ["@heynixie/code@workspace:packages/code"],
+
+    "@heynixie/code-testbed": ["@heynixie/code-testbed@workspace:testbeds/code"],
+
     "@heynixie/contract": ["@heynixie/contract@workspace:packages/contract"],
 
     "@heynixie/conversation": ["@heynixie/conversation@workspace:packages/conversation"],
@@ -782,6 +832,8 @@
     "@heynixie/v1-notebook": ["@heynixie/v1-notebook@workspace:migration/v1-notebook"],
 
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
+
+    "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 
     "@heynixie/web": ["@heynixie/web@workspace:packages/web"],
 

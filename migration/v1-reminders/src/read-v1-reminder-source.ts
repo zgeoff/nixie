@@ -40,13 +40,14 @@ export function readV1ReminderSource(source: V1Source): V1ReminderSource {
       })),
     definitions: source
       .all(
-        `SELECT definition_id, source_id, definition_hash, trigger, hold_slot, hold_until
+        `SELECT definition_id, source_id, definition_hash, target, trigger, hold_slot, hold_until
         FROM trigger_definitions ORDER BY definition_id`,
       )
       .map((row) => ({
         definition_id: readText(row, 'definition_id'),
         source_id: readText(row, 'source_id'),
         definition_hash: readOptionalText(row, 'definition_hash'),
+        target: readText(row, 'target'),
         trigger: readText(row, 'trigger'),
         hold_slot: readOptionalInteger(row, 'hold_slot'),
         hold_until: readOptionalInteger(row, 'hold_until'),

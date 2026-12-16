@@ -1,10 +1,10 @@
 import { ERASED_KIND } from '@heynixie/events';
-import type { AnyFeature, Parsed, WriteTx } from '../types.ts';
+import type { AnyFeature, Parsed, PrepareScope, WriteTx } from '../types.ts';
 
 // How core calls an operation it checked: with the input the same operation's parse returned.
 interface UntypedOperation {
   readonly parse: (input: unknown) => Parsed<unknown>;
-  readonly prepare?: (input: unknown, signal: AbortSignal) => Promise<unknown>;
+  readonly prepare?: (input: unknown, signal: AbortSignal, scope: PrepareScope) => Promise<unknown>;
   readonly run: (tx: WriteTx, input: unknown, prepared: unknown) => unknown;
 }
 
