@@ -1,9 +1,9 @@
 import { assemble } from '../assemble.ts';
 import type { AssembleOptions } from '../assemble.ts';
 import { host } from '../host.ts';
-import type { App, Bundle, Client, Feature, Server } from '../types.ts';
+import type { App, Bundle, Client, Closable, Feature, Life, Server } from '../types.ts';
 
-type StartOptions = Omit<AssembleOptions<readonly []>, 'features' | 'admit'>;
+type StartOptions = Pick<AssembleOptions<readonly []>, 'policy' | 'evaluate'>;
 
 // Hosts a root bundle: takes its resources, assembles its features under the root policy with every
 // run admitted by the host, then runs each attach hook. A stop or a failed startup closes the
@@ -18,9 +18,9 @@ export function start(
   options: StartOptions,
 ): Server<App<Client<readonly Feature[]>>> {
   return host(async (life) => {
-    for (const resource of root.resources) {
-      await life.take(() => resource);
-    }
+    claimResources(root.resources);
+
+    await takeResources(life, root.resources);
 
     const app = assemble({ ...options, features: root.features, admit: life.run });
 
@@ -30,4 +30,58 @@ export function start(
 
     return app;
   });
+}
+
+// resources a running or stopped start owns; a second start of them would close them under the first
+const owned = new WeakSet<Closable>();
+
+function claimResources(resources: readonly Closable[]): void {
+  if (resources.some((resource) => owned.has(resource))) {
+    throw new Error('a resource of this root belongs to another start; build a new root');
+  }
+
+  for (const resource of resources) {
+    owned.add(resource);
+  }
+}
+
+// A stop can arrive before every resource is taken. The host closes what it took; this closes the
+// rest, last first, and reports their close errors beside the stop.
+async function takeResources(life: Life, resources: readonly Closable[]): Promise<void> {
+  const taken = new Set<Closable>();
+
+  try {
+    for (const resource of resources) {
+      await life.take(() => {
+        taken.add(resource);
+
+        return resource;
+      });
+    }
+  } catch (error) {
+    const untaken = resources.filter((resource) => !taken.has(resource)).toReversed();
+
+    const closeErrors = await closeResources(untaken);
+
+    throw closeErrors.length === 0
+      ? error
+      : new AggregateError(
+          [error, ...closeErrors],
+          'startup stopped and a resource failed to close',
+        );
+  }
+}
+
+async function closeResources(resources: readonly Closable[]): Promise<unknown[]> {
+  const errors: unknown[] = [];
+
+  for (const resource of resources) {
+    try {
+      await resource.close();
+    } catch (closeError) {
+      errors.push(closeError);
+    }
+  }
+
+  return errors;
 }

@@ -179,3 +179,25 @@ test('it types the voice client with calls and a notes-only root without them', 
   expectTypeOf<keyof WithCalls>().toEqualTypeOf<'notebook' | 'voice' | 'describe'>();
   expectTypeOf<keyof NotesOnly>().toEqualTypeOf<'notebook' | 'describe'>();
 });
+
+test('it keeps a call to the scope it started with when the caller changes the list', async () => {
+  const speech = createFakeSpeech();
+  const scope = ['voice.hangUp'];
+
+  const server = start(bundle({ features: [phoneCalls(speech, scope)] }), {
+    policy: fixedPolicy({ 'voice.hangUp': 'allow', 'voice.ring': 'allow' }, 'deny'),
+    evaluate,
+  });
+
+  await server.ready;
+
+  scope.push('voice.ring');
+
+  const line = speech.ring('+15550144', ['return await api.voice.ring({ to: "+15550199" })']);
+
+  await line.done;
+
+  await server.stop();
+
+  expect(speech.dialed).toStrictEqual([]);
+});

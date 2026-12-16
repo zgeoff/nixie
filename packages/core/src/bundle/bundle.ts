@@ -17,7 +17,7 @@ export function bundle<const Ps extends readonly Part[], const X extends object>
 ): Bundle<X, LeafOf<Ps[number]>>;
 
 export function bundle<const Ps extends readonly Part[]>(
-  definition: BundleDefinition<Ps>,
+  definition: BundleDefinition<Ps> & { exports?: never },
 ): Bundle<Record<never, never>, LeafOf<Ps[number]>>;
 
 export function bundle(
@@ -26,12 +26,15 @@ export function bundle(
   const children = definition.features.filter((part) => isBundle(part));
   const childResources = children.map((child) => child.resources);
   const childHooks = children.map((child) => child.attach);
-  const own = definition.attach === undefined ? [] : [definition.attach];
+  const hook = definition.attach;
+
+  // a new function per bundle, so two bundles that pass the same hook each run it
+  const own: AttachHook[] = hook === undefined ? [] : [(app, life) => hook(app, life)];
 
   return Object.freeze({
     features: Object.freeze(collectFeatures(definition.features)),
     exports: definition.exports ?? {},
-    resources: Object.freeze(collectUnique([definition.resources ?? [], ...childResources])),
+    resources: Object.freeze(collectLastUnique([definition.resources ?? [], ...childResources])),
     attach: Object.freeze(collectUnique([...childHooks, own])),
   });
 }
@@ -44,6 +47,12 @@ export function collectFeatures(parts: readonly Part[]): Feature[] {
 
 function isBundle(part: Part): part is Bundle {
   return !('ops' in part);
+}
+
+// Keeps each item at its last place, so a resource shared by two bundles sits after both and closes
+// before either.
+function collectLastUnique<T>(lists: readonly (readonly T[])[]): T[] {
+  return [...new Set(lists.flat().toReversed())].toReversed();
 }
 
 function collectUnique<T>(lists: readonly (readonly T[])[]): T[] {

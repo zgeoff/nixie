@@ -8,9 +8,12 @@ import { attachCalls } from './attach-calls.ts';
 export function phoneCalls(speech: Speech, scope: readonly string[]) {
   const calls = voice(speech);
 
+  // a copy, so a change to the caller's list after startup can't widen what a call reaches
+  const fixedScope = Object.freeze([...scope]);
+
   return bundle({
     features: [calls],
     resources: [speech],
-    attach: (app, life) => attachCalls(life, calls, app, scope),
+    attach: (app, life) => attachCalls(life, calls, app, fixedScope),
   });
 }

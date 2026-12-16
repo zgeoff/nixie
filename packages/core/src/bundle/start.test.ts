@@ -161,3 +161,85 @@ test('it types the started app from the features of the root', async () => {
   expectTypeOf<Awaited<ReturnType<Api['garden']['water']>>>().toEqualTypeOf<{ bed: string }>();
   expectTypeOf<Api>().not.toHaveProperty('lawn');
 });
+
+test('it closes every resource of a root stopped before startup takes them', async () => {
+  const log: string[] = [];
+  const store = { close: () => void log.push('close store') };
+  const pump = { close: () => void log.push('close pump') };
+
+  const server = start(bundle({ features: [], resources: [store, pump] }), {
+    policy: () => 'deny',
+  });
+
+  const report = await server.stop();
+
+  expect({ log, cleanupErrors: report.cleanupErrors }).toStrictEqual({
+    log: ['close pump', 'close store'],
+    cleanupErrors: [],
+  });
+});
+
+test('it closes a resource two bundles share before the resources of either', async () => {
+  const log: string[] = [];
+  const tank = bundle({ features: [], resources: [{ close: () => void log.push('close tank') }] });
+
+  const north = bundle({
+    features: [tank],
+    resources: [{ close: () => void log.push('close north') }],
+  });
+
+  const south = bundle({
+    features: [tank],
+    resources: [{ close: () => void log.push('close south') }],
+  });
+
+  const server = start(bundle({ features: [north, south] }), { policy: () => 'deny' });
+
+  await server.ready;
+
+  await server.stop();
+
+  expect(log).toStrictEqual(['close tank', 'close south', 'close north']);
+});
+
+test('it runs a hook once for each bundle that passes it', async () => {
+  const runs = { count: 0 };
+
+  const attach = () => {
+    runs.count += 1;
+  };
+
+  const server = start(
+    bundle({ features: [bundle({ features: [], attach }), bundle({ features: [], attach })] }),
+    { policy: () => 'deny' },
+  );
+
+  await server.ready;
+
+  await server.stop();
+
+  expect(runs.count).toBe(2);
+});
+
+test('it refuses a second start of a root whose resources another start owns', async () => {
+  const log: string[] = [];
+  const root = bundle({ features: [], resources: [{ close: () => void log.push('close store') }] });
+  const first = start(root, { policy: () => 'deny' });
+
+  await first.ready;
+
+  const second = start(root, { policy: () => 'deny' });
+
+  const startup = await second.ready.then(() => 'started').catch(String);
+
+  const closedBeforeFirstStops = [...log];
+
+  await second.stop();
+  await first.stop();
+
+  expect({ startup, closedBeforeFirstStops, log }).toStrictEqual({
+    startup: expect.stringContaining('belongs to another start'),
+    closedBeforeFirstStops: [],
+    log: ['close store'],
+  });
+});
