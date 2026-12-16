@@ -397,6 +397,48 @@ test('it stays signed in and shows a reply sent after nixie restarts under the o
   expect(shown).toInclude('You wrote: Before the restart');
 });
 
+test('it shows the memory nixie kept in a turn under its reply, and undoes it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await page.signIn();
+  await page.send('remember: The spare key is under the blue pot');
+  await page.waitForText('I will remember that.');
+  await page.clickButton('View');
+  await page.waitForText('Open in memory');
+  await page.clickButton('Undo');
+
+  const shown = await page.waitForText('Undone');
+  const notices = await ctx.host.owner().call('memory.notices', { limit: 10 });
+
+  invariant(notices.kind === 'done' && notices.value.kind === 'notices', 'no notices');
+
+  expect({
+    shown: shown.includes('Remembered 1 thing'),
+    undo: notices.value.notices.map((notice) => notice.undo),
+  }).toStrictEqual({ shown: true, undo: ['undone'] });
+});
+
+test('it retires a memory from its notice', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await page.signIn();
+  await page.send('remember: The allotment gate code is 4812');
+  await page.waitForText('I will remember that.');
+  await page.clickButton('View');
+  await page.clickButton('Retire');
+  await page.waitForText('Retired');
+
+  const notices = await ctx.host.owner().call('memory.notices', { limit: 10 });
+
+  invariant(notices.kind === 'done' && notices.value.kind === 'notices', 'no notices');
+
+  expect(notices.value.notices.map((notice) => [notice.change, notice.state])).toStrictEqual([
+    ['remembered', 'retired'],
+  ]);
+});
+
 async function setupTest() {
   const host = await startWebProofHost({
     provider: buildSyntheticModel({ wordDelayMs: 5 }),

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { isWorking } from '../conversation/is-working.ts';
 import { useConversation } from '../conversation/use-conversation.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
+import { useMemoryNotices } from '../memory/use-memory-notices.ts';
 import { useSharedOutbox } from '../outbox/use-shared-outbox.ts';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -39,6 +40,7 @@ export function Conversation(): ReactNode {
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
   const outbox = useSharedOutbox();
+  const memoryNotices = useMemoryNotices();
   const [sends, setSends] = useState(0);
   const interrupt = useMutation(nixie.queryUtils.conversation.interrupt.mutationOptions());
 
@@ -80,6 +82,14 @@ export function Conversation(): ReactNode {
           </button>
         </p>
       ) : null}
+      {memoryNotices.isFailed ? (
+        <p className={notice} role="alert">
+          nixie's memory changes did not load.{' '}
+          <button onClick={memoryNotices.retry} type="button">
+            Load them again
+          </button>
+        </p>
+      ) : null}
       {conversation.isEarlierLoading ? (
         <p className={notice} role="status">
           Loading earlier messages…
@@ -105,6 +115,7 @@ export function Conversation(): ReactNode {
           entries={outbox.entries}
           isWorking={working}
           messages={conversation.messages}
+          notices={memoryNotices.notices}
           onDiscard={outbox.discard}
           onForgotten={conversation.onForgotten}
           onRetry={outbox.retry}

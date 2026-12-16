@@ -43,6 +43,9 @@ export function describeCallError(error: unknown): string {
     .with('UNTIL_PASSED', () => `Its end time has passed: ${readField(data, 'reason')}.`)
     .with('NOT_ACTIVE', () => 'The reminder was already delivered, so nothing changed.')
     .with('NOT_FOUND', () => 'nixie has no record of it. It may be gone already.')
+    .with('FILE_NOT_FOUND', () => 'The file is forgotten or was never sent.')
+    .with('FILE_DAMAGED', () => `The file would not open: ${readField(data, 'reason')}.`)
+    .with('UNAVAILABLE', () => 'This nixie runs no feature for this, so nothing changed.')
     .with('CLOSED', () => `It was already answered: ${readVerdict(data)}.`)
     .with(
       'CLIENT_ACTION_ID_REUSED',

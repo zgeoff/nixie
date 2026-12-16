@@ -1137,7 +1137,38 @@ test('it answers UNAVAILABLE to a file read or run forget, since nixie runs no c
   ]);
 });
 
-test("it lists the assistant's memory change to the owner, and undoes it through the owner's grant", async () => {
+test("it lists the assistant's memory change to the owner", async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost();
+
+  const assistant = host.running.actors().find((actor) => actor.role === 'assistant');
+
+  invariant(assistant, 'no assistant actor');
+
+  const remembered = await host.running.client(assistant).call('memory.remember', {
+    text: 'The spare bike lock key is in the blue tin',
+    subject: 'owner',
+    eventIDs: [],
+    gist: '',
+    topic: '',
+    triggers: [],
+    untilMs: null,
+    isPinned: false,
+  });
+
+  invariant(remembered.kind === 'done' && remembered.value.kind === 'written', 'not remembered');
+
+  const listed = await host.client.memory.notices({});
+
+  expect(
+    listed.notices.map((notice) => [notice.actor, notice.change, notice.text, notice.undo]),
+  ).toStrictEqual([
+    ['assistant', 'remembered', 'The spare bike lock key is in the blue tin', 'available'],
+  ]);
+});
+
+test("it undoes the assistant's memory change through the owner's grant", async () => {
   const ctx = setupTest();
 
   const host = await ctx.startHost();
@@ -1161,17 +1192,10 @@ test("it lists the assistant's memory change to the owner, and undoes it through
 
   const listed = await host.client.memory.notices({});
   const undone = await host.client.memory.undo({ notice: listed.notices[0]?.noticeID ?? '' });
+
+  expect(undone.itemID).toBe(remembered.value.itemID);
+
   const after = await host.client.memory.notices({});
 
-  expect({
-    listed: listed.notices.map((notice) => [notice.actor, notice.change, notice.text, notice.undo]),
-    undone: undone.itemID,
-    after: after.notices.map((notice) => notice.undo),
-  }).toStrictEqual({
-    listed: [
-      ['assistant', 'remembered', 'The spare bike lock key is in the blue tin', 'available'],
-    ],
-    undone: remembered.value.itemID,
-    after: ['undone'],
-  });
+  expect(after.notices.map((notice) => notice.undo)).toStrictEqual(['undone']);
 });

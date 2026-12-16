@@ -49,6 +49,13 @@ test.each([
   ['NOT_ACTIVE', { state: 'delivered' }, 'The reminder was already delivered, so nothing changed.'],
   ['NOT_FOUND', undefined, 'nixie has no record of it. It may be gone already.'],
   ['CLOSED', { verdict: 'reject' }, 'It was already answered: rejected.'],
+  ['FILE_NOT_FOUND', undefined, 'The file is forgotten or was never sent.'],
+  [
+    'FILE_DAMAGED',
+    { reason: 'a stored block failed its check' },
+    'The file would not open: a stored block failed its check.',
+  ],
+  ['UNAVAILABLE', undefined, 'This nixie runs no feature for this, so nothing changed.'],
   ['INTERNAL_SERVER_ERROR', undefined, 'nixie failed to answer. Try again.'],
 ])('it describes a %s refusal in words the owner can act on', (code, data, expected) => {
   expect(describeCallError(new ORPCError(code, { data }))).toBe(expected);

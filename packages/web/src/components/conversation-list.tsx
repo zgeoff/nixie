@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { Fragment } from 'react';
 import type { EndedTurn, TurnPreview } from '../conversation/apply-live-event.ts';
 import { formatTurnActivity } from '../conversation/format-turn-activity.ts';
+import { buildNoticePlacement } from '../notice/build-notice-placement.ts';
 import type { OutboxEntry } from '../outbox/use-outbox.ts';
 import { css } from '../styled-system/css';
-import type { Message } from '../types.ts';
+import type { MemoryNotice as MemoryNoticeData, Message } from '../types.ts';
+import { MemoryNotice } from './memory-notice.tsx';
 import { MessageItem } from './message-item.tsx';
 import { OutboxItem } from './outbox-item.tsx';
 import { ReplyText } from './reply-text.tsx';
@@ -12,6 +14,7 @@ import { TurnSummary } from './turn-summary.tsx';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
+  readonly notices: readonly MemoryNoticeData[];
   readonly endedTurns: readonly EndedTurn[];
   readonly turn: TurnPreview | null;
   readonly entries: readonly OutboxEntry[];
@@ -60,6 +63,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
   const placed = new Set(props.endedTurns.map((turn) => turn.afterMessageID));
 
   const activity = formatTurnActivity(props.turn);
+  const noticePlacement = buildNoticePlacement(props.messages, props.notices);
 
   return (
     <>
@@ -77,6 +81,9 @@ export function ConversationList(props: ConversationListProps): ReactNode {
                   .filter((turn) => turn.afterMessageID === message.messageID)
                   .map((turn) => <TurnSummary key={turn.turnID} turn={turn} />)
               : null}
+            {noticePlacement.has(message.messageID) ? (
+              <MemoryNotice notices={noticePlacement.get(message.messageID) ?? []} />
+            ) : null}
           </Fragment>
         ))}
         {unshown.map((entry) => (
