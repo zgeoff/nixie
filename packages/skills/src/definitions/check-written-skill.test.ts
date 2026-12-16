@@ -13,11 +13,13 @@ test('#checkWrittenSkill accepts a skill within the limits', () => {
 });
 
 test('#checkWrittenSkill refuses a skill whose files pass 10 MiB in all', () => {
+  const filler = 'x'.repeat(960_000);
+
   const entries: [string, string][] = [
     ['SKILL.md', '---\nname: beds\ndescription: Lists the beds.\n---\nRead each bed.\n'],
     ...Array.from({ length: 11 }, (_unused, index): [string, string] => [
       `beds/bed-${String(index)}.md`,
-      'x'.repeat(960_000),
+      filler,
     ]),
   ];
 

@@ -524,6 +524,12 @@ test("it gives the owner-approved edit of a folder skill in place of the folder'
 
   const readVersion = typeof readVersionField === 'string' ? readVersionField : '';
 
+  expect(readVersionParsed).toMatchObject({
+    kind: 'skill',
+    skill: 'garden',
+    version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+  });
+
   await ctx.runTurn('Add mulch to it.', [
     {
       calls: [
@@ -690,6 +696,12 @@ test('it refuses an approved write as stale when the owner changed the folder sk
       : undefined;
 
   const gardenVersion = typeof gardenVersionField === 'string' ? gardenVersionField : '';
+
+  expect(gardenVersionParsed).toMatchObject({
+    kind: 'skill',
+    skill: 'garden',
+    version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+  });
 
   await ctx.runTurn('Rewrite it.', [
     {
