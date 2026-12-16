@@ -19,9 +19,14 @@ async function setupTest() {
 
   const hosts: JourneyHost[] = [];
 
+  // set once the test has finished, so a body that timed out starts no host the hook never stops
+  const state = { isFinished: false };
+
   // Bun runs these hooks first in, first out, so this one stops every host the test started
   // before the folder that holds their store and sockets goes.
   onTestFinished(async () => {
+    state.isFinished = true;
+
     const stopped = await Promise.allSettled(hosts.map((host) => host.stop()));
 
     await rm(folder, { recursive: true, force: true });
@@ -48,6 +53,8 @@ async function setupTest() {
   ) => {
     const api = plan.api;
 
+    invariant(!state.isFinished, 'the test has finished, so it starts no host');
+
     const host = await startJourneyHost({
       folder,
       dataPath: store.dataPath,
@@ -57,6 +64,13 @@ async function setupTest() {
     });
 
     hosts.push(host);
+
+    // a host that finished starting after the hook stopped the others stops here
+    const late = state.isFinished ? host.stop() : Promise.resolve();
+
+    await late;
+
+    invariant(!state.isFinished, 'the test has finished, so its host stopped');
 
     const opened = await host.served.conversation.read({});
 

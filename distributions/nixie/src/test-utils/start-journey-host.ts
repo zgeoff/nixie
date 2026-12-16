@@ -81,9 +81,12 @@ export async function startJourneyHost(plan: JourneyHostPlan): Promise<JourneyHo
   // labels each sandbox with the installation and starts none before nixie claims it.
   const guests = await setupTestSandboxes(() => ({ path: socketPath }));
 
-  const runs = await setupTestSandboxes(() => ({ path: socketPath }), {
-    writablePaths: ['/work', '/opt/nixie'],
-  });
+  const runs =
+    plan.hasCode === true
+      ? await setupTestSandboxes(() => ({ path: socketPath }), {
+          writablePaths: ['/work', '/opt/nixie'],
+        })
+      : guests;
 
   const pick = (owner: string) => (owner.startsWith(`${CODE_RUN_OWNER}-`) ? runs : guests).adapter;
 
