@@ -1,4 +1,3 @@
-import type { ProjectionSync } from '@heynixie/events';
 import { migrate } from '@heynixie/storage';
 import { describeError } from '../describe-error.ts';
 import { createRuntime } from '../runtime/create-runtime.ts';
@@ -16,6 +15,7 @@ import { buildHost } from './build-host.ts';
 import { collectRules } from './collect-rules.ts';
 import { createHandleScope } from './create-handle-scope.ts';
 import type { HandleScope } from './create-handle-scope.ts';
+import { describeSyncFailure } from './describe-sync-failure.ts';
 import { PARTIAL_STORE, readInstallation } from './read-installation.ts';
 
 // The order is the guarantee: build opens the handles, then core checks the plan, the key ring and
@@ -153,18 +153,4 @@ function startPlan<Features extends readonly AnyFeature[]>(
   });
 
   return Promise.resolve(running);
-}
-
-// Names the projection, then the event the rebuild stopped at, then the cause, so an owner can find
-// the damaged event.
-function describeSyncFailure(synced: Exclude<ProjectionSync, { readonly kind: 'synced' }>): string {
-  const projection = `${synced.kind}: ${synced.owner}/${synced.name}`;
-
-  if (synced.kind !== 'failed') {
-    return projection;
-  }
-
-  const event = synced.eventID === null ? '' : `: event ${synced.eventID}`;
-
-  return `${projection}${event}: ${synced.detail}`;
 }

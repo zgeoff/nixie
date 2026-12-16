@@ -1,8 +1,9 @@
 import { Database } from 'bun:sqlite';
-import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { lstatSync, realpathSync, statSync, statfsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { CatalogEntry, Sql, SqlRow, SqlValue, Store } from '@heynixie/storage';
 import { parseStatementText } from './parse-statement-text.ts';
+import { pickNetworkFilesystem } from './pick-network-filesystem.ts';
 import { pickStatementRefusal } from './pick-statement-refusal.ts';
 
 export type OpenStore =
@@ -23,6 +24,16 @@ export function openSqliteStore(path: string): OpenStore {
 
   if (resolved.kind === 'unreadable') {
     return resolved;
+  }
+
+  const network = pickNetworkFilesystem(statfsSync(dirname(resolved.realPath)).type);
+
+  if (network !== undefined) {
+    return {
+      kind: 'unreadable',
+      path,
+      reason: `the store's folder is on a network filesystem (${network}), where the writer lock can't keep a second host from writing; put the store on a local disk`,
+    };
   }
 
   const lock = openWriterLock(path, resolved.realPath);

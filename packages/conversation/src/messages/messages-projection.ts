@@ -1,33 +1,69 @@
 import type { EventEnvelope, Projection, Sql } from '@heynixie/core';
-import { POSTED_KIND, RECEIVED_KIND } from '../constants.ts';
+import { CONTEXT_IMPORTED_KIND, POSTED_KIND, RECEIVED_KIND } from '../constants.ts';
+import { collectImportedLinks } from './collect-imported-links.ts';
 
 // Writes conversation's tables from the envelope alone, so they hold no words, and so a rebuild,
 // which calls forget for an erased event in place of apply then forget, gives the same rows.
 export const messagesProjection: Projection = {
   owner: 'conversation',
   name: 'messages',
-  version: '2',
-  kinds: [POSTED_KIND, RECEIVED_KIND],
+  version: '3',
+  kinds: [POSTED_KIND, RECEIVED_KIND, CONTEXT_IMPORTED_KIND],
   reset(sql) {
+    sql.run('DELETE FROM conversation_copies');
     sql.run('DELETE FROM conversation_deliveries');
     sql.run('DELETE FROM conversation_sources');
     sql.run('DELETE FROM conversation_messages');
   },
   apply(sql, event) {
-    writeMessage(sql, event, false);
+    writeEvent(sql, event, false);
   },
   forget(sql, event) {
-    writeMessage(sql, event, true);
+    writeEvent(sql, event, true);
   },
 };
 
-function writeMessage(sql: Sql, event: EventEnvelope, forgotten: boolean): void {
+function writeEvent(sql: Sql, event: EventEnvelope, forgotten: boolean): void {
+  const links = collectImportedLinks(event);
+
+  if (event.kind === CONTEXT_IMPORTED_KIND) {
+    writeCopies(sql, 'context', event.subject.id, links.copiedFrom);
+
+    return;
+  }
+
+  writeMessage(sql, event, forgotten, links.contextID);
+  writeCopies(sql, 'message', event.subject.id, links.copiedFrom);
+}
+
+function writeCopies(
+  sql: Sql,
+  holderType: 'message' | 'context',
+  holderID: string,
+  copiedFrom: readonly string[],
+): void {
+  for (const eventID of copiedFrom) {
+    sql.run(
+      'INSERT INTO conversation_copies (holder_type, holder_id, copied_from) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+      holderType,
+      holderID,
+      eventID,
+    );
+  }
+}
+
+function writeMessage(
+  sql: Sql,
+  event: EventEnvelope,
+  forgotten: boolean,
+  contextID: string | null,
+): void {
   const author = readAuthor(event);
   const forgottenFlag = forgotten ? 1 : 0;
 
   sql.run(
-    `INSERT INTO conversation_messages (message_id, event_id, seq, at_ms, author_kind, author, forgotten)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO conversation_messages (message_id, event_id, seq, at_ms, author_kind, author, forgotten, context_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (message_id) DO UPDATE SET forgotten = excluded.forgotten`,
     event.subject.id,
     event.eventID,
@@ -36,6 +72,7 @@ function writeMessage(sql: Sql, event: EventEnvelope, forgotten: boolean): void 
     author.kind,
     author.name,
     forgottenFlag,
+    contextID,
   );
 
   for (const reference of event.references) {

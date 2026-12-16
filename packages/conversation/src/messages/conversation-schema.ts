@@ -36,5 +36,21 @@ export const conversationSchema: Schema = {
         ) STRICT`,
       ],
     },
+    {
+      name: 'add-imported-copies',
+      statements: [
+        // The context an imported message belongs to, or null.
+        'ALTER TABLE conversation_messages ADD COLUMN context_id TEXT',
+
+        // The history events an imported message or context holds a copy of, which forgetting the
+        // message erases. Only imported events write rows here.
+        `CREATE TABLE conversation_copies (
+          holder_type TEXT NOT NULL CHECK (holder_type IN ('message', 'context')),
+          holder_id TEXT NOT NULL,
+          copied_from TEXT NOT NULL,
+          PRIMARY KEY (holder_type, holder_id, copied_from)
+        ) STRICT`,
+      ],
+    },
   ],
 };
