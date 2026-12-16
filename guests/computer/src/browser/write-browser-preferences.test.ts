@@ -88,11 +88,13 @@ test('it sets the profile to open a new tab on start, not the last session', asy
 test('it turns off the offer to translate a page', async () => {
   const ctx = await setupTest();
 
-  await ctx.writePreferences(JSON.stringify({ translate: { enabled: true } }));
+  await ctx.writePreferences(
+    JSON.stringify({ translate: { enabled: true, blocked_languages: ['fr'] } }),
+  );
 
   await writeBrowserPreferences(ctx.profile);
 
   const written = await ctx.readPreferences();
 
-  expect(written).toMatchObject({ translate: { enabled: false } });
+  expect(written).toMatchObject({ translate: { enabled: false, blocked_languages: ['fr'] } });
 });

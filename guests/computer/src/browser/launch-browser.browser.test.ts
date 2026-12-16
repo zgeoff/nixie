@@ -227,13 +227,17 @@ test('it tells the pages to reduce motion', async () => {
 });
 
 test('it refuses a permission that a page asks for, with no prompt', async () => {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
   const folder = await mkdtemp(join(tmpdir(), 'launch-browser-prompt-'));
 
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
 
   const xvfb = await startXvfb();
 
-  onTestFinished(() => {
+  stack.defer(() => {
     xvfb.stop();
   });
 
@@ -246,7 +250,7 @@ test('it refuses a permission that a page asks for, with no prompt', async () =>
       }),
   });
 
-  onTestFinished(() => site.stop(true));
+  stack.defer(() => site.stop(true));
 
   const proxy = await startCheckingProxy({
     checkAddress: () => true,
@@ -256,7 +260,7 @@ test('it refuses a permission that a page asks for, with no prompt', async () =>
     canTunnel: true,
   });
 
-  onTestFinished(() => proxy.stop());
+  stack.defer(() => proxy.stop());
 
   const state = await launchBrowser({
     home: join(folder, 'browser'),
@@ -271,7 +275,7 @@ test('it refuses a permission that a page asks for, with no prompt', async () =>
     display: xvfb.display,
   });
 
-  onTestFinished(() => state.context.close());
+  stack.defer(() => state.context.close());
 
   const page = await state.context.newPage();
 

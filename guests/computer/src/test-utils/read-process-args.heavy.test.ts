@@ -17,10 +17,11 @@ test('it keeps an argument with spaces in it as one argument', async () => {
   // the shell names its last argument $0 and ignores it; the second command keeps the shell running
   const child = Bun.spawn(['sh', '-c', 'sleep 30; true', 'unused marker with spaces'], {
     stdout: 'ignore',
+    detached: true,
   });
 
   onTestFinished(() => {
-    child.kill();
+    process.kill(-child.pid, 'SIGTERM');
   });
 
   const args = await readProcessArgs(['unused marker with spaces']);

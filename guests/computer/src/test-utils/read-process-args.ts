@@ -20,5 +20,5 @@ export async function readProcessArgs(texts: readonly string[]): Promise<string[
 
   const args = line.split('\0').filter((arg) => arg !== '');
 
-  return args.length > 1 ? args : line.split(' ').filter((arg) => arg !== '');
+  return args.length > 1 ? args : line.split(/[ \0]/u).filter((arg) => arg !== '');
 }
