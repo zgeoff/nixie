@@ -20,7 +20,7 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
   // Writes each named rules file into a folder of the test's own, and returns the folder.
   const makeRulesDir = (files: Readonly<Record<string, string>>) => {

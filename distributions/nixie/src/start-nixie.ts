@@ -17,6 +17,7 @@ import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
 import { buildNixieFeatures, nixieGrants } from './build-nixie-features.ts';
 import type { NixieGrant, NixieHostPorts, NixieOperations } from './build-nixie-features.ts';
+import { readNixiePrompt } from './instructions/read-nixie-prompt.ts';
 import type { NixieConfig, NixieDeps } from './nixie-config.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
@@ -33,6 +34,9 @@ export type NixieRunning = Omit<Running<NixieOperations>, 'client'> & {
 
   // Where the API and the web client listen, or null when the host runs headless.
   readonly url: string | null;
+
+  // What start read past, such as a definitions setting this release doesn't apply.
+  readonly warnings: readonly string[];
 };
 
 export type NixieStarted = NixieRunning | Failed;
@@ -60,6 +64,15 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   if (token?.kind === 'refused') {
     return { kind: 'failed', step: 'check', error: `owner-token: ${token.detail}`, closed: [] };
+  }
+
+  const prompt =
+    deps.model === undefined
+      ? null
+      : await readNixiePrompt(config.definitionsDir, config.ownerName);
+
+  if (prompt?.kind === 'refused') {
+    return { kind: 'failed', step: 'check', error: `definitions: ${prompt.detail}`, closed: [] };
   }
 
   const bound: Bound = { running: null, assistant: null, owner: null, api: null };
@@ -97,7 +110,9 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
       features: buildNixieFeatures({
         keywordIndex,
         ...(encoder === undefined ? {} : { encoder }),
-        ...(deps.model === undefined ? {} : { assistant: { model: deps.model, host } }),
+        ...(deps.model === undefined || prompt === null
+          ? {}
+          : { assistant: { model: deps.model, system: prompt.system, host } }),
         ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
       }),
       policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
@@ -117,6 +132,9 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
     ...started,
     client: (actor, context) => started.client(actor, readGrant(actor.role), context),
     url: null,
+    warnings: (prompt?.warnings ?? []).map(
+      (warning) => `definitions: ${warning.path}: ${warning.reason}`,
+    ),
   };
 
   if (config.serve === undefined || token === null) {

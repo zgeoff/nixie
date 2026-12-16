@@ -18,6 +18,13 @@ export interface NixieConfig {
   // Serves the API and the web client on loopback. Unset, the host runs headless.
   readonly serve?: NixieServeConfig;
 
+  // The owner's definitions folder, read once at start when a model runs: persona.md, and nixie.yaml
+  // naming prompt overrides. Unset, the prompt has no persona and no overrides.
+  readonly definitionsDir?: string;
+
+  // The owner's name as the model's prompt gives it. Unset, the instructions' default.
+  readonly ownerName?: string;
+
   // The IANA zone a task schedule set in the owner's zone reads in, such as Australia/Sydney. Unset,
   // UTC.
   readonly ownerZone?: string;

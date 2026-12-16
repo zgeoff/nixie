@@ -25,6 +25,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { installNixie } from './install-nixie.ts';
+import type { NixieConfig } from './nixie-config.ts';
 import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
 import { parseRuleFiles } from './rules/parse-rule-files.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
@@ -173,17 +174,16 @@ function setupTest() {
       }),
     );
 
-  const startModelHost = async (replies: readonly ScriptedReply[] | null, isServed = false) => {
+  const startModelHost = async (
+    replies: readonly ScriptedReply[] | null,
+    isServed = false,
+    hostConfig: Partial<NixieConfig> = {},
+  ) => {
     const scripted = buildScriptedProvider(replies ?? []);
-
-    const model = {
-      provider: scripted.provider,
-      system: 'Answer briefly.',
-      contextWindow: 200_000,
-    };
+    const model = { provider: scripted.provider, contextWindow: 200_000 };
 
     const started = await startNixie(
-      { ...config, ...(isServed ? { serve: writeServeFiles() } : {}) },
+      { ...config, ...hostConfig, ...(isServed ? { serve: writeServeFiles() } : {}) },
       { clock, ...(replies === null ? {} : { model }) },
     );
 
@@ -1459,6 +1459,95 @@ test('it answers the owner through the loop and keeps what the model remembered'
 
   expect(texts).toStrictEqual(['I keep bees.', 'I will remember the bees.']);
   expect(items).toStrictEqual([['The owner keeps bees.', 'untrusted']]);
+});
+
+test("it gives the model the owner's persona and name, and names only the places it can reach", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+  writeFileSync(join(definitionsDir, 'persona.md'), 'You tend a rooftop garden with care.\n');
+
+  const host = await ctx.startModelHost([{ text: 'Hello.' }], false, {
+    definitionsDir,
+    ownerName: 'Juniper',
+  });
+
+  await host.client.call('conversation.post', { text: 'Hello?' });
+  await host.runTurns();
+
+  const system = host.requests[0]?.system ?? '';
+
+  expect({
+    hasPersona: system.includes('You tend a rooftop garden with care.'),
+    hasOwner: system.includes('Juniper'),
+    tools: host.requests[0]?.tools.map((tool) => tool.name.split('_')[0]),
+  }).toStrictEqual({
+    hasPersona: true,
+    hasOwner: true,
+    tools: expect.arrayContaining(['memory', 'reminders', 'tasks']),
+  });
+});
+
+test('it names each definitions setting it reads past', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+
+  writeFileSync(
+    join(definitionsDir, 'nixie.yaml'),
+    'format: 2\nprompts:\n  session:\n    output: output.md\n',
+  );
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  invariant(started.kind === 'running', 'the host did not start');
+  onTestFinished(() => started.stop());
+
+  expect(started.warnings).toStrictEqual([
+    "definitions: nixie.yaml: prompts is set, and this release doesn't apply it",
+  ]);
+});
+
+test("it refuses to start a model on a definitions folder it can't apply, and opens no store", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+
+  writeFileSync(
+    join(definitionsDir, 'nixie.yaml'),
+    'format: 3\nprompts:\n  session:\n    output: missing.md\n',
+  );
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  expect(started).toMatchObject({
+    kind: 'failed',
+    step: 'check',
+    error: expect.stringMatching(/^definitions: /u),
+    closed: [],
+  });
 });
 
 test('it lets the model set a reminder for the owner through its tool', async () => {

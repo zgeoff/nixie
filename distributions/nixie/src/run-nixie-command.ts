@@ -15,7 +15,7 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
 // usage mistake.
@@ -72,6 +72,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     ...(encoderDir === undefined ? {} : { encoderDir }),
     ...(serve === undefined ? {} : { serve }),
     ...(ownerZone === undefined ? {} : { ownerZone }),
+    ...readPromptConfig(io.env),
   };
 
   if (command === 'install') {
@@ -112,6 +113,10 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   }
 
   io.print(`running ${started.installationID}`);
+
+  for (const warning of started.warnings) {
+    io.print(`warning: ${warning}`);
+  }
 
   if (started.url !== null) {
     io.print(`serving ${started.url}`);
@@ -201,4 +206,14 @@ function readRules(io: CommandIO): readonly NixieRule[] | null {
   }
 
   return parsed.rules;
+}
+
+function readPromptConfig(env: Env): Pick<NixieConfig, 'definitionsDir' | 'ownerName'> {
+  const definitionsDir = readSetting(env, 'NIXIE_DEFINITIONS_DIR');
+  const ownerName = readSetting(env, 'NIXIE_OWNER_NAME');
+
+  return {
+    ...(definitionsDir === undefined ? {} : { definitionsDir }),
+    ...(ownerName === undefined ? {} : { ownerName }),
+  };
 }

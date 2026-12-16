@@ -36,13 +36,14 @@ export interface NixieHostPorts {
 // A model the loop may run: a provider whose guest runs in a sandbox, and its turn settings.
 export interface NixieModel {
   readonly provider: ModelProvider;
-  readonly system: string;
   readonly contextWindow: number;
 }
 
-// The model the loop runs on the conversation, and the running host's ports it calls through.
+// The model the loop runs on the conversation, its system prompt, and the running host's ports it
+// calls through.
 interface NixieAssistant {
   readonly model: NixieModel;
+  readonly system: string;
   readonly host: NixieHostPorts;
 }
 
@@ -102,7 +103,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
             ),
           ],
           pools: [delegating.pool],
-          system: assistant.model.system,
+          system: assistant.system,
           tools: [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...TASK_TOOL_SPECS],
           context: [memoryContext({ callContext: assistant.host.callContext })],
           onUpdate: assistant.host.writeUpdate,
