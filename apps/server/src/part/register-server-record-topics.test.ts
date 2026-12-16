@@ -7,6 +7,7 @@ import { computerTakeoverRecordTopics } from '@heynixie/connectors/computer';
 import { imagesRecordTopics } from '@heynixie/connectors/image';
 import { credentialRecordTopics } from '@heynixie/credentials';
 import { devicesRecordTopics } from '@heynixie/devices';
+import { headlessRecordTopicMaps } from '@heynixie/headless';
 import { getRecordTopics } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { mailRecordTopics } from '@heynixie/mail';
@@ -22,7 +23,8 @@ import { registerServerRecordTopics } from './register-server-record-topics';
 import { serverRecordTopics } from './server-record-topics';
 
 async function setupTest() {
-  // the spend module names two kinds that the models and sessions modules own
+  // the spend module names two kinds that the models and sessions modules own, and the headless
+  // host registers the kinds of the modules only it runs
   const registered = new Map<string, readonly string[]>(
     [
       ...collectModuleRecordTopicMaps(),
@@ -42,6 +44,7 @@ async function setupTest() {
       credentialRecordTopics,
       sandboxRecordTopics,
       serverRecordTopics,
+      ...headlessRecordTopicMaps,
     ].flatMap((map) => Object.entries(map)),
   );
 

@@ -2,10 +2,12 @@ import type { Clock } from '@heynixie/clock';
 import { systemClock } from '@heynixie/clock';
 import type { Destination, Refused, StartRefusalCode } from '@heynixie/handoff/runtime';
 import { buildReminderOperations, startWorkingCopy } from '@heynixie/handoff/runtime';
+import { registerRecordTopics } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { makeLogger } from '@heynixie/logger';
 import { buildHistoryOperations } from './build-history-operations';
 import { decideHeadlessCall } from './decide-headless-call';
+import { headlessRecordTopicMaps } from './headless-record-topic-maps';
 import type { Host } from './start-host';
 import { startHost } from './start-host';
 
@@ -49,6 +51,10 @@ export async function startHeadless(config: HeadlessConfig, deps: HeadlessDeps):
 
   if (opened.kind === 'refused') {
     return opened;
+  }
+
+  for (const topics of headlessRecordTopicMaps) {
+    registerRecordTopics(opened.writer, topics);
   }
 
   const reminders = buildReminderOperations({ log: opened.log, destination: deps.destination });

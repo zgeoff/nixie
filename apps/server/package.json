@@ -94,6 +94,7 @@
     "@cfworker/json-schema": "catalog:",
     "@faker-js/faker": "catalog:",
     "@heynixie/backup-job": "workspace:*",
+    "@heynixie/headless": "workspace:*",
     "@heynixie/mock-server": "workspace:*",
     "@heynixie/model-gateway": "workspace:*",
     "@heynixie/web": "workspace:*",
