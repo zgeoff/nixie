@@ -15,6 +15,7 @@ import { createNotebookProcedures } from './notebook/create-notebook-procedures.
 import { createReminderProcedures } from './reminders/create-reminder-procedures.ts';
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
 import { readSignIn } from './sessions/read-sign-in.ts';
+import { createTaskProcedures } from './tasks/create-task-procedures.ts';
 import type { APIHandler, APIPorts, RequestContext } from './types.ts';
 
 const procedureMethods: ReadonlySet<string> = new Set(['POST']);
@@ -28,6 +29,7 @@ export function createAPIHandler(ports: APIPorts): APIHandler {
     live: createLiveProcedures(ports, hub),
     notebook: createNotebookProcedures(ports),
     reminders: createReminderProcedures(ports),
+    tasks: createTaskProcedures(ports),
     memory: createMemoryProcedures(ports),
     sessions: createSessionProcedures(ports, hub),
     activity: createActivityProcedures(ports),

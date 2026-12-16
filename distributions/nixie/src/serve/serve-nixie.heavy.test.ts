@@ -294,6 +294,32 @@ test('it closes an open confirmation when the owner opens another memory item', 
   expect(shown).not.toInclude('Forget this item for good?');
 });
 
+test("it names the task on its held call's card, and lists the task with its state in Tasks", async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await ctx.host.assistant().call('tasks.start', {
+    name: 'Seed list',
+    brief: 'remember: the approval of the seed list',
+    tools: ['memory_remember'],
+  });
+
+  await page.signIn();
+  await page.view.click('a[href="/approvals"]');
+
+  const card = await page.waitForText('The task “Seed list” asked for it.');
+
+  await page.view.click('a[href="/tasks"]');
+  await page.view.click('input[type=checkbox]');
+
+  const listed = await page.waitForText('Seed list');
+
+  expect({ card, listed }).toStrictEqual({
+    card: expect.stringContaining('a memory with this word waits for the owner'),
+    listed: expect.stringMatching(/Seed list\s*Started .+ · done/u),
+  });
+});
+
 test('it cancels a reminder the owner confirms', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage();

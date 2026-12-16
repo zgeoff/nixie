@@ -1199,3 +1199,76 @@ test("it undoes the assistant's memory change through the owner's grant", async 
 
   expect(after.notices.map((notice) => notice.undo)).toStrictEqual(['undone']);
 });
+
+test("it lists the assistant's tasks to the owner, names the task on its held call's card, and stops it", async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost({
+    ...buildNixiePolicy([{ id: 'allow-every-call', outcome: 'allow', hasCondition: false }]),
+    'reminders.set': () => ({ kind: 'hold', reason: 'a task reminder waits in this test' }),
+  });
+
+  const assistant = host.running.actors().find((actor) => actor.role === 'assistant');
+
+  invariant(assistant, 'no assistant actor');
+
+  const started = await host.running.client(assistant).call('tasks.start', {
+    name: 'Seed order',
+    brief: 'Compare three seed catalogues.',
+    tools: ['reminders_set'],
+  });
+
+  invariant(started.kind === 'done' && started.value.kind === 'started', 'the task did not start');
+
+  const taskID = started.value.taskID;
+
+  await host.running
+    .client(assistant, { taskID })
+    .call('reminders.set', { text: 'Order the beans', dueAtMs: Date.UTC(2031, 2, 5, 9, 0, 0) });
+
+  const listed = await host.client.tasks.list({});
+  const cards = await host.client.approvals.list({});
+  const stopped = await host.client.tasks.stop({ taskID });
+  const afterStop = await host.client.approvals.list({});
+  const ended = await host.client.tasks.list({ include: 'all' });
+
+  expect({
+    listed,
+    context: cards.holds.map((hold) => hold.context),
+    stopped,
+    afterStop: afterStop.holds,
+    ended: ended.tasks.map((task) => [task.name, task.state]),
+  }).toStrictEqual({
+    listed: {
+      tasks: [
+        {
+          taskID,
+          name: 'Seed order',
+          state: 'running',
+          report: null,
+          createdAtMs: expect.any(Number),
+          endedAtMs: null,
+        },
+      ],
+    },
+    context: [{ taskID, taskName: 'Seed order', jobID: null }],
+    stopped: { state: 'stopped' },
+    afterStop: [],
+    ended: [['Seed order', 'stopped']],
+  });
+});
+
+test('it answers NOT_FOUND to a stop of a task nixie never had', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost();
+
+  const stopped = await host.client.tasks
+    .stop({ taskID: 'no-such-task' })
+    .catch((error: unknown) => error);
+
+  const shown =
+    stopped instanceof Error && 'code' in stopped ? [stopped.code, readErrorStatus(stopped)] : null;
+
+  expect(shown).toStrictEqual(['NOT_FOUND', 404]);
+});
