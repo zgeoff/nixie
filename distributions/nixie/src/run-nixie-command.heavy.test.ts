@@ -1,11 +1,22 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CODE_RUN_OWNER } from '@heynixie/code';
+import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
+import type { ScriptedRequest } from '@heynixie/model-provider/test-utils';
+import type { SandboxAdapter } from '@heynixie/sandbox';
+import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox/test-utils';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import type { ModelHostPorts } from './model-guest/start-model-from-settings.ts';
+import { MODEL_GUEST_OWNER } from './model-guest/start-model-sandboxes.ts';
+import { writeReleaseBundle } from './release/write-release-bundle.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 import { startNixie } from './start-nixie.ts';
+import { buildServedClient } from './test-utils/build-served-client.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-command-'));
@@ -62,8 +73,214 @@ function setupTest() {
     });
   };
 
+  // Runs nixie start as main does, with a model, until the test ends: the release build's guest
+  // and the code runs in Docker sandboxes in place of impd, and the model's API on a loopback port
+  // that the test answers. Once it stops, the sandboxes a failed test left behind go too.
+  const startWithModel = async (
+    rulesText: string,
+    settings: Readonly<Record<string, string>> = {},
+  ) => {
+    const keyPath = join(folder, 'model.key');
+    const rulesDir = join(folder, 'rules');
+
+    await writeFile(keyPath, 'orchard-secret-key\n');
+    await mkdir(rulesDir, { recursive: true });
+
+    const requests: ScriptedRequest[] = [];
+
+    // The model's side of the turn, picked from the tool results the request carries: run the
+    // program, send the file it wrote, then reply. It keeps each request for the test to read.
+    const pickAnswer = (url: string, body: string) => {
+      requests.push({ url, headers: {}, body });
+
+      const parsed: unknown = JSON.parse(body);
+      const text = JSON.stringify(parsed);
+      const results = text.split('"type":"tool_result"').length - 1;
+      const fileID = /\\"file\\":\\"(?<file>[0-9a-f-]{36})\\"/u.exec(text)?.groups?.['file'];
+
+      if (results === 0) {
+        return buildMessagesStream({
+          blocks: [
+            {
+              type: 'tool_use',
+              id: 'toolu_run',
+              name: 'code_run',
+              input: {
+                language: 'javascript',
+                program:
+                  "import { mkdirSync, writeFileSync } from 'node:fs';\nmkdirSync('out', { recursive: true });\nwriteFileSync('out/plan.txt', 'Beans: row 3, by Sat.\\n');\nconsole.log('wrote the bed plan');\n",
+              },
+            },
+          ],
+          stopReason: 'tool_use',
+        });
+      }
+
+      if (results === 1 && fileID !== undefined) {
+        return buildMessagesStream({
+          blocks: [
+            {
+              type: 'tool_use',
+              id: 'toolu_send',
+              name: 'code_send_file',
+              input: { file: fileID, caption: 'The bed plan' },
+            },
+          ],
+          stopReason: 'tool_use',
+        });
+      }
+
+      return buildMessagesStream({
+        blocks: [{ type: 'text', text: 'Here is the bed plan.' }],
+        stopReason: 'end_turn',
+      });
+    };
+
+    // The model's API on a loopback port, which the host broker reaches with its own fetch, as it
+    // reaches the provider.
+
+    const provider = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: async (request) => {
+        const body = await request.text();
+
+        const answer = buildScriptedFetch([pickAnswer(request.url, body)]);
+
+        return answer.send(request.url, { method: 'POST', body });
+      },
+    });
+
+    onTestFinished(() => provider.stop(true));
+
+    // The release build's own guest, which the image ships beside the bundled command.
+    const bundleDir = join(folder, 'bundle');
+
+    await writeReleaseBundle(bundleDir);
+
+    const guestBytes = await Bun.file(join(bundleDir, 'model-guest.js')).arrayBuffer();
+
+    // Docker sandboxes in place of impd: the guests as the image's own user, and each code run as
+    // root, as the code image's VM runs it before it drops to the run user.
+    const images = new Map<string, string>();
+
+    const opened: SandboxAdapter[] = [];
+
+    const modelPorts: ModelHostPorts = {
+      openSandboxes: async (toolTarget) => {
+        const guests = await setupTestSandboxes(toolTarget);
+
+        const runs = await setupTestSandboxes(toolTarget, {
+          writablePaths: ['/work', '/opt/nixie'],
+        });
+
+        const pick = (owner: string) => (owner === CODE_RUN_OWNER ? runs : guests).adapter;
+
+        opened.push(guests.adapter, runs.adapter);
+
+        return {
+          addImage: (image) => {
+            images.set(image.name, image.ref);
+
+            return Promise.resolve();
+          },
+          create: (spec) =>
+            pick(spec.owner).create({ ...spec, image: images.get(spec.image) ?? spec.image }),
+          removeOwned: (owner) => pick(owner).removeOwned(owner),
+          checkRuntime: (signal) => guests.adapter.checkRuntime(signal),
+        };
+      },
+      readGuestScript: () => Promise.resolve(new Uint8Array(guestBytes)),
+    };
+
+    const startEnv = {
+      ...env,
+      NIXIE_PORT: '0',
+      NIXIE_RULES_DIR: rulesDir,
+      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_MODEL: 'claude-haiku-5-5',
+      NIXIE_MODEL_BASE_URL: `http://127.0.0.1:${String(provider.port)}/anthropic`,
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_KEY_PATH: keyPath,
+      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+      NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
+      NIXIE_MODEL_IMAGE: TEST_IMAGE,
+      NIXIE_CODE_IMAGE: TEST_IMAGE,
+      ...settings,
+    };
+
+    const print = (line: string) => {
+      lines.push(line);
+    };
+
+    await writeFile(join(rulesDir, 'owner.yaml'), rulesText);
+
+    const installed = await runNixieCommand({
+      argv: ['install'],
+      env: startEnv,
+      print,
+      stopRequested: Promise.resolve(),
+    });
+
+    invariant(installed === 0, `the install was refused: ${lines.join('\n')}`);
+
+    const stop = Promise.withResolvers<void>();
+
+    const exit = runNixieCommand({
+      argv: ['start'],
+      env: startEnv,
+      print,
+      stopRequested: stop.promise,
+      modelPorts,
+    });
+
+    onTestFinished(async () => {
+      stop.resolve();
+
+      await exit;
+
+      for (const adapter of opened) {
+        await adapter.removeOwned(CODE_RUN_OWNER);
+        await adapter.removeOwned(MODEL_GUEST_OWNER);
+      }
+    });
+
+    const url = await waitFor(() => {
+      const serving = lines.find((line) => line.startsWith('serving '));
+
+      invariant(serving !== undefined, `nixie does not serve yet: ${lines.join('\n')}`);
+
+      return serving.slice('serving '.length);
+    });
+
+    // The owner's device, enrolled with the code nixie enrol-code prints.
+    await runNixieCommand({
+      argv: ['enrol-code'],
+      env: startEnv,
+      print,
+      stopRequested: Promise.resolve(),
+    });
+
+    const code = /^enrolment code (?<code>\S+),/u.exec(lines.at(-1) ?? '')?.groups?.['code'];
+
+    invariant(code !== undefined, 'nixie enrol-code printed no code');
+
+    const enrolled = await buildServedClient(url, null).sessions.enrol({
+      clientActionID: crypto.randomUUID(),
+      code,
+      deviceName: 'Test laptop',
+      tokenDelivery: 'bearer',
+    });
+
+    invariant(enrolled.token !== undefined, 'the enrolment sent no bearer token');
+
+    return { served: buildServedClient(url, enrolled.token), requests };
+  };
+
   return {
     lines,
+    startWithModel,
     setReminderAndStop,
     forgetThenCrash,
     openReader,
@@ -231,5 +448,108 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
   expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
     last: expect.stringMatching(/^cleanup pending: forgotten bytes may remain in /u),
+  });
+});
+
+test("it runs the model's program in a code sandbox through nixie start, and shows the owner the file it sent, over the served API", async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startWithModel(
+    'allow-code:\n  outcome: allow\n  tools: [code.run, code.send-file]\n',
+  );
+
+  await host.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Write me the bed plan as a file.',
+  });
+
+  const read = await waitFor(
+    async () => {
+      const page = await host.served.conversation.read({});
+
+      const last = page.messages.at(-1);
+
+      invariant(
+        last?.state === 'present' && last.text === 'Here is the bed plan.',
+        'the model has not replied yet',
+      );
+
+      return page;
+    },
+    { timeoutMs: 120_000 },
+  );
+
+  const sent = read.messages.find((message) => message.from === 'sender');
+
+  invariant(sent?.state === 'present' && sent.file !== undefined, 'no file was sent');
+
+  const served = await host.served.files.read({ file: sent.file.file });
+
+  expect({
+    texts: read.messages.map((message) => [
+      message.from,
+      message.state === 'present' ? message.text : null,
+    ]),
+    file: sent.file,
+    served: { type: served.type, name: served.name, text: await served.text() },
+    isStdoutReturned: host.requests.some((request) => request.body.includes('wrote the bed plan')),
+  }).toStrictEqual({
+    texts: [
+      ['owner', 'Write me the bed plan as a file.'],
+      ['sender', 'The bed plan'],
+      ['assistant', 'Here is the bed plan.'],
+    ],
+    file: { file: expect.any(String), name: 'plan.txt', bytes: 22, mediaType: 'text/plain' },
+    served: { type: 'application/octet-stream', name: 'plan.txt', text: 'Beans: row 3, by Sat.\n' },
+    isStdoutReturned: true,
+  });
+});
+
+test('it runs the model with no code tools through nixie start when no code image is set', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startWithModel(
+    'allow-code:\n  outcome: allow\n  tools: [code.run, code.send-file]\n',
+    {
+      NIXIE_CODE_IMAGE: '',
+    },
+  );
+
+  await host.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Write me the bed plan as a file.',
+  });
+
+  const read = await waitFor(
+    async () => {
+      const page = await host.served.conversation.read({});
+
+      const last = page.messages.at(-1);
+
+      invariant(last?.from === 'assistant', 'the model has not replied yet');
+
+      return page;
+    },
+    { timeoutMs: 120_000 },
+  );
+
+  const [first] = host.requests;
+
+  expect({
+    texts: read.messages.map((message) => [
+      message.from,
+      message.state === 'present' ? message.text : null,
+    ]),
+    hasCodeTools:
+      first?.body.includes('"code_run"') === true ||
+      first?.body.includes('"code_send_file"') === true,
+    hasMemoryTools: first?.body.includes('"memory_remember"'),
+  }).toStrictEqual({
+    texts: [
+      ['owner', 'Write me the bed plan as a file.'],
+      ['assistant', 'Here is the bed plan.'],
+    ],
+    hasCodeTools: false,
+    hasMemoryTools: true,
   });
 });
