@@ -1,0 +1,23 @@
+import type { Worker } from '@heynixie/core';
+import { buildInterrupt } from './operations/build-interrupt.ts';
+import { buildReadTranscript } from './operations/build-read-transcript.ts';
+import { LOOP_SCHEMA } from './state/loop-schema.ts';
+import { recordsProjection } from './state/records-projection.ts';
+import type { ModelLoop } from './types.ts';
+
+// The loop's schema, transcript and operations, with the workers that run its turns.
+export function buildLoopFeature(
+  active: ReadonlyMap<string, AbortController>,
+  workers: readonly Worker[],
+): ModelLoop {
+  return {
+    name: 'loop',
+    schema: LOOP_SCHEMA,
+    projections: [recordsProjection],
+    operations: {
+      'loop.interrupt': buildInterrupt(active),
+      'loop.transcript': buildReadTranscript(),
+    },
+    workers,
+  };
+}

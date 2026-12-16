@@ -1,5 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Policy } from '@heynixie/core';
@@ -132,12 +140,22 @@ function setupTest() {
       await started.idle();
     };
 
-    return { client: started.client(owner), runTurns };
+    // Each request's messages as plain text, so a test can look for words the model was sent.
+    const readRequestText = (index: number) => JSON.stringify(scripted.requests[index] ?? null);
+
+    return { client: started.client(owner), runTurns, readRequestText };
   };
+
+  // Every file in the data folder as latin1 text, so a test can look for plain text left behind.
+  const readStoreText = () =>
+    readdirSync(folder)
+      .map((name) => readFileSync(join(folder, name)).toString('latin1'))
+      .join('');
 
   return {
     config,
     clock,
+    readStoreText,
     install: () => installNixie(config, { clock }),
     start: () => startNixie(config, { clock }),
     startHost,
@@ -1338,4 +1356,71 @@ test('it runs no model turn when the host starts without a model', async () => {
       : read;
 
   expect(texts).toStrictEqual(['Anyone there?']);
+});
+
+test('it erases what the loop kept of a memory once the owner forgets it', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const marker = 'hive-plot-QX7ZK-WREN';
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [
+        {
+          name: 'memory_remember',
+          input: { text: `The owner keeps bees at ${marker}.`, subject: 'owner' },
+        },
+      ],
+      stop: 'calls',
+    },
+    { text: 'I will remember that.' },
+    { text: 'Noted.' },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Remember where my bees are.' });
+  await host.runTurns();
+
+  const recalled = await host.client.call('memory.recall', {
+    query: 'bees',
+    includeRetired: false,
+    includeHistory: false,
+    limit: 5,
+  });
+
+  invariant(recalled.kind === 'done' && recalled.value.kind === 'recalled', 'recall answered');
+
+  const [item] = recalled.value.items;
+
+  invariant(item, 'the model remembered an item');
+
+  const before = await host.client.call('loop.transcript', { threadID: 'conversation' });
+
+  const forgotten = await host.client.call('memory.forget', {
+    item: item.itemID,
+    version: item.version,
+  });
+
+  await host.client.call('conversation.post', { text: 'What else?' });
+  await host.runTurns();
+
+  const after = await host.client.call('loop.transcript', { threadID: 'conversation' });
+
+  const textsOf = (read: typeof after) =>
+    read.kind === 'done' ? read.value.map((entry) => entry.text).join('\n') : read.kind;
+
+  expect({
+    forgotten: forgotten.kind,
+    before: textsOf(before).includes(marker),
+    after: textsOf(after).includes(marker),
+    nextRequest: host.readRequestText(2).includes(marker),
+    store: ctx.readStoreText().includes(marker),
+  }).toStrictEqual({
+    forgotten: 'done',
+    before: true,
+    after: false,
+    nextRequest: false,
+    store: false,
+  });
 });

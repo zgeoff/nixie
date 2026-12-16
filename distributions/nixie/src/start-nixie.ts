@@ -67,8 +67,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
       features: buildNixieFeatures({
         keywordIndex,
         ...(encoder === undefined ? {} : { encoder }),
-        host,
-        ...(deps.model === undefined ? {} : { model: deps.model }),
+        ...(deps.model === undefined ? {} : { assistant: { model: deps.model, host } }),
       }),
       policy: deps.policy ?? nixiePolicy,
       ...(deps.clock ? { clock: deps.clock } : {}),

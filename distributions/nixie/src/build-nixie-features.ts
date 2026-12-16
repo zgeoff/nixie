@@ -2,7 +2,7 @@ import { conversation } from '@heynixie/conversation';
 import type { CallResult, JsonValue, OperationsOf, Policy } from '@heynixie/core';
 import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
-import { modelLoop } from '@heynixie/model-loop';
+import { inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
 import type { ModelProvider } from '@heynixie/model-loop';
 import { notebook } from '@heynixie/notebook';
 import { reminders } from '@heynixie/reminders';
@@ -28,46 +28,48 @@ export interface NixieModel {
   readonly contextWindow: number;
 }
 
+// The model the loop runs on the conversation, and the running host's ports it calls through.
+interface NixieAssistant {
+  readonly model: NixieModel;
+  readonly host: NixieHostPorts;
+}
+
 export interface NixieFeaturePorts {
   readonly keywordIndex: KeywordIndex;
 
   // Leave it out to run memory's search on keywords alone.
   readonly encoder?: Encoder;
 
-  // Leave both out to build the features for install, import or a host that runs no model. The
-  // loop then runs no thread, and its transcript stays readable.
-  readonly host?: NixieHostPorts;
-  readonly model?: NixieModel;
+  // Leave it out for install, import or a host that runs no model: the loop then runs no turn, and
+  // its transcript stays readable.
+  readonly assistant?: NixieAssistant;
 }
-
-// The loop calls its provider only from a thread, and it has none without a model.
-const NO_MODEL: ModelProvider = {
-  stream: () => {
-    throw new Error('nixie runs no model thread without a configured model');
-  },
-};
 
 // The one file that decides which features this distribution runs. Leaving a feature out means
 // deleting its import, its line below, its grants and its policy rules here, and nothing else.
 export function buildNixieFeatures(ports: NixieFeaturePorts) {
   const inbox = conversation();
   const reminding = reminders({ timers, deliver: inbox.receiveFrom('reminders') });
-  const host = ports.host;
-  const model = host === undefined ? undefined : ports.model;
+  const assistant = ports.assistant;
 
-  const loop = modelLoop({
-    provider: model?.provider ?? NO_MODEL,
-    dispatch: (name, input) =>
-      host === undefined ? Promise.resolve({ kind: 'stopped' }) : host.dispatch(name, input),
-    threads:
-      host === undefined || model === undefined
-        ? []
-        : [buildConversationThread(inbox, host.readMessages, host.readAssistantID)],
-    system: model?.system ?? '',
-    tools: MEMORY_TOOL_SPECS,
-    context: host === undefined ? [] : [memoryContext({ callContext: host.callContext })],
-    ...(model === undefined ? {} : { settings: { contextWindow: model.contextWindow } }),
-  });
+  const loop =
+    assistant === undefined
+      ? inactiveModelLoop()
+      : modelLoop({
+          provider: assistant.model.provider,
+          dispatch: assistant.host.dispatch,
+          threads: [
+            buildConversationThread(
+              inbox,
+              assistant.host.readMessages,
+              assistant.host.readAssistantID,
+            ),
+          ],
+          system: assistant.model.system,
+          tools: MEMORY_TOOL_SPECS,
+          context: [memoryContext({ callContext: assistant.host.callContext })],
+          settings: { contextWindow: assistant.model.contextWindow },
+        });
 
   return [
     inbox,

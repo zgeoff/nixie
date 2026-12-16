@@ -256,7 +256,7 @@ test('it compacts at the threshold, opens the next request with the summary, and
 
 test("it erases the transcript's copy of a forgotten message and tells the model it was forgotten", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Sure.' }]);
-  const secret = await ctx.host.say('My locker code is 4417.');
+  const secret = await ctx.host.say('My locker code is QX7ZK-LOCKER-4417.');
 
   await ctx.host.runWorkers();
   await ctx.host.forgetMessage(secret);
@@ -264,7 +264,7 @@ test("it erases the transcript's copy of a forgotten message and tells the model
   await ctx.host.runWorkers();
 
   expect(ctx.readTexts(1)[0]).toBe('(This message was forgotten.)');
-  expect(ctx.host.readStoreText()).not.toContain('4417');
+  expect(ctx.host.readStoreText()).not.toContain('QX7ZK-LOCKER-4417');
 });
 
 test('it fails the turn on a refused credential and tells the owner how to get past it', async () => {
