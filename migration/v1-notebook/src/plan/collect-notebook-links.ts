@@ -236,6 +236,7 @@ function isLinkRecordOf(record: V1NotebookRecord | undefined, row: V1LinkRow): b
     record?.kind === 'notebook.linked' &&
     payload?.['from'] === row.from_note_id &&
     payload['type'] === row.type &&
+    (payload['item'] ?? 0) === row.from_item &&
     typeof to === 'object' &&
     to !== null &&
     Object.keys(to).length === 1 &&
@@ -445,8 +446,10 @@ function collectEndedLinks(
   return { byNote, explained };
 }
 
-// The note, target and type a link record names, when its payload is exactly { from, to, type }
-// with a one-key target.
+// The note, item, target and type a link record names, when its payload is v1's { from, item?, to,
+// type } with a one-key target. v1 leaves item out for a link from the whole note.
+const LINK_RECORD_KEYS: ReadonlySet<string> = new Set(['from', 'item', 'to', 'type']);
+
 function parseLinkKey(
   record: V1NotebookRecord,
 ): { readonly from: string; readonly text: string } | undefined {
@@ -454,10 +457,12 @@ function parseLinkKey(
   const from = payload?.['from'];
   const to: unknown = payload?.['to'];
   const type = payload?.['type'];
+  const item: unknown = payload?.['item'];
 
   if (
     payload === undefined ||
-    Object.keys(payload).length !== 3 ||
+    !Object.keys(payload).every((key) => LINK_RECORD_KEYS.has(key)) ||
+    (item !== undefined && !(typeof item === 'number' && Number.isInteger(item) && item > 0)) ||
     typeof from !== 'string' ||
     typeof type !== 'string' ||
     typeof to !== 'object' ||
@@ -467,7 +472,7 @@ function parseLinkKey(
     return undefined;
   }
 
-  return { from, text: JSON.stringify([from, to, type]) };
+  return { from, text: JSON.stringify([from, item ?? 0, to, type]) };
 }
 
 function parseRecordTarget(

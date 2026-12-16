@@ -723,3 +723,175 @@ test('#collectNotebookPlan imports a link to a note v1 later forgot as erased, a
     historyToErase: [3],
   });
 });
+
+test.each([
+  { kind: 'notebook.note_forgetting', fields: { version: 1, by: 'assistant' } },
+  { kind: 'notebook.note_forgetting', fields: { version: 1 } },
+  { kind: 'notebook.note_forgotten', fields: { shortID: 'pondliner1', by: 'user' } },
+  { kind: 'notebook.note_forgotten', fields: { shortID: 'pondliner1' } },
+])('#collectNotebookPlan explains a $kind record of a forgotten note shaped $fields', (example) => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+        isForgotten: true,
+      },
+    ],
+    [],
+  );
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records: [
+      ...source.records,
+      {
+        sequence: 2,
+        recorded_at: 1_800_000_040_000,
+        kind: example.kind,
+        content_source: null,
+        payload: JSON.stringify({
+          note: 'aaaaaaaa-0000-4000-8000-000000000001',
+          ...example.fields,
+        }),
+        sealed: { kind: 'unsealed' },
+      },
+    ],
+    headSequence: 2,
+  });
+
+  expect(plan.refusals).toStrictEqual([]);
+});
+
+test.each([
+  { kind: 'notebook.note_forgetting', fields: { version: 0, by: 'user' } },
+  { kind: 'notebook.note_forgetting', fields: { by: 'user' } },
+  { kind: 'notebook.note_forgotten', fields: { shortID: 'pondliner1', by: 'someone' } },
+  { kind: 'notebook.note_read', fields: { by: 'user' } },
+])('#collectNotebookPlan refuses a $kind record shaped $fields', (example) => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+        isForgotten: true,
+      },
+    ],
+    [],
+  );
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records: [
+      ...source.records,
+      {
+        sequence: 2,
+        recorded_at: 1_800_000_040_000,
+        kind: example.kind,
+        content_source: null,
+        payload: JSON.stringify({
+          note: 'aaaaaaaa-0000-4000-8000-000000000001',
+          ...example.fields,
+        }),
+        sealed: { kind: 'unsealed' },
+      },
+    ],
+    headSequence: 2,
+  });
+
+  expect(plan.refusals).toStrictEqual([
+    { code: 'notebook-record-unexplained', detail: expect.stringContaining('2') },
+  ]);
+});
+
+test.each([
+  { name: 'from the whole note', item: undefined },
+  { name: 'from an item of the note', item: 2 },
+])('#collectNotebookPlan explains a link $name that v1 linked and then unlinked', (example) => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+      },
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+        shortID: 'pondpump01',
+        versions: [
+          {
+            atMs: 1_800_000_020_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond pump',
+            body: 'Solar.',
+            tags: [],
+          },
+        ],
+      },
+    ],
+    [],
+  );
+
+  const link = {
+    from: 'aaaaaaaa-0000-4000-8000-000000000002',
+    item: example.item,
+    to: { note: 'aaaaaaaa-0000-4000-8000-000000000001' },
+    type: 'related',
+  };
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records: [
+      ...source.records,
+      {
+        sequence: 3,
+        recorded_at: 1_800_000_030_000,
+        kind: 'notebook.linked',
+        content_source: null,
+        payload: JSON.stringify(link),
+        sealed: { kind: 'unsealed' },
+      },
+      {
+        sequence: 4,
+        recorded_at: 1_800_000_040_000,
+        kind: 'notebook.unlinked',
+        content_source: null,
+        payload: JSON.stringify(link),
+        sealed: { kind: 'unsealed' },
+      },
+    ],
+    headSequence: 4,
+  });
+
+  expect({ refusals: plan.refusals, links: plan.links }).toStrictEqual({ refusals: [], links: [] });
+});

@@ -9,8 +9,8 @@ export interface SkippedRecords {
   readonly readMarks: number;
 }
 
-// v1 notebook records with no v2 event. Their payload is assumed to be exactly { note }, the shape
-// the other note records carry; a record of another shape stays unexplained and refuses the import.
+// v1 notebook records with no v2 event, each checked against the payload v1 writes for its kind; a
+// record of another shape stays unexplained and refuses the import.
 export function collectSkippedRecords(
   source: V1NotebookSource,
   forgottenIDs: ReadonlySet<string>,
@@ -59,11 +59,46 @@ export function collectSkippedRecords(
   return { explained, readMarks };
 }
 
+// v1's payload for each kind it writes about one note, with the fields beside the note ID. by is
+// left out on records v1 wrote before it recorded who forgot.
+const NOTE_RECORD_FIELDS: ReadonlyMap<
+  string,
+  Readonly<Record<string, (value: unknown) => boolean>>
+> = new Map([
+  ['notebook.note_read', {}],
+  ['notebook.private_opened', {}],
+  ['notebook.note_retired', {}],
+  ['notebook.note_unretired', {}],
+  ['notebook.note_forgetting', { version: isPositiveInteger, by: isForgetter }],
+  ['notebook.note_forgotten', { shortID: isString, by: isForgetter }],
+]);
+
 function parseNoteOnly(record: V1NotebookRecord): string | undefined {
   const parsed = parseRecordPayload(record);
+  const fields = NOTE_RECORD_FIELDS.get(record.kind);
   const noteID = parsed?.['note'];
 
-  return parsed !== undefined && Object.keys(parsed).length === 1 && typeof noteID === 'string'
-    ? noteID
-    : undefined;
+  if (parsed === undefined || fields === undefined || typeof noteID !== 'string') {
+    return undefined;
+  }
+
+  const isShaped = Object.entries(parsed).every(
+    ([key, value]) => key === 'note' || fields[key]?.(value) === true,
+  );
+
+  const isComplete = Object.keys(fields).every((key) => key === 'by' || key in parsed);
+
+  return isShaped && isComplete ? noteID : undefined;
+}
+
+function isPositiveInteger(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+function isForgetter(value: unknown): boolean {
+  return value === 'user' || value === 'assistant';
+}
+
+function isString(value: unknown): boolean {
+  return typeof value === 'string';
 }
