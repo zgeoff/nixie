@@ -133,7 +133,7 @@ test('it answers HELD for a post the policy holds, and posts it once the owner a
   });
 
   const held = await host.client.conversation
-    .send({ clientMessageID: crypto.randomUUID(), text: 'Door code 5521' })
+    .send({ clientMessageID: crypto.randomUUID(), text: 'Door code QX7ZK-DOOR-5521-WREN' })
     .catch((error: unknown) => error);
 
   const listed = await host.client.approvals.list({});
@@ -152,12 +152,12 @@ test('it answers HELD for a post the policy holds, and posts it once the owner a
     answered,
     read: read.messages.map((message) => (message.state === 'present' ? message.text : null)),
     core: core.map((entry) => [entry.kind, entry.operation, entry.outcome]),
-    words: JSON.stringify([listed, activity]).includes('5521'),
+    words: JSON.stringify([listed, activity]).includes('QX7ZK-DOOR-5521-WREN'),
   }).toStrictEqual({
     held: ['HELD', 409],
     listed: [['conversation.post', 'owner']],
     answered: { state: 'done' },
-    read: ['Door code 5521'],
+    read: ['Door code QX7ZK-DOOR-5521-WREN'],
     core: [
       ['core.held', 'conversation.post', null],
       ['core.settled', 'conversation.post', 'done'],

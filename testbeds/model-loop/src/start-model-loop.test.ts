@@ -445,13 +445,15 @@ test("it copies a tool result's sources, so forgetting a source erases the resul
 
 test('it erases the call the model wrote when the owner forgets the item it made', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notes_write', input: { text: 'the gate code is 4417' } }] },
+    { calls: [{ name: 'notes_write', input: { text: 'the gate code is QX7ZK-GATE-4417-WREN' } }] },
     { text: 'Noted.' },
     { text: 'I no longer have it.' },
   ]);
 
   await ctx.host.say('Note the gate code.');
   await ctx.host.runWorkers();
+
+  const kept = await ctx.host.readTranscript();
 
   const ended = ctx.host.readHistory().find((event) => event.kind === 'loop.call-ended');
   const sources: unknown = ended?.open?.['sources'];
@@ -473,10 +475,12 @@ test('it erases the call the model wrote when the owner forgets the item it made
   const call = answer?.role === 'assistant' ? answer.content[0] : undefined;
 
   expect({
-    isInTranscript: JSON.stringify(transcript).includes('4417'),
+    wasInTranscript: JSON.stringify(kept).includes('QX7ZK-GATE-4417-WREN'),
+    isInTranscript: JSON.stringify(transcript).includes('QX7ZK-GATE-4417-WREN'),
     input: call?.type === 'call' ? call.input : null,
     result: sent[1],
   }).toStrictEqual({
+    wasInTranscript: true,
     isInTranscript: false,
     input: {},
     result: {
