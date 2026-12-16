@@ -107,7 +107,7 @@ export interface V1MemorySource {
   readonly labelValues: ReadonlyMap<number, Opened<Labels>>;
 }
 
-export interface QuoteCopy {
+interface QuoteCopy {
   // the v1 record the quote was taken from
   readonly sequence: number;
   readonly quote: string;

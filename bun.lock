@@ -96,7 +96,6 @@
         "@heynixie/memory": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "tiny-invariant": "catalog:",
-        "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@heynixie/conversation": "workspace:*",
@@ -271,7 +270,6 @@
         "@heynixie/store-sqlite": "workspace:*",
       },
       "devDependencies": {
-        "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
     },

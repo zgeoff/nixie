@@ -7,7 +7,7 @@ import type { RankedMatch } from './collect-merged-rankings.ts';
 import { createVectorIndex, toStoredVector } from './create-vector-index.ts';
 import { splitContentWords } from './split-content-words.ts';
 
-export interface SearchRequest {
+interface SearchRequest {
   readonly query: string;
   readonly vector: QueryVector;
   readonly limit: number;
@@ -16,7 +16,7 @@ export interface SearchRequest {
   readonly excludedKeys?: readonly string[];
 }
 
-export interface SearchResult {
+interface SearchResult {
   readonly matches: readonly RankedMatch[];
   readonly mode: SearchMode;
   readonly fallback?: SearchFallback;
