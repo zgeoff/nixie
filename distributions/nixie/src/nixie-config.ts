@@ -1,5 +1,6 @@
 import type { Clock, Policy } from '@heynixie/core';
 import type { NixieModel, NixieOperations } from './build-nixie-features.ts';
+import type { NixieRule } from './rules/types.ts';
 
 export interface NixieConfig {
   readonly dataPath: string;
@@ -10,8 +11,23 @@ export interface NixieConfig {
   // The folder holding memory's pinned encoder model. Unset, memory searches keywords only.
   readonly encoderDir?: string;
 
+  // The owner's rules, which decide each tool call of the assistant. With none, every such call
+  // waits for the owner, as in v1.
+  readonly rules?: readonly NixieRule[];
+
   // Serves the API and the web client on loopback. Unset, the host runs headless.
   readonly serve?: NixieServeConfig;
+
+  // The owner's definitions folder, read once at start when a model runs: persona.md, and nixie.yaml
+  // naming prompt overrides. Unset, the prompt has no persona and no overrides.
+  readonly definitionsDir?: string;
+
+  // The owner's name as the model's prompt gives it. Unset, the instructions' default.
+  readonly ownerName?: string;
+
+  // The IANA zone a task schedule set in the owner's zone reads in, such as Australia/Sydney. Unset,
+  // UTC.
+  readonly ownerZone?: string;
 }
 
 export interface NixieServeConfig {
@@ -30,7 +46,7 @@ export interface NixieInstallDeps {
 }
 
 export interface NixieDeps extends NixieInstallDeps {
-  // Replaces the standard policy, which allows every granted call.
+  // Replaces the standard policy, which the config's rules decide.
   readonly policy?: Policy<NixieOperations>;
 
   // The model the loop runs. Unset, the host runs no model thread.

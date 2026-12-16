@@ -1,8 +1,6 @@
-import { parseHoldRow } from '../holds/parse-hold-row.ts';
-import { readHeldPayload } from '../holds/read-held-payload.ts';
 import type { OperationTable, OwnedOperation } from '../host/collect-operations.ts';
 import type { Actor, CallContext, EventLog, Sql } from '../types.ts';
-import { freezeDeep } from './freeze-deep.ts';
+import { readHeldCall } from './read-held-call.ts';
 
 export interface PreparableHold {
   readonly owned: OwnedOperation;
@@ -20,32 +18,9 @@ export function readPreparableHold(
   operations: OperationTable,
   holdID: string,
 ): PreparableHold | null {
-  const row = sql.get('SELECT * FROM core_holds WHERE hold_id = ?', holdID);
+  const held = readHeldCall(sql, log, operations, holdID);
 
-  if (row === undefined) {
-    return null;
-  }
-
-  const hold = parseHoldRow(row);
-  const owned = operations.get(hold.operation);
-
-  if (owned?.operation.prepare === undefined) {
-    return null;
-  }
-
-  const held = readHeldPayload(log, sql, hold.heldEventID);
-
-  if (held.kind !== 'present') {
-    return null;
-  }
-
-  try {
-    const parsed = owned.operation.parse(held.input);
-
-    return parsed.kind === 'valid'
-      ? { owned, input: freezeDeep(parsed.input), actor: hold.actor, context: held.context }
-      : null;
-  } catch {
-    return null;
-  }
+  return held === null || held.owned.operation.prepare === undefined
+    ? null
+    : { owned: held.owned, input: held.input, actor: held.actor, context: held.context };
 }

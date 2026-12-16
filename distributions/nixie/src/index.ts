@@ -1,12 +1,15 @@
 export {
   buildNixieFeatures,
+  NIXIE_TASK_TOOL_NAMES,
   nixieGrants,
-  nixiePolicy,
+  nixieAssistantEffects,
   type NixieFeatures,
   type NixieGrant,
   type NixieOperations,
 } from './build-nixie-features.ts';
 
+export { buildNixiePolicy } from './rules/build-nixie-policy.ts';
+export { V1_TOOL_NAMES, type V1ToolNames } from './rules/v1-tool-names.ts';
 export { createNixieAPI, type NixieAPIOptions } from './api/create-nixie-api.ts';
 export { installNixie } from './install-nixie.ts';
 export { nixieActorRoles } from './nixie-actor-roles.ts';

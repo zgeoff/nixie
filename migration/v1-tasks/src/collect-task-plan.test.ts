@@ -75,7 +75,11 @@ test('it plans an armed schedule as a job on the newest task it ran as, and acco
   });
 
   expect(
-    collectTaskPlan(source, { taskTools: ['notes_list', 'reminders_set'], ownerZone: null }),
+    collectTaskPlan(source, {
+      taskTools: ['notes_list', 'reminders_set'],
+      ownerZone: null,
+      toolRenames: {},
+    }),
   ).toStrictEqual({
     jobs: [
       {
@@ -221,7 +225,7 @@ test.each([
         }),
       ],
     },
-    'task-trigger-unsupported',
+    'task-zone-missing',
   ],
   [
     'a trigger v2 cannot read',
@@ -252,6 +256,7 @@ test.each([
   const plan = collectTaskPlan(buildMockV1TaskSource(tables), {
     taskTools: ['notes_list'],
     ownerZone: null,
+    toolRenames: {},
   });
 
   expect(plan.refusals).toStrictEqual([{ code, detail: expect.any(String) }]);
@@ -266,6 +271,7 @@ test('it refuses armed schedules when the build has no tasks feature', () => {
     {
       taskTools: null,
       ownerZone: null,
+      toolRenames: {},
     },
   );
 
@@ -289,7 +295,7 @@ test('it imports nothing and refuses nothing for a withdrawn schedule, an ended 
       versions: [buildMockV1VersionRow()],
       triggers: [buildMockV1TaskTriggerRow({ definition_hash: null })],
     }),
-    { taskTools: null, ownerZone: null },
+    { taskTools: null, ownerZone: null, toolRenames: {} },
   );
 
   expect({ jobs: plan.jobs, refusals: plan.refusals }).toStrictEqual({ jobs: [], refusals: [] });
@@ -340,12 +346,35 @@ test.each([
         versions: [buildMockV1VersionRow({ form })],
         triggers: [buildMockV1TaskTriggerRow()],
       }),
-      { taskTools, ownerZone: null },
+      { taskTools, ownerZone: null, toolRenames: {} },
     );
 
     expect(plan.jobs.map((job) => job.tools)).toStrictEqual([tools]);
   },
 );
+
+test("it gives a v1 tool that v2 renamed its v2 name, and still drops v1's base tools", () => {
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [
+        buildMockV1VersionRow({
+          form: '{"name":"Digest","brief":"b","tools":["mcp__nixie__task.list","mcp__nixie__reminder.set","time.now"]}',
+        }),
+      ],
+      triggers: [buildMockV1TaskTriggerRow()],
+    }),
+    {
+      taskTools: ['reminders_set', 'time_now'],
+      ownerZone: null,
+      toolRenames: { 'reminder.set': 'reminders_set', 'task.list': 'tasks_list' },
+    },
+  );
+
+  expect({ refusals: plan.refusals, tools: plan.jobs.map((job) => job.tools) }).toStrictEqual({
+    refusals: [],
+    tools: [['reminders_set', 'time_now']],
+  });
+});
 
 test("it names only the listed tools v2 has no match for, past v1's base tools", () => {
   const plan = collectTaskPlan(
@@ -357,7 +386,7 @@ test("it names only the listed tools v2 has no match for, past v1's base tools",
       ],
       triggers: [buildMockV1TaskTriggerRow()],
     }),
-    { taskTools: ['notes_list'], ownerZone: null },
+    { taskTools: ['notes_list'], ownerZone: null, toolRenames: {} },
   );
 
   expect(plan.refusals).toStrictEqual([
@@ -378,7 +407,7 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         }),
       ],
     }),
-    { taskTools: [], ownerZone: 'Australia/Sydney' },
+    { taskTools: [], ownerZone: 'Australia/Sydney', toolRenames: {} },
   );
 
   expect(plan).toStrictEqual({
@@ -408,7 +437,7 @@ test.each([
       triggers: [buildMockV1TaskTriggerRow({ trigger: '{"at":"2026-03-02T09:00:00+11:00"}' })],
       firedDefinitionIDs,
     }),
-    { taskTools: [], ownerZone: null },
+    { taskTools: [], ownerZone: null, toolRenames: {} },
   );
 
   expect(plan.jobs.map((job) => job.afterMs)).toStrictEqual([afterMs]);

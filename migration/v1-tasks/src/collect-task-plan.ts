@@ -16,6 +16,10 @@ export interface PlanOptions {
 
   // The zone a schedule in the owner's zone reads in, or null to refuse such a schedule.
   readonly ownerZone: string | null;
+
+  // The v2 tool name of each v1 tool that v2 renamed, by its v1 name without the SDK prefix, such as
+  // reminder.set to reminders_set.
+  readonly toolRenames: Readonly<Record<string, string>>;
 }
 
 // v1 tasks that still work are refused, never replayed. Each armed task schedule becomes a job on
@@ -163,7 +167,7 @@ function pickJob(
     );
   }
 
-  const tools = pickTools(form.tools, options.taskTools ?? []);
+  const tools = pickTools(form.tools, options.taskTools ?? [], options.toolRenames);
 
   if (tools.kind === 'unknown') {
     return refuse(
@@ -173,6 +177,14 @@ function pickJob(
   }
 
   const parsedTrigger = parseJson(trigger.trigger);
+
+  if (options.ownerZone === null && isOwnerZoneTrigger(parsedTrigger)) {
+    return refuse(
+      'task-zone-missing',
+      `the task schedule ${id} runs in the owner's zone, and the import was given none. Give the owner's zone (nixie-v1-import reads NIXIE_OWNER_ZONE), the same zone nixie start runs with, and import again.`,
+    );
+  }
+
   const afterMs = pickAfterMs(parsedTrigger, trigger.after, source.firedDefinitionIDs.has(id));
 
   const checked = buildJobImport({
@@ -287,14 +299,19 @@ const V1_DEFAULT_TOOLS = ['time_now'];
 function pickTools(
   listed: readonly string[] | undefined,
   taskTools: readonly string[],
+  toolRenames: Readonly<Record<string, string>>,
 ): PickedTools {
   if (listed === undefined) {
     return { kind: 'names', names: V1_DEFAULT_TOOLS.filter((name) => taskTools.includes(name)) };
   }
 
   const pairs = listed
-    .map((v1Name) => ({ v1Name, name: toV2ToolName(v1Name) }))
-    .filter((pair) => !V1_BASE_TOOLS.has(pair.name));
+    .map((v1Name) => ({ v1Name, bare: toBareToolName(v1Name) }))
+    .filter((pair) => !V1_BASE_TOOLS.has(toV2ToolName(pair.bare)))
+    .map((pair) => ({
+      v1Name: pair.v1Name,
+      name: toolRenames[pair.bare] ?? toV2ToolName(pair.bare),
+    }));
 
   const unknown = pairs.filter((pair) => !taskTools.includes(pair.name)).map((pair) => pair.v1Name);
 
@@ -305,10 +322,18 @@ function pickTools(
 
 const SDK_PREFIX = 'mcp__nixie__';
 
-function toV2ToolName(v1Name: string): string {
-  const bare = v1Name.startsWith(SDK_PREFIX) ? v1Name.slice(SDK_PREFIX.length) : v1Name;
+function toBareToolName(v1Name: string): string {
+  return v1Name.startsWith(SDK_PREFIX) ? v1Name.slice(SDK_PREFIX.length) : v1Name;
+}
 
+function toV2ToolName(bare: string): string {
   return bare.replaceAll(/[^a-zA-Z0-9_-]/gu, '_');
+}
+
+function isOwnerZoneTrigger(trigger: unknown): boolean {
+  return (
+    isRecord(trigger) && isRecord(trigger['schedule']) && trigger['schedule']['zone'] === 'owner'
+  );
 }
 
 // A one-shot keeps its watermark, so one that fired is spent from its own time.

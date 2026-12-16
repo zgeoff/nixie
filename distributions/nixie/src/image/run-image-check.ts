@@ -10,7 +10,7 @@ import { installNixie } from '../install-nixie.ts';
 import type { NixieConfig } from '../nixie-config.ts';
 import { startNixie } from '../start-nixie.ts';
 import { collectImageFailures } from './collect-image-failures.ts';
-import { SERVED_TEXTS } from './constants.ts';
+import { RUNNING_PREFIX, SERVED_TEXTS } from './constants.ts';
 import type { RunResult, ServedObservations } from './types.ts';
 
 // Each container runs as a deployment should: read-only root, a tmpfs for SQLite's temp files, no
@@ -140,7 +140,7 @@ async function runUntilStopped(
       const logs = runDocker(['logs', container]).output;
       const state = runDocker(['inspect', '-f', '{{.State.Running}}', container]).output.trim();
 
-      if (logs.startsWith('running ') || state !== 'true') {
+      if (logs.startsWith(RUNNING_PREFIX) || state !== 'true') {
         break;
       }
 

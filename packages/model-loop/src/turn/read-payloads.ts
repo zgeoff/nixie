@@ -9,6 +9,7 @@ const WORDED_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'call-input',
   'call-ended',
   'compacted',
+  'settled',
   'renewed',
 ]);
 

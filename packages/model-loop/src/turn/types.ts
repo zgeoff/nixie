@@ -6,6 +6,7 @@ import type {
   LoopSettings,
   ModelProvider,
   ReadContext,
+  ReadHold,
   Thread,
   ToolSpec,
   WriteUpdate,
@@ -27,6 +28,7 @@ export interface LoopRuntime {
   readonly gate: GateCall | null;
   readonly onUpdate: WriteUpdate;
   readonly settings: LoopSettings;
+  readonly readHold: ReadHold | null;
 
   // The abort of each thread's running request, so an interrupt can cut it.
   readonly active: Map<string, AbortController>;

@@ -22,7 +22,7 @@ function setupTest() {
           : {
               kind: 'present',
               payload: {
-                fields: { summary: `summary ${v1Sequence}` },
+                fields: { text: `summary ${v1Sequence}` },
                 payload: { throughSequence },
               },
             },

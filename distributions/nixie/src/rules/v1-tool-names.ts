@@ -1,0 +1,71 @@
+// v1's tools that this release names another way, or doesn't have. A rules file copied from v1 can
+// name them, so each says what a rule should name instead.
+export type V1ToolNames = Readonly<
+  Record<
+    string,
+    | { readonly kind: 'renamed'; readonly operation: string }
+    | { readonly kind: 'gone'; readonly fix: string }
+  >
+>;
+
+export const V1_TOOL_NAMES: V1ToolNames = {
+  'reminder.set': { kind: 'renamed', operation: 'reminders.set' },
+  'reminder.list': { kind: 'renamed', operation: 'reminders.list' },
+  'reminder.cancel': { kind: 'renamed', operation: 'reminders.cancel' },
+  'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
+  'task.start': { kind: 'renamed', operation: 'tasks.start' },
+  'task.list': { kind: 'renamed', operation: 'tasks.list' },
+  'task.close': { kind: 'renamed', operation: 'tasks.stop' },
+  'task.message': { kind: 'renamed', operation: 'tasks.message' },
+  'task.define': { kind: 'renamed', operation: 'tasks.schedule' },
+  'task.undefine': { kind: 'renamed', operation: 'tasks.unschedule' },
+  'task.list_definitions': { kind: 'renamed', operation: 'tasks.jobs' },
+  'skill.read': { kind: 'renamed', operation: 'skills.read' },
+  'skill.write': { kind: 'renamed', operation: 'skills.write' },
+  'skill.edit': { kind: 'renamed', operation: 'skills.edit' },
+  'skill.retire': { kind: 'renamed', operation: 'skills.retire' },
+  'task.list_runs': {
+    kind: 'gone',
+    fix: 'this release lists a task with tasks.list and its schedule with tasks.jobs, so name those',
+  },
+  'task.report': {
+    kind: 'gone',
+    fix: "this release takes a task's final answer as its report, with no tool, so remove the name",
+  },
+  'skill.vendor': {
+    kind: 'gone',
+    fix: 'this release fetches no skills from outside, so remove the name',
+  },
+  'reminder.update': {
+    kind: 'gone',
+    fix: 'this release moves a reminder with reminders.reschedule, so name that',
+  },
+  'reminder.snooze': {
+    kind: 'gone',
+    fix: 'this release moves a reminder with reminders.reschedule, so name that',
+  },
+  'reminder.skip': {
+    kind: 'gone',
+    fix: 'this release has no skip; reminders.reschedule moves a reminder, so name that or remove the name',
+  },
+  'memory.unpin': {
+    kind: 'gone',
+    fix: 'this release unpins with memory.pin, so name memory.pin with the check { arg: isPinned, op: eq, value: false }',
+  },
+  'memory.retopic': {
+    kind: 'gone',
+    fix: 'this release moves an item to another topic with memory.edit, so name that',
+  },
+  'memory.set_fold': { kind: 'gone', fix: 'this release has no topic folds, so remove the name' },
+  'memory.list_unused': {
+    kind: 'gone',
+    fix: 'this release has no list of unused items, so remove the name',
+  },
+  'notebook.check': { kind: 'gone', fix: 'this release has no link check, so remove the name' },
+  'notebook.edit_checklist': {
+    kind: 'gone',
+    fix: 'this release has no checklists and changes a note with notebook.edit, so name that',
+  },
+  'notebook.unlink': { kind: 'gone', fix: 'this release has no unlink, so remove the name' },
+  'notebook.walk': { kind: 'gone', fix: 'this release has no link walk, so remove the name' },
+};

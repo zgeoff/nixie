@@ -10,6 +10,9 @@ export interface V1DatabaseContents {
 
   // v1 runs its databases in write-ahead-log mode; a clean stop leaves the mode in the header.
   readonly journalMode?: 'delete' | 'wal';
+
+  // SQL run on nixie.db after the records, such as a feature's tables and rows.
+  readonly extraSQL?: readonly string[];
 }
 
 // Writes a synthetic v1 source, at schema version 132 unless told otherwise, into a directory: `nixie.db` with the
@@ -71,6 +74,10 @@ export function createV1Database(directory: string, contents: V1DatabaseContents
       position: attachment.position,
       sealed: attachment.sealed,
     });
+  }
+
+  for (const statement of contents.extraSQL ?? []) {
+    nixie.run(statement);
   }
 
   nixie.run('pragma wal_checkpoint(truncate)');

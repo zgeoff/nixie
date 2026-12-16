@@ -33,6 +33,7 @@ function setupTest() {
       sources: [],
       isPrivate,
       isUntraced: false,
+      holdID: null,
     }),
   };
 }

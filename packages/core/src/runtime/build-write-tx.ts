@@ -1,10 +1,13 @@
 import { isDamagedRecord } from '@heynixie/events';
 import { describeError } from '../describe-error.ts';
+import { readHeldPayload } from '../holds/read-held-payload.ts';
+import { getText } from '../rows/get-text.ts';
 import type {
   Actor,
   AttachmentOpened,
   Attempt,
   EventLog,
+  HoldScope,
   KeyRing,
   PayloadOpened,
   Sql,
@@ -83,6 +86,15 @@ export function buildWriteTx(sql: Sql, scope: TxScope): WriteTx {
       return opened;
     },
     readAttachment: (eventID, attachmentID) => openAttachment(sql, scope, eventID, attachmentID),
+    withdrawHolds: (holdScope) => {
+      const eventIDs = readScopedHolds(sql, scope, holdScope);
+
+      for (const eventID of eventIDs) {
+        tx.erase({ eventID });
+      }
+
+      return eventIDs.length;
+    },
     attempt: <T>(work: (inner: WriteTx) => T): Attempt<T> => {
       // The scope reads through its own copy of the opened payloads, which a roll back discards.
       const scoped: TxScope = { ...scope, opened: new Map(scope.opened) };
@@ -199,6 +211,28 @@ function openAttachment(
 
     throw error;
   }
+}
+
+// The held event of each pending hold whose recorded context holds every key of the scope. Erasing
+// that event withdraws the hold.
+function readScopedHolds(sql: Sql, scope: TxScope, holdScope: HoldScope): string[] {
+  const keys = (['taskID', 'jobID'] as const).filter((key) => holdScope[key] !== undefined);
+
+  if (keys.length === 0) {
+    throw new Error('withdraw holds by a taskID or a jobID');
+  }
+
+  return sql
+    .all(
+      `SELECT held_event_id FROM core_holds AS hold WHERE NOT EXISTS
+         (SELECT 1 FROM core_settlements AS settled WHERE settled.hold_id = hold.hold_id)`,
+    )
+    .map((row) => getText(row, 'held_event_id'))
+    .filter((eventID) => {
+      const held = readHeldPayload(scope.log, sql, eventID);
+
+      return held.kind === 'present' && keys.every((key) => held.context[key] === holdScope[key]);
+    });
 }
 
 // A promise would let work write after its savepoint or transaction ends, so core refuses it and

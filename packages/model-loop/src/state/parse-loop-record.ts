@@ -129,7 +129,13 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
   }
 
   if (kind === LOOP_KINDS.callStarted) {
-    return { ...base, kind: 'call-started', turnID: field('turnID'), callID: field('callID') };
+    return {
+      ...base,
+      kind: 'call-started',
+      turnID: field('turnID'),
+      callID: field('callID'),
+      operation: field('operation'),
+    };
   }
 
   if (kind === LOOP_KINDS.callEnded) {
@@ -140,6 +146,7 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       callID: field('callID'),
       outcome: pickLiteral(field('outcome'), CALL_OUTCOMES, eventID),
       sources: open['sources'] === undefined ? [] : parseRefs(open['sources'], eventID),
+      holdID: typeof open['holdID'] === 'string' ? open['holdID'] : null,
       isPrivate: open['private'] === true,
       isUntraced: open['untraced'] === true,
     };
@@ -210,6 +217,16 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       afterMessageID: typeof afterMessageID === 'string' ? afterMessageID : null,
       sources: parseRefs(open['sources'], eventID),
       untracedSummaries: typeof untracedSummaries === 'number' ? untracedSummaries : 0,
+    };
+  }
+
+  if (kind === LOOP_KINDS.settled) {
+    return {
+      ...base,
+      kind: 'settled',
+      turnID: field('turnID'),
+      callID: field('callID'),
+      holdID: field('holdID'),
     };
   }
 

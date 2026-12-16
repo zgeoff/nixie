@@ -116,7 +116,9 @@ test('it starts an installed store, stops on SIGTERM and exits 0', async () => {
 
   expect({ code, output: new TextDecoder().decode(first.value) + rest }).toStrictEqual({
     code: 0,
-    output: expect.stringMatching(/^running [0-9a-f-]{36}\nstopped; closed .*store/u),
+    output: expect.stringMatching(
+      /^warning: no rules are in force[^\n]*\nrunning [0-9a-f-]{36}\nstopped; closed .*store/u,
+    ),
   });
 });
 

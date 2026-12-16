@@ -30,6 +30,7 @@ test.each(['held', 'unknown'] as const)(
       sources: [],
       isPrivate: false,
       isUntraced: false,
+      holdID: null,
       erased: false,
     });
 
@@ -64,6 +65,7 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
       sources: [],
       isPrivate: false,
       isUntraced: false,
+      holdID: null,
       erased: true,
     },
     {
@@ -82,6 +84,7 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
       sources: [],
       isPrivate: false,
       isUntraced: false,
+      holdID: null,
       erased: false,
     },
   );
@@ -100,6 +103,7 @@ test('#isUnlinked flags a transcript with a finished call whose tool names no so
     sources: [],
     isPrivate: false,
     isUntraced: true,
+    holdID: null,
     erased: false,
   });
 

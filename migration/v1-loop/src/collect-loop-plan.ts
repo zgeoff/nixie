@@ -43,7 +43,8 @@ function parseSummary(
   event: HistoryEvent,
   payload: JsonObject | null,
 ): { text: string; throughSequence: number } {
-  const text = pickObject(payload?.['fields'])?.['summary'];
+  // v1 sealed a summary's words as text, as its own summary reader reads them.
+  const text = pickObject(payload?.['fields'])?.['text'];
   const throughSequence = pickObject(payload?.['payload'])?.['throughSequence'];
 
   if (typeof text !== 'string' || typeof throughSequence !== 'number') {

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
@@ -20,12 +20,26 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+
+  // Writes each named rules file into a folder of the test's own, and returns the folder.
+  const makeRulesDir = (files: Readonly<Record<string, string>>) => {
+    const rulesDir = join(folder, 'rules');
+
+    mkdirSync(rulesDir);
+
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(join(rulesDir, name), text);
+    }
+
+    return rulesDir;
+  };
 
   return {
     env,
     lines,
     usage,
+    makeRulesDir,
     run: (
       argv: readonly string[],
       stopRequested: Promise<void>,
@@ -64,7 +78,35 @@ test('it refuses a known command followed by another argument with the usage lin
   });
 });
 
-test('it refuses to start with a model set, since this build has no sandbox for its guest', async () => {
+test('it refuses to run a model until the client shows notices and tasks, reaching no impd and opening no store', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start'], Promise.resolve(), {
+    NIXIE_MODEL_API: 'anthropic-messages',
+    NIXIE_MODEL: 'garden-model-1',
+    NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+    NIXIE_MODEL_EFFORT: 'medium',
+    NIXIE_MODEL_KEY_PATH: '/nonexistent/model-key',
+    NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+    NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+    NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
+    NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+  });
+
+  expect({
+    code,
+    lines: ctx.lines,
+    isStoreMade: existsSync(ctx.env.NIXIE_DATA_PATH),
+  }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused model: nixie runs no model until the owner can see and undo what it remembers, and see its tasks, in the client; unset NIXIE_MODEL_API to start nixie without a model',
+    ],
+    isStoreMade: false,
+  });
+});
+
+test('it refuses incomplete model settings with the usage line, naming what is missing', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['start'], Promise.resolve(), {
@@ -72,9 +114,9 @@ test('it refuses to start with a model set, since this build has no sandbox for 
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
-    code: 1,
+    code: 2,
     lines: [
-      "refused model: this build can't run a model, because it has no sandbox for the model's guest; unset NIXIE_MODEL_API to start nixie without a model",
+      `${ctx.usage}; NIXIE_MODEL_API is set, so set NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too`,
     ],
   });
 });
@@ -112,7 +154,47 @@ test('it starts with an empty NIXIE_ENCODER_DIR as if it were unset', async () =
 
   expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
     code: 0,
-    lines: [expect.stringMatching(/^running /u), expect.stringMatching(/^stopped; closed /u)],
+    lines: [
+      'warning: no rules are in force, so every tool call of the assistant waits for your approval; set NIXIE_RULES_DIR to a folder of rules files',
+      expect.stringMatching(/^running /u),
+      expect.stringMatching(/^stopped; closed /u),
+    ],
+  });
+});
+
+test('it refuses to start, naming the file and the field, when a rules file holds a bad rule', async () => {
+  const ctx = setupTest();
+  const rulesDir = ctx.makeRulesDir({ 'notes.yaml': 'ask-notes:\n  outcome: maybe\n' });
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_RULES_DIR: rulesDir });
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused rules: .*notes\.yaml: ask-notes\.outcome: /u)],
+  });
+});
+
+test('it starts under a rules folder and warns about each field it skips', async () => {
+  const ctx = setupTest();
+
+  const rulesDir = ctx.makeRulesDir({
+    'memory.yaml':
+      'allow-own-memories:\n  outcome: allow\n  tools: [memory.remember]\n  sources: [owner]\nask-memory:\n  outcome: ask\n  effects: [memory_write]\n',
+  });
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_RULES_DIR: rulesDir });
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 0,
+    lines: [
+      `warning: rule allow-own-memories in ${join(rulesDir, 'memory.yaml')}: this release can't read sources, so the allow rule is skipped`,
+      expect.stringMatching(/^running /u),
+      expect.stringMatching(/^stopped; closed /u),
+    ],
   });
 });
 
@@ -151,6 +233,7 @@ test('it prints where it serves when given an owner token, and stops cleanly', a
     code: 0,
     lines: [
       expect.stringMatching(/^installed /u),
+      expect.stringMatching(/^warning: no rules are in force/u),
       expect.stringMatching(/^running /u),
       expect.stringMatching(/^serving http:\/\/127\.0\.0\.1:\d+$/u),
       expect.stringMatching(/^stopped; closed /u),
@@ -182,7 +265,7 @@ test('it starts headless when NIXIE_OWNER_TOKEN_PATH is empty, as if it were uns
 
   const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_OWNER_TOKEN_PATH: '' });
 
-  expect({ code, lines: ctx.lines.slice(1, 3) }).toStrictEqual({
+  expect({ code, lines: ctx.lines.slice(2, 4) }).toStrictEqual({
     code: 0,
     lines: [expect.stringMatching(/^running /u), expect.stringMatching(/^stopped; closed /u)],
   });
@@ -209,3 +292,36 @@ test('it checks the encoder without a store, and exits 1 on a folder that holds 
     lines: [expect.stringMatching(/^refused encoder: /u)],
   });
 });
+
+test('it refuses an owner zone that is not an IANA time zone with the usage line and exit code 2', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_OWNER_ZONE: 'Garden/Shed' });
+
+  expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
+    code: 2,
+    last: `${ctx.usage}; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney`,
+  });
+});
+
+test.each(['Etc/UTC', 'US/Eastern', 'Asia/Calcutta'])(
+  'it starts with the owner zone %s, which is a valid alias outside the canonical list',
+  async (zone) => {
+    const ctx = setupTest();
+
+    await ctx.run(['install'], Promise.resolve());
+
+    const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_OWNER_ZONE: zone });
+
+    expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+      code: 0,
+      lines: [
+        expect.stringMatching(/^warning: no rules are in force/u),
+        expect.stringMatching(/^running /u),
+        expect.stringMatching(/^stopped; closed /u),
+      ],
+    });
+  },
+);

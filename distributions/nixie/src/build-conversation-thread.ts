@@ -7,7 +7,7 @@ export type ReadMessages = (
   input: ReadInput,
 ) => Promise<CallResult<readonly ConversationMessage[]>>;
 
-const CONVERSATION_THREAD_ID = 'conversation';
+export const CONVERSATION_THREAD_ID = 'conversation';
 
 // The conversation as the loop's thread. Reads go through the assistant's granted client, and
 // replies arrive as the assistant sender, in the loop's transaction. The assistant's actor is read
