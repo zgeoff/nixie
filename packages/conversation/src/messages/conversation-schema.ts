@@ -52,5 +52,18 @@ export const conversationSchema: Schema = {
         ) STRICT`,
       ],
     },
+    {
+      name: 'add-keyed-posts',
+      statements: [
+        // Kept when a message is forgotten, so a retry of the same key still posts nothing. The key
+        // is a keyed fingerprint of a name the author chose, never words.
+        `CREATE TABLE conversation_posts (
+          actor_id TEXT NOT NULL,
+          key_digest TEXT NOT NULL,
+          message_id TEXT NOT NULL,
+          PRIMARY KEY (actor_id, key_digest)
+        ) STRICT`,
+      ],
+    },
   ],
 };
