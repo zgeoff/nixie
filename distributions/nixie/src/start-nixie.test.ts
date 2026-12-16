@@ -178,13 +178,14 @@ function setupTest() {
     replies: readonly ScriptedReply[] | null,
     isServed = false,
     hostConfig: Partial<NixieConfig> = {},
+    policy: Policy<NixieOperations> = nixiePolicy,
   ) => {
     const scripted = buildScriptedProvider(replies ?? []);
     const model = { provider: scripted.provider, contextWindow: 200_000 };
 
     const started = await startNixie(
       { ...config, ...hostConfig, ...(isServed ? { serve: writeServeFiles() } : {}) },
-      { clock, ...(replies === null ? {} : { model }) },
+      { clock, policy, ...(replies === null ? {} : { model }) },
     );
 
     invariant(started.kind === 'running', 'the host did not start');
@@ -1547,6 +1548,61 @@ test("it refuses to start a model on a definitions folder it can't apply, and op
     step: 'check',
     error: expect.stringMatching(/^definitions: /u),
     closed: [],
+  });
+});
+
+test("it holds the model's call under the policy, and the owner approves it over HTTP", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const dueAtMs = Date.UTC(2031, 2, 5, 7, 0, 0);
+
+  const host = await ctx.startModelHost(
+    [
+      { calls: [{ name: 'reminders_set', input: { text: 'Net the brassicas', dueAtMs } }] },
+      { text: 'I asked to set that reminder.' },
+    ],
+    true,
+    {},
+    {
+      ...nixiePolicy,
+      'reminders.set': (call) =>
+        call.actor.role === 'assistant'
+          ? { kind: 'hold', reason: "the owner approves the assistant's reminders" }
+          : { kind: 'allow' },
+    },
+  );
+
+  invariant(host.url !== null, 'the host serves');
+
+  const served = ctx.buildServedClient(host.url);
+
+  await served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Remind me to net the brassicas.',
+  });
+
+  await host.runTurns();
+
+  const before = await host.client.call('reminders.list', {});
+  const listed = await served.approvals.list({});
+
+  const holdID = listed.holds[0]?.holdID ?? '';
+
+  const answered = await served.approvals.answer({ holdID, verdict: 'approve' });
+  const after = await host.client.call('reminders.list', {});
+
+  expect({
+    before,
+    listed: listed.holds.map((hold) => [hold.operation, hold.actor]),
+    answered,
+    after,
+  }).toMatchObject({
+    before: { kind: 'done', value: [] },
+    listed: [['reminders.set', 'assistant']],
+    answered: { state: 'done' },
+    after: { kind: 'done', value: [{ text: 'Net the brassicas', dueAtMs }] },
   });
 });
 
