@@ -1,4 +1,11 @@
-export { CONVERSATION_ID, TASK_EVENT_KINDS, TASK_SENDER, TASK_SUBJECT_TYPE } from './constants.ts';
+export {
+  CONVERSATION_ID,
+  IDLE_CLOCK_PROMPT,
+  TASK_EVENT_KINDS,
+  TASK_SENDER,
+  TASK_SUBJECT_TYPE,
+} from './constants.ts';
+
 export { TASK_TOOL_SPECS } from './task-tool-specs.ts';
 export { buildJobImport } from './jobs/build-job-import.ts';
 export type { JobImport, JobImportInput, JobImportTimer } from './jobs/build-job-import.ts';
@@ -6,6 +13,7 @@ export { tasks } from './tasks.ts';
 export { toThreadID } from './to-thread-id.ts';
 
 export type {
+  ClockWake,
   Deliver,
   DeliveryItem,
   Dispatch,
@@ -13,6 +21,7 @@ export type {
   EraseTranscript,
   ForgetJobOutput,
   ForgetTaskOutput,
+  IdleClock,
   JobIDInput,
   JobState,
   JobView,

@@ -1745,3 +1745,98 @@ test('it ends the receiving task when the sender of the message it read last is 
     scoutWords: renewalText.includes('The latch is rusty.'),
   }).toStrictEqual({ forgotten: true, scoutWords: false });
 });
+
+test("it wakes the idle conversation with the owner's local time once the wait has passed", async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000 });
+
+  ctx.script(
+    { text: 'Hello.', when: isConversationRequest },
+    { text: 'Still here.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(899_000);
+
+  const early = ctx.requests.length;
+
+  await ctx.host.runWorkers(21_000);
+  await ctx.host.runWorkers();
+
+  expect({ early, woke: ctx.requests[1]?.messages.at(-1) }).toStrictEqual({
+    early: 1,
+    woke: { role: 'user', text: "It's 08:15." },
+  });
+});
+
+test('it counts the wait again from the end of a later turn', async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000 });
+
+  ctx.script(
+    { text: 'Hello.', when: isConversationRequest },
+    { text: 'Yes, tea.', when: isConversationRequest },
+    { text: 'Still here.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(600_000);
+  await ctx.host.say('Tea later?');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(320_000);
+
+  const afterFirstWait = ctx.requests.length;
+
+  await ctx.host.runWorkers(600_000);
+  await ctx.host.runWorkers();
+
+  expect({ afterFirstWait, woke: ctx.requests[2]?.messages.at(-1) }).toStrictEqual({
+    afterFirstWait: 2,
+    woke: { role: 'user', text: "It's 08:25." },
+  });
+});
+
+test('it adds nothing to the conversation for a woken turn the model ends silently', async () => {
+  const ctx = await setupTest({ wakeAfterMs: 900_000 });
+
+  ctx.script(
+    { text: 'Hello.', when: isConversationRequest },
+    { calls: [{ name: 'turn_end_silently', input: {} }], when: isConversationRequest },
+    { calls: [{ name: 'turn_end_silently', input: {} }], when: isConversationRequest },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(920_000);
+  await ctx.host.runWorkers();
+
+  const messages = await ctx.host.readMessages();
+
+  expect({
+    sent: messages.map((message) => (message.state === 'present' ? message.text : null)),
+    requests: ctx.requests.length,
+    second: ctx.requests[2]?.messages.map((message) => message.role),
+  }).toStrictEqual({
+    sent: ['Hi.', 'Hello.'],
+    requests: 3,
+    second: ['user', 'assistant', 'user'],
+  });
+});
+
+test('it never wakes the conversation with the idle clock left off', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Hello.', when: isConversationRequest });
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers(5 * 60 * 60_000);
+  await ctx.host.runWorkers();
+
+  expect({
+    requests: ctx.requests.length,
+    tools: ctx.requests[0]?.tools.map((tool) => tool.name),
+  }).toMatchObject({ requests: 1, tools: expect.not.arrayContaining(['turn_end_silently']) });
+});

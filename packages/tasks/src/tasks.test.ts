@@ -23,3 +23,27 @@ test("it gives each listed task's thread the system prompt it was made with", as
 
   expect(threads.map((thread) => thread.system)).toStrictEqual(['You work alone on one brief.']);
 });
+
+test.each([0, -1, Number.NaN])('it refuses an idle clock whose wait is %p', (wakeAfterMs) => {
+  expect(() =>
+    tasks({
+      dispatchFor: () => () => Promise.resolve({ kind: 'stopped' }),
+      deliver: () => ({ kind: 'accepted', receipt: 'message-1' }),
+      eraseTranscript: () => {
+        // nothing to erase
+      },
+      tools: [],
+      timers: { at: () => ({ kind: 'set' }), cancel: () => ({ kind: 'cancelled' }) },
+      ownerZone: 'Australia/Sydney',
+      readLastOwnerMessageAtMs: () => null,
+      idleClock: {
+        threadID: 'conversation',
+        wakeAfterMs,
+        readIdleSinceMs: () => null,
+        wake: () => {
+          // never due
+        },
+      },
+    }),
+  ).toThrowWithMessage(RangeError, /idleClock\.wakeAfterMs/u);
+});

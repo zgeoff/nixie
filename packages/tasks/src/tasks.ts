@@ -1,5 +1,12 @@
+import type { Worker } from '@heynixie/core';
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
-import { DEFAULT_CLEANUP_EVERY_MS, DEFAULT_HOP_LIMIT, DEFAULT_SLOTS } from './constants.ts';
+import { runIdleClock } from './clock/run-idle-clock.ts';
+import {
+  DEFAULT_CLEANUP_EVERY_MS,
+  DEFAULT_HOP_LIMIT,
+  DEFAULT_SLOTS,
+  IDLE_CLOCK_EVERY_MS,
+} from './constants.ts';
 import { runJobDue } from './jobs/run-job-due.ts';
 import { buildForgetJob } from './operations/build-forget-job.ts';
 import { buildForgetTask } from './operations/build-forget-task.ts';
@@ -35,6 +42,15 @@ export function tasks(options: TasksOptions): Tasks {
   if (!isTimeZone(options.ownerZone)) {
     throw new RangeError(
       `set ownerZone to an IANA zone, such as Australia/Sydney: ${options.ownerZone}`,
+    );
+  }
+
+  if (
+    options.idleClock !== undefined &&
+    !(Number.isFinite(options.idleClock.wakeAfterMs) && options.idleClock.wakeAfterMs > 0)
+  ) {
+    throw new RangeError(
+      `set idleClock.wakeAfterMs to a wait longer than zero, in milliseconds: ${options.idleClock.wakeAfterMs}`,
     );
   }
 
@@ -105,6 +121,7 @@ export function tasks(options: TasksOptions): Tasks {
             runTaskCleanup(ctx, forgetPorts);
           }),
       },
+      ...buildClockWorkers(options),
     ],
   };
 }
@@ -133,4 +150,23 @@ function parseRunnable(value: unknown): RunnableTask[] {
         ]
       : [],
   );
+}
+
+function buildClockWorkers(options: TasksOptions): Worker[] {
+  const clock = options.idleClock;
+
+  if (clock === undefined) {
+    return [];
+  }
+
+  return [
+    {
+      name: 'idle-clock',
+      everyMs: IDLE_CLOCK_EVERY_MS,
+      run: (ctx) =>
+        Promise.try(() => {
+          runIdleClock(ctx, clock, options.ownerZone);
+        }),
+    },
+  ];
 }
