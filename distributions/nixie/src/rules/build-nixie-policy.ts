@@ -1,14 +1,19 @@
 import type { Decision, Policy, PolicyCall } from '@heynixie/core';
-import { nixieGrants } from '../build-nixie-features.ts';
+import { nixieGrants, nixieHostGrant } from '../build-nixie-features.ts';
 import type { NixieOperations } from '../build-nixie-features.ts';
 import { nixieRuleCatalog } from './nixie-rule-catalog.ts';
 import { pickRuleDecision } from './pick-rule-decision.ts';
 import type { NixieRule } from './types.ts';
 
 // The grants decide who may call what. Within them the owner's calls run, as the owner's own
-// actions did in v1, and the owner's rules decide each tool call of the assistant.
+// actions did in v1, and the owner's rules decide each tool call of the assistant. The host grant
+// is the owner's too, for commands run on the host, and no rule may hold a device code in a hold.
 export function buildNixiePolicy(rules: readonly NixieRule[]): Policy<NixieOperations> {
-  const names = new Set<string>([...nixieGrants.owner, ...nixieGrants.assistant]);
+  const names = new Set<string>([
+    ...nixieGrants.owner,
+    ...nixieGrants.assistant,
+    ...nixieHostGrant,
+  ]);
 
   const decide = (call: PolicyCall<unknown>) => pickNixieDecision(rules, call);
 

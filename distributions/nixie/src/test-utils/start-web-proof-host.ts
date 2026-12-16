@@ -1,13 +1,14 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Decision, PolicyCall } from '@heynixie/core';
+import type { Decision, Policy, PolicyCall } from '@heynixie/core';
 import type { RememberInput } from '@heynixie/memory';
 import type { ModelProvider } from '@heynixie/model-loop';
 import type { WriteNoteInput } from '@heynixie/notebook';
 import invariant from 'tiny-invariant';
-import { nixiePolicy } from '../build-nixie-features.ts';
+import type { NixieOperations } from '../build-nixie-features.ts';
 import { installNixie } from '../install-nixie.ts';
+import { buildNixiePolicy } from '../rules/build-nixie-policy.ts';
 import type { NixieClient, NixieRunning } from '../start-nixie.ts';
 import { startNixie } from '../start-nixie.ts';
 
@@ -43,7 +44,7 @@ export async function startWebProofHost(options: WebProofHostOptions) {
     const started = await startNixie(
       { dataPath, rootKeyPath, serve: { webDir: options.webFolder, port } },
       {
-        model: { provider: options.provider, system: 'You help.', contextWindow: 100_000 },
+        model: { provider: options.provider, contextWindow: 100_000 },
         policy: buildHoldPolicy(options.holdWord),
       },
     );
@@ -101,11 +102,11 @@ export async function startWebProofHost(options: WebProofHostOptions) {
   };
 }
 
-function buildHoldPolicy(holdWord: string): typeof nixiePolicy {
+function buildHoldPolicy(holdWord: string): Policy<NixieOperations> {
   const allow: Decision = { kind: 'allow' };
 
   return {
-    ...nixiePolicy,
+    ...buildNixiePolicy([{ id: 'allow-every-call', outcome: 'allow', hasCondition: false }]),
     'notebook.write': (call: PolicyCall<WriteNoteInput>): Decision =>
       call.actor.role === 'assistant' && call.input.title.includes(holdWord)
         ? { kind: 'hold', reason: 'a note with this word waits for the owner' }
