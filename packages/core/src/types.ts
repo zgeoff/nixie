@@ -89,15 +89,31 @@ export type Parsed<Input> =
   | { readonly kind: 'invalid'; readonly issue: string };
 
 // parse gets a frozen copy of plain JSON data and does no I/O. run is synchronous.
-export interface Operation<Input, Output> {
+interface OperationSteps<Input, Output, Prepared> {
   readonly parse: (input: unknown) => Parsed<Input>;
-  readonly run: (tx: WriteTx, input: Input) => Output;
+  readonly run: (tx: WriteTx, input: Input, prepared: Prepared) => Output;
 }
+
+// Work that must await, such as encoding a query, reading no store and changing nothing. Core runs
+// it after the policy and before the transaction; a held call prepares only when the owner approves
+// it. A failed prepare answers failed, and leaves a held call open for another approval.
+type Prepare<Input, Prepared> = (input: Input, signal: AbortSignal) => Promise<Prepared>;
+
+// A run that takes a prepared value fails the type check without the prepare that makes it.
+export type Operation<Input, Output, Prepared = undefined> = OperationSteps<
+  Input,
+  Output,
+  Prepared
+> &
+  ([Prepared] extends [undefined]
+    ? { readonly prepare?: Prepare<Input, Prepared> }
+    : { readonly prepare: Prepare<Input, Prepared> });
 
 // Every operation fits here: its parse gives some input, and its run takes one.
 export interface AnyOperation {
   readonly parse: (input: unknown) => Parsed<unknown>;
-  readonly run: (tx: WriteTx, input: never) => unknown;
+  readonly prepare?: (input: never, signal: AbortSignal) => Promise<unknown>;
+  readonly run: (tx: WriteTx, input: never, prepared: never) => unknown;
 }
 
 // A map from operation name to operation. An interface fits as well as a type literal.
@@ -135,9 +151,13 @@ export interface Feature<Ops extends Operations<Ops> = NoOperations> {
   readonly workers?: readonly Worker[];
 }
 
-export type InputOf<Op> = Op extends Operation<infer Input, unknown> ? Input : never;
+export type InputOf<Op> = Op extends { readonly parse: (input: unknown) => Parsed<infer Input> }
+  ? Input
+  : never;
 
-export type OutputOf<Op> = Op extends { readonly run: (tx: WriteTx, input: never) => infer Output }
+export type OutputOf<Op> = Op extends {
+  readonly run: (tx: WriteTx, input: never, prepared: never) => infer Output;
+}
   ? Output
   : never;
 

@@ -93,5 +93,6 @@ export function seedV1Source(store: Store, data: V1ReminderSource): V1Source {
     head: { recordedAtMs: Math.max(recordedAtMs, data.headAtMs) },
     all: (text, ...params) => store.transaction((sql) => sql.all(text, ...params)),
     get: (text, ...params) => store.transaction((sql) => sql.get(text, ...params)),
+    openSealed: () => Promise.resolve({ kind: 'missing' }),
   };
 }

@@ -292,3 +292,32 @@ export async function startRunningGarden(
 
   return started;
 }
+
+export interface PrepareGate {
+  // the crops each prepare got, in order
+  readonly crops: string[];
+
+  // one per prepare still waiting; resolve it to let that prepare finish
+  readonly waiting: PromiseWithResolvers<string>[];
+  readonly preparer: (crop: string) => Promise<string>;
+}
+
+// A garden.sow-prepared preparer that waits until the test lets each call through.
+export function createPrepareGate(): PrepareGate {
+  const crops: string[] = [];
+  const waiting: PromiseWithResolvers<string>[] = [];
+
+  return {
+    crops,
+    waiting,
+    preparer: (crop) => {
+      crops.push(crop);
+
+      const gate = Promise.withResolvers<string>();
+
+      waiting.push(gate);
+
+      return gate.promise;
+    },
+  };
+}

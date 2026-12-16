@@ -3,6 +3,7 @@
 // or lib to reach past the feature rules. Add a package here only when the user agrees.
 export const reservedTags: Readonly<Record<string, string>> = {
   'packages/core': 'core',
+  'packages/encoder-onnx': 'adapter',
   'packages/events': 'core',
   'packages/storage': 'core',
   'packages/store-sqlite': 'adapter',

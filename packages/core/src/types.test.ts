@@ -58,3 +58,36 @@ test('#operation refuses a run that returns a promise', () => {
     Parameters<typeof operation<number, number>>[0]
   >();
 });
+
+test('it refuses a run that takes a prepared value from an operation with no prepare', () => {
+  interface UnpreparedSpec {
+    readonly parse: (input: unknown) => { readonly kind: 'valid'; readonly input: string };
+    readonly run: (tx: WriteTx, input: string, prepared: number) => number;
+  }
+
+  expectTypeOf<UnpreparedSpec>().not.toExtend<Operation<string, number, number>>();
+
+  expectTypeOf<UnpreparedSpec>().not.toExtend<
+    Parameters<typeof operation<string, number, number>>[0]
+  >();
+
+  expectTypeOf<
+    UnpreparedSpec & { readonly prepare: (input: string) => Promise<number> }
+  >().toExtend<Operation<string, number, number>>();
+});
+
+test('#operation infers the prepared type from prepare, and keeps prepare optional without one', () => {
+  const measured = operation({
+    parse: (input: unknown) => ({ kind: 'valid' as const, input: String(input) }),
+    prepare: (input) => Promise.resolve(input.length),
+    run: (_tx, _input, size) => size + 1,
+  });
+
+  const plain = operation({
+    parse: (input: unknown) => ({ kind: 'valid' as const, input: String(input) }),
+    run: (_tx, input) => input.length,
+  });
+
+  expectTypeOf(measured).toEqualTypeOf<Operation<string, number, number>>();
+  expectTypeOf(plain).toEqualTypeOf<Operation<string, number>>();
+});

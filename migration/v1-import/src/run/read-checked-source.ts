@@ -4,6 +4,7 @@ import { collectUnkeyedForgets } from '../history/collect-unkeyed-forgets.ts';
 import { excludedTables, historyTables } from '../history/history-tables.ts';
 import { collectHistoryDamage } from '../source/collect-history-damage.ts';
 import { collectSourceRefusals } from '../source/collect-source-refusals.ts';
+import type { SealedOpener } from '../source/create-sealed-opener.ts';
 import { readV1Snapshot } from '../source/read-v1-snapshot.ts';
 import type { V1Snapshot } from '../source/read-v1-snapshot.ts';
 import type { V1Database } from '../source/types.ts';
@@ -97,7 +98,7 @@ export async function readCheckedSource(
     });
   }
 
-  const source = buildV1Source(snapshot, databases.nixie);
+  const source = buildV1Source(snapshot, databases.nixie, run.opener);
 
   if (refusals.length === 0) {
     for (const importer of run.importers) {
@@ -114,10 +115,22 @@ export async function readCheckedSource(
   return { kind: 'checked', snapshot, keyStates: allStates, opened: opened.records, source };
 }
 
-function buildV1Source(snapshot: V1Snapshot, nixie: V1Database): V1Source {
+// A feature's own sealed values open through the same opener and wrapped keys as the history.
+function buildV1Source(snapshot: V1Snapshot, nixie: V1Database, opener: SealedOpener): V1Source {
   return {
     head: { recordedAtMs: snapshot.records.at(-1)?.recordedAtMs ?? 0 },
     all: (text, ...params) => nixie.all(text, ...params),
     get: (text, ...params) => nixie.get(text, ...params),
+    openSealed: async (keyID, sealed, additionalData) => {
+      const wrapped = snapshot.wrappedKeys.get(keyID);
+
+      if (wrapped === undefined) {
+        return { kind: 'missing' };
+      }
+
+      const opened = await opener.open(keyID, wrapped, sealed, additionalData);
+
+      return opened.kind === 'open' ? { kind: 'open', bytes: opened.bytes } : opened;
+    },
   };
 }

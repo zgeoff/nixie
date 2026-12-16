@@ -3,7 +3,8 @@ import type { AnyFeature, Parsed, WriteTx } from '../types.ts';
 // How core calls an operation it checked: with the input the same operation's parse returned.
 interface UntypedOperation {
   readonly parse: (input: unknown) => Parsed<unknown>;
-  readonly run: (tx: WriteTx, input: unknown) => unknown;
+  readonly prepare?: (input: unknown, signal: AbortSignal) => Promise<unknown>;
+  readonly run: (tx: WriteTx, input: unknown, prepared: unknown) => unknown;
 }
 
 export interface OwnedOperation {
@@ -52,7 +53,10 @@ export function collectOperations(
       }
 
       if (!isOperation(operation)) {
-        return { kind: 'refused', issue: `give the operation ${name} a parse and a run function` };
+        return {
+          kind: 'refused',
+          issue: `give the operation ${name} a parse and a run function, and a prepare only as a function`,
+        };
       }
 
       operations.set(name, { feature: feature.name, operation });
@@ -170,6 +174,7 @@ function isOperation(value: unknown): value is UntypedOperation {
     'parse' in value &&
     typeof value.parse === 'function' &&
     'run' in value &&
-    typeof value.run === 'function'
+    typeof value.run === 'function' &&
+    (!('prepare' in value) || value.prepare === undefined || typeof value.prepare === 'function')
   );
 }

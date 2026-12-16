@@ -13,7 +13,6 @@ import type {
   CallResult,
   Client,
   Clock,
-  Decision,
   EventLog,
   EventQuery,
   Hold,
@@ -39,8 +38,11 @@ import type { TxScope } from './build-write-tx.ts';
 import { createScrubber } from './create-scrubber.ts';
 import { forgetWhenSettled } from './forget-when-settled.ts';
 import { freezeDeep } from './freeze-deep.ts';
-import { parseDecision } from './parse-decision.ts';
 import { parsePlainData } from './parse-plain-data.ts';
+import { readPreparableHold } from './read-preparable-hold.ts';
+import { runPolicy } from './run-policy.ts';
+import { STOPPED, runPrepare } from './run-prepare.ts';
+import { runSettlement } from './run-settlement.ts';
 import { waitForPasses } from './wait-for-passes.ts';
 
 export interface RuntimeConfig {
@@ -66,7 +68,6 @@ interface FailureRecord {
   readonly reason: string;
 }
 
-const STOPPED: unique symbol = Symbol('stopped');
 const MAX_HISTORY_LIMIT = 1000;
 
 export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
@@ -188,55 +189,8 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     return known.role === actor.role ? known : null;
   };
 
-  const askPolicy = async (call: PolicyCall<unknown>): Promise<Decision | typeof STOPPED> => {
-    const rule = config.rules.get(call.operation);
-
-    if (rule === undefined) {
-      return { kind: 'deny', reason: `no policy rule allows ${call.operation}` };
-    }
-
-    const late: Decision = {
-      kind: 'deny',
-      reason: `the policy took longer than ${config.policyTimeoutMs} ms`,
-    };
-
-    const answered = Promise.withResolvers<Decision | typeof STOPPED>();
-
-    const onStop = () => {
-      answered.resolve(STOPPED);
-    };
-
-    const timer = setTimeout(() => {
-      answered.resolve(late);
-    }, config.policyTimeoutMs);
-
-    abort.signal.addEventListener('abort', onStop, { once: true });
-
-    const startedMs = performance.now();
-
-    void (async () => {
-      try {
-        const answer = await rule(call);
-
-        // A timer cannot interrupt a rule that blocks the thread, so the deadline is checked again
-        // when the rule returns.
-        const tookMs = performance.now() - startedMs;
-        const decision = tookMs > config.policyTimeoutMs ? late : parseDecision(answer);
-
-        answered.resolve(decision);
-      } catch (error) {
-        answered.resolve({ kind: 'deny', reason: `the policy failed: ${describeError(error)}` });
-      }
-    })();
-
-    try {
-      return await answered.promise;
-    } finally {
-      clearTimeout(timer);
-
-      abort.signal.removeEventListener('abort', onStop);
-    }
-  };
+  const askPolicy = (call: PolicyCall<unknown>) =>
+    runPolicy(config.rules.get(call.operation), call, config.policyTimeoutMs, abort.signal);
 
   const callOperation = async (
     actor: Actor,
@@ -291,24 +245,46 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return writeHold(actor, name, copy.input, decision.reason);
     }
 
-    try {
-      return {
-        kind: 'done',
-        value: transactAs(actor, owned.feature, (tx) => owned.operation.run(tx, input)),
-      };
-    } catch (error) {
-      const reason = describeError(error);
+    const prepared = await prepareSafely(owned, input);
 
+    if (prepared === STOPPED || !admitting) {
+      return { kind: 'stopped' };
+    }
+
+    // The caller gets the error, which can quote the input. The record is never erased, so it keeps
+    // a fixed reason.
+    if (prepared.kind === 'failed') {
       recordSafely(actor, {
         kind: CORE_KINDS.callFailed,
         subject: { type: 'operation', id: name },
         open: { operation: name },
-        reason,
+        reason: 'the preparation failed',
       });
 
-      return { kind: 'failed', reason };
+      return prepared;
+    }
+
+    try {
+      return {
+        kind: 'done',
+        value: transactAs(actor, owned.feature, (tx) =>
+          owned.operation.run(tx, input, prepared.value),
+        ),
+      };
+    } catch (error) {
+      recordSafely(actor, {
+        kind: CORE_KINDS.callFailed,
+        subject: { type: 'operation', id: name },
+        open: { operation: name },
+        reason: 'the run failed',
+      });
+
+      return { kind: 'failed', reason: describeError(error) };
     }
   };
+
+  const prepareSafely = (owned: OwnedOperation, input: unknown) =>
+    runPrepare(owned.operation.prepare, input, abort.signal);
 
   const writeHold = (
     actor: Actor,
@@ -336,7 +312,12 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
 
   // Claim, run, record and erase commit together. Reading the rows and appending core.settled in one
   // synchronous transaction on the store's one writer means exactly one settlement wins.
-  const settleHold = (settler: Actor, holdID: string, verdict: Verdict): Settlement => {
+  const settleHold = (
+    settler: Actor,
+    holdID: string,
+    verdict: Verdict,
+    prepared: unknown,
+  ): Settlement => {
     if (!admitting) {
       return { kind: 'stopped' };
     }
@@ -375,7 +356,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         const row = parseHoldRow(found);
 
         const settlement: Settlement =
-          verdict === 'reject' ? { kind: 'rejected' } : runHeld(sql, row, scopeFor);
+          verdict === 'reject' ? { kind: 'rejected' } : runHeld(sql, row, scopeFor, prepared);
 
         buildWriteTx(sql, scopeFor(owner, null)).append({
           kind: CORE_KINDS.settled,
@@ -399,7 +380,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
 
   // The policy is not asked again. The savepoint rolls back a failing run's own writes while the
   // settlement still commits, so the hold settles once whatever the run does.
-  const runHeld = (sql: Sql, row: HoldRow, scopeFor: ScopeFor): Settlement => {
+  const runHeld = (sql: Sql, row: HoldRow, scopeFor: ScopeFor, prepared: unknown): Settlement => {
     const owned = operations.get(row.operation);
 
     if (owned === undefined) {
@@ -423,12 +404,28 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return parsed;
     }
 
-    const attempt = tx.attempt((inner) => owned.operation.run(inner, parsed.input));
+    const attempt = tx.attempt((inner) => owned.operation.run(inner, parsed.input, prepared));
 
     return attempt.kind === 'returned'
       ? { kind: 'done', value: attempt.value }
       : { kind: 'failed', reason: attempt.error };
   };
+
+  // Only the owner's approval of a hold whose operation has a prepare awaits before its
+  // transaction, which checks stop, the owner, the settlement and the hold again. Every other
+  // settlement runs at once, in call order, so a non-owner never makes core prepare.
+  const settleAfterPrepare = (settler: Actor, holdID: string, verdict: Verdict) =>
+    runSettlement({
+      readHold: () =>
+        verdict === 'approve' &&
+        typeof holdID === 'string' &&
+        admitting &&
+        findActor(settler)?.role === 'owner'
+          ? store.transaction((sql) => readPreparableHold(sql, log, operations, holdID))
+          : null,
+      settle: (prepared) => settleHold(settler, holdID, verdict, prepared),
+      signal: abort.signal,
+    });
 
   const readHolds = (): readonly Hold[] =>
     store.transaction((sql) =>
@@ -565,9 +562,8 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       );
     },
 
-    // Settling is synchronous on the store's one writer, so it is never in flight when stop runs.
     settle: (actor: Actor, holdID: string, verdict: Verdict) =>
-      Promise.resolve(settleHold(actor, holdID, verdict)),
+      admit(() => settleAfterPrepare(actor, holdID, verdict)),
     holds: readHolds,
     history: (query: EventQuery) => {
       const limit = Math.min(query.limit ?? 100, MAX_HISTORY_LIMIT);
