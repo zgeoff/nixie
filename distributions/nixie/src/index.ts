@@ -9,7 +9,8 @@ export {
   type NixieOperations,
 } from './build-nixie-features.ts';
 
-export { buildNixiePolicy } from './rules/build-nixie-policy.ts';
+export { buildNixiePolicy, pickNixieDecision } from './rules/build-nixie-policy.ts';
+export { isPatternMatch } from './rules/is-pattern-match.ts';
 export { parseRuleFiles } from './rules/parse-rule-files.ts';
 export { V1_TOOL_NAMES, type V1ToolNames } from './rules/v1-tool-names.ts';
 export { createNixieAPI, type NixieAPIOptions } from './api/create-nixie-api.ts';

@@ -1,5 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeRuleCandidate } from './write-rule-candidate.ts';
@@ -37,4 +45,19 @@ test('it refuses a folder that already exists, and writes nothing there', () => 
 
   expect(() => writeRuleCandidate(live, 'clock:\n  outcome: allow\n')).toThrow();
   expect(readdirSync(live)).toStrictEqual([]);
+});
+
+test('it removes the folder it created when the file in it fails to open, and keeps the folder above', () => {
+  const ctx = setupTest();
+  const parent = join(ctx.folder, ...Array.from({ length: 16 }, () => 'p'.repeat(238)));
+  const target = join(parent, 'r'.repeat(4084 - parent.length));
+
+  mkdirSync(parent, { recursive: true });
+
+  expect(() => writeRuleCandidate(target, 'clock:\n  outcome: allow\n')).toThrow(/ENAMETOOLONG/u);
+
+  expect({ target: existsSync(target), parent: readdirSync(parent) }).toStrictEqual({
+    target: false,
+    parent: [],
+  });
 });

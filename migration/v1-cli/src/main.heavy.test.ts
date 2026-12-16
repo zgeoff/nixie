@@ -266,3 +266,50 @@ test('it refuses a rules folder that already exists, before reading the source',
     hasTarget: false,
   });
 });
+
+test('it says no candidate was written when v1 holds no rule in force, and creates no rules folder', async () => {
+  const ctx = await setupTest([]);
+
+  const rulesOut = join(ctx.folder, 'rules-from-v1');
+
+  const imported = await ctx.runImport({}, ['--rules-out', rulesOut]);
+
+  expect({ imported, hasFolder: existsSync(rulesOut) }).toMatchObject({
+    imported: {
+      exitCode: 0,
+      stderr: `v1 holds no rule in force, so the import wrote no candidate rules file; ${rulesOut} was not created\n`,
+      outcome: {
+        kind: 'imported',
+        rules: {
+          file: null,
+          reason: 'v1 holds no rule in force, so the import wrote no candidate rules file',
+          carried: [],
+          leftOut: [],
+        },
+      },
+    },
+    hasFolder: false,
+  });
+});
+
+test('it says no candidate was written when the import refuses, and creates no rules folder', async () => {
+  const ctx = await setupTest([{ id: 'digest', tools: ['mcp__nixie__task.start'] }]);
+
+  const rulesOut = join(ctx.folder, 'rules-from-v1');
+
+  const imported = await ctx.runImport({}, ['--rules-out', rulesOut]);
+
+  expect({ imported, hasFolder: existsSync(rulesOut) }).toMatchObject({
+    imported: {
+      exitCode: 2,
+      outcome: {
+        kind: 'refused',
+        rules: {
+          file: null,
+          reason: 'the import was refused, so it wrote no candidate rules file',
+        },
+      },
+    },
+    hasFolder: false,
+  });
+});

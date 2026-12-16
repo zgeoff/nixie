@@ -10,6 +10,9 @@ export interface RuleNames {
   // The operations a task's call can be.
   readonly taskOperations: ReadonlySet<string>;
 
+  // Whether a rule's tool pattern names an operation, as nixie start reads it.
+  readonly isToolMatch: (pattern: string, operation: string) => boolean;
+
   // v1's tools that this release names another way, or doesn't have.
   readonly v1ToolNames: Readonly<
     Record<
@@ -161,6 +164,11 @@ type RuleRead =
     }
   | { readonly kind: 'never'; readonly reasons: readonly string[] };
 
+const V2_TASK_SEND = 'tasks.send';
+
+const TASK_SEND_KEPT_OUT =
+  "this rule doesn't allow a task's tasks.send, which v1 had no tool for and which can also reach the main thread; v1's task.message reached only tasks";
+
 function buildV2Rule(
   parsed: Readonly<Record<string, unknown>>,
   isAllow: boolean,
@@ -169,10 +177,11 @@ function buildV2Rule(
 ): RuleRead {
   const { id: _id, except, ...fields } = parsed;
   const contexts = fields['contexts'];
+  const tasks = fields['tasks'];
 
   const top = buildV2Fields(
     fields,
-    { isGrant: isAllow, isTaskOnly: isTaskOnly(contexts) },
+    { isGrant: isAllow, scope: pickScope(contexts, tasks) },
     jobIDs,
     names,
   );
@@ -184,6 +193,12 @@ function buildV2Rule(
   const notes = [...top.notes];
   const attention = [...top.attention];
   const blocks: unknown[] = [];
+
+  if (isAllow && top.isTaskSendReached) {
+    blocks.push({ tools: [V2_TASK_SEND], contexts: ['task'] });
+    attention.push(TASK_SEND_KEPT_OUT);
+  }
+
   const exceptions: readonly unknown[] = Array.isArray(except) ? except : [];
 
   for (const [index, block] of exceptions.entries()) {
@@ -194,12 +209,19 @@ function buildV2Rule(
 
     const read = buildV2Fields(
       block,
-      { isGrant: !isAllow, isTaskOnly: isTaskOnly(block['contexts'] ?? contexts) },
+      {
+        isGrant: !isAllow,
+        scope: pickScope(block['contexts'] ?? contexts, block['tasks'] ?? tasks),
+      },
       jobIDs,
       names,
     );
 
-    if (read.kind === 'fields') {
+    if (read.kind === 'fields' && !isAllow && read.isTaskSendReached && top.isTaskSendReached) {
+      attention.push(
+        `the except block ${String(index + 1)} is left out, so the rule also holds those calls: it would let a job's tasks.send skip this rule, and tasks.send can also reach the main thread`,
+      );
+    } else if (read.kind === 'fields') {
       blocks.push(read.fields);
       notes.push(...read.notes);
       attention.push(...read.attention);
@@ -224,10 +246,14 @@ function buildV2Rule(
   };
 }
 
+// Which calls the fields can meet: only a task's, a task's or the conversation's, or only the
+// conversation's.
+type CallScope = 'task' | 'any' | 'conversation';
+
 interface FieldsRead {
   // Whether these fields let a call run: an allow rule's, or an ask or deny rule's except block.
   readonly isGrant: boolean;
-  readonly isTaskOnly: boolean;
+  readonly scope: CallScope;
 }
 
 type FieldsResult =
@@ -236,11 +262,14 @@ type FieldsResult =
       readonly fields: Readonly<Record<string, unknown>>;
       readonly notes: readonly string[];
       readonly attention: readonly string[];
+
+      // Whether the fields can match a task's call of tasks.send.
+      readonly isTaskSendReached: boolean;
     }
   | { readonly kind: 'never'; readonly reasons: readonly string[] };
 
 type ToolPick =
-  | { readonly kind: 'keep'; readonly name: unknown }
+  | { readonly kind: 'keep'; readonly names: readonly unknown[]; readonly leftOut?: string }
   | { readonly kind: 'drop'; readonly reason: string };
 
 // A list that keeps none of its values matches no call, and so neither do the fields that hold it.
@@ -261,10 +290,14 @@ function buildV2Fields(
 
     for (const tool of tools) {
       const picked: ToolPick =
-        typeof tool === 'string' ? pickTool(tool, read, names) : { kind: 'keep', name: tool };
+        typeof tool === 'string' ? pickTool(tool, read, names) : { kind: 'keep', names: [tool] };
 
       if (picked.kind === 'keep') {
-        kept.push(picked.name);
+        kept.push(...picked.names);
+
+        if (picked.leftOut !== undefined) {
+          dropped.push(`${String(tool)}: ${picked.leftOut}`);
+        }
       } else {
         dropped.push(`${String(tool)}: ${picked.reason}`);
       }
@@ -298,31 +331,41 @@ function buildV2Fields(
     result['tasks'] = kept;
   }
 
+  const keptTools = result['tools'];
+
   return {
     kind: 'fields',
     fields: result,
     notes,
     attention: read.isGrant ? dropped.map((reason) => `left out ${reason}`) : [],
+    isTaskSendReached:
+      read.scope !== 'conversation' &&
+      (!Array.isArray(keptTools) ||
+        keptTools.some(
+          (tool) => typeof tool === 'string' && names.isToolMatch(tool, V2_TASK_SEND),
+        )),
   };
 }
 
 const V1_TASK_MESSAGE = 'task.message';
 
+const TASK_SEND_WIDENS =
+  "a v2 task messages with tasks.send, which can also reach the main thread, and a rule can't keep it to tasks";
+
 // v1's task.message from a task is v2's tasks.send, which can also reach the main thread and which
-// no rule can keep to tasks. Allowing it would widen the rule, and holding it only narrows it.
+// no rule can keep to tasks; from the conversation it is v2's tasks.message. A grant keeps only the
+// part that allows no more than v1 did, and a hold keeps both.
 function pickTool(name: string, read: FieldsRead, names: RuleNames): ToolPick {
   if (name.includes('*')) {
-    return { kind: 'keep', name };
+    return { kind: 'keep', names: [name] };
   }
 
-  if (name === V1_TASK_MESSAGE && read.isTaskOnly) {
-    return read.isGrant
-      ? {
-          kind: 'drop',
-          reason:
-            "a v2 task messages with tasks.send, which can also reach the main thread, and a rule can't keep it to tasks",
-        }
-      : { kind: 'keep', name: 'tasks.send' };
+  if (name === V1_TASK_MESSAGE && read.scope !== 'conversation') {
+    return pickTaskMessage(read);
+  }
+
+  if (name === V2_TASK_SEND && read.isGrant && read.scope !== 'conversation') {
+    return { kind: 'drop', reason: TASK_SEND_WIDENS };
   }
 
   const old = names.operations.has(name) ? undefined : names.v1ToolNames[name];
@@ -337,19 +380,44 @@ function pickTool(name: string, read: FieldsRead, names: RuleNames): ToolPick {
     return { kind: 'drop', reason: 'v2 has no such operation' };
   }
 
-  if (read.isTaskOnly && !names.taskOperations.has(operation)) {
+  if (read.scope === 'task' && !names.taskOperations.has(operation)) {
     return { kind: 'drop', reason: `a v2 task never calls ${operation}` };
   }
 
-  return { kind: 'keep', name: operation };
+  return { kind: 'keep', names: [operation] };
 }
 
-function isTaskOnly(contexts: unknown): boolean {
-  return (
-    Array.isArray(contexts) &&
-    contexts.length > 0 &&
-    contexts.every((context) => context === 'task')
-  );
+function pickTaskMessage(read: FieldsRead): ToolPick {
+  if (read.scope === 'task') {
+    return read.isGrant
+      ? { kind: 'drop', reason: TASK_SEND_WIDENS }
+      : { kind: 'keep', names: [V2_TASK_SEND] };
+  }
+
+  return read.isGrant
+    ? {
+        kind: 'keep',
+        names: ['tasks.message'],
+        leftOut: `its use from a task: ${TASK_SEND_WIDENS}`,
+      }
+    : { kind: 'keep', names: ['tasks.message', V2_TASK_SEND] };
+}
+
+// A rule that names tasks matches only a task's call, whatever its contexts say.
+function pickScope(contexts: unknown, tasks: unknown): CallScope {
+  if (Array.isArray(tasks)) {
+    return 'task';
+  }
+
+  if (!Array.isArray(contexts) || contexts.length === 0) {
+    return 'any';
+  }
+
+  if (contexts.every((context) => context === 'task')) {
+    return 'task';
+  }
+
+  return contexts.includes('task') ? 'any' : 'conversation';
 }
 
 function renderOrigin(

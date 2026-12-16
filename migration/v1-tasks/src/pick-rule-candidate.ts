@@ -29,6 +29,7 @@ export interface RuleCandidateOptions extends RuleNames {
 const NO_NAMES: RuleNames = {
   operations: new Set(),
   taskOperations: new Set(),
+  isToolMatch: () => true,
   v1ToolNames: {},
 };
 

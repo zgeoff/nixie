@@ -21,6 +21,9 @@ import { parseCLIArgs, usage } from './parse-cli-args.ts';
 import { pickTaskToolRenames } from './pick-task-tool-renames.ts';
 import { writeRuleCandidate } from './write-rule-candidate.ts';
 
+const REFUSED_NO_CANDIDATE = 'the import was refused, so it wrote no candidate rules file';
+const NO_RULES_IN_FORCE = 'v1 holds no rule in force, so the import wrote no candidate rules file';
+
 // Exit 0: imported. Exit 2: refused, every reason on stdout as JSON, nothing written. Exit 64: bad
 // arguments. Exit 1: an unexpected failure, or an active import whose candidate rules could not be
 // written, their text then on stdout. The code is set, never forced, so a pipe gets all of stdout.
@@ -80,7 +83,7 @@ if (parsed.kind === 'invalid') {
   });
 
   const candidate = outcome.kind === 'imported' ? kept.candidate : null;
-  const rules = rulesOut === null || candidate === null ? null : writeRules(rulesOut, candidate);
+  const rules = rulesOut === null ? null : writeRules(rulesOut, candidate);
   const exitCode = outcome.kind === 'imported' ? (rules?.exitCode ?? 0) : 2;
   const report = rules === null ? outcome : { ...outcome, rules: rules.report };
 
@@ -90,11 +93,17 @@ if (parsed.kind === 'invalid') {
 }
 
 // The import is active by now, so a failed write keeps the candidate's text in the report.
-function writeRules(folder: string, candidate: RuleCandidate) {
+function writeRules(folder: string, candidate: RuleCandidate | null) {
+  if (candidate === null) {
+    return { exitCode: 2, report: { file: null, reason: REFUSED_NO_CANDIDATE } };
+  }
+
   const listed = { carried: candidate.carried, leftOut: candidate.leftOut };
 
   if (candidate.text === null) {
-    return { exitCode: 0, report: { file: null, ...listed } };
+    process.stderr.write(`${NO_RULES_IN_FORCE}; ${folder} was not created\n`);
+
+    return { exitCode: 0, report: { file: null, reason: NO_RULES_IN_FORCE, ...listed } };
   }
 
   try {

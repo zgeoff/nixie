@@ -1,6 +1,7 @@
 import {
   NIXIE_TASK_OPERATIONS,
   V1_TOOL_NAMES,
+  isPatternMatch,
   nixieAssistantEffects,
   parseRuleFiles,
 } from '@heynixie/nixie';
@@ -14,6 +15,7 @@ export function buildRuleCandidateOptions(
   return {
     operations: new Set(Object.keys(nixieAssistantEffects)),
     taskOperations: new Set(NIXIE_TASK_OPERATIONS),
+    isToolMatch: isPatternMatch,
     v1ToolNames: V1_TOOL_NAMES,
     parseRules: parseCandidate,
     keep,

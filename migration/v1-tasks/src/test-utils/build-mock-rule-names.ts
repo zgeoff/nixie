@@ -6,6 +6,14 @@ export function buildMockRuleNames(fields: Partial<RuleNames> = {}): RuleNames {
   return {
     operations: new Set(['time.now', 'tasks.list', 'tasks.message', 'tasks.send', 'reminders.set']),
     taskOperations: new Set(['time.now', 'tasks.send', 'reminders.set']),
+    isToolMatch: (pattern, operation) =>
+      new RegExp(
+        `^${pattern
+          .split('*')
+          .map((part) => RegExp.escape(part))
+          .join('.*')}$`,
+        'u',
+      ).test(operation),
     v1ToolNames: {
       'task.list': { kind: 'renamed', operation: 'tasks.list' },
       'task.message': { kind: 'renamed', operation: 'tasks.message' },

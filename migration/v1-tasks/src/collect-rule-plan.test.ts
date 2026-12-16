@@ -211,3 +211,151 @@ test.each([
     refusals: [{ code }],
   });
 });
+
+test("it keeps a job's grant of every tool from a task's tasks.send, which can also reach the main thread", () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'job-all',
+      outcome: 'allow',
+      tools: ['*'],
+      contexts: ['task'],
+      tasks: ['weekly-seed-check'],
+    },
+  ]);
+
+  expect(
+    collectRulePlan(
+      source,
+      new Map([['weekly-seed-check', '6f1d2c3b-4a5e-4f60-8a71-b82c93d4e5f6']]),
+      buildMockRuleNames(),
+    ).carried,
+  ).toStrictEqual([
+    {
+      id: 'job-all',
+      body: {
+        outcome: 'allow',
+        tools: ['*'],
+        contexts: ['task'],
+        tasks: ['6f1d2c3b-4a5e-4f60-8a71-b82c93d4e5f6'],
+        except: [{ tools: ['tasks.send'], contexts: ['task'] }],
+      },
+      notes: [
+        'approved by the owner in v1 on 2026-12-01, in the change change-job-all: Approved for the task weekly-seed-check',
+        "tasks names the job imported from v1's task weekly-seed-check",
+      ],
+      attention: [
+        "this rule doesn't allow a task's tasks.send, which v1 had no tool for and which can also reach the main thread; v1's task.message reached only tasks",
+      ],
+    },
+  ]);
+});
+
+test("it keeps a grant of task.message from the conversation and tasks as the conversation's tasks.message, and says the task's part is left out", () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'allow-messages',
+      outcome: 'allow',
+      tools: ['task.message'],
+      contexts: ['conversation', 'task'],
+    },
+  ]);
+
+  expect(collectRulePlan(source, new Map(), buildMockRuleNames()).carried).toStrictEqual([
+    {
+      id: 'allow-messages',
+      body: { outcome: 'allow', tools: ['tasks.message'], contexts: ['conversation', 'task'] },
+      notes: [
+        'approved by the owner in v1 on 2026-12-01, in the change change-allow-messages: Approved for the task weekly-seed-check',
+      ],
+      attention: [
+        "left out task.message: its use from a task: a v2 task messages with tasks.send, which can also reach the main thread, and a rule can't keep it to tasks",
+      ],
+    },
+  ]);
+});
+
+test('it keeps a hold on task.message from the conversation and tasks as a hold on tasks.message and tasks.send', () => {
+  const source = buildMockV1RuleSource([
+    {
+      id: 'ask-messages',
+      outcome: 'ask',
+      tools: ['task.message'],
+      contexts: ['conversation', 'task'],
+    },
+  ]);
+
+  expect(collectRulePlan(source, new Map(), buildMockRuleNames()).carried).toStrictEqual([
+    expect.objectContaining({
+      body: {
+        outcome: 'ask',
+        tools: ['tasks.message', 'tasks.send'],
+        contexts: ['conversation', 'task'],
+      },
+    }),
+  ]);
+});
+
+test('it reads a grant that names a job and no contexts as a task-only grant, so task.message is left out', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'job-messages', outcome: 'allow', tools: ['task.message'], tasks: ['weekly-seed-check'] },
+  ]);
+
+  expect(
+    collectRulePlan(
+      source,
+      new Map([['weekly-seed-check', '6f1d2c3b-4a5e-4f60-8a71-b82c93d4e5f6']]),
+      buildMockRuleNames(),
+    ).leftOut,
+  ).toStrictEqual([
+    {
+      id: 'job-messages',
+      reason:
+        "task.message: a v2 task messages with tasks.send, which can also reach the main thread, and a rule can't keep it to tasks",
+    },
+  ]);
+});
+
+test("it drops a job's exception to an ask rule on every tool, so the rule still holds the job's tasks.send", () => {
+  const source = buildMockV1RuleSource([
+    { id: 'ask-all', outcome: 'ask', tools: ['*'], except: [{ tasks: ['weekly-seed-check'] }] },
+  ]);
+
+  expect(
+    collectRulePlan(
+      source,
+      new Map([['weekly-seed-check', '6f1d2c3b-4a5e-4f60-8a71-b82c93d4e5f6']]),
+      buildMockRuleNames(),
+    ).carried,
+  ).toStrictEqual([
+    {
+      id: 'ask-all',
+      body: { outcome: 'ask', tools: ['*'] },
+      notes: [
+        'approved by the owner in v1 on 2026-12-01, in the change change-ask-all: Approved for the task weekly-seed-check',
+      ],
+      attention: [
+        "the except block 1 is left out, so the rule also holds those calls: it would let a job's tasks.send skip this rule, and tasks.send can also reach the main thread",
+      ],
+    },
+  ]);
+});
+
+test("it leaves out a grant that names v2's tasks.send for a job, since v1 had no such tool", () => {
+  const source = buildMockV1RuleSource([
+    { id: 'job-send', outcome: 'allow', tools: ['tasks.send'], tasks: ['weekly-seed-check'] },
+  ]);
+
+  expect(
+    collectRulePlan(
+      source,
+      new Map([['weekly-seed-check', '6f1d2c3b-4a5e-4f60-8a71-b82c93d4e5f6']]),
+      buildMockRuleNames(),
+    ).leftOut,
+  ).toStrictEqual([
+    {
+      id: 'job-send',
+      reason:
+        "tasks.send: a v2 task messages with tasks.send, which can also reach the main thread, and a rule can't keep it to tasks",
+    },
+  ]);
+});
