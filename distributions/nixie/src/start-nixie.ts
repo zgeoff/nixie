@@ -25,6 +25,7 @@ import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
 import { readOwnerToken } from './serve/read-owner-token.ts';
 import { serveNixie } from './serve/serve-nixie.ts';
 import type { NixieServer } from './serve/serve-nixie.ts';
+import { pickTaskGrant } from './tasks/pick-task-grant.ts';
 
 export type NixieClient = Client<Pick<NixieOperations, NixieGrant>>;
 
@@ -197,7 +198,7 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
         ? Promise.resolve(stopped)
         : toUntypedCall(bound.running.client(bound.assistant, nixieGrants.assistant))(name, input),
     dispatchFor: (operations, context) => {
-      const grant = nixieGrants.assistant.filter((granted) => operations.includes(granted));
+      const grant = pickTaskGrant(operations);
 
       return (name, input) =>
         bound.running === null || bound.assistant === null
