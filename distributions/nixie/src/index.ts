@@ -7,6 +7,7 @@ export {
   type NixieOperations,
 } from './build-nixie-features.ts';
 
+export { createNixieAPI, type NixieAPIOptions } from './create-nixie-api.ts';
 export { installNixie } from './install-nixie.ts';
 export { nixieActorRoles } from './nixie-actor-roles.ts';
 export type { NixieConfig, NixieDeps, NixieInstallDeps } from './nixie-config.ts';

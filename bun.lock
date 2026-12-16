@@ -35,6 +35,7 @@
         "nixie": "./src/main.ts",
       },
       "dependencies": {
+        "@heynixie/api": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/core": "workspace:*",
         "@heynixie/events": "workspace:*",
@@ -46,6 +47,8 @@
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/contract": "workspace:*",
+        "@orpc/client": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
