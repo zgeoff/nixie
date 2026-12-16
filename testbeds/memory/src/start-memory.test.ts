@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { manualClock } from '@heynixie/core/test-utils';
+import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import type { RecallOutput, RememberInput, WriteOutput } from '@heynixie/memory';
 import { createConceptEncoder } from './create-concept-encoder.ts';
 import { startMemory } from './start-memory.ts';
@@ -381,3 +382,24 @@ test('it keeps no item text, label or trigger in the store files, and finds item
   expect(storeText).not.toInclude('food/drinks');
   expect(found).toStrictEqual(['Prefers oat milk in coffee']);
 });
+
+// The model files never download in a test; this runs only where NIXIE_ENCODER_DIR holds them.
+test.skipIf(process.env['NIXIE_ENCODER_DIR'] === undefined)(
+  'it recalls an item by a paraphrased question that shares no keyword, with the real encoder',
+  async () => {
+    const encoder = await startONNXEncoder(process.env['NIXIE_ENCODER_DIR'] ?? '');
+
+    onTestFinished(() => encoder.stop());
+
+    const ctx = await setupTest({ encoder });
+
+    await ctx.remember('The boiler service is booked for the 14th');
+    await ctx.remember('Ana cannot digest lactose');
+    await ctx.remember('The car insurance renews in March');
+    await ctx.runWorkers();
+
+    const found = await ctx.recallTexts('when is the heating engineer coming');
+
+    expect(found[0]).toBe('The boiler service is booked for the 14th');
+  },
+);
