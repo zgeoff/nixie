@@ -19,6 +19,7 @@ import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { readDamagedRecord } from '../check/read-damaged-record';
 import { readDataRefusal } from '../check/read-data-refusal';
 import { readDeploymentKey } from '../check/read-deployment-key';
 import { withDataFiles } from '../check/with-data-files';
@@ -238,10 +239,6 @@ interface StagedTakeover {
   readonly holdSources: readonly HoldSource[];
 }
 
-// SQLite caps the parameters of one query near 32,766, and the copy check lists the sampled keys in
-// one query. Every stored key is unwrapped separately, in chunks, before this check.
-const copySampleSize = 10_000;
-
 async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
   const refusal = await readDataRefusal(staged.stagingDir, staged.deploymentKey);
 
@@ -253,7 +250,10 @@ async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
     storage: localDataStorage,
     directory: staged.stagingDir,
     deploymentKey: staged.deploymentKey,
-    sampleSize: copySampleSize,
+
+    // v1's sample fails when none of its records still has a key, which a copy whose records were
+    // forgotten passes legitimately; every record is decrypted below in its place.
+    sampleSize: 0,
   });
 
   if (copies.status === 'failed') {
@@ -265,10 +265,19 @@ async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
   }
 
   const read = await withDataFiles(staged.stagingDir, async (reader) => ({
+    damaged: await readDamagedRecord({ writer: reader, deploymentKey: staged.deploymentKey }),
     openErasures: await readOpenErasures({ writer: reader }),
     plan: await readTakeoverPlan(reader.db, staged.holdSources),
     head: await readHead(reader.db),
   }));
+
+  if (read.damaged !== null) {
+    return {
+      kind: 'refused',
+      code: 'copy-damaged',
+      reason: `the text of v1 record ${String(read.damaged)} does not decrypt with its own key`,
+    };
+  }
 
   if (read.openErasures.length > 0) {
     return {

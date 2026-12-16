@@ -165,9 +165,12 @@ async function runCall<Shapes extends ShapeMap<Shapes>, Name extends keyof Shape
     input: parsed.input,
   };
 
-  const decision = await askPolicy(() => attempt.policy(call));
+  const decision = await Promise.race([
+    askPolicy(() => attempt.policy(call)),
+    readStopped(attempt.signal),
+  ]);
 
-  if (attempt.signal.aborted) {
+  if (decision.kind === 'stopped' || attempt.signal.aborted) {
     return { kind: 'stopped' };
   }
 
@@ -213,4 +216,23 @@ function pickDecision(answer: unknown): Decision {
     kind: 'deny',
     reason: typeof reason === 'string' ? reason : 'the policy gave no decision',
   };
+}
+
+// Resolves once stop begins, so a caller still waiting on its policy answers stopped.
+function readStopped(signal: AbortSignal): Promise<{ readonly kind: 'stopped' }> {
+  const stopped = Promise.withResolvers<{ readonly kind: 'stopped' }>();
+
+  if (signal.aborted) {
+    stopped.resolve({ kind: 'stopped' });
+  }
+
+  signal.addEventListener(
+    'abort',
+    () => {
+      stopped.resolve({ kind: 'stopped' });
+    },
+    { once: true },
+  );
+
+  return stopped.promise;
 }

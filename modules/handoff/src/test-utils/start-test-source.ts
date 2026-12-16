@@ -70,12 +70,18 @@ export interface TestSource {
   // writes one sealed owner message, and returns its sequence
   readonly writeSealedMessage: (text: string) => Promise<number>;
 
+  // writes one sealed owner message per text, in one transaction
+  readonly writeSealedMessages: (texts: readonly string[]) => Promise<void>;
+
   // pauses nixie as the owner does, which holds v1's reminders back
   readonly pause: () => Promise<void>;
 
   // begins forgetting one sealed record through v1's own erasure runner and leaves the erasure
   // open, as a v1 that stops before the erasure finishes does
   readonly beginForget: (sequence: number) => Promise<void>;
+
+  // forgets one sealed record through v1's own erasure runner, to the end
+  readonly forget: (sequence: number) => Promise<void>;
 
   // stops the v1 writer, as a clean v1 stop does
   readonly stop: () => Promise<void>;
@@ -215,29 +221,28 @@ export async function startTestSource(): Promise<TestSource> {
           definitions: { snapshotHash: 'sha256:test' },
         }),
       ),
-    beginForget: async (sequence) => {
-      const rows = await readTestRecordRows(writer);
-
-      const keyID = rows.find((row) => row.sequence === sequence)?.key_id;
-
-      invariant(typeof keyID === 'string', `the record ${String(sequence)} has no key`);
-
-      const runner = makeErasureRunner({
+    writeSealedMessages: async (texts) => {
+      await writeRecords(
         log,
-        definitions: () => ({ snapshotHash: 'sha256:test' }),
-        effects: buildTestErasureEffects().effects,
-      });
-
-      const handle = runner.register(
-        buildTestErasable({
-          kind: 'record',
-          childKind: 'image',
-          events: [],
-          targets: [{ id: String(sequence), keyIDs: [keyID], childIDs: [] }],
-        }),
+        texts.map((text) => ({
+          kind: 'owner_message',
+          definitions: { snapshotHash: 'sha256:test' },
+          thread: 'conversation',
+          contentSource: 'owner',
+          erasable: { text },
+        })),
       );
+    },
+    beginForget: async (sequence) => {
+      const handle = await registerForget(log, writer, sequence);
 
       await handle.begin({ id: String(sequence) }, { by: 'user' });
+    },
+    forget: async (sequence) => {
+      const handle = await registerForget(log, writer, sequence);
+
+      await handle.begin({ id: String(sequence) }, { by: 'user' });
+      await handle.finish(String(sequence));
     },
     stop: () => writer.stop(),
     readFingerprint: async () => {
@@ -248,4 +253,27 @@ export async function startTestSource(): Promise<TestSource> {
       return read.fingerprint;
     },
   };
+}
+
+async function registerForget(log: Log, writer: Writer, sequence: number) {
+  const rows = await readTestRecordRows(writer);
+
+  const keyID = rows.find((row) => row.sequence === sequence)?.key_id;
+
+  invariant(typeof keyID === 'string', `the record ${String(sequence)} has no key`);
+
+  const runner = makeErasureRunner({
+    log,
+    definitions: () => ({ snapshotHash: 'sha256:test' }),
+    effects: buildTestErasureEffects().effects,
+  });
+
+  return runner.register(
+    buildTestErasable({
+      kind: 'record',
+      childKind: 'image',
+      events: [],
+      targets: [{ id: String(sequence), keyIDs: [keyID], childIDs: [] }],
+    }),
+  );
 }

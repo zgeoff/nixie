@@ -177,6 +177,22 @@ test('it stops while a policy never answers, and the call never runs', async () 
   expect(ctx.ran).toStrictEqual([]);
 });
 
+test('it answers stopped to a call whose policy never answers, once stop begins', async () => {
+  const ctx = setupTest();
+  const silent = Promise.withResolvers<Decision>();
+  const host = ctx.start(() => silent.promise);
+
+  const calling = host
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.deliver_due'])
+    .call('reminders.deliver_due', {});
+
+  await host.stop();
+
+  const result = await calling;
+
+  expect(result).toStrictEqual({ kind: 'stopped' });
+});
+
 test('it finishes a running call with its own result before stop resolves', async () => {
   const ctx = setupTest();
   const host = ctx.start(() => Promise.resolve({ kind: 'allow' }));

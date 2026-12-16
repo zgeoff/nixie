@@ -48,15 +48,15 @@ export function startWorkingCopy(options: WorkingCopyOptions): Promise<WorkingCo
 
     // The checks ran under a lock that the writer's own claim replaced, so the writer reads the
     // marker again before anything trusts the folder.
-    const target = await readHandoffTarget(writer.db).catch(async (error: unknown) => {
-      await writer.stop();
+    const isHandedOff = await probeWriterTarget(writer, options.dataDir).catch(
+      async (error: unknown) => {
+        await writer.stop();
 
-      throw error;
-    });
+        throw error;
+      },
+    );
 
-    const name = await readFolderName(options.dataDir);
-
-    if (target !== name) {
+    if (!isHandedOff) {
       await writer.stop();
 
       return buildNotHandedOff(options.dataDir);
@@ -149,4 +149,11 @@ async function startWriterOrNull(options: WorkingCopyOptions): Promise<Writer | 
 
     throw error;
   }
+}
+
+async function probeWriterTarget(writer: Writer, dataDir: string): Promise<boolean> {
+  const target = await readHandoffTarget(writer.db);
+  const name = await readFolderName(dataDir);
+
+  return target === name;
 }

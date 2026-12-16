@@ -16,6 +16,7 @@ import {
   seedTestLostTriggerDefinition,
   seedTestLostTriggerKey,
   seedTestRearmedDefinition,
+  seedTestSwappedRecordKey,
   startTestSource,
 } from '../test-utils';
 import type { SourceFingerprint } from '../types';
@@ -471,6 +472,36 @@ test('it refuses a target that is a link to the v1 folder before it opens anythi
   expect(takeover).toStrictEqual({
     kind: 'refused',
     code: 'target-in-source',
+    reason: expect.any(String),
+  });
+});
+
+test('it takes over a source with a forgotten sealed record', async () => {
+  const ctx = await setupTest();
+  const sequence = await ctx.source.writeSealedMessage('Pack the tent.');
+
+  await ctx.source.writeSealedMessage('Buy oat milk.');
+  await ctx.source.forget(sequence);
+  await ctx.source.stop();
+
+  const takeover = await ctx.createWorkingCopy();
+
+  expect(takeover).toStrictEqual({ kind: 'handed-off', taken: [], passedOver: [] });
+});
+
+test('it refuses a record whose text does not decrypt with its own key', async () => {
+  const ctx = await setupTest();
+  const sequence = await ctx.source.writeSealedMessage('Pack the tent.');
+
+  await ctx.source.stop();
+
+  await seedTestSwappedRecordKey(ctx.source.sourceDir, ctx.source.log.deploymentKey, sequence);
+
+  const takeover = await ctx.createWorkingCopy();
+
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'copy-damaged',
     reason: expect.any(String),
   });
 });
