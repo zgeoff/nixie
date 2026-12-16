@@ -2,7 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import type { SkillsProblem } from '../types.ts';
 import { SKILLS_LOCK_PATH } from './constants.ts';
 
-export interface SkillsLockEntry {
+interface SkillsLockEntry {
   readonly source: string;
   readonly path: string;
   readonly commit: string;

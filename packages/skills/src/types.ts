@@ -79,7 +79,7 @@ export interface SkillsWriteInput {
   readonly files: readonly SkillFileInput[];
 }
 
-export interface SkillFileInput {
+interface SkillFileInput {
   readonly path: string;
   readonly text: string;
 }
