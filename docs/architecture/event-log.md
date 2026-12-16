@@ -30,8 +30,8 @@ added. A read also fails, naming the event, when a row marked erased still holds
 attachments.
 
 Only the log writes kinds that start with `events.`, such as `events.erased`, and those kinds need
-no projection. A feature's projection may list `events.erased`, the one log kind a feature reads, to
-drop what it derived from content that is now erased.
+no projection. To drop what a projection derived from content that is now erased, list
+`events.erased` among the kinds it reads. It is the one log kind a feature reads.
 
 Erasure removes only the payload and the attachments. The rest of the envelope stays readable:
 `actorID`, `subject.id`, each reference target, and `open`. Put only what nixie needs to say what it
