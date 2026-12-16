@@ -10,7 +10,10 @@ const quietLimitMs = 3000;
 export async function awaitQuietPage(tab: Tab, waitedMs = 0, lastText: string | null = null) {
   const text = await readText(tab);
 
-  if ((text === lastText && tab.pendingFetches === 0) || waitedMs >= quietLimitMs) {
+  if (
+    (text !== null && text === lastText && tab.pendingFetches === 0) ||
+    waitedMs >= quietLimitMs
+  ) {
     return;
   }
 

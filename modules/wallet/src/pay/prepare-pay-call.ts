@@ -102,7 +102,10 @@ export async function preparePayCall(
     rate: charge.rate,
     amountMicros: charge.amountMicros,
     currency,
-    isRepeat,
+
+    // an identical call that is still queued shares this hash, and its decision never saw the
+    // repeat, so a later call never marks it as one
+    isRepeat: isRepeat && options.expectations.get(hash)?.isRepeat !== false,
   });
 
   return {

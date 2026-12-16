@@ -127,6 +127,25 @@ test('it fills nothing when an earlier purchase of the same amount turned unconf
   });
 });
 
+test('it fills nothing for a queued call that an identical later call prepared as a repeat', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.preparePay(ctx.input);
+
+  invariant('destinations' in prepared, 'the call was prepared');
+
+  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
+
+  await ctx.preparePay(ctx.input);
+
+  const response = await ctx.runPrepared(ctx.input, prepared);
+
+  expect(response).toStrictEqual({
+    kind: 'refused',
+    reason:
+      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site became unconfirmed while this one waited, so nothing was filled. Call again to ask for approval',
+  });
+});
+
 test('it leaves a purchase to the rules once the earlier unconfirmed one is marked as never charged', async () => {
   const ctx = await setupTest();
 

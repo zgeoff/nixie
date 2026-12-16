@@ -14,7 +14,13 @@ interface SubmitRequest {
 
 type SubmitClick =
   | { readonly kind: 'clicked'; readonly pageTotal: string | null }
-  | { readonly kind: 'refused'; readonly reason: 'total_changed' | 'stale_element' };
+  | {
+      readonly kind: 'refused';
+      readonly reason: 'total_changed' | 'stale_element';
+
+      // true when the press went out and the guard cancelled it
+      readonly isPressed: boolean;
+    };
 
 // Presses a fill's submit control. A card fill gets a guarded click, which cancels unless the page's
 // total is the one the call was prepared on, or still none; any other fill clicks as an act does.
@@ -53,7 +59,7 @@ async function runGuardedClick(tab: Tab, request: SubmitRequest): Promise<Submit
   if (pageTotal !== request.expectTotal) {
     await page.evaluate(buildDisarmScript(key)).catch(() => null);
 
-    return { kind: 'refused', reason: 'total_changed' };
+    return { kind: 'refused', reason: 'total_changed', isPressed: false };
   }
 
   request.progress.hasClicked = true;
@@ -72,7 +78,11 @@ async function runGuardedClick(tab: Tab, request: SubmitRequest): Promise<Submit
 
     const isSameTotal = (await readPageTotal(tab)) === request.expectTotal;
 
-    return { kind: 'refused', reason: isSameTotal ? 'stale_element' : 'total_changed' };
+    return {
+      kind: 'refused',
+      reason: isSameTotal ? 'stale_element' : 'total_changed',
+      isPressed: true,
+    };
   }
 
   return { kind: 'clicked', pageTotal };

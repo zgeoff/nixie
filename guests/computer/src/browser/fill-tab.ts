@@ -231,7 +231,7 @@ async function runFill(
   if (clicked.kind === 'refused') {
     return refuseFill(clicked.reason, liveOrigin, picked.report, {
       hasFilled: progress.hasFilled,
-      stoppedAt: 'click',
+      stoppedAt: clicked.isPressed ? 'click' : 'typing',
     });
   }
 

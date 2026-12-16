@@ -1297,13 +1297,13 @@ test('it refuses a total that appears after the call found none, and types nothi
   ]);
 });
 
-test('it refuses a total that changed after the fill, clicks nothing and clears the card', async () => {
+test('it refuses a total that changed after the fill as stopped before the press, clicks nothing and clears the card', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/changing');
   const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
 
   expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
-    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true },
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true, stoppedAt: 'typing' },
     [],
     ['||'],
   ]);
