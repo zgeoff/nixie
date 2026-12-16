@@ -111,6 +111,55 @@ test('it gives a task only the tools its start names, and keeps progress text ou
   });
 });
 
+test(`it lets a policy rule hold a task's call that it allows from the conversation`, async () => {
+  const brief = 'Write down the tide times.';
+
+  const ctx = await setupTest({
+    notesWriteRule: (call) =>
+      call.context.taskID === undefined
+        ? { kind: 'allow' }
+        : { kind: 'hold', reason: 'the owner reads what a task writes' },
+  });
+
+  ctx.script(
+    {
+      calls: [
+        { name: 'notes_write', input: { text: 'buy rope' } },
+        { name: 'tasks_start', input: { name: 'Tides', brief } },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'Noted, and started.', when: isConversationRequest },
+    { calls: [{ name: 'notes_write', input: { text: 'buy rope' } }], when: makeBriefCheck(brief) },
+    { text: 'The note waits for you.', when: makeBriefCheck(brief) },
+    { text: 'Done.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Note the rope, and the tides.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const notes = await ctx.host.readNotes();
+  const tasks = await ctx.host.readTasks();
+
+  const holds = ctx.host.readHolds();
+
+  expect({ notes, holds }).toStrictEqual({
+    notes: ['buy rope'],
+    holds: [
+      {
+        holdID: expect.any(String),
+        actor: expect.anything(),
+        operation: 'notes.write',
+        input: { text: 'buy rope' },
+        reason: 'the owner reads what a task writes',
+        atMs: expect.any(Number),
+        context: { taskID: tasks[0]?.taskID ?? 'no task' },
+      },
+    ],
+  });
+});
+
 test('it refuses a start that names a tool a task may not hold, and starts nothing', async () => {
   const ctx = await setupTest();
 

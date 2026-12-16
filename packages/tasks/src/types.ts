@@ -1,4 +1,5 @@
 import type {
+  CallContext,
   CallResult,
   Feature,
   JsonObject,
@@ -12,10 +13,10 @@ import type {
 // Ports. Tasks declares each shape it needs; the distribution passes the model loop's matching
 // parts, the conversation's receiver and core's clients.
 
-// Sends one operation through a client that holds exactly the operations named, so core refuses any
-// other. The distribution builds it from the assistant's client and never grants past the
-// assistant's own grant. Answers stopped until the distribution binds it after start.
-export type DispatchFor = (operations: readonly string[]) => Dispatch;
+// A client of the assistant that holds only the operations named, within the assistant's grant, and
+// carries the context to core, so a rule can tell a task's call from the conversation's. Answers
+// stopped until the distribution binds it after start.
+export type DispatchFor = (operations: readonly string[], context?: CallContext) => Dispatch;
 
 export type Dispatch = (operation: string, input: JsonValue) => Promise<CallResult<unknown>>;
 

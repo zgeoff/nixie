@@ -6,6 +6,7 @@ import type { ConversationMessage, ReadInput } from '@heynixie/conversation';
 import { install, operation, start } from '@heynixie/core';
 import type {
   Actor,
+  CallContext,
   CallResult,
   Client,
   Decision,
@@ -15,6 +16,7 @@ import type {
   JsonValue,
   Operation,
   OperationsOf,
+  Rule,
   Running,
   Store,
 } from '@heynixie/core';
@@ -32,6 +34,9 @@ export interface TasksHostOptions {
   readonly provider: ModelProvider;
   readonly settings?: Partial<LoopSettings>;
   readonly slots?: number;
+
+  // The rule for notes.write. Allows every call when left out.
+  readonly notesWriteRule?: Rule<{ readonly text: string }>;
 }
 
 // The tools a task may hold: notes, a stand-in feature that knows nothing of tasks.
@@ -124,6 +129,7 @@ export async function startTasks(options: TasksHostOptions) {
     readTaskTranscript: (taskID: string): Promise<readonly TranscriptEntry[]> =>
       call('loop.transcript', { threadID: toThreadID(taskID) }),
     readNotes: (): Promise<readonly string[]> => call('notes.list', {}),
+    readHolds: () => running.holds(),
     stopTask: (taskID: string) => call('tasks.stop', { taskID }),
     forgetTask: (taskID: string) => call('tasks.forget', { taskID }),
     readHistory: (): readonly EventEnvelope[] => running.history({ limit: 1000 }),
@@ -183,7 +189,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
   const inbox = conversation();
 
   const dispatchFor =
-    (operations: readonly string[]) =>
+    (operations: readonly string[], context: CallContext = {}) =>
     (name: string, input: JsonValue): Promise<CallResult<unknown>> => {
       const host = plan.binding.running;
       const assistant = plan.binding.assistant;
@@ -194,7 +200,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
 
       const grant = ASSISTANT_GRANT.filter((granted) => operations.includes(granted));
 
-      return toUntypedCall(host.client(assistant, grant))(name, input);
+      return toUntypedCall(host.client(assistant, grant, context))(name, input);
     };
 
   const readMessages = (input: ReadInput) => {
@@ -370,7 +376,7 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'conversation.post': allow,
       'conversation.read': allow,
       'conversation.forget': allow,
-      'notes.write': allow,
+      'notes.write': plan.notesWriteRule ?? allow,
       'notes.list': allow,
       'tasks.start': allow,
       'tasks.list': allow,

@@ -30,7 +30,11 @@ export interface TaskThreadPorts {
 // it twice.
 export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thread {
   const tools = ports.tools.filter((tool) => task.tools.includes(tool.name));
-  const taskDispatch = ports.dispatchFor(tools.map((tool) => tool.operation));
+
+  const taskDispatch = ports.dispatchFor(
+    tools.map((tool) => tool.operation),
+    { taskID: task.taskID },
+  );
 
   return {
     threadID: toThreadID(task.taskID),
