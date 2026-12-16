@@ -191,7 +191,7 @@ async function runServedCheck(image: string, args: readonly string[]): Promise<S
       text: SERVED_TEXTS[0],
     });
 
-    isShownInBrowser = await postInBrowser(url, token, SERVED_TEXTS[1]);
+    isShownInBrowser = await postInBrowser(url, readOperatorCode(container), SERVED_TEXTS[1]);
 
     const read = await client.conversation.read({});
 
@@ -252,19 +252,25 @@ function buildClient(url: string, token: string | null) {
   );
 }
 
-// Signs in with the token in a Chrome tab, posts the text, and reports whether the page then shows it.
-async function postInBrowser(url: string, token: string, text: string): Promise<boolean> {
+// Enrols a Chrome tab with its own code through the enrol form, as the owner would, posts the text,
+// and reports whether the page then shows it.
+async function postInBrowser(url: string, code: string, text: string): Promise<boolean> {
   const view = new Bun.WebView({ backend: 'chrome', width: 1280, height: 860 });
 
   try {
     await view.navigate(`${url}/`);
 
-    if (!(await waitForPage(view, `document.querySelector('input[type=password]') !== null`))) {
+    if (
+      !(await waitForPage(
+        view,
+        `document.querySelector('input[autocomplete=one-time-code]') !== null`,
+      ))
+    ) {
       return false;
     }
 
-    await view.click('input[type=password]');
-    await view.type(token);
+    await view.click('input[autocomplete=one-time-code]');
+    await view.type(code);
     await view.press('Enter');
 
     if (!(await waitForPage(view, `document.querySelector('textarea') !== null`))) {
