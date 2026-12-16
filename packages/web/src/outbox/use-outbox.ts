@@ -132,6 +132,27 @@ export function useOutbox(onSignedOut: () => void): Outbox {
     };
   }, []);
 
+  // The outbox lives in this page alone, so leaving it with a send still owed loses the words.
+  const hasUnsent = entries.some(
+    (entry) => entry.status === 'sending' || entry.status === 'failed',
+  );
+
+  useEffect(() => {
+    if (!hasUnsent) {
+      return;
+    }
+
+    const warn = (event: Event): void => {
+      event.preventDefault();
+    };
+
+    globalThis.addEventListener('beforeunload', warn);
+
+    return () => {
+      globalThis.removeEventListener('beforeunload', warn);
+    };
+  }, [hasUnsent]);
+
   return {
     entries,
     sentMessageID,
