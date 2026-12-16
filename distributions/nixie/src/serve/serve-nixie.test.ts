@@ -1,0 +1,87 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { APIHandler } from '@heynixie/api';
+import { serveNixie } from './serve-nixie.ts';
+
+function setupTest(hasWebDir = true) {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-serve-'));
+  const webDir = join(folder, 'web');
+
+  mkdirSync(join(webDir, 'assets'), { recursive: true });
+  writeFileSync(join(webDir, 'index.html'), '<p>client page</p>');
+  writeFileSync(join(webDir, 'assets', 'app.js'), 'console.log("client")');
+  writeFileSync(join(folder, 'secret.txt'), 'outside the web folder');
+
+  const api: APIHandler = {
+    answerRequest: (request) =>
+      Promise.resolve(new Response(`api ${new URL(request.url).pathname}`)),
+    writeUpdate: () => {},
+  };
+
+  const server = serveNixie({ api, port: 0, ...(hasWebDir ? { webDir } : {}) });
+
+  onTestFinished(async () => {
+    await server.stop();
+
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const read = async (path: string) => {
+    const response = await fetch(`${server.url}${path}`);
+
+    return {
+      status: response.status,
+      body: await response.text(),
+      cache: response.headers.get('cache-control'),
+    };
+  };
+
+  return { server, read };
+}
+
+test('it listens on loopback only', () => {
+  const ctx = setupTest();
+
+  expect(ctx.server.url).toStartWith('http://127.0.0.1:');
+});
+
+test.each([
+  ['the API at /rpc', '/rpc', 'api /rpc'],
+  ['an API procedure under /rpc', '/rpc/conversation/read', 'api /rpc/conversation/read'],
+  ['a built asset', '/assets/app.js', 'console.log("client")'],
+  ['the root as the client page', '/', '<p>client page</p>'],
+  ['a page path as the client page', '/conversation/today', '<p>client page</p>'],
+  [
+    'a path that climbs out of the web folder as the client page',
+    '/assets/%2e%2e/%2e%2e/secret.txt',
+    '<p>client page</p>',
+  ],
+])('it answers %s', async (_name, path, body) => {
+  const ctx = setupTest();
+
+  const answer = await ctx.read(path);
+
+  expect(answer).toMatchObject({ status: 200, body });
+});
+
+test('it tells the browser not to keep the client page, so a new build shows at once', async () => {
+  const ctx = setupTest();
+
+  const answer = await ctx.read('/conversation');
+
+  expect(answer).toMatchObject({ cache: 'no-store' });
+});
+
+test('it answers the API alone, and says how to serve the client, when it has no web folder', async () => {
+  const ctx = setupTest(false);
+
+  expect({ api: await ctx.read('/rpc/x'), page: await ctx.read('/') }).toMatchObject({
+    api: { status: 200, body: 'api /rpc/x' },
+    page: {
+      status: 404,
+      body: 'this nixie serves no web client; set NIXIE_WEB_DIR to its build folder',
+    },
+  });
+});

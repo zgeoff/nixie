@@ -28,6 +28,8 @@
     "testbeds/scheduling": { "entry": ["src/run-crashing-delivery.ts"] },
     // a heavy test starts the crash child by its path, and the image build runs the release build
     // by its path
+    // the image build downloads the encoder's model with this script, by its path
+    "packages/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts"] },
     "distributions/nixie": {
       "entry": ["src/test-utils/run-crash-child.ts", "src/release/run-release-build.ts"]
     },
