@@ -149,11 +149,12 @@ make a forget reach another feature's records.
 The conversation importer turns each v1 conversation turn into an imported message whose ID is the
 event ID of its history record, so another importer can name it. When the owner forgets one,
 conversation erases the turn, the records of the report it delivered, and every transcript and
-summary of its v1 thread, which v1 also dropped on any forget in a thread. To have an imported copy
-erased with a turn, give it a `copies` reference to `{ type: 'conversation.message', id }`, or to
-`{ type: 'conversation.context', id: <v1 thread> }` for a copy of the whole thread's session. Other
-records on the thread, such as tool calls, stay in history until a feature imports them the same
-way.
+summary of its v1 thread, which v1 also dropped on any forget in a thread. A reply that v1 voided is
+no message: it joins those thread records, so any forget on the thread erases it too. To have an
+imported copy erased with a turn, give it a `copies` reference to
+`{ type: 'conversation.message', id }`, or to `{ type: 'conversation.context', id: <v1 thread> }`
+for a copy of the whole thread's session. Other records on the thread, such as tool calls, stay in
+history until a feature imports them the same way.
 
 The types each call takes and returns are in [`types.ts`](../../packages/events/src/types.ts), and
 the import types are in [`import-events.ts`](../../packages/events/src/import/import-events.ts). The

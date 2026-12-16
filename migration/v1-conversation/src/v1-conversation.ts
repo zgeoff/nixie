@@ -1,4 +1,4 @@
-import type { EventLog } from '@heynixie/events';
+import type { EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { Sql } from '@heynixie/storage';
 import type { FeatureImporter, StagedStore } from '@heynixie/v1-import/extension';
@@ -41,7 +41,7 @@ function runConversationImport(target: StagedStore) {
       'conversation.messages': plan.messages.length,
       'conversation.forgotten': plan.messages.filter((message) => message.content.kind === 'erased')
         .length,
-      'conversation.sessionRecords': plan.sessionEventIDs.length,
+      'conversation.contextRecords': plan.sessionEventIDs.length,
     },
     excluded: [],
   };
@@ -71,7 +71,7 @@ function readHistoryEvents(sql: Sql, log: EventLog): HistoryEvent[] {
 
       events.push({
         eventID: envelope.eventID,
-        seq: envelope.seq,
+        v1Sequence: pickV1Sequence(envelope.open, envelope.eventID),
         atMs: envelope.atMs,
         actorID: envelope.actorID,
         v1Kind,
@@ -91,6 +91,21 @@ function readHistoryEvents(sql: Sql, log: EventLog): HistoryEvent[] {
 
     afterSeq = last.seq;
   }
+}
+
+function pickV1Sequence(open: JsonObject | null, eventID: string): number {
+  const v1 = open?.['v1'];
+  const sequence = isJsonObject(v1) ? v1['sequence'] : null;
+
+  if (typeof sequence !== 'number') {
+    throw new TypeError(`history event ${eventID} names no v1 sequence`);
+  }
+
+  return sequence;
+}
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function readOpenedPayload(sql: Sql, log: EventLog, eventID: string, v1Kind: string) {

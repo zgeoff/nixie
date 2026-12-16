@@ -22,6 +22,9 @@ interface HistoryRecord {
   readonly actor: 'owner' | 'assistant' | 'system';
   readonly kind: string;
   readonly thread: string;
+
+  // The v1 sequence; the record's place in the list, from 1, when left out.
+  readonly sequence?: number;
   readonly references?: readonly Reference[];
   readonly content:
     | { readonly kind: 'present'; readonly payload: JsonObject }
@@ -95,8 +98,9 @@ function setupTest() {
         const imported = importEvents(
           sql,
           log,
-          records.map((record) => ({
+          records.map((record, index) => ({
             eventID: record.eventID,
+            open: { v1: { sequence: record.sequence ?? index + 1, kind: record.kind } },
             atMs: record.atMs,
             actorID: actorIDs[record.actor],
             kind: record.kind.startsWith('memory.') ? record.kind : `history.${record.kind}`,
@@ -259,7 +263,7 @@ test('it counts what it imported and verifies every message against its history'
       counts: {
         'conversation.messages': 1,
         'conversation.forgotten': 0,
-        'conversation.sessionRecords': 1,
+        'conversation.contextRecords': 1,
       },
       excluded: [],
     },
@@ -528,4 +532,55 @@ test("it forgets another feature's imported copy of the thread's context when th
   });
 
   expect(host.readPayloadStates().get('6b0f8c7e-4a2d-4e9b-9f87-7cd3be5a6b02')).toBe('erased');
+});
+
+test('it shows no reply that v1 voided, and erases that reply when the owner forgets a turn of its thread', async () => {
+  const ctx = setupTest();
+
+  await ctx.importV1([
+    {
+      eventID: '7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c01',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: { kind: 'present', payload: { fields: { text: 'When is bin day?' }, payload: {} } },
+    },
+    {
+      eventID: '7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02',
+      atMs: 1_700_000_100_000,
+      actor: 'assistant',
+      kind: 'model.reply',
+      thread: 'conversation',
+      content: { kind: 'present', payload: { fields: { text: 'Monday, I think.' }, payload: {} } },
+    },
+    {
+      eventID: '7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c03',
+      atMs: 1_700_000_200_000,
+      actor: 'system',
+      kind: 'model.reply_voided',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: { payload: { replySequence: 2, runID: 'run-3', reason: 'attempt_failed' } },
+      },
+    },
+  ]);
+
+  const host = await ctx.startHost();
+  const read = await host.client.call('conversation.read', {});
+
+  await host.client.call('conversation.forget', {
+    messageID: '7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c01',
+  });
+
+  invariant(read.kind === 'done', 'the owner reads the conversation');
+
+  expect({
+    readIDs: read.value.map((message) => message.messageID),
+    withdrawn: host.readPayloadStates().get('7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c02'),
+  }).toStrictEqual({
+    readIDs: ['7c1a9d8f-5b3e-4fa0-8a98-8de4cf6b7c01'],
+    withdrawn: 'erased',
+  });
 });

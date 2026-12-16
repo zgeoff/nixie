@@ -5,7 +5,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
   const plan = collectConversationPlan([
     {
       eventID: 'e-1',
-      seq: 1,
+      v1Sequence: 1,
       atMs: 100,
       actorID: 'owner-1',
       v1Kind: 'owner_message',
@@ -17,7 +17,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
     },
     {
       eventID: 'e-2',
-      seq: 2,
+      v1Sequence: 2,
       atMs: 200,
       actorID: 'assistant-1',
       v1Kind: 'model.reply',
@@ -26,7 +26,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
     },
     {
       eventID: 'e-3',
-      seq: 3,
+      v1Sequence: 3,
       atMs: 300,
       actorID: 'owner-1',
       v1Kind: 'owner_message',
@@ -68,7 +68,7 @@ test('it links a delivered report to the request and the run end that hold the s
   const plan = collectConversationPlan([
     {
       eventID: 'e-request',
-      seq: 1,
+      v1Sequence: 1,
       atMs: 100,
       actorID: 'system/history',
       v1Kind: 'task.run_report_requested',
@@ -77,7 +77,7 @@ test('it links a delivered report to the request and the run end that hold the s
     },
     {
       eventID: 'e-ended',
-      seq: 2,
+      v1Sequence: 2,
       atMs: 110,
       actorID: 'system/history',
       v1Kind: 'task.run_ended',
@@ -86,7 +86,7 @@ test('it links a delivered report to the request and the run end that hold the s
     },
     {
       eventID: 'e-other-ended',
-      seq: 3,
+      v1Sequence: 3,
       atMs: 115,
       actorID: 'system/history',
       v1Kind: 'task.run_ended',
@@ -95,7 +95,7 @@ test('it links a delivered report to the request and the run end that hold the s
     },
     {
       eventID: 'e-report',
-      seq: 4,
+      v1Sequence: 4,
       atMs: 120,
       actorID: 'system/history',
       v1Kind: 'task_message',
@@ -125,7 +125,7 @@ test("it puts only the conversation thread's transcripts and summaries in its co
   const plan = collectConversationPlan([
     {
       eventID: 'e-opened',
-      seq: 1,
+      v1Sequence: 1,
       atMs: 100,
       actorID: 'assistant-1',
       v1Kind: 'model.transcript_opened',
@@ -134,7 +134,7 @@ test("it puts only the conversation thread's transcripts and summaries in its co
     },
     {
       eventID: 'e-turn',
-      seq: 2,
+      v1Sequence: 2,
       atMs: 110,
       actorID: 'owner-1',
       v1Kind: 'owner_message',
@@ -143,7 +143,7 @@ test("it puts only the conversation thread's transcripts and summaries in its co
     },
     {
       eventID: 'e-summary',
-      seq: 3,
+      v1Sequence: 3,
       atMs: 120,
       actorID: 'assistant-1',
       v1Kind: 'model.session_summarized',
@@ -152,7 +152,7 @@ test("it puts only the conversation thread's transcripts and summaries in its co
     },
     {
       eventID: 'e-tool',
-      seq: 4,
+      v1Sequence: 4,
       atMs: 125,
       actorID: 'assistant-1',
       v1Kind: 'tool_result',
@@ -161,7 +161,7 @@ test("it puts only the conversation thread's transcripts and summaries in its co
     },
     {
       eventID: 'e-elsewhere',
-      seq: 5,
+      v1Sequence: 5,
       atMs: 130,
       actorID: 'assistant-1',
       v1Kind: 'model.message',
@@ -177,7 +177,7 @@ test('it plans no message and no context for a history with no conversation turn
   const plan = collectConversationPlan([
     {
       eventID: 'e-elsewhere',
-      seq: 1,
+      v1Sequence: 1,
       atMs: 100,
       actorID: 'assistant-1',
       v1Kind: 'model.reply',
@@ -194,7 +194,7 @@ test('it throws, naming the record, for a readable message with no text', () => 
     collectConversationPlan([
       {
         eventID: 'e-1',
-        seq: 41,
+        v1Sequence: 41,
         atMs: 100,
         actorID: 'owner-1',
         v1Kind: 'owner_message',
@@ -206,4 +206,53 @@ test('it throws, naming the record, for a readable message with no text', () => 
     TypeError,
     'v1 record 41 (owner_message) has no text to import as a message',
   );
+});
+
+test('it leaves out a reply that a void took back, and puts its record in the context', () => {
+  const plan = collectConversationPlan([
+    {
+      eventID: 'e-question',
+      v1Sequence: 10,
+      atMs: 100,
+      actorID: 'owner-1',
+      v1Kind: 'owner_message',
+      thread: 'conversation',
+      content: { kind: 'present', payload: { fields: { text: 'When is bin day?' }, payload: {} } },
+    },
+    {
+      eventID: 'e-withdrawn',
+      v1Sequence: 11,
+      atMs: 110,
+      actorID: 'assistant-1',
+      v1Kind: 'model.reply',
+      thread: 'conversation',
+      content: { kind: 'present', payload: { fields: { text: 'Monday, I think.' }, payload: {} } },
+    },
+    {
+      eventID: 'e-void',
+      v1Sequence: 12,
+      atMs: 120,
+      actorID: 'system/history',
+      v1Kind: 'model.reply_voided',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: { payload: { replySequence: 11, runID: 'run-3', reason: 'attempt_failed' } },
+      },
+    },
+    {
+      eventID: 'e-kept',
+      v1Sequence: 13,
+      atMs: 130,
+      actorID: 'assistant-1',
+      v1Kind: 'model.reply',
+      thread: 'conversation',
+      content: { kind: 'present', payload: { fields: { text: 'Tuesday.' }, payload: {} } },
+    },
+  ]);
+
+  expect({
+    messageIDs: plan.messages.map((message) => message.messageID),
+    sessionEventIDs: plan.sessionEventIDs,
+  }).toStrictEqual({ messageIDs: ['e-question', 'e-kept'], sessionEventIDs: ['e-withdrawn'] });
 });

@@ -1,10 +1,12 @@
 import type { JsonObject } from '@heynixie/events';
 
 // One imported v1 history event, with its sealed content opened when the plan needs it: the
-// content of a message or a report, and null for any other kind.
+// content of a message, a report or a void, and null for any other kind.
 export interface HistoryEvent {
   readonly eventID: string;
-  readonly seq: number;
+
+  // The v1 record's sequence, which other v1 records use to name it.
+  readonly v1Sequence: number;
   readonly atMs: number;
   readonly actorID: string;
 
