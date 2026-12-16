@@ -75,6 +75,7 @@ export const MEMORY_TOOL_SPECS: readonly MemoryToolSpec[] = [
   {
     name: 'memory_remember',
     operation: 'memory.remember',
+    sources: (value) => collectWrittenSources(value),
     description:
       'Remembers one new fact as a memory item, so it informs what you say and do later, and returns the item ID, short ID and version. Use it when the owner tells you something worth keeping, or when you learn something about yourself. To change an item that exists, use memory_edit. It refuses text with an invisible character, an until that has passed, and a cited event it cannot read.',
     inputSchema: {
@@ -93,6 +94,7 @@ export const MEMORY_TOOL_SPECS: readonly MemoryToolSpec[] = [
   {
     name: 'memory_edit',
     operation: 'memory.edit',
+    sources: (value) => collectWrittenSources(value),
     description:
       "Writes a new version of a memory item, keeping each field you leave out, and returns its new version. Use it when a remembered fact changes or was wrong. To stop using an item without changing it, use memory_retire. It refuses a version other than the item's current one, so recall the item first.",
     inputSchema: {
@@ -189,6 +191,22 @@ export const MEMORY_TOOL_SPECS: readonly MemoryToolSpec[] = [
     },
   },
 ];
+
+// The item a write changed, so forgetting it reaches the call that wrote its text.
+function collectWrittenSources(value: unknown): readonly Ref[] {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('kind' in value) ||
+    value.kind !== 'written' ||
+    !('itemID' in value) ||
+    typeof value.itemID !== 'string'
+  ) {
+    return [];
+  }
+
+  return [{ type: ITEM_SUBJECT_TYPE, id: value.itemID }];
+}
 
 function collectRecalledSources(value: unknown): readonly Ref[] {
   if (

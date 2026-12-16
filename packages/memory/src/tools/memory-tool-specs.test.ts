@@ -30,3 +30,17 @@ test('it offers no tool that forgets, and gives each tool a unique name and a cl
     MEMORY_TOOL_SPECS.every((spec) => spec.inputSchema['additionalProperties'] === false),
   ).toBe(true);
 });
+
+test('it names the written item as the source of a remember or edit result, and nothing for a refusal', () => {
+  const writes = MEMORY_TOOL_SPECS.filter(
+    (spec) => spec.operation === 'memory.remember' || spec.operation === 'memory.edit',
+  );
+
+  const written = { kind: 'written', itemID: 'item-a', shortID: 'k3v9x0q2ab', version: 2 };
+  const refused = { kind: 'refused', code: 'STALE_VERSION', message: 'recall the item first' };
+
+  expect(writes.map((spec) => [spec.sources?.(written), spec.sources?.(refused)])).toStrictEqual([
+    [[{ type: 'memory-item', id: 'item-a' }], []],
+    [[{ type: 'memory-item', id: 'item-a' }], []],
+  ]);
+});
