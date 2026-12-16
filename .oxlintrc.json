@@ -5,7 +5,12 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [".claude/**", ".reviews/**", ".worktrees/**"],
+  "ignorePatterns": [
+    ".claude/**",
+    ".reviews/**",
+    ".worktrees/**",
+    "packages/web/src/styled-system/**"
+  ],
   "rules": {
     "zgeoff/seed-only": "error",
     "zgeoff/test-beside-seed": "error",

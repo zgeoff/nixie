@@ -12,5 +12,6 @@ export const reservedTags: Readonly<Record<string, string>> = {
   'packages/sandbox-imp': 'adapter',
   'packages/storage': 'core',
   'packages/store-sqlite': 'adapter',
+  'packages/web': 'client',
   'packages/wire': 'lib',
 };
