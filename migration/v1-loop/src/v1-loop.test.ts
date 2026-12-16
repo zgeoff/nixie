@@ -197,7 +197,7 @@ test('it opens the first request after the move with the v1 summary and the mess
       content: {
         kind: 'present',
         payload: {
-          fields: { summary: 'The owner plans to plant tulips in October.' },
+          fields: { text: 'The owner plans to plant tulips in October.' },
           payload: { throughSequence: 2 },
         },
       },

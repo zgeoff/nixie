@@ -9,10 +9,11 @@ export interface TaskForgetPorts {
   readonly turns: LiveTurns;
 }
 
-// Erases the task's words, every copy of them, and its transcript. A turn of its thread that is
+// Withdraws the task's waiting calls and erases its words, every copy of them, and its transcript. A turn of its thread that is
 // still running writes on after this commit, so the forget leaves a marker for cleanup, which erases
 // the thread again until that turn ends, or until a restart ends the process that ran it.
 export function writeTaskForget(tx: WriteTx, ports: TaskForgetPorts, taskID: string): void {
+  tx.withdrawHolds({ taskID });
   tx.erase({ subject: { type: TASK_SUBJECT_TYPE, id: taskID } });
   ports.eraseTranscript(tx, toThreadID(taskID));
 

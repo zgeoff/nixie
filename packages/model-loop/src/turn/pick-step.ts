@@ -87,13 +87,13 @@ interface OpenTurn {
   readonly records: readonly LoopRecord[];
 }
 
-// A turn is open from its first input until its turn-ended.
+// A turn is open from its first input, or the settlement of a held call, until its turn-ended.
 export function collectOpenTurn(records: readonly LoopRecord[]): OpenTurn | null {
   const lastEnd = records.findLast((record) => record.kind === 'turn-ended');
   const after = records.filter((record) => lastEnd === undefined || record.seq > lastEnd.seq);
-  const first = after.find((record) => record.kind === 'input');
+  const first = after.find((record) => record.kind === 'input' || record.kind === 'settled');
 
-  if (first === undefined || first.kind !== 'input') {
+  if (first === undefined || (first.kind !== 'input' && first.kind !== 'settled')) {
     return null;
   }
 

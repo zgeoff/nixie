@@ -107,6 +107,17 @@ export interface ThreadPool {
   readonly list: (signal: AbortSignal) => Promise<readonly Thread[]>;
 }
 
+// What became of a call the policy held for the owner. unavailable while the host is not bound or
+// stops, and the loop asks again on a later pass.
+export type HoldState =
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'approved'; readonly outcome: 'done' | 'failed' | 'invalid' | 'denied' }
+  | { readonly kind: 'rejected' }
+  | { readonly kind: 'withdrawn' }
+  | { readonly kind: 'unavailable' };
+
+export type ReadHold = (holdID: string) => HoldState;
+
 export interface ContextQuery {
   readonly threadID: string;
   readonly text: string;
@@ -316,6 +327,9 @@ export interface ModelLoopOptions {
   readonly gate?: GateCall;
   readonly onUpdate?: WriteUpdate;
   readonly settings?: Partial<LoopSettings>;
+
+  // Leave it out and a held call's outcome never reaches the thread that made it.
+  readonly readHold?: ReadHold;
 }
 
 export interface InterruptInput {

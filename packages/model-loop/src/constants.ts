@@ -11,6 +11,7 @@ export const LOOP_KINDS = {
   turnEnded: 'loop.turn-ended',
   compacted: 'loop.compacted',
   interrupt: 'loop.interrupt',
+  settled: 'loop.settled',
   cleared: 'loop.cleared',
   renewed: 'loop.renewed',
   wake: 'loop.wake',

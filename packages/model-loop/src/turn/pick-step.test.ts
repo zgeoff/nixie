@@ -76,6 +76,7 @@ function setupTest(hasContext = false) {
       callID,
       outcome,
       sources: [],
+      holdID: null,
       isPrivate: false,
       isUntraced: false,
       endsTurn: false,
@@ -86,6 +87,7 @@ function setupTest(hasContext = false) {
       callID,
       outcome: 'done',
       sources: [],
+      holdID: null,
       isPrivate: false,
       isUntraced: false,
       endsTurn: true,
@@ -176,6 +178,7 @@ test('it never sends again a call whose intent has no result, and gives it an un
     kind: 'call-started',
     turnID: 't-1',
     callID: 'c-1',
+    operation: 'notes.write',
   });
 
   expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'end-call', call: { id: 'c-1' } });
@@ -188,7 +191,7 @@ test('it sends again a call that core stopped before it ran', () => {
     ctx.input(),
     ctx.started(),
     ctx.calls(),
-    { kind: 'call-started', turnID: 't-1', callID: 'c-1' },
+    { kind: 'call-started', turnID: 't-1', callID: 'c-1', operation: 'notes.write' },
     ctx.ended('c-1', 'stopped'),
   );
 
@@ -335,7 +338,12 @@ test('it closes each unanswered call of the round before it ends an interrupted 
     ctx.input(),
     ctx.started(),
     ctx.calls(),
-    { kind: 'call-started', turnID: 't-1', callID: 'c-1' } satisfies RecordSpec,
+    {
+      kind: 'call-started',
+      turnID: 't-1',
+      callID: 'c-1',
+      operation: 'notes.write',
+    } satisfies RecordSpec,
     { kind: 'interrupt', turnID: 't-1' } satisfies RecordSpec,
   ];
 

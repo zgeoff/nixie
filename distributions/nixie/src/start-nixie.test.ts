@@ -12,19 +12,30 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ContractClient } from '@heynixie/contract';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
-import type { Policy } from '@heynixie/core';
+import type { JsonObject, Policy, Ref } from '@heynixie/core';
+import { stageImport } from '@heynixie/core/import';
 import { manualClock } from '@heynixie/core/test-utils';
+import { importEvents } from '@heynixie/events/import';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
+import type { ModelRequest } from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { buildTimerSetDraft } from '@heynixie/scheduling';
+import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { buildJobImport } from '@heynixie/tasks';
 import { createORPCClient } from '@orpc/client';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { nixiePolicy } from './build-nixie-features.ts';
+import { buildNixieFeatures } from './build-nixie-features.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { installNixie } from './install-nixie.ts';
+import type { NixieConfig } from './nixie-config.ts';
+import { openNixieKeyRing } from './open-nixie-key-ring.ts';
+import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
+import { parseRuleFiles } from './rules/parse-rule-files.ts';
+import { readRuleFiles } from './rules/read-rule-files.ts';
+import type { NixieRule } from './rules/types.ts';
 import { startNixie } from './start-nixie.ts';
 
 function setupTest() {
@@ -34,7 +45,37 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
+  // The owner's rules for these tests, written as a v1 rules file is.
+  const rules = parseRuleFiles(
+    new Map([
+      [
+        'rules/standing.yaml',
+        [
+          'allow-reads:',
+          '  outcome: allow',
+          '  effects: [read]',
+          'allow-notebook:',
+          '  outcome: allow',
+          '  tools: [notebook.write, notebook.edit, notebook.link, notebook.retire]',
+          '  effects: [write]',
+          'allow-scheduling:',
+          '  outcome: allow',
+          '  effects: [schedule]',
+          'allow-memory-writes:',
+          '  outcome: allow',
+          '  effects: [memory_write]',
+        ].join('\n'),
+      ],
+    ]),
+  );
+
+  invariant(rules.kind === 'parsed', 'the test rules did not parse');
+
+  const config = {
+    dataPath: join(folder, 'nixie.db'),
+    rootKeyPath: join(folder, 'root.key'),
+    rules: rules.rules,
+  };
 
   writeFileSync(config.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
@@ -139,18 +180,25 @@ function setupTest() {
       }),
     );
 
-  const startModelHost = async (replies: readonly ScriptedReply[] | null, isServed = false) => {
-    const scripted = buildScriptedProvider(replies ?? []);
+  // The owner's deliberate rule that allows every call of the assistant, as v1 let an owner write.
+  const allowEveryCall: NixieRule = {
+    id: 'allow-every-call',
+    outcome: 'allow',
+    hasCondition: false,
+  };
 
-    const model = {
-      provider: scripted.provider,
-      system: 'Answer briefly.',
-      contextWindow: 200_000,
-    };
+  const startModelHost = async (
+    replies: readonly ScriptedReply[] | null,
+    isServed = false,
+    hostConfig: Partial<NixieConfig> = {},
+    policy: Policy<NixieOperations> = buildNixiePolicy([allowEveryCall]),
+  ) => {
+    const scripted = buildScriptedProvider(replies ?? []);
+    const model = { provider: scripted.provider, contextWindow: 200_000 };
 
     const started = await startNixie(
-      { ...config, ...(isServed ? { serve: writeServeFiles() } : {}) },
-      { clock, ...(replies === null ? {} : { model }) },
+      { ...config, ...hostConfig, ...(isServed ? { serve: writeServeFiles() } : {}) },
+      { clock, policy, ...(replies === null ? {} : { model }) },
     );
 
     invariant(started.kind === 'running', 'the host did not start');
@@ -178,17 +226,141 @@ function setupTest() {
       url: started.url,
       runTurns,
       readRequestText,
+      requests: scripted.requests,
       readToolNames: (index: number) => scripted.requests[index]?.tools.map((tool) => tool.name),
       readHistory: () => started.history({ limit: 1000 }),
+      readHolds: () => started.holds(),
     };
+  };
+
+  // Starts the host with the given rules, or none, so every tool call of the model holds, on a
+  // scripted model a test can carry across a restart.
+  const startHeldModelHost = async (
+    scripted: ReturnType<typeof buildScriptedProvider>,
+    heldRules: readonly NixieRule[] = [],
+  ) => {
+    const model = {
+      provider: scripted.provider,
+      system: 'Answer briefly.',
+      contextWindow: 200_000,
+    };
+
+    const started = await startNixie({ ...config, rules: heldRules }, { clock, model });
+
+    invariant(started.kind === 'running', 'the host did not start');
+    onTestFinished(() => started.stop());
+
+    const owner = started.actors().find((actor) => actor.role === 'owner');
+
+    invariant(owner, 'no owner actor');
+
+    const runTurns = async () => {
+      for (let pass = 0; pass < 10; pass += 1) {
+        await started.idle();
+
+        clock.advance(500);
+      }
+
+      await started.idle();
+    };
+
+    return {
+      client: started.client(owner),
+      runTurns,
+      holds: () => started.holds(),
+      settle: (holdID: string, verdict: 'approve' | 'reject') =>
+        started.settle(owner, holdID, verdict),
+      stop: () => started.stop(),
+    };
+  };
+
+  // Writes a rules file into a folder and reads the folder as nixie start does.
+  const readRulesFolder = (text: string) => {
+    const rulesDir = join(folder, 'rules');
+
+    mkdirSync(rulesDir, { recursive: true });
+    writeFileSync(join(rulesDir, 'owner.yaml'), text);
+
+    return readRuleFiles(rulesDir);
+  };
+
+  // Stages the store as the v1 importer does, with one job in v1's idle-window shape, which fires
+  // only once the owner has been quiet for 30 minutes inside the window.
+  const importIdleJob = (afterMs: number) => {
+    const opened = openSqliteStore(config.dataPath);
+    const keyRing = openNixieKeyRing(config.rootKeyPath);
+
+    invariant(opened.kind === 'opened' && keyRing.kind === 'opened', 'the target opens');
+
+    const keywordIndex = openKeywordIndex();
+
+    const staged = stageImport({
+      store: opened.store,
+      keyRing: keyRing.keyRing,
+      features: buildNixieFeatures({ keywordIndex }),
+    });
+
+    invariant(staged.kind === 'staged', 'the target stages');
+
+    const job = buildJobImport({
+      jobID: crypto.randomUUID(),
+      taskID: crypto.randomUUID(),
+      name: 'Watering',
+      brief: 'Check the soil in the raised beds.',
+      tools: [],
+      trigger: {
+        schedule: { every: 'day', window: { from: '09:00', until: '17:00' }, idleMinutes: 30 },
+      },
+      afterMs,
+      ownerZone: 'UTC',
+    });
+
+    invariant(job.kind === 'planned' && job.timer !== null, 'the job builds');
+
+    const timer = buildTimerSetDraft(job.timer);
+
+    interface ImportDraft {
+      readonly kind: string;
+      readonly subject: Ref;
+      readonly open?: JsonObject;
+      readonly payload: JsonObject;
+    }
+
+    const record = (draft: ImportDraft) => ({
+      eventID: crypto.randomUUID(),
+      atMs: afterMs,
+      actorID: 'system/history',
+      kind: draft.kind,
+      subject: draft.subject,
+      ...(draft.open === undefined ? {} : { open: draft.open }),
+      content: { kind: 'present' as const, payload: draft.payload },
+    });
+
+    staged.transaction((sql) => {
+      staged.actor(sql, { actorID: crypto.randomUUID(), role: 'owner' });
+      staged.actor(sql, { actorID: crypto.randomUUID(), role: 'assistant' });
+    });
+
+    const imported = staged.transaction((sql, log) =>
+      importEvents(sql, log, [record(job.scheduled), record(timer)]),
+    );
+
+    invariant(imported.kind !== 'refused', 'the job imports');
+
+    staged.activate({ sourceFingerprint: 'synthetic', counts: { 'tasks.jobs': 1 } });
+    keywordIndex.close();
+    opened.store.close();
   };
 
   return {
     folder,
     config,
     clock,
+    allowEveryCall,
+    importIdleJob,
     writeServeFiles,
     buildServedClient,
+    readRulesFolder,
     install: () => installNixie(config, { clock }),
     start: () => startNixie(config, { clock }),
     startHost,
@@ -197,6 +369,7 @@ function setupTest() {
     withStoppedStore,
     startNotebookClients,
     startModelHost,
+    startHeldModelHost,
   };
 }
 
@@ -347,7 +520,7 @@ test('it holds a reminder the assistant sets more than a week out under a policy
   ctx.install();
 
   const host = await ctx.startHost({
-    ...nixiePolicy,
+    ...buildNixiePolicy([]),
     'reminders.set': (call) =>
       call.actor.role === 'assistant' && call.input.dueAtMs > call.nowMs + 7 * 86_400_000
         ? { kind: 'hold', reason: 'the owner approves reminders more than a week out' }
@@ -376,7 +549,7 @@ test('it runs an approved hold once when the owner approves it twice', async () 
   ctx.install();
 
   const host = await ctx.startHost({
-    ...nixiePolicy,
+    ...buildNixiePolicy([]),
     'reminders.set': (call) =>
       call.actor.role === 'assistant'
         ? { kind: 'hold', reason: "the owner approves the assistant's reminders" }
@@ -402,7 +575,7 @@ test('it runs an approved hold once when the owner approves it twice', async () 
   expect(second).toStrictEqual({ kind: 'already-settled', verdict: 'approve' });
 });
 
-test('it lets the assistant set a reminder more than a week out under the standard policy', async () => {
+test('it lets the assistant set a reminder more than a week out under a rule that allows scheduling', async () => {
   const ctx = setupTest();
 
   ctx.install();
@@ -1374,6 +1547,591 @@ test('it answers the owner through the loop and keeps what the model remembered'
   expect(items).toStrictEqual([['The owner keeps bees.', 'untrusted']]);
 });
 
+test("it gives the model the owner's persona and name, and names only the places it can reach", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+  writeFileSync(join(definitionsDir, 'persona.md'), 'You tend a rooftop garden with care.\n');
+
+  const host = await ctx.startModelHost([{ text: 'Hello.' }], false, {
+    definitionsDir,
+    ownerName: 'Juniper',
+  });
+
+  await host.client.call('conversation.post', { text: 'Hello?' });
+  await host.runTurns();
+
+  const system = host.requests[0]?.system ?? '';
+
+  expect({
+    hasPersona: system.includes('You tend a rooftop garden with care.'),
+    hasOwner: system.includes('Juniper'),
+    tools: host.requests[0]?.tools.map((tool) => tool.name.split('_')[0]),
+  }).toStrictEqual({
+    hasPersona: true,
+    hasOwner: true,
+    tools: expect.arrayContaining(['memory', 'reminders', 'tasks']),
+  });
+});
+
+test('it names each definitions setting it reads past', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+
+  writeFileSync(
+    join(definitionsDir, 'nixie.yaml'),
+    'format: 2\nprompts:\n  session:\n    output: output.md\n',
+  );
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  invariant(started.kind === 'running', 'the host did not start');
+  onTestFinished(() => started.stop());
+
+  expect(started.warnings).toStrictEqual([
+    "definitions: nixie.yaml: prompts is set, and this release doesn't apply it",
+  ]);
+});
+
+test("it names each skill's covered tool that nixie doesn't offer", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(join(definitionsDir, 'skills', 'digging'), { recursive: true });
+  writeFileSync(join(definitionsDir, 'nixie.yaml'), 'format: 7\nskills: [digging]\n');
+
+  writeFileSync(
+    join(definitionsDir, 'skills', 'digging', 'SKILL.md'),
+    '---\nname: digging\ndescription: Digs a trench.\ncovered-tools: [garden.dig]\n---\nDig to a spade depth.\n',
+  );
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  invariant(started.kind === 'running', 'the host did not start');
+  onTestFinished(() => started.stop());
+
+  expect(started.warnings).toStrictEqual([
+    expect.stringMatching(/^definitions: skills\/digging.*garden\.dig/u),
+  ]);
+});
+
+test("it refuses to start a model on a skills folder it can't read, and opens no store", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+  writeFileSync(join(definitionsDir, 'skills'), 'a file where the skills folder goes');
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  expect(started).toMatchObject({
+    kind: 'failed',
+    step: 'check',
+    error: expect.stringMatching(/^definitions: skills: ENOTDIR/u),
+    closed: [],
+  });
+});
+
+test("it refuses to start a model on a definitions folder it can't apply, and opens no store", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+
+  mkdirSync(definitionsDir);
+
+  writeFileSync(
+    join(definitionsDir, 'nixie.yaml'),
+    'format: 3\nprompts:\n  session:\n    output: missing.md\n',
+  );
+
+  const scripted = buildScriptedProvider([]);
+
+  const started = await startNixie(
+    { ...ctx.config, definitionsDir },
+    { clock: ctx.clock, model: { provider: scripted.provider, contextWindow: 200_000 } },
+  );
+
+  expect(started).toMatchObject({
+    kind: 'failed',
+    step: 'check',
+    error: expect.stringMatching(/^definitions: /u),
+    closed: [],
+  });
+});
+
+test("it holds the model's call under the policy, and the owner approves it over HTTP", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const dueAtMs = Date.UTC(2031, 2, 5, 7, 0, 0);
+
+  const host = await ctx.startModelHost(
+    [
+      { calls: [{ name: 'reminders_set', input: { text: 'Net the brassicas', dueAtMs } }] },
+      { text: 'I asked to set that reminder.' },
+    ],
+    true,
+    {},
+    {
+      ...buildNixiePolicy([ctx.allowEveryCall]),
+      'reminders.set': (call) =>
+        call.actor.role === 'assistant'
+          ? { kind: 'hold', reason: "the owner approves the assistant's reminders" }
+          : { kind: 'allow' },
+    },
+  );
+
+  invariant(host.url !== null, 'the host serves');
+
+  const served = ctx.buildServedClient(host.url);
+
+  await served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Remind me to net the brassicas.',
+  });
+
+  await host.runTurns();
+
+  const before = await host.client.call('reminders.list', {});
+  const listed = await served.approvals.list({});
+
+  const holdID = listed.holds[0]?.holdID ?? '';
+
+  const answered = await served.approvals.answer({ holdID, verdict: 'approve' });
+  const after = await host.client.call('reminders.list', {});
+
+  expect({
+    before,
+    listed: listed.holds.map((hold) => [hold.operation, hold.actor]),
+    answered,
+    after,
+  }).toMatchObject({
+    before: { kind: 'done', value: [] },
+    listed: [['reminders.set', 'assistant']],
+    answered: { state: 'done' },
+    after: { kind: 'done', value: [{ text: 'Net the brassicas', dueAtMs }] },
+  });
+});
+
+test('it offers a task only its own tools, and refuses its call to any other', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Note when the frost comes.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Frost', brief, tools: ['reminders_set'] } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Frost comes in May.' } }],
+      when: isTaskRequest,
+    },
+    { text: 'Could not note it.', when: isTaskRequest },
+    { text: 'Noted.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Plan for the frost.' });
+  await host.runTurns();
+
+  const lastTaskRequest = host.requests.findLast(isTaskRequest);
+
+  expect({
+    offered: lastTaskRequest?.tools.map((tool) => tool.name),
+    result: lastTaskRequest?.messages.at(-1),
+  }).toStrictEqual({
+    offered: ['reminders_set', 'tasks_message'],
+    result: {
+      role: 'result',
+      callID: expect.any(String),
+      name: 'memory_remember',
+      isError: true,
+      text: 'You have no tool named memory_remember.',
+    },
+  });
+});
+
+test("it gives the policy a task's ID, so a rule can hold the task's call that it allows from the conversation", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Set the reminder for the frost cloth.';
+  const dueAtMs = Date.UTC(2031, 2, 6, 7, 0, 0);
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost(
+    [
+      {
+        calls: [
+          { name: 'reminders_set', input: { text: 'Check the seed trays', dueAtMs } },
+          { name: 'tasks_start', input: { name: 'Frost', brief, tools: ['reminders_set'] } },
+        ],
+        when: isConversationRequest,
+      },
+      { text: 'Started.', when: isConversationRequest },
+      {
+        calls: [{ name: 'reminders_set', input: { text: 'Lay the frost cloth', dueAtMs } }],
+        when: isTaskRequest,
+      },
+      { text: 'Asked for the reminder.', when: isTaskRequest },
+      { text: 'Noted.', when: isConversationRequest },
+    ],
+    false,
+    {},
+    buildNixiePolicy([
+      ctx.allowEveryCall,
+      {
+        id: 'ask-task-reminders',
+        outcome: 'ask',
+        tools: ['reminders.set'],
+        contexts: ['task'],
+        hasCondition: false,
+      },
+    ]),
+  );
+
+  await host.client.call('conversation.post', { text: 'Plan for the frost.' });
+  await host.runTurns();
+
+  const listed = await host.client.call('reminders.list', {});
+
+  expect({ listed, holds: host.readHolds().map((hold) => hold.operation) }).toMatchObject({
+    listed: { kind: 'done', value: [{ text: 'Check the seed trays' }] },
+    holds: ['reminders.set'],
+  });
+});
+
+test('it waits for a quiet conversation before an imported idle-window job fires, with no model', async () => {
+  const ctx = setupTest();
+
+  ctx.importIdleJob(Date.UTC(2031, 2, 4, 8, 0, 0));
+
+  const started = await ctx.startHostAt(Date.UTC(2031, 2, 4, 8, 50, 0));
+
+  started.clock.advance(5 * 60_000);
+
+  await started.client.call('conversation.post', { text: 'Back from the allotment.' });
+
+  started.clock.advance(6 * 60_000);
+
+  await started.host.idle();
+
+  const waiting = await started.client.call('tasks.jobs', { include: 'all' });
+
+  started.clock.advance(30 * 60_000);
+
+  await started.host.idle();
+
+  const quiet = await started.client.call('tasks.jobs', { include: 'all' });
+
+  expect({ waiting, waited: started.countKind('tasks.waited'), quiet }).toMatchObject({
+    waiting: { kind: 'done', value: [{ name: 'Watering', fires: 0 }] },
+    waited: 1,
+    quiet: { kind: 'done', value: [{ name: 'Watering', fires: 1 }] },
+  });
+});
+
+test("it reads when the owner last spoke from a restart's first pass, so a due idle job still waits", async () => {
+  const ctx = setupTest();
+
+  ctx.importIdleJob(Date.UTC(2031, 2, 4, 8, 0, 0));
+
+  const before = await ctx.startHostAt(Date.UTC(2031, 2, 4, 8, 50, 0));
+
+  before.clock.advance(8 * 60_000);
+
+  await before.client.call('conversation.post', { text: 'Back from the allotment.' });
+  await before.host.stop();
+
+  const after = await ctx.startHostAt(Date.UTC(2031, 2, 4, 9, 1, 0));
+
+  await after.host.idle();
+
+  const jobs = await after.client.call('tasks.jobs', { include: 'all' });
+
+  expect({ jobs, waited: after.countKind('tasks.waited') }).toMatchObject({
+    jobs: { kind: 'done', value: [{ name: 'Watering', fires: 0 }] },
+    waited: 1,
+  });
+});
+
+test('it lets a task message the main thread as itself', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Ask which bed the garlic goes in.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Garlic', brief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    {
+      calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which bed?' } }],
+      when: isTaskRequest,
+    },
+    { text: 'Asked.', when: isTaskRequest },
+    { text: 'Bed two.', when: isConversationRequest },
+    { text: 'Bed two.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Plant the garlic.' });
+  await host.runTurns();
+
+  const denied = host.readHistory().filter((event) => event.kind === 'core.denied');
+
+  const read = await host.client.call('conversation.read', {});
+
+  const fromTasks =
+    read.kind === 'done'
+      ? read.value
+          .filter(
+            (message) => message.author.kind === 'sender' && message.author.sender === 'tasks',
+          )
+          .map((message) => (message.state === 'present' ? message.text : null))
+      : read;
+
+  expect({ denied: denied.length, fromTasks }).toMatchObject({
+    denied: 0,
+    fromTasks: expect.arrayContaining([expect.stringContaining('Which bed?')]),
+  });
+});
+
+test("it shows the owner's skill in place of the first call of a tool it covers, then runs the call", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const definitionsDir = join(ctx.folder, 'definitions');
+  const dueAtMs = Date.UTC(2031, 2, 5, 7, 0, 0);
+
+  mkdirSync(join(definitionsDir, 'skills', 'seedlings'), { recursive: true });
+  writeFileSync(join(definitionsDir, 'nixie.yaml'), 'format: 7\nskills: [seedlings]\n');
+
+  writeFileSync(
+    join(definitionsDir, 'skills', 'seedlings', 'SKILL.md'),
+    '---\nname: seedlings\ndescription: Times the watering of seedlings.\ncovered-tools: [reminder.set]\n---\nSet each reminder for early morning.\n',
+  );
+
+  const call = { name: 'reminders_set', input: { text: 'Water the seedlings', dueAtMs } };
+
+  const host = await ctx.startModelHost(
+    [{ calls: [call] }, { calls: [call] }, { text: 'Set.' }],
+    false,
+    { definitionsDir },
+  );
+
+  await host.client.call('conversation.post', { text: 'Remind me to water the seedlings.' });
+  await host.runTurns();
+
+  const listed = await host.client.call('reminders.list', {});
+
+  expect({
+    catalog: JSON.stringify(host.requests[0]?.messages).includes('- seedlings: Times the watering'),
+    shown: host.requests[1]?.messages.at(-1),
+    listed,
+  }).toMatchObject({
+    catalog: true,
+    shown: {
+      role: 'result',
+      name: 'reminders_set',
+      text: expect.stringMatching(/^reminders_set did not run\. The skill seedlings covers it\./u),
+      isError: true,
+    },
+    listed: { kind: 'done', value: [{ text: 'Water the seedlings' }] },
+  });
+});
+
+test("it holds a skill the model writes under the owner's rule for writes, and runs its reads", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const askWrites: NixieRule = {
+    id: 'ask-writes',
+    outcome: 'ask',
+    effects: ['write'],
+    hasCondition: false,
+  };
+
+  const host = await ctx.startModelHost(
+    [
+      {
+        calls: [
+          { name: 'time_now', input: {} },
+          {
+            name: 'skills_write',
+            input: {
+              name: 'compost',
+              files: [
+                {
+                  path: 'SKILL.md',
+                  text: '---\nname: compost\ndescription: Turns the compost heap.\n---\nTurn the heap each fortnight.\n',
+                },
+              ],
+            },
+          },
+        ],
+      },
+      { text: 'I asked to keep that as a skill.' },
+    ],
+    false,
+    {},
+    buildNixiePolicy([ctx.allowEveryCall, askWrites]),
+  );
+
+  await host.client.call('conversation.post', { text: 'Remember how I turn the compost.' });
+  await host.runTurns();
+
+  const timeResult = host.requests[1]?.messages.find(
+    (message) => message.role === 'result' && message.name === 'time_now',
+  );
+
+  expect({
+    held: host.readHolds().map((hold) => hold.operation),
+    timeResult,
+  }).toMatchObject({ held: ['skills.write'], timeResult: { isError: false } });
+});
+
+test('it lets the model set a reminder for the owner through its tool', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const dueAtMs = Date.UTC(2031, 2, 5, 7, 0, 0);
+
+  const host = await ctx.startModelHost([
+    { calls: [{ name: 'reminders_set', input: { text: 'Water the seedlings', dueAtMs } }] },
+    { text: 'I will remind you.' },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Remind me to water the seedlings.' });
+  await host.runTurns();
+
+  const listed = await host.client.call('reminders.list', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [{ text: 'Water the seedlings', dueAtMs }],
+  });
+});
+
+test('it runs a task the model starts with only the tools it names, and reports to the owner', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Find which seeds want sowing this week.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Seeds', brief, tools: ['reminders_set'] } }],
+      when: isConversationRequest,
+    },
+    { text: 'I have started a task on it.', when: isConversationRequest },
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Sow beans.', subject: 'owner' } }],
+      when: isTaskRequest,
+    },
+    { text: 'Sow the beans this week.', when: isTaskRequest },
+    { text: 'The task says to sow the beans.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'What should I sow?' });
+  await host.runTurns();
+
+  const read = await host.client.call('conversation.read', {});
+  const listed = await host.client.call('tasks.list', { include: 'all' });
+
+  const taskRequest = host.requests.find(isTaskRequest);
+
+  const recalled = await host.client.call('memory.recall', {
+    query: 'beans',
+    includeRetired: false,
+    includeHistory: false,
+    limit: 5,
+  });
+
+  const reports =
+    read.kind === 'done'
+      ? read.value
+          .filter(
+            (message) => message.author.kind === 'sender' && message.author.sender === 'tasks',
+          )
+          .map((message) => (message.state === 'present' ? message.text : null))
+      : read;
+
+  expect({
+    tools: taskRequest?.tools.map((tool) => tool.name),
+    reports,
+    listed,
+    recalled,
+  }).toMatchObject({
+    tools: ['reminders_set', 'tasks_message'],
+    recalled: { kind: 'done', value: { kind: 'recalled', items: [] } },
+    reports: ['Report from the task "Seeds":\n\nSow the beans this week.'],
+    listed: { kind: 'done', value: [{ name: 'Seeds', state: 'done' }] },
+  });
+});
+
 test('it runs no model turn when the host starts without a model', async () => {
   const ctx = setupTest();
 
@@ -1486,7 +2244,7 @@ test('it erases what the loop kept of a memory once the owner forgets it', async
   ]);
 });
 
-test('it offers the model the memory and notebook tools in its first request', async () => {
+test('it offers the model the memory, reminder, time, notebook, task and skill tools in its first request', async () => {
   const ctx = setupTest();
 
   ctx.install();
@@ -1503,6 +2261,11 @@ test('it offers the model the memory and notebook tools in its first request', a
     'memory_retire',
     'memory_restore',
     'memory_pin',
+    'reminders_set',
+    'reminders_list',
+    'reminders_reschedule',
+    'reminders_cancel',
+    'time_now',
     'notebook_write',
     'notebook_edit',
     'notebook_read',
@@ -1511,6 +2274,17 @@ test('it offers the model the memory and notebook tools in its first request', a
     'notebook_link',
     'notebook_retire',
     'notebook_forget',
+    'tasks_start',
+    'tasks_list',
+    'tasks_stop',
+    'tasks_message',
+    'tasks_schedule',
+    'tasks_jobs',
+    'tasks_unschedule',
+    'skills_read',
+    'skills_write',
+    'skills_edit',
+    'skills_retire',
   ]);
 });
 
@@ -1677,4 +2451,278 @@ test("it streams the model's reply word by word to a client following the served
     { kind: 'delta', turnID: expect.any(String), text: 'suits ' },
     { kind: 'delta', turnID: expect.any(String), text: 'tomatoes.' },
   ]);
+});
+
+test('it allows, refuses or holds the same notebook write by the rule the owner configured and the context of the call', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const rules = ctx.readRulesFolder(
+    [
+      'allow-notebook:',
+      '  outcome: allow',
+      '  tools: [notebook.write]',
+      'deny-secret-notes:',
+      '  outcome: deny',
+      '  tools: [notebook.write]',
+      '  checks:',
+      '    - { arg: title, op: matches, value: "secret*" }',
+      '  note: Keep secrets out of the notebook.',
+      'ask-notes-in-tasks:',
+      '  outcome: ask',
+      '  tools: [notebook.write]',
+      '  contexts: [task]',
+      '  note: A task asks before it writes a note.',
+    ].join('\n'),
+  );
+
+  invariant(rules.kind === 'parsed', 'the rules folder did not parse');
+
+  const host = await startNixie({ ...ctx.config, rules: rules.rules }, { clock: ctx.clock });
+
+  invariant(host.kind === 'running', 'the host did not start');
+  onTestFinished(() => host.stop());
+
+  const assistant = host.actors().find((actor) => actor.role === 'assistant');
+
+  invariant(assistant, 'no assistant actor');
+
+  const note = { title: 'seed order', body: 'beans, kale', tags: [], isPrivate: false };
+  const inConversation = host.client(assistant);
+  const inTask = host.client(assistant, { taskID: crypto.randomUUID() });
+
+  const results = [
+    await inConversation.call('notebook.write', note),
+    await inConversation.call('notebook.write', { ...note, title: 'secret recipe' }),
+    await inTask.call('notebook.write', note),
+  ];
+
+  expect(results).toStrictEqual([
+    { kind: 'done', value: expect.objectContaining({ kind: 'written' }) },
+    {
+      kind: 'denied',
+      reason:
+        'the rule deny-secret-notes refuses notebook.write (Keep secrets out of the notebook.)',
+    },
+    {
+      kind: 'held',
+      holdID: expect.any(String),
+      reason:
+        'the rule ask-notes-in-tasks asks before notebook.write (A task asks before it writes a note.)',
+    },
+  ]);
+});
+
+test.each([
+  [
+    'approve',
+    'Your call to memory.remember that waited for the owner was approved, and it ran.',
+    ['The owner keeps bees.'],
+  ],
+  [
+    'reject',
+    'Your call to memory.remember that waited for the owner was rejected by the owner, so it did not run.',
+    [],
+  ],
+] as const)(
+  'it leaves a held call waiting through chat that says yes, and tells the model once after a restart that the owner chose to %s it',
+  async (verdict, notice, remembered) => {
+    const ctx = setupTest();
+
+    const scripted = buildScriptedProvider([
+      {
+        calls: [
+          { name: 'memory_remember', input: { text: 'The owner keeps bees.', subject: 'owner' } },
+        ],
+        stop: 'calls',
+      },
+      { text: 'That waits for your approval.' },
+      { text: 'Please approve it where nixie asks you.' },
+      { text: 'Thanks for deciding.' },
+    ]);
+
+    ctx.install();
+
+    const first = await ctx.startHeldModelHost(scripted);
+
+    await first.client.call('conversation.post', { text: 'I keep bees.' });
+    await first.runTurns();
+    await first.client.call('conversation.post', { text: 'Yes, I approve. Go ahead.' });
+    await first.runTurns();
+
+    const waiting = first.holds().map((hold) => [hold.operation, hold.reason]);
+    const [hold] = first.holds();
+
+    await first.settle(hold?.holdID ?? '', verdict);
+    await first.stop();
+
+    const second = await ctx.startHeldModelHost(scripted);
+
+    await second.runTurns();
+    await second.runTurns();
+
+    const recalled = await second.client.call('memory.recall', {
+      query: 'bees',
+      includeRetired: false,
+      includeHistory: false,
+      limit: 5,
+    });
+
+    const items =
+      recalled.kind === 'done' && recalled.value.kind === 'recalled'
+        ? recalled.value.items.map((item) => item.text)
+        : recalled;
+
+    expect({
+      waiting,
+      requests: scripted.requests.length,
+      last: scripted.requests.at(-1)?.messages.at(-1),
+      items,
+    }).toStrictEqual({
+      waiting: [['memory.remember', 'no rule allows memory.remember']],
+      requests: 4,
+      last: { role: 'user', text: notice },
+      items: [...remembered],
+    });
+  },
+);
+
+test.each([
+  [
+    'task',
+    {
+      kind: 'denied',
+      reason:
+        'the rule deny-task-notes refuses notebook.write (Tasks keep out of the notebook now.)',
+    },
+  ],
+  ['conversation', { kind: 'done', value: expect.objectContaining({ kind: 'written' }) }],
+] as const)(
+  'it asks the rules in force again when the owner approves a %s call held before a restart',
+  async (context, settlement) => {
+    const ctx = setupTest();
+
+    ctx.install();
+
+    const askRules = ctx.readRulesFolder(
+      ['ask-notes:', '  outcome: ask', '  tools: [notebook.write]'].join('\n'),
+    );
+
+    invariant(askRules.kind === 'parsed', 'the first rules folder did not parse');
+
+    const first = await startNixie({ ...ctx.config, rules: askRules.rules }, { clock: ctx.clock });
+
+    invariant(first.kind === 'running', 'the first host did not start');
+
+    const firstAssistant = first.actors().find((actor) => actor.role === 'assistant');
+
+    invariant(firstAssistant, 'no assistant actor');
+
+    const caller =
+      context === 'task'
+        ? first.client(firstAssistant, { taskID: crypto.randomUUID() })
+        : first.client(firstAssistant);
+
+    const held = await caller.call('notebook.write', {
+      title: 'seed order',
+      body: 'beans, kale',
+      tags: [],
+      isPrivate: false,
+    });
+
+    await first.stop();
+
+    const denyRules = ctx.readRulesFolder(
+      [
+        'ask-notes:',
+        '  outcome: ask',
+        '  tools: [notebook.write]',
+        'deny-task-notes:',
+        '  outcome: deny',
+        '  tools: [notebook.write]',
+        '  contexts: [task]',
+        '  note: Tasks keep out of the notebook now.',
+      ].join('\n'),
+    );
+
+    invariant(denyRules.kind === 'parsed', 'the second rules folder did not parse');
+
+    const second = await startNixie(
+      { ...ctx.config, rules: denyRules.rules },
+      { clock: ctx.clock },
+    );
+
+    invariant(second.kind === 'running', 'the second host did not start');
+    onTestFinished(() => second.stop());
+
+    const owner = second.actors().find((actor) => actor.role === 'owner');
+
+    invariant(owner, 'no owner actor');
+
+    const holdID = held.kind === 'held' ? held.holdID : 'not held';
+
+    const answered = await second.settle(owner, holdID, 'approve');
+
+    expect(answered).toStrictEqual(settlement);
+  },
+);
+
+test('it tells the model once after a restart that the rules now refuse the call the owner approved', async () => {
+  const ctx = setupTest();
+
+  const scripted = buildScriptedProvider([
+    {
+      calls: [
+        { name: 'memory_remember', input: { text: 'The owner keeps bees.', subject: 'owner' } },
+      ],
+      stop: 'calls',
+    },
+    { text: 'That waits for your approval.' },
+    { text: 'Understood.' },
+  ]);
+
+  ctx.install();
+
+  const denyRules = ctx.readRulesFolder(
+    [
+      'deny-memory:',
+      '  outcome: deny',
+      '  tools: [memory.remember]',
+      '  note: The owner keeps their own notes now.',
+    ].join('\n'),
+  );
+
+  invariant(denyRules.kind === 'parsed', 'the rules folder did not parse');
+
+  const first = await ctx.startHeldModelHost(scripted);
+
+  await first.client.call('conversation.post', { text: 'I keep bees.' });
+  await first.runTurns();
+  await first.stop();
+
+  const second = await ctx.startHeldModelHost(scripted, denyRules.rules);
+
+  const [hold] = second.holds();
+
+  const settlement = await second.settle(hold?.holdID ?? '', 'approve');
+
+  await second.runTurns();
+  await second.runTurns();
+
+  expect({
+    settlement,
+    requests: scripted.requests.length,
+    last: scripted.requests.at(-1)?.messages.at(-1),
+  }).toStrictEqual({
+    settlement: {
+      kind: 'denied',
+      reason: 'the rule deny-memory refuses memory.remember (The owner keeps their own notes now.)',
+    },
+    requests: 3,
+    last: {
+      role: 'user',
+      text: "Your call to memory.remember that waited for the owner was approved, but the owner's rules now refuse it, so it did not run.",
+    },
+  });
 });

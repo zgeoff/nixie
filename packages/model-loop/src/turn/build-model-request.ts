@@ -66,7 +66,7 @@ export function buildModelRequest(
     (record) =>
       turnID !== null &&
       pickTurnID(record) === turnID &&
-      (record.kind === 'input' || record.kind === 'context'),
+      (record.kind === 'input' || record.kind === 'context' || record.kind === 'settled'),
   );
 
   if (summary !== null) {
@@ -189,6 +189,10 @@ function collectMessages(
       messages.push({ role: 'user', text: renderInput(opened) });
     }
 
+    if (record.kind === 'settled') {
+      messages.push({ role: 'user', text: renderSettled(opened) });
+    }
+
     if (record.kind === 'context') {
       const text = renderContext(opened);
 
@@ -239,6 +243,10 @@ function renderInput(opened: Opened | undefined): string {
   }
 
   return typeof sender === 'string' ? `[Delivered by ${sender}]\n${text}` : text;
+}
+
+function renderSettled(opened: Opened | undefined): string {
+  return pickText(opened, 'text') ?? '(This notice of a held call could not be opened.)';
 }
 
 function renderContext(opened: Opened | undefined): string | null {
@@ -355,6 +363,10 @@ function collectRecent(
 function buildRecentMessage(record: LoopRecord, opened: Opened | undefined): ModelMessage | null {
   if (record.kind === 'input' && opened?.kind === 'present') {
     return { role: 'user', text: renderInput(opened) };
+  }
+
+  if (record.kind === 'settled' && opened?.kind === 'present') {
+    return { role: 'user', text: renderSettled(opened) };
   }
 
   if (record.kind === 'message' && record.stop !== 'calls') {

@@ -73,6 +73,7 @@ test('it clears every transcript record from before the forget and keeps structu
       sources: [],
       isPrivate: false,
       isUntraced: false,
+      holdID: null,
     },
     {
       seq: 7,
@@ -126,6 +127,7 @@ test('it clears an answer a request that started before the forget wrote after i
       sources: [],
       isPrivate: false,
       isUntraced: false,
+      holdID: null,
     },
   );
 

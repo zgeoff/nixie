@@ -32,13 +32,13 @@ function setupTest() {
   };
 }
 
-test('it bundles the nixie command into main.js alone, with no test-only source', async () => {
+test('it bundles the nixie command and the model guest, with no test-only source', async () => {
   const ctx = setupTest();
 
   const bundle = await writeReleaseBundle(ctx.outdir);
 
   expect(bundle).toStrictEqual({
-    files: ['main.js'],
+    files: ['main.js', 'model-guest.js'],
     forbiddenInputs: [],
   });
 });

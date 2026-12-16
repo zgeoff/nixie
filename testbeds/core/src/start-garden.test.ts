@@ -63,6 +63,7 @@ function setupTest() {
     'garden.copy-prepared': () => ({ kind: 'allow' }),
     'garden.sow-with-photo': () => ({ kind: 'allow' }),
     'garden.read-photo': () => ({ kind: 'allow' }),
+    'garden.withdraw': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -2339,4 +2340,204 @@ test('#settle answers stopped and keeps the hold when the host stops during its 
 
   expect(stopped).toStrictEqual({ kind: 'stopped' });
   expect(restarted.holds().map((hold) => hold.holdID)).toStrictEqual([holdID]);
+});
+
+test('#settle refuses an approved hold that the policy now denies, and never runs it', async () => {
+  const ctx = setupTest();
+  const rules = { sow: 'hold' };
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': () =>
+        rules.sow === 'hold'
+          ? { kind: 'hold', reason: 'ask first' }
+          : { kind: 'deny', reason: 'no beans this year' },
+    },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow'])
+    .call('garden.sow', { crop: 'bean' });
+
+  rules.sow = 'deny';
+
+  const settlement = await running.settle(ctx.owner, requireHoldID(held), 'approve');
+
+  expect(settlement).toStrictEqual({ kind: 'denied', reason: 'no beans this year' });
+});
+
+test('#settle leaves no packet and no open hold after a denied approval', async () => {
+  const ctx = setupTest();
+  const rules = { sow: 'hold' };
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': () =>
+        rules.sow === 'hold'
+          ? { kind: 'hold', reason: 'ask first' }
+          : { kind: 'deny', reason: 'no beans this year' },
+    },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow'])
+    .call('garden.sow', { crop: 'bean' });
+
+  rules.sow = 'deny';
+
+  await running.settle(ctx.owner, requireHoldID(held), 'approve');
+
+  expect({
+    holds: running.holds(),
+    events: running.history({}).map((event) => [event.kind, event.open?.['outcome']]),
+  }).toStrictEqual({
+    holds: [],
+    events: [
+      ['core.held', undefined],
+      ['core.settled', 'denied'],
+      ['events.erased', undefined],
+    ],
+  });
+});
+
+test('#settle asks the policy again with the context the held call was made in', async () => {
+  const ctx = setupTest();
+  const asked: CallContext[] = [];
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': (call) => {
+        asked.push(call.context);
+
+        return asked.length === 1 ? { kind: 'hold', reason: 'ask first' } : { kind: 'allow' };
+      },
+    },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow'], { taskID: 'task-plum' })
+    .call('garden.sow', { crop: 'plum' });
+
+  await running.settle(ctx.owner, requireHoldID(held), 'approve');
+
+  expect(asked).toStrictEqual([{ taskID: 'task-plum' }, { taskID: 'task-plum' }]);
+});
+
+test('#settle runs an approved hold the policy now allows', async () => {
+  const ctx = setupTest();
+  const rules = { sow: 'hold' };
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': () =>
+        rules.sow === 'hold' ? { kind: 'hold', reason: 'ask first' } : { kind: 'allow' },
+    },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow'])
+    .call('garden.sow', { crop: 'kale' });
+
+  rules.sow = 'allow';
+
+  const settlement = await running.settle(ctx.owner, requireHoldID(held), 'approve');
+
+  expect(settlement).toStrictEqual({ kind: 'done', value: { packetID: expect.any(String) } });
+});
+
+test('#settle does not ask the policy again for a rejection', async () => {
+  const ctx = setupTest();
+  const asked: string[] = [];
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': (call) => {
+        asked.push(call.operation);
+
+        return { kind: 'hold', reason: 'ask first' };
+      },
+    },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow'])
+    .call('garden.sow', { crop: 'leek' });
+
+  await running.settle(ctx.owner, requireHoldID(held), 'reject');
+
+  expect(asked).toStrictEqual(['garden.sow']);
+});
+
+test('#withdrawHolds withdraws only the pending holds made in the scope it names', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'ask first' }) },
+  });
+
+  await running
+    .client(ctx.assistant, ['garden.sow'], { taskID: 'task-plum', jobID: 'job-orchard' })
+    .call('garden.sow', { crop: 'plum' });
+
+  ctx.clock.advance(1);
+
+  await running
+    .client(ctx.assistant, ['garden.sow'], { taskID: 'task-pear' })
+    .call('garden.sow', { crop: 'pear' });
+
+  ctx.clock.advance(1);
+
+  await running.client(ctx.assistant, ['garden.sow']).call('garden.sow', { crop: 'fig' });
+
+  const withdrawn = await running
+    .client(ctx.owner, ['garden.withdraw'])
+    .call('garden.withdraw', { taskID: 'task-plum' });
+
+  expect({
+    withdrawn,
+    left: running.holds().map((hold) => hold.context),
+  }).toStrictEqual({
+    withdrawn: { kind: 'done', value: 1 },
+    left: [{ taskID: 'task-pear' }, {}],
+  });
+});
+
+test('#withdrawHolds leaves a withdrawn hold for the owner to find as not found', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'ask first' }) },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow'], { jobID: 'job-orchard' })
+    .call('garden.sow', { crop: 'plum' });
+
+  await running
+    .client(ctx.owner, ['garden.withdraw'])
+    .call('garden.withdraw', { jobID: 'job-orchard' });
+
+  const settlement = await running.settle(ctx.owner, requireHoldID(held), 'approve');
+
+  expect(settlement).toStrictEqual({ kind: 'not-found' });
+});
+
+test('#withdrawHolds refuses a scope that names no task and no job', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const withdrawn = await running
+    .client(ctx.owner, ['garden.withdraw'])
+    .call('garden.withdraw', {});
+
+  expect(withdrawn).toStrictEqual({
+    kind: 'failed',
+    reason: expect.stringContaining('withdraw holds by a taskID or a jobID'),
+  });
 });

@@ -1,27 +1,44 @@
 import { statSync } from 'node:fs';
 import type { APIHandler } from '@heynixie/api';
 import { start } from '@heynixie/core';
-import type { Actor, CallResult, Client, Failed, JsonValue, Running } from '@heynixie/core';
+import type {
+  Actor,
+  CallContext,
+  CallResult,
+  Client,
+  Failed,
+  JsonValue,
+  Running,
+  Store,
+} from '@heynixie/core';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
+import { buildReadHold } from '@heynixie/model-loop';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
-import { buildNixieFeatures, nixieGrants, nixiePolicy } from './build-nixie-features.ts';
+import { NIXIE_TOOL_NAMES, buildNixieFeatures, nixieGrants } from './build-nixie-features.ts';
 import type { NixieGrant, NixieHostPorts, NixieOperations } from './build-nixie-features.ts';
+import { readNixiePrompt } from './instructions/read-nixie-prompt.ts';
 import type { NixieConfig, NixieDeps } from './nixie-config.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
+import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
 import { readOwnerToken } from './serve/read-owner-token.ts';
 import { serveNixie } from './serve/serve-nixie.ts';
 import type { NixieServer } from './serve/serve-nixie.ts';
+import { pickTaskGrant } from './tasks/pick-task-grant.ts';
 
 export type NixieClient = Client<Pick<NixieOperations, NixieGrant>>;
 
 // A running host whose clients take their grants from the actor's role.
 export type NixieRunning = Omit<Running<NixieOperations>, 'client'> & {
-  readonly client: (actor: Actor) => NixieClient;
+  // context names the task or job the client's calls run for, which the owner's rules can read.
+  readonly client: (actor: Actor, context?: CallContext) => NixieClient;
 
   // Where the API and the web client listen, or null when the host runs headless.
   readonly url: string | null;
+
+  // What start read past, such as a definitions setting this release doesn't apply.
+  readonly warnings: readonly string[];
 };
 
 export type NixieStarted = NixieRunning | Failed;
@@ -50,6 +67,15 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
     return { kind: 'failed', step: 'check', error: `owner-token: ${token.detail}`, closed: [] };
   }
 
+  const prompt =
+    deps.model === undefined
+      ? null
+      : await readNixiePrompt(config.definitionsDir, config.ownerName, NIXIE_TOOL_NAMES);
+
+  if (prompt?.kind === 'refused') {
+    return { kind: 'failed', step: 'check', error: `definitions: ${prompt.detail}`, closed: [] };
+  }
+
   const bound: Bound = { running: null, assistant: null, api: null };
   const host = buildHostPorts(bound);
 
@@ -72,6 +98,9 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
     const keywordIndex = await scope.open('keyword-index', () => openKeywordIndex());
 
+    // Core names the owner only once start returns, but each worker's first pass runs inside start,
+    // so the owner's ID comes from the store itself.
+    const ownerID = readOwnerID(store);
     const encoderDir = config.encoderDir;
 
     const encoder =
@@ -85,9 +114,14 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
       features: buildNixieFeatures({
         keywordIndex,
         ...(encoder === undefined ? {} : { encoder }),
-        ...(deps.model === undefined ? {} : { assistant: { model: deps.model, host } }),
+        ...(deps.model === undefined || prompt === null
+          ? {}
+          : { assistant: { model: deps.model, system: prompt.system, host } }),
+        ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
+        ...(ownerID === null ? {} : { ownerID }),
+        ...(prompt === null ? {} : { skills: prompt.skills }),
       }),
-      policy: deps.policy ?? nixiePolicy,
+      policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
       ...(deps.clock ? { clock: deps.clock } : {}),
     };
   });
@@ -101,8 +135,9 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   const running: NixieRunning = {
     ...started,
-    client: (actor) => started.client(actor, readGrant(actor.role)),
+    client: (actor, context) => started.client(actor, readGrant(actor.role), context),
     url: null,
+    warnings: (prompt?.warnings ?? []).map((warning) => `definitions: ${warning}`),
   };
 
   if (config.serve === undefined || token === null) {
@@ -162,6 +197,14 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
       bound.running === null || bound.assistant === null
         ? Promise.resolve(stopped)
         : toUntypedCall(bound.running.client(bound.assistant, nixieGrants.assistant))(name, input),
+    dispatchFor: (operations, context) => {
+      const grant = pickTaskGrant(operations);
+
+      return (name, input) =>
+        bound.running === null || bound.assistant === null
+          ? Promise.resolve(stopped)
+          : toUntypedCall(bound.running.client(bound.assistant, grant, context))(name, input);
+    },
     readMessages: (input) =>
       bound.running === null || bound.assistant === null
         ? Promise.resolve(stopped)
@@ -172,10 +215,15 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
       bound.running === null || bound.assistant === null
         ? Promise.resolve(stopped)
         : bound.running.client(bound.assistant, ['memory.context']).call('memory.context', input),
+    callSkillsList: () =>
+      bound.running === null || bound.assistant === null
+        ? Promise.resolve(stopped)
+        : bound.running.client(bound.assistant, ['skills.list']).call('skills.list', {}),
     readAssistantID: () => bound.assistant?.actorID ?? null,
     writeUpdate: (update) => {
       bound.api?.writeUpdate(update);
     },
+    readHold: buildReadHold(() => bound.running),
   };
 }
 
@@ -191,6 +239,16 @@ function toUntypedCall<Ops>(client: Client<Ops>): UntypedCall;
 
 function toUntypedCall(client: UntypedClient): UntypedCall {
   return client.call;
+}
+
+function readOwnerID(store: Store): string | null {
+  const row = store.transaction((sql) =>
+    sql.get("SELECT actor_id FROM core_actors WHERE role = 'owner' LIMIT 1"),
+  );
+
+  const ownerID = row?.['actor_id'];
+
+  return typeof ownerID === 'string' ? ownerID : null;
 }
 
 function readGrant(role: string): readonly NixieGrant[] {

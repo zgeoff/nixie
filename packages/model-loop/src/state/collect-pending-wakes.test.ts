@@ -54,3 +54,15 @@ test('it collects only the wakes after the last turn opened or cursor moved', ()
     collectPendingWakes(moved).map((record) => record.key),
   ]).toStrictEqual([['clock-2'], ['clock-2']]);
 });
+
+test("it drops a wake queued before a turn the owner's decision on a held call opened", () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    { kind: 'wake', key: 'clock-1' },
+    { kind: 'settled', turnID: 't-1', callID: 'c-1', holdID: 'h-1' },
+    { kind: 'wake', key: 'clock-2' },
+  );
+
+  expect(collectPendingWakes(records).map((record) => record.key)).toStrictEqual(['clock-2']);
+});

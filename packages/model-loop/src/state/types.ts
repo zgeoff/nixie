@@ -49,13 +49,21 @@ export type LoopRecord = RecordBase &
         readonly reply: Ref | null;
       }
     | { readonly kind: 'call-input'; readonly turnID: string; readonly callID: string }
-    | { readonly kind: 'call-started'; readonly turnID: string; readonly callID: string }
+    | {
+        readonly kind: 'call-started';
+        readonly turnID: string;
+        readonly callID: string;
+        readonly operation: string;
+      }
     | {
         readonly kind: 'call-ended';
         readonly turnID: string;
         readonly callID: string;
         readonly outcome: CallOutcome;
         readonly sources: readonly Ref[];
+
+        // The hold core made when the outcome is held.
+        readonly holdID: string | null;
 
         // The tool marked the call's words as the assistant's alone.
         readonly isPrivate: boolean;
@@ -94,6 +102,14 @@ export type LoopRecord = RecordBase &
         readonly unlinked: boolean;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }
+
+    // What became of a held call, which opens a turn like a message.
+    | {
+        readonly kind: 'settled';
+        readonly turnID: string;
+        readonly callID: string;
+        readonly holdID: string;
+      }
 
     // The transcript before forgetSeq is erased, and the next request renews it.
     | {

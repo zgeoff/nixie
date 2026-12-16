@@ -1746,6 +1746,80 @@ test('it ends the receiving task when the sender of the message it read last is 
   }).toStrictEqual({ forgotten: true, scoutWords: false });
 });
 
+test("it withdraws a stopped task's waiting calls, and keeps the conversation's", async () => {
+  const brief = 'Write down the tide times.';
+
+  const ctx = await setupTest({
+    notesWriteRule: () => ({ kind: 'hold', reason: 'the owner reads every note first' }),
+  });
+
+  ctx.script(
+    {
+      calls: [
+        { name: 'notes_write', input: { text: 'buy rope' } },
+        { name: 'tasks_start', input: { name: 'Tides', brief } },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'Noted, and started.', when: isConversationRequest },
+    {
+      calls: [{ name: 'notes_write', input: { text: 'high tide 6am' } }],
+      when: makeBriefCheck(brief),
+    },
+    { text: 'The note waits for you.', when: makeBriefCheck(brief) },
+    { text: 'Done.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Note the rope, and the tides.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const [task] = await ctx.host.readTasks();
+
+  await ctx.host.stopTask(task?.taskID ?? '');
+
+  expect(ctx.host.readHolds().map((hold) => [hold.input, hold.context])).toStrictEqual([
+    [{ text: 'buy rope' }, {}],
+  ]);
+});
+
+test("it withdraws a forgotten task's waiting calls, and keeps the conversation's", async () => {
+  const brief = 'Write down the tide times.';
+
+  const ctx = await setupTest({
+    notesWriteRule: () => ({ kind: 'hold', reason: 'the owner reads every note first' }),
+  });
+
+  ctx.script(
+    {
+      calls: [
+        { name: 'notes_write', input: { text: 'buy rope' } },
+        { name: 'tasks_start', input: { name: 'Tides', brief } },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'Noted, and started.', when: isConversationRequest },
+    {
+      calls: [{ name: 'notes_write', input: { text: 'high tide 6am' } }],
+      when: makeBriefCheck(brief),
+    },
+    { text: 'The note waits for you.', when: makeBriefCheck(brief) },
+    { text: 'Done.', when: isConversationRequest },
+  );
+
+  await ctx.host.say('Note the rope, and the tides.');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const [task] = await ctx.host.readTasks();
+
+  await ctx.host.forgetTask(task?.taskID ?? '');
+
+  expect(ctx.host.readHolds().map((hold) => [hold.input, hold.context])).toStrictEqual([
+    [{ text: 'buy rope' }, {}],
+  ]);
+});
+
 test("it wakes the idle conversation with the owner's local time once the wait has passed", async () => {
   const ctx = await setupTest({ wakeAfterMs: 900_000 });
 

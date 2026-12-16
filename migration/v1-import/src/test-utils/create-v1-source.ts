@@ -25,6 +25,9 @@ export interface V1SourceOptions {
 
   // Records added after the built-in ones.
   readonly extraRecords?: readonly V1Record[];
+
+  // SQL run on nixie.db after the records and before the fingerprint, such as a feature's tables.
+  readonly extraSQL?: readonly string[];
 }
 
 export interface V1SourceFiles {
@@ -106,6 +109,7 @@ export async function createV1Source(
     ],
     ...(options.schemaVersion === undefined ? {} : { schemaVersion: options.schemaVersion }),
     ...(options.journalMode === undefined ? {} : { journalMode: options.journalMode }),
+    ...(options.extraSQL === undefined ? {} : { extraSQL: options.extraSQL }),
   });
 
   if (options.keysBytes !== undefined) {

@@ -4,8 +4,9 @@ import { start } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
-import { buildNixieFeatures, nixieGrants, nixiePolicy } from '../build-nixie-features.ts';
+import { buildNixieFeatures, nixieGrants } from '../build-nixie-features.ts';
 import { openNixieKeyRing } from '../open-nixie-key-ring.ts';
+import { buildNixiePolicy } from '../rules/build-nixie-policy.ts';
 import { startNixie } from '../start-nixie.ts';
 
 const [mode, dataPath = '', rootKeyPath = '', atMs = '0', reminderID = ''] = process.argv.slice(2);
@@ -51,7 +52,7 @@ if (mode === 'forget-then-die') {
       store,
       keyRing: opened.keyRing,
       features: buildNixieFeatures({ keywordIndex }),
-      policy: nixiePolicy,
+      policy: buildNixiePolicy([]),
       clock,
     };
   });
