@@ -145,6 +145,15 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/memory": {
+      "name": "@heynixie/memory",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+    },
     "packages/model-loop": {
       "name": "@heynixie/model-loop",
       "version": "0.0.0",
@@ -221,6 +230,20 @@
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+      },
+    },
+    "testbeds/memory": {
+      "name": "@heynixie/memory-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/memory": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "testbeds/model-loop": {
@@ -358,6 +381,10 @@
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
 
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
+
+    "@heynixie/memory": ["@heynixie/memory@workspace:packages/memory"],
+
+    "@heynixie/memory-testbed": ["@heynixie/memory-testbed@workspace:testbeds/memory"],
 
     "@heynixie/model-loop": ["@heynixie/model-loop@workspace:packages/model-loop"],
 
