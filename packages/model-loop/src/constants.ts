@@ -4,6 +4,7 @@ export const LOOP_KINDS = {
   context: 'loop.context',
   requestStarted: 'loop.request-started',
   message: 'loop.message',
+  callInput: 'loop.call-input',
   callStarted: 'loop.call-started',
   callEnded: 'loop.call-ended',
   requestEnded: 'loop.request-ended',

@@ -1,3 +1,4 @@
+import type { JsonObject } from '@heynixie/core';
 import { isRecord } from '@zgeoff/std';
 import type { LoopRecord } from '../state/types.ts';
 import type {
@@ -7,6 +8,7 @@ import type {
   ModelRequest,
   ToolDeclaration,
 } from '../types.ts';
+import { isJsonObject } from './to-json-object.ts';
 import type { Opened, OpenedPayloads } from './types.ts';
 
 export interface RequestPlan {
@@ -24,12 +26,13 @@ export function buildModelRequest(
   payloads: OpenedPayloads,
   plan: RequestPlan,
 ): ModelRequest {
+  const inputs = collectCallInputs(records, payloads);
   const compactedIndex = records.findLastIndex((record) => record.kind === 'compacted');
   const compacted = records[compactedIndex];
   const messages: ModelMessage[] = [];
 
   if (compacted === undefined || compacted.kind !== 'compacted') {
-    messages.push(...collectMessages(records, payloads));
+    messages.push(...collectMessages(records, payloads, inputs));
 
     return { cacheKey: plan.threadID, system: plan.system, tools: plan.tools, messages };
   }
@@ -57,13 +60,39 @@ export function buildModelRequest(
       payloads,
       plan.settings.recentTokens,
     ),
-    ...collectMessages([...current, ...records.slice(compactedIndex + 1)], payloads),
+    ...collectMessages([...current, ...records.slice(compactedIndex + 1)], payloads, inputs),
   );
 
   return { cacheKey: compacted.eventID, system: plan.system, tools: plan.tools, messages };
 }
 
-function collectMessages(records: readonly LoopRecord[], payloads: OpenedPayloads): ModelMessage[] {
+// Each call's input from its newest input record. A forgotten input reads as an empty one.
+function collectCallInputs(
+  records: readonly LoopRecord[],
+  payloads: OpenedPayloads,
+): ReadonlyMap<string, JsonObject> {
+  const inputs = new Map<string, JsonObject>();
+
+  for (const record of records) {
+    if (record.kind !== 'call-input') {
+      continue;
+    }
+
+    const opened = payloads.get(record.eventID);
+    const input = opened?.kind === 'present' ? opened.payload['input'] : undefined;
+    const readable = isJsonObject(input) ? input : {};
+
+    inputs.set(record.callID, readable);
+  }
+
+  return inputs;
+}
+
+function collectMessages(
+  records: readonly LoopRecord[],
+  payloads: OpenedPayloads,
+  inputs: ReadonlyMap<string, JsonObject>,
+): ModelMessage[] {
   const messages: ModelMessage[] = [];
 
   const callNames = new Map<string, string>();
@@ -95,7 +124,7 @@ function collectMessages(records: readonly LoopRecord[], payloads: OpenedPayload
         callNames.set(call.id, call.name);
       }
 
-      messages.push(message);
+      messages.push(restoreCallInputs(message, inputs));
     }
 
     if (record.kind === 'call-ended' && record.outcome !== 'stopped') {
@@ -171,6 +200,18 @@ function buildTextAnswer(text: string): AnswerMessage {
     role: 'assistant',
     content: [{ type: 'text', text }],
     source: { provider: 'nixie', api: 'transcript', model: 'transcript' },
+  };
+}
+
+function restoreCallInputs(
+  message: AnswerMessage,
+  inputs: ReadonlyMap<string, JsonObject>,
+): AnswerMessage {
+  return {
+    ...message,
+    content: message.content.map((block) =>
+      block.type === 'call' ? { ...block, input: inputs.get(block.id) ?? {} } : block,
+    ),
   };
 }
 

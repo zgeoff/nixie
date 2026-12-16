@@ -417,6 +417,52 @@ test("it copies a tool result's sources, so forgetting a source erases the resul
   expect(ended?.references).toMatchObject([{ role: 'copies', target: { type: 'notes.item' } }]);
 });
 
+test('it erases the call the model wrote when the owner forgets the item it made', async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notes_write', input: { text: 'the gate code is 4417' } }] },
+    { text: 'Noted.' },
+    { text: 'I no longer have it.' },
+  ]);
+
+  await ctx.host.say('Note the gate code.');
+  await ctx.host.runWorkers();
+
+  const ended = ctx.host.readHistory().find((event) => event.kind === 'loop.call-ended');
+  const sources: unknown = ended?.open?.['sources'];
+  const source: unknown = Array.isArray(sources) ? sources.at(0) : undefined;
+
+  const noteID =
+    typeof source === 'object' && source !== null && 'id' in source && typeof source.id === 'string'
+      ? source.id
+      : '';
+
+  await ctx.host.forgetNote(noteID);
+  await ctx.host.say('What was the code?');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  const sent = ctx.requests[2]?.messages.slice(1, 3) ?? [];
+  const [answer] = sent;
+  const call = answer?.role === 'assistant' ? answer.content[0] : undefined;
+
+  expect({
+    isInTranscript: JSON.stringify(transcript).includes('4417'),
+    input: call?.type === 'call' ? call.input : null,
+    result: sent[1],
+  }).toStrictEqual({
+    isInTranscript: false,
+    input: {},
+    result: {
+      role: 'result',
+      callID: call?.type === 'call' ? call.id : '',
+      name: 'notes_write',
+      isError: false,
+      text: '(This result was forgotten.)',
+    },
+  });
+});
+
 test("it hands the model's raw input to the operation's own parse", async () => {
   const ctx = await setupTest([
     { calls: [{ name: 'notes_write', input: { text: 5 } }] },

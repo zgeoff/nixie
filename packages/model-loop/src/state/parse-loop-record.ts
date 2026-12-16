@@ -122,6 +122,10 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
     };
   }
 
+  if (kind === LOOP_KINDS.callInput) {
+    return { ...base, kind: 'call-input', turnID: field('turnID'), callID: field('callID') };
+  }
+
   if (kind === LOOP_KINDS.callStarted) {
     return { ...base, kind: 'call-started', turnID: field('turnID'), callID: field('callID') };
   }
