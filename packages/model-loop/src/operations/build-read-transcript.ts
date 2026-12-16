@@ -6,12 +6,13 @@ import { readPayloads } from '../turn/read-payloads.ts';
 import { toJsonObject } from '../turn/to-json-object.ts';
 import type { Opened } from '../turn/types.ts';
 import type { TranscriptEntry, TranscriptInput } from '../types.ts';
+import { collectPrivateRecords } from './collect-private-records.ts';
 import { parseThreadID } from './parse-thread-id.ts';
 
 const DEFAULT_LIMIT = 200;
 
 // The newest records of one thread, with their words, so the owner can see what the assistant
-// read, called and answered, and why a turn ended.
+// read, called and answered, and why a turn ended. Words a tool marked private read as null.
 export function buildReadTranscript() {
   return operation<TranscriptInput, readonly TranscriptEntry[]>({
     parse(input) {
@@ -36,10 +37,16 @@ export function buildReadTranscript() {
       };
     },
     run(tx, input) {
-      const records = readThreadRecords(tx, input.threadID).slice(-(input.limit ?? DEFAULT_LIMIT));
+      const all = readThreadRecords(tx, input.threadID);
+      const records = all.slice(-(input.limit ?? DEFAULT_LIMIT));
       const payloads = readPayloads(tx, records);
+      const hidden = tx.actor.role === 'assistant' ? new Set() : collectPrivateRecords(all);
 
-      return records.map((record) => toEntry(record, payloads.get(record.eventID)));
+      return records.map((record) => {
+        const opened = hidden.has(record.eventID) ? undefined : payloads.get(record.eventID);
+
+        return toEntry(record, opened);
+      });
     },
   });
 }

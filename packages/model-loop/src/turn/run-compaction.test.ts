@@ -28,6 +28,7 @@ test.each(['held', 'unknown'] as const)(
       callID: 'c-1',
       outcome,
       sources: [],
+      isPrivate: false,
       erased: false,
     });
 
@@ -60,6 +61,7 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
       callID: 'c-1',
       outcome: 'held',
       sources: [],
+      isPrivate: false,
       erased: true,
     },
     {
@@ -76,6 +78,7 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
       callID: 'c-2',
       outcome: 'done',
       sources: [],
+      isPrivate: false,
       erased: false,
     },
   );

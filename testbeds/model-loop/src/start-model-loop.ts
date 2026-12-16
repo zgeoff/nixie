@@ -70,6 +70,9 @@ export const NOTE_TOOLS: readonly ToolSpec[] = [
       required: ['text'],
     },
     operation: 'notes.write',
+
+    // A note whose text starts with private: is the assistant's alone.
+    isPrivate: (input) => typeof input['text'] === 'string' && input['text'].startsWith('private:'),
   },
   {
     name: 'notes_clear',

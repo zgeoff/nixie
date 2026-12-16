@@ -62,7 +62,15 @@ test('it clears every transcript record from before the forget and keeps structu
       reply: null,
     },
     { seq: 5, kind: 'call-input', turnID: 't-1', callID: 'c-1' },
-    { seq: 6, kind: 'call-ended', turnID: 't-1', callID: 'c-1', outcome: 'done', sources: [] },
+    {
+      seq: 6,
+      kind: 'call-ended',
+      turnID: 't-1',
+      callID: 'c-1',
+      outcome: 'done',
+      sources: [],
+      isPrivate: false,
+    },
     {
       seq: 7,
       kind: 'compacted',
@@ -98,7 +106,15 @@ test('it clears an answer a request that started before the forget wrote after i
       reply: null,
     },
     { seq: 4, kind: 'call-input', turnID: 't-1', callID: 'c-1' },
-    { seq: 5, kind: 'call-ended', turnID: 't-1', callID: 'c-1', outcome: 'done', sources: [] },
+    {
+      seq: 5,
+      kind: 'call-ended',
+      turnID: 't-1',
+      callID: 'c-1',
+      outcome: 'done',
+      sources: [],
+      isPrivate: false,
+    },
   );
 
   expect(collectStaleRecords(records, [ctx.forget(2)])).toStrictEqual({

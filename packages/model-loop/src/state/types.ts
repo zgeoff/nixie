@@ -53,6 +53,9 @@ export type LoopRecord = RecordBase &
         readonly callID: string;
         readonly outcome: CallOutcome;
         readonly sources: readonly Ref[];
+
+        // The tool marked the call's words as the assistant's alone.
+        readonly isPrivate: boolean;
       }
     | {
         readonly kind: 'request-ended';

@@ -25,6 +25,10 @@ export interface ToolSpec {
   // The subjects a done result copies words from, such as the memory items a recall returns, so
   // forgetting one erases the result and any summary that holds it.
   readonly sources?: (value: unknown) => readonly Ref[];
+
+  // True when the call's words are for the assistant alone, such as a private note's. value is
+  // undefined when the call did not finish. Only the assistant then reads them in the transcript.
+  readonly isPrivate?: (input: JsonObject, value: unknown) => boolean;
 }
 
 export type ThreadAuthor = 'owner' | 'assistant' | 'sender';

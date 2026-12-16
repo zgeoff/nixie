@@ -955,3 +955,37 @@ test('it drops a later summary that inherits an untraced call at an unrelated fo
     replies: ['I may have noted it.', 'Okay.', 'Sure.', 'Fine.'],
   });
 });
+
+test("it hides a private note's words, and the turn after them, from the owner's transcript, and still sends them to the model", async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notes_write', input: { text: 'private: the diary key is in the boot' } }] },
+    { text: 'Kept that to myself: the diary key is in the boot.' },
+    { text: 'Hello again.' },
+  ]);
+
+  await ctx.host.say('Keep a private note.');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect({
+    isShown: JSON.stringify(transcript).includes('diary key'),
+    hidden: transcript
+      .filter((entry) => ['message', 'call-input', 'call-ended'].includes(entry.kind))
+      .map((entry) => [entry.kind, entry.text === null]),
+    sent: ctx.readTexts(2).some((text) => text.includes('diary key')),
+  }).toStrictEqual({
+    isShown: false,
+    hidden: [
+      ['message', false],
+      ['call-input', true],
+      ['call-ended', true],
+      ['call-input', true],
+      ['message', true],
+      ['message', false],
+    ],
+    sent: true,
+  });
+});
