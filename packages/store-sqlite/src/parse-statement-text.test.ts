@@ -35,10 +35,30 @@ test.each([
   { text: 'EXPLAIN COMMIT', statementCount: 1, firstWord: 'EXPLAIN' },
   { text: '', statementCount: 0, firstWord: undefined },
   { text: ' ; ', statementCount: 0, firstWord: undefined },
-  { text: '(SELECT 1)', statementCount: 1, firstWord: undefined },
-])('it reads $statementCount statements starting with $firstWord from "$text"', (row) => {
-  expect(parseStatementText(row.text)).toStrictEqual({
+  { text: '(SELECT 1)', statementCount: 1, firstWord: '(' },
+  { text: 'SELECT $tag(a;b) AS value', statementCount: 1, firstWord: 'SELECT' },
+  { text: 'SELECT :tag::sub(x;y), @name, #other', statementCount: 1, firstWord: 'SELECT' },
+  { text: 'SELECT $tag(a; b) AS value', statementCount: 1, firstWord: 'SELECT' },
+])('it reads $statementCount statements, the first token $firstWord, from "$text"', (row) => {
+  const parsed = parseStatementText(row.text);
+
+  expect({ statementCount: parsed.statementCount, firstWord: parsed.leading[0] }).toStrictEqual({
     statementCount: row.statementCount,
     firstWord: row.firstWord,
   });
+});
+
+test('it reads the leading tokens and every name, leaving strings and parameters out of the names', () => {
+  expect(parseStatementText(`PRAGMA main.table_info('x'); -- note`)).toStrictEqual({
+    statementCount: 1,
+    leading: ['PRAGMA', 'MAIN', '.', 'TABLE_INFO', '('],
+    names: ['PRAGMA', 'MAIN', 'TABLE_INFO'],
+    qualifiers: ['MAIN'],
+  });
+});
+
+test('it reads quoted names without their quotes', () => {
+  expect(
+    parseStatementText('DELETE FROM "storage_""odd" WHERE [a b] = `c` AND d = $e').names,
+  ).toStrictEqual(['DELETE', 'FROM', 'STORAGE_"ODD', 'WHERE', 'A B', 'C', 'AND', 'D']);
 });

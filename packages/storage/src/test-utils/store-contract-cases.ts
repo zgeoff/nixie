@@ -453,6 +453,83 @@ export const storeContractCases: readonly StoreCase[] = [
       expect(run).toThrow();
     },
   },
+  ...[
+    'INSERT INTO storage_probe (id) VALUES (1)',
+    'UPDATE storage_probe SET id = 2',
+    'DELETE FROM storage_probe',
+    'DROP TABLE storage_probe',
+    'ALTER TABLE storage_probe ADD COLUMN extra TEXT',
+    'CREATE TRIGGER demo_sneak AFTER INSERT ON demo_items BEGIN DELETE FROM storage_probe; END',
+  ].map((statement): StoreCase => ({
+    name: `it refuses the storage-reserved write ${statement}`,
+    run: (openStore) => {
+      const ctx = setupTest(openStore);
+      const store = ctx.open();
+
+      store.transaction((sql) => {
+        sql.run('CREATE TABLE demo_items (id INTEGER)');
+        store.writeLedger(sql, 'CREATE TABLE storage_probe (id INTEGER)');
+        store.writeLedger(sql, 'INSERT INTO storage_probe (id) VALUES (1)');
+      });
+
+      const run = () => store.transaction((sql) => sql.run(statement));
+
+      expect(run).toThrow();
+    },
+  })),
+  {
+    name: `it lets an ordinary read see a storage-reserved table`,
+    run: (openStore) => {
+      const ctx = setupTest(openStore);
+      const store = ctx.open();
+
+      store.transaction((sql) => {
+        store.writeLedger(sql, 'CREATE TABLE storage_probe (id INTEGER)');
+        store.writeLedger(sql, 'INSERT INTO storage_probe (id) VALUES (?)', 7);
+      });
+
+      const rows = store.transaction((sql) => sql.all('SELECT id FROM storage_probe'));
+
+      expect(rows).toStrictEqual([{ id: 7 }]);
+    },
+  },
+  {
+    name: `it rolls back a ledger write with the transaction that made it`,
+    run: (openStore) => {
+      const ctx = setupTest(openStore);
+      const store = ctx.open();
+
+      store.transaction((sql) => store.writeLedger(sql, 'CREATE TABLE storage_probe (id INTEGER)'));
+
+      const run = () =>
+        store.transaction((sql) => {
+          store.writeLedger(sql, 'INSERT INTO storage_probe (id) VALUES (?)', 1);
+          throw new Error('stop here');
+        });
+
+      expect(run).toThrow('stop here');
+      expect(store.transaction((sql) => sql.all('SELECT id FROM storage_probe'))).toStrictEqual([]);
+    },
+  },
+  ...[
+    'CREATE TEMP TABLE demo_scratch (id TEXT)',
+    'CREATE TEMPORARY TABLE demo_scratch (id TEXT)',
+    'CREATE TEMP VIEW demo_view AS SELECT 1',
+    'CREATE TEMP TRIGGER demo_spy AFTER INSERT ON demo_items BEGIN SELECT 1; END',
+    'CREATE TABLE temp.demo_scratch (id TEXT)',
+  ].map((statement): StoreCase => ({
+    name: `it refuses the temporary schema statement ${statement}`,
+    run: (openStore) => {
+      const ctx = setupTest(openStore);
+      const store = ctx.open();
+
+      store.transaction((sql) => sql.run('CREATE TABLE demo_items (id TEXT)'));
+
+      const run = () => store.transaction((sql) => sql.run(statement));
+
+      expect(run).toThrow();
+    },
+  })),
 ];
 
 function setupTest(openStore: OpenTestStore) {

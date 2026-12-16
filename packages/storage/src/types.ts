@@ -31,6 +31,11 @@ export interface Store {
   // Every schema object outside the engine's own, in any order.
   readonly readCatalog: (sql: Sql) => readonly CatalogEntry[];
 
+  // The one way to write an object named storage_*, which ordinary statements may read and never
+  // write. Runs one statement inside the given transaction, with every other rule still applied.
+  // Only the migration runner calls it.
+  readonly writeLedger: (sql: Sql, text: string, ...params: SqlValue[]) => { changes: number };
+
   // Call outside a transaction, after an erasure commits. Leaves no deleted value in the database
   // file or its write-ahead log.
   readonly scrub: () => void;
@@ -63,7 +68,9 @@ export type MigrationRefusal =
   | 'edited-revision'
   | 'database-ahead'
   | 'foreign-schema-change'
-  | 'revision-failed';
+  | 'untracked-schema'
+  | 'revision-failed'
+  | 'commit-failed';
 
 export type MigrationResult =
   | {

@@ -1,20 +1,31 @@
 import { Database } from 'bun:sqlite';
+import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import type { CatalogEntry, Sql, SqlRow, SqlValue, Store } from '@heynixie/storage';
 import { parseStatementText } from './parse-statement-text.ts';
+import { pickStatementRefusal } from './pick-statement-refusal.ts';
 
 export type OpenStore =
   | { readonly kind: 'opened'; readonly store: Store }
   | { readonly kind: 'locked'; readonly path: string }
+  | { readonly kind: 'hard-linked'; readonly path: string }
   | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
 
-// The writer lock is a transaction held open on a sidecar file. The operating system drops it when
-// the holder dies, so a crash never leaves the store locked, and readers can still open the file.
+// The writer lock is a transaction held open on a sidecar file beside the file's real path, so a
+// symlink or another spelling of the path meets the same lock. The operating system drops the lock
+// when the holder dies, so a crash never leaves the store locked.
 export function openSqliteStore(path: string): OpenStore {
   if (path === '' || path === ':memory:' || path.startsWith('file:')) {
     return { kind: 'unreadable', path, reason: 'the store needs a plain path to a file on disk' };
   }
 
-  const lock = openWriterLock(path);
+  const resolved = resolveStorePath(path);
+
+  if (resolved.kind === 'unreadable') {
+    return resolved;
+  }
+
+  const lock = openWriterLock(path, resolved.realPath);
 
   if (lock.kind === 'locked') {
     return { kind: 'locked', path };
@@ -24,7 +35,14 @@ export function openSqliteStore(path: string): OpenStore {
     return lock.result;
   }
 
-  const opened = openDatabase(path);
+  // A second hard link is a second name for the same file whose lock file would differ.
+  if (readLinkCount(resolved.realPath) > 1) {
+    lock.release();
+
+    return { kind: 'hard-linked', path };
+  }
+
+  const opened = openDatabase(path, resolved.realPath);
 
   if (opened.kind === 'unreadable') {
     lock.release();
@@ -35,16 +53,56 @@ export function openSqliteStore(path: string): OpenStore {
   return { kind: 'opened', store: createStore(opened.db, lock.release) };
 }
 
+// Resolves symlinks in the folders and in the file itself. A file that does not exist yet resolves
+// through its folder.
+function resolveStorePath(
+  path: string,
+): { kind: 'resolved'; realPath: string } | Extract<OpenStore, { kind: 'unreadable' }> {
+  try {
+    return { kind: 'resolved', realPath: realpathSync(path) };
+  } catch (error) {
+    if (!isMissingError(error)) {
+      return { kind: 'unreadable', path, reason: formatError(error) };
+    }
+  }
+
+  if (probeLinkExists(path)) {
+    return {
+      kind: 'unreadable',
+      path,
+      reason: 'the path is a symlink whose target does not exist',
+    };
+  }
+
+  try {
+    return { kind: 'resolved', realPath: join(realpathSync(dirname(path)), basename(path)) };
+  } catch (error) {
+    return { kind: 'unreadable', path, reason: formatError(error) };
+  }
+}
+
+function isMissingError(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function probeLinkExists(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+}
+
 type WriterLock =
   | { readonly kind: 'held'; readonly release: () => void }
   | { readonly kind: 'locked' }
   | { readonly kind: 'failed'; readonly result: OpenStore };
 
-function openWriterLock(path: string): WriterLock {
+function openWriterLock(path: string, realPath: string): WriterLock {
   let lockDB: Database;
 
   try {
-    lockDB = new Database(`${path}-lock`, { create: true });
+    lockDB = new Database(`${realPath}-lock`, { create: true });
   } catch (error) {
     return { kind: 'failed', result: { kind: 'unreadable', path, reason: formatError(error) } };
   }
@@ -71,10 +129,6 @@ function openWriterLock(path: string): WriterLock {
   };
 }
 
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function isBusyError(error: unknown): boolean {
   return (
     error instanceof Error &&
@@ -83,16 +137,21 @@ function isBusyError(error: unknown): boolean {
   );
 }
 
+function readLinkCount(realPath: string): number {
+  return statSync(realPath, { throwIfNoEntry: false })?.nlink ?? 0;
+}
+
 const BUSY_TIMEOUT_MS = 5000;
 
 // synchronous = FULL keeps a commit across a crash, and secure_delete overwrites deleted content.
 function openDatabase(
   path: string,
+  realPath: string,
 ): { kind: 'opened'; db: Database } | Extract<OpenStore, { kind: 'unreadable' }> {
   let db: Database;
 
   try {
-    db = new Database(path, { create: true, strict: true, safeIntegers: true });
+    db = new Database(realPath, { create: true, strict: true, safeIntegers: true });
   } catch (error) {
     return { kind: 'unreadable', path, reason: formatError(error) };
   }
@@ -169,17 +228,17 @@ interface Scope {
   readonly transaction: TransactionState;
 }
 
-// Transaction control goes only through transaction() and savepoint(), so a raw statement can
-// never commit, roll back or release a scope the store is tracking.
-const TRANSACTION_CONTROL = new Set(['BEGIN', 'COMMIT', 'END', 'ROLLBACK', 'SAVEPOINT', 'RELEASE']);
-
 const ROLLED_BACK = 'the database rolled back the transaction';
 
 function createStore(db: Database, releaseLock: () => void): Store {
   let closed = false;
   let active: TransactionState | undefined;
 
-  const handles = new WeakSet<Sql>();
+  // Each handle this store gave out, with the ledger write the migration runner makes through it.
+  const ledgerWrites = new WeakMap<
+    Sql,
+    (text: string, params: SqlValue[]) => { changes: number }
+  >();
 
   // A failing statement can end the whole transaction itself, such as INSERT OR ROLLBACK or a full
   // disk. Every later statement would then commit on its own, so each call checks first, and so
@@ -238,17 +297,13 @@ function createStore(db: Database, releaseLock: () => void): Store {
       ensureInTransaction(scope.transaction);
     };
 
-    const prepare = (text: string) => {
+    const prepare = (text: string, isLedgerWrite = false) => {
       ensureUsable();
 
-      const parsed = parseStatementText(text);
+      const refusal = pickStatementRefusal(parseStatementText(text), { isLedgerWrite });
 
-      if (parsed.statementCount > 1) {
-        throw new Error('a call runs exactly one statement');
-      }
-
-      if (parsed.firstWord !== undefined && TRANSACTION_CONTROL.has(parsed.firstWord)) {
-        throw new Error('transaction control goes through transaction and savepoint');
+      if (refusal !== undefined) {
+        throw new Error(refusal);
       }
 
       return db.query(text);
@@ -273,7 +328,9 @@ function createStore(db: Database, releaseLock: () => void): Store {
       },
     };
 
-    handles.add(sql);
+    ledgerWrites.set(sql, (text, params) => ({
+      changes: Number(prepare(text, true).run(...params).changes),
+    }));
 
     return sql;
   };
@@ -316,8 +373,17 @@ function createStore(db: Database, releaseLock: () => void): Store {
         active = undefined;
       }
     },
+    writeLedger: (sql, text, ...params) => {
+      const writeLedger = ledgerWrites.get(sql);
+
+      if (writeLedger === undefined) {
+        throw new Error('this handle belongs to another store');
+      }
+
+      return writeLedger(text, params);
+    },
     readCatalog: (sql) => {
-      if (!handles.has(sql)) {
+      if (!ledgerWrites.has(sql)) {
         throw new Error('this handle belongs to another store');
       }
 

@@ -415,6 +415,94 @@ export const migrationRunnerCases: readonly StoreCase[] = [
       ]);
     },
   },
+  {
+    name: `it refuses a revision that drops and recreates another owner's table, and keeps that owner's rows`,
+    run: (openStore) => {
+      const ctx = setupTest(openStore);
+
+      const notes = {
+        owner: 'beta',
+        revisions: [
+          {
+            name: 'create-notes',
+            statements: [
+              'CREATE TABLE beta_notes (id TEXT PRIMARY KEY)',
+              "INSERT INTO beta_notes (id) VALUES ('note-1')",
+            ],
+          },
+        ],
+      };
+
+      ctx.migrate([notes]);
+
+      const result = ctx.migrate([
+        notes,
+        {
+          owner: 'alpha',
+          revisions: [
+            {
+              name: 'reset-notes',
+              statements: [
+                'DROP TABLE beta_notes',
+                'CREATE TABLE beta_notes (id TEXT PRIMARY KEY)',
+              ],
+            },
+          ],
+        },
+      ]);
+
+      expect(result).toMatchObject({
+        kind: 'refused',
+        reason: 'foreign-schema-change',
+        owner: 'alpha',
+      });
+
+      expect(ctx.readRows('SELECT id FROM beta_notes')).toStrictEqual([{ id: 'note-1' }]);
+    },
+  },
+  {
+    name: `it refuses a revision that creates a temporary table, and records nothing`,
+    run: (openStore) => {
+      const ctx = setupTest(openStore);
+
+      const result = ctx.migrate([
+        {
+          owner: 'alpha',
+          revisions: [
+            { name: 'scratch', statements: ['CREATE TEMP TABLE alpha_scratch (id TEXT)'] },
+          ],
+        },
+      ]);
+
+      expect(result).toMatchObject({ kind: 'refused', reason: 'revision-failed', owner: 'alpha' });
+      expect(ctx.readCatalog()).toStrictEqual([]);
+    },
+  },
+  {
+    name: `it returns a refusal, and keeps nothing, when a deferred foreign key fails at commit`,
+    run: (openStore) => {
+      const ctx = setupTest(openStore);
+
+      const result = ctx.migrate([
+        {
+          owner: 'alpha',
+          revisions: [
+            {
+              name: 'orphan',
+              statements: [
+                'CREATE TABLE alpha_lists (id INTEGER PRIMARY KEY)',
+                'CREATE TABLE alpha_entries (list_id INTEGER REFERENCES alpha_lists (id) DEFERRABLE INITIALLY DEFERRED)',
+                'INSERT INTO alpha_entries (list_id) VALUES (1)',
+              ],
+            },
+          ],
+        },
+      ]);
+
+      expect(result).toMatchObject({ kind: 'refused', reason: 'commit-failed', owner: 'alpha' });
+      expect(ctx.readCatalog()).toStrictEqual([]);
+    },
+  },
 ];
 
 function setupTest(openStore: OpenTestStore) {

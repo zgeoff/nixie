@@ -8,6 +8,7 @@ test('it plans every revision of a new owner from position 0', () => {
   const plan = pickMigrationSteps(
     [],
     [{ owner: 'alpha', revisions: [{ name: 'create-items', statements }] }],
+    [],
   );
 
   expect(plan).toStrictEqual({
@@ -37,7 +38,7 @@ test('it plans only the revisions after the recorded ones', () => {
     { owner: 'alpha', position: 0, name: 'create-items', checksum: buildRevisionChecksum(first) },
   ];
 
-  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [first, second] }]);
+  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [first, second] }], []);
 
   expect(plan).toStrictEqual({
     kind: 'plan',
@@ -63,7 +64,7 @@ test('it reads ledger rows in position order whatever order they arrive in', () 
     { owner: 'alpha', position: 0, name: 'one', checksum: buildRevisionChecksum(first) },
   ];
 
-  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [first, second] }]);
+  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [first, second] }], []);
 
   expect(plan).toStrictEqual({ kind: 'plan', steps: [], dormant: [] });
 });
@@ -75,7 +76,7 @@ test('it reports ledger owners that no schema declares as dormant, sorted', () =
     { owner: 'beta', position: 1, name: 'b', checksum: 'y' },
   ];
 
-  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [] }]);
+  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [] }], []);
 
   expect(plan).toStrictEqual({ kind: 'plan', steps: [], dormant: ['beta', 'zeta'] });
 });
@@ -88,7 +89,7 @@ test.each([
   ['storage', 'reserved-owner'],
   ['sqlite', 'reserved-owner'],
 ])('it refuses the owner name %p as %s', (owner, reason) => {
-  const plan = pickMigrationSteps([], [{ owner, revisions: [] }]);
+  const plan = pickMigrationSteps([], [{ owner, revisions: [] }], []);
 
   expect(plan).toMatchObject({ kind: 'refused', reason, owner });
 });
@@ -100,6 +101,7 @@ test('it refuses two schemas with one owner', () => {
       { owner: 'alpha', revisions: [] },
       { owner: 'alpha', revisions: [] },
     ],
+    [],
   );
 
   expect(plan).toMatchObject({ kind: 'refused', reason: 'duplicate-owner', owner: 'alpha' });
@@ -117,6 +119,7 @@ test('it refuses a revision name used twice by one owner', () => {
         ],
       },
     ],
+    [],
   );
 
   expect(plan).toMatchObject({ kind: 'refused', reason: 'duplicate-revision', owner: 'alpha' });
@@ -143,7 +146,7 @@ test.each([
     },
   ];
 
-  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [declared] }]);
+  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [declared] }], []);
 
   expect(plan).toMatchObject({ kind: 'refused', reason: 'edited-revision', owner: 'alpha' });
 });
@@ -158,7 +161,7 @@ test('it refuses a revision removed from the middle of an applied list', () => {
     { owner: 'alpha', position: 1, name: 'two', checksum: buildRevisionChecksum(two) },
   ];
 
-  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [one, three] }]);
+  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [one, three] }], []);
 
   expect(plan).toMatchObject({ kind: 'refused', reason: 'edited-revision', owner: 'alpha' });
 });
@@ -171,7 +174,7 @@ test('it refuses a ledger with a gap in its positions', () => {
     { owner: 'alpha', position: 1, name: 'two', checksum: buildRevisionChecksum(two) },
   ];
 
-  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [one, two] }]);
+  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [one, two] }], []);
 
   expect(plan).toMatchObject({ kind: 'refused', reason: 'edited-revision', owner: 'alpha' });
 });
@@ -184,7 +187,37 @@ test('it refuses a ledger that holds more revisions than the schema declares', (
     { owner: 'alpha', position: 1, name: 'two', checksum: 'from-a-newer-build' },
   ];
 
-  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [one] }]);
+  const plan = pickMigrationSteps(ledger, [{ owner: 'alpha', revisions: [one] }], []);
 
   expect(plan).toMatchObject({ kind: 'refused', reason: 'database-ahead', owner: 'alpha' });
+});
+
+test('it refuses an owner whose objects exist while the ledger records none of its revisions', () => {
+  const plan = pickMigrationSteps(
+    [],
+    [
+      {
+        owner: 'alpha',
+        revisions: [{ name: 'create-items', statements: ['CREATE TABLE alpha_items (id TEXT)'] }],
+      },
+    ],
+    ['alpha_items', 'beta_notes'],
+  );
+
+  expect(plan).toMatchObject({ kind: 'refused', reason: 'untracked-schema', owner: 'alpha' });
+});
+
+test('it plans a new owner when only other owners have objects', () => {
+  const plan = pickMigrationSteps(
+    [],
+    [
+      {
+        owner: 'alpha',
+        revisions: [{ name: 'create-items', statements: ['CREATE TABLE alpha_items (id TEXT)'] }],
+      },
+    ],
+    ['alphabet_items', 'beta_notes'],
+  );
+
+  expect(plan).toMatchObject({ kind: 'plan', steps: [{ owner: 'alpha', name: 'create-items' }] });
 });

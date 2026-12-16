@@ -14,15 +14,18 @@ import type {
 // Runs as one transaction. On any refusal the database and the ledger are exactly as they were
 // before the call.
 export function migrate(store: Store, schemas: readonly Schema[], atMs: number): MigrationResult {
+  let committing: readonly MigrationStep[] | undefined;
+
   try {
     return store.transaction((sql) => {
-      createLedger(sql);
+      createLedger(store, sql);
 
       const ledger = sql
         .all('SELECT owner, position, name, checksum FROM storage_revisions')
         .map((row) => parseLedgerRow(row));
 
-      const plan = pickMigrationSteps(ledger, schemas);
+      const objectNames = store.readCatalog(sql).map((entry) => entry.name);
+      const plan = pickMigrationSteps(ledger, schemas, objectNames);
 
       if (plan.kind === 'refused') {
         throw new MigrationRefusedError(plan);
@@ -31,6 +34,8 @@ export function migrate(store: Store, schemas: readonly Schema[], atMs: number):
       for (const step of plan.steps) {
         runStep(store, sql, step, atMs);
       }
+
+      committing = plan.steps;
 
       return {
         kind: 'migrated',
@@ -41,6 +46,16 @@ export function migrate(store: Store, schemas: readonly Schema[], atMs: number):
   } catch (error) {
     if (error instanceof MigrationRefusedError) {
       return error.result;
+    }
+
+    // Every statement ran, and the engine refused the commit, such as for a deferred foreign key.
+    if (committing !== undefined) {
+      return {
+        kind: 'refused',
+        reason: 'commit-failed',
+        owner: [...new Set(committing.map((step) => step.owner))].join(', '),
+        detail: `the database refused to commit these revisions: ${error instanceof Error ? error.message : String(error)}`,
+      };
     }
 
     throw error;
@@ -82,10 +97,12 @@ class MigrationRefusedError extends Error {
   }
 }
 
+// Compares the catalog around every statement, so a drop followed by an identical create of
+// another owner's object is still refused.
 function runStep(store: Store, sql: Sql, step: MigrationStep, atMs: number): void {
-  const before = store.readCatalog(sql);
-
   for (const [index, statement] of step.statements.entries()) {
+    const before = store.readCatalog(sql);
+
     try {
       sql.run(statement);
     } catch (error) {
@@ -98,20 +115,21 @@ function runStep(store: Store, sql: Sql, step: MigrationStep, atMs: number): voi
         detail: `${step.name} statement ${index}: ${reason}`,
       });
     }
+
+    const foreign = collectForeignChanges(step.owner, before, store.readCatalog(sql));
+
+    if (foreign.length > 0) {
+      throw new MigrationRefusedError({
+        kind: 'refused',
+        reason: 'foreign-schema-change',
+        owner: step.owner,
+        detail: `${step.name} statement ${index} changed ${foreign.map((entry) => `${entry.type} ${entry.name}`).join(', ')}; an owner may change only objects named ${step.owner}_*`,
+      });
+    }
   }
 
-  const foreign = collectForeignChanges(step.owner, before, store.readCatalog(sql));
-
-  if (foreign.length > 0) {
-    throw new MigrationRefusedError({
-      kind: 'refused',
-      reason: 'foreign-schema-change',
-      owner: step.owner,
-      detail: `${step.name} changed ${foreign.map((entry) => `${entry.type} ${entry.name}`).join(', ')}; an owner may change only objects named ${step.owner}_*`,
-    });
-  }
-
-  sql.run(
+  store.writeLedger(
+    sql,
     'INSERT INTO storage_revisions (owner, position, name, checksum, applied_at_ms) VALUES (?, ?, ?, ?, ?)',
     step.owner,
     step.position,

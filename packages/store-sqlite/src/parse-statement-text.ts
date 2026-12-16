@@ -31,20 +31,46 @@ export interface StatementText {
   // How many statements the text holds, counted as the engine counts them.
   readonly statementCount: number;
 
-  // The first keyword of the text in upper case, or undefined when it starts with no word.
-  readonly firstWord: string | undefined;
+  // The first few tokens, with words and quoted names in upper case, a string literal as "'", a
+  // parameter as "?" and any other token as its own text.
+  readonly leading: readonly string[];
+
+  // Every word and quoted name in the text, in upper case, with string literals left out.
+  readonly names: readonly string[];
+
+  // Every name followed by a dot, such as `temp` in `temp.notes`, in upper case.
+  readonly qualifiers: readonly string[];
 }
+
+const LEADING_TOKEN_COUNT = 5;
 
 export function parseStatementText(text: string): StatementText {
   let state = 0;
   let statementCount = 0;
-  let firstWord: string | undefined;
-  let seenToken = false;
+  const leading: string[] = [];
+  const names: string[] = [];
+  const qualifiers: string[] = [];
+  let previousName: string | undefined;
 
   for (const item of collectTokens(text)) {
-    if (!seenToken && item.token !== 'space' && item.token !== 'semicolon') {
-      seenToken = true;
-      firstWord = item.word?.toUpperCase();
+    if (
+      item.token !== 'space' &&
+      item.token !== 'semicolon' &&
+      leading.length < LEADING_TOKEN_COUNT
+    ) {
+      leading.push(item.text);
+    }
+
+    if (item.isName) {
+      names.push(item.text);
+    }
+
+    if (item.text === '.' && previousName !== undefined) {
+      qualifiers.push(previousName);
+    }
+
+    if (item.token !== 'space') {
+      previousName = item.isName ? item.text : undefined;
     }
 
     const next = TRANSITIONS[state]?.[TOKEN_COLUMN[item.token]] ?? 2;
@@ -60,7 +86,7 @@ export function parseStatementText(text: string): StatementText {
     statementCount += 1;
   }
 
-  return { statementCount, firstWord };
+  return { statementCount, leading, names, qualifiers };
 }
 
 const KEYWORD_TOKENS: Readonly<Record<string, Token>> = {
@@ -72,49 +98,63 @@ const KEYWORD_TOKENS: Readonly<Record<string, Token>> = {
   END: 'end',
 };
 
-function* collectTokens(text: string): Generator<{ token: Token; word?: string }> {
+interface TextToken {
+  readonly token: Token;
+  readonly text: string;
+  readonly isName: boolean;
+}
+
+function* collectTokens(text: string): Generator<TextToken> {
   let index = 0;
 
   while (index < text.length) {
     const character = text.charAt(index);
+    const start = index;
 
     if (character === ';') {
       index += 1;
-      yield { token: 'semicolon' };
+      yield { token: 'semicolon', text: ';', isName: false };
     } else if (/\s/u.test(character)) {
       index += 1;
-      yield { token: 'space' };
+      yield { token: 'space', text: ' ', isName: false };
     } else if (character === '/' && text.charAt(index + 1) === '*') {
       const close = text.indexOf('*/', index + 2);
 
       index = close === -1 ? text.length : close + 2;
-      yield { token: 'space' };
+      yield { token: 'space', text: ' ', isName: false };
     } else if (character === '-' && text.charAt(index + 1) === '-') {
       const newline = text.indexOf('\n', index + 2);
 
       index = newline === -1 ? text.length : newline + 1;
-      yield { token: 'space' };
+      yield { token: 'space', text: ' ', isName: false };
     } else if (character === '[') {
       const close = text.indexOf(']', index + 1);
 
       index = close === -1 ? text.length : close + 1;
-      yield { token: 'other' };
-    } else if (character === "'" || character === '"' || character === '`') {
+      yield { token: 'other', text: text.slice(start + 1, index - 1).toUpperCase(), isName: true };
+    } else if (character === "'") {
       index = getQuoteEnd(text, index, character);
-      yield { token: 'other' };
-    } else if (isWordCharacter(character)) {
-      const start = index;
+      yield { token: 'other', text: "'", isName: false };
+    } else if (character === '"' || character === '`') {
+      index = getQuoteEnd(text, index, character);
 
+      const name = text.slice(start + 1, index - 1).replaceAll(character + character, character);
+
+      yield { token: 'other', text: name.toUpperCase(), isName: true };
+    } else if ('$@:#'.includes(character) && isWordCharacter(text.charAt(index + 1))) {
+      index = getParameterEnd(text, index);
+      yield { token: 'other', text: '?', isName: false };
+    } else if (isWordCharacter(character)) {
       while (index < text.length && isWordCharacter(text.charAt(index))) {
         index += 1;
       }
 
-      const word = text.slice(start, index);
+      const word = text.slice(start, index).toUpperCase();
 
-      yield { token: KEYWORD_TOKENS[word.toUpperCase()] ?? 'other', word };
+      yield { token: KEYWORD_TOKENS[word] ?? 'other', text: word, isName: true };
     } else {
       index += 1;
-      yield { token: 'other' };
+      yield { token: 'other', text: character, isName: false };
     }
   }
 }
@@ -140,4 +180,30 @@ function getQuoteEnd(text: string, start: number, quote: string): number {
 
 function isWordCharacter(character: string): boolean {
   return /[\w$]/u.test(character) || (character.codePointAt(0) ?? 0) > 0x7f;
+}
+
+// A named parameter, as SQLite reads one: name characters and `::` pairs, then an optional
+// `(...)` suffix that runs to the closing parenthesis and holds no space, a semicolon included.
+function getParameterEnd(text: string, start: number): number {
+  let index = start + 1;
+
+  while (index < text.length) {
+    const character = text.charAt(index);
+
+    if (isWordCharacter(character)) {
+      index += 1;
+    } else if (character === ':' && text.charAt(index + 1) === ':') {
+      index += 2;
+    } else if (character === '(') {
+      while (index < text.length && text.charAt(index) !== ')' && !/\s/u.test(text.charAt(index))) {
+        index += 1;
+      }
+
+      return text.charAt(index) === ')' ? index + 1 : index;
+    } else {
+      return index;
+    }
+  }
+
+  return index;
 }

@@ -6,6 +6,7 @@ import type { LedgerRow, MigrationPlan, MigrationStep, Schema } from './types.ts
 export function pickMigrationSteps(
   ledger: readonly LedgerRow[],
   schemas: readonly Schema[],
+  objectNames: readonly string[],
 ): MigrationPlan {
   const owners = new Set<string>();
 
@@ -24,7 +25,7 @@ export function pickMigrationSteps(
       .filter((row) => row.owner === schema.owner)
       .toSorted((left, right) => left.position - right.position);
 
-    const pending = pickPendingSteps(schema, recorded);
+    const pending = pickPendingSteps(schema, recorded, objectNames);
 
     if (pending.kind === 'refused') {
       return pending;
@@ -95,6 +96,7 @@ function findSchemaRefusal(schema: Schema, owners: ReadonlySet<string>): Migrati
 function pickPendingSteps(
   schema: Schema,
   recorded: readonly LedgerRow[],
+  objectNames: readonly string[],
 ): { kind: 'pending'; steps: MigrationStep[] } | Extract<MigrationPlan, { kind: 'refused' }> {
   const owner = schema.owner;
   const revisions = schema.revisions;
@@ -105,6 +107,16 @@ function pickPendingSteps(
       reason: 'database-ahead',
       owner,
       detail: `the database has ${recorded.length} revisions and this build declares ${revisions.length}; run a build at least as new as the database`,
+    };
+  }
+
+  // Objects with no recorded revision mean the ledger was lost, and replaying would duplicate work.
+  if (recorded.length === 0 && objectNames.some((name) => name.startsWith(`${owner}_`))) {
+    return {
+      kind: 'refused',
+      reason: 'untracked-schema',
+      owner,
+      detail: `objects named ${owner}_* exist but the ledger records none of its revisions; restore the database from a backup`,
     };
   }
 

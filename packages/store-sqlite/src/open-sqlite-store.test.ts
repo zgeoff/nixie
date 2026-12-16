@@ -1,6 +1,14 @@
 import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  linkSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { migrationRunnerCases, storeContractCases } from '@heynixie/storage/test-utils';
@@ -23,6 +31,7 @@ function setupTest() {
   const path = join(folder, 'store.db');
 
   return {
+    folder,
     path,
     open: () => {
       const opened = openSqliteStore(path);
@@ -444,4 +453,145 @@ test('it scrubs after reads that matched several rows', () => {
   const files = [ctx.path, `${ctx.path}-wal`].filter((file) => existsSync(file));
 
   expect(files.filter((file) => readFileSync(file).includes(marker))).toStrictEqual([]);
+});
+
+test('it returns locked for a second open through a symlink to the store file', () => {
+  const ctx = setupTest();
+
+  ctx.openStore();
+
+  const link = join(ctx.folder, 'link.db');
+
+  symlinkSync(ctx.path, link);
+
+  expect(openSqliteStore(link)).toStrictEqual({ kind: 'locked', path: link });
+});
+
+test('it returns locked for an open by the real path while a symlink holds the store', () => {
+  const ctx = setupTest();
+
+  ctx.openStore().close();
+
+  const link = join(ctx.folder, 'link.db');
+
+  symlinkSync(ctx.path, link);
+
+  const holder = openTestStore(link);
+
+  onTestFinished(() => holder.close());
+
+  expect(openSqliteStore(ctx.path)).toStrictEqual({ kind: 'locked', path: ctx.path });
+});
+
+test('it returns locked for a second open through a symlinked folder', () => {
+  const ctx = setupTest();
+
+  ctx.openStore();
+
+  symlinkSync(ctx.folder, join(ctx.folder, 'alias'));
+
+  const aliased = join(ctx.folder, 'alias', 'store.db');
+
+  expect(openSqliteStore(aliased)).toStrictEqual({ kind: 'locked', path: aliased });
+});
+
+test('it returns locked for a second open through another spelling of the path', () => {
+  const ctx = setupTest();
+
+  ctx.openStore();
+
+  const spelled = `${ctx.folder}/./store.db`;
+
+  expect(openSqliteStore(spelled)).toStrictEqual({ kind: 'locked', path: spelled });
+});
+
+test('it returns locked through a symlink while another process holds the store', async () => {
+  const ctx = setupTest();
+
+  await ctx.startWriter('hold');
+
+  const link = join(ctx.folder, 'link.db');
+
+  symlinkSync(ctx.path, link);
+
+  expect(openSqliteStore(link)).toStrictEqual({ kind: 'locked', path: link });
+});
+
+test('it refuses a store file that has a second hard link', () => {
+  const ctx = setupTest();
+
+  ctx.openStore().close();
+
+  linkSync(ctx.path, join(ctx.folder, 'other.db'));
+
+  expect(openSqliteStore(ctx.path)).toStrictEqual({ kind: 'hard-linked', path: ctx.path });
+});
+
+test('it returns unreadable for a symlink whose target does not exist', () => {
+  const ctx = setupTest();
+  const link = join(ctx.folder, 'link.db');
+
+  symlinkSync(join(ctx.folder, 'missing.db'), link);
+
+  expect(openSqliteStore(link)).toStrictEqual({
+    kind: 'unreadable',
+    path: link,
+    reason: expect.any(String),
+  });
+});
+
+test('it runs a statement whose parameter name holds a semicolon', () => {
+  const ctx = setupTest();
+  const store = ctx.openStore();
+
+  expect(store.transaction((sql) => sql.get('SELECT $tag(a;b) AS value', 7))).toStrictEqual({
+    value: 7,
+  });
+});
+
+test('it refuses a virtual table and creates nothing', () => {
+  const ctx = setupTest();
+  const store = ctx.openStore();
+
+  const run = () =>
+    store.transaction((sql) => sql.run('CREATE VIRTUAL TABLE demo_search USING fts5(body)'));
+
+  expect(run).toThrow('a call cannot create a virtual table');
+  expect(store.transaction((sql) => store.readCatalog(sql))).toStrictEqual([]);
+});
+
+test('it keeps secure delete on after work tries to turn it off and rolls back', () => {
+  const ctx = setupTest();
+  const store = ctx.openStore();
+
+  try {
+    store.transaction((sql) => {
+      sql.run('PRAGMA secure_delete = OFF');
+      throw new Error('roll back');
+    });
+  } catch {
+    // The work fails either way; the test reads the setting it leaves behind.
+  }
+
+  expect(store.transaction((sql) => sql.get('PRAGMA secure_delete'))).toStrictEqual({
+    secure_delete: 1,
+  });
+});
+
+test('it attaches no database when work tries to attach one and rolls back', () => {
+  const ctx = setupTest();
+  const store = ctx.openStore();
+
+  try {
+    store.transaction((sql) => {
+      sql.run("ATTACH DATABASE ':memory:' AS scratch");
+      throw new Error('roll back');
+    });
+  } catch {
+    // The work fails either way; the test reads the databases it leaves attached.
+  }
+
+  expect(
+    store.transaction((sql) => sql.all('SELECT name FROM pragma_database_list')),
+  ).toStrictEqual([{ name: 'main' }]);
 });
