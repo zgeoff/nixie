@@ -17,7 +17,8 @@ export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 export type NixieOperations = OperationsOf<NixieFeatures>;
 
 // The operations each role's client may name. Any other name is out of scope before policy runs.
-// Frozen, so no caller can widen a role's grant at run time.
+// Only the owner may forget: forgetting a reminder also erases the message it delivered. Frozen, so
+// no caller can widen a role's grant at run time.
 export const nixieGrants = Object.freeze({
   owner: Object.freeze([
     'conversation.post',
@@ -36,7 +37,6 @@ export const nixieGrants = Object.freeze({
     'reminders.list',
     'reminders.reschedule',
     'reminders.cancel',
-    'reminders.forget',
   ] as const),
 }) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations & string)[]>>;
 

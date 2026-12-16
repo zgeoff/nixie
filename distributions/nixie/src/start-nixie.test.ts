@@ -345,6 +345,94 @@ test('it refuses the assistant forgetting a message, which its grant leaves out'
   expect(result).toStrictEqual({ kind: 'out-of-scope', operation: 'conversation.forget' });
 });
 
+test('it refuses the assistant forgetting a delivered reminder, which its grant leaves out', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const started = await ctx.startHostAt(Date.UTC(2031, 2, 4, 9, 0, 0));
+
+  const set = await started.client.call('reminders.set', {
+    text: 'return the library books',
+    dueAtMs: Date.UTC(2031, 2, 4, 9, 1, 0),
+  });
+
+  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder was not set');
+
+  started.clock.advance(120_000);
+
+  await started.host.idle();
+
+  const assistant = started.host.actors().find((actor) => actor.role === 'assistant');
+
+  invariant(assistant, 'no assistant actor');
+
+  const result = await started.host
+    .client(assistant)
+    .call('reminders.forget', { reminderID: set.value.reminderID });
+
+  expect(result).toStrictEqual({ kind: 'out-of-scope', operation: 'reminders.forget' });
+});
+
+test('it lets the owner forget a delivered reminder, which erases its conversation copy', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const started = await ctx.startHostAt(Date.UTC(2031, 2, 4, 9, 0, 0));
+
+  const set = await started.client.call('reminders.set', {
+    text: 'renew the parking permit',
+    dueAtMs: Date.UTC(2031, 2, 4, 9, 1, 0),
+  });
+
+  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder was not set');
+
+  started.clock.advance(120_000);
+
+  await started.host.idle();
+  await started.client.call('reminders.forget', { reminderID: set.value.reminderID });
+
+  const messages = await started.client.call('conversation.read', {});
+
+  expect(messages).toStrictEqual({
+    kind: 'done',
+    value: [
+      {
+        messageID: expect.any(String),
+        atMs: expect.any(Number),
+        author: { kind: 'sender', sender: 'reminders' },
+        state: 'forgotten',
+      },
+    ],
+  });
+});
+
+test('it lets the assistant cancel a pending reminder it set', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const started = await ctx.startHostAt(Date.UTC(2031, 2, 4, 9, 0, 0));
+
+  const assistant = started.host.actors().find((actor) => actor.role === 'assistant');
+
+  invariant(assistant, 'no assistant actor');
+
+  const client = started.host.client(assistant);
+
+  const set = await client.call('reminders.set', {
+    text: 'call the plumber back',
+    dueAtMs: Date.UTC(2031, 2, 4, 10, 0, 0),
+  });
+
+  invariant(set.kind === 'done' && set.value.kind === 'set', 'the reminder was not set');
+
+  const result = await client.call('reminders.cancel', { reminderID: set.value.reminderID });
+
+  expect(result).toStrictEqual({ kind: 'done', value: { kind: 'cancelled' } });
+});
+
 test('it keeps a forgotten reminder copy erased and an unrelated message present after a rebuild', async () => {
   const ctx = setupTest();
 
