@@ -57,7 +57,7 @@ preload = [
   "./libs/testing/src/restore-native-form-data.ts",
   "./libs/testing/src/restore-native-base64.ts",
   "./libs/testing/src/restore-native-web-socket.ts",
-  "./libs/mock-server/src/network.ts",
+  "./testing/mock-server/src/network.ts",
   "./apps/web/src/test-utils/mocks/test-preload.ts",
   "./modules/definitions/src/mocks/test-preload.ts",
   "./modules/policy/src/mocks/test-preload.ts",

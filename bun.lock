@@ -559,15 +559,6 @@
         "tiny-invariant": "catalog:",
       },
     },
-    "libs/mock-server": {
-      "name": "@heynixie/mock-server",
-      "version": "0.0.0",
-      "dependencies": {
-        "@mswjs/interceptors": "catalog:",
-        "@zgeoff/testing": "catalog:",
-        "msw": "catalog:",
-      },
-    },
     "libs/periods": {
       "name": "@heynixie/periods",
       "version": "0.0.0",
@@ -1548,6 +1539,15 @@
         "@types/bun": "1.4.5",
       },
     },
+    "testing/mock-server": {
+      "name": "@heynixie/mock-server",
+      "version": "0.0.0",
+      "dependencies": {
+        "@mswjs/interceptors": "catalog:",
+        "@zgeoff/testing": "catalog:",
+        "msw": "catalog:",
+      },
+    },
     "verify": {
       "name": "@heynixie/verify",
       "version": "0.0.0",
@@ -1941,7 +1941,7 @@
 
     "@heynixie/memory": ["@heynixie/memory@workspace:modules/memory"],
 
-    "@heynixie/mock-server": ["@heynixie/mock-server@workspace:libs/mock-server"],
+    "@heynixie/mock-server": ["@heynixie/mock-server@workspace:testing/mock-server"],
 
     "@heynixie/model-gateway": ["@heynixie/model-gateway@workspace:apps/model-gateway"],
 

@@ -15,6 +15,7 @@
       "guests/*",
       "adapters/*",
       "libs/*",
+      "testing/*",
       "deploy/pulumi-k8s",
       "verify",
       "research/*",
