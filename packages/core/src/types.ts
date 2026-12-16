@@ -87,7 +87,13 @@ export interface WriteTx {
   // The same text gives the same lowercase hex under this installation's key, and another feature
   // gets a different one. Lets a feature find a repeat without storing the text.
   readonly fingerprint: (value: string) => string;
+
+  // Withdraws each pending hold whose call ran with every key the scope gives, so it never runs and
+  // the owner can't settle it, and returns how many. Throws for an empty scope.
+  readonly withdrawHolds: (scope: HoldScope) => number;
 }
+
+export type HoldScope = Readonly<Pick<CallContext, 'taskID' | 'jobID'>>;
 
 export type Attempt<T> =
   | { readonly kind: 'returned'; readonly value: T }
@@ -304,6 +310,9 @@ export interface Hold {
 export type Settlement =
   | { readonly kind: 'done'; readonly value: unknown }
   | { readonly kind: 'rejected' }
+
+  // The policy, asked again on approval, refused the call, so it never ran.
+  | { readonly kind: 'denied'; readonly reason: string }
   | { readonly kind: 'failed'; readonly reason: string }
   | { readonly kind: 'invalid'; readonly issue: string }
   | { readonly kind: 'already-settled'; readonly verdict: Verdict }

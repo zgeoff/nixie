@@ -41,7 +41,7 @@ function pickSettledState(envelope: EventEnvelope): HoldState {
     return { kind: 'rejected' };
   }
 
-  if (outcome === 'done' || outcome === 'failed' || outcome === 'invalid') {
+  if (outcome === 'done' || outcome === 'failed' || outcome === 'invalid' || outcome === 'denied') {
     return { kind: 'approved', outcome };
   }
 

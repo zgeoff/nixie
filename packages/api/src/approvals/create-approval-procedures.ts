@@ -47,6 +47,10 @@ export function createApprovalProcedures(ports: APIPorts, hub: LiveHub) {
         .returnType<Answered>()
         .with({ kind: 'done' }, () => ({ state: 'done' }))
         .with({ kind: 'rejected' }, () => ({ state: 'rejected' }))
+        .with({ kind: 'denied' }, (denied) => ({
+          state: 'failed',
+          reason: `the owner's rules now refuse it: ${denied.reason}`,
+        }))
         .with({ kind: 'failed' }, (failed) => ({ state: 'failed', reason: failed.reason }))
         .with({ kind: 'invalid' }, (invalid) => ({ state: 'invalid', reason: invalid.issue }))
         .with({ kind: 'already-settled' }, (already) => {
@@ -86,7 +90,9 @@ function readFirstOutcome(ports: APIPorts, holdID: string, verdict: Verdict): An
 
   const outcome = settled?.open?.['outcome'];
   const states: readonly Answered['state'][] = ['done', 'rejected', 'failed', 'invalid'];
-  const state = states.find((known) => known === outcome);
+
+  // The contract has no state for a call the rules refused on approval, so it answers failed.
+  const state = outcome === 'denied' ? 'failed' : states.find((known) => known === outcome);
 
   return { state: state ?? (verdict === 'approve' ? 'done' : 'rejected') };
 }

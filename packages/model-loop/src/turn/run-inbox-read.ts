@@ -153,6 +153,10 @@ function renderSettled(decision: Settled): string {
       { kind: 'approved', outcome: 'invalid' },
       () => `${call} was approved, but its input was refused when it ran.`,
     )
+    .with(
+      { kind: 'approved', outcome: 'denied' },
+      () => `${call} was approved, but the owner's rules now refuse it, so it did not run.`,
+    )
     .with({ kind: 'rejected' }, () => `${call} was rejected by the owner, so it did not run.`)
     .with(
       { kind: 'withdrawn' },

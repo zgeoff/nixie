@@ -103,7 +103,7 @@ export interface ThreadPool {
 // stops, and the loop asks again on a later pass.
 export type HoldState =
   | { readonly kind: 'pending' }
-  | { readonly kind: 'approved'; readonly outcome: 'done' | 'failed' | 'invalid' }
+  | { readonly kind: 'approved'; readonly outcome: 'done' | 'failed' | 'invalid' | 'denied' }
   | { readonly kind: 'rejected' }
   | { readonly kind: 'withdrawn' }
   | { readonly kind: 'unavailable' };

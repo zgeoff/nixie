@@ -16,7 +16,6 @@ import type {
   Clock,
   EventLog,
   EventQuery,
-  Hold,
   JsonValue,
   KeyRing,
   Parsed,
@@ -39,10 +38,13 @@ import { buildClient } from './build-client.ts';
 import { buildPrepareAccess } from './build-prepare-access.ts';
 import { buildWriteTx, runSynchronously } from './build-write-tx.ts';
 import type { TxScope } from './build-write-tx.ts';
+import { createOrderedSettle } from './create-ordered-settle.ts';
 import { createScrubber } from './create-scrubber.ts';
 import { forgetWhenSettled } from './forget-when-settled.ts';
 import { freezeDeep } from './freeze-deep.ts';
 import { parsePlainData } from './parse-plain-data.ts';
+import { readHeldCall } from './read-held-call.ts';
+import { readOpenHolds } from './read-open-holds.ts';
 import { readPreparableHold } from './read-preparable-hold.ts';
 import { runPolicy } from './run-policy.ts';
 import { STOPPED, runPrepare } from './run-prepare.ts';
@@ -62,6 +64,11 @@ export interface RuntimeConfig {
   readonly stopTimeoutMs: number;
   readonly handles: HandleScope;
 }
+
+// How an approved hold settles: by its run, with what its prepare made, or refused by the policy.
+type Approval =
+  | { readonly kind: 'run'; readonly prepared: unknown }
+  | { readonly kind: 'refuse'; readonly reason: string };
 
 type ScopeFor = (actor: Actor, feature: string | null) => TxScope;
 
@@ -322,7 +329,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     settler: Actor,
     holdID: string,
     verdict: Verdict,
-    prepared: unknown,
+    approval: Approval,
   ): Settlement => {
     if (!admitting) {
       return { kind: 'stopped' };
@@ -362,7 +369,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         const row = parseHoldRow(found);
 
         const settlement: Settlement =
-          verdict === 'reject' ? { kind: 'rejected' } : runHeld(sql, row, scopeFor, prepared);
+          verdict === 'reject' ? { kind: 'rejected' } : runHeld(sql, row, scopeFor, approval);
 
         buildWriteTx(sql, scopeFor(owner, null)).append({
           kind: CORE_KINDS.settled,
@@ -384,9 +391,13 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     }
   };
 
-  // The policy is not asked again. The savepoint rolls back a failing run's own writes while the
-  // settlement still commits, so the hold settles once whatever the run does.
-  const runHeld = (sql: Sql, row: HoldRow, scopeFor: ScopeFor, prepared: unknown): Settlement => {
+  // The policy was asked again before the settlement. The savepoint rolls back a failing run's own
+  // writes while the settlement still commits, so the hold settles once whatever the run does.
+  const runHeld = (sql: Sql, row: HoldRow, scopeFor: ScopeFor, approval: Approval): Settlement => {
+    if (approval.kind === 'refuse') {
+      return { kind: 'denied', reason: approval.reason };
+    }
+
     const owned = operations.get(row.operation);
 
     if (owned === undefined) {
@@ -410,12 +421,29 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return parsed;
     }
 
-    const attempt = tx.attempt((inner) => owned.operation.run(inner, parsed.input, prepared));
+    const attempt = tx.attempt((inner) =>
+      owned.operation.run(inner, parsed.input, approval.prepared),
+    );
 
     return attempt.kind === 'returned'
       ? { kind: 'done', value: attempt.value }
       : { kind: 'failed', reason: attempt.error };
   };
+
+  const settleInOrder = createOrderedSettle({
+    readRecheck: (settler, holdID, verdict) =>
+      verdict === 'approve' &&
+      typeof holdID === 'string' &&
+      admitting &&
+      findActor(settler)?.role === 'owner'
+        ? store.transaction((sql) => readHeldCall(sql, log, operations, holdID))
+        : null,
+    askPolicy,
+    nowMs: () => clock.now(),
+    refuse: (settler, holdID, verdict, reason) =>
+      settleHold(settler, holdID, verdict, { kind: 'refuse', reason }),
+    settle: (settler, holdID, verdict) => settleAfterPrepare(settler, holdID, verdict),
+  });
 
   // Only the owner's approval of a hold whose operation has a prepare awaits before its
   // transaction, which checks stop, the owner, the settlement and the hold again. Every other
@@ -429,50 +457,10 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         findActor(settler)?.role === 'owner'
           ? store.transaction((sql) => readPreparableHold(sql, log, operations, holdID))
           : null,
-      settle: (prepared) => settleHold(settler, holdID, verdict, prepared),
+      settle: (prepared) => settleHold(settler, holdID, verdict, { kind: 'run', prepared }),
       accessFor: (hold) => buildPrepareAccess(transactAs, hold.actor, hold.owned, hold.context),
       signal: abort.signal,
     });
-
-  const readHolds = (): readonly Hold[] =>
-    store.transaction((sql) =>
-      sql
-        .all(
-          `SELECT * FROM core_holds AS hold WHERE NOT EXISTS
-             (SELECT 1 FROM core_settlements AS settled WHERE settled.hold_id = hold.hold_id)
-           ORDER BY hold.at_ms, hold.hold_id`,
-        )
-        .map((row) => parseHoldRow(row))
-        .flatMap((row) => {
-          const held = readHeldPayload(log, sql, row.heldEventID);
-
-          if (held.kind === 'erased') {
-            return [];
-          }
-
-          // A damaged hold stays listed, so the owner sees it and can settle it.
-          const opened =
-            held.kind === 'present'
-              ? held
-              : {
-                  input: null,
-                  reason: `the held payload could not be opened: ${held.detail}`,
-                  context: {},
-                };
-
-          return [
-            Object.freeze({
-              holdID: row.holdID,
-              actor: row.actor,
-              operation: row.operation,
-              input: opened.input,
-              reason: opened.reason,
-              atMs: row.atMs,
-              context: opened.context,
-            }),
-          ];
-        }),
-    );
 
   const runPass = (feature: AnyFeature, worker: Worker): Promise<void> => {
     const actor = Object.freeze({ actorID: `system/${feature.name}`, role: 'system' });
@@ -570,8 +558,8 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     },
 
     settle: (actor: Actor, holdID: string, verdict: Verdict) =>
-      admit(() => settleAfterPrepare(actor, holdID, verdict)),
-    holds: readHolds,
+      admit(() => settleInOrder(actor, holdID, verdict)),
+    holds: () => readOpenHolds(store, log),
     history: (query: EventQuery) => {
       const limit = Math.min(query.limit ?? 100, MAX_HISTORY_LIMIT);
 

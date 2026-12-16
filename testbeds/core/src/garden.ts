@@ -2,6 +2,7 @@ import { operation } from '@heynixie/core';
 import type {
   CallContext,
   Feature,
+  HoldScope,
   Operation,
   Parsed,
   PayloadOpened,
@@ -63,6 +64,7 @@ export interface GardenOperations {
   readonly 'garden.copy-prepared': Operation<PacketInput, CopiedPacket, CopiedPacket>;
   readonly 'garden.sow-with-photo': Operation<SowInput, PhotoInput>;
   readonly 'garden.read-photo': Operation<PhotoInput, PhotoRead>;
+  readonly 'garden.withdraw': Operation<HoldScope, number>;
 }
 
 export interface GardenOptions {
@@ -214,6 +216,11 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
       'garden.stamp': operation({
         parse: () => ({ kind: 'valid', input: { stamp: crypto.randomUUID() } }),
         run: (_tx, input: StampInput) => input.stamp,
+      }),
+
+      'garden.withdraw': operation({
+        parse: parseHoldScope,
+        run: (tx, input: HoldScope) => tx.withdrawHolds(input),
       }),
 
       // Sows the crop, then tries a nettle in a nested scope that throws.
@@ -388,6 +395,23 @@ function parseTexts(input: unknown): Parsed<TextsInput> {
   }
 
   return { kind: 'valid', input: { texts: texts.filter((text) => typeof text === 'string') } };
+}
+
+function parseHoldScope(input: unknown): Parsed<HoldScope> {
+  if (typeof input !== 'object' || input === null) {
+    return { kind: 'invalid', issue: 'send { taskID } or { jobID } for the holds to withdraw' };
+  }
+
+  const taskID = 'taskID' in input && typeof input.taskID === 'string' ? input.taskID : undefined;
+  const jobID = 'jobID' in input && typeof input.jobID === 'string' ? input.jobID : undefined;
+
+  return {
+    kind: 'valid',
+    input: {
+      ...(taskID === undefined ? {} : { taskID }),
+      ...(jobID === undefined ? {} : { jobID }),
+    },
+  };
 }
 
 function parsePacketInput(input: unknown): Parsed<PacketInput> {

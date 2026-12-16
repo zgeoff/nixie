@@ -34,6 +34,10 @@ test.each([
     { verdict: 'approve', outcome: 'invalid' },
     { kind: 'approved', outcome: 'invalid' },
   ],
+  [
+    { verdict: 'approve', outcome: 'denied' },
+    { kind: 'approved', outcome: 'denied' },
+  ],
   [{ verdict: 'reject', outcome: 'rejected' }, { kind: 'rejected' }],
   [{ verdict: 'approve', outcome: 'stopped' }, { kind: 'unavailable' }],
 ] as const)('it reads the settlement %o as %o', (open, state) => {

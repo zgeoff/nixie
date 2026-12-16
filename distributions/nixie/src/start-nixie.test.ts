@@ -27,6 +27,7 @@ import { installNixie } from './install-nixie.ts';
 import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
 import { parseRuleFiles } from './rules/parse-rule-files.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
+import type { NixieRule } from './rules/types.ts';
 import { startNixie } from './start-nixie.ts';
 
 function setupTest() {
@@ -214,16 +215,19 @@ function setupTest() {
     };
   };
 
-  // Starts the host with no rules in force, so every tool call of the model holds, on a scripted
-  // model a test can carry across a restart.
-  const startHeldModelHost = async (scripted: ReturnType<typeof buildScriptedProvider>) => {
+  // Starts the host with the given rules, or none, so every tool call of the model holds, on a
+  // scripted model a test can carry across a restart.
+  const startHeldModelHost = async (
+    scripted: ReturnType<typeof buildScriptedProvider>,
+    heldRules: readonly NixieRule[] = [],
+  ) => {
     const model = {
       provider: scripted.provider,
       system: 'Answer briefly.',
       contextWindow: 200_000,
     };
 
-    const started = await startNixie({ ...config, rules: [] }, { clock, model });
+    const started = await startNixie({ ...config, rules: heldRules }, { clock, model });
 
     invariant(started.kind === 'running', 'the host did not start');
     onTestFinished(() => started.stop());
@@ -1827,3 +1831,142 @@ test.each([
     });
   },
 );
+
+test.each([
+  [
+    'task',
+    {
+      kind: 'denied',
+      reason:
+        'the rule deny-task-notes refuses notebook.write (Tasks keep out of the notebook now.)',
+    },
+  ],
+  ['conversation', { kind: 'done', value: expect.objectContaining({ kind: 'written' }) }],
+] as const)(
+  'it asks the rules in force again when the owner approves a %s call held before a restart',
+  async (context, settlement) => {
+    const ctx = setupTest();
+
+    ctx.install();
+
+    const askRules = ctx.readRulesFolder(
+      ['ask-notes:', '  outcome: ask', '  tools: [notebook.write]'].join('\n'),
+    );
+
+    invariant(askRules.kind === 'parsed', 'the first rules folder did not parse');
+
+    const first = await startNixie({ ...ctx.config, rules: askRules.rules }, { clock: ctx.clock });
+
+    invariant(first.kind === 'running', 'the first host did not start');
+
+    const firstAssistant = first.actors().find((actor) => actor.role === 'assistant');
+
+    invariant(firstAssistant, 'no assistant actor');
+
+    const caller =
+      context === 'task'
+        ? first.client(firstAssistant, { taskID: crypto.randomUUID() })
+        : first.client(firstAssistant);
+
+    const held = await caller.call('notebook.write', {
+      title: 'seed order',
+      body: 'beans, kale',
+      tags: [],
+      isPrivate: false,
+    });
+
+    await first.stop();
+
+    const denyRules = ctx.readRulesFolder(
+      [
+        'ask-notes:',
+        '  outcome: ask',
+        '  tools: [notebook.write]',
+        'deny-task-notes:',
+        '  outcome: deny',
+        '  tools: [notebook.write]',
+        '  contexts: [task]',
+        '  note: Tasks keep out of the notebook now.',
+      ].join('\n'),
+    );
+
+    invariant(denyRules.kind === 'parsed', 'the second rules folder did not parse');
+
+    const second = await startNixie(
+      { ...ctx.config, rules: denyRules.rules },
+      { clock: ctx.clock },
+    );
+
+    invariant(second.kind === 'running', 'the second host did not start');
+    onTestFinished(() => second.stop());
+
+    const owner = second.actors().find((actor) => actor.role === 'owner');
+
+    invariant(owner, 'no owner actor');
+
+    const holdID = held.kind === 'held' ? held.holdID : 'not held';
+
+    const answered = await second.settle(owner, holdID, 'approve');
+
+    expect(answered).toStrictEqual(settlement);
+  },
+);
+
+test('it tells the model once after a restart that the rules now refuse the call the owner approved', async () => {
+  const ctx = setupTest();
+
+  const scripted = buildScriptedProvider([
+    {
+      calls: [
+        { name: 'memory_remember', input: { text: 'The owner keeps bees.', subject: 'owner' } },
+      ],
+      stop: 'calls',
+    },
+    { text: 'That waits for your approval.' },
+    { text: 'Understood.' },
+  ]);
+
+  ctx.install();
+
+  const denyRules = ctx.readRulesFolder(
+    [
+      'deny-memory:',
+      '  outcome: deny',
+      '  tools: [memory.remember]',
+      '  note: The owner keeps their own notes now.',
+    ].join('\n'),
+  );
+
+  invariant(denyRules.kind === 'parsed', 'the rules folder did not parse');
+
+  const first = await ctx.startHeldModelHost(scripted);
+
+  await first.client.call('conversation.post', { text: 'I keep bees.' });
+  await first.runTurns();
+  await first.stop();
+
+  const second = await ctx.startHeldModelHost(scripted, denyRules.rules);
+
+  const [hold] = second.holds();
+
+  const settlement = await second.settle(hold?.holdID ?? '', 'approve');
+
+  await second.runTurns();
+  await second.runTurns();
+
+  expect({
+    settlement,
+    requests: scripted.requests.length,
+    last: scripted.requests.at(-1)?.messages.at(-1),
+  }).toStrictEqual({
+    settlement: {
+      kind: 'denied',
+      reason: 'the rule deny-memory refuses memory.remember (The owner keeps their own notes now.)',
+    },
+    requests: 3,
+    last: {
+      role: 'user',
+      text: "Your call to memory.remember that waited for the owner was approved, but the owner's rules now refuse it, so it did not run.",
+    },
+  });
+});
