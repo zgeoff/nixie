@@ -65,23 +65,35 @@ function collectFieldIssues(
   const renamed: string[] = [];
   const unmatched: string[] = [];
 
-  const tools = fields.tools?.map((name) => {
+  const tools = fields.tools?.flatMap((name) => {
     if (name.includes('/')) {
       unmatched.push(
         `tools names the variant ${name}, but this release's operations have no variants; name the operation before the /`,
       );
 
-      return name;
+      return [name];
     }
 
     if (name.includes('*')) {
-      if (!isAssistantPattern(catalog, name)) {
-        unmatched.push(
-          `tools names ${name}, which matches no operation of this release; name a pattern or an operation the grants list, such as notebook.*`,
-        );
+      if (isAssistantPattern(catalog, name)) {
+        return [name];
       }
 
-      return name;
+      const operations = collectRenamedOperations(catalog, name);
+
+      if (operations.length === 0) {
+        unmatched.push(
+          `tools names ${name}, which matches no operation of this release; name a pattern or an operation the grants list, such as memory.*`,
+        );
+
+        return [name];
+      }
+
+      renamed.push(
+        `${name} matches v1's names for ${operations.join(', ')}, so the rule names those, and no operation v1 didn't have`,
+      );
+
+      return operations;
     }
 
     const old = catalog.has(name) ? undefined : V1_TOOL_NAMES[name];
@@ -89,7 +101,7 @@ function collectFieldIssues(
     if (old?.kind === 'renamed') {
       renamed.push(`${name} is v1's name for ${old.operation}, so the rule names ${old.operation}`);
 
-      return old.operation;
+      return [old.operation];
     }
 
     if (!catalog.has(name)) {
@@ -102,7 +114,7 @@ function collectFieldIssues(
       );
     }
 
-    return name;
+    return [name];
   });
 
   for (const task of fields.tasks ?? []) {
@@ -148,6 +160,16 @@ function collectFieldIssues(
 function isAssistantPattern(catalog: RuleCatalog, pattern: string): boolean {
   return [...catalog].some(
     ([operation, entry]) => entry.isAssistant && isPatternMatch(pattern, operation),
+  );
+}
+
+// The operations of v1's renamed tools that a v1 pattern matched, such as task.* for tasks.start,
+// and never an operation v1 didn't have.
+function collectRenamedOperations(catalog: RuleCatalog, pattern: string): readonly string[] {
+  return Object.entries(V1_TOOL_NAMES).flatMap(([v1Name, entry]) =>
+    entry.kind === 'renamed' && isPatternMatch(pattern, v1Name) && catalog.has(entry.operation)
+      ? [entry.operation]
+      : [],
   );
 }
 

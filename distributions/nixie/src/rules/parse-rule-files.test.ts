@@ -482,7 +482,7 @@ test("it reads a v1 tool pattern in an allow rule's except block as a carve-out 
 test.each([
   [
     'mail.*',
-    'deny-tools: tools names mail.*, which matches no operation of this release; name a pattern or an operation the grants list, such as notebook.*',
+    'deny-tools: tools names mail.*, which matches no operation of this release; name a pattern or an operation the grants list, such as memory.*',
   ],
   [
     'memory.pin/unpin',
@@ -496,5 +496,73 @@ test.each([
   expect(parsed).toStrictEqual({
     kind: 'refused',
     problems: [{ path: 'rules/v1.yaml', reason }],
+  });
+});
+
+test.each([
+  ['deny', 'tasks.start', { kind: 'deny', reason: 'the rule task-rule refuses tasks.start' }],
+  ['ask', 'tasks.jobs', { kind: 'hold', reason: 'the rule task-rule asks before tasks.jobs' }],
+  ['allow', 'tasks.stop', { kind: 'allow' }],
+  ['deny', 'tasks.send', { kind: 'hold', reason: 'no rule allows tasks.send' }],
+] as const)(
+  "it reads v1's task.* in a %s rule as the task operations v1 had, so %s gets its decision",
+  (outcome, operation, decision) => {
+    const parsed = parseRuleFiles(
+      new Map([['rules/v1.yaml', `task-rule:\n  outcome: ${outcome}\n  tools: [task.*]\n`]]),
+    );
+
+    const rules = parsed.kind === 'parsed' ? parsed.rules : [];
+    const call = buildMockRuleCall({ operation, effects: ['write'], input: {} });
+
+    expect({
+      parsed:
+        parsed.kind === 'parsed' ? { tools: rules[0]?.tools, warnings: parsed.warnings } : parsed,
+      decision: pickRuleDecision(rules, call),
+    }).toStrictEqual({
+      parsed: {
+        tools: [
+          'tasks.start',
+          'tasks.list',
+          'tasks.stop',
+          'tasks.message',
+          'tasks.schedule',
+          'tasks.unschedule',
+          'tasks.jobs',
+        ],
+        warnings: [
+          {
+            path: 'rules/v1.yaml',
+            ruleID: 'task-rule',
+            message:
+              "task.* matches v1's names for tasks.start, tasks.list, tasks.stop, tasks.message, tasks.schedule, tasks.unschedule, tasks.jobs, so the rule names those, and no operation v1 didn't have",
+          },
+        ],
+      },
+      decision,
+    });
+  },
+);
+
+test("it reads v1's reminder.* and skill.* in an allow rule as the operations v1 had", () => {
+  const parsed = parseRuleFiles(
+    new Map([['rules/v1.yaml', 'allow-v1:\n  outcome: allow\n  tools: [reminder.*, skill.*]\n']]),
+  );
+
+  expect(parsed).toMatchObject({
+    kind: 'parsed',
+    rules: [
+      {
+        id: 'allow-v1',
+        tools: [
+          'reminders.set',
+          'reminders.list',
+          'reminders.cancel',
+          'skills.read',
+          'skills.write',
+          'skills.edit',
+          'skills.retire',
+        ],
+      },
+    ],
   });
 });
