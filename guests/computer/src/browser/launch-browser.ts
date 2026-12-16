@@ -64,6 +64,9 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
       // visitor's
       '--disable-blink-features=AutomationControlled',
       '--password-store=basic',
+
+      // the computer stops Chromium without closing it, and the next start would offer to restore
+      '--hide-crash-restore-bubble',
       '--disable-features=WebRtcHideLocalIpsWithMdns,PasswordManagerOnboarding,AutofillServerCommunication',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',
