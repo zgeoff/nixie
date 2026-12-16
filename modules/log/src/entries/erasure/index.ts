@@ -48,3 +48,6 @@ export type {
 } from '../../erasure/make-erasure-runner';
 
 export { makeErasureRunner } from '../../erasure/make-erasure-runner';
+export type { ForgetCoverage } from '../../export/types';
+export { isForgetCovered } from '../../export/is-forget-covered';
+export { readForgetCoverage } from '../../export/read-forget-coverage';

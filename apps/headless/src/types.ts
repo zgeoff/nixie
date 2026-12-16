@@ -1,0 +1,52 @@
+import type { Operation, Parsed, ReminderOperations } from '@heynixie/handoff/runtime';
+
+export interface Actor {
+  readonly id: string;
+  readonly role: string;
+}
+
+export type Decision =
+  | { readonly kind: 'allow' }
+  | { readonly kind: 'deny'; readonly reason: string };
+
+export type HeadlessOperations = ReminderOperations;
+
+export type OperationName = keyof HeadlessOperations & string;
+
+export type InputOf<Op> = Op extends { readonly parse: (input: unknown) => Parsed<infer Input> }
+  ? Input
+  : never;
+
+export type OutputOf<Op> = Op extends { readonly run: (input: never) => Promise<infer Output> }
+  ? Output
+  : never;
+
+// Each operation's input and output, read off the operations the feature supplies.
+export type OperationShapes = {
+  readonly [Name in OperationName]: {
+    readonly input: InputOf<HeadlessOperations[Name]>;
+    readonly output: OutputOf<HeadlessOperations[Name]>;
+  };
+};
+
+// The same operations, indexed so that a generic name keeps its input and output together.
+export type OperationTable = {
+  readonly [Name in OperationName]: Operation<
+    OperationShapes[Name]['input'],
+    OperationShapes[Name]['output']
+  >;
+};
+
+export type CallResult<Output> =
+  | { readonly kind: 'done'; readonly value: Output }
+  | { readonly kind: 'denied'; readonly reason: string }
+  | { readonly kind: 'invalid'; readonly issue: string }
+  | { readonly kind: 'failed'; readonly reason: string }
+  | { readonly kind: 'stopped' };
+
+export interface Client {
+  readonly call: <Name extends OperationName>(
+    operation: Name,
+    input: OperationShapes[Name]['input'],
+  ) => Promise<CallResult<OperationShapes[Name]['output']>>;
+}
