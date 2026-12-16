@@ -2,6 +2,7 @@ export type { TestDestination } from './build-test-destination';
 export { buildTestDestination } from './build-test-destination';
 export { buildTestArmedRow } from './build-test-armed-row';
 export { readTestFolderDigests } from './read-test-folder-digests';
+export { seedTestLostMemoryTable } from './seed-test-lost-memory-table';
 export { seedTestExtraRecordKey } from './seed-test-extra-record-key';
 export { seedTestLostReminderVersion } from './seed-test-lost-reminder-version';
 export { seedTestLostTriggerDefinition } from './seed-test-lost-trigger-definition';

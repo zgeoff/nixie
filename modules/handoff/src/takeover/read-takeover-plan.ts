@@ -7,6 +7,7 @@ import {
   reminderSetCodec,
   reminderUpdatedCodec,
 } from '@heynixie/reminders';
+import type { HoldSource } from '@heynixie/tasks/task';
 import { conversationTaskID, readTaskGate } from '@heynixie/tasks/task';
 import type { TriggersTables } from '@heynixie/triggers/source';
 import { readArmedDefinitions, readSpentOneShots } from '@heynixie/triggers/source';
@@ -19,17 +20,22 @@ import { pickTakeover } from './pick-takeover';
 
 export type TakeoverPlan = TakeoverPick | TakeoverPickRefusal | Refused<'source-held'>;
 
-// Reads the pending one-time reminders of a stopped v1 copy with v1's own readers. A reminder that
-// v1 holds back, for nixie's pause or the spending stop, refuses the whole takeover, so v2 cannot
-// deliver it before v1 would have.
-export async function readTakeoverPlan(db: Kysely<unknown>): Promise<TakeoverPlan> {
+// Reads a stopped v1 copy's pending one-time reminders with v1's own readers. A v1 hold refuses the
+// takeover, so v2 never delivers early: nixie's pause through v1's gate, and each feature's hold,
+// such as the spending stop, through the hold sources the caller passes as v1's server would.
+export async function readTakeoverPlan(
+  db: Kysely<unknown>,
+  holdSources: readonly HoldSource[],
+): Promise<TakeoverPlan> {
   const gate = await readTaskGate(db, conversationTaskID, 'conversation_trigger');
 
-  if (!gate.open) {
+  const held = gate.open ? await readHeldReason(db, holdSources) : gate.reason;
+
+  if (held !== null) {
     return {
       kind: 'refused',
       code: 'source-held',
-      reason: `v1 holds its reminders back for ${gate.reason}; resume v1, stop it cleanly, then hand off again`,
+      reason: `v1 holds its reminders back for ${held}; resume v1, stop it cleanly, then hand off again`,
     };
   }
 
@@ -51,6 +57,25 @@ export async function readTakeoverPlan(db: Kysely<unknown>): Promise<TakeoverPla
   });
 }
 
+async function readHeldReason(
+  db: Kysely<unknown>,
+  holdSources: readonly HoldSource[],
+): Promise<string | null> {
+  for (const source of holdSources) {
+    const [row] = await readQueryRows(
+      sql`select ${source.check(sql`${conversationTaskID}`)} as held`,
+      db,
+      z.object({ held: z.number() }),
+    );
+
+    if (row !== undefined && row.held !== 0) {
+      return source.reason;
+    }
+  }
+
+  return null;
+}
+
 async function readLoggedReminders(db: Kysely<unknown>): Promise<readonly LoggedReminder[]> {
   const rows = await db
     .$extendTables<LogTables>()
@@ -64,24 +89,28 @@ async function readLoggedReminders(db: Kysely<unknown>): Promise<readonly Logged
     .orderBy('sequence')
     .execute();
 
-  const newest = new Map<string, string | null>();
+  const newest = new Map<string, LoggedReminder>();
 
   for (const row of rows) {
     const payload = parseJSONObject(row.payload);
 
     if (row.kind === reminderCancelledCodec.kind) {
-      newest.set(reminderCancelledCodec.decode(payload).reminderID, null);
+      const reminderID = reminderCancelledCodec.decode(payload).reminderID;
+
+      newest.set(reminderID, { reminderID, hash: null, at: null });
     } else {
       const set =
         row.kind === reminderSetCodec.kind
           ? reminderSetCodec.decode(payload)
           : reminderUpdatedCodec.decode(payload);
 
-      newest.set(set.reminderID, set.hash);
+      const at = 'at' in set.trigger ? set.trigger.at : null;
+
+      newest.set(set.reminderID, { reminderID: set.reminderID, hash: set.hash, at });
     }
   }
 
-  return [...newest].map(([reminderID, hash]) => ({ reminderID, hash }));
+  return [...newest.values()];
 }
 
 async function readFiredKeys(db: Kysely<unknown>): Promise<ReadonlySet<string>> {

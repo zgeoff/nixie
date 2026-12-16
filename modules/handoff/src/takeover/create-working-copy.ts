@@ -1,12 +1,20 @@
-import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { readQueryRows } from '@heynixie/db/database';
+import { readOpenErasures } from '@heynixie/log/erasure';
 import type { Definitions, RecordInput } from '@heynixie/log/records';
 import {
   logProjections,
   withWriteTransaction,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
-import { getDataFilePath, startWriter } from '@heynixie/log/storage';
+import {
+  checkDatabaseCopies,
+  getDataFilePath,
+  localDataStorage,
+  startWriter,
+} from '@heynixie/log/storage';
+import type { HoldSource } from '@heynixie/tasks/task';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -45,6 +53,10 @@ export interface TakeoverOptions {
 
   // the fingerprint the operator took from the final stopped v1 folder, independently of this call
   readonly expectedSource: SourceFingerprint;
+
+  // the holds that v1's enabled features add to its gate, as v1's server registers them, such as
+  // the spending stop's; an empty list when no such feature is on
+  readonly holdSources: readonly HoldSource[];
 }
 
 export type Takeover =
@@ -61,24 +73,34 @@ const fingerprintSchema = z.object({ 'nixie.db': digestSchema, 'keys.db': digest
 // Copies a stopped v1 data folder into a new working copy, once. It holds v1's own writer lock from
 // before the first read of the source until the copy is in place, checks the copy before it writes
 // to it, and records what it took in one transaction before one rename makes the copy visible.
-export async function createWorkingCopy(options: TakeoverOptions): Promise<Takeover> {
+export function createWorkingCopy(options: TakeoverOptions): Promise<Takeover> {
   const expected = fingerprintSchema.safeParse(options.expectedSource);
 
   if (!expected.success) {
-    return {
+    return Promise.resolve({
       kind: 'refused',
       code: 'expected-source-invalid',
       reason: 'give expectedSource the lowercase SHA-256 hex of nixie.db and keys.db',
-    };
-  }
-
-  const deploymentKey = await readDeploymentKey(options.keyFile);
-
-  if (deploymentKey.kind === 'refused') {
-    return deploymentKey;
+    });
   }
 
   return withIOFailure(async (): Promise<Takeover> => {
+    const deploymentKey = await readDeploymentKey(options.keyFile);
+
+    if (deploymentKey.kind === 'refused') {
+      return deploymentKey;
+    }
+
+    const isInSource = await probeTargetInSource(options.sourceDir, options.dataDir);
+
+    if (isInSource) {
+      return {
+        kind: 'refused',
+        code: 'target-in-source',
+        reason: `${options.dataDir} is the v1 folder or lies inside it; choose a path outside ${options.sourceDir}`,
+      };
+    }
+
     const early = await readTargetRefusal(options.dataDir);
 
     if (early !== null) {
@@ -101,6 +123,30 @@ export async function createWorkingCopy(options: TakeoverOptions): Promise<Takeo
       lock.release();
     }
   });
+}
+
+// Compares real paths, so a link or a relative path to the v1 folder is caught before anything opens.
+// The target need not exist yet, so its parent's real path stands in for it. A path that does not
+// exist is compared as written.
+async function probeTargetInSource(sourceDir: string, dataDir: string): Promise<boolean> {
+  const source = await readRealPath(sourceDir);
+  const parent = await readRealPath(dirname(resolve(dataDir)));
+
+  const path = relative(source, join(parent, basename(dataDir)));
+
+  return path === '' || (path.split(sep)[0] !== '..' && !isAbsolute(path));
+}
+
+async function readRealPath(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return resolve(path);
+    }
+
+    throw error;
+  }
 }
 
 async function createLockedCopy(
@@ -130,15 +176,20 @@ async function createLockedCopy(
     };
   }
 
-  const stagingDir = `${options.dataDir}.handoff`;
-
-  await rm(stagingDir, { recursive: true, force: true });
-  await mkdir(stagingDir);
+  // A fresh folder that only this call owns, beside the target so the rename stays on one file
+  // system. mkdtemp makes it with mode 0700. Nothing else at a similar path is opened or removed.
+  const stagingDir = await mkdtemp(`${options.dataDir}.handoff-`);
 
   try {
     await writeStagedFiles(options.sourceDir, stagingDir, digests);
 
-    const staged = await writeStagedTakeover({ stagingDir, deploymentKey, digests });
+    const staged = await writeStagedTakeover({
+      stagingDir,
+      target: basename(options.dataDir),
+      deploymentKey,
+      digests,
+      holdSources: options.holdSources,
+    });
 
     if (staged.kind === 'refused') {
       await rm(stagingDir, { recursive: true, force: true });
@@ -181,8 +232,10 @@ async function writeStagedFiles(
 
 interface StagedTakeover {
   readonly stagingDir: string;
+  readonly target: string;
   readonly deploymentKey: CryptoKey;
   readonly digests: SourceFingerprint;
+  readonly holdSources: readonly HoldSource[];
 }
 
 async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
@@ -192,10 +245,34 @@ async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
     return refusal;
   }
 
+  const copies = await checkDatabaseCopies({
+    storage: localDataStorage,
+    directory: staged.stagingDir,
+    deploymentKey: staged.deploymentKey,
+    sampleSize: Number.MAX_SAFE_INTEGER,
+  });
+
+  if (copies.status === 'failed') {
+    return {
+      kind: 'refused',
+      code: 'copy-damaged',
+      reason: `the stopped v1 databases fail v1's own copy check: ${copies.problems.join('; ')}`,
+    };
+  }
+
   const read = await withDataFiles(staged.stagingDir, async (reader) => ({
-    plan: await readTakeoverPlan(reader.db),
+    openErasures: await readOpenErasures({ writer: reader }),
+    plan: await readTakeoverPlan(reader.db, staged.holdSources),
     head: await readHead(reader.db),
   }));
+
+  if (read.openErasures.length > 0) {
+    return {
+      kind: 'refused',
+      code: 'erasure-open',
+      reason: `v1 has ${String(read.openErasures.length)} erasures it has not finished; start v1 so it finishes them, stop it cleanly, then hand off`,
+    };
+  }
 
   if (read.plan.kind === 'refused') {
     return read.plan;
@@ -210,6 +287,7 @@ async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
       kind: handoffCommittedCodec.kind,
       definitions,
       payload: handoffCommittedCodec.encode({
+        target: staged.target,
         sourceDigests: staged.digests,
         sourceHead: read.head.sequence,
         taken: plan.taken.map((occurrence) => occurrence.key),

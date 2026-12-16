@@ -1,6 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import type { Destination } from '@heynixie/handoff/runtime';
 import { createWorkingCopy } from '@heynixie/handoff/takeover';
 import { buildTestDestination, startTestSource } from '@heynixie/handoff/test-utils';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import {
+  buildTestErasable,
+  buildTestErasureEffects,
+  readTestRecordRows,
+} from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { startHeadless } from './start-headless';
 
@@ -9,6 +16,25 @@ async function setupTest() {
 
   const receiver = buildTestDestination();
 
+  // holds each accept until release, once isHeld is set
+  const gate = {
+    accepting: Promise.withResolvers<void>(),
+    release: Promise.withResolvers<void>(),
+    isHeld: false,
+  };
+
+  const destination: Destination = {
+    accept: async (delivery, signal) => {
+      gate.accepting.resolve();
+
+      if (gate.isHeld) {
+        await gate.release.promise;
+      }
+
+      return receiver.destination.accept(delivery, signal);
+    },
+  };
+
   const start = async (options: { dataDir?: string; keyFile?: string } = {}) => {
     const started = await startHeadless(
       {
@@ -16,7 +42,7 @@ async function setupTest() {
         keyFile: options.keyFile ?? source.keyFile,
         everyMs: 3_600_000,
       },
-      { destination: receiver.destination, clock: source.clock, logger: () => {} },
+      { destination, clock: source.clock, logger: () => {} },
     );
 
     onTestFinished(() => (started.kind === 'running' ? started.host.stop() : undefined));
@@ -27,12 +53,41 @@ async function setupTest() {
   return {
     source,
     receiver,
+    gate,
+
+    // forgets one record in the source through v1's own erasure runner
+    forget: async (sequence: number) => {
+      const rows = await readTestRecordRows(source.writer);
+
+      const keyID = rows.find((row) => row.sequence === sequence)?.key_id;
+
+      invariant(typeof keyID === 'string', `the record ${String(sequence)} has no key`);
+
+      const runner = makeErasureRunner({
+        log: source.log,
+        definitions: () => ({ snapshotHash: 'sha256:test' }),
+        effects: buildTestErasureEffects().effects,
+      });
+
+      const handle = runner.register(
+        buildTestErasable({
+          kind: 'record',
+          childKind: 'image',
+          events: [],
+          targets: [{ id: String(sequence), keyIDs: [keyID], childIDs: [] }],
+        }),
+      );
+
+      await handle.begin({ id: String(sequence) }, { by: 'user' });
+      await handle.finish(String(sequence));
+    },
     createWorkingCopy: async () =>
       createWorkingCopy({
         sourceDir: source.sourceDir,
         dataDir: source.dataDir,
         keyFile: source.keyFile,
         expectedSource: await source.readFingerprint(),
+        holdSources: [],
       }),
     startHeadless: start,
     startHost: async () => {
@@ -66,10 +121,10 @@ test('it delivers the taken reminder once it is due, under v1 key', async () => 
   ctx.source.clock.advance(300_000);
 
   const result = await host
-    .client({ id: 'operator-1', role: 'operator' })
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.pending', 'reminders.deliver_due'])
     .call('reminders.deliver_due', {});
 
-  expect(result).toStrictEqual({ kind: 'done', value: { sent: [pending.key] } });
+  expect(result).toStrictEqual({ kind: 'done', value: { sent: [pending.key], failed: [] } });
 });
 
 test('it hands the destination the key, the note and the due time', async () => {
@@ -110,7 +165,7 @@ test('it holds a reminder back until it is due', async () => {
   await host.tick();
 
   const result = await host
-    .client({ id: 'operator-1', role: 'operator' })
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.pending', 'reminders.deliver_due'])
     .call('reminders.pending', {});
 
   expect(result).toStrictEqual({
@@ -134,10 +189,10 @@ test('it sends the same key again after a failure between acceptance and its rec
   ctx.source.clock.advance(300_000);
   ctx.receiver.failAfterNextAccept();
 
-  await host.tick().catch(() => {});
+  await host.tick();
 
   const result = await host
-    .client({ id: 'operator-1', role: 'operator' })
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.pending', 'reminders.deliver_due'])
     .call('reminders.deliver_due', {});
 
   expect({
@@ -145,17 +200,19 @@ test('it sends the same key again after a failure between acceptance and its rec
     requests: ctx.receiver.requests.map((delivery) => delivery.key),
     held: [...ctx.receiver.held],
   }).toStrictEqual({
-    result: { kind: 'done', value: { sent: [pending.key] } },
+    result: { kind: 'done', value: { sent: [pending.key], failed: [] } },
     requests: [pending.key, pending.key],
     held: [pending.key],
   });
 });
 
-test('it answers a call whose delivery fails with the reason', async () => {
+test('it answers a call whose delivery fails with the key it could not send', async () => {
   const ctx = await setupTest();
 
   await ctx.source.writeSealedMessage('Pack the tent.');
-  await ctx.source.setReminder('Unload the kiln.', '2027-03-09T00:05:00.000Z');
+
+  const pending = await ctx.source.setReminder('Unload the kiln.', '2027-03-09T00:05:00.000Z');
+
   await ctx.source.stop();
   await ctx.createWorkingCopy();
 
@@ -165,13 +222,10 @@ test('it answers a call whose delivery fails with the reason', async () => {
   ctx.receiver.failAfterNextAccept();
 
   const result = await host
-    .client({ id: 'operator-1', role: 'operator' })
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.deliver_due'])
     .call('reminders.deliver_due', {});
 
-  expect(result).toStrictEqual({
-    kind: 'failed',
-    reason: 'the destination failed after it kept the key',
-  });
+  expect(result).toStrictEqual({ kind: 'done', value: { sent: [], failed: [pending.key] } });
 });
 
 test('it sends nothing again after a restart once the destination answered', async () => {
@@ -211,14 +265,17 @@ test('it denies a write call from an actor the policy refuses, and runs nothing'
   ctx.source.clock.advance(300_000);
 
   const result = await host
-    .client({ id: 'guest-1', role: 'guest' })
+    .client({ id: 'guest-1', role: 'guest' }, ['reminders.deliver_due'])
     .call('reminders.deliver_due', {});
 
   expect({
     result,
     requests: ctx.receiver.requests,
     pending: await host
-      .client({ id: 'operator-1', role: 'operator' })
+      .client({ id: 'operator-1', role: 'operator' }, [
+        'reminders.pending',
+        'reminders.deliver_due',
+      ])
       .call('reminders.pending', {}),
   }).toStrictEqual({
     result: { kind: 'denied', reason: 'only the operator may call reminders.deliver_due' },
@@ -227,7 +284,7 @@ test('it denies a write call from an actor the policy refuses, and runs nothing'
   });
 });
 
-test('it waits for an admitted call before it stops, and refuses calls after', async () => {
+test('it answers stopped to a delivery whose policy had not answered when stop began', async () => {
   const ctx = await setupTest();
 
   await ctx.source.writeSealedMessage('Pack the tent.');
@@ -237,18 +294,115 @@ test('it waits for an admitted call before it stops, and refuses calls after', a
 
   const host = await ctx.startHost();
 
-  const admitted = host
-    .client({ id: 'operator-1', role: 'operator' })
-    .call('reminders.pending', {});
+  ctx.source.clock.advance(300_000);
+
+  const call = host
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.deliver_due'])
+    .call('reminders.deliver_due', {});
 
   await host.stop();
 
-  const results = [
-    await admitted,
-    await host.client({ id: 'operator-1', role: 'operator' }).call('reminders.pending', {}),
-  ];
+  expect({ result: await call, requests: ctx.receiver.requests }).toStrictEqual({
+    result: { kind: 'stopped' },
+    requests: [],
+  });
+});
 
-  expect(results.map((result) => result.kind)).toStrictEqual(['done', 'stopped']);
+test('it finishes a delivery that was sending when stop began, and returns what it sent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+
+  const pending = await ctx.source.setReminder('Unload the kiln.', '2027-03-09T00:05:00.000Z');
+
+  await ctx.source.stop();
+  await ctx.createWorkingCopy();
+
+  const host = await ctx.startHost();
+
+  ctx.source.clock.advance(300_000);
+
+  ctx.gate.isHeld = true;
+
+  const call = host
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.deliver_due'])
+    .call('reminders.deliver_due', {});
+
+  await ctx.gate.accepting.promise;
+
+  const stopping = host.stop();
+
+  ctx.gate.release.resolve();
+
+  await stopping;
+
+  expect({ result: await call, held: [...ctx.receiver.held] }).toStrictEqual({
+    result: { kind: 'done', value: { sent: [pending.key], failed: [] } },
+    held: [pending.key],
+  });
+});
+
+test('it answers stopped to a call made after stop', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+  await ctx.createWorkingCopy();
+
+  const host = await ctx.startHost();
+
+  await host.stop();
+
+  const result = await host
+    .client({ id: 'operator-1', role: 'operator' }, ['reminders.pending'])
+    .call('reminders.pending', {});
+
+  expect(result).toStrictEqual({ kind: 'stopped' });
+});
+
+test('it reads v1 history for the operator, a forgotten message as forgotten and no text', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.source.writeSealedMessage('Pack the tent.');
+  const lost = await ctx.source.writeSealedMessage('Mend the sail.');
+
+  await ctx.forget(lost);
+  await ctx.source.stop();
+  await ctx.createWorkingCopy();
+
+  const host = await ctx.startHost();
+
+  const result = await host
+    .client({ id: 'operator-1', role: 'operator' }, ['history.read'])
+    .call('history.read', { afterSequence: kept - 1, limit: 2 });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: {
+      records: [
+        { sequence: kept, kind: 'owner_message', content: 'readable' },
+        { sequence: lost, kind: 'owner_message', content: 'forgotten' },
+      ],
+    },
+  });
+});
+
+test('it denies history to an actor who is not the operator', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+  await ctx.createWorkingCopy();
+
+  const host = await ctx.startHost();
+
+  const result = await host
+    .client({ id: 'guest-1', role: 'guest' }, ['history.read'])
+    .call('history.read', { afterSequence: 0, limit: 10 });
+
+  expect(result).toStrictEqual({
+    kind: 'denied',
+    reason: 'only the operator may call history.read',
+  });
 });
 
 test('it refuses a folder that no takeover committed', async () => {
@@ -259,7 +413,11 @@ test('it refuses a folder that no takeover committed', async () => {
 
   const started = await ctx.startHeadless({ dataDir: ctx.source.sourceDir });
 
-  expect(started).toMatchObject({ kind: 'refused', code: 'not-handed-off' });
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    code: 'not-handed-off',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a second host on the same working copy', async () => {
@@ -272,7 +430,11 @@ test('it refuses a second host on the same working copy', async () => {
 
   const started = await ctx.startHeadless();
 
-  expect(started).toMatchObject({ kind: 'refused', code: 'writer-held' });
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    code: 'writer-held',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a deployment key that does not open the working copy', async () => {
@@ -284,5 +446,9 @@ test('it refuses a deployment key that does not open the working copy', async ()
 
   const started = await ctx.startHeadless({ keyFile: ctx.source.otherKeyFile });
 
-  expect(started).toMatchObject({ kind: 'refused', code: 'key-mismatch' });
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    code: 'key-mismatch',
+    reason: expect.any(String),
+  });
 });

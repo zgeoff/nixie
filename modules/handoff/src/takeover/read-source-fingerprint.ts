@@ -6,7 +6,9 @@ import { readSourceRefusal } from './read-source-refusal';
 
 export type FingerprintRead =
   | { readonly kind: 'read'; readonly fingerprint: SourceFingerprint }
-  | Refused<'files-missing' | 'io-failed' | 'source-not-stopped' | 'source-running'>;
+  | Refused<
+      'files-missing' | 'io-failed' | 'source-not-stopped' | 'source-restoring' | 'source-running'
+    >;
 
 // The fingerprint the operator takes from the final stopped v1 folder, on its own host, and later
 // hands to the takeover. The takeover compares it with the folder it copies and never derives it

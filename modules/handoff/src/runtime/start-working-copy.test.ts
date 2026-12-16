@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { cp } from 'node:fs/promises';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { createWorkingCopy } from '../takeover/create-working-copy';
@@ -28,6 +29,7 @@ async function setupTest() {
         dataDir: source.dataDir,
         keyFile: source.keyFile,
         expectedSource: await source.readFingerprint(),
+        holdSources: [],
       }),
     startWorkingCopy: start,
     readOpenedLog: async () => {
@@ -79,7 +81,7 @@ test('it appends the next record after the takeover records', async () => {
   expect(added?.sequence).toBe((before.at(-1)?.record.sequence ?? 0) + 1);
 });
 
-test('it leaves the working copy as it found it when it refuses a key', async () => {
+test('it leaves both databases of the working copy unchanged when it refuses a key', async () => {
   const ctx = await setupTest();
 
   await ctx.source.writeSealedMessage('Pack the tent.');
@@ -92,5 +94,32 @@ test('it leaves the working copy as it found it when it refuses a key', async ()
 
   const after = await readTestFolderDigests(ctx.source.dataDir);
 
-  expect(after).toStrictEqual(before);
+  expect({ nixie: after['nixie.db'], keys: after['keys.db'] }).toStrictEqual({
+    nixie: before['nixie.db'],
+    keys: before['keys.db'],
+  });
+});
+
+test('it refuses a committed copy under another folder name than the takeover published', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+  await ctx.createWorkingCopy();
+
+  const staged = `${ctx.source.dataDir}.handoff-Kq81Zt`;
+
+  await cp(ctx.source.dataDir, staged, { recursive: true });
+
+  const opened = await startWorkingCopy({
+    dataDir: staged,
+    keyFile: ctx.source.keyFile,
+    clock: ctx.source.clock,
+  });
+
+  expect(opened).toStrictEqual({
+    kind: 'refused',
+    code: 'target-mismatch',
+    reason: expect.any(String),
+  });
 });

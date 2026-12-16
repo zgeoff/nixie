@@ -3,14 +3,14 @@ import { startDatabase } from '@heynixie/db/database';
 import type { Log } from '@heynixie/log/records';
 import { getDataFilePath } from '@heynixie/log/storage';
 
-// Opens both databases of a data folder for reads, with no writer: no lock, no epoch and no
-// migration. Closing the last connection removes the WAL files again, so the folder ends as it began.
+// Opens both databases of a data folder read-only, with no writer: no lock, no epoch, no migration
+// and no change to either database file.
 export async function withDataFiles<T>(
   dataDir: string,
   fn: (reader: Log['writer']) => Promise<T>,
 ): Promise<T> {
-  const db = startDatabase(getDataFilePath(dataDir, 'nixie.db'));
-  const keys = startDatabase(getDataFilePath(dataDir, 'keys.db'), { secureDelete: true });
+  const db = startDatabase(getDataFilePath(dataDir, 'nixie.db'), { readonly: true });
+  const keys = startDatabase(getDataFilePath(dataDir, 'keys.db'), { readonly: true });
 
   try {
     return await fn({

@@ -1,15 +1,16 @@
 import type { Log } from '@heynixie/log/records';
 import { isRecord } from '@zgeoff/std';
-import type { Operation, Parsed, TakenOccurrence } from '../types';
+import type { Destination, Operation, Parsed, TakenOccurrence } from '../types';
 import { readPendingDeliveries } from './read-pending-deliveries';
+import { runDeliveryPass } from './run-delivery-pass';
 
 type EmptyInput = Readonly<Record<string, never>>;
 
+type PassResult = Awaited<ReturnType<typeof runDeliveryPass>>;
+
 export interface ReminderOperationDeps {
   readonly log: Log;
-
-  // one delivery pass, run by the host so that passes never overlap
-  readonly runPass: () => Promise<readonly string[]>;
+  readonly destination: Destination;
 }
 
 export interface ReminderOperations {
@@ -17,26 +18,58 @@ export interface ReminderOperations {
     EmptyInput,
     readonly Pick<TakenOccurrence, 'dueAt' | 'key'>[]
   >;
-  readonly 'reminders.deliver_due': Operation<EmptyInput, { readonly sent: readonly string[] }>;
+  readonly 'reminders.deliver_due': Operation<EmptyInput, PassResult>;
 }
 
-// The calls on the reminders the working copy took over: a read of what is still to deliver, and a
-// pass that delivers what is due now.
-export function buildReminderOperations(deps: ReminderOperationDeps): ReminderOperations {
-  return {
-    'reminders.pending': {
-      parse: parseEmptyInput,
-      run: async () => {
-        const pending = await readPendingDeliveries(deps.log.writer.db);
+export interface ReminderFeature {
+  readonly operations: ReminderOperations;
 
-        return pending.map((occurrence) => ({ key: occurrence.key, dueAt: occurrence.dueAt }));
+  // one timed pass, after any pass already running; it sends nothing when signal aborted first
+  readonly runPass: (signal: AbortSignal) => Promise<PassResult>;
+}
+
+// The calls on the reminders the working copy took over, and the pass that delivers them on a
+// timer. The call and the timer share one queue, so passes never overlap. A deliver_due call that
+// has started finishes its pass even when the host begins to stop.
+export function buildReminderOperations(deps: ReminderOperationDeps): ReminderFeature {
+  const queue = { last: Promise.resolve<unknown>(null) };
+
+  const enqueue = (signal: AbortSignal): Promise<PassResult> => {
+    const next = runAfter(queue.last, () =>
+      signal.aborted
+        ? Promise.resolve({ sent: [], failed: [] })
+        : runDeliveryPass(deps.log, deps.destination, signal),
+    );
+
+    queue.last = next;
+
+    return next;
+  };
+
+  return {
+    operations: {
+      'reminders.pending': {
+        parse: parseEmptyInput,
+        run: async () => {
+          const pending = await readPendingDeliveries(deps.log.writer.db);
+
+          return pending.map((occurrence) => ({ key: occurrence.key, dueAt: occurrence.dueAt }));
+        },
+      },
+      'reminders.deliver_due': {
+        parse: parseEmptyInput,
+        run: () => enqueue(new AbortController().signal),
       },
     },
-    'reminders.deliver_due': {
-      parse: parseEmptyInput,
-      run: async () => ({ sent: await deps.runPass() }),
-    },
+    runPass: enqueue,
   };
+}
+
+// The earlier pass reported its own failure to its own caller, so the next one starts either way.
+async function runAfter<T>(earlier: Promise<unknown>, work: () => Promise<T>): Promise<T> {
+  await Promise.allSettled([earlier]);
+
+  return work();
 }
 
 function parseEmptyInput(input: unknown): Parsed<EmptyInput> {

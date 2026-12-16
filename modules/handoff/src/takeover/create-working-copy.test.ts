@@ -1,12 +1,17 @@
 import { expect, test } from 'bun:test';
-import { cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { startDatabase } from '@heynixie/db/database';
+import { getRestoreMarkerPath } from '@heynixie/log/storage';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
+import type { HoldSource } from '@heynixie/tasks/task';
+import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { readPendingDeliveries } from '../runtime/read-pending-deliveries';
 import {
   readTestFolderDigests,
   seedTestExtraRecordKey,
+  seedTestLostMemoryTable,
   seedTestLostReminderVersion,
   seedTestLostTriggerDefinition,
   seedTestLostTriggerKey,
@@ -15,6 +20,7 @@ import {
 } from '../test-utils';
 import type { SourceFingerprint } from '../types';
 import { createWorkingCopy } from './create-working-copy';
+import { readSourceFingerprint } from './read-source-fingerprint';
 
 async function setupTest() {
   const source = await startTestSource();
@@ -22,15 +28,22 @@ async function setupTest() {
   return {
     source,
     createWorkingCopy: async (
-      options: { keyFile?: string; sourceDir?: string; expectedSource?: SourceFingerprint } = {},
+      options: {
+        keyFile?: string;
+        sourceDir?: string;
+        dataDir?: string;
+        expectedSource?: SourceFingerprint;
+        holdSources?: readonly HoldSource[];
+      } = {},
     ) => {
       const fingerprint = options.expectedSource ?? source.readFingerprint();
 
       return createWorkingCopy({
         sourceDir: options.sourceDir ?? source.sourceDir,
-        dataDir: source.dataDir,
+        dataDir: options.dataDir ?? source.dataDir,
         keyFile: options.keyFile ?? source.keyFile,
         expectedSource: await fingerprint,
+        holdSources: options.holdSources ?? [],
       });
     },
     readPendingDeliveries: async () => {
@@ -115,7 +128,11 @@ test('it refuses a second takeover into a committed working copy without reading
 
   const takeover = await ctx.createWorkingCopy({ expectedSource });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'already-handed-off' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'already-handed-off',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a working copy path that already holds a folder', async () => {
@@ -128,7 +145,11 @@ test('it refuses a working copy path that already holds a folder', async () => {
 
   const takeover = await ctx.createWorkingCopy();
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'target-exists' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'target-exists',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses while v1 still holds its writer lock', async () => {
@@ -140,7 +161,11 @@ test('it refuses while v1 still holds its writer lock', async () => {
     expectedSource: { 'nixie.db': 'a'.repeat(64), 'keys.db': 'b'.repeat(64) },
   });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'source-running' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-running',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a source whose WAL holds pages that v1 never saved', async () => {
@@ -155,7 +180,11 @@ test('it refuses a source whose WAL holds pages that v1 never saved', async () =
     expectedSource: { 'nixie.db': 'a'.repeat(64), 'keys.db': 'b'.repeat(64) },
   });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'source-not-stopped' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-not-stopped',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a source with no key store', async () => {
@@ -170,7 +199,11 @@ test('it refuses a source with no key store', async () => {
     expectedSource: { 'nixie.db': 'a'.repeat(64), 'keys.db': 'b'.repeat(64) },
   });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'files-missing' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'files-missing',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses when the deployment key file is missing', async () => {
@@ -183,7 +216,11 @@ test('it refuses when the deployment key file is missing', async () => {
     keyFile: join(ctx.source.sourceDir, 'no-such-key'),
   });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'key-missing' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'key-missing',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a deployment key that does not open the stored record keys', async () => {
@@ -194,7 +231,11 @@ test('it refuses a deployment key that does not open the stored record keys', as
 
   const takeover = await ctx.createWorkingCopy({ keyFile: ctx.source.otherKeyFile });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'key-mismatch' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'key-mismatch',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a source with no stored record key to check the deployment key against', async () => {
@@ -205,7 +246,11 @@ test('it refuses a source with no stored record key to check the deployment key 
 
   const takeover = await ctx.createWorkingCopy();
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'key-store-empty' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'key-store-empty',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a record key that is gone with no forget or expiry behind it', async () => {
@@ -221,7 +266,11 @@ test('it refuses a record key that is gone with no forget or expiry behind it', 
 
   const takeover = await ctx.createWorkingCopy();
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'key-rows-missing' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'key-rows-missing',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses while nixie is paused, which holds v1 reminders back', async () => {
@@ -234,7 +283,11 @@ test('it refuses while nixie is paused, which holds v1 reminders back', async ()
 
   const takeover = await ctx.createWorkingCopy();
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'source-held' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-held',
+    reason: expect.any(String),
+  });
 });
 
 test('it passes over a re-armed one-shot whose key trigger_keys holds', async () => {
@@ -277,7 +330,11 @@ test('it refuses a re-armed one-shot that the log shows fired and trigger_keys l
 
   const takeover = await ctx.createWorkingCopy();
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'projection-behind' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'projection-behind',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a live reminder that has no trigger definition', async () => {
@@ -293,7 +350,11 @@ test('it refuses a live reminder that has no trigger definition', async () => {
 
   const takeover = await ctx.createWorkingCopy();
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'projection-behind' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'projection-behind',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a reminder whose version reminder_versions lacks', async () => {
@@ -309,7 +370,11 @@ test('it refuses a reminder whose version reminder_versions lacks', async () => 
 
   const takeover = await ctx.createWorkingCopy();
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'content-missing' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'content-missing',
+    reason: expect.any(String),
+  });
 });
 
 test('it leaves no working copy and no staging folder behind a refusal after the copy', async () => {
@@ -327,18 +392,171 @@ test('it leaves no working copy and no staging folder behind a refusal after the
   expect(after.toSorted()).toStrictEqual(before.toSorted());
 });
 
-test('it replaces a staging folder that an interrupted takeover left behind', async () => {
+test.each([
+  { name: 'the old fixed staging name', suffix: '.handoff' },
+  { name: 'the residue of a killed takeover', suffix: '.handoff-Kq81Zt' },
+])('it leaves a folder at $name untouched', async (row) => {
   const ctx = await setupTest();
 
   await ctx.source.writeSealedMessage('Pack the tent.');
   await ctx.source.stop();
 
-  await mkdir(`${ctx.source.dataDir}.handoff`);
-  await writeFile(join(`${ctx.source.dataDir}.handoff`, 'nixie.db'), 'half a copy');
+  const neighbour = `${ctx.source.dataDir}${row.suffix}`;
+
+  await mkdir(neighbour);
+  await writeFile(join(neighbour, 'sentinel.txt'), 'keep me');
+
+  const before = await readTestFolderDigests(neighbour);
+
+  await ctx.createWorkingCopy();
+
+  const after = await readTestFolderDigests(neighbour);
+
+  expect(after).toStrictEqual(before);
+});
+
+test('it hands off a source that sits at the old fixed staging path and leaves it as it was', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  const sourceDir = `${ctx.source.dataDir}.handoff`;
+
+  await rename(ctx.source.sourceDir, sourceDir);
+
+  const before = await readTestFolderDigests(sourceDir);
+  const read = await readSourceFingerprint(sourceDir);
+
+  invariant(read.kind === 'read');
+
+  const takeover = await ctx.createWorkingCopy({ sourceDir, expectedSource: read.fingerprint });
+  const after = await readTestFolderDigests(sourceDir);
+
+  expect({ takeover, after }).toStrictEqual({
+    takeover: { kind: 'handed-off', taken: [], passedOver: [] },
+    after: before,
+  });
+});
+
+test.each([
+  { name: 'the v1 folder itself', path: (sourceDir: string) => sourceDir },
+  { name: 'a folder inside the v1 folder', path: (sourceDir: string) => join(sourceDir, 'copy') },
+])('it refuses $name as the target before it opens anything', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  const before = await readTestFolderDigests(ctx.source.sourceDir);
+  const takeover = await ctx.createWorkingCopy({ dataDir: row.path(ctx.source.sourceDir) });
+  const after = await readTestFolderDigests(ctx.source.sourceDir);
+
+  expect({ takeover, after }).toStrictEqual({
+    takeover: { kind: 'refused', code: 'target-in-source', reason: expect.any(String) },
+    after: before,
+  });
+});
+
+test('it refuses a source that holds a restore v1 has not finished', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  await writeFile(getRestoreMarkerPath(ctx.source.sourceDir), '');
+
+  const takeover = await ctx.createWorkingCopy({
+    expectedSource: { 'nixie.db': 'a'.repeat(64), 'keys.db': 'b'.repeat(64) },
+  });
+
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-restoring',
+    reason: expect.any(String),
+  });
+});
+
+test('it refuses a stored record key that the deployment key does not unwrap', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  await seedTestExtraRecordKey(ctx.source.sourceDir);
 
   const takeover = await ctx.createWorkingCopy();
 
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'key-mismatch',
+    reason: expect.any(String),
+  });
+});
+
+test('it refuses while a hold that a v1 feature adds stands on the conversation', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.setReminder('Unload the kiln.', '2027-03-09T00:05:00.000Z');
+  await ctx.source.stop();
+
+  const takeover = await ctx.createWorkingCopy({
+    holdSources: [{ reason: 'spend', check: () => sql`1`, readSince: () => Promise.resolve(null) }],
+  });
+
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-held',
+    reason: expect.any(String),
+  });
+});
+
+test('it takes over while a feature hold does not stand on the conversation', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  const takeover = await ctx.createWorkingCopy({
+    holdSources: [{ reason: 'spend', check: () => sql`0`, readSince: () => Promise.resolve(null) }],
+  });
+
   expect(takeover).toStrictEqual({ kind: 'handed-off', taken: [], passedOver: [] });
+});
+
+test('it refuses a copy that fails v1 own copy check', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  await seedTestLostMemoryTable(ctx.source.sourceDir);
+
+  const takeover = await ctx.createWorkingCopy();
+
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'copy-damaged',
+    reason: expect.any(String),
+  });
+});
+
+test('it refuses a source with an erasure v1 has not finished', async () => {
+  const ctx = await setupTest();
+  const sequence = await ctx.source.writeSealedMessage('Pack the tent.');
+
+  await ctx.source.writeSealedMessage('Mend the sail.');
+  await ctx.source.beginForget(sequence);
+  await ctx.source.stop();
+
+  const takeover = await ctx.createWorkingCopy();
+
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'erasure-open',
+    reason: expect.any(String),
+  });
 });
 
 test('it commits one of two takeovers that race on one source', async () => {
@@ -374,7 +592,11 @@ test('it refuses a stale copy of v1 against the fingerprint of the final stopped
   const expectedSource = await ctx.source.readFingerprint();
   const takeover = await ctx.createWorkingCopy({ sourceDir: staleDir, expectedSource });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'source-stale' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-stale',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses a source whose key store changed after the fingerprint', async () => {
@@ -389,7 +611,11 @@ test('it refuses a source whose key store changed after the fingerprint', async 
 
   const takeover = await ctx.createWorkingCopy({ expectedSource });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'source-stale' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-stale',
+    reason: expect.any(String),
+  });
 });
 
 test('it refuses an expected fingerprint that is not two SHA-256 digests', async () => {
@@ -402,5 +628,9 @@ test('it refuses an expected fingerprint that is not two SHA-256 digests', async
     expectedSource: { 'nixie.db': 'not-a-digest', 'keys.db': 'b'.repeat(64) },
   });
 
-  expect(takeover).toMatchObject({ kind: 'refused', code: 'expected-source-invalid' });
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'expected-source-invalid',
+    reason: expect.any(String),
+  });
 });

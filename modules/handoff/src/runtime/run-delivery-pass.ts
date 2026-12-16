@@ -6,22 +6,31 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildSentStepKey } from '../record/build-sent-step-key';
 import { deliverySentCodec } from '../record/delivery-sent-codec';
-import type { Destination } from '../types';
+import type { Delivery, Destination, Receipt } from '../types';
 import { collectDueOccurrences } from './collect-due-occurrences';
 import { readPendingDeliveries } from './read-pending-deliveries';
 import { readReminderNote } from './read-reminder-note';
 
-// Hands each due occurrence to the destination, then records the answer. The send is at least once:
-// a crash between the two sends the same key again on the next pass, and the destination answers
-// 'repeat'. Returns the keys it recorded.
+export interface DeliveryPass {
+  // the keys the destination accepted and the pass recorded
+  readonly sent: readonly string[];
+
+  // the keys whose send failed; each stays pending for the next pass
+  readonly failed: readonly string[];
+}
+
+// Sends each due occurrence, then records the answer: at least once, since a crash between the two
+// resends the key and the destination answers 'repeat'. A failed send stays pending, and the pass
+// goes on, so one refused key never holds back the others.
 export async function runDeliveryPass(
   log: Log,
   destination: Destination,
   signal: AbortSignal,
-): Promise<readonly string[]> {
+): Promise<DeliveryPass> {
   const pending = await readPendingDeliveries(log.writer.db);
 
   const sent: string[] = [];
+  const failed: string[] = [];
 
   for (const occurrence of collectDueOccurrences(pending, log.writer.clock.now())) {
     if (signal.aborted) {
@@ -32,10 +41,16 @@ export async function runDeliveryPass(
 
     invariant(note !== null, `the takeover checked that ${occurrence.reminderHash} has a version`);
 
-    const receipt = await destination.accept(
+    const receipt = await readReceiptOrNull(
+      destination,
       { key: occurrence.key, note, dueAt: occurrence.dueAt },
       signal,
     );
+
+    if (receipt === null) {
+      failed.push(occurrence.key);
+      continue;
+    }
 
     await withWriteTransaction(log.writer, async (tx) => {
       const [head] = await readQueryRows(
@@ -61,5 +76,18 @@ export async function runDeliveryPass(
     sent.push(occurrence.key);
   }
 
-  return sent;
+  return { sent, failed };
+}
+
+// The destination's error can repeat the note, so the pass keeps no part of it.
+async function readReceiptOrNull(
+  destination: Destination,
+  delivery: Delivery,
+  signal: AbortSignal,
+): Promise<Receipt | null> {
+  try {
+    return await destination.accept(delivery, signal);
+  } catch {
+    return null;
+  }
 }

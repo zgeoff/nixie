@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises';
 import { probeDataFiles } from '../check/probe-data-files';
 import { withDataFiles } from '../check/with-data-files';
-import { probeHandoffCommitted } from '../record/probe-handoff-committed';
+import { readHandoffTarget } from '../record/read-handoff-target';
 import type { Refused } from '../types';
 
 // A committed handoff is final, so a takeover into a folder that holds one refuses without reading
@@ -15,9 +15,11 @@ export async function readTargetRefusal(
 
   const hasFiles = await probeDataFiles(dataDir);
 
-  const isCommitted = hasFiles
-    ? await withDataFiles(dataDir, (reader) => probeHandoffCommitted(reader.db))
-    : false;
+  const target = hasFiles
+    ? await withDataFiles(dataDir, (reader) => readHandoffTarget(reader.db))
+    : null;
+
+  const isCommitted = target !== null;
 
   return isCommitted
     ? {

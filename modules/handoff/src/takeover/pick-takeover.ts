@@ -8,6 +8,9 @@ export interface LoggedReminder {
 
   // the hash of the newest reminder.set or reminder.updated, or null when the newest is a cancel
   readonly hash: string | null;
+
+  // the one-time slot that record sets, or null for a recurring or cancelled reminder
+  readonly at: string | null;
 }
 
 export interface TakeoverFacts {
@@ -38,12 +41,13 @@ export interface TakeoverPick {
 export type TakeoverPickRefusal = Refused<'content-missing' | 'projection-behind'>;
 
 // Which armed one-time reminders the working copy takes over, after the projections they come from
-// are checked against the log.
+// are checked against the log. Each fact that disagrees with the log refuses the whole takeover, so
+// no reminder is taken at a wrong time or dropped without a reason.
 export function pickTakeover(facts: TakeoverFacts): TakeoverPick | TakeoverPickRefusal {
-  const behind = pickProjectionRefusal(facts);
+  const refusal = pickProjectionRefusal(facts);
 
-  if (behind !== null) {
-    return behind;
+  if (refusal !== null) {
+    return refusal;
   }
 
   const taken: TakenOccurrence[] = [];
@@ -52,30 +56,36 @@ export function pickTakeover(facts: TakeoverFacts): TakeoverPick | TakeoverPickR
   for (const row of facts.armed) {
     if (findReminderID(row.definitionID) === null) {
       passedOver.push({ definitionID: row.definitionID, reason: 'not-a-reminder' });
-    } else if (!('at' in row.trigger)) {
-      passedOver.push({ definitionID: row.definitionID, reason: 'recurring' });
-    } else if (facts.spentIDs.has(row.definitionID)) {
-      passedOver.push({ definitionID: row.definitionID, reason: 'spent' });
-    } else {
+    } else if ('at' in row.trigger) {
       const atMs = Date.parse(row.trigger.at);
       const key = buildInstantKey(row.definitionID, atMs);
+      const isSpent = facts.spentIDs.has(row.definitionID);
+      const isFired = facts.firedKeys.has(key);
 
-      if (facts.firedKeys.has(key)) {
-        return {
-          kind: 'refused',
-          code: 'projection-behind',
-          reason: `the log shows that v1 already fired ${key}, and its definition is still armed`,
-        };
+      if (isSpent && !isFired) {
+        return buildBehind(`v1 holds the key ${key} as spent, and the log shows no firing of it`);
       }
 
-      const dueAtMs = row.hold?.slot === atMs ? row.hold.until : atMs;
+      if (isFired && !isSpent) {
+        return buildBehind(
+          `the log shows that v1 already fired ${key}, and its definition is still armed`,
+        );
+      }
 
-      taken.push({
-        key,
-        definitionID: row.definitionID,
-        reminderHash: row.definitionHash,
-        dueAt: new Date(dueAtMs).toISOString(),
-      });
+      if (isSpent) {
+        passedOver.push({ definitionID: row.definitionID, reason: 'spent' });
+      } else {
+        const dueAtMs = row.hold?.slot === atMs ? row.hold.until : atMs;
+
+        taken.push({
+          key,
+          definitionID: row.definitionID,
+          reminderHash: row.definitionHash,
+          dueAt: new Date(dueAtMs).toISOString(),
+        });
+      }
+    } else {
+      passedOver.push({ definitionID: row.definitionID, reason: 'recurring' });
     }
   }
 
@@ -83,40 +93,89 @@ export function pickTakeover(facts: TakeoverFacts): TakeoverPick | TakeoverPickR
 }
 
 function pickProjectionRefusal(facts: TakeoverFacts): TakeoverPickRefusal | null {
+  const logged = new Map(
+    facts.reminders.map((reminder) => [buildReminderTriggerID(reminder.reminderID), reminder]),
+  );
+
   for (const row of facts.armed) {
-    if (findReminderID(row.definitionID) !== null && !facts.versionHashes.has(row.definitionHash)) {
-      return {
-        kind: 'refused',
-        code: 'content-missing',
-        reason: `the armed reminder ${row.definitionID} names a version that reminder_versions lacks`,
-      };
+    const refusal = pickArmedRefusal(row, logged.get(row.definitionID), facts);
+
+    if (refusal !== null) {
+      return refusal;
     }
   }
 
   for (const reminder of facts.reminders) {
-    const definitionID = buildReminderTriggerID(reminder.reminderID);
-    const armedHash = facts.definitionHashes.get(definitionID);
+    const refusal = pickLoggedRefusal(reminder, facts);
 
-    if (reminder.hash !== null && !facts.versionHashes.has(reminder.hash)) {
-      return {
-        kind: 'refused',
-        code: 'content-missing',
-        reason: `the reminder ${reminder.reminderID} names a version that reminder_versions lacks`,
-      };
+    if (refusal !== null) {
+      return refusal;
     }
+  }
 
-    const isBehind =
-      reminder.hash === null
-        ? armedHash !== undefined && armedHash !== null
-        : armedHash === undefined || (armedHash !== null && armedHash !== reminder.hash);
+  return null;
+}
 
-    if (isBehind) {
-      return {
-        kind: 'refused',
-        code: 'projection-behind',
-        reason: `the trigger definitions disagree with the log about the reminder ${reminder.reminderID}`,
-      };
-    }
+// An armed reminder must match the newest record of a live reminder: the same hash and, for a
+// one-shot, the same slot.
+function pickArmedRefusal(
+  row: ArmedRow,
+  reminder: LoggedReminder | undefined,
+  facts: TakeoverFacts,
+): TakeoverPickRefusal | null {
+  if (findReminderID(row.definitionID) === null) {
+    return null;
+  }
+
+  if (!facts.versionHashes.has(row.definitionHash)) {
+    return {
+      kind: 'refused',
+      code: 'content-missing',
+      reason: `the armed reminder ${row.definitionID} names a version that reminder_versions lacks`,
+    };
+  }
+
+  const armedAt = 'at' in row.trigger ? row.trigger.at : null;
+
+  if (reminder === undefined || reminder.hash !== row.definitionHash || reminder.at !== armedAt) {
+    return buildBehind(`the armed definition ${row.definitionID} disagrees with the log`);
+  }
+
+  return null;
+}
+
+function buildBehind(reason: string): TakeoverPickRefusal {
+  return { kind: 'refused', code: 'projection-behind', reason };
+}
+
+// A live reminder must have its version and a definition. A one-shot whose definition is retired
+// must have fired or been skipped at its slot.
+function pickLoggedRefusal(
+  reminder: LoggedReminder,
+  facts: TakeoverFacts,
+): TakeoverPickRefusal | null {
+  if (reminder.hash === null) {
+    return null;
+  }
+
+  if (!facts.versionHashes.has(reminder.hash)) {
+    return {
+      kind: 'refused',
+      code: 'content-missing',
+      reason: `the reminder ${reminder.reminderID} names a version that reminder_versions lacks`,
+    };
+  }
+
+  const definitionID = buildReminderTriggerID(reminder.reminderID);
+  const armedHash = facts.definitionHashes.get(definitionID);
+
+  const isRetiredUnfired =
+    armedHash === null &&
+    reminder.at !== null &&
+    !facts.firedKeys.has(buildInstantKey(definitionID, Date.parse(reminder.at)));
+
+  if (armedHash === undefined || isRetiredUnfired) {
+    return buildBehind(`the trigger definitions disagree with the log about ${definitionID}`);
   }
 
   return null;

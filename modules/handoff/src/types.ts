@@ -19,20 +19,25 @@ export type TakeoverRefusalCode =
   | KeyFileRefusalCode
   | 'already-handed-off'
   | 'content-missing'
-  | 'io-failed'
+  | 'copy-damaged'
+  | 'erasure-open'
   | 'expected-source-invalid'
+  | 'io-failed'
   | 'projection-behind'
   | 'source-held'
   | 'source-not-stopped'
+  | 'source-restoring'
   | 'source-running'
   | 'source-stale'
-  | 'target-exists';
+  | 'target-exists'
+  | 'target-in-source';
 
 export type StartRefusalCode =
   | DataRefusalCode
   | KeyFileRefusalCode
   | 'io-failed'
   | 'not-handed-off'
+  | 'target-mismatch'
   | 'writer-held';
 
 export type PassedOverReason = 'not-a-reminder' | 'recurring' | 'spent';

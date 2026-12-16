@@ -1,5 +1,6 @@
 export type { Headless, HeadlessConfig, HeadlessDeps, Started } from './start-headless';
 export { startHeadless } from './start-headless';
+export type { HistoryContent, HistoryEntry, HistoryInput } from './build-history-operations';
 
 export type {
   Actor,

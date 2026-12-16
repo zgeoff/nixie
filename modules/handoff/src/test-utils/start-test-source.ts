@@ -2,11 +2,17 @@ import { onTestFinished } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { makeErasureRunner } from '@heynixie/log/erasure';
 import { pauseNixieInTransaction } from '@heynixie/log/pause';
 import type { Log } from '@heynixie/log/records';
 import { logProjections, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
-import { startTestWriter } from '@heynixie/log/test-utils';
+import {
+  buildTestErasable,
+  buildTestErasureEffects,
+  readTestRecordRows,
+  startTestWriter,
+} from '@heynixie/log/test-utils';
 import { buildReminderHash, remindersProjections, writeReminderSet } from '@heynixie/reminders';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { createConversationTask, tasksProjections } from '@heynixie/tasks/task';
@@ -66,6 +72,10 @@ export interface TestSource {
 
   // pauses nixie as the owner does, which holds v1's reminders back
   readonly pause: () => Promise<void>;
+
+  // begins forgetting one sealed record through v1's own erasure runner and leaves the erasure
+  // open, as a v1 that stops before the erasure finishes does
+  readonly beginForget: (sequence: number) => Promise<void>;
 
   // stops the v1 writer, as a clean v1 stop does
   readonly stop: () => Promise<void>;
@@ -205,6 +215,30 @@ export async function startTestSource(): Promise<TestSource> {
           definitions: { snapshotHash: 'sha256:test' },
         }),
       ),
+    beginForget: async (sequence) => {
+      const rows = await readTestRecordRows(writer);
+
+      const keyID = rows.find((row) => row.sequence === sequence)?.key_id;
+
+      invariant(typeof keyID === 'string', `the record ${String(sequence)} has no key`);
+
+      const runner = makeErasureRunner({
+        log,
+        definitions: () => ({ snapshotHash: 'sha256:test' }),
+        effects: buildTestErasureEffects().effects,
+      });
+
+      const handle = runner.register(
+        buildTestErasable({
+          kind: 'record',
+          childKind: 'image',
+          events: [],
+          targets: [{ id: String(sequence), keyIDs: [keyID], childIDs: [] }],
+        }),
+      );
+
+      await handle.begin({ id: String(sequence) }, { by: 'user' });
+    },
     stop: () => writer.stop(),
     readFingerprint: async () => {
       const read = await readSourceFingerprint(sourceDir);

@@ -1,11 +1,17 @@
 import { readQueryRows } from '@heynixie/db/database';
 import { nixieSchema } from '@heynixie/db/migration';
-import { isForgetCovered, readExpiredSequences, readForgetCoverage } from '@heynixie/log/erasure';
-import type { Log, LogTables } from '@heynixie/log/records';
-import { readRecordKeys } from '@heynixie/log/records';
+import {
+  collectForgetCoverage,
+  erasureStartedCodec,
+  readExpiredSequences,
+} from '@heynixie/log/erasure';
+import type { KeyStoreTables, Log, LogTables } from '@heynixie/log/records';
+import { parseJSONObject, readRecordKeys } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { DataRefusalCode, Refused } from '../types';
+import type { ErasureCoverage } from './collect-unaccounted-keys';
+import { collectUnaccountedKeys } from './collect-unaccounted-keys';
 import type { KeyFacts } from './pick-key-refusal';
 import { pickKeyRefusal } from './pick-key-refusal';
 import { probeDataFiles } from './probe-data-files';
@@ -66,7 +72,27 @@ async function readSchemaVersion(reader: Log['writer']): Promise<number | null> 
 
 const chunkSize = 500;
 
+// Unwraps every stored record key, and counts the keys that records name and the store lacks with
+// nothing to account for them.
 async function readKeyFacts(log: Pick<Log, 'deploymentKey' | 'writer'>): Promise<KeyFacts> {
+  const stored = await log.writer.keys
+    .$extendTables<KeyStoreTables>()
+    .selectFrom('record_keys')
+    .select('key_id')
+    .execute();
+
+  const keys = new Map<string, CryptoKey | null>();
+
+  for (let start = 0; start < stored.length; start += chunkSize) {
+    const ids = stored.slice(start, start + chunkSize).map((row) => row.key_id);
+
+    const chunk = await readRecordKeys(log, ids);
+
+    for (const [keyID, key] of chunk) {
+      keys.set(keyID, key);
+    }
+  }
+
   const named = await log.writer.db
     .$extendTables<LogTables>()
     .selectFrom('records')
@@ -74,35 +100,41 @@ async function readKeyFacts(log: Pick<Log, 'deploymentKey' | 'writer'>): Promise
     .where('key_id', 'is not', null)
     .execute();
 
-  const keys = new Map<string, CryptoKey | null>();
+  const gone = named.flatMap((row) =>
+    row.key_id === null || keys.has(row.key_id)
+      ? []
+      : [{ sequence: row.sequence, keyID: row.key_id, thread: row.thread }],
+  );
 
-  const keyIDs = [...new Set(named.flatMap((row) => (row.key_id === null ? [] : [row.key_id])))];
-
-  for (let start = 0; start < keyIDs.length; start += chunkSize) {
-    const chunk = await readRecordKeys(log, keyIDs.slice(start, start + chunkSize));
-
-    for (const [keyID, key] of chunk) {
-      keys.set(keyID, key);
-    }
-  }
-
-  const gone = named.filter((row) => row.key_id !== null && !keys.has(row.key_id));
-  const coverage = gone.length === 0 ? null : await readForgetCoverage(log);
+  const erasures = gone.length === 0 ? [] : await readErasureCoverages(log);
 
   const expired = await readExpiredSequences(
     log,
     gone.map((row) => row.sequence),
   );
 
-  const unaccounted = gone.filter(
-    (row) =>
-      !expired.has(row.sequence) &&
-      (coverage === null || !isForgetCovered(row.key_id, row.thread, coverage)),
-  );
+  const unaccounted = collectUnaccountedKeys(gone, expired, erasures);
 
   return {
     presentCount: keys.size,
     mismatchedCount: [...keys.values()].filter((key) => key === null).length,
     unaccountedCount: unaccounted.length,
   };
+}
+
+// Each erasure that began, other than an expiry, with what it named for removal.
+async function readErasureCoverages(log: Pick<Log, 'writer'>): Promise<readonly ErasureCoverage[]> {
+  const rows = await log.writer.db
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select(['sequence', 'payload'])
+    .where('kind', '=', erasureStartedCodec.kind)
+    .where(sql`json_extract(payload, '$.kind')`, '!=', 'expiry')
+    .execute();
+
+  return rows.map((row) => {
+    const capture = erasureStartedCodec.decode(parseJSONObject(row.payload)).capture;
+
+    return { sequence: row.sequence, coverage: collectForgetCoverage([capture]) };
+  });
 }

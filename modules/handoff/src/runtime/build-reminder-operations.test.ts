@@ -1,12 +1,16 @@
 import { expect, test } from 'bun:test';
 import { startTestLog } from '@heynixie/log/test-utils';
+import { buildTestDestination } from '../test-utils';
 import { buildReminderOperations } from './build-reminder-operations';
 
 async function setupTest() {
   const testLog = await startTestLog();
 
   return {
-    operations: buildReminderOperations({ log: testLog.log, runPass: () => Promise.resolve([]) }),
+    operations: buildReminderOperations({
+      log: testLog.log,
+      destination: buildTestDestination().destination,
+    }).operations,
   };
 }
 

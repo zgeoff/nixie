@@ -16,6 +16,8 @@ const passedOverListSchema = z.array(passedOverSchema);
 export const handoffCommittedCodec = defineRecordCodec(
   'handoff.committed' satisfies HandoffRecordKind,
   z.object({
+    // the folder name the takeover published the copy under, so a staging folder never starts
+    target: z.string(),
     sourceDigests: sourceDigestsSchema,
     sourceHead: z.int().nonnegative(),
     taken: keysSchema,

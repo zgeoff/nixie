@@ -13,7 +13,8 @@
     "@heynixie/clock": "workspace:*",
     "@heynixie/handoff": "workspace:*",
     "@heynixie/log": "workspace:*",
-    "@heynixie/logger": "workspace:*"
+    "@heynixie/logger": "workspace:*",
+    "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
     "@zgeoff/testing": "catalog:",

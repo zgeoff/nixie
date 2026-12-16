@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log/records';
 import { logProjections } from '@heynixie/log/records';
@@ -7,7 +8,7 @@ import { probeDataFiles } from '../check/probe-data-files';
 import { readDataRefusal } from '../check/read-data-refusal';
 import { readDeploymentKey } from '../check/read-deployment-key';
 import { withDataFiles } from '../check/with-data-files';
-import { probeHandoffCommitted } from '../record/probe-handoff-committed';
+import { readHandoffTarget } from '../record/read-handoff-target';
 import type { Refused, StartRefusalCode } from '../types';
 import { claimLockOrNull } from '../utils/claim-lock-or-null';
 import { withIOFailure } from '../utils/with-io-failure';
@@ -24,14 +25,14 @@ export type WorkingCopy =
 
 // Opens a working copy that a committed handoff made, and never reads the v1 source. Every check
 // runs before v1's writer starts, because the writer raises the epoch as soon as it opens.
-export async function startWorkingCopy(options: WorkingCopyOptions): Promise<WorkingCopy> {
-  const deploymentKey = await readDeploymentKey(options.keyFile);
-
-  if (deploymentKey.kind === 'refused') {
-    return deploymentKey;
-  }
-
+export function startWorkingCopy(options: WorkingCopyOptions): Promise<WorkingCopy> {
   return withIOFailure(async (): Promise<WorkingCopy> => {
+    const deploymentKey = await readDeploymentKey(options.keyFile);
+
+    if (deploymentKey.kind === 'refused') {
+      return deploymentKey;
+    }
+
     const refusal = await readStartRefusal(options.dataDir, deploymentKey.key);
 
     if (refusal !== null) {
@@ -42,6 +43,16 @@ export async function startWorkingCopy(options: WorkingCopyOptions): Promise<Wor
 
     if (writer === null) {
       return buildWriterHeld(options.dataDir);
+    }
+
+    // The checks ran under a lock that the writer's own claim replaced, so the writer reads the
+    // marker again before anything trusts the folder.
+    const target = await readHandoffTarget(writer.db);
+
+    if (target !== basename(options.dataDir)) {
+      await writer.stop();
+
+      return buildNotHandedOff(options.dataDir);
     }
 
     return {
@@ -77,14 +88,18 @@ async function readStartRefusal(
       return refusal;
     }
 
-    const isCommitted = await withDataFiles(dataDir, (reader) => probeHandoffCommitted(reader.db));
+    const target = await withDataFiles(dataDir, (reader) => readHandoffTarget(reader.db));
 
-    return isCommitted
+    if (target === null) {
+      return buildNotHandedOff(dataDir);
+    }
+
+    return target === basename(dataDir)
       ? null
       : {
           kind: 'refused',
-          code: 'not-handed-off',
-          reason: `${dataDir} holds no committed handoff; run the takeover first`,
+          code: 'target-mismatch',
+          reason: `${dataDir} is a copy that a takeover made for ${target}; start ${target}, or run the takeover again`,
         };
   } finally {
     lock.release();
@@ -96,6 +111,14 @@ function buildWriterHeld(dataDir: string): Refused<'writer-held'> {
     kind: 'refused',
     code: 'writer-held',
     reason: `another process holds the writer lock on ${dataDir}`,
+  };
+}
+
+function buildNotHandedOff(dataDir: string): Refused<'not-handed-off'> {
+  return {
+    kind: 'refused',
+    code: 'not-handed-off',
+    reason: `${dataDir} holds no committed handoff; run the takeover first`,
   };
 }
 

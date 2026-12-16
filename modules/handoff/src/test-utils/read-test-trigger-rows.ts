@@ -9,6 +9,9 @@ export interface TestTriggerRows {
   readonly keys: readonly string[];
   readonly versions: readonly string[];
   readonly keyCount: number;
+
+  // the tables nixie.db holds
+  readonly tables: readonly string[];
 }
 
 // The rows of a stopped folder that the seeds in this folder change.
@@ -35,6 +38,12 @@ export async function readTestTriggerRows(dataDir: string): Promise<TestTriggerR
       z.object({ reminder_hash: z.string() }),
     );
 
+    const tables = await readQueryRows(
+      sql`select name from sqlite_master where type = 'table'`,
+      db,
+      z.object({ name: z.string() }),
+    );
+
     const [count] = await readQueryRows(
       sql`select count(*) as count from record_keys`,
       keyStore,
@@ -46,6 +55,7 @@ export async function readTestTriggerRows(dataDir: string): Promise<TestTriggerR
       keys: keys.map((row) => row.source_key),
       versions: versions.map((row) => row.reminder_hash),
       keyCount: count?.count ?? 0,
+      tables: tables.map((row) => row.name),
     };
   } finally {
     await Promise.all([db.destroy(), keyStore.destroy()]);

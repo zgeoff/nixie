@@ -2,12 +2,14 @@ export type { WorkingCopy, WorkingCopyOptions } from '../../runtime/start-workin
 export { startWorkingCopy } from '../../runtime/start-working-copy';
 
 export type {
+  ReminderFeature,
   ReminderOperationDeps,
   ReminderOperations,
 } from '../../runtime/build-reminder-operations';
 
 export { buildReminderOperations } from '../../runtime/build-reminder-operations';
 export { readPendingDeliveries } from '../../runtime/read-pending-deliveries';
+export type { DeliveryPass } from '../../runtime/run-delivery-pass';
 export { runDeliveryPass } from '../../runtime/run-delivery-pass';
 
 export type {
