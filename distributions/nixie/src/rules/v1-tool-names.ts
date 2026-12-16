@@ -1,12 +1,14 @@
 // v1's tools that this release names another way, or doesn't have. A rules file copied from v1 can
 // name them, so each says what a rule should name instead.
-export const V1_TOOL_NAMES: Readonly<
+export type V1ToolNames = Readonly<
   Record<
     string,
     | { readonly kind: 'renamed'; readonly operation: string }
     | { readonly kind: 'gone'; readonly fix: string }
   >
-> = {
+>;
+
+export const V1_TOOL_NAMES: V1ToolNames = {
   'reminder.set': { kind: 'renamed', operation: 'reminders.set' },
   'reminder.list': { kind: 'renamed', operation: 'reminders.list' },
   'reminder.cancel': { kind: 'renamed', operation: 'reminders.cancel' },

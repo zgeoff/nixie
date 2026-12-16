@@ -1,14 +1,18 @@
 import { parseArgs } from 'node:util';
+import { isTimeZone } from '@heynixie/tasks';
 import type { ImportOptions } from '@heynixie/v1-import';
 
 export type ParsedCLIArgs =
-  | { readonly kind: 'valid'; readonly options: ImportOptions }
+  | { readonly kind: 'valid'; readonly options: ImportOptions; readonly ownerZone: string }
   | { readonly kind: 'invalid'; readonly issue: string };
 
 export const usage =
-  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key>';
+  'usage: nixie-v1-import --source <stopped v1 data dir> --key-file <v1 deployment key> --fingerprint <sha256sum of nixie.db and keys.db> --target <new v2 data file> --target-key-file <v2 root key>, with NIXIE_OWNER_ZONE set as nixie start has it (default UTC), for task schedules in the zone of the owner';
 
-export function parseCLIArgs(args: readonly string[]): ParsedCLIArgs {
+export function parseCLIArgs(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): ParsedCLIArgs {
   let values: Record<string, string | boolean | undefined>;
 
   try {
@@ -46,8 +50,19 @@ export function parseCLIArgs(args: readonly string[]): ParsedCLIArgs {
     return { kind: 'invalid', issue: 'every option is required, with a value' };
   }
 
+  // An empty value means unset, as nixie start reads it.
+  const ownerZone = env['NIXIE_OWNER_ZONE'] === '' ? undefined : env['NIXIE_OWNER_ZONE'];
+
+  if (ownerZone !== undefined && !isTimeZone(ownerZone)) {
+    return {
+      kind: 'invalid',
+      issue: 'NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
+    };
+  }
+
   return {
     kind: 'valid',
+    ownerZone: ownerZone ?? 'UTC',
     options: {
       sourceDir: source,
       keyFile,

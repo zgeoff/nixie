@@ -1,5 +1,10 @@
 #!/usr/bin/env bun
-import { buildNixieFeatures, openNixieKeyRing } from '@heynixie/nixie';
+import {
+  NIXIE_TASK_TOOL_NAMES,
+  V1_TOOL_NAMES,
+  buildNixieFeatures,
+  openNixieKeyRing,
+} from '@heynixie/nixie';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
@@ -8,19 +13,21 @@ import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import { parseCLIArgs, usage } from './parse-cli-args.ts';
+import { pickTaskToolRenames } from './pick-task-tool-renames.ts';
 
 // Exit 0: imported and activated. Exit 2: refused, with every reason on stdout as JSON and nothing
 // at the target. Exit 64: bad arguments. Exit 1: an unexpected failure, on stderr. The exit code is
 // set, never forced, so a pipe receives all of stdout.
-const parsed = parseCLIArgs(process.argv.slice(2));
+const parsed = parseCLIArgs(process.argv.slice(2), process.env);
 
 if (parsed.kind === 'invalid') {
   process.stderr.write(`${parsed.issue}\n${usage}\n`);
 
   process.exitCode = 64;
 } else {
-  // Memory's quotes copy imported conversation messages, so both import in the same run. This build
-  // has no tasks feature, so an armed v1 task schedule refuses the import.
+  // Memory's quotes copy imported conversation messages, so both import in the same run. An armed
+  // v1 task schedule becomes a job that holds the same tools a task of nixie start may hold, and
+  // reads the owner's zone as nixie start does.
   const keywordIndex = openKeywordIndex();
 
   const importers = [
@@ -28,11 +35,15 @@ if (parsed.kind === 'invalid') {
     v1Notebook(),
     v1Conversation(),
     v1Memory(),
-    v1Tasks({ taskTools: null, ownerZone: null }),
+    v1Tasks({
+      taskTools: NIXIE_TASK_TOOL_NAMES,
+      ownerZone: parsed.ownerZone,
+      toolRenames: pickTaskToolRenames(V1_TOOL_NAMES),
+    }),
   ];
 
   const outcome = await runImport(parsed.options, importers, {
-    features: buildNixieFeatures({ keywordIndex }),
+    features: buildNixieFeatures({ keywordIndex, ownerZone: parsed.ownerZone }),
     openKeyRing: openNixieKeyRing,
   }).finally(() => {
     keywordIndex.close();

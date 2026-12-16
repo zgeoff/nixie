@@ -3,20 +3,24 @@ import { parseCLIArgs } from './parse-cli-args.ts';
 
 test('it reads every option', () => {
   expect(
-    parseCLIArgs([
-      '--source',
-      '/v1',
-      '--key-file',
-      '/keys/deployment_key',
-      '--fingerprint',
-      '/v1.sha256',
-      '--target',
-      '/v2/nixie.db',
-      '--target-key-file',
-      '/keys/root',
-    ]),
+    parseCLIArgs(
+      [
+        '--source',
+        '/v1',
+        '--key-file',
+        '/keys/deployment_key',
+        '--fingerprint',
+        '/v1.sha256',
+        '--target',
+        '/v2/nixie.db',
+        '--target-key-file',
+        '/keys/root',
+      ],
+      {},
+    ),
   ).toStrictEqual({
     kind: 'valid',
+    ownerZone: 'UTC',
     options: {
       sourceDir: '/v1',
       keyFile: '/keys/deployment_key',
@@ -39,12 +43,45 @@ test.each([
     ['--source=', '--key-file=', '--fingerprint=', '--target=', '--target-key-file='],
   ],
 ])('it refuses %s', (_case, args) => {
-  expect(parseCLIArgs(args)).toMatchObject({ kind: 'invalid' });
+  expect(parseCLIArgs(args, {})).toMatchObject({ kind: 'invalid' });
 });
 
 test('it never repeats a stray argument in its refusal', () => {
-  expect(parseCLIArgs(['SYNTHETIC-KEY-TEXT'])).toStrictEqual({
+  expect(parseCLIArgs(['SYNTHETIC-KEY-TEXT'], {})).toStrictEqual({
     kind: 'invalid',
     issue: 'the arguments hold an unknown option or a stray value',
   });
+});
+
+test.each([
+  ['an unset zone as UTC', {}, { kind: 'valid', ownerZone: 'UTC' }],
+  ['an empty zone as UTC', { NIXIE_OWNER_ZONE: '' }, { kind: 'valid', ownerZone: 'UTC' }],
+  [
+    'the owner zone',
+    { NIXIE_OWNER_ZONE: 'Australia/Sydney' },
+    { kind: 'valid', ownerZone: 'Australia/Sydney' },
+  ],
+  [
+    'a zone that is not one as a refusal',
+    { NIXIE_OWNER_ZONE: 'Mars/Olympus' },
+    {
+      kind: 'invalid',
+      issue: 'NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
+    },
+  ],
+])('it reads %s', (_case, env, parsed) => {
+  const args = [
+    '--source',
+    '/v1',
+    '--key-file',
+    '/k',
+    '--fingerprint',
+    '/f',
+    '--target',
+    '/v2/nixie.db',
+    '--target-key-file',
+    '/r',
+  ];
+
+  expect(parseCLIArgs(args, env)).toMatchObject(parsed);
 });
