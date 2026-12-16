@@ -93,8 +93,8 @@ async function setupTest(send: SendRequest) {
   return {
     created,
     sandboxes,
-    startModelSandboxes: async () => {
-      const models = await startModelSandboxes(plan);
+    startModelSandboxes: () => {
+      const models = startModelSandboxes(plan);
 
       onTestFinished(models.stop);
 
@@ -147,7 +147,9 @@ test('it streams an answer from a guest in an isolated sandbox, with the key add
   ]);
 
   const ctx = await setupTest(api.send);
-  const models = await ctx.startModelSandboxes();
+
+  const models = ctx.startModelSandboxes();
+
   const events = await ctx.readEvents(() => models.startGuest('session-garden'), 'What to plant?');
 
   expect({
@@ -209,7 +211,8 @@ test('it runs each request of a session in a fresh guest in the session sandbox,
   ]);
 
   const ctx = await setupTest(api.send);
-  const models = await ctx.startModelSandboxes();
+
+  const models = ctx.startModelSandboxes();
 
   await ctx.readEvents(() => models.startGuest('session-garden'), 'What to plant?');
   await ctx.readEvents(() => models.startGuest('session-garden'), 'And then?');
@@ -231,7 +234,8 @@ test('it destroys a session sandbox when the session ends', async () => {
   ]);
 
   const ctx = await setupTest(api.send);
-  const models = await ctx.startModelSandboxes();
+
+  const models = ctx.startModelSandboxes();
 
   await ctx.readEvents(() => models.startGuest('session-garden'), 'What to plant?');
   await models.endSession('session-garden');
@@ -248,7 +252,8 @@ test('it destroys a session sandbox after it idles, and gives the next request a
   ]);
 
   const ctx = await setupTest(api.send);
-  const models = await ctx.startModelSandboxes();
+
+  const models = ctx.startModelSandboxes();
 
   await ctx.readEvents(() => models.startGuest('session-garden'), 'What to plant?');
 
@@ -294,7 +299,8 @@ test('it streams an answer whose provider stream goes quiet for longer than 10 s
     return new Response(body, { headers: answer.headers });
   });
 
-  const models = await ctx.startModelSandboxes();
+  const models = ctx.startModelSandboxes();
+
   const events = await ctx.readEvents(() => models.startGuest('session-garden'), 'Slowly?');
 
   expect(events.at(-1)).toMatchObject({ kind: 'answer', stop: 'end' });
@@ -313,7 +319,9 @@ test('it fails the request when the provider answers with an error, through the 
   ]);
 
   const ctx = await setupTest(api.send);
-  const models = await ctx.startModelSandboxes();
+
+  const models = ctx.startModelSandboxes();
+
   const events = await ctx.readEvents(() => models.startGuest('session-garden'), 'Hello?');
 
   expect(events.at(-1)).toMatchObject({ kind: 'failed', error: 'auth' });

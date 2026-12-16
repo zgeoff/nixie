@@ -2189,12 +2189,17 @@ test('it gives a task the task prompt that names it, apart from the conversation
   await host.client.call('conversation.post', { text: 'How many packets do I have?' });
   await host.runTurns();
 
-  const taskSystem = host.requests.find(isTaskRequest)?.system;
-  const conversationSystem = host.requests.find(isConversationRequest)?.system;
+  const taskSystem = host.requests.find(isTaskRequest)?.system ?? '';
+  const conversationSystem = host.requests.find(isConversationRequest)?.system ?? '';
 
-  expect({ taskSystem, conversationSystem }).toStrictEqual({
-    taskSystem: expect.stringContaining('You are "Packets", a task working for'),
-    conversationSystem: expect.not.stringContaining('You are "Packets"'),
+  expect({
+    isTaskPrompt: taskSystem.includes('You are "Packets", a task working for'),
+    isConversationTaskPrompt: conversationSystem.includes('You are "Packets"'),
+    hasConversationPrompt: conversationSystem.length > 0,
+  }).toStrictEqual({
+    isTaskPrompt: true,
+    isConversationTaskPrompt: false,
+    hasConversationPrompt: true,
   });
 });
 
@@ -2254,11 +2259,11 @@ test('it never wakes the conversation, or offers a silent end, without NIXIE_WAK
   expect({
     requests: host.requests.length,
     canEndSilently: host.requests[0]?.tools.some((tool) => tool.name === 'turn_end_silently'),
-    system: host.requests[0]?.system,
+    isWakeExplained: host.requests[0]?.system?.includes('The clock occasionally wakes you'),
   }).toStrictEqual({
     requests: 1,
     canEndSilently: false,
-    system: expect.not.stringContaining('The clock occasionally wakes you'),
+    isWakeExplained: false,
   });
 });
 
