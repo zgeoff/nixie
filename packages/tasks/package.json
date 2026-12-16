@@ -12,6 +12,7 @@
   "dependencies": {
     "@heynixie/core": "workspace:*",
     "@zgeoff/std": "catalog:",
+    "rrule-temporal": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:"
   }
