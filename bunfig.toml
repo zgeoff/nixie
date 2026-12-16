@@ -9,9 +9,11 @@ exact = true
 minimumReleaseAge = 604800
 
 # first-party packages skip the gate; their own dependencies stay behind it.
-# Renovate bumps @zgeoff packages as soon as they publish, so each one nixie
-# uses needs an entry here, or bun install refuses the bump.
+# Renovate bumps @zgeoff and @impz packages as soon as they publish, so each
+# one nixie uses needs an entry here, or bun install refuses the bump.
 minimumReleaseAgeExcludes = [
+  "@impz/client",
+  "@impz/testing",
   "@zgeoff/agent-hooks",
   "@zgeoff/bun-test-extended",
   "@zgeoff/chex",
