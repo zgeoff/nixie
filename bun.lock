@@ -292,6 +292,14 @@
         "ts-pattern": "catalog:",
       },
     },
+    "packages/skills": {
+      "name": "@heynixie/skills",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
+      },
+    },
     "packages/storage": {
       "name": "@heynixie/storage",
       "version": "0.0.0",
@@ -414,6 +422,7 @@
         "@heynixie/notebook": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/scheduling": "workspace:*",
+        "@heynixie/skills": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@zgeoff/std": "catalog:",
@@ -749,6 +758,8 @@
     "@heynixie/scheduling": ["@heynixie/scheduling@workspace:packages/scheduling"],
 
     "@heynixie/scheduling-testbed": ["@heynixie/scheduling-testbed@workspace:testbeds/scheduling"],
+
+    "@heynixie/skills": ["@heynixie/skills@workspace:packages/skills"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:packages/storage"],
 

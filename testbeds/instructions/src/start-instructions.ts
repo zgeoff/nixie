@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import type { ConversationMessage, ReadInput } from '@heynixie/conversation';
 import { install, start } from '@heynixie/core';
@@ -23,6 +24,8 @@ import type { LoopSettings, ModelProvider, TranscriptEntry } from '@heynixie/mod
 import { NOTEBOOK_TOOL_SPECS, notebook } from '@heynixie/notebook';
 import { REMINDER_TOOL_SPECS, reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
+import { SKILLS_TOOL_SPECS, readSkills, skills, skillsContext, skillsGate } from '@heynixie/skills';
+import type { Skill } from '@heynixie/skills';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { TIME_TOOL_SPECS, time } from '@heynixie/time';
 import { readOptionalText } from '@zgeoff/std';
@@ -60,6 +63,7 @@ const ASSISTANT_GRANT = [
   'notebook.retire',
   'notebook.forget',
   'time.now',
+  'skills.read',
 ] as const;
 
 const OWNER_GRANT = [
@@ -80,6 +84,7 @@ type OwnerGrant = (typeof OWNER_GRANT)[number];
 type AssistantClient = Client<Pick<HostOperations, (typeof ASSISTANT_GRANT)[number]>>;
 
 interface HostPlan extends InstructionsHostOptions {
+  readonly skills: readonly Skill[];
   readonly dataPath: string;
   readonly keyRing: ReturnType<typeof openLocalKeyRing>;
   readonly system: string;
@@ -98,6 +103,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
   }
 
   const definitions = await readFolder(definitionsPath);
+  const skillsRead = await readSkillsFolder(definitionsPath);
 
   const system = renderPrompt(
     'session',
@@ -111,6 +117,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
 
   const plan: HostPlan = {
     ...options,
+    skills: skillsRead.skills,
     dataPath: join(folder, 'nixie.db'),
     keyRing: openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32))),
     system,
@@ -135,7 +142,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
   };
 
   return {
-    warnings: definitions.warnings,
+    warnings: [...definitions.warnings, ...skillsRead.warnings],
     say: async (text: string): Promise<string> => {
       const posted = await call('conversation.post', { text });
 
@@ -172,6 +179,43 @@ async function readFolder(definitionsPath: string): Promise<Definitions> {
   }
 
   return read.definitions;
+}
+
+const TOOL_SPECS = [
+  ...MEMORY_TOOL_SPECS,
+  ...REMINDER_TOOL_SPECS,
+  ...NOTEBOOK_TOOL_SPECS,
+  ...TIME_TOOL_SPECS,
+  ...SKILLS_TOOL_SPECS,
+];
+
+async function readSkillsFolder(definitionsPath: string) {
+  const read = await readSkills(
+    {
+      listSkillFiles: async () => {
+        const entries = await readdir(join(definitionsPath, 'skills'), {
+          recursive: true,
+          withFileTypes: true,
+        }).catch(() => []);
+
+        return entries
+          .filter((entry) => entry.isFile())
+          .map((entry) => relative(definitionsPath, join(entry.parentPath, entry.name)));
+      },
+      read: async (path) => {
+        const bytes = await readFile(join(definitionsPath, path)).catch(() => null);
+
+        return bytes === null ? undefined : new Uint8Array(bytes);
+      },
+    },
+    { tools: TOOL_SPECS.map((spec) => spec.name) },
+  );
+
+  if (read.kind === 'refused') {
+    throw new Error(`the skills were refused: ${JSON.stringify(read.problems)}`);
+  }
+
+  return read;
 }
 
 interface HostActors {
@@ -224,13 +268,9 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       }),
     ],
     system: plan.system,
-    tools: [
-      ...MEMORY_TOOL_SPECS,
-      ...REMINDER_TOOL_SPECS,
-      ...NOTEBOOK_TOOL_SPECS,
-      ...TIME_TOOL_SPECS,
-    ],
-    context: [recall],
+    tools: TOOL_SPECS,
+    context: [recall, skillsContext({ skills: plan.skills, capTokens: 4000 })],
+    gate: skillsGate({ skills: plan.skills }),
     settings: { everyMs: 1, retryDelayMs: 1, ...plan.settings },
   });
 
@@ -241,6 +281,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     scheduling({ handlers: { reminders: reminding.onDue }, everyMs: 1 }),
     notebook(),
     time({ ownerZone: 'Europe/London' }),
+    skills({ skills: plan.skills }),
     loop,
   ] as const;
 }
@@ -325,6 +366,7 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'notebook.retire': allow,
       'notebook.forget': allow,
       'time.now': allow,
+      'skills.read': allow,
       'loop.interrupt': allow,
       'loop.transcript': allow,
     },

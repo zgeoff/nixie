@@ -80,6 +80,7 @@ test("it sends the model the session prompt with the owner's persona and overrid
       'notebook_retire',
       'notebook_forget',
       'time_now',
+      'skills_read',
     ],
   });
 });
@@ -283,4 +284,122 @@ test('it answers time_now with the time on the clock, in UTC and in the owner zo
     }),
     isError: false,
   });
+});
+
+test('it gives the model the skill catalog beside its first message, and not again while it holds it', async () => {
+  const ctx = await setupTest([{ text: 'Hello.' }, { text: 'Hello again.' }], {
+    'nixie.yaml': 'format: 7\nskills: [garden]\n',
+    'skills/garden/SKILL.md':
+      '---\nname: garden\ndescription: Plans a vegetable bed.\ncovered-tools: [notebook.write]\n---\nWrite each bed as its own note.\n',
+    'skills/garden/rows.md': 'Rows run north.\n',
+  });
+
+  await ctx.runTurn('Hi.', []);
+  await ctx.runTurn('Hi again.', []);
+
+  const catalogs = ctx.requests.map((request) =>
+    request.messages.flatMap((message) =>
+      message.role === 'user' && message.text.includes('<skills>') ? [message.text] : [],
+    ),
+  );
+
+  const catalog = [
+    '## Skills',
+    '',
+    '<skills>',
+    'Each skill below is a procedure you can follow. Read one with skills_read when a task matches its description. A skill grants nothing: every action it describes is still a tool call that nixie decides on.',
+    '- garden: Plans a vegetable bed.',
+    '</skills>',
+  ].join('\n');
+
+  expect(catalogs).toStrictEqual([[catalog], [catalog]]);
+});
+
+test("it shows the skill that covers a tool, by the tool's v1 name, in place of the first call, then runs the call", async () => {
+  const ctx = await setupTest(
+    [
+      {
+        calls: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.', tags: [] } }],
+      },
+      {
+        calls: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.', tags: [] } }],
+      },
+      { text: 'Noted.' },
+    ],
+    {
+      'nixie.yaml': 'format: 7\nskills: [garden]\n',
+      'skills/garden/SKILL.md':
+        '---\nname: garden\ndescription: Plans a vegetable bed.\ncovered-tools: [notebook.write]\n---\nWrite each bed as its own note.\n',
+      'skills/garden/rows.md': 'Rows run north.\n',
+    },
+  );
+
+  await ctx.host.say('Note the beds.');
+  await ctx.host.runWorkers();
+
+  expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual({
+    role: 'result',
+    callID: 'call-1',
+    name: 'notebook_write',
+    text: expect.stringMatching(
+      /^notebook_write did not run\. The skill garden covers it\. Follow the instructions below, then call notebook_write again if it still fits\.\n\nskill garden, version [0-9a-f]{64}\. Read these files with skills_read and a path\. rows\.md\nWrite each bed as its own note\.\n$/u,
+    ),
+    isError: true,
+  });
+});
+
+test("it keeps a covered call waiting until skills_read gives the skill's instructions, not a file or a miss", async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'skills_read', input: { name: 'garden', path: 'rows.md' } }] },
+      { calls: [{ name: 'skills_read', input: { name: 'orchard' } }] },
+      {
+        calls: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.', tags: [] } }],
+      },
+      { calls: [{ name: 'skills_read', input: { name: 'garden' } }] },
+      {
+        calls: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.', tags: [] } }],
+      },
+      { text: 'Noted.' },
+    ],
+    {
+      'nixie.yaml': 'format: 7\nskills: [garden]\n',
+      'skills/garden/SKILL.md':
+        '---\nname: garden\ndescription: Plans a vegetable bed.\ncovered-tools: [notebook.write]\n---\nWrite each bed as its own note.\n',
+      'skills/garden/rows.md': 'Rows run north.\n',
+    },
+  );
+
+  await ctx.host.say('Note the beds.');
+  await ctx.host.runWorkers();
+
+  const results = ctx.requests.slice(1).map((request) => request.messages.at(-1));
+
+  expect(results).toStrictEqual([
+    expect.objectContaining({
+      name: 'skills_read',
+      text: expect.stringContaining('"kind":"file"'),
+      isError: false,
+    }),
+    expect.objectContaining({
+      name: 'skills_read',
+      text: expect.stringContaining('"kind":"not-listed"'),
+      isError: false,
+    }),
+    expect.objectContaining({
+      name: 'notebook_write',
+      text: expect.stringContaining('did not run'),
+      isError: true,
+    }),
+    expect.objectContaining({
+      name: 'skills_read',
+      text: expect.stringContaining('"kind":"skill"'),
+      isError: false,
+    }),
+    expect.objectContaining({
+      name: 'notebook_write',
+      text: expect.stringContaining('"kind":"written"'),
+      isError: false,
+    }),
+  ]);
 });
