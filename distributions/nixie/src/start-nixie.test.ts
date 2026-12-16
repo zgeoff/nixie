@@ -2846,3 +2846,70 @@ test('it tells the model once after a restart that the rules now refuse the call
     },
   });
 });
+
+test("it runs a job's task with only the tools its schedule names, so a memory it asks for never lands", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Remind the owner to weed the beds.';
+
+  const isJobRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text.includes(brief));
+
+  const isConversationRequest = (request: ModelRequest) => !isJobRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [
+        {
+          name: 'tasks_schedule',
+          input: { name: 'Weeding', brief, tools: ['reminders_set'], at: '2031-03-04T09:10:00Z' },
+        },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'I scheduled it.', when: isConversationRequest },
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Weed on Saturdays.', subject: 'owner' } }],
+      when: isJobRequest,
+    },
+    { text: 'Weed the beds today.', when: isJobRequest },
+    { text: 'The weeding job reported.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Remind me to weed at ten past nine.' });
+  await host.runTurns();
+
+  ctx.clock.advance(660_000);
+
+  await host.runTurns();
+
+  const jobRequests = host.requests.filter(isJobRequest);
+
+  const recalled = await host.client.call('memory.recall', {
+    query: 'weed',
+    includeRetired: false,
+    includeHistory: false,
+    limit: 5,
+  });
+
+  expect({
+    tools: jobRequests[0]?.tools.map((tool) => tool.name),
+    refusal: jobRequests[1]?.messages.at(-1),
+    recalled,
+  }).toStrictEqual({
+    tools: ['reminders_set', 'tasks_message'],
+    refusal: {
+      role: 'result',
+      callID: expect.any(String),
+      name: 'memory_remember',
+      isError: true,
+      text: 'You have no tool named memory_remember.',
+    },
+    recalled: {
+      kind: 'done',
+      value: { kind: 'recalled', items: [], missing: [], searchMode: 'keyword' },
+    },
+  });
+});
