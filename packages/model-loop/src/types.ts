@@ -105,6 +105,10 @@ export interface ContextQuery {
 
   // Changes whenever a compaction drops earlier context, so a provider can skip what it already gave.
   readonly epoch: string;
+
+  // The sources of every context block the model's next request still carries, so a reader can
+  // leave out a block it already gave.
+  readonly given: readonly Ref[];
 }
 
 export interface ContextBlock {
