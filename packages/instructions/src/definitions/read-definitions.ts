@@ -17,6 +17,10 @@ const PERSONA_PATH = 'persona.md';
 // The v1 definitions format that added prompt overrides.
 const PROMPTS_FORMAT = 3;
 
+// The manifest fields that need no warning: this reader checks format, and the skills reader takes
+// the conversation's skills.
+const APPLIED_FIELDS = new Set(['format', 'skills']);
+
 // The owner's own definitions folder, as v1 kept it: persona.md, and nixie.yaml naming the files
 // that override parts of a prompt. A folder with neither gives no persona and no overrides.
 export async function readDefinitions(read: ReadDefinitionFile): Promise<ParsedDefinitions> {
@@ -49,7 +53,7 @@ export async function readDefinitions(read: ReadDefinitionFile): Promise<ParsedD
   }
 
   const unread = Object.keys(manifest.fields)
-    .filter((field) => field !== 'format' && (field !== 'prompts' || prompts === undefined))
+    .filter((field) => !APPLIED_FIELDS.has(field) && (field !== 'prompts' || prompts === undefined))
     .toSorted()
     .map((field) => ({
       path: MANIFEST_PATH,

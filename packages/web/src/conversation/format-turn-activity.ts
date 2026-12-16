@@ -27,6 +27,7 @@ export function formatCall(call: TurnCall): string {
     .with('stopped', () => 'nixie was stopping')
     .with('unknown', () => 'outcome unknown')
     .with('interrupted', () => 'stopped')
+    .with('gated', () => 'did not run')
     .exhaustive();
 
   return `${call.name}: ${outcome}`;

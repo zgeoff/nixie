@@ -26,6 +26,16 @@ test.each([
     { kind: 'call-ended', turnID: 't-1', name: 'notes_write', outcome: 'held' },
   ],
   [
+    {
+      kind: 'call-ended',
+      threadID: 'conversation',
+      turnID: 't-1',
+      name: 'notes_write',
+      outcome: 'gated',
+    },
+    { kind: 'call-ended', turnID: 't-1', name: 'notes_write', outcome: 'gated' },
+  ],
+  [
     { kind: 'turn-ended', threadID: 'conversation', turnID: 't-1', outcome: 'interrupted' },
     { kind: 'turn-ended', turnID: 't-1', outcome: 'interrupted' },
   ],
