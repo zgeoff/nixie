@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { CODE_RUN_OWNER } from '@heynixie/code';
 import type { ContractClient } from '@heynixie/contract';
+import type { Clock } from '@heynixie/core';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox/test-utils';
@@ -42,6 +43,9 @@ export interface JourneyHostPlan {
 
   // Memory's pinned encoder model, as NIXIE_ENCODER_DIR names it. Unset, memory searches keywords.
   readonly encoderDir?: string;
+
+  // The clock nixie's features read, such as a manual clock for a schedule. Unset, the system clock.
+  readonly clock?: Clock;
 }
 
 export interface JourneyHost {
@@ -125,7 +129,12 @@ export async function startJourneyHost(plan: JourneyHostPlan): Promise<JourneyHo
       ...(plan.definitionsDir === undefined ? {} : { definitionsDir: plan.definitionsDir }),
       ...(plan.encoderDir === undefined ? {} : { encoderDir: plan.encoderDir }),
     },
-    { model: model.model, claimSandboxes: host.claim, ...(code === undefined ? {} : { code }) },
+    {
+      model: model.model,
+      claimSandboxes: host.claim,
+      ...(code === undefined ? {} : { code }),
+      ...(plan.clock === undefined ? {} : { clock: plan.clock }),
+    },
   );
 
   if (started.kind === 'failed') {

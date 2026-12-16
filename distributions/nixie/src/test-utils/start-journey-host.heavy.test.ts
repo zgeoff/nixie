@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { manualClock } from '@heynixie/core/test-utils';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -48,7 +49,10 @@ async function setupTest() {
 
   // Starts the journey host on this store with the owner's rules and the provider's API.
   const startOn = async (
-    plan: Pick<JourneyHostPlan, 'rulesText' | 'api' | 'definitionsDir' | 'webDir' | 'encoderDir'> &
+    plan: Pick<
+      JourneyHostPlan,
+      'rulesText' | 'api' | 'definitionsDir' | 'webDir' | 'encoderDir' | 'clock'
+    > &
       Partial<Pick<JourneyHostPlan, 'port'>>,
   ) => {
     const api = plan.api;
@@ -526,9 +530,15 @@ test('it runs a task the model scheduled once nixie starts again after its time 
   const ctx = await setupTest();
 
   const rulesText = ['allow-scheduling:', '  outcome: allow', '  effects: [schedule]'].join('\n');
-  const atMs = Date.now() + 5000;
 
-  const first = await ctx.start(rulesText, [
+  // nixie's clock moves only when the test moves it, so the task falls due only while nixie is
+  // stopped, however slowly the host starts
+  const startMs = Date.now();
+  const atMs = startMs + 3_600_000;
+  const firstClock = manualClock(startMs);
+  const firstTask = buildScriptedFetch([]);
+
+  const firstConversation = buildScriptedFetch([
     buildMessagesStream({
       blocks: [
         {
@@ -551,20 +561,31 @@ test('it runs a task the model scheduled once nixie starts again after its time 
     }),
   ]);
 
-  await first.served.conversation.send({
-    clientMessageID: crypto.randomUUID(),
-    text: 'Check the raised beds in a moment.',
+  const first = await ctx.startOn({
+    rulesText,
+    clock: firstClock,
+    api: buildTaskRoute('Watering', firstTask, firstConversation),
   });
 
-  await first.waitForMessages(2);
-  await first.stop();
+  await first.served.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Check the raised beds in an hour.',
+  });
 
   await waitFor(
-    () => {
-      expect(Date.now()).toBeGreaterThan(atMs);
+    async () => {
+      firstClock.advance(500);
+
+      const texts = await first.readTexts();
+
+      expect(texts).toHaveLength(2);
     },
-    { timeoutMs: 10_000 },
+    { timeoutMs: 50_000 },
   );
+
+  const firstStoppedAtMs = firstClock.now();
+
+  await first.stop();
 
   const task = buildScriptedFetch([
     buildMessagesStream({
@@ -580,21 +601,43 @@ test('it runs a task the model scheduled once nixie starts again after its time 
     }),
   ]);
 
+  const secondClock = manualClock(atMs + 3_600_000);
+
   const second = await ctx.startOn({
     rulesText,
+    clock: secondClock,
     api: buildTaskRoute('Watering', task, conversation),
   });
 
-  await second.waitForMessages(4);
+  const texts = await waitFor(
+    async () => {
+      secondClock.advance(500);
 
-  const texts = await second.readTexts();
+      const shown = await second.readTexts();
 
-  expect(texts).toStrictEqual([
-    'Check the raised beds in a moment.',
-    'I scheduled the check.',
-    'Report from the task "Watering":\n\nThe beds are dry.',
-    'The watering check says the beds are dry.',
-  ]);
+      expect(shown).toHaveLength(4);
+
+      return shown;
+    },
+    { timeoutMs: 50_000 },
+  );
+
+  expect({
+    isStoppedBeforeDue: firstStoppedAtMs < atMs,
+    taskRequestsBeforeStop: firstTask.requests.length,
+    taskRequestsAfterStart: task.requests.length,
+    texts,
+  }).toStrictEqual({
+    isStoppedBeforeDue: true,
+    taskRequestsBeforeStop: 0,
+    taskRequestsAfterStart: 1,
+    texts: [
+      'Check the raised beds in an hour.',
+      'I scheduled the check.',
+      'Report from the task "Watering":\n\nThe beds are dry.',
+      'The watering check says the beds are dry.',
+    ],
+  });
 });
 
 test("it compacts a full context into the model's summary, continues from it, and erases the summary once the owner forgets a message it covers", async () => {
