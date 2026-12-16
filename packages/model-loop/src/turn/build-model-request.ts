@@ -8,6 +8,8 @@ import type {
   ModelRequest,
   ToolDeclaration,
 } from '../types.ts';
+import { collectOpenTurnStart } from './collect-open-turn-start.ts';
+import { renderRenewal } from './render-renewal.ts';
 import { isJsonObject } from './to-json-object.ts';
 import type { Opened, OpenedPayloads } from './types.ts';
 
@@ -27,7 +29,23 @@ export function buildModelRequest(
   plan: RequestPlan,
 ): ModelRequest {
   const inputs = collectCallInputs(records, payloads);
-  const compactedIndex = records.findLastIndex((record) => record.kind === 'compacted');
+
+  const openingIndex = records.findLastIndex(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
+
+  const opening = records[openingIndex];
+
+  if (opening?.kind === 'renewed') {
+    return {
+      cacheKey: opening.eventID,
+      system: plan.system,
+      tools: plan.tools,
+      messages: buildRenewedMessages(records, payloads, inputs, openingIndex),
+    };
+  }
+
+  const compactedIndex = openingIndex;
   const compacted = records[compactedIndex];
   const messages: ModelMessage[] = [];
 
@@ -86,6 +104,54 @@ function collectCallInputs(
   }
 
   return inputs;
+}
+
+// A renewal opens with the newest summary that is still readable, then the thread's recent
+// messages, then everything after the renewal.
+function buildRenewedMessages(
+  records: readonly LoopRecord[],
+  payloads: OpenedPayloads,
+  inputs: ReadonlyMap<string, JsonObject>,
+  openingIndex: number,
+): ModelMessage[] {
+  const opening = records[openingIndex];
+
+  const compacted = records
+    .slice(0, openingIndex)
+    .findLast((record) => record.kind === 'compacted');
+
+  const summary =
+    compacted === undefined ? null : pickText(payloads.get(compacted.eventID), 'summary');
+
+  const renewal =
+    opening === undefined ? null : renderRenewal(opening, payloads.get(opening.eventID));
+
+  return [
+    ...(summary === null ? [] : [{ role: 'user' as const, text: renderSummary(summary) }]),
+    ...(renewal === null ? [] : [{ role: 'user' as const, text: renewal }]),
+    ...collectMessages(
+      [...collectOpenTurnStart(records.slice(0, openingIndex)), ...records.slice(openingIndex + 1)],
+      payloads,
+      inputs,
+    ),
+  ];
+}
+
+function pickText(opened: Opened | undefined, key: string): string | null {
+  if (opened?.kind !== 'present') {
+    return null;
+  }
+
+  const value = opened.payload[key];
+
+  return typeof value === 'string' ? value : null;
+}
+
+// The words a summary message opens with, so a compaction can tell it from the messages after it.
+export const SUMMARY_LEAD = 'The transcript was shortened. This is the summary you wrote of it:';
+
+function renderSummary(summary: string): string {
+  return `${SUMMARY_LEAD}\n\n${summary}`;
 }
 
 function collectMessages(
@@ -232,25 +298,8 @@ function buildResult(callID: string, name: string, opened: Opened | undefined): 
   };
 }
 
-function pickText(opened: Opened | undefined, key: string): string | null {
-  if (opened?.kind !== 'present') {
-    return null;
-  }
-
-  const value = opened.payload[key];
-
-  return typeof value === 'string' ? value : null;
-}
-
 function pickTurnID(record: LoopRecord): string | null {
   return 'turnID' in record ? record.turnID : null;
-}
-
-// The words a summary message opens with, so a compaction can tell it from the messages after it.
-export const SUMMARY_LEAD = 'The transcript was shortened. This is the summary you wrote of it:';
-
-function renderSummary(summary: string): string {
-  return `${SUMMARY_LEAD}\n\n${summary}`;
 }
 
 // Newest first, whole exchanges only, until the next one would pass the budget. A token is about 4

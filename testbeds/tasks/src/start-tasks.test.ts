@@ -993,7 +993,7 @@ test('it erases what a turn wrote before a restart cut it, for a task forgotten 
 
     const written = await ctx.host.readTaskTranscript(taskID);
 
-    expect(written.some((entry) => entry.text?.includes('Corner Locks') === true)).toBe(true);
+    expect(written.some((entry) => entry.kind === 'message')).toBe(true);
   });
 
   await ctx.host.restart();

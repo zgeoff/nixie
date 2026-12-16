@@ -3,6 +3,8 @@ import type { CallOutcome, FailureKind, Stop, TurnOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
+export type RenewalReason = 'forget' | 'import';
+
 export interface CallRef {
   readonly id: string;
   readonly name: string;
@@ -66,6 +68,21 @@ export type LoopRecord = RecordBase &
         readonly turnID: string | null;
         readonly requestID: string | null;
         readonly covers: readonly Ref[];
+
+        // true when the summarised transcript held a write whose result the loop never saw, a held
+        // or a cut-off call, so no link ties the summary to what the write made.
+        readonly unlinked: boolean;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }
+
+    // The transcript before forgetSeq is erased, and the next request renews it.
+    | { readonly kind: 'cleared'; readonly forgetSeq: number }
+
+    // Opens a transcript with the thread's recent messages, read after afterMessageID.
+    | {
+        readonly kind: 'renewed';
+        readonly reason: RenewalReason;
+        readonly afterMessageID: string | null;
+        readonly sources: readonly Ref[];
+      }
   );

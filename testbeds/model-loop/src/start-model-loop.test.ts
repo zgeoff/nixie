@@ -254,7 +254,7 @@ test('it compacts at the threshold, opens the next request with the summary, and
   expect(ctx.host.readStoreText()).not.toContain('We settled on pancakes');
 });
 
-test("it erases the transcript's copy of a forgotten message and tells the model it was forgotten", async () => {
+test("it erases the transcript's copy of a forgotten message and renews the transcript without it", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Sure.' }]);
   const secret = await ctx.host.say('My locker code is QX7ZK-LOCKER-4417.');
 
@@ -283,7 +283,12 @@ test("it erases the transcript's copy of a forgotten message and tells the model
   await ctx.host.say('What else?');
   await ctx.host.runWorkers();
 
-  expect(ctx.readTexts(1)[0]).toBe('(This message was forgotten.)');
+  expect(ctx.readTexts(1)).toStrictEqual([
+    expect.stringContaining('nixie cleared your transcript after something was forgotten'),
+    'What else?',
+  ]);
+
+  expect(ctx.readTexts(1)[0]).not.toContain('QX7ZK');
 
   expect({ before, after: readStates() }).toStrictEqual({
     before: copies.map((event) => [event.kind, 'present']),
@@ -470,26 +475,19 @@ test('it erases the call the model wrote when the owner forgets the item it made
 
   const transcript = await ctx.host.readTranscript();
 
-  const sent = ctx.requests[2]?.messages.slice(1, 3) ?? [];
-  const [answer] = sent;
-  const call = answer?.role === 'assistant' ? answer.content[0] : undefined;
-
   expect({
     wasInTranscript: JSON.stringify(kept).includes('QX7ZK-GATE-4417-WREN'),
     isInTranscript: JSON.stringify(transcript).includes('QX7ZK-GATE-4417-WREN'),
-    input: call?.type === 'call' ? call.input : null,
-    result: sent[1],
+    isSent: JSON.stringify(ctx.requests[2]).includes('QX7ZK-GATE-4417-WREN'),
+    texts: ctx.readTexts(2),
   }).toStrictEqual({
     wasInTranscript: true,
     isInTranscript: false,
-    input: {},
-    result: {
-      role: 'result',
-      callID: call?.type === 'call' ? call.id : '',
-      name: 'notes_write',
-      isError: false,
-      text: '(This result was forgotten.)',
-    },
+    isSent: false,
+    texts: [
+      expect.stringContaining('[The owner, 1970-01-01T00:00:01.000Z]\nNote the gate code.'),
+      'What was the code?',
+    ],
   });
 });
 
@@ -683,4 +681,222 @@ test("it gives each thread its own system prompt, and a thread that sets none th
     ['Feed the cat.', 'You are a helpful assistant.'],
     ['Hi.', 'You are a helpful assistant.'],
   ]);
+});
+
+test('it clears the words the model restated when the owner forgets the message they came from, and keeps the delivered reply', async () => {
+  const ctx = await setupTest([{ text: 'Got it: the gate code is 4417.' }]);
+  const message = await ctx.host.say('The gate code is 4417.');
+
+  await ctx.host.runWorkers();
+  await ctx.host.forgetMessage(message);
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect({
+    isInTranscript: JSON.stringify(transcript).includes('4417'),
+    isCleared: transcript.some((entry) => entry.kind === 'cleared'),
+    replies: await ctx.readReplies(),
+  }).toStrictEqual({
+    isInTranscript: false,
+    isCleared: true,
+    replies: ['Got it: the gate code is 4417.'],
+  });
+});
+
+test("it clears an ended task's transcript after a forget it never read", async () => {
+  const tasks: { taskID: string; brief: string }[] = [
+    { taskID: 'photos', brief: 'Sort the photos from the beach trip.' },
+  ];
+
+  const ctx = await setupTest([{ text: 'Sorted the beach photos.' }, { text: 'Good.' }], { tasks });
+
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  tasks.length = 0;
+
+  const noteID = await ctx.host.writeNote('buy oats');
+
+  await ctx.host.forgetNote(noteID);
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript('task-photos');
+
+  expect({
+    isInTranscript: JSON.stringify(transcript).includes('beach'),
+    isCleared: transcript.some((entry) => entry.kind === 'cleared'),
+  }).toStrictEqual({ isInTranscript: false, isCleared: true });
+});
+
+test('it keeps a summary the forget does not reach and opens the next request with it and the recent messages', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        text: 'Pancakes it is.',
+        usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'We settled on pancakes for Sunday.' },
+      { text: 'Maple syrup, then.' },
+      { text: 'Coffee too.' },
+    ],
+    { settings: { contextWindow: 1000, compactionThreshold: 0.8 } },
+  );
+
+  await ctx.host.say('Pancakes for Sunday breakfast?');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Which syrup?');
+  await ctx.host.runWorkers();
+
+  const noteID = await ctx.host.writeNote('buy oats');
+
+  await ctx.host.forgetNote(noteID);
+  await ctx.host.say('And coffee?');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect(ctx.readTexts(3)).toStrictEqual([
+    expect.stringContaining('We settled on pancakes for Sunday.'),
+    expect.stringContaining('Which syrup?\n\n[You, 1970-01-01T00:00:01.002Z]\nMaple syrup, then.'),
+    'And coffee?',
+  ]);
+
+  expect(transcript.find((entry) => entry.kind === 'compacted')?.text).toContain('pancakes');
+});
+
+test("it reads no forget into the loop's own upkeep or a settled hold", async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'water the ferns' } }] },
+      { text: 'Noted.' },
+      { calls: [{ name: 'notes_write', input: { text: 'the safe word' } }] },
+      { text: 'That waits for your approval.' },
+    ],
+    { holdWord: 'safe' },
+  );
+
+  await ctx.host.say('Remind me to water the ferns.');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Note the safe word.');
+  await ctx.host.runWorkers();
+
+  const [hold] = ctx.host.holds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'approve');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect({
+    erasures: ctx.host.readHistory().filter((event) => event.kind === 'events.erased').length,
+    isCleared: transcript.some((entry) => entry.kind === 'cleared'),
+    isReadable: transcript.find((entry) => entry.kind === 'input')?.text !== null,
+  }).toStrictEqual({ erasures: 2, isCleared: false, isReadable: true });
+});
+
+test('it erases the input of a held write the owner approved once the owner forgets what it made', async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'the safe holds three rings' } }] },
+      { text: 'That waits for your approval.' },
+    ],
+    { holdWord: 'safe' },
+  );
+
+  await ctx.host.say('Note what the safe holds.');
+  await ctx.host.runWorkers();
+
+  const [hold] = ctx.host.holds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'approve');
+
+  const written = ctx.host.readHistory().find((event) => event.kind === 'notes.written');
+
+  await ctx.host.forgetNote(written?.subject.id ?? '');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect(JSON.stringify(transcript)).not.toContain('three rings');
+});
+
+test('it erases a write cut off before its result, and the summary that holds it, once the owner forgets what it made', async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'the bike lock is 2290' } }] },
+      {
+        text: 'I may have noted it.',
+        usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'A note about the bike lock may exist.' },
+      { text: 'Okay.' },
+    ],
+    { cutAfterCall: { count: 1 }, settings: { contextWindow: 1000, compactionThreshold: 0.8 } },
+  );
+
+  await ctx.host.say('Note the bike lock code.');
+  await ctx.host.runWorkers();
+  await ctx.host.restart();
+  await ctx.host.runWorkers();
+  await ctx.host.say('Anything else?');
+  await ctx.host.runWorkers();
+
+  const before = await ctx.host.readTranscript();
+
+  const summarised = before.find((entry) => entry.kind === 'compacted');
+  const written = ctx.host.readHistory().find((event) => event.kind === 'notes.written');
+
+  await ctx.host.forgetNote(written?.subject.id ?? '');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect({
+    ended: transcript.find((entry) => entry.kind === 'call-ended')?.detail['outcome'],
+    unlinked: summarised?.detail['unlinked'],
+    summary: transcript.find((entry) => entry.kind === 'compacted')?.text,
+    isInTranscript: JSON.stringify(transcript).includes('2290'),
+  }).toStrictEqual({ ended: 'unknown', unlinked: true, summary: null, isInTranscript: false });
+});
+
+test('it clears an answer whose request started before a forget, and renews the next turn from the thread', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([
+    { text: 'A slow answer about oats.', gate: gate.promise },
+    { text: 'Next.' },
+  ]);
+
+  await ctx.host.say('Tell me about oats.');
+
+  ctx.host.advance();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const noteID = await ctx.host.writeNote('buy oats');
+
+  await ctx.host.forgetNote(noteID);
+
+  gate.resolve();
+
+  await ctx.host.idle();
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  await ctx.host.say('Again.');
+  await ctx.host.runWorkers();
+
+  expect({
+    answer: transcript.find((entry) => entry.kind === 'message')?.text,
+    replies: await ctx.readReplies(),
+    texts: ctx.readTexts(1),
+  }).toStrictEqual({
+    answer: null,
+    replies: ['A slow answer about oats.', 'Next.'],
+    texts: [expect.stringContaining('A slow answer about oats.'), 'Again.'],
+  });
 });

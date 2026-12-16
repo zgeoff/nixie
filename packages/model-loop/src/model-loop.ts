@@ -1,5 +1,6 @@
 import type { Worker } from '@heynixie/core';
 import { buildLoopFeature } from './build-loop-feature.ts';
+import { runTranscriptClearing } from './clear/run-transcript-clearing.ts';
 import { DEFAULT_LOOP_SETTINGS } from './constants.ts';
 import { runThreadPass } from './turn/run-thread-pass.ts';
 import type { LoopRuntime } from './turn/types.ts';
@@ -28,6 +29,7 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
   const claimed = new Set<string>(fixedIDs);
 
   return buildLoopFeature(runtime.active, [
+    { name: 'clear-transcripts', everyMs: runtime.settings.everyMs, run: runTranscriptClearing },
     ...options.threads.map((thread) => buildThreadWorker(runtime, thread)),
     ...(options.pools ?? []).flatMap((pool) => buildPoolWorkers(runtime, pool, claimed)),
   ]);

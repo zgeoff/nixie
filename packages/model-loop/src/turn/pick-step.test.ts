@@ -228,7 +228,7 @@ test('it compacts once for an overflow, and fails the turn when the request afte
     ctx.started(),
     ctx.failed('r-1', 'overflow'),
     { kind: 'request-started', turnID: 't-1', requestID: 'r-2', purpose: 'compaction' },
-    { kind: 'compacted', turnID: 't-1', requestID: 'r-2', covers: [ctx.source] },
+    { kind: 'compacted', turnID: 't-1', requestID: 'r-2', covers: [ctx.source], unlinked: false },
     ctx.started('r-3'),
     ctx.failed('r-3', 'overflow'),
   );
@@ -340,7 +340,7 @@ test('it sends the turn again after a compaction that an overflow asked for', ()
     ctx.started(),
     ctx.failed('r-1', 'overflow'),
     { kind: 'request-started', turnID: 't-1', requestID: 'r-2', purpose: 'compaction' },
-    { kind: 'compacted', turnID: 't-1', requestID: 'r-2', covers: [ctx.source] },
+    { kind: 'compacted', turnID: 't-1', requestID: 'r-2', covers: [ctx.source], unlinked: false },
   );
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'request', turnID: 't-1' });
@@ -352,7 +352,7 @@ test('it compacts again for an overflow when the transcript grew after the last 
   const records = ctx.build(
     ctx.input(),
     { kind: 'request-started', turnID: 't-1', requestID: 'r-0', purpose: 'compaction' },
-    { kind: 'compacted', turnID: 't-1', requestID: 'r-0', covers: [ctx.source] },
+    { kind: 'compacted', turnID: 't-1', requestID: 'r-0', covers: [ctx.source], unlinked: false },
     ctx.started('r-1'),
     ctx.calls('r-1', ['c-1']),
     ctx.ended('c-1'),
@@ -413,4 +413,50 @@ test('it doubles the retry delay after a second failure in a row', () => {
     pickStep(records, { ...facts, nowMs: atMs + 1999 }),
     pickStep(records, { ...facts, nowMs: atMs + 2000 }),
   ]).toStrictEqual([{ kind: 'wait' }, { kind: 'request', turnID: 't-1' }]);
+});
+
+test('it renews a transcript that a forget cleared before the next request', () => {
+  const ctx = setupTest();
+  const records = ctx.build(ctx.input(), { kind: 'cleared', forgetSeq: 1 });
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'renew', turnID: 't-1' });
+});
+
+test('it sends the request once a renewal follows the clear', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    { kind: 'cleared', forgetSeq: 1 },
+    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [ctx.source] },
+  );
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'request', turnID: 't-1' });
+});
+
+test('it renews again after a later clear', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    { kind: 'renewed', reason: 'import', afterMessageID: null, sources: [] },
+    ctx.input(),
+    { kind: 'cleared', forgetSeq: 2 },
+  );
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'renew', turnID: 't-1' });
+});
+
+test('it answers the calls of an open round before it renews', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(ctx.input(), ctx.started('r-1'), ctx.calls('r-1', ['c-1']), {
+    kind: 'cleared',
+    forgetSeq: 3,
+  });
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'call',
+    turnID: 't-1',
+    call: { id: 'c-1', name: 'notes.write' },
+  });
 });

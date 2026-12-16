@@ -2,10 +2,11 @@ import type { Ref, SqlRow } from '@heynixie/core';
 import { isOneOf, isRecord } from '@zgeoff/std';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallOutcome, FailureKind, Stop, TurnOutcome } from '../types.ts';
-import type { CallRef, LoopRecord, RequestPurpose } from './types.ts';
+import type { CallRef, LoopRecord, RenewalReason, RequestPurpose } from './types.ts';
 
 const STOPS = ['end', 'calls', 'output_cap', 'refusal'] as const satisfies readonly Stop[];
 const PURPOSES = ['turn', 'compaction'] as const satisfies readonly RequestPurpose[];
+const RENEWAL_REASONS = ['forget', 'import'] as const satisfies readonly RenewalReason[];
 
 const TURN_OUTCOMES = [
   'finished',
@@ -174,6 +175,29 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       turnID: typeof turnID === 'string' ? turnID : null,
       requestID: typeof requestID === 'string' ? requestID : null,
       covers: parseRefs(open['covers'], eventID),
+      unlinked: open['unlinked'] === true,
+    };
+  }
+
+  if (kind === LOOP_KINDS.cleared) {
+    const forgetSeq = open['forgetSeq'];
+
+    if (typeof forgetSeq !== 'number') {
+      throw new TypeError(`loop record ${eventID} has no forgetSeq`);
+    }
+
+    return { ...base, kind: 'cleared', forgetSeq };
+  }
+
+  if (kind === LOOP_KINDS.renewed) {
+    const afterMessageID = open['afterMessageID'];
+
+    return {
+      ...base,
+      kind: 'renewed',
+      reason: pickLiteral(field('reason'), RENEWAL_REASONS, eventID),
+      afterMessageID: typeof afterMessageID === 'string' ? afterMessageID : null,
+      sources: parseRefs(open['sources'], eventID),
     };
   }
 

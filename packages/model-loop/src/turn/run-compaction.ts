@@ -62,6 +62,7 @@ export async function runCompaction(run: StepRun, turnID: string): Promise<Moved
       turnID,
       requestID: sent.requestID,
       covers: covers.map((ref) => ({ type: ref.type, id: ref.id })),
+      unlinked: isUnlinked(run.records),
     },
     payload: { summary },
     references: covers.map((target) => ({ role: 'copies', target })),
@@ -89,7 +90,7 @@ function collectRecordRefs(record: LoopRecord): readonly Ref[] {
     return [record.source];
   }
 
-  if (record.kind === 'context' || record.kind === 'call-ended') {
+  if (record.kind === 'context' || record.kind === 'call-ended' || record.kind === 'renewed') {
     return record.sources;
   }
 
@@ -98,4 +99,26 @@ function collectRecordRefs(record: LoopRecord): readonly Ref[] {
   }
 
   return record.kind === 'compacted' ? record.covers : [];
+}
+
+// Whether the summary can hold the words of a write with no link to what it made: a call the
+// owner holds, or one a crash cut off before its result, since the transcript last opened, or an
+// unlinked summary it carries on.
+export function isUnlinked(records: readonly LoopRecord[]): boolean {
+  const index = records.findLastIndex(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
+
+  const opening = records[index];
+
+  if (opening?.kind === 'compacted' && opening.unlinked && !opening.erased) {
+    return true;
+  }
+
+  return records
+    .slice(index + 1)
+    .some(
+      (record) =>
+        record.kind === 'call-ended' && (record.outcome === 'held' || record.outcome === 'unknown'),
+    );
 }
