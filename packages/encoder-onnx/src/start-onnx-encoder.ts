@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { Tokenizer } from '@huggingface/tokenizers';
+import pinnedFilesText from '../model-files.txt' with { type: 'text' };
 import { collectTextChunks } from './collect-text-chunks.ts';
 import { readModelFaults } from './read-model-faults.ts';
 import type { PinnedFile } from './read-model-faults.ts';
@@ -27,7 +28,8 @@ const queryPrefix = 'Represent this sentence for searching relevant passages: ';
 // Refuses to start on a folder whose files differ from the pinned ones, so a wrong revision or a
 // damaged download never encodes.
 export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
-  const pinned = await readPinnedFiles(join(import.meta.dir, '../model-files.txt'));
+  const pinned = parsePinnedFiles(pinnedFilesText);
+
   const faults = await readModelFaults(modelDir, pinned);
 
   if (faults.length > 0) {
@@ -126,9 +128,8 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
   };
 }
 
-async function readPinnedFiles(path: string): Promise<readonly PinnedFile[]> {
-  const text = await Bun.file(path).text();
-
+// The pins travel inside the bundle, so a built image checks its model files without the source.
+function parsePinnedFiles(text: string): readonly PinnedFile[] {
   return text
     .split('\n')
     .filter((line) => line.trim() !== '' && !line.startsWith('#'))
