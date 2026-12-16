@@ -101,7 +101,6 @@
         "@heynixie/evaluator": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/knowledge": "workspace:*",
-        "@heynixie/notebook": "workspace:*",
         "@heynixie/runtime": "workspace:*",
         "@heynixie/voice": "workspace:*",
         "zod": "catalog:",
