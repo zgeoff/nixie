@@ -73,12 +73,21 @@ export function applyJobEvent(sql: Sql, event: ProjectedEvent, job: JobEvent): v
 
       sql.run(
         `UPDATE tasks_items SET state = 'running', run_event_id = ?, run_at_ms = ?,
-          reply_event_id = NULL, reply_seq = NULL, ended_at_ms = NULL
+          reply_event_id = NULL, reply_seq = NULL, ended_at_ms = NULL, hop = 0,
+          read_message_id = NULL
           WHERE task_id = ? AND job_id = ? AND state = 'idle'`,
         event.eventID,
         event.atMs,
         fired.open.taskID,
         jobID,
+      );
+
+      // The messages that waited for this run join it. A fire starts the hop count again.
+      sql.run(
+        `UPDATE tasks_messages SET run_event_id = ?, state = 'sent'
+          WHERE to_task = ? AND state = 'next-run'`,
+        event.eventID,
+        fired.open.taskID,
       );
     })
     .with({ kind: 'tasks.skipped' }, (skipped) => {

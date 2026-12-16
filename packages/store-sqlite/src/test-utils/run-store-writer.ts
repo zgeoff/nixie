@@ -31,6 +31,14 @@ if (mode === 'crash') {
   process.kill(process.pid, 'SIGKILL');
 }
 
-process.stdout.write('holding\n');
+// bun:sqlite closes a connection once nothing references it, which drops the writer lock. The
+// interval keeps the store referenced, and a full collection after this module has run makes a
+// lost reference fail the tests that need the lock held.
+setInterval(() => {
+  void opened.store;
+}, 60_000);
 
-setInterval(() => {}, 60_000);
+setTimeout(() => {
+  Bun.gc(true);
+  process.stdout.write('holding\n');
+}, 0);

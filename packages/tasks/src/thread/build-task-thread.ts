@@ -1,6 +1,8 @@
 import type { WriteTx } from '@heynixie/core';
 import { isRecord } from '@zgeoff/std';
 import { FORGET_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { readTaskHop } from '../messages/read-task-hop.ts';
+import { TASK_MESSAGE_TOOL } from '../messages/task-message-tool.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
 import { toThreadID } from '../to-thread-id.ts';
@@ -12,6 +14,7 @@ import type {
   RunnableTask,
   TaskEndedOpen,
   TaskRepliedOpen,
+  TaskRow,
   Thread,
   ThreadRead,
   ToolSpec,
@@ -23,17 +26,21 @@ import { pickTaskEnd } from './pick-task-end.ts';
 import { writeRunEnd } from './write-run-end.ts';
 
 export interface TaskThreadPorts {
+  readonly system?: string | undefined;
   readonly dispatchFor: DispatchFor;
   readonly deliver: Deliver;
   readonly tools: readonly ToolSpec[];
   readonly turns: LiveTurns;
 }
 
-// A task's turn ends its run in the loop's transaction, so a kill can't lose the end or send it
-// twice. A turn acts only for the run whose message opened it, so a stopped run's late turn can't act
-// for, reply as, or end the job's next run.
+// A task's turn ends its run in the loop's transaction, unless a message that wakes the task came
+// after the ones the turn read. A turn acts only for the run whose message opened it, so a stopped
+// run's late turn can't act for, reply as, or end the job's next run.
 export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thread {
-  const tools = ports.tools.filter((tool) => task.tools.includes(tool.name));
+  const tools = [
+    ...ports.tools.filter((tool) => task.tools.includes(tool.name)),
+    TASK_MESSAGE_TOOL,
+  ];
 
   const context =
     task.jobID === undefined ? { taskID: task.taskID } : { taskID: task.taskID, jobID: task.jobID };
@@ -46,22 +53,25 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
   let runEventID = task.runEventID;
 
   return {
+    ...(ports.system === undefined ? {} : { system: ports.system }),
     threadID: toThreadID(task.taskID),
     receiptType: TASK_SUBJECT_TYPE,
     tools,
     read: async (afterMessageID) => {
-      const read = await readInbox(ports, task.taskID, afterMessageID);
-
-      const opened = read.kind === 'messages' ? read.messages.at(-1) : undefined;
+      const inbox = await readInbox(ports, task.taskID, afterMessageID);
 
       // A run's message opens a turn, even one this pass opens after the last turn's end.
-      if (opened !== undefined) {
-        runEventID = opened.messageID;
+      if (
+        inbox.read.kind === 'messages' &&
+        inbox.read.messages.length > 0 &&
+        inbox.runEventID !== null
+      ) {
+        runEventID = inbox.runEventID;
 
         ports.turns.add(task.taskID);
       }
 
-      return read;
+      return inbox.read;
     },
     deliver: (tx, item) => {
       writeReply(tx, { taskID: task.taskID, runEventID }, item);
@@ -71,6 +81,13 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
     dispatch: async (operation, input) => {
       if (!(await probeRunning(ports, { taskID: task.taskID, runEventID }))) {
         return { kind: 'denied', reason: 'the task has ended, so nixie sent nothing for it' };
+      }
+
+      // A task's message always comes from the task itself.
+      if (operation === TASK_MESSAGE_TOOL.operation) {
+        const sent = isRecord(input) ? { ...input, from: task.taskID } : input;
+
+        return taskDispatch(operation, sent);
       }
 
       return taskDispatch(operation, input);
@@ -83,24 +100,33 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
   };
 }
 
+interface InboxRead {
+  readonly read: ThreadRead;
+  readonly runEventID: string | null;
+}
+
 async function readInbox(
   ports: TaskThreadPorts,
   taskID: string,
   afterMessageID: string | null,
-): Promise<ThreadRead> {
+): Promise<InboxRead> {
   const result = await readDispatch(ports)('tasks.inbox', { taskID, afterMessageID });
 
   if (result.kind !== 'done') {
-    return { kind: 'unavailable', reason: `tasks.inbox answered ${result.kind}` };
+    return {
+      read: { kind: 'unavailable', reason: `tasks.inbox answered ${result.kind}` },
+      runEventID: null,
+    };
   }
 
   const messages = parseThreadMessages(result.value);
+  const runEventID = isRecord(result.value) ? result.value['runEventID'] : undefined;
 
-  if (messages === null) {
-    return { kind: 'unavailable', reason: 'the task has ended' };
+  if (messages === null || typeof runEventID !== 'string') {
+    return { read: { kind: 'unavailable', reason: 'the task has ended' }, runEventID: null };
   }
 
-  return { kind: 'messages', messages };
+  return { read: { kind: 'messages', messages }, runEventID };
 }
 
 const READ_OPERATIONS = ['tasks.runnable', 'tasks.inbox'] as const;
@@ -176,9 +202,14 @@ function writeTaskEnd(tx: WriteTx, deliver: Deliver, run: TurnRun, end: TurnEnde
     return;
   }
 
+  if (end.outcome === 'finished' && hasUnreadWake(tx, row)) {
+    return;
+  }
+
   const name = readEventText(tx, row.started_event_id, 'name') ?? taskID;
   const reply = row.reply_event_id === null ? null : readEventText(tx, row.reply_event_id, 'text');
   const taskEnd = pickTaskEnd(end.outcome, name, reply);
+  const reportHop = taskEnd.notice === null ? undefined : readTaskHop(tx, row) + 1;
 
   if (taskEnd.notice !== null) {
     const received = deliver(tx, {
@@ -196,12 +227,27 @@ function writeTaskEnd(tx: WriteTx, deliver: Deliver, run: TurnRun, end: TurnEnde
   }
 
   if (row.job_id === null) {
-    const open: TaskEndedOpen = { state: taskEnd.state };
+    const open: TaskEndedOpen =
+      reportHop === undefined ? { state: taskEnd.state } : { state: taskEnd.state, reportHop };
 
     tx.append({ kind: 'tasks.ended', subject, open: { ...open }, payload: {} });
 
     return;
   }
 
-  writeRunEnd(tx, { taskID, jobID: row.job_id, state: taskEnd.state });
+  writeRunEnd(tx, { taskID, jobID: row.job_id, state: taskEnd.state, reportHop });
+}
+
+// A message that wakes the task and came after the newest one its thread read.
+function hasUnreadWake(tx: WriteTx, row: TaskRow): boolean {
+  return (
+    tx.get(
+      `SELECT 1 FROM tasks_messages
+        WHERE to_task = ? AND run_event_id = ? AND state = 'sent' AND kind = 'message' AND wakes = 1
+          AND rowid > COALESCE((SELECT rowid FROM tasks_messages WHERE message_id = ?), 0)`,
+      row.task_id,
+      row.run_event_id,
+      row.read_message_id,
+    ) !== undefined
+  );
 }

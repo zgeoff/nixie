@@ -1,5 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import type { Sandbox, SandboxAdapter, SandboxSpec, ToolTargetResolver } from '../types.ts';
+import type { RootProfile } from './docker/build-create-argv.ts';
 import { startDockerSandboxes } from './docker/start-docker-sandboxes.ts';
 
 // Bun's slim image at the digest the nixie image pins, which the guest tests run in.
@@ -17,13 +18,18 @@ const built: { relay: Promise<string> | null } = { relay: null };
 
 // Real isolation for a test on a host with Docker and no impd: the Docker test sandboxes, whose
 // every sandbox is destroyed when the test finishes.
-export async function setupTestSandboxes(toolTarget: ToolTargetResolver): Promise<TestSandboxes> {
+// A root profile runs execs as root, as impd's VM does for an image that drops to its own user.
+export async function setupTestSandboxes(
+  toolTarget: ToolTargetResolver,
+  root: RootProfile | null = null,
+): Promise<TestSandboxes> {
   built.relay ??= bundleRelay();
 
   const adapter = startDockerSandboxes({
     dockerPath: 'docker',
     toolTarget,
     relayScript: await built.relay,
+    root,
   });
 
   return {

@@ -33,7 +33,6 @@ test.each([
   ['purge-pending', { purgedKeyCount: 2 }],
   ['hold-open', { openProposalCount: 1 }],
   ['hold-open', { openActionCount: 1 }],
-  ['task-unsupported', { otherTaskCount: 1 }],
   ['kind-unsupported', { records: [buildV1Record({ sequence: 1, kind: 'unknown.record' })] }],
 ] satisfies [string, Partial<SourceSummary>][])('it refuses %s', (code, overrides) => {
   expect(

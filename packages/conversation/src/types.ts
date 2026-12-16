@@ -13,6 +13,17 @@ export interface ReceivedItem {
 
   // The record the text is copied from verbatim. Erasing that record erases this message too.
   readonly source?: Ref;
+
+  // A file the message refers to, sealed with the text. The text may be blank when a file is set.
+  readonly file?: MessageFile;
+}
+
+// A reference to a file that the sending feature stores and serves, such as a code run's output.
+export interface MessageFile {
+  readonly file: string;
+  readonly name: string;
+  readonly bytes: number;
+  readonly mediaType: string;
 }
 
 export type Receive = (tx: WriteTx, item: ReceivedItem) => Received;
@@ -28,6 +39,7 @@ export type ConversationMessage =
       readonly author: MessageAuthor;
       readonly state: 'present';
       readonly text: string;
+      readonly file?: MessageFile;
     }
   | {
       readonly messageID: string;
@@ -111,6 +123,7 @@ export interface Conversation extends Feature<ConversationOperations> {
 // Sealed under the event's own key, and destroyed when the message is forgotten.
 export interface MessagePayload {
   readonly text: string;
+  readonly file?: MessageFile;
 }
 
 // Kept in the clear after erasure. It holds the sender's name and a keyed fingerprint of its key, never words.
@@ -131,6 +144,6 @@ export interface MessageRow {
 }
 
 export type OpenedText =
-  | { readonly kind: 'present'; readonly text: string }
+  | { readonly kind: 'present'; readonly text: string; readonly file?: MessageFile }
   | { readonly kind: 'erased' }
   | { readonly kind: 'damaged'; readonly detail: string };

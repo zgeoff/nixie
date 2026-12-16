@@ -1,13 +1,15 @@
 import { runTaskCleanup } from './cleanup/run-task-cleanup.ts';
-import { DEFAULT_CLEANUP_EVERY_MS, DEFAULT_SLOTS } from './constants.ts';
+import { DEFAULT_CLEANUP_EVERY_MS, DEFAULT_HOP_LIMIT, DEFAULT_SLOTS } from './constants.ts';
 import { runJobDue } from './jobs/run-job-due.ts';
 import { buildForgetJob } from './operations/build-forget-job.ts';
 import { buildForgetTask } from './operations/build-forget-task.ts';
 import { buildListJobs } from './operations/build-list-jobs.ts';
 import { buildListTasks } from './operations/build-list-tasks.ts';
+import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildReadInbox } from './operations/build-read-inbox.ts';
 import { buildReadRunnable } from './operations/build-read-runnable.ts';
 import { buildScheduleTask } from './operations/build-schedule-task.ts';
+import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStartTask } from './operations/build-start-task.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUnscheduleJob } from './operations/build-unschedule-job.ts';
@@ -39,10 +41,17 @@ export function tasks(options: TasksOptions): Tasks {
   const turns = buildLiveTurns();
 
   const ports = {
+    system: options.system,
     dispatchFor: options.dispatchFor,
     deliver: options.deliver,
     tools: options.tools,
     turns,
+  };
+
+  const messagePorts = {
+    deliver: options.deliver,
+    hopLimit: options.hopLimit ?? DEFAULT_HOP_LIMIT,
+    readLastOwnerMessageAtMs: options.readLastOwnerMessageAtMs,
   };
 
   const forgetPorts = { eraseTranscript: options.eraseTranscript, turns };
@@ -53,7 +62,7 @@ export function tasks(options: TasksOptions): Tasks {
     schema: TASKS_SCHEMA,
     projections: [tasksProjection],
     operations: {
-      'tasks.start': buildStartTask(options.tools),
+      'tasks.start': buildStartTask(options.tools, messagePorts),
       'tasks.list': buildListTasks(),
       'tasks.stop': buildStopTask(),
       'tasks.forget': buildForgetTask(forgetPorts),
@@ -61,6 +70,8 @@ export function tasks(options: TasksOptions): Tasks {
       'tasks.jobs': buildListJobs(),
       'tasks.unschedule': buildUnscheduleJob(options.timers),
       'tasks.forget-job': buildForgetJob({ ...forgetPorts, timers: options.timers }),
+      'tasks.message': buildMessageTask(messagePorts),
+      'tasks.send': buildSendTaskMessage(messagePorts),
       'tasks.runnable': buildReadRunnable(),
       'tasks.inbox': buildReadInbox(),
     },

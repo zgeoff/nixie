@@ -137,6 +137,7 @@ export function buildV1ReminderSource(
       definition_id: definitionID,
       source_id: 'schedule',
       definition_hash: oneOff.after === 'nothing' ? hash : null,
+      target: 'conversation',
       trigger,
       hold_slot: null,
       hold_until: null,

@@ -23,6 +23,9 @@ export interface V1DefinitionRow {
   readonly definition_id: string;
   readonly source_id: string;
   readonly definition_hash: string | null;
+
+  // task or conversation: what a fire wakes.
+  readonly target: string;
   readonly trigger: string;
   readonly hold_slot: number | null;
   readonly hold_until: number | null;

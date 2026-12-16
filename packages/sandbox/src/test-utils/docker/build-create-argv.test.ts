@@ -2,12 +2,16 @@ import { expect, test } from 'bun:test';
 import { buildCreateArgv } from './build-create-argv.ts';
 
 test('it creates a container with no network, a read-only root, no capability and the limits', () => {
-  const argv = buildCreateArgv('nixie-sandbox-garden', {
-    image: 'garden@sha256:1234',
-    owner: 'model-guest',
-    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 32 },
-    toolRoute: false,
-  });
+  const argv = buildCreateArgv(
+    'nixie-sandbox-garden',
+    {
+      image: 'garden@sha256:1234',
+      owner: 'model-guest',
+      limits: { vcpus: 1, memoryMiB: 256, diskMiB: 32 },
+      toolRoute: false,
+    },
+    null,
+  );
 
   expect(argv).toStrictEqual([
     'create',
@@ -40,6 +44,63 @@ test('it creates a container with no network, a read-only root, no capability an
     '--entrypoint',
     'sleep',
     'garden@sha256:1234',
+    'infinity',
+  ]);
+});
+
+test('it runs execs as root with only the powers to chown and switch user, and the writable paths, for a root profile', () => {
+  const argv = buildCreateArgv(
+    'nixie-sandbox-orchard',
+    {
+      image: 'orchard@sha256:5678',
+      owner: 'code-run',
+      limits: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 },
+      toolRoute: false,
+    },
+    { writablePaths: ['/work', '/opt/nixie'] },
+  );
+
+  expect(argv).toStrictEqual([
+    'create',
+    '--name',
+    'nixie-sandbox-orchard',
+    '--label',
+    'nixie.sandbox.owner=code-run',
+    '--network',
+    'none',
+    '--read-only',
+    '--tmpfs',
+    '/tmp:rw,nosuid,nodev,size=1024m,mode=1777',
+    '--tmpfs',
+    '/work:rw,nosuid,nodev,size=1024m',
+    '--tmpfs',
+    '/opt/nixie:rw,nosuid,nodev,size=1024m',
+    '--cap-drop',
+    'ALL',
+    '--cap-add',
+    'CHOWN',
+    '--cap-add',
+    'SETUID',
+    '--cap-add',
+    'SETGID',
+    '--security-opt',
+    'no-new-privileges',
+    '--pids-limit',
+    '256',
+    '--memory',
+    '512m',
+    '--memory-swap',
+    '512m',
+    '--cpus',
+    '1',
+    '--user',
+    '0:0',
+    '--workdir',
+    '/tmp',
+    '--init',
+    '--entrypoint',
+    'sleep',
+    'orchard@sha256:5678',
     'infinity',
   ]);
 });
