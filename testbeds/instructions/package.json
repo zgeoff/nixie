@@ -16,7 +16,9 @@
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
+    "@heynixie/skills": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/time": "workspace:*",
     "@zgeoff/std": "catalog:"
   }
 }

@@ -1,6 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { manualClock } from '@heynixie/core/test-utils';
-import type { ModelRequest, ReplyItem, TurnEnded } from '@heynixie/model-loop';
+import type {
+  CallGateDecision,
+  CallGateQuery,
+  ModelRequest,
+  ReplyItem,
+  TurnEnded,
+} from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -683,4 +689,54 @@ test("it gives each thread its own system prompt, and a thread that sets none th
     ['Feed the cat.', 'You are a helpful assistant.'],
     ['Hi.', 'You are a helpful assistant.'],
   ]);
+});
+
+test('it stops a call its gate stops, shows the model the gate text, and passes later gates only what the model received', async () => {
+  const queries: CallGateQuery[] = [];
+
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'Buy seeds.' } }] },
+      { calls: [{ name: 'notes_clear', input: {} }] },
+      { calls: [{ name: 'notes_write', input: { text: 'Buy seeds.' } }] },
+      { text: 'Written.' },
+    ],
+    {
+      gate: (query) => {
+        queries.push(query);
+
+        const shown = query.seen.some((ref) => ref.type === 'skill' && ref.id === 'garden');
+
+        const decision: CallGateDecision =
+          query.name !== 'notes_write' || shown
+            ? { kind: 'run' }
+            : {
+                kind: 'stop',
+                text: 'notes_write did not run. Follow the garden skill first.',
+                sources: [{ type: 'skill', id: 'garden' }],
+              };
+
+        return Promise.resolve(decision);
+      },
+    },
+  );
+
+  await ctx.host.say('Note the seeds.');
+  await ctx.host.runWorkers();
+
+  const notes = await ctx.host.readNotes();
+
+  expect({
+    notes,
+    gated: ctx.readTexts(1).at(-1),
+    seen: queries.map((query) => [query.name, query.seen]),
+  }).toStrictEqual({
+    notes: ['Buy seeds.'],
+    gated: 'notes_write did not run. Follow the garden skill first.',
+    seen: [
+      ['notes_write', []],
+      ['notes_clear', [{ type: 'skill', id: 'garden' }]],
+      ['notes_write', [{ type: 'skill', id: 'garden' }]],
+    ],
+  });
 });

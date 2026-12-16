@@ -99,7 +99,6 @@ test('it warns once for each manifest field and the compaction override that thi
       prompts: {},
       warnings: [
         { path: 'nixie.yaml', reason: "rules is set, and this release doesn't apply it" },
-        { path: 'nixie.yaml', reason: "skills is set, and this release doesn't apply it" },
         {
           path: 'nixie.yaml',
           reason: "prompts.compaction is set, and this release doesn't apply a compaction override",

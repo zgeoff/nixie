@@ -5,6 +5,8 @@ export { modelLoop } from './model-loop.ts';
 export type {
   AnswerBlock,
   AnswerMessage,
+  CallGateDecision,
+  CallGateQuery,
   CallOutcome,
   CompactedOpen,
   CompactedPayload,
@@ -13,6 +15,7 @@ export type {
   CursorOpen,
   Dispatch,
   FailureKind,
+  GateCall,
   InterruptInput,
   Interrupted,
   LoopOperations,

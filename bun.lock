@@ -323,6 +323,15 @@
         "ts-pattern": "catalog:",
       },
     },
+    "packages/skills": {
+      "name": "@heynixie/skills",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "packages/storage": {
       "name": "@heynixie/storage",
       "version": "0.0.0",
@@ -343,6 +352,13 @@
         "rrule-temporal": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
+      },
+    },
+    "packages/time": {
+      "name": "@heynixie/time",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
       },
     },
     "packages/web": {
@@ -453,7 +469,9 @@
         "@heynixie/notebook": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/scheduling": "workspace:*",
+        "@heynixie/skills": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/time": "workspace:*",
         "@zgeoff/std": "catalog:",
       },
     },
@@ -792,6 +810,8 @@
 
     "@heynixie/scheduling-testbed": ["@heynixie/scheduling-testbed@workspace:testbeds/scheduling"],
 
+    "@heynixie/skills": ["@heynixie/skills@workspace:packages/skills"],
+
     "@heynixie/storage": ["@heynixie/storage@workspace:packages/storage"],
 
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:packages/store-sqlite"],
@@ -799,6 +819,8 @@
     "@heynixie/tasks": ["@heynixie/tasks@workspace:packages/tasks"],
 
     "@heynixie/tasks-testbed": ["@heynixie/tasks-testbed@workspace:testbeds/tasks"],
+
+    "@heynixie/time": ["@heynixie/time@workspace:packages/time"],
 
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 

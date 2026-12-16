@@ -1,5 +1,6 @@
+import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { installNixie } from './install-nixie.ts';
-import type { NixieConfig } from './nixie-config.ts';
+import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
 import { startNixie } from './start-nixie.ts';
 
 export interface CommandIO {
@@ -12,7 +13,7 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set';
+  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
 // usage mistake.
@@ -20,6 +21,18 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   const dataPath = io.env['NIXIE_DATA_PATH'];
   const rootKeyPath = io.env['NIXIE_ROOT_KEY_PATH'];
   const [command] = io.argv;
+
+  if (command === 'check-encoder' && io.argv.length === 1) {
+    const checkedDir = readSetting(io.env, 'NIXIE_ENCODER_DIR');
+
+    if (checkedDir === undefined) {
+      io.print(usage);
+
+      return 2;
+    }
+
+    return checkNixieEncoder(checkedDir, io.print);
+  }
 
   if (
     dataPath === undefined ||
@@ -32,14 +45,22 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
-  // An empty folder means unset, as in v1.
-  const encoderSetting = io.env['NIXIE_ENCODER_DIR'];
-  const encoderDir = encoderSetting === '' ? undefined : encoderSetting;
+  const encoderDir = readSetting(io.env, 'NIXIE_ENCODER_DIR');
+
+  // only start serves, so a bad NIXIE_PORT never stops an install
+  const serve = command === 'start' ? readServeConfig(io.env) : undefined;
+
+  if (serve === 'invalid-port') {
+    io.print(`${usage}; NIXIE_PORT must be a port number`);
+
+    return 2;
+  }
 
   const config: NixieConfig = {
     dataPath,
     rootKeyPath,
     ...(encoderDir === undefined ? {} : { encoderDir }),
+    ...(serve === undefined ? {} : { serve }),
   };
 
   if (command === 'install') {
@@ -75,6 +96,10 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   io.print(`running ${started.installationID}`);
 
+  if (started.url !== null) {
+    io.print(`serving ${started.url}`);
+  }
+
   await io.stopRequested;
 
   const shutdown = await started.stop();
@@ -93,4 +118,34 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     shutdown.errors.length === 0 && shutdown.abandoned.length === 0 && cleanup.kind === 'clean';
 
   return isClean ? 0 : 1;
+}
+
+type Env = CommandIO['env'];
+
+// An empty value means unset, as in v1.
+function readSetting(env: Env, name: string): string | undefined {
+  const value = env[name];
+
+  return value === '' ? undefined : value;
+}
+
+const DEFAULT_PORT = 8080;
+
+function readServeConfig(env: Env): NixieServeConfig | 'invalid-port' | undefined {
+  const ownerTokenPath = readSetting(env, 'NIXIE_OWNER_TOKEN_PATH');
+
+  if (ownerTokenPath === undefined) {
+    return undefined;
+  }
+
+  const portSetting = readSetting(env, 'NIXIE_PORT');
+  const port = portSetting === undefined ? DEFAULT_PORT : Number(portSetting);
+
+  if (!Number.isInteger(port) || port < 0 || port > 65_535) {
+    return 'invalid-port';
+  }
+
+  const webDir = readSetting(env, 'NIXIE_WEB_DIR');
+
+  return { ownerTokenPath, port, ...(webDir === undefined ? {} : { webDir }) };
 }
