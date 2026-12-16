@@ -296,6 +296,23 @@
         "@heynixie/store-sqlite": "workspace:*",
       },
     },
+    "testbeds/instructions": {
+      "name": "@heynixie/instructions-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/instructions": "workspace:*",
+        "@heynixie/memory": "workspace:*",
+        "@heynixie/model-loop": "workspace:*",
+        "@heynixie/notebook": "workspace:*",
+        "@heynixie/reminders": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "@zgeoff/std": "catalog:",
+      },
+    },
     "testbeds/memory": {
       "name": "@heynixie/memory-testbed",
       "version": "0.0.0",
@@ -520,6 +537,8 @@
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
 
     "@heynixie/instructions": ["@heynixie/instructions@workspace:packages/instructions"],
+
+    "@heynixie/instructions-testbed": ["@heynixie/instructions-testbed@workspace:testbeds/instructions"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:packages/memory"],
 
