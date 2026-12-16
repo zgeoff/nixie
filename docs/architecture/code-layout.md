@@ -27,11 +27,13 @@ Find what each tag may depend on under [Tags](#tags).
 | `packages/conversation`  | feature      | the local conversation and its delivered messages                           |                            |
 | `packages/scheduling`    | feature      | timers that call a feature back when they come due                          |                            |
 | `packages/reminders`     | feature      | reminders, which use a timer and deliver to a conversation                  |                            |
+| `packages/notebook`      | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting    |                            |
 | `distributions/nixie`    | distribution | the standard distribution, which wires every feature, and the `nixie` bin   |                            |
 | `migration/v1-import`    | migration    | the offline reader of a stopped v1 store, and the import into a new store   | `./extension`              |
 | `migration/v1-reminders` | migration    | the import extension for v1 reminders                                       |                            |
+| `migration/v1-notebook`  | migration    | the import extension for the v1 notebook                                    |                            |
 | `migration/v1-cli`       | migration    | the `nixie-v1-import` bin                                                   |                            |
-| `testbeds/<package>`     | testbed      | the real-SQLite tests of core, events, conversation, scheduling, reminders  |                            |
+| `testbeds/<package>`     | testbed      | the real-SQLite tests of core, events and each feature                      |                            |
 
 ## Tags
 
