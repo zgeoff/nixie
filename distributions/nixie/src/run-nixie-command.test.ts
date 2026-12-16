@@ -55,6 +55,26 @@ test('it refuses a known command followed by another argument with the usage lin
   });
 });
 
+test('it refuses to start with a model set, since this build has no sandbox for its guest', async () => {
+  const ctx = setupTest();
+
+  const code = await runNixieCommand({
+    argv: ['start'],
+    env: { ...ctx.env, NIXIE_MODEL_API: 'anthropic-messages' },
+    print: (line) => {
+      ctx.lines.push(line);
+    },
+    stopRequested: Promise.resolve(),
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused model: this build has no sandbox to run the model guest in; unset NIXIE_MODEL_API to run without a model',
+    ],
+  });
+});
+
 test('it refuses a second install of the same store with exit code 1', async () => {
   const ctx = setupTest();
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env bun
 import { buildNixieFeatures, openNixieKeyRing } from '@heynixie/nixie';
+import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
+import { v1Memory } from '@heynixie/v1-memory';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
 import { parseCLIArgs, usage } from './parse-cli-args.ts';
@@ -16,9 +18,15 @@ if (parsed.kind === 'invalid') {
 
   process.exitCode = 64;
 } else {
-  const outcome = await runImport(parsed.options, [v1Reminders(), v1Notebook(), v1Conversation()], {
-    features: buildNixieFeatures(),
-    openKeyRing: openNixieKeyRing,
+  // Memory's quotes copy imported conversation messages, so both import in the same run.
+  const keywordIndex = openKeywordIndex();
+
+  const outcome = await runImport(
+    parsed.options,
+    [v1Reminders(), v1Notebook(), v1Conversation(), v1Memory()],
+    { features: buildNixieFeatures({ keywordIndex }), openKeyRing: openNixieKeyRing },
+  ).finally(() => {
+    keywordIndex.close();
   });
 
   const exitCode = outcome.kind === 'imported' ? 0 : 2;

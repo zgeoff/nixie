@@ -32,7 +32,23 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
-  const config: NixieConfig = { dataPath, rootKeyPath };
+  // The model's guest must run in a sandbox, and this build has none, so a model setting refuses
+  // the command instead of starting a host that never answers.
+  if (io.env['NIXIE_MODEL_API'] !== undefined) {
+    io.print(
+      'refused model: this build has no sandbox to run the model guest in; unset NIXIE_MODEL_API to run without a model',
+    );
+
+    return 1;
+  }
+
+  const encoderDir = io.env['NIXIE_ENCODER_DIR'];
+
+  const config: NixieConfig = {
+    dataPath,
+    rootKeyPath,
+    ...(encoderDir === undefined ? {} : { encoderDir }),
+  };
 
   if (command === 'install') {
     const installed = installNixie(config);
