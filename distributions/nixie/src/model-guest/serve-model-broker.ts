@@ -33,6 +33,10 @@ export async function serveModelBroker(plan: ModelBrokerPlan): Promise<ModelBrok
 
   const server = Bun.serve({
     unix: plan.socketPath,
+
+    // Bun closes a connection after 10 s with no bytes, and a model can think longer than that
+    // between two parts of a streamed answer.
+    idleTimeout: 0,
     fetch: async (request) => {
       const url = new URL(request.url);
 
