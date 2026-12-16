@@ -60,7 +60,7 @@ export function startImpSandboxes(plan: ImpSandboxesPlan): ImpSandboxes {
     create: async (spec) => {
       requireSandboxSpec(spec);
 
-      await requireBackupOptOut(plan.port);
+      await requireSafeImpd(plan.port);
 
       const image = images.get(spec.image);
 
@@ -91,6 +91,8 @@ export function startImpSandboxes(plan: ImpSandboxesPlan): ImpSandboxes {
 
       return sandbox;
     },
+
+    // assumes one nixie per impd: another nixie's sandboxes of the same owner go too
     removeOwned: async (owner) => {
       const imps = await plan.port.listImps();
 
@@ -106,8 +108,10 @@ export function startImpSandboxes(plan: ImpSandboxesPlan): ImpSandboxes {
         await plan.port.readFeatures(signal);
 
         return { isReady: true, reason: null };
-      } catch {
-        return { isReady: false, reason: 'impd does not answer' };
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+
+        return { isReady: false, reason: `impd is not ready: ${detail}` };
       }
     },
   };
@@ -155,10 +159,14 @@ async function createImpImage(port: ImpPort, image: Parameters<ImpPort['addImage
   }
 }
 
-// impd backs an imp up unless it can opt out, and a backup would keep what a guest wrote after the
-// sandbox is gone.
-async function requireBackupOptOut(port: ImpPort): Promise<void> {
+// A sandbox's guest may hold the user's conversation or files, so impd must keep it off the network
+// and out of its backups; on an impd that does neither, nixie holds no sandbox.
+async function requireSafeImpd(port: ImpPort): Promise<void> {
   const features = await port.readFeatures();
+
+  if (!features.isEgressEnforced) {
+    throw new Error('impd does not enforce closed egress, so it holds no sandbox');
+  }
 
   if (!features.hasBackupOptOut) {
     throw new Error('impd cannot leave an imp out of its backups, so it holds no sandbox');

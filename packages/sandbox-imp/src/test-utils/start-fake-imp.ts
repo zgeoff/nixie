@@ -141,8 +141,8 @@ export async function startFakeImp(options: TestImpdOptions = {}): Promise<FakeI
 }
 
 // A process in the imp dials the tool port of the guest, and impd's reverse forward carries it to
-// the host. The process here runs on the host, so a local listener on that port hands each
-// connection to the guest of the imp that ran the last exec.
+// the host. Here each connection goes to the imp that ran the last exec, so tests whose commands
+// run at once in two imps would cross.
 async function startToolBridge(
   stack: AsyncDisposableStack,
   readExecImp: () => string | null,

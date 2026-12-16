@@ -86,7 +86,10 @@ async function readFeatures(
     throw new Error(`impd ${check.serverVersion} does not speak imp client ${check.clientVersion}`);
   }
 
-  return { hasBackupOptOut: check.info.features?.backupOptOut === true };
+  return {
+    hasBackupOptOut: check.info.features?.backupOptOut === true,
+    isEgressEnforced: check.info.egress?.isEnforced === true,
+  };
 }
 
 // impd's refusal, such as RAM_BUDGET_EXCEEDED, arrives as an ORPCError named plain Error, so the

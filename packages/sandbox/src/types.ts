@@ -7,7 +7,7 @@ export interface SandboxLimits {
 }
 
 export interface SandboxSpec {
-  // an image reference pinned by its digest
+  // the image's name in the runtime, which the runtime adds from a reference pinned by its digest
   readonly image: string;
 
   // who the sandbox belongs to, so a restarted host can find and remove what it left: 1 to 63 of

@@ -106,7 +106,7 @@ test('it reports a destroy that fails at idle, and keeps serving', async () => {
   });
 });
 
-test('it lets the sandbox idle out after a guest whose stop never settles', async () => {
+test('it reports a guest stop that never settles, and lets the sandbox idle out', async () => {
   const ctx = await setupTest();
   const guest = await ctx.models.startGuest('session-garden');
 
@@ -125,7 +125,10 @@ test('it lets the sandbox idle out after a guest whose stop never settles', asyn
   ctx.clock.advance(60_000);
 
   await waitFor(() => {
-    expect(ctx.destroyed).toStrictEqual(['sandbox-1']);
+    expect({ failures: ctx.failures, destroyed: ctx.destroyed }).toStrictEqual({
+      failures: [{ sessionID: 'session-garden', action: 'stop', error: expect.any(Error) }],
+      destroyed: ['sandbox-1'],
+    });
   });
 });
 

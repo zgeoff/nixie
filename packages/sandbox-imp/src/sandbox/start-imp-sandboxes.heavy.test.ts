@@ -85,6 +85,34 @@ test('it refuses a sandbox on an impd that cannot leave an imp out of its backup
   await expect(creating).rejects.toThrow('impd cannot leave an imp out of its backups');
 });
 
+test('it refuses a sandbox on an impd that does not enforce closed egress, before it creates an imp', async () => {
+  const ctx = await setupTest();
+
+  const adapter = startImpSandboxes({
+    port: {
+      ...ctx.imp.port,
+      readFeatures: async (signal) => {
+        const features = await ctx.imp.port.readFeatures(signal);
+
+        return { ...features, isEgressEnforced: false };
+      },
+    },
+    toolTarget: () => ({ path: join(ctx.directory, 'tools.sock') }),
+    guestToolPort: ctx.imp.guestToolPort,
+  });
+
+  const creating = adapter.create({
+    image: 'nixie-guest',
+    owner: 'garden',
+    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
+    toolRoute: false,
+  });
+
+  await expect(creating).rejects.toThrow('impd does not enforce closed egress');
+
+  expect(ctx.readInputs('imps/create')).toStrictEqual([]);
+});
+
 test("it fails a create that impd refuses with impd's code and message, and leaves no imp", async () => {
   const ctx = await setupTest();
 
@@ -428,6 +456,42 @@ test('it names the image and its reference when impd refuses the add', async () 
   );
 });
 
+test('it adds nothing when impd built the name from a reference pinned at the same digest', async () => {
+  const ctx = await setupTest();
+
+  ctx.imp.images.set('nixie-guest', {
+    name: 'nixie-guest',
+    digest: 'sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+    ref: 'mirror.example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  await ctx.adapter.addImage({
+    name: 'nixie-guest',
+    ref: 'example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  expect(ctx.imp.imageAdds).toStrictEqual([]);
+});
+
+test('it adds nothing, and succeeds, when impd holds the name and would refuse an add', async () => {
+  const ctx = await setupTest();
+
+  ctx.imp.refuseImageAdd = true;
+
+  ctx.imp.images.set('nixie-guest', {
+    name: 'nixie-guest',
+    digest: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    ref: 'example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  await ctx.adapter.addImage({
+    name: 'nixie-guest',
+    ref: 'example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  expect(ctx.imp.imageAdds).toStrictEqual([]);
+});
+
 test('it adds an image again before a create when impd removed it after the add', async () => {
   const ctx = await setupTest();
 
@@ -464,7 +528,7 @@ test('it reports the runtime unready when impd does not answer', async () => {
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: 'impd does not answer',
+    reason: expect.stringMatching(/^impd is not ready: /u),
   });
 });
 
@@ -476,7 +540,7 @@ test.each(['8.0.0', '10.0.0'])(
 
     expect(report).toStrictEqual({
       isReady: false,
-      reason: 'impd does not answer',
+      reason: `impd is not ready: impd ${version} does not speak imp client 9.0.0-rc.1`,
     });
   },
 );

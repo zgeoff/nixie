@@ -1,7 +1,7 @@
 import type { SandboxSpec } from '../types.ts';
 
-// The smallest guest that impd boots. Every adapter holds a spec to these, so a test sandbox refuses
-// the spec that a production one would.
+// impd owns these floors, the smallest guest it boots; every adapter holds a spec to them, so a
+// test sandbox refuses what impd would. Change them when impd's change.
 export const MIN_MEMORY_MIB = 128;
 export const MIN_DISK_MIB = 1024;
 const OWNER_PATTERN = /^[a-z0-9._-]{1,63}$/u;

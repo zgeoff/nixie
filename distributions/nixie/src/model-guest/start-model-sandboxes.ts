@@ -169,7 +169,16 @@ async function stopSessionGuest(
   const waited = new AbortController();
 
   try {
-    await Promise.race([stopStream(), holder.plan.clock.sleep(STOP_WAIT_MS, waited.signal)]);
+    const outcome = await Promise.race([
+      stopStream().then(() => 'stopped' as const),
+      holder.plan.clock.sleep(STOP_WAIT_MS, waited.signal).then(() => 'late' as const),
+    ]);
+
+    if (outcome === 'late') {
+      const error = new Error(`the guest did not stop within ${String(STOP_WAIT_MS)} ms`);
+
+      holder.plan.onFailure({ sessionID, action: 'stop', error });
+    }
   } catch (error) {
     holder.plan.onFailure({ sessionID, action: 'stop', error });
   } finally {

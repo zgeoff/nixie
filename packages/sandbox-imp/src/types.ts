@@ -55,6 +55,9 @@ export interface ImpForward {
 
 interface ImpFeatures {
   readonly hasBackupOptOut: boolean;
+
+  // whether impd holds an imp with no network policy to no network at all
+  readonly isEgressEnforced: boolean;
 }
 
 export interface ImpImage {
