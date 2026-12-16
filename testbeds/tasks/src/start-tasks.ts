@@ -192,6 +192,24 @@ export async function startTasks(options: TasksHostOptions) {
       running = await openRunning(plan, actors);
     },
 
+    // Stops core, marks the tasks projection stale as a version bump does, and starts again, so
+    // the start rebuilds the tasks rows from the log.
+    restartWithRebuild: async () => {
+      binding.running = null;
+
+      await running.stop();
+
+      const store = openStore(plan.dataPath);
+
+      store.transaction((sql) => {
+        sql.run("UPDATE events_projections SET stale = 1 WHERE owner = 'tasks'");
+      });
+
+      store.close();
+
+      running = await openRunning(plan, actors);
+    },
+
     stop: async () => {
       await running.stop();
 
