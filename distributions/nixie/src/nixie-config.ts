@@ -17,6 +17,10 @@ export interface NixieConfig {
 
   // Serves the API and the web client on loopback. Unset, the host runs headless.
   readonly serve?: NixieServeConfig;
+
+  // The IANA zone a task schedule set in the owner's zone reads in, such as Australia/Sydney. Unset,
+  // UTC.
+  readonly ownerZone?: string;
 }
 
 export interface NixieServeConfig {

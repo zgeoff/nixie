@@ -40,6 +40,7 @@ export type NixieStarted = NixieRunning | Failed;
 interface Bound {
   running: Running<NixieOperations> | null;
   assistant: Actor | null;
+  owner: Actor | null;
 
   // The served API, whose live stream gets the model's updates; null while headless or stopped.
   api: APIHandler | null;
@@ -61,7 +62,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
     return { kind: 'failed', step: 'check', error: `owner-token: ${token.detail}`, closed: [] };
   }
 
-  const bound: Bound = { running: null, assistant: null, api: null };
+  const bound: Bound = { running: null, assistant: null, owner: null, api: null };
   const host = buildHostPorts(bound);
 
   const started = await start(async (scope) => {
@@ -97,6 +98,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
         keywordIndex,
         ...(encoder === undefined ? {} : { encoder }),
         ...(deps.model === undefined ? {} : { assistant: { model: deps.model, host } }),
+        ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
       }),
       policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
       ...(deps.clock ? { clock: deps.clock } : {}),
@@ -109,6 +111,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   bound.running = started;
   bound.assistant = started.actors().find((actor) => actor.role === 'assistant') ?? null;
+  bound.owner = started.actors().find((actor) => actor.role === 'owner') ?? null;
 
   const running: NixieRunning = {
     ...started,
@@ -173,6 +176,14 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
       bound.running === null || bound.assistant === null
         ? Promise.resolve(stopped)
         : toUntypedCall(bound.running.client(bound.assistant, nixieGrants.assistant))(name, input),
+    dispatchFor: (operations, context) => {
+      const grant = nixieGrants.assistant.filter((granted) => operations.includes(granted));
+
+      return (name, input) =>
+        bound.running === null || bound.assistant === null
+          ? Promise.resolve(stopped)
+          : toUntypedCall(bound.running.client(bound.assistant, grant, context))(name, input);
+    },
     readMessages: (input) =>
       bound.running === null || bound.assistant === null
         ? Promise.resolve(stopped)
@@ -184,6 +195,7 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
         ? Promise.resolve(stopped)
         : bound.running.client(bound.assistant, ['memory.context']).call('memory.context', input),
     readAssistantID: () => bound.assistant?.actorID ?? null,
+    readOwnerID: () => bound.owner?.actorID ?? null,
     writeUpdate: (update) => {
       bound.api?.writeUpdate(update);
     },

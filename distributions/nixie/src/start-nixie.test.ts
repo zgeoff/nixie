@@ -15,6 +15,7 @@ import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contr
 import type { Policy } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
+import type { ModelRequest } from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -211,6 +212,7 @@ function setupTest() {
       url: started.url,
       runTurns,
       readRequestText,
+      requests: scripted.requests,
       readHistory: () => started.history({ limit: 1000 }),
     };
   };
@@ -1457,6 +1459,92 @@ test('it answers the owner through the loop and keeps what the model remembered'
 
   expect(texts).toStrictEqual(['I keep bees.', 'I will remember the bees.']);
   expect(items).toStrictEqual([['The owner keeps bees.', 'untrusted']]);
+});
+
+test('it lets the model set a reminder for the owner through its tool', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const dueAtMs = Date.UTC(2031, 2, 5, 7, 0, 0);
+
+  const host = await ctx.startModelHost([
+    { calls: [{ name: 'reminders_set', input: { text: 'Water the seedlings', dueAtMs } }] },
+    { text: 'I will remind you.' },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Remind me to water the seedlings.' });
+  await host.runTurns();
+
+  const listed = await host.client.call('reminders.list', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [{ text: 'Water the seedlings', dueAtMs }],
+  });
+});
+
+test('it runs a task the model starts with only the tools it names, and reports to the owner', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Find which seeds want sowing this week.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Seeds', brief, tools: ['reminders_set'] } }],
+      when: isConversationRequest,
+    },
+    { text: 'I have started a task on it.', when: isConversationRequest },
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Sow beans.', subject: 'owner' } }],
+      when: isTaskRequest,
+    },
+    { text: 'Sow the beans this week.', when: isTaskRequest },
+    { text: 'The task says to sow the beans.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'What should I sow?' });
+  await host.runTurns();
+
+  const read = await host.client.call('conversation.read', {});
+  const listed = await host.client.call('tasks.list', { include: 'all' });
+
+  const taskRequest = host.requests.find(isTaskRequest);
+
+  const recalled = await host.client.call('memory.recall', {
+    query: 'beans',
+    includeRetired: false,
+    includeHistory: false,
+    limit: 5,
+  });
+
+  const reports =
+    read.kind === 'done'
+      ? read.value
+          .filter(
+            (message) => message.author.kind === 'sender' && message.author.sender === 'tasks',
+          )
+          .map((message) => (message.state === 'present' ? message.text : null))
+      : read;
+
+  expect({
+    tools: taskRequest?.tools.map((tool) => tool.name),
+    reports,
+    listed,
+    recalled,
+  }).toMatchObject({
+    tools: ['reminders_set'],
+    recalled: { kind: 'done', value: { kind: 'recalled', items: [] } },
+    reports: ['Report from the task "Seeds":\n\nSow the beans this week.'],
+    listed: { kind: 'done', value: [{ name: 'Seeds', state: 'done' }] },
+  });
 });
 
 test('it runs no model turn when the host starts without a model', async () => {

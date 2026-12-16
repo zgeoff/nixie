@@ -26,6 +26,7 @@
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/tasks": "workspace:*",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

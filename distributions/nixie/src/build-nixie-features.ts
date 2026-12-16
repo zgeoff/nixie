@@ -1,12 +1,13 @@
 import { conversation } from '@heynixie/conversation';
-import type { CallResult, JsonValue, OperationsOf } from '@heynixie/core';
+import type { CallContext, CallResult, JsonValue, OperationsOf } from '@heynixie/core';
 import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
-import { inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
+import { THREAD_SUBJECT_TYPE, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
 import type { ModelProvider, ReadHold, WriteUpdate } from '@heynixie/model-loop';
 import { notebook } from '@heynixie/notebook';
-import { reminders } from '@heynixie/reminders';
+import { REMINDER_TOOL_SPECS, reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
+import { TASK_SENDER, TASK_TOOL_SPECS, tasks } from '@heynixie/tasks';
 import { buildConversationThread } from './build-conversation-thread.ts';
 import type { ReadMessages } from './build-conversation-thread.ts';
 import type { Effect } from './rules/types.ts';
@@ -16,10 +17,16 @@ type AssistantDispatch = (name: string, input: JsonValue) => Promise<CallResult<
 // The running host's side of the features, bound once the host starts: every call made before then
 // comes back stopped.
 export interface NixieHostPorts {
+  // The assistant's client as the model names each call, with its whole grant.
   readonly dispatch: AssistantDispatch;
+
+  // The same, narrowed to the operations named and never wider than the assistant's grant, for a
+  // task, which may call only the tools it was given.
+  readonly dispatchFor: (operations: readonly string[], context?: CallContext) => AssistantDispatch;
   readonly readMessages: ReadMessages;
   readonly callContext: (input: ContextInput) => Promise<CallResult<ContextOutput>>;
   readonly readAssistantID: () => string | null;
+  readonly readOwnerID: () => string | null;
 
   // Hands each streamed part of a model turn to the clients that follow the live stream.
   readonly writeUpdate: WriteUpdate;
@@ -48,7 +55,13 @@ export interface NixieFeaturePorts {
   // Leave it out for install, import or a host that runs no model: the loop then runs no turn, and
   // its transcript stays readable.
   readonly assistant?: NixieAssistant;
+
+  // The IANA zone a task schedule set in the owner's zone reads in. UTC when left out.
+  readonly ownerZone?: string;
 }
+
+// The tools a task may be given: what the assistant may do itself, but no further tasks.
+const TASK_HELD_TOOLS = [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS];
 
 // The one file that decides which features this distribution runs. Leaving a feature out means
 // deleting its import, its line below, its grants and its policy rules here, and nothing else.
@@ -56,6 +69,24 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
   const inbox = conversation();
   const reminding = reminders({ timers, deliver: inbox.receiveFrom('reminders') });
   const assistant = ports.assistant;
+  const host = assistant?.host;
+
+  const delegating = tasks({
+    dispatchFor: (operations, context) =>
+      host === undefined ? stoppedDispatch : host.dispatchFor(operations, context),
+    deliver: inbox.receiveFrom(TASK_SENDER),
+    eraseTranscript: (tx, threadID) => {
+      tx.erase({ subject: { type: THREAD_SUBJECT_TYPE, id: threadID } });
+    },
+    tools: TASK_HELD_TOOLS,
+    timers,
+    ownerZone: ports.ownerZone ?? 'UTC',
+    readLastOwnerMessageAtMs: (tx) => {
+      const ownerID = host?.readOwnerID() ?? null;
+
+      return ownerID === null ? null : inbox.readLastMessageAtMs(tx, ownerID);
+    },
+  });
 
   const loop =
     assistant === undefined
@@ -70,8 +101,9 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
               assistant.host.readAssistantID,
             ),
           ],
+          pools: [delegating.pool],
           system: assistant.model.system,
-          tools: MEMORY_TOOL_SPECS,
+          tools: [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...TASK_TOOL_SPECS],
           context: [memoryContext({ callContext: assistant.host.callContext })],
           onUpdate: assistant.host.writeUpdate,
           settings: { contextWindow: assistant.model.contextWindow },
@@ -81,14 +113,20 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
   return [
     inbox,
     reminding,
-    scheduling({ handlers: { reminders: reminding.onDue } }),
+    scheduling({ handlers: { reminders: reminding.onDue, tasks: delegating.onDue } }),
     notebook(),
     memory({
       keywordIndex: ports.keywordIndex,
       ...(ports.encoder === undefined ? {} : { encoder: ports.encoder }),
     }),
+    delegating,
     loop,
   ] as const;
+}
+
+// Without a running host, a task's call comes back stopped, as every call made before start does.
+function stoppedDispatch(): Promise<CallResult<unknown>> {
+  return Promise.resolve({ kind: 'stopped' });
 }
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
@@ -125,6 +163,13 @@ export const nixieGrants = Object.freeze({
     'memory.recall',
     'memory.context',
     'memory.forget',
+    'tasks.list',
+    'tasks.stop',
+    'tasks.forget',
+    'tasks.schedule',
+    'tasks.jobs',
+    'tasks.unschedule',
+    'tasks.forget-job',
     'loop.interrupt',
     'loop.transcript',
   ] as const),
@@ -151,6 +196,14 @@ export const nixieGrants = Object.freeze({
     'memory.pin',
     'memory.recall',
     'memory.context',
+    'tasks.start',
+    'tasks.list',
+    'tasks.stop',
+    'tasks.runnable',
+    'tasks.inbox',
+    'tasks.schedule',
+    'tasks.jobs',
+    'tasks.unschedule',
   ] as const),
 }) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations)[]>>;
 
@@ -184,4 +237,12 @@ export const nixieAssistantEffects = Object.freeze({
   'memory.pin': ['memory_write'],
   'memory.recall': ['read'],
   'memory.context': null,
+  'tasks.start': ['write'],
+  'tasks.list': ['read'],
+  'tasks.stop': ['write'],
+  'tasks.runnable': null,
+  'tasks.inbox': null,
+  'tasks.schedule': ['schedule'],
+  'tasks.jobs': ['read'],
+  'tasks.unschedule': ['schedule'],
 } as const) satisfies Readonly<Record<AssistantGrant, readonly Effect[] | null>>;

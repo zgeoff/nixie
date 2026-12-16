@@ -15,7 +15,7 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
 // usage mistake.
@@ -58,11 +58,20 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
+  const ownerZone = readSetting(io.env, 'NIXIE_OWNER_ZONE');
+
+  if (ownerZone !== undefined && !Intl.supportedValuesOf('timeZone').includes(ownerZone)) {
+    io.print(`${usage}; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney`);
+
+    return 2;
+  }
+
   const config: NixieConfig = {
     dataPath,
     rootKeyPath,
     ...(encoderDir === undefined ? {} : { encoderDir }),
     ...(serve === undefined ? {} : { serve }),
+    ...(ownerZone === undefined ? {} : { ownerZone }),
   };
 
   if (command === 'install') {

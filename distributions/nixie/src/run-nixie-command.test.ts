@@ -20,7 +20,7 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
   // Writes each named rules file into a folder of the test's own, and returns the folder.
   const makeRulesDir = (files: Readonly<Record<string, string>>) => {
@@ -262,5 +262,18 @@ test('it checks the encoder without a store, and exits 1 on a folder that holds 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [expect.stringMatching(/^refused encoder: /u)],
+  });
+});
+
+test('it refuses an owner zone that is not an IANA time zone with the usage line and exit code 2', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_OWNER_ZONE: 'Garden/Shed' });
+
+  expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
+    code: 2,
+    last: `${ctx.usage}; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney`,
   });
 });
