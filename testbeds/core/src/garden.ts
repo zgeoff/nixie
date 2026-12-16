@@ -1,5 +1,14 @@
 import { operation } from '@heynixie/core';
-import type { Feature, Operation, Parsed, PayloadOpened, Projection, Worker } from '@heynixie/core';
+import type {
+  CallContext,
+  Feature,
+  Operation,
+  Parsed,
+  PayloadOpened,
+  PrepareScope,
+  Projection,
+  Worker,
+} from '@heynixie/core';
 
 export interface SowInput {
   readonly crop: string;
@@ -13,6 +22,16 @@ interface EventInput {
 
 interface TextsInput {
   readonly texts: readonly string[];
+}
+
+interface PacketInput {
+  readonly packetID: string;
+}
+
+export interface CopiedPacket {
+  readonly crop: string;
+  readonly readBy: string;
+  readonly context: CallContext;
 }
 
 interface StampInput {
@@ -31,6 +50,7 @@ export interface GardenOperations {
   readonly 'garden.erase-in-attempt': Operation<EventInput, PayloadOpened>;
   readonly 'garden.sow-in-attempt': Operation<SowInput, PayloadOpened>;
   readonly 'garden.sow-prepared': Operation<SowInput, { crop: string }, string>;
+  readonly 'garden.copy-prepared': Operation<PacketInput, CopiedPacket, CopiedPacket>;
 }
 
 export interface GardenOptions {
@@ -44,6 +64,9 @@ export interface GardenOptions {
 
   // Prepares the crop that garden.sow-prepared sows. Without it, the crop is labelled at once.
   readonly preparer?: (crop: string) => Promise<string>;
+
+  // Runs in garden.copy-prepared's prepare before it reads, so a test can use or keep its scope.
+  readonly copier?: (scope: PrepareScope) => Promise<void>;
 }
 
 // A synthetic feature that exercises every part of the author surface. Sowing a nettle appends its
@@ -235,6 +258,28 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
         },
       }),
 
+      // Copies a packet's crop, read in prepare, so a test can see what prepare reads and as whom.
+      'garden.copy-prepared': operation({
+        parse: parsePacketInput,
+        prepare: async (input: PacketInput, _signal: AbortSignal, scope: PrepareScope) => {
+          await options.copier?.(scope);
+
+          return scope.read((tx) => {
+            const row = tx.get(
+              'SELECT crop FROM garden_packets WHERE packet_id = ?',
+              input.packetID,
+            );
+
+            if (row === undefined) {
+              throw new Error(`no packet ${input.packetID} is sown`);
+            }
+
+            return { crop: String(row['crop']), readBy: tx.actor.actorID, context: scope.context };
+          });
+        },
+        run: (_tx, _input: PacketInput, copied: CopiedPacket) => copied,
+      }),
+
       'garden.count': operation({
         parse: () => ({ kind: 'valid', input: {} }),
         run: (tx) => Number(tx.get('SELECT COUNT(*) AS n FROM garden_packets')?.['n'] ?? 0),
@@ -300,4 +345,17 @@ function parseTexts(input: unknown): Parsed<TextsInput> {
   }
 
   return { kind: 'valid', input: { texts: texts.filter((text) => typeof text === 'string') } };
+}
+
+function parsePacketInput(input: unknown): Parsed<PacketInput> {
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('packetID' in input) ||
+    typeof input.packetID !== 'string'
+  ) {
+    return { kind: 'invalid', issue: 'send { packetID } with the packet to copy' };
+  }
+
+  return { kind: 'valid', input: { packetID: input.packetID } };
 }

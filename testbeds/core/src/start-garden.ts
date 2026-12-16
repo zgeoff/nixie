@@ -5,6 +5,7 @@ import { install, start } from '@heynixie/core';
 import type {
   Actor,
   AnyFeature,
+  CallResult,
   Clock,
   Installed,
   Policy,
@@ -320,4 +321,28 @@ export function createPrepareGate(): PrepareGate {
       return gate.promise;
     },
   };
+}
+
+// Sows a crop as the owner and gives its packet ID, for a test that needs a packet to start from.
+export async function sowGardenPacket(
+  running: Running<GardenOperations>,
+  owner: Actor,
+  crop: string,
+): Promise<string> {
+  const sown = await running.client(owner, ['garden.sow']).call('garden.sow', { crop });
+
+  if (sown.kind !== 'done') {
+    throw new Error(`the sow answered ${sown.kind}`);
+  }
+
+  return sown.value.packetID;
+}
+
+// The hold ID of a call the policy held, for a test that settles it.
+export function requireHoldID(result: CallResult<unknown>): string {
+  if (result.kind !== 'held') {
+    throw new Error(`the call answered ${result.kind}, not held`);
+  }
+
+  return result.holdID;
 }

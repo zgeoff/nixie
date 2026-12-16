@@ -94,10 +94,27 @@ interface OperationSteps<Input, Output, Prepared> {
   readonly run: (tx: WriteTx, input: Input, prepared: Prepared) => Output;
 }
 
-// Work that must await, such as encoding a query, reading no store and changing nothing. Core runs
-// it after the policy and before the transaction; a held call prepares only when the owner approves
-// it. A failed prepare answers failed, and leaves a held call open for another approval.
-type Prepare<Input, Prepared> = (input: Input, signal: AbortSignal) => Promise<Prepared>;
+// Work that must await, such as running a program in a sandbox, changing and sending nothing, since
+// an approval can race a rejection. Core runs it after the policy and before the transaction; a held
+// call prepares on approval. A failure answers failed and leaves a held call open.
+type Prepare<Input, Prepared> = (
+  input: Input,
+  signal: AbortSignal,
+  scope: PrepareScope,
+) => Promise<Prepared>;
+
+// The reads of a transaction, as the call's actor sees them, with no way to write.
+export type ReadTx = Pick<WriteTx, 'actor' | 'nowMs' | 'get' | 'all' | 'readPayload'>;
+
+export interface PrepareScope {
+  // Runs work in a read transaction of its own, which ends before read returns, so no transaction
+  // spans an await. The run sees the store as it is at commit, so it checks again what it relies
+  // on. Throws once prepare has ended.
+  readonly read: <T>(work: (tx: ReadTx) => T) => T;
+
+  // The context of the client that made the call, which a held call keeps.
+  readonly context: CallContext;
+}
 
 // A run that takes a prepared value fails the type check without the prepare that makes it.
 export type Operation<Input, Output, Prepared = undefined> = OperationSteps<
@@ -112,7 +129,7 @@ export type Operation<Input, Output, Prepared = undefined> = OperationSteps<
 // Every operation fits here: its parse gives some input, and its run takes one.
 export interface AnyOperation {
   readonly parse: (input: unknown) => Parsed<unknown>;
-  readonly prepare?: (input: never, signal: AbortSignal) => Promise<unknown>;
+  readonly prepare?: (input: never, signal: AbortSignal, scope: PrepareScope) => Promise<unknown>;
   readonly run: (tx: WriteTx, input: never, prepared: never) => unknown;
 }
 

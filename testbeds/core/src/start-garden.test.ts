@@ -1,6 +1,13 @@
 import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { start } from '@heynixie/core';
-import type { CallContext, CallResult, Decision, Policy, Worker } from '@heynixie/core';
+import type {
+  CallContext,
+  CallResult,
+  Decision,
+  Policy,
+  PrepareScope,
+  Worker,
+} from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
@@ -21,6 +28,8 @@ import {
   readGardenFiles,
   readHoldTables,
   readSealedPayload,
+  requireHoldID,
+  sowGardenPacket,
   stageGardenImport,
   staleGardenProjections,
   startGarden,
@@ -50,6 +59,7 @@ function setupTest() {
     'garden.erase-in-attempt': () => ({ kind: 'allow' }),
     'garden.sow-in-attempt': () => ({ kind: 'allow' }),
     'garden.sow-prepared': () => ({ kind: 'allow' }),
+    'garden.copy-prepared': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -1866,6 +1876,68 @@ test('#call hands the run what prepare made, after the policy judged the input a
   expect(gate.crops).toStrictEqual(['leek']);
 });
 
+test('#call lets prepare read the store as the caller, with its client context', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+  const packetID = await sowGardenPacket(running, ctx.owner, 'kale');
+
+  const result = await running
+    .client(ctx.assistant, ['garden.copy-prepared'], { taskID: 'weekly-harvest' })
+    .call('garden.copy-prepared', { packetID });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: { crop: 'kale', readBy: ctx.assistant.actorID, context: { taskID: 'weekly-harvest' } },
+  });
+});
+
+test('#call answers failed when a prepare read returns a promise', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: {
+      copier: (scope) => {
+        scope.read(() => Promise.resolve('later'));
+
+        return Promise.resolve();
+      },
+    },
+  });
+
+  const result = await running
+    .client(ctx.assistant, ['garden.copy-prepared'])
+    .call('garden.copy-prepared', { packetID: 'any-packet' });
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    reason: 'the preparation failed: run synchronously: return a value, not a promise',
+  });
+});
+
+test('#call refuses a read through a prepare scope once its prepare has ended', async () => {
+  const ctx = setupTest();
+  const kept: PrepareScope[] = [];
+
+  const running = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: {
+      copier: (scope) => {
+        kept.push(scope);
+
+        return Promise.resolve();
+      },
+    },
+  });
+
+  await running
+    .client(ctx.assistant, ['garden.copy-prepared'])
+    .call('garden.copy-prepared', { packetID: 'any-packet' });
+
+  expect(() => kept[0]?.read(() => 'late')).toThrow('read the store only while prepare runs');
+});
+
 test('#call never prepares a call the policy denies', async () => {
   const ctx = setupTest();
   const gate = createPrepareGate();
@@ -2019,6 +2091,30 @@ test('#settle prepares an approved hold from its held input and runs it once', a
   expect(cropsBeforeApproval).toStrictEqual([]);
   expect(settled).toStrictEqual({ kind: 'done', value: { crop: 'leek seedlings' } });
   expect(running.holds()).toStrictEqual([]);
+});
+
+test('#settle prepares an approved hold as the actor that made it, with its client context', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.copy-prepared': () => ({ kind: 'hold', reason: 'the owner checks each copy' }),
+    },
+  });
+
+  const packetID = await sowGardenPacket(running, ctx.owner, 'chard');
+
+  const held = await running
+    .client(ctx.assistant, ['garden.copy-prepared'], { jobID: 'seed-swap' })
+    .call('garden.copy-prepared', { packetID });
+
+  const settled = await running.settle(ctx.owner, requireHoldID(held), 'approve');
+
+  expect(settled).toStrictEqual({
+    kind: 'done',
+    value: { crop: 'chard', readBy: ctx.assistant.actorID, context: { jobID: 'seed-swap' } },
+  });
 });
 
 test('#settle lets one of two approvals that both prepared run the hold', async () => {
