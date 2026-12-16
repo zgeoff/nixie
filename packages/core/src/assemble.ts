@@ -1,3 +1,4 @@
+import { collectFeatures } from './bundle/bundle.ts';
 import { createJournal } from './dispatch/create-journal.ts';
 import { createOwner } from './dispatch/create-owner.ts';
 import { runProgram } from './dispatch/run-program.ts';
@@ -13,8 +14,10 @@ import type {
   ExecuteRequest,
   Feature,
   IndexEntry,
+  LeafOf,
   Life,
   Limits,
+  Part,
   Policy,
   Run,
 } from './types.ts';
@@ -26,9 +29,11 @@ export const defaultLimits: Limits = {
   maxCodeBytes: 8192,
 };
 
-interface AssembleOptions<Fs extends readonly Feature[]> {
+export interface AssembleOptions<Ps extends readonly Part[]> {
   policy: Policy;
-  features: Fs;
+
+  // features and bundles, nested in any way; assembly registers every feature they hold
+  features: Ps;
   evaluate?: Evaluate;
   limits?: Partial<Limits>;
 
@@ -44,10 +49,10 @@ const systemClock: Clock = { now: () => new Date() };
 
 // Checks the features fit together and returns the app. Throws before accepting any work when a
 // name is reused or malformed, or a required feature is missing.
-export function assemble<const Fs extends readonly Feature[]>(
-  options: AssembleOptions<Fs>,
-): App<Client<Fs>> {
-  const operations = collectOperations(options.features);
+export function assemble<const Ps extends readonly Part[]>(
+  options: AssembleOptions<Ps>,
+): App<Client<readonly LeafOf<Ps[number]>[]>> {
+  const operations = collectOperations(collectFeatures(options.features));
   const limits = { ...defaultLimits, ...options.limits };
   const journal = createJournal(options.clock ?? systemClock);
 
@@ -55,7 +60,7 @@ export function assemble<const Fs extends readonly Feature[]>(
     forActor(actor, only) {
       const visible = pickVisible(operations, only);
 
-      return createCaller<Client<Fs>>({
+      return createCaller<Client<readonly LeafOf<Ps[number]>[]>>({
         actor,
         visible,
         policy: options.policy,

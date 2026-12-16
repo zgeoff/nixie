@@ -4,6 +4,11 @@ import type { Space, Store } from '@heynixie/core';
 export async function openMemoryStore(): Promise<Store> {
   await Promise.resolve();
 
+  return createMemoryStore();
+}
+
+// The same store, ready at once, for a bundle that hands it to start to close.
+export function createMemoryStore(): Store {
   const spaces = new Map<string, Map<string, unknown>>();
   const onceKeys = new Map<string, Map<string, string>>();
 

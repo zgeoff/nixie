@@ -327,12 +327,22 @@ test('it refuses an approval once the held step is stale', async () => {
   });
 });
 
-test('it rejects a feature assembled twice before accepting work', () => {
+test('it rejects two features that share a name before accepting work', () => {
   const ctx = setupTest({});
+  const other = feature('garden', 'Another garden', {});
 
-  expect(() => assemble({ policy: () => 'allow', features: [ctx.garden, ctx.garden] })).toThrow(
+  expect(() => assemble({ policy: () => 'allow', features: [ctx.garden, other] })).toThrow(
     'assembled twice',
   );
+});
+
+test('it assembles one feature listed twice once', () => {
+  const ctx = setupTest({});
+  const app = assemble({ policy: () => 'allow', features: [ctx.garden, ctx.garden] });
+
+  expect(app.forActor({ id: 'tester', role: 'owner' }).execute.index).toStrictEqual([
+    { feature: 'garden', summary: 'Find and add plants', operations: ['find', 'add', 'water'] },
+  ]);
 });
 
 test('it rejects a feature whose required feature is missing', () => {

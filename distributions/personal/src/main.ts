@@ -1,32 +1,23 @@
-import { host } from '@heynixie/core';
-import { fakeClock, fixedPolicy, openMemoryStore } from '@heynixie/fixtures';
-import { assemblePersonal } from './assemble-personal.ts';
+import { start } from '@heynixie/core';
+import { createMemoryStore, fakeClock, fixedPolicy } from '@heynixie/fixtures';
+import { personal } from './personal.ts';
 
 // A runnable example: start the distribution, run one program, print the activity and stop.
-const server = host(async (life) => {
-  const store = await life.take(() => openMemoryStore());
+const store = createMemoryStore();
 
-  await store
-    .space('notes')
-    .put({ id: 'note-orchard', title: 'Prune the pear trees', tag: 'orchard' });
-
-  await store
-    .space('notes')
-    .put({ id: 'note-kitchen', title: 'Descale the kettle', tag: 'kitchen' });
-
-  const app = assemblePersonal({
-    store,
-    clock: fakeClock('2030-04-01T08:00:00Z'),
-    policy: fixedPolicy({ 'notebook.search': 'allow', 'reminders.set': 'allow' }),
-    admit: life.run,
-  });
-
-  return { app, caller: app.forActor({ id: 'owner-example', role: 'owner' }) };
+const server = start(personal({ store, clock: fakeClock('2030-04-01T08:00:00Z') }), {
+  policy: fixedPolicy({ 'notebook.search': 'allow', 'reminders.set': 'allow' }),
 });
 
-const started = await server.ready;
+const app = await server.ready;
 
-const run = await started.caller.run(async (api) => {
+await store
+  .space('notes')
+  .put({ id: 'note-orchard', title: 'Prune the pear trees', tag: 'orchard' });
+
+await store.space('notes').put({ id: 'note-kitchen', title: 'Descale the kettle', tag: 'kitchen' });
+
+const run = await app.forActor({ id: 'owner-example', role: 'owner' }).run(async (api) => {
   const [first] = await api.notebook.search({ tag: 'orchard' });
 
   return first === undefined
@@ -34,9 +25,7 @@ const run = await started.caller.run(async (api) => {
     : api.reminders.set({ text: first.title, at: '2030-04-08T09:00:00Z' });
 });
 
-process.stdout.write(
-  `${JSON.stringify({ run, activity: started.app.owner.activity() }, null, 2)}\n`,
-);
+process.stdout.write(`${JSON.stringify({ run, activity: app.owner.activity() }, null, 2)}\n`);
 
 const report = await server.stop();
 
