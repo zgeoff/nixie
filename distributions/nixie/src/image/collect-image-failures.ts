@@ -1,3 +1,4 @@
+import { SERVED_TEXTS } from './constants.ts';
 import type { ImageObservations } from './types.ts';
 
 const installedLine = /^installed (?<id>[0-9a-f-]{36})$/mu;
@@ -11,8 +12,10 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
     failures.push(`the image runs as user ${seen.user}, not the nixie user 10001`);
   }
 
-  if (seen.appFiles.join(',') !== 'main.js') {
-    failures.push(`/app holds ${seen.appFiles.join(', ')}, not the bundle main.js alone`);
+  if (seen.appFiles.join(',') !== 'main.js,web') {
+    failures.push(
+      `/app holds ${seen.appFiles.join(', ')}, not the bundle main.js and the web client`,
+    );
   }
 
   if (seen.install.exitCode !== 0 || installationID === undefined) {
@@ -33,6 +36,8 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
       failures.push(`${name} exited ${run.exitCode}, not 0 with the installed ID: ${run.output}`);
     }
   }
+
+  failures.push(...collectServedFailures(seen, installationID));
 
   if (seen.wrongKey.exitCode !== 1 || !seen.wrongKey.output.includes('key-mismatched')) {
     failures.push(`a start with another root key was not refused: ${seen.wrongKey.output}`);
@@ -55,6 +60,43 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
   if (seen.deliveredAfterRestart.join('\n') !== reminderText) {
     failures.push(
       `after a restart the conversation holds [${seen.deliveredAfterRestart.join(' | ')}], not the reminder once`,
+    );
+  }
+
+  return failures;
+}
+
+function collectServedFailures(
+  seen: ImageObservations,
+  installationID: string | undefined,
+): string[] {
+  const served = seen.served;
+  const failures: string[] = [];
+  const expected = `running ${installationID ?? '<no installation>'}\nserving ${served.url}\n`;
+
+  if (served.run.exitCode !== 0 || !served.run.output.startsWith(expected)) {
+    failures.push(
+      `the served start exited ${served.run.exitCode}, not 0 serving ${served.url}: ${served.run.output}`,
+    );
+  }
+
+  if (!served.page.includes('<div id="root">')) {
+    failures.push(
+      `${served.url} did not serve the web client's page: ${served.page.slice(0, 200)}`,
+    );
+  }
+
+  if (served.refusedStatus !== 401) {
+    failures.push(`a wrong owner token got ${String(served.refusedStatus)}, not 401`);
+  }
+
+  if (!served.isShownInBrowser) {
+    failures.push('the browser did not sign in and show the message it posted');
+  }
+
+  if (served.texts.join('\n') !== SERVED_TEXTS.join('\n')) {
+    failures.push(
+      `the owner read [${served.texts.join(' | ')}] back, not the API's post then the browser's`,
     );
   }
 

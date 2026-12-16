@@ -10,9 +10,13 @@ WORKDIR /repo
 
 COPY . .
 
-# the release build exits 1 when a test, a test helper or a testbed reaches the bundle
+# the release build exits 1 when a test, a test helper or a testbed reaches the bundle; the web
+# client's styles come from Panda's codegen, which the install skips with its scripts
 RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun distributions/nixie/src/release/run-release-build.ts /out/app
+  && bun distributions/nixie/src/release/run-release-build.ts /out/app \
+  && cd packages/web \
+  && bun x panda codegen --silent \
+  && bun x vite build --outDir /out/app/web --emptyOutDir --logLevel error
 
 FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
 COPY --from=build /out/app/ /app/
@@ -33,6 +37,8 @@ VOLUME /data
 # is a file the deployment mounts read-only, never an env value
 ENV NIXIE_DATA_PATH=/data/nixie.db
 ENV NIXIE_ROOT_KEY_PATH=/run/secrets/nixie-root-key
+# the web client nixie serves once the deployment sets NIXIE_OWNER_TOKEN_PATH; unset, it runs headless
+ENV NIXIE_WEB_DIR=/app/web
 
 ENTRYPOINT ["bun", "/app/main.js"]
 CMD ["start"]

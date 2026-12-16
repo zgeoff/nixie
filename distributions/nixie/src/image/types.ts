@@ -1,3 +1,15 @@
+// What the served run saw while it was up: the client page, the texts the owner read back after
+// posting one through the API and one in the browser, the status a wrong token got, and whether the
+// browser showed its post.
+export interface ServedObservations {
+  readonly run: RunResult;
+  readonly url: string;
+  readonly page: string;
+  readonly texts: readonly string[];
+  readonly refusedStatus: number | null;
+  readonly isShownInBrowser: boolean;
+}
+
 export interface RunResult {
   readonly exitCode: number;
   readonly output: string;
@@ -13,6 +25,9 @@ export interface ImageObservations {
   readonly restart: RunResult;
   readonly wrongKey: RunResult;
   readonly missingKey: RunResult;
+
+  // A run with an owner token, which serves the API and the web client on loopback.
+  readonly served: ServedObservations;
 
   // The two container runs on the host-seeded store, whose texts are read below.
   readonly deliveryRuns: readonly RunResult[];

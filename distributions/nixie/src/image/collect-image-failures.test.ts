@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
 import { collectImageFailures } from './collect-image-failures.ts';
-import type { ImageObservations } from './types.ts';
+import type { ImageObservations, ServedObservations } from './types.ts';
 
 function setupTest() {
   const installationID = '2f1d6c0e-8a7b-4c3d-9e2f-1a0b9c8d7e6f';
   const reminderText = 'water the tomato seedlings';
+  const servedURL = 'http://127.0.0.1:41873';
 
   const passing: ImageObservations = {
     user: '10001',
-    appFiles: ['main.js'],
+    appFiles: ['main.js', 'web'],
     install: { exitCode: 0, output: `installed ${installationID}\n` },
     reinstall: { exitCode: 1, output: 'refused check: a file is already at /data/nixie.db' },
     start: {
@@ -26,6 +27,17 @@ function setupTest() {
     missingKey: {
       exitCode: 1,
       output: 'start failed at build: missing-root: put the 32-byte root key at /k',
+    },
+    served: {
+      run: {
+        exitCode: 0,
+        output: `running ${installationID}\nserving ${servedURL}\nstopped; closed keyword-index, store\n`,
+      },
+      url: servedURL,
+      page: '<!doctype html><html><body><div id="root"></div></body></html>',
+      texts: ['image check: posted through the API', 'image check: posted in the browser'],
+      refusedStatus: 401,
+      isShownInBrowser: true,
     },
     deliveryRuns: [
       {
@@ -60,6 +72,7 @@ test('it names a failed install, and each start it then cannot match to an insta
     'install exited 1: refused migrate: x',
     `start exited 0, not 0 with the installed ID: ${ctx.passing.start.output}`,
     `restart exited 0, not 0 with the installed ID: ${ctx.passing.restart.output}`,
+    `the served start exited 0, not 0 serving ${ctx.passing.served.url}: ${ctx.passing.served.run.output}`,
   ]);
 });
 
@@ -67,8 +80,8 @@ test.each<[string, Partial<ImageObservations>, string]>([
   ['runs as root', { user: '0' }, 'the image runs as user 0, not the nixie user 10001'],
   [
     'carries more than the bundle',
-    { appFiles: ['main.js', 'node_modules'] },
-    '/app holds main.js, node_modules, not the bundle main.js alone',
+    { appFiles: ['main.js', 'node_modules', 'web'] },
+    '/app holds main.js, node_modules, web, not the bundle main.js and the web client',
   ],
   [
     'installs twice',
@@ -129,4 +142,28 @@ test.each<[string, Partial<ImageObservations>, string]>([
   expect(collectImageFailures({ ...ctx.passing, ...change }, ctx.reminderText)).toStrictEqual([
     failure,
   ]);
+});
+
+test.each<[string, Partial<ServedObservations>, string]>([
+  [
+    'serves no web client page',
+    { page: 'this nixie serves no web client' },
+    "http://127.0.0.1:41873 did not serve the web client's page: this nixie serves no web client",
+  ],
+  ['lets a wrong owner token in', { refusedStatus: 200 }, 'a wrong owner token got 200, not 401'],
+  [
+    'shows the browser nothing after sign-in',
+    { isShownInBrowser: false },
+    'the browser did not sign in and show the message it posted',
+  ],
+  [
+    'loses a post the owner made',
+    { texts: ['image check: posted through the API'] },
+    "the owner read [image check: posted through the API] back, not the API's post then the browser's",
+  ],
+])('it names an image whose served run %s', (_, change, failure) => {
+  const ctx = setupTest();
+  const seen = { ...ctx.passing, served: { ...ctx.passing.served, ...change } };
+
+  expect(collectImageFailures(seen, ctx.reminderText)).toStrictEqual([failure]);
 });
