@@ -65,8 +65,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
       '--disable-blink-features=AutomationControlled',
       '--password-store=basic',
 
-      // the computer stops Chromium without closing it; the switch keeps the crash record, so
-      // Chromium restores no tabs before the route handler is in place
+      // the computer stops Chromium without closing it, and the next start would offer to restore
       '--hide-crash-restore-bubble',
       '--disable-features=WebRtcHideLocalIpsWithMdns,PasswordManagerOnboarding,AutofillServerCommunication',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
