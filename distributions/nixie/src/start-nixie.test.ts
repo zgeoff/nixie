@@ -1745,6 +1745,52 @@ test("it holds the model's call under the policy, and the owner approves it over
   });
 });
 
+test('it offers a task only its own tools, and refuses its call to any other', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Note when the frost comes.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Frost', brief, tools: ['reminders_set'] } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    {
+      calls: [{ name: 'memory_remember', input: { text: 'Frost comes in May.' } }],
+      when: isTaskRequest,
+    },
+    { text: 'Could not note it.', when: isTaskRequest },
+    { text: 'Noted.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Plan for the frost.' });
+  await host.runTurns();
+
+  const lastTaskRequest = host.requests.findLast(isTaskRequest);
+
+  expect({
+    offered: lastTaskRequest?.tools.map((tool) => tool.name),
+    result: lastTaskRequest?.messages.at(-1),
+  }).toStrictEqual({
+    offered: ['reminders_set', 'tasks_message'],
+    result: {
+      role: 'result',
+      callID: expect.any(String),
+      name: 'memory_remember',
+      isError: true,
+      text: 'You have no tool named memory_remember.',
+    },
+  });
+});
+
 test("it gives the policy a task's ID, so a rule can hold the task's call that it allows from the conversation", async () => {
   const ctx = setupTest();
 
