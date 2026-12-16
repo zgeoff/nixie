@@ -1,5 +1,6 @@
 import { join } from 'node:path';
-import type { ComputerTools, computerConfigSchema } from '@heynixie/connectors/computer';
+import type { Clock } from '@heynixie/clock';
+import type { ComputerTools } from '@heynixie/connectors/computer';
 import {
   buildComputerTools,
   makeHandoverRecords,
@@ -14,14 +15,12 @@ import { makeOwnerTypedCheck } from '@heynixie/memory';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox } from '@heynixie/sandbox';
 import { makeOwnValueFinder, makeSecretFinder } from '@heynixie/secret-scan';
-import { makeCapsolverSolver } from '@heynixie/solver-capsolver';
-import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import type { z } from 'zod';
 import { makeBlockedPlaceFinder } from '../place/make-blocked-place-finder';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
 import type { ServerPartsOptions } from '../server/start-server';
 import { makePageGuard } from './make-page-guard';
+import { readCaptchaSolver } from './read-captcha-solver';
 
 export interface ComputerPartInputs {
   readonly options: Pick<
@@ -32,6 +31,9 @@ export interface ComputerPartInputs {
   };
   readonly adapter: SandboxAdapter;
   readonly log: Log;
+
+  // the clock of the server, which the CAPTCHA solver and the computer both read
+  readonly clock: Clock;
   readonly definitions: () => Definitions;
 }
 
@@ -79,14 +81,11 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     logger: options.log,
   });
 
-  const solver =
-    computerConfig.captcha_solver === undefined
-      ? undefined
-      : makeCapsolverSolver({
-          key: readCaptchaSolverKey(computerConfig.captcha_solver, options.secrets),
-          fetch: options.fetch,
-          clock: systemClock,
-        });
+  const solver = readCaptchaSolver(computerConfig.captcha_solver, {
+    secrets: options.secrets,
+    fetch: options.fetch,
+    clock: inputs.clock,
+  });
 
   const computer = startComputer({
     adapter: inputs.adapter,
@@ -103,7 +102,7 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
       readGuard: () => options.vaultSlot.readGuard(),
     }),
     logger: options.log,
-    ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
+    clock: inputs.clock,
     onWatchChange: watches.onWatchChange,
     takeover: { idleMs: computerConfig.idle_hand_back_minutes * 60_000, records },
     handover: {
@@ -135,19 +134,4 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
         webFetch.secretOwnValueMinChars,
       ),
   });
-}
-
-type CaptchaSolverSection = NonNullable<z.infer<typeof computerConfigSchema>['captcha_solver']>;
-
-// Replaces the section's key reference with the value of the settings entry it names. The error
-// quotes no value.
-function readCaptchaSolverKey(
-  section: CaptchaSolverSection,
-  secrets: Pick<Secrets, 'readSetting'>,
-): string {
-  if (!section.key.startsWith('deployment:')) {
-    return section.key;
-  }
-
-  return secrets.readSetting(section.key, 'computer.captcha_solver.key');
 }

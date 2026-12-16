@@ -1,6 +1,5 @@
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
-import { systemClock } from '@heynixie/clock';
 import type { SecretGuard } from '@heynixie/connectors/computer';
 import type {
   FetchBackoff,
@@ -37,8 +36,8 @@ export interface WebFetchOptions {
   // the log whose writer holds the link store
   readonly log: Pick<Log, 'writer'>;
 
-  // the clock of the host pauses; the system clock when absent
-  readonly clock?: Clock;
+  // the clock of the server, which the host pauses in a crash test
+  readonly clock: Clock;
 
   // refuses a URL or a redirect hop of the tool's fetches that holds a secret; the skill file
   // reader's fetches take no scan
@@ -158,7 +157,7 @@ export function startWebFetch(options: WebFetchOptions): WebFetch {
         })
       : null;
 
-  const clock = options.clock ?? systemClock;
+  const clock = options.clock;
 
   const backoff = makeFetchBackoff({
     backoffMs: config.backoff.backoffMs,

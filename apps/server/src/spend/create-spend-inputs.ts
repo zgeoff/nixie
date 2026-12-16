@@ -1,4 +1,4 @@
-import { systemClock } from '@heynixie/clock';
+import type { Clock } from '@heynixie/clock';
 import type { CredentialAccess } from '@heynixie/credentials';
 import type { Logger } from '@heynixie/logger';
 import type { ModelMeter, PlanLoginsHolder } from '@heynixie/models';
@@ -27,6 +27,7 @@ export interface SpendDisplayInputs {
   readonly config: DisplayConfig | undefined;
   readonly log: Logger;
   readonly fetch: typeof fetch;
+  readonly clock: Clock;
 }
 
 // The deployment runs the gateway and names its control URL in the config, so only this fetcher
@@ -73,7 +74,7 @@ export function createSpendInputs(
               apiURL: display.config.rates_url,
               fetch: display.fetch,
             }),
-            clock: systemClock,
+            clock: display.clock,
             log: display.log,
           }),
   };

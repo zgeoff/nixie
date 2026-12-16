@@ -31,28 +31,40 @@ export function readDevicePreviewInputs(): string[] {
   ];
 }
 
+// the files a change to which must rebuild the preview, which include both files that start it
+export function readDevicePreviewBuildInputs(): string[] {
+  return [
+    'apps/server/src/release/read-device-preview-build.ts',
+    'apps/server/src/start-preview-build.ts',
+    ...readDevicePreviewInputs(),
+    'libs/*/src/**/*',
+    '*/*/package.json',
+    'tsconfig.base.json',
+    'bun.lock',
+  ];
+}
+
 // The test and release bundles use the same browser files. Share the build under the template
 // lock so concurrent builds never write into the web app's output directory.
 export function readDevicePreviewBuild(startBuild: StartPreviewBuild): Promise<string> {
   return readTestTemplate({
     name: 'nixie-device-preview',
     root: repoRoot,
-    inputs: [
-      'apps/server/src/release/read-device-preview-build.ts',
-      ...readDevicePreviewInputs(),
-      'libs/*/src/**/*',
-      '*/*/package.json',
-      'tsconfig.base.json',
-      'bun.lock',
-    ],
+    inputs: readDevicePreviewBuildInputs(),
 
     // Panda scans all web sources for styles, but library tests contribute no assets.
     exclude: ['libs/*/src/**/*.test.{ts,tsx}'],
-    write: async (folder) => {
-      const web = join(repoRoot, 'apps', 'web');
-      const script = join(web, 'src/run-device-preview-build.ts');
-
-      await startBuild({ script, directory: web, folder });
-    },
+    write: (folder) => writeDevicePreviewBuild(startBuild, folder),
   });
+}
+
+// Starts the preview build of the web app through the launcher it is given, into the folder.
+export async function writeDevicePreviewBuild(
+  startBuild: StartPreviewBuild,
+  folder: string,
+): Promise<void> {
+  const web = join(repoRoot, 'apps', 'web');
+  const script = join(web, 'src/run-device-preview-build.ts');
+
+  await startBuild({ script, directory: web, folder });
 }

@@ -114,6 +114,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
     config: loaded.display,
     log,
     fetch: options.fetch,
+    clock,
   });
 
   const manifest = await loadSandboxManifest(options.manifestPath);

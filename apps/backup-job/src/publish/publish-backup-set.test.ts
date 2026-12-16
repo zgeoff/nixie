@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackupReceipt } from '@heynixie/wire/backup';
 import { formatBackupFile, getBackupSetDir } from '@heynixie/wire/backup';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { localJobFiles } from '../local-job-files';
 import { buildResticClient } from '../restic/build-restic-client';
@@ -76,6 +77,9 @@ async function setupTest() {
       isComplete: true,
     });
 
+  // the clock of each pass, which a test moves
+  const clock = createFakeClock({ startMs: 1_798_761_700_000 });
+  const now = () => clock.now();
   const notePath = join(config.stagingDir, 'restore-note.json');
 
   const writeNote = (keySnapshotID: string | null) =>
@@ -88,7 +92,7 @@ async function setupTest() {
     passRepos: BackupRepos,
     files = localJobFiles,
   ): Promise<readonly BackupReceipt[]> => {
-    const pass = await runJobPass(config, passRepos, files, { now: Date.now });
+    const pass = await runJobPass(config, passRepos, files, { now });
 
     invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -115,6 +119,7 @@ async function setupTest() {
     stageSet,
     writeNote,
     runPass,
+    now,
     probeNote: () => Bun.file(notePath).exists(),
   };
 }
@@ -560,7 +565,7 @@ test('it throws and writes no receipt when the key snapshot of a withdrawn set c
   };
 
   const pass = runJobPass(ctx.config, { data: ctx.repos.data, keys: failing.keys }, files, {
-    now: Date.now,
+    now: ctx.now,
   });
 
   await pass.catch(() => {});

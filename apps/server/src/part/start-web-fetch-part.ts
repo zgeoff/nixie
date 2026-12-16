@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import type { Secrets } from '@heynixie/credentials';
 import type { Log } from '@heynixie/log/records';
 import { makeOwnerTypedCheck } from '@heynixie/memory';
@@ -17,6 +18,9 @@ export interface WebFetchPartInputs {
   > & { readonly secrets: Pick<Secrets, 'ownValues'> };
   readonly adapter: SandboxAdapter;
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
+
+  // the clock of the server
+  readonly clock: Clock;
 }
 
 export async function startWebFetchPart(inputs: WebFetchPartInputs): Promise<WebFetch> {
@@ -50,7 +54,7 @@ export async function startWebFetchPart(inputs: WebFetchPartInputs): Promise<Web
         () => options.vaultSlot.readGuard(),
         options.config.web_fetch.secretOwnValueMinChars,
       ),
-    ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
+    clock: inputs.clock,
   });
 
   await options.cleanup.defer(() => webFetch.stop());

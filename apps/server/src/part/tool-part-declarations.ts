@@ -86,6 +86,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         options: parts.get('inputs').options,
         adapter: parts.get('sandbox_adapter'),
         log: parts.get('context').apiContext.log,
+        clock: parts.get('context').apiContext.clock,
       });
 
       parts.find('google_tools')?.bindHTMLReader(webFetch.readHTML);
@@ -104,6 +105,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         adapter: parts.get('sandbox_adapter'),
         log: parts.get('context').apiContext.log,
         definitions: parts.get('context').apiContext.definitions,
+        clock: parts.get('context').apiContext.clock,
       }),
   },
   {

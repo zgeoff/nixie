@@ -53,7 +53,10 @@ async function setupTest() {
     ),
   };
 
-  return { config, repos, calls, dataRepository, keyRepository };
+  // the clock of each pass, which a test moves
+  const clock = createFakeClock({ startMs: 1_798_761_700_000 });
+
+  return { config, repos, calls, dataRepository, keyRepository, clock, now: () => clock.now() };
 }
 
 test('it publishes a complete set to both repos, writes a published receipt, and removes the copies', async () => {
@@ -66,7 +69,7 @@ test('it publishes a complete set to both repos, writes a published receipt, and
     isComplete: true,
   });
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -116,7 +119,7 @@ test('it ships no set that lacks its marker, and runs no restic', async () => {
     isComplete: false,
   });
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -140,7 +143,7 @@ test('it keeps the newest key snapshot alone and prunes the blob of every older 
     isComplete: true,
   });
 
-  await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   await createStagedSet({
     stagingDir: ctx.config.stagingDir,
@@ -149,7 +152,7 @@ test('it keeps the newest key snapshot alone and prunes the blob of every older 
     isComplete: true,
   });
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -199,7 +202,7 @@ test('it ships sets in sequence order', async () => {
     isComplete: true,
   });
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -228,7 +231,7 @@ test('it writes a failed receipt for a copy that does not match its checksum, an
 
   await appendFile(join(getBackupSetDir(ctx.config.stagingDir, 1), 'keys.db'), 'a changed byte');
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -270,7 +273,7 @@ test('it stops the pass and leaves the set with no receipt when its manifest can
   };
 
   const settled = await Promise.allSettled([
-    runJobPass(ctx.config, ctx.repos, files, { now: Date.now }),
+    runJobPass(ctx.config, ctx.repos, files, { now: ctx.now }),
   ]);
 
   expect(settled).toMatchObject([
@@ -308,7 +311,7 @@ test('it writes a failed receipt that names a failed prune, and runs no check af
     ),
   };
 
-  const pass = await runJobPass(ctx.config, repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -345,7 +348,7 @@ test('it finishes a set as published when nixie removes the set once its receipt
   });
 
   const pass = await runJobPass(ctx.config, ctx.repos, buildStubNixieCleanup(localJobFiles), {
-    now: Date.now,
+    now: ctx.now,
   });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
@@ -378,7 +381,7 @@ test('it ships nothing and runs no restic while another pass holds the staging l
 
   onTestFinished(() => held?.release());
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
   const names = await readdir(getBackupSetDir(ctx.config.stagingDir, 1));
   const calls = await Bun.file(ctx.calls).exists();
 
@@ -399,8 +402,8 @@ test('it publishes a set once when 2 passes overlap, and the key repo keeps that
   });
 
   const passes = await Promise.all([
-    runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now }),
-    runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now }),
+    runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now }),
+    runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now }),
   ]);
 
   const keySnapshots = await readdir(join(ctx.keyRepository, 'snapshots'));
@@ -414,7 +417,7 @@ test('it publishes a set once when 2 passes overlap, and the key repo keeps that
 
 test('it ships nothing when the staging folder does not exist yet', async () => {
   const ctx = await setupTest();
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   expect(pass).toStrictEqual({ status: 'ran', receipts: [], restoreCheck: null });
 });
@@ -429,9 +432,9 @@ test('it leaves a set that holds its receipt alone', async () => {
     isComplete: true,
   });
 
-  await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -462,7 +465,7 @@ test('it leaves a set that started before a finished erasure unpublished, and sh
     formatBackupFile({ format: 1, sequence: 1 }),
   );
 
-  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -497,7 +500,7 @@ test('it publishes nothing of a set that a finished erasure withdraws while its 
     },
   };
 
-  const pass = await runJobPass(ctx.config, ctx.repos, files, { now: Date.now });
+  const pass = await runJobPass(ctx.config, ctx.repos, files, { now: ctx.now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -531,7 +534,7 @@ test('it publishes a staged set, then fetches the copies that a restore check as
   );
 
   const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, {
-    now: Date.now,
+    now: ctx.now,
     fetchFiles: localFetchFiles,
   });
 
@@ -569,7 +572,7 @@ test('it fetches no copies for a restore check while another pass holds the lock
   onTestFinished(() => lock?.release());
 
   const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, {
-    now: Date.now,
+    now: ctx.now,
     fetchFiles: localFetchFiles,
   });
 
@@ -579,17 +582,17 @@ test('it fetches no copies for a restore check while another pass holds the lock
   expect(names).toStrictEqual([restoreCheckLayout.request]);
 });
 
-test('it stamps a receipt and a restore check outcome with the clock it is given', async () => {
+test('it stamps each receipt and the restore check outcome with the time of its own read of the clock', async () => {
   const ctx = await setupTest();
 
-  const clock = createFakeClock({ startMs: 1_798_761_700_000 });
-
-  await createStagedSet({
-    stagingDir: ctx.config.stagingDir,
-    sequence: 1,
-    kind: 'scheduled',
-    isComplete: true,
-  });
+  for (const sequence of [1, 2]) {
+    await createStagedSet({
+      stagingDir: ctx.config.stagingDir,
+      sequence,
+      kind: 'scheduled',
+      isComplete: true,
+    });
+  }
 
   const checkDir = join(ctx.config.stagingDir, restoreCheckLayout.directory);
 
@@ -600,8 +603,15 @@ test('it stamps a receipt and a restore check outcome with the clock it is given
     formatBackupFile({ format: 1, requestedAt: 1_798_761_600_000 }),
   );
 
+  // each read of the clock finds it a minute later than the read before
+  const now = () => {
+    ctx.clock.advance(60_000);
+
+    return ctx.clock.now();
+  };
+
   const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, {
-    now: () => clock.now(),
+    now,
     fetchFiles: localFetchFiles,
   });
 
@@ -610,20 +620,23 @@ test('it stamps a receipt and a restore check outcome with the clock it is given
   expect({
     receipts: pass.receipts.map((receipt) => receipt.writtenAt),
     restoreCheck: pass.restoreCheck?.writtenAt,
-  }).toStrictEqual({ receipts: [1_798_761_700_000], restoreCheck: 1_798_761_700_000 });
+  }).toStrictEqual({
+    receipts: [1_798_761_760_000, 1_798_761_820_000],
+    restoreCheck: 1_798_761_940_000,
+  });
 });
 
-test('it stamps a failed receipt with the clock it is given', async () => {
+test('it stamps a failed receipt with the time of its own read of the clock', async () => {
   const ctx = await setupTest();
 
-  const clock = createFakeClock({ startMs: 1_798_761_700_000 });
-
-  await createStagedSet({
-    stagingDir: ctx.config.stagingDir,
-    sequence: 1,
-    kind: 'scheduled',
-    isComplete: true,
-  });
+  for (const sequence of [1, 2]) {
+    await createStagedSet({
+      stagingDir: ctx.config.stagingDir,
+      sequence,
+      kind: 'scheduled',
+      isComplete: true,
+    });
+  }
 
   const repos = {
     data: ctx.repos.data,
@@ -634,11 +647,20 @@ test('it stamps a failed receipt with the clock it is given', async () => {
     ),
   };
 
-  const pass = await runJobPass(ctx.config, repos, localJobFiles, { now: () => clock.now() });
+  const now = () => {
+    ctx.clock.advance(60_000);
+
+    return ctx.clock.now();
+  };
+
+  const pass = await runJobPass(ctx.config, repos, localJobFiles, { now });
 
   invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
-  expect(pass.receipts).toMatchObject([
-    { sequence: 1, status: 'failed', writtenAt: 1_798_761_700_000 },
+  expect(
+    pass.receipts.map((receipt) => [receipt.sequence, receipt.status, receipt.writtenAt]),
+  ).toStrictEqual([
+    [1, 'failed', 1_798_761_760_000],
+    [2, 'failed', 1_798_761_820_000],
   ]);
 });

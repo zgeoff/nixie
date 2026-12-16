@@ -25,7 +25,6 @@ export function buildTestSendTool(
 ): ToolDefinition {
   const name = toolNames[kind];
   const providerURL = options?.providerURL ?? null;
-  const sendRequest = options?.fetch;
 
   return defineTool({
     name,
@@ -41,8 +40,8 @@ export function buildTestSendTool(
     },
     execution: 'queued',
     run: () => Promise.reject(new Error(`${name} runs as an action, never inside the turn`)),
-    ...(kind === 'checked' && providerURL !== null && sendRequest !== undefined
-      ? { resolveDeadline: () => readDeadline(providerURL, sendRequest) }
+    ...(kind === 'checked' && options !== undefined && providerURL !== null
+      ? { resolveDeadline: () => readDeadline(providerURL, options.fetch) }
       : {}),
   });
 }

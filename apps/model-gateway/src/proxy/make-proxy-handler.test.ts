@@ -3884,5 +3884,5 @@ test('it stamps the capture of a request with the now it is given', async () => 
   const file = await readFile(join(ctx.spoolDir, names[0] ?? ''));
   const opened = await openSpoolFile(new Uint8Array(file), ctx.recipient.privateKey);
 
-  expect(opened?.header).toMatchObject({ receivedAt: arrivedAt });
+  expect(opened?.header.receivedAt).toBe(arrivedAt);
 });

@@ -27,7 +27,7 @@ export interface ResticStart {
 }
 
 // starts a restic process, which main passes in
-export type StartRestic = (start: ResticStart) => ResticProcess;
+type StartRestic = (start: ResticStart) => ResticProcess;
 
 export interface ResticSetup extends Pick<JobConfig, 'restic' | 'backendEnv'> {
   readonly startRestic: StartRestic;

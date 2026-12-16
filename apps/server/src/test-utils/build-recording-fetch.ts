@@ -1,4 +1,4 @@
-export interface RecordedRequest {
+interface RecordedRequest {
   readonly method: string;
   readonly url: string;
 }
@@ -19,9 +19,8 @@ export function buildRecordingFetch(answer: (request: Request) => Response): Rec
     input: string | URL | Request,
     init?: BunFetchRequestInit,
   ): Promise<Response> => {
-    const url = input instanceof Request ? input.url : String(input);
-
-    const request = new Request(url, init);
+    const request =
+      input instanceof Request ? new Request(input, init) : new Request(String(input), init);
 
     requests.push({ method: request.method, url: request.url });
 

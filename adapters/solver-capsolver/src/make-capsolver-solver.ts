@@ -8,7 +8,7 @@ export interface CapsolverOptions {
 
   // the power to call the service with, and the clock its polling waits on
   readonly fetch: typeof fetch;
-  readonly clock: Clock;
+  readonly clock: Pick<Clock, 'now' | 'sleep'>;
 }
 
 // The CapSolver adapter: it asks the service for a widget's answer and polls for the token until

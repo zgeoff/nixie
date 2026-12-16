@@ -1,11 +1,11 @@
 import { getBackupStagingDir } from '@heynixie/backup';
-import { systemClock } from '@heynixie/clock';
 import {
   WriterLockHeldError,
   localDataStorage,
   restoreDataBackup,
   writeDataBackup,
 } from '@heynixie/log/storage';
+import invariant from 'tiny-invariant';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import type { CLIFlags, CLIIO, Command } from '../types';
 
@@ -65,6 +65,8 @@ async function runRestore(flags: CLIFlags, io: CLIIO): Promise<number> {
     return 2;
   }
 
+  invariant(io.clock !== undefined, 'the restore command runs with the clock that main passes');
+
   const config = await loadDeploymentConfig(flags.config);
 
   try {
@@ -73,7 +75,7 @@ async function runRestore(flags: CLIFlags, io: CLIIO): Promise<number> {
       dataDir: config.server.dataDir,
       directory: flags.from,
       stagingDir: getBackupStagingDir(config.server.dataDir),
-      clock: systemClock,
+      clock: io.clock,
     });
 
     if ('refused' in restore) {
