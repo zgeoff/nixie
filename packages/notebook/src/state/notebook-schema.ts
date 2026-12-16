@@ -21,7 +21,7 @@ export const NOTEBOOK_SCHEMA: Schema = {
           forgotten_at_ms INTEGER
         ) STRICT`,
         `CREATE INDEX notebook_notes_listing
-          ON notebook_notes (state, is_private, edited_at_ms DESC, note_id)`,
+          ON notebook_notes (state, edited_at_ms DESC, note_id)`,
         'CREATE INDEX notebook_notes_edited ON notebook_notes (edited_at_ms DESC, note_id)',
         `CREATE TABLE notebook_versions (
           note_id TEXT NOT NULL,

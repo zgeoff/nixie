@@ -156,9 +156,21 @@ export type ReadNoteOutput =
   | { readonly kind: 'found'; readonly note: NoteView | ForgottenNoteView }
   | { readonly kind: 'not-found' };
 
+// Where the next page starts: the edited time and note ID of the last note on the page before.
+export interface PageCursor {
+  readonly editedAtMs: number;
+  readonly noteID: string;
+}
+
 export interface ListNotesInput {
   // current (the default): active notes. all: retired notes too, and for the assistant forgotten ones.
   readonly include?: 'current' | 'all';
+
+  // At most this many notes; every note when left out.
+  readonly limit?: number;
+
+  // Only notes after this one in the order: most recently edited first, then by note ID.
+  readonly after?: PageCursor;
 }
 
 export interface FindNotesInput {
@@ -166,6 +178,8 @@ export interface FindNotesInput {
   readonly text?: string;
   readonly tag?: string;
   readonly include?: 'current' | 'all';
+  readonly limit?: number;
+  readonly after?: PageCursor;
 }
 
 export type ReadVersionsOutput =

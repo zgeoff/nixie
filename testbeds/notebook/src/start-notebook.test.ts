@@ -946,3 +946,161 @@ test('it fails a list that would show a note whose text is damaged', async () =>
 
   expect(result).toStrictEqual({ kind: 'failed', reason: expect.stringContaining('damaged') });
 });
+
+test('it lists every note once across bounded pages, in the order of the whole list, ties included', async () => {
+  const ctx = await setupTest();
+
+  const first = await ctx.asAssistant('notebook.write', {
+    title: 'Hinge',
+    body: 'Oil it.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asAssistant('notebook.write', { title: 'Gutter', body: '', tags: [], isPrivate: true });
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Ladder',
+    body: '',
+    tags: [],
+    isPrivate: false,
+  });
+
+  ctx.clock.advance(1000);
+
+  const retired = await ctx.asAssistant('notebook.write', {
+    title: 'Old paint',
+    body: '',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Lantern',
+    body: '',
+    tags: [],
+    isPrivate: true,
+  });
+
+  await ctx.asAssistant('notebook.retire', { noteID: retired.noteID });
+
+  ctx.clock.advance(1000);
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Mortar',
+    body: '',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asAssistant('notebook.forget', { noteID: first.noteID });
+
+  const whole = await ctx.asAssistant('notebook.list', { include: 'all' });
+  const page1 = await ctx.asAssistant('notebook.list', { include: 'all', limit: 2 });
+
+  const page2 = await ctx.asAssistant('notebook.list', {
+    include: 'all',
+    limit: 2,
+    after: { editedAtMs: page1[1]?.editedAtMs ?? 0, noteID: page1[1]?.noteID ?? '' },
+  });
+
+  const page3 = await ctx.asAssistant('notebook.list', {
+    include: 'all',
+    limit: 2,
+    after: { editedAtMs: page2[1]?.editedAtMs ?? 0, noteID: page2[1]?.noteID ?? '' },
+  });
+
+  const page4 = await ctx.asAssistant('notebook.list', {
+    include: 'all',
+    limit: 2,
+    after: { editedAtMs: page3[1]?.editedAtMs ?? 0, noteID: page3[1]?.noteID ?? '' },
+  });
+
+  expect({ count: whole.length, pages: [...page1, ...page2, ...page3, ...page4] }).toStrictEqual({
+    count: 6,
+    pages: whole,
+  });
+});
+
+test('it finds for the owner across bounded pages exactly what one whole find returns', async () => {
+  const ctx = await setupTest();
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Plum jam',
+    body: '',
+    tags: [],
+    isPrivate: false,
+  });
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Fig jam',
+    body: '',
+    tags: [],
+    isPrivate: true,
+  });
+
+  await ctx.asAssistant('notebook.write', { title: 'Bread', body: '', tags: [], isPrivate: false });
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Quince',
+    body: 'Like jam.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  ctx.clock.advance(1000);
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Jam jars',
+    body: '',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const whole = await ctx.asOwner('notebook.find', { text: 'jam' });
+  const page1 = await ctx.asOwner('notebook.find', { text: 'jam', limit: 2 });
+
+  const page2 = await ctx.asOwner('notebook.find', {
+    text: 'jam',
+    limit: 2,
+    after: { editedAtMs: page1[1]?.editedAtMs ?? 0, noteID: page1[1]?.noteID ?? '' },
+  });
+
+  expect({ count: whole.length, pages: [...page1, ...page2] }).toStrictEqual({
+    count: 3,
+    pages: whole,
+  });
+});
+
+test('it stops a find once its page is full, before opening an older note', async () => {
+  const ctx = await setupTest();
+
+  const older = await ctx.asAssistant('notebook.write', {
+    title: 'Plum jam',
+    body: '',
+    tags: [],
+    isPrivate: false,
+  });
+
+  ctx.clock.advance(1000);
+
+  const newer = await ctx.asAssistant('notebook.write', {
+    title: 'Fig jam',
+    body: '',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const event = ctx
+    .readHistory()
+    .find((found) => found.kind === 'notebook.written' && found.subject.id === older.noteID);
+
+  await ctx.damagePayload(event?.eventID ?? '');
+
+  const result = await ctx.assistant().call('notebook.find', { text: 'jam', limit: 1 });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: [expect.objectContaining({ noteID: newer.noteID, title: 'Fig jam' })],
+  });
+});

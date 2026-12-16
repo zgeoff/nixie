@@ -28,3 +28,4 @@ export const MAX_TAGS = 20;
 export const MAX_TAG_LENGTH = 50;
 export const MAX_REASON_LENGTH = 500;
 export const MAX_FIND_TEXT_LENGTH = 200;
+export const MAX_PAGE_SIZE = 200;

@@ -19,3 +19,12 @@ test.each([
     issue: expect.stringMatching(issue),
   });
 });
+
+test('it keeps a page limit and cursor beside the text', () => {
+  expect(
+    parseFindNotesInput({ text: 'rye', limit: 50, after: { editedAtMs: 7, noteID: 'n-1' } }),
+  ).toStrictEqual({
+    kind: 'valid',
+    input: { text: 'rye', limit: 50, after: { editedAtMs: 7, noteID: 'n-1' } },
+  });
+});

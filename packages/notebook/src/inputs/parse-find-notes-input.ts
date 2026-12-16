@@ -3,7 +3,8 @@ import { MAX_FIND_TEXT_LENGTH } from '../constants.ts';
 import type { FindNotesInput } from '../types.ts';
 import { parseListNotesInput } from './parse-list-notes-input.ts';
 
-const FIND_FIELDS = new Set(['text', 'tag', 'include']);
+const FIND_FIELDS = new Set(['text', 'tag', 'include', 'limit', 'after']);
+const PAGE_FIELDS = new Set(['include', 'limit', 'after']);
 
 export function parseFindNotesInput(input: unknown): Parsed<FindNotesInput> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
@@ -13,7 +14,10 @@ export function parseFindNotesInput(input: unknown): Parsed<FindNotesInput> {
   const unknown = Object.keys(input).find((field) => !FIND_FIELDS.has(field));
 
   if (unknown !== undefined) {
-    return { kind: 'invalid', issue: `remove ${unknown}; find takes only text, tag and include` };
+    return {
+      kind: 'invalid',
+      issue: `remove ${unknown}; find takes only text, tag, include, limit and after`,
+    };
   }
 
   const text = 'text' in input ? input.text : undefined;
@@ -37,17 +41,20 @@ export function parseFindNotesInput(input: unknown): Parsed<FindNotesInput> {
     return { kind: 'invalid', issue: 'set tag to one tag to look for' };
   }
 
-  const includeOnly = 'include' in input ? { include: input.include } : {};
-  const include = parseListNotesInput(includeOnly);
+  const pageOnly = Object.fromEntries(
+    Object.entries(input).filter(([field]) => PAGE_FIELDS.has(field)),
+  );
 
-  if (include.kind === 'invalid') {
-    return include;
+  const page = parseListNotesInput(pageOnly);
+
+  if (page.kind === 'invalid') {
+    return page;
   }
 
   return {
     kind: 'valid',
     input: {
-      ...include.input,
+      ...page.input,
       ...(typeof text === 'string' ? { text: text.trim() } : {}),
       ...(typeof tag === 'string' ? { tag: tag.trim().toLowerCase() } : {}),
     },

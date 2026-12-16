@@ -32,6 +32,7 @@ export type {
   NoteSummary,
   NoteView,
   NoteWrittenPayload,
+  PageCursor,
   ReadNoteOutput,
   ReadVersionsOutput,
   RetireNoteOutput,
