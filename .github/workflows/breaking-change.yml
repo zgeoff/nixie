@@ -6,11 +6,13 @@
 # older edit's run, and a push only an older push's run, so an edit of the description never cancels
 # the run of a push.
 #
-# The command runs in a checkout of the base too, with no install, so it uses only git, jq and
-# Bun. It prints each package's name and exports map, then one line per schema revision in a
-# `packages/*/src/**/*-schema.ts` file: the owner, the name and the checksum that storage records
-# for it. Appending a revision only adds a line, and editing or renaming a released one changes a
-# line, which counts as breaking.
+# The shared job installs the dependencies in each checkout, then runs the command. The command
+# stays inline, because the base may predate any script it would call, and it computes storage's
+# revision checksum itself for the same reason. It prints each package's name and exports map, then
+# one line per schema revision in a `*-schema.ts` file under `packages/`, `distributions/` or
+# `migration/`: the owner, the revision's position in the owner's list, its name and its checksum.
+# Appending a revision only adds a line. Editing, renaming, removing or inserting before a released
+# revision changes a line, which counts as breaking.
 name: Breaking change
 
 on:
@@ -34,9 +36,10 @@ jobs:
     with:
       compare: >-
         git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}' && bun -e 'for
-        (const file of [...new Bun.Glob("packages/*/src/**/*-schema.ts").scanSync()].sort()) for
-        (const value of Object.values(await import("./" + file))) for (const revision of
-        value?.revisions ?? []) console.log(value.owner, revision.name, new
+        (const file of [...new
+        Bun.Glob("{packages,distributions,migration}/*/src/**/*-schema.ts").scanSync()].sort()) for
+        (const value of Object.values(await import("./" + file))) for (const [position, revision] of
+        (value?.revisions ?? []).entries()) console.log(value.owner, position, revision.name, new
         Bun.CryptoHasher("sha256").update(JSON.stringify({ name: revision.name, statements:
         revision.statements })).digest("hex"))'
       against: base

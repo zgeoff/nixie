@@ -1,7 +1,8 @@
 # Code layout
 
-nixie is one Bun workspace. Every package is private, takes the name `@heynixie/<folder>`, and is
-consumed as source through an `exports` map whose `.` points at `src/index.ts`.
+nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`. Every
+package but a testbed is consumed as source through an `exports` map whose `.` points at
+`src/index.ts`. Nothing imports a testbed, so it has no `exports`.
 
 ## Folders
 
@@ -20,7 +21,7 @@ Find what each tag may depend on under [Tags](#tags).
 | Package                  | Tag          | Holds                                                                       | Subpaths beside `.`        |
 | ------------------------ | ------------ | --------------------------------------------------------------------------- | -------------------------- |
 | `packages/storage`       | core         | the SQL port that every store implements, and the schema migration runner   | `./test-utils`             |
-| `packages/store-sqlite`  | adapter      | the SQLite store, the only runtime code that opens `bun:sqlite`             |                            |
+| `packages/store-sqlite`  | adapter      | the SQLite store, the only runtime code that opens `bun:sqlite`             | `./test-utils`             |
 | `packages/events`        | core         | the encrypted event log, its keys and erasure, and the projections it feeds | `./import`, `./test-utils` |
 | `packages/core`          | core         | typed operations, policy, holds, workers and the lifecycle of a start       | `./import`, `./test-utils` |
 | `packages/conversation`  | feature      | the local conversation and its delivered messages                           |                            |

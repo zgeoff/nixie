@@ -50,9 +50,9 @@ When you write or edit a skill:
 
 nixie is one Bun workspace. Find its folders, the tag each package takes, what each tag may depend
 on, and the check that holds each boundary in the [code layout](docs/architecture/code-layout.md).
-Name every package `@heynixie/<folder>`, keep it private, and consume it as source through an
-`exports` map whose `.` points at `src/index.ts`. Add a second named subpath, such as
-`./test-utils`, only when another package needs it, and never a wildcard.
+Name every package `@heynixie/<folder>`, and keep it private. Give every package but a testbed an
+`exports` map whose `.` points at `src/index.ts`, and consume it as source. Add a second named
+subpath, such as `./test-utils`, only when another package needs it, and never a wildcard.
 
 ## Packages
 
@@ -97,9 +97,9 @@ Boundaries:
 - Every ID that names a record, an actor, a key or an event is random, from `crypto.randomUUID()`,
   and never a row number or any other sequence.
 - Name a package's tables `<owner>_*`, and keep its schema revisions in a `*-schema.ts` file in that
-  package that imports only types. Never change a released revision: the store records each
-  revision's checksum and refuses to open on a change, and `breaking-change.yml` fails a pull
-  request that edits one without a `!` in its title.
+  package. Add a revision only at the end of the list. Never change a released revision: the store
+  records each revision's checksum and refuses to open on a change, and `breaking-change.yml` fails
+  a pull request that edits one without a `!` in its title.
 
 ## Public repo
 
