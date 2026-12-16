@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LogFields, LogLevel } from '@heynixie/logger';
 import { buildResticClient } from '../restic/build-restic-client';
+import { startRestic } from '../start-restic';
 import { createStubRestic } from '../test-utils/create-stub-restic';
 import { localFetchFiles } from './local-fetch-files';
 import { runLoggedFetch, runLoggedFetchOf } from './run-logged-fetch';
@@ -17,12 +18,12 @@ async function setupTest() {
 
   const repos = {
     data: buildResticClient(
-      { restic, backendEnv: {} },
+      { restic, backendEnv: {}, startRestic },
       { repository: join(directory, 'data'), password: 'data-pass' },
       'data',
     ),
     keys: buildResticClient(
-      { restic, backendEnv: {} },
+      { restic, backendEnv: {}, startRestic },
       { repository: join(directory, 'keys'), password: 'key-pass' },
       'key',
     ),

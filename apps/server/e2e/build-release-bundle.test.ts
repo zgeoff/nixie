@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startE2ENixie, writeReleaseBundle } from '@heynixie/server/test-utils';
+import { startE2ENixie, startPreviewBuild, writeReleaseBundle } from '@heynixie/server/test-utils';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-release-'));
@@ -15,7 +15,7 @@ async function setupTest() {
 test('it builds a release bundle that answers live, and degraded while impd does not answer', async () => {
   const ctx = await setupTest();
 
-  await writeReleaseBundle(ctx.outdir);
+  await writeReleaseBundle(ctx.outdir, false, startPreviewBuild);
 
   const nixie = await startE2ENixie({ release: join(ctx.outdir, 'main.js'), isDataEmpty: true });
 
@@ -43,7 +43,7 @@ test('it builds a release bundle that answers live, and degraded while impd does
 test('it builds a release bundle that exits 0 on SIGTERM', async () => {
   const ctx = await setupTest();
 
-  await writeReleaseBundle(ctx.outdir);
+  await writeReleaseBundle(ctx.outdir, false, startPreviewBuild);
 
   const nixie = await startE2ENixie({ release: join(ctx.outdir, 'main.js'), isDataEmpty: true });
 

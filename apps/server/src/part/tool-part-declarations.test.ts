@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createOwnValueSet } from '@heynixie/credentials';
 import { buildStubSandboxes, setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import { loadSandboxManifest } from '../sandbox/load-sandbox-manifest';
@@ -57,6 +58,7 @@ async function setupTest() {
       },
       adapter: sandboxes.adapter,
       log: testRecorder.log,
+      clock: createFakeClock(),
     });
 
   const startCodeRun = (declarations: readonly AnyPartDeclaration<ServerPartValues>[]) =>

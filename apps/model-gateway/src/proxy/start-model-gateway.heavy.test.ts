@@ -37,6 +37,7 @@ async function setupTest() {
       'periods: { zone: Europe/London }',
       `control: { listen: { port: 0 }, tokenFile: ${join(directory, 'token')} }`,
     ],
+    now: () => current,
     moveTo: (instant: string) => {
       current = Date.parse(instant);
     },
@@ -79,6 +80,7 @@ async function setupTest() {
       );
 
       const proxy = await startModelGateway({
+        sendUpstream: fetch,
         configPath: join(directory, 'proxy.yaml'),
         log,
         now: () => current,
@@ -150,6 +152,8 @@ async function setupTest() {
       );
 
       const proxy = await startModelGateway({
+        authFetch: fetch,
+        sendUpstream: fetch,
         configPath: join(directory, 'proxy.yaml'),
         log,
         now: () => current,
@@ -219,6 +223,9 @@ test('it serves its routes from a config file and writes the count of each route
   );
 
   const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => Promise.resolve(),
@@ -283,6 +290,9 @@ test('it refuses every request on the route once long prompts priced at their lo
   );
 
   const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => Promise.resolve(),
@@ -341,6 +351,9 @@ test('it refuses to start from a config with a limit that spans providers', asyn
 
   expect(
     startModelGateway({
+      now: ctx.now,
+      authFetch: fetch,
+      sendUpstream: fetch,
       configPath: join(ctx.directory, 'proxy.yaml'),
       log: ctx.log,
       waitForDrainDeadline: () => Promise.resolve(),
@@ -382,6 +395,9 @@ test('it lets a streamed reply under way finish and counts it before a stop reso
   const deadline = Promise.withResolvers<undefined>();
 
   const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => deadline.promise,
@@ -453,6 +469,9 @@ test('it closes a reply that outlasts the drain deadline and resolves the stop',
   const deadline = Promise.withResolvers<undefined>();
 
   const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => deadline.promise,
@@ -517,6 +536,9 @@ test('it charges the estimate of a reply a stop cut off at the drain deadline, a
   );
 
   const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => Promise.resolve(),
@@ -545,6 +567,9 @@ test('it charges the estimate of a reply a stop cut off at the drain deadline, a
   const stored = await readFile(join(ctx.directory, 'counter.json'), 'utf8');
 
   const restarted = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => Promise.resolve(),
@@ -596,6 +621,9 @@ test('it leaves the count unmarked when a stop finds no reply under way', async 
   );
 
   const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => Promise.resolve(),
@@ -646,6 +674,9 @@ test('it captures a tagged request to its spool, answers the capture ask, and lo
   );
 
   const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => Promise.resolve(),
@@ -699,6 +730,9 @@ test('it refuses to start when its capture spool is not a folder it can write', 
   );
 
   const starting = startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: fetch,
     configPath: join(ctx.directory, 'proxy.yaml'),
     log: ctx.log,
     waitForDrainDeadline: () => Promise.resolve(),
@@ -1216,6 +1250,9 @@ test('it refuses to start when the control token file holds no token', async () 
 
   expect(
     startModelGateway({
+      now: ctx.now,
+      authFetch: fetch,
+      sendUpstream: fetch,
       configPath: join(ctx.directory, 'proxy.yaml'),
       log: ctx.log,
       waitForDrainDeadline: () => Promise.resolve(),
@@ -1368,4 +1405,82 @@ test('it fails to start on a route key file that holds no key', async () => {
   const ctx = await setupTest();
 
   expect(ctx.startPlan({ routeKey: '\n' })).rejects.toThrow(/holds no key/u);
+});
+
+test('it forwards each request through the sendUpstream it is given, and stamps its capture with the now it is given', async () => {
+  const ctx = await setupTest();
+
+  const spool = join(ctx.directory, 'spool');
+
+  await mkdir(spool);
+
+  const forwarded: string[] = [];
+
+  await writeFile(
+    join(ctx.directory, 'proxy.yaml'),
+    [
+      'listen: { port: 0 }',
+      `store: ${join(ctx.directory, 'counter.json')}`,
+      ...ctx.periodsHeader,
+      'capture:',
+      `  spool: ${spool}`,
+      'providers:',
+      '  main:',
+      '    limits: { day: 1000, month: 10000 }',
+      'routes:',
+      '  preview:',
+      '    provider: main',
+      '    upstream: http://model.test',
+      '    model: model-small',
+      '    prices: { input: 1, cache_write: 1.25, cache_write_1h: 2, cached_input: 0.1, output: 5 }',
+      '    limits: { day: 60, month: 600 }',
+    ].join('\n'),
+  );
+
+  const proxy = await startModelGateway({
+    now: ctx.now,
+    authFetch: fetch,
+    sendUpstream: (url) => {
+      forwarded.push(url);
+
+      return Promise.resolve(
+        Response.json({
+          type: 'message',
+          content: [{ type: 'text', text: 'stubbed' }],
+          usage: { input_tokens: 10, output_tokens: 5 },
+        }),
+      );
+    },
+    configPath: join(ctx.directory, 'proxy.yaml'),
+    log: ctx.log,
+    waitForDrainDeadline: () => Promise.resolve(),
+  });
+
+  const recipient = await createSpoolRecipient();
+
+  const captureID = '3f9c2a54-7b1e-4d68-9a0f-5e2c81b6d7a3';
+  const segment = encodeCaptureTag({ captureID, sealTo: recipient.sealTo });
+
+  const response = await fetch(`${proxy.url}/preview/~in.${segment}/v1/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ model: 'model-small', messages: [] }),
+  });
+
+  const body: unknown = await response.json();
+
+  await proxy.stop();
+
+  const names = await readdir(spool);
+  const file = await readFile(join(spool, names[0] ?? ''));
+  const opened = await openSpoolFile(new Uint8Array(file), recipient.privateKey);
+
+  expect({ forwarded, body, receivedAt: opened?.header.receivedAt }).toStrictEqual({
+    forwarded: ['http://model.test/v1/messages'],
+    body: {
+      type: 'message',
+      content: [{ type: 'text', text: 'stubbed' }],
+      usage: { input_tokens: 10, output_tokens: 5 },
+    },
+    receivedAt: Date.parse('2026-11-13T10:00:00Z'),
+  });
 });

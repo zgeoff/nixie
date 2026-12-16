@@ -38,6 +38,9 @@ interface ProxyHandlerBaseDeps {
   // the plan login of each route that holds one, by route ID
   readonly planLogins?: Readonly<Record<string, PlanLogin>>;
   readonly sendUpstream: (url: string, init: RequestInit) => Promise<Response>;
+
+  // stamps the arrival of each request, which a capture records
+  readonly now: () => number;
   readonly log: Logger;
 }
 
@@ -61,7 +64,7 @@ export function makeProxyHandler(deps: ProxyHandlerDeps): (request: Request) => 
   const openReplies = deps.openReplies ?? makeOpenReplies();
 
   return async (request) => {
-    const receivedAt = Date.now();
+    const receivedAt = deps.now();
 
     const url = new URL(request.url);
 

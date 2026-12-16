@@ -31,6 +31,7 @@ export { writeSeedMessages } from './write-seed-messages';
 
 // A bundle of the package entry would hold the test-build ID list this check searches for.
 export { writeReleaseBundle } from '../release/write-release-bundle';
+export { startPreviewBuild } from '../start-preview-build';
 export { formatReleaseStartOutcome } from './format-release-start-outcome';
 export { readPreviousReleaseBuild } from './read-previous-release-build';
 export { readPreviousReleaseTag } from './read-previous-release-tag';

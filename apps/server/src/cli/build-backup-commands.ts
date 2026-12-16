@@ -1,5 +1,4 @@
 import { getBackupStagingDir } from '@heynixie/backup';
-import { systemClock } from '@heynixie/clock';
 import {
   WriterLockHeldError,
   localDataStorage,
@@ -7,7 +6,9 @@ import {
   writeDataBackup,
 } from '@heynixie/log/storage';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import { readServerClock } from '../server/read-server-clock';
 import type { CLIFlags, CLIIO, Command } from '../types';
+import { pickServerClock } from './pick-server-clock';
 
 export function buildBackupCommands(): readonly (readonly [string, Command])[] {
   return [
@@ -65,6 +66,8 @@ async function runRestore(flags: CLIFlags, io: CLIIO): Promise<number> {
     return 2;
   }
 
+  const clock = readServerClock(pickServerClock(io, 'restore'));
+
   const config = await loadDeploymentConfig(flags.config);
 
   try {
@@ -73,7 +76,7 @@ async function runRestore(flags: CLIFlags, io: CLIIO): Promise<number> {
       dataDir: config.server.dataDir,
       directory: flags.from,
       stagingDir: getBackupStagingDir(config.server.dataDir),
-      clock: systemClock,
+      clock,
     });
 
     if ('refused' in restore) {

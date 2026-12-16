@@ -11,6 +11,7 @@ import { writeOwnerMessageRecord } from '@heynixie/memory/test-utils';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { makeSecretFinder } from '@heynixie/secret-scan';
 import { buildKey } from '@heynixie/secret-scan/test-utils';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { startWebFetch } from '../test-utils';
 
@@ -64,6 +65,7 @@ async function setupTest() {
       );
 
       const webFetch = startWebFetch({
+        clock: createFakeClock(),
         adapter,
         image: 'fetch',
         argv: ['bun', '/app/fetch.js'],

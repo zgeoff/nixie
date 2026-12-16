@@ -117,10 +117,13 @@ interface CheckoutBuild {
   readonly outdir: string;
 }
 
-// The release's own bundle writer, run by its own Bun in its checkout, with the test build on.
+// The release's own bundle writer, run by its own Bun in its checkout, with the test build on. A
+// release that takes the preview build's starter ships it in its own file, and an earlier release
+// takes none.
 const writeTestBuild =
   "const { writeReleaseBundle } = await import('./apps/server/src/release/write-release-bundle.ts'); " +
-  'await writeReleaseBundle(process.env.NIXIE_TEST_BUILD_OUTDIR, true);';
+  "const started = await import('./apps/server/src/start-preview-build.ts').catch(() => null); " +
+  'await writeReleaseBundle(process.env.NIXIE_TEST_BUILD_OUTDIR, true, started?.startPreviewBuild);';
 
 // The release's own tuple, printed by the release's own Bun in its checkout, because the tuple's
 // file imports nothing and a release script loads it the same way.

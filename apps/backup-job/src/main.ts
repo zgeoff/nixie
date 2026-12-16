@@ -12,6 +12,7 @@ import type { BackupRepos } from './publish/publish-backup-set';
 import type { ResticLocking } from './restic/build-restic-client';
 import { buildResticClient } from './restic/build-restic-client';
 import { runJobPass } from './run-job-pass';
+import { startRestic } from './start-restic';
 
 const stopping = new AbortController();
 
@@ -107,7 +108,10 @@ try {
 }
 
 async function runLoggedPass(config: JobConfig, logger: Logger): Promise<number> {
-  const pass = await runJobPass(config, buildRepos(config), localJobFiles, localFetchFiles);
+  const pass = await runJobPass(config, buildRepos(config), localJobFiles, {
+    now: Date.now,
+    fetchFiles: localFetchFiles,
+  });
 
   if (pass.status === 'locked') {
     logger('backup.pass_locked', { stagingDir: config.stagingDir });
@@ -142,7 +146,7 @@ async function runLoggedPass(config: JobConfig, logger: Logger): Promise<number>
 
 function buildRepos(config: JobConfig, locking: ResticLocking = 'locked'): BackupRepos {
   return {
-    data: buildResticClient(config, config.data, 'data', locking),
-    keys: buildResticClient(config, config.keys, 'key', locking),
+    data: buildResticClient({ ...config, startRestic }, config.data, 'data', locking),
+    keys: buildResticClient({ ...config, startRestic }, config.keys, 'key', locking),
   };
 }

@@ -41,6 +41,7 @@ export const pushSendPartDeclarations: readonly AnyPartDeclaration<ServerPartVal
         log: reader.get('context').apiContext.log,
         logEvent: inputs.options.log,
         cleanup: inputs.work,
+        fetch: inputs.options.fetch,
       });
 
       // a harness's test build sends no push out of the process

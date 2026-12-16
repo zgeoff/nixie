@@ -14,6 +14,9 @@ const toolNames: Readonly<Record<TestSendKind, string>> = {
 export interface TestSendOptions {
   // the provider harness, which sets the deadline of a checked send
   readonly providerURL: string | null;
+
+  // the fetch that reads the deadline from the provider harness
+  readonly fetch: typeof fetch;
 }
 
 export function buildTestSendTool(
@@ -37,8 +40,8 @@ export function buildTestSendTool(
     },
     execution: 'queued',
     run: () => Promise.reject(new Error(`${name} runs as an action, never inside the turn`)),
-    ...(kind === 'checked' && providerURL !== null
-      ? { resolveDeadline: () => readDeadline(providerURL) }
+    ...(kind === 'checked' && options !== undefined && providerURL !== null
+      ? { resolveDeadline: () => readDeadline(providerURL, options.fetch) }
       : {}),
   });
 }
@@ -46,8 +49,11 @@ export function buildTestSendTool(
 export const testSendKinds: readonly TestSendKind[] = ['none', 'keyed', 'checked'];
 const deadlineSchema = z.object({ deadlineAt: z.number().nullable() });
 
-async function readDeadline(providerURL: string): Promise<DeadlineResolution> {
-  const response = await fetch(`${providerURL}/deadline`);
+async function readDeadline(
+  providerURL: string,
+  sendRequest: typeof fetch,
+): Promise<DeadlineResolution> {
+  const response = await sendRequest(`${providerURL}/deadline`);
   const body: unknown = await response.json();
 
   return { status: 'ok', deadlineAt: deadlineSchema.parse(body).deadlineAt };

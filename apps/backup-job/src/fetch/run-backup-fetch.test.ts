@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fetchedPairSchema, parseBackupFile, unfinishedBackupMarker } from '@heynixie/wire/backup';
 import invariant from 'tiny-invariant';
 import { buildResticClient } from '../restic/build-restic-client';
+import { startRestic } from '../start-restic';
 import { createStubRestic } from '../test-utils/create-stub-restic';
 import { localFetchFiles } from './local-fetch-files';
 import { runBackupFetch } from './run-backup-fetch';
@@ -20,8 +21,8 @@ async function setupTest() {
   const keyRepository = { repository: join(directory, 'repos', 'keys'), password: 'key-pass' };
 
   const repos = {
-    data: buildResticClient({ restic, backendEnv: {} }, dataRepository, 'data'),
-    keys: buildResticClient({ restic, backendEnv: {} }, keyRepository, 'key'),
+    data: buildResticClient({ restic, backendEnv: {}, startRestic }, dataRepository, 'data'),
+    keys: buildResticClient({ restic, backendEnv: {}, startRestic }, keyRepository, 'key'),
   };
 
   await repos.data.createRepository();
@@ -182,7 +183,7 @@ test('it leaves the marker after a restic failure', async () => {
   await ctx.writePublish(1);
 
   const keys = buildResticClient(
-    { restic: ctx.restic, backendEnv: { STUB_RESTIC_FAIL: 'restore' } },
+    { restic: ctx.restic, backendEnv: { STUB_RESTIC_FAIL: 'restore' }, startRestic },
     ctx.keyRepository,
     'key',
   );

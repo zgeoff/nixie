@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { sqliteWorkerEntry } from '@heynixie/db/database';
 import type { BunPlugin } from 'bun';
 import { testBuildIDs } from '../test-utils/test-build-ids';
+import type { StartPreviewBuild } from './read-device-preview-build';
 import { readDevicePreviewBuild } from './read-device-preview-build';
 
 export interface ReleaseBundle {
@@ -30,7 +31,8 @@ const sourceDirPlugin: BunPlugin = {
 
 export async function writeReleaseBundle(
   outdir: string,
-  isTestBuild = false,
+  isTestBuild: boolean,
+  startPreviewBuild: StartPreviewBuild,
 ): Promise<ReleaseBundle> {
   const result = await Bun.build({
     // Bun's bundler does not follow a Worker's URL, so the SQLite worker is an entry of its own.
@@ -56,7 +58,7 @@ export async function writeReleaseBundle(
     }),
   );
 
-  const preview = await readDevicePreviewBuild();
+  const preview = await readDevicePreviewBuild(startPreviewBuild);
 
   const assets = ['screen.css', 'screen.js'];
 

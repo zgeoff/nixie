@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { buildResticClient } from './restic/build-restic-client';
+import { startRestic } from './start-restic';
 import { createStubRestic } from './test-utils/create-stub-restic';
 import { readBackupJobBundle } from './test-utils/read-backup-job-bundle';
 
@@ -17,8 +18,8 @@ async function setupTest() {
 
   const dataRepository = { repository: join(directory, 'data'), password: 'data-pass' };
   const keyRepository = { repository: join(directory, 'keys'), password: 'key-pass' };
-  const data = buildResticClient({ restic, backendEnv: {} }, dataRepository, 'data');
-  const keys = buildResticClient({ restic, backendEnv: {} }, keyRepository, 'key');
+  const data = buildResticClient({ restic, backendEnv: {}, startRestic }, dataRepository, 'data');
+  const keys = buildResticClient({ restic, backendEnv: {}, startRestic }, keyRepository, 'key');
 
   await data.createRepository();
   await keys.createRepository();

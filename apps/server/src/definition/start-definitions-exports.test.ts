@@ -30,6 +30,7 @@ import {
   writePromptApproval,
 } from '@heynixie/prompts';
 import { waitForCondition } from '@heynixie/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildCleanup } from '../server/build-cleanup';
@@ -116,6 +117,8 @@ async function setupTest() {
       manifestPath: files.manifestPath,
       sopsArgv: [files.sopsPath],
       log: mock<Logger>(),
+      clock: createFakeClock(),
+      fetch,
     });
 
     const logEvent = mock<Logger>();
@@ -185,6 +188,8 @@ test('it exports a skill with the configured templates, the first agent name and
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   await startDefinitionsExports({
@@ -283,6 +288,8 @@ test('it exports a runtime rule change in a pull request on the rules branch', a
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   await startDefinitionsExports({
@@ -377,6 +384,8 @@ test("it exports an approved prompt override beside the skills, with the part fi
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   await startDefinitionsExports({

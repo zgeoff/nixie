@@ -5,8 +5,11 @@ import { join } from 'node:path';
 import { webFetchDefaults } from '@heynixie/connectors/web';
 import type { Logger } from '@heynixie/logger';
 import { makeSecretFinder } from '@heynixie/secret-scan';
+import { buildWorkTracker } from '@heynixie/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import { makeOwnValueSearch } from '../turn/make-own-value-search';
+import type { CrashHarness } from './join-crash-harness';
 import { loadServerInputs } from './load-server-inputs';
 
 async function setupTest() {
@@ -36,6 +39,8 @@ test('it resolves the export text from the templates, the first agent name and t
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   expect(inputs.definitionsExport?.text).toStrictEqual({
@@ -68,6 +73,8 @@ test('it makes the default web fetch and turn-input scans refuse the push key fr
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   const readOwnValues = () =>
@@ -106,6 +113,8 @@ test('it refuses a manifest that lacks the image a part needs, before any image 
       manifestPath: files.manifestPath,
       sopsArgv: [files.sopsPath],
       log: mock<Logger>(),
+      clock: createFakeClock(),
+      fetch,
     }),
   ).rejects.toThrow(
     'nixie refuses to start: the web_fetch part needs the fetch image; the computer part needs the computer image; the code_run part needs the code image, and the sandbox manifest holds loop',
@@ -135,6 +144,8 @@ test('it starts with a manifest that holds no render image, and holds none for i
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   expect(Object.keys(inputs.images)).toStrictEqual(['loop', 'fetch', 'computer', 'code']);
@@ -153,6 +164,8 @@ test('it gives the images that the profiles and the parts need', async () => {
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log: mock<Logger>(),
+    clock: createFakeClock(),
+    fetch,
   });
 
   expect(Object.keys(inputs.images)).toStrictEqual(['loop', 'fetch', 'computer', 'render', 'code']);
@@ -173,6 +186,8 @@ test('it logs a warning that names each config key it does not know', async () =
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log,
+    clock: createFakeClock(),
+    fetch,
   });
 
   const warnings = log.mock.calls.filter(([event]) => event === 'config.unknown_key');
@@ -205,6 +220,8 @@ test('it loads a config that still holds the retired memory retrieval keys, and 
     manifestPath: files.manifestPath,
     sopsArgv: [files.sopsPath],
     log,
+    clock: createFakeClock(),
+    fetch,
   });
 
   const warnings = log.mock.calls.filter(([event]) => event === 'config.unknown_key');
@@ -216,4 +233,62 @@ test('it loads a config that still holds the retired memory retrieval keys, and 
     ['config.unknown_key', { key: 'memory.retrieval_min_score' }, 'warn'],
     ['config.unknown_key', { key: 'memory.retrieval_min_similarity' }, 'warn'],
   ]);
+});
+
+test('it stamps a text of the faked phone provider with the time of the crash harness clock', async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [
+      'phone:',
+      '  number: deployment:phone_number',
+      '  twilio:',
+      '    account_sid: deployment:twilio_account_sid',
+      '    api_key_sid: deployment:twilio_key_sid',
+      '    credential: deployment:twilio',
+    ],
+    secrets: [
+      'connector_credentials:',
+      '  twilio: twilio-key',
+      'settings:',
+      '  phone_number: "+61411111111"',
+      '  twilio_account_sid: AC00000000000000000000000000000000',
+      '  twilio_key_sid: SK00000000000000000000000000000000',
+    ],
+  });
+
+  const clock = createFakeClock({ startMs: 5000 });
+
+  const harness: CrashHarness = {
+    link: {
+      clock,
+      workTracker: buildWorkTracker(),
+      waitAtFaultPoint: () => Promise.resolve(),
+      registerOperation: () => {},
+      sendReady: () => {},
+    },
+    providerURL: 'http://127.0.0.1:9',
+    atcURL: null,
+    fetchArgv: null,
+    googleURL: null,
+    googleAPI: null,
+    loopGuest: null,
+    loopGuestArgv: null,
+    stopDescendants: () => {},
+  };
+
+  const inputs = await loadServerInputs({
+    configPath: files.configPath,
+    manifestPath: files.manifestPath,
+    sopsArgv: [files.sopsPath],
+    log: mock<Logger>(),
+    harness,
+    fetch,
+  });
+
+  clock.advance(250);
+
+  const text = inputs.phone?.fake?.deliver({ from: 'Example', body: 'Hello' });
+
+  expect(text?.receivedAt).toBe(5250);
 });

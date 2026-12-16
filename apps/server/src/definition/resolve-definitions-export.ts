@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import type { DefinitionsExportConfig, SkillExportText } from '@heynixie/definitions';
 import type { GitHubDefinitionsOptions } from '@heynixie/definitions-repo-github';
 import {
@@ -19,6 +20,7 @@ export interface DefinitionsExportSecrets {
 export function resolveDefinitionsExport(
   config: Pick<DeploymentConfig, 'definitions' | 'agent' | 'owner'>,
   secrets: DefinitionsExportSecrets,
+  clock: Pick<Clock, 'now'>,
 ): DefinitionsExportSettings | null {
   const exportConfig = config.definitions.export;
 
@@ -27,7 +29,7 @@ export function resolveDefinitionsExport(
   }
 
   const apiURL = exportConfig.apiURL ?? githubDefinitionsAPI.url;
-  const readToken = pickTokenReader(exportConfig, apiURL, secrets);
+  const readToken = pickTokenReader(exportConfig, apiURL, secrets, clock);
 
   return {
     repo: {
@@ -49,6 +51,7 @@ function pickTokenReader(
   exportConfig: DefinitionsExportConfig,
   apiURL: string,
   secrets: DefinitionsExportSecrets,
+  clock: Pick<Clock, 'now'>,
 ): () => Promise<string> {
   const app = exportConfig.app;
 
@@ -89,6 +92,6 @@ function pickTokenReader(
     clientID: app.clientID,
     installationID: app.installationID,
     privateKey: secrets.appKey,
-    readNowMs: () => Date.now(),
+    readNowMs: () => clock.now(),
   });
 }

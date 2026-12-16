@@ -25,7 +25,10 @@ test.each([
 
   const directory = dirname(bundle.entry);
 
-  const preview = await readDevicePreviewBuild();
+  const preview = await readDevicePreviewBuild(() =>
+    Promise.reject(new Error('the test prep builds the preview, so the test only reads it')),
+  );
+
   const script = await Bun.file(join(directory, 'screen.js')).bytes();
   const styles = await Bun.file(join(directory, 'screen.css')).bytes();
   const originalScript = await Bun.file(join(preview, 'screen.js')).bytes();
