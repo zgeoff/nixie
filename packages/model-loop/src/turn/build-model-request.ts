@@ -37,7 +37,15 @@ export function buildModelRequest(
   const summary = pickText(payloads.get(compacted.eventID), 'summary');
   const before = records.slice(0, compactedIndex);
   const turnID = compacted.turnID;
-  const current = before.filter((record) => turnID !== null && pickTurnID(record) === turnID);
+
+  // The compacting turn's own messages and context stay word for word; its answers and results
+  // are in the summary.
+  const current = before.filter(
+    (record) =>
+      turnID !== null &&
+      pickTurnID(record) === turnID &&
+      (record.kind === 'input' || record.kind === 'context'),
+  );
 
   if (summary !== null) {
     messages.push({ role: 'user', text: renderSummary(summary) });
@@ -45,7 +53,7 @@ export function buildModelRequest(
 
   messages.push(
     ...collectRecent(
-      before.filter((record) => !current.includes(record)),
+      before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
       payloads,
       plan.settings.recentTokens,
     ),

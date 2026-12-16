@@ -39,6 +39,9 @@ export type LoopRecord = RecordBase &
         readonly stop: Stop;
         readonly calls: readonly CallRef[];
         readonly contextTokens: number | null;
+
+        // The delivered reply, which the answer copies, or null when the answer had no text.
+        readonly reply: Ref | null;
       }
     | { readonly kind: 'call-started'; readonly turnID: string; readonly callID: string }
     | {
@@ -46,6 +49,7 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly callID: string;
         readonly outcome: CallOutcome;
+        readonly sources: readonly Ref[];
       }
     | {
         readonly kind: 'request-ended';

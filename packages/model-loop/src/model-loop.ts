@@ -63,6 +63,8 @@ function buildPoolWorkers(runtime: LoopRuntime, pool: ThreadPool, claimed: Set<s
     name: `pool-${pool.name}-${slot + 1}`,
     everyMs: runtime.settings.everyMs,
     run: async (ctx) => {
+      const errors: unknown[] = [];
+
       for (const thread of await pool.list(ctx.signal)) {
         if (claimed.has(thread.threadID) || ctx.signal.aborted) {
           continue;
@@ -72,9 +74,19 @@ function buildPoolWorkers(runtime: LoopRuntime, pool: ThreadPool, claimed: Set<s
 
         try {
           await runThreadPass(ctx, runtime, thread);
+        } catch (error) {
+          errors.push(error);
         } finally {
           claimed.delete(thread.threadID);
         }
+      }
+
+      // One thread's failure leaves the threads after it to run, and still reaches core's log.
+      if (errors.length > 0) {
+        throw new AggregateError(
+          errors,
+          `${errors.length} threads of the ${pool.name} pool failed`,
+        );
       }
     },
   }));

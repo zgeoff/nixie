@@ -16,8 +16,10 @@ function setupTest(hasContext = false) {
       compactionThreshold: 0.8,
       maxRequestsPerTurn: 3,
       unansweredLimit: 2,
+      retryDelayMs: 1000,
     },
     hasContext,
+    nowMs: 1_000_000,
   };
 
   const source = { type: 'conversation.message', id: 'm-1' };
@@ -50,6 +52,7 @@ function setupTest(hasContext = false) {
       stop: 'end',
       calls: [],
       contextTokens,
+      reply: null,
     }),
     calls: (requestID = 'r-1', ids: readonly string[] = ['c-1', 'c-2']): RecordSpec => ({
       kind: 'message',
@@ -58,12 +61,14 @@ function setupTest(hasContext = false) {
       stop: 'calls',
       calls: ids.map((id) => ({ id, name: 'notes.write' })),
       contextTokens: 100,
+      reply: null,
     }),
     ended: (callID: string, outcome: 'done' | 'stopped' = 'done'): RecordSpec => ({
       kind: 'call-ended',
       turnID: 't-1',
       callID,
       outcome,
+      sources: [],
     }),
     failed: (requestID: string, error: 'rate_limit' | 'auth' | 'overflow'): RecordSpec => ({
       kind: 'request-ended',
@@ -282,27 +287,6 @@ test('it compacts at a turn start from the newest answer that reported usage', (
   });
 });
 
-test('it sends the turn on the transcript it has after a compaction failed', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build(
-    ctx.answer('r-0', 900),
-    ctx.turnEnded(),
-    ctx.input('t-2'),
-    { kind: 'request-started', turnID: 't-2', requestID: 'r-1', purpose: 'compaction' },
-    {
-      kind: 'request-ended',
-      turnID: 't-2',
-      requestID: 'r-1',
-      purpose: 'compaction',
-      outcome: 'failed',
-      error: 'server_error',
-    },
-  );
-
-  expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'request', turnID: 't-2' });
-});
-
 test('it ends the turn at the request limit', () => {
   const ctx = setupTest();
 
@@ -320,4 +304,93 @@ test('it ends the turn at the request limit', () => {
     turnID: 't-1',
     end: { outcome: 'limit' },
   });
+});
+
+test('it closes each unanswered call of the round before it ends an interrupted turn', () => {
+  const ctx = setupTest();
+
+  const round = [
+    ctx.input(),
+    ctx.started(),
+    ctx.calls(),
+    { kind: 'call-started', turnID: 't-1', callID: 'c-1' } satisfies RecordSpec,
+    { kind: 'interrupt', turnID: 't-1' } satisfies RecordSpec,
+  ];
+
+  const started = ctx.build(...round);
+  const unsent = ctx.build(...round, ctx.ended('c-1'));
+  const stopped = ctx.build(...round, ctx.ended('c-1', 'stopped'));
+
+  expect([
+    pickStep(started, ctx.facts),
+    pickStep(unsent, ctx.facts),
+    pickStep(stopped, ctx.facts),
+  ]).toMatchObject([
+    { kind: 'end-call', call: { id: 'c-1' } },
+    { kind: 'skip-call', call: { id: 'c-2' } },
+    { kind: 'skip-call', call: { id: 'c-1' } },
+  ]);
+});
+
+test('it sends the turn again after a compaction that an overflow asked for', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started(),
+    ctx.failed('r-1', 'overflow'),
+    { kind: 'request-started', turnID: 't-1', requestID: 'r-2', purpose: 'compaction' },
+    { kind: 'compacted', turnID: 't-1', requestID: 'r-2', covers: [ctx.source] },
+  );
+
+  expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'request', turnID: 't-1' });
+});
+
+test('it compacts again for an overflow when the transcript grew after the last compaction', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.input(),
+    { kind: 'request-started', turnID: 't-1', requestID: 'r-0', purpose: 'compaction' },
+    { kind: 'compacted', turnID: 't-1', requestID: 'r-0', covers: [ctx.source] },
+    ctx.started('r-1'),
+    ctx.calls('r-1', ['c-1']),
+    ctx.ended('c-1'),
+    ctx.started('r-2'),
+    ctx.failed('r-2', 'overflow'),
+  );
+
+  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'compact', turnID: 't-1' });
+});
+
+test('it tries a compaction again after a passing failure', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    ctx.answer('r-0', 900),
+    ctx.turnEnded(),
+    ctx.input('t-2'),
+    { kind: 'request-started', turnID: 't-2', requestID: 'r-1', purpose: 'compaction' },
+    {
+      kind: 'request-ended',
+      turnID: 't-2',
+      requestID: 'r-1',
+      purpose: 'compaction',
+      outcome: 'failed',
+      error: 'server_error',
+    },
+  );
+
+  expect(pickStep(records, ctx.facts)).toMatchObject({ kind: 'compact', turnID: 't-2' });
+});
+
+test('it waits out the retry delay, doubled for each failure in a row, before it sends again', () => {
+  const ctx = setupTest();
+  const failedAt = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'rate_limit'));
+  const atMs = failedAt.at(-1)?.atMs ?? 0;
+
+  expect([
+    pickStep(failedAt, { ...ctx.facts, nowMs: atMs + 999 }),
+    pickStep(failedAt, { ...ctx.facts, nowMs: atMs + 1000 }),
+  ]).toStrictEqual([{ kind: 'wait' }, { kind: 'request', turnID: 't-1' }]);
 });

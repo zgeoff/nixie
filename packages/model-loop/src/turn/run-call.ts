@@ -41,15 +41,20 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
 
   const rendered = renderCallResult(spec.operation, result);
 
+  const sources =
+    result.kind === 'done' && spec.sources !== undefined ? spec.sources(result.value) : [];
+
   writeLoopEvent(run, LOOP_KINDS.callEnded, {
     open: {
       turnID,
       callID: call.id,
       outcome: rendered.outcome,
       ...(rendered.holdID === undefined ? {} : { holdID: rendered.holdID }),
+      sources: sources.map((source) => ({ type: source.type, id: source.id })),
     },
     payload:
       rendered.outcome === 'stopped' ? {} : { text: rendered.text, isError: rendered.isError },
+    references: sources.map((target) => ({ role: 'copies', target })),
   });
 
   sendUpdate(run.runtime, {

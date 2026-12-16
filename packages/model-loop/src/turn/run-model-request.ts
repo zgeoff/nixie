@@ -9,15 +9,8 @@ export type AnswerEvent = Extract<ModelEvent, { kind: 'answer' }>;
 
 export type SentRequest =
   | { readonly kind: 'answer'; readonly requestID: string; readonly event: AnswerEvent }
-  | { readonly kind: 'ended'; readonly isRetry: boolean }
+  | { readonly kind: 'ended' }
   | { readonly kind: 'stopped' };
-
-const RETRY_FAILURES: ReadonlySet<FailureKind> = new Set([
-  'rate_limit',
-  'overloaded',
-  'server_error',
-  'unknown',
-]);
 
 // Stores the request's start, streams the answer, and stores how it ended unless it answered. A
 // stop of core writes nothing more: the next start finds the open request and ends it there.
@@ -55,7 +48,7 @@ export async function runModelRequest(
         usage: ended.usage,
       });
 
-      return { kind: 'ended', isRetry: false };
+      return { kind: 'ended' };
     }
 
     if (ended.event.kind === 'answer') {
@@ -70,7 +63,7 @@ export async function runModelRequest(
       usage: ended.usage,
     });
 
-    return { kind: 'ended', isRetry: RETRY_FAILURES.has(ended.event.error) };
+    return { kind: 'ended' };
   } finally {
     run.runtime.active.delete(threadID);
   }

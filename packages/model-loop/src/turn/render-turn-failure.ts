@@ -8,7 +8,7 @@ export function renderTurnFailure(reason: FailureReason): string {
     .with(
       { kind: 'overflow-after-compaction' },
       () =>
-        'nixie could not answer: the newest message or tool result is larger than the model can read, even after nixie shortened the transcript. Choose a model with a larger context window, or forget the oversized message, then write again.',
+        'nixie could not answer: the transcript was still too long for the model after nixie summarised it, so one message or context block is larger than the model can read. Forget the oversized message, or choose a model with a larger context window, then write again.',
     )
     .with(
       { kind: 'unanswered' },

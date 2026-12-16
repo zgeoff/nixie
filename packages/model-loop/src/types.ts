@@ -20,6 +20,10 @@ export interface ToolSpec {
   readonly description: string;
   readonly inputSchema: JsonObject;
   readonly operation: string;
+
+  // The subjects a done result copies words from, such as the memory items a recall returns, so
+  // forgetting one erases the result and any summary that holds it.
+  readonly sources?: (value: unknown) => readonly Ref[];
 }
 
 export type ThreadAuthor = 'owner' | 'assistant' | 'sender';
@@ -97,7 +101,15 @@ export type ReadContext = (
 
 export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
 
-export type CallOutcome = 'done' | 'held' | 'denied' | 'invalid' | 'failed' | 'stopped' | 'unknown';
+export type CallOutcome =
+  | 'done'
+  | 'held'
+  | 'denied'
+  | 'invalid'
+  | 'failed'
+  | 'stopped'
+  | 'unknown'
+  | 'interrupted';
 
 export type LoopUpdate =
   | { readonly kind: 'turn-started'; readonly threadID: string; readonly turnID: string }
@@ -237,6 +249,9 @@ export interface LoopSettings {
 
   // How many failed or interrupted requests in a row end the turn as failed.
   readonly unansweredLimit: number;
+
+  // The wait before a retry, doubled for each failure in a row.
+  readonly retryDelayMs: number;
 }
 
 export interface ModelLoopOptions {

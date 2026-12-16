@@ -22,4 +22,5 @@ export const DEFAULT_LOOP_SETTINGS = {
   recentTokens: 20_000,
   maxRequestsPerTurn: 25,
   unansweredLimit: 3,
+  retryDelayMs: 5000,
 } as const;

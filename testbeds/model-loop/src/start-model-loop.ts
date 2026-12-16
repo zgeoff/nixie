@@ -12,7 +12,6 @@ import type {
   EventEnvelope,
   Feature,
   InputOf,
-  JsonObject,
   JsonValue,
   Operation,
   OperationsOf,
@@ -58,6 +57,13 @@ export const NOTE_TOOLS: readonly ToolSpec[] = [
   {
     name: 'notes_write',
     description: 'Writes a note, and returns its ID.',
+    sources: (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      'noteID' in value &&
+      typeof value.noteID === 'string'
+        ? [{ type: 'notes.item', id: value.noteID }]
+        : [],
     inputSchema: {
       type: 'object',
       properties: { text: { type: 'string' } },
@@ -213,9 +219,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       return Promise.resolve({ kind: 'stopped' });
     }
 
-    return isAssistantOperation(name)
-      ? assistant.call(name, toNoteInput(input))
-      : Promise.resolve({ kind: 'out-of-scope', operation: name });
+    return toUntypedCall(assistant)(name, input);
   };
 
   const loop = modelLoop({
@@ -248,18 +252,19 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
   return [inbox, buildNotes(), loop] as const;
 }
 
-function isAssistantOperation(name: string): name is 'notes.write' {
-  return name === 'notes.write';
+type UntypedCall = (operation: string, input: unknown) => Promise<CallResult<unknown>>;
+
+interface UntypedClient {
+  readonly call: UntypedCall;
 }
 
-function toNoteInput(input: JsonValue): { readonly text: string } {
-  const text = isJsonObject(input) ? input['text'] : undefined;
+// The model names an operation and its input as plain data, so the loop sends them as they are
+// and core's grant and the operation's own parse judge them. The typed overload keeps callers
+// typed; the untyped one is the call core's client makes underneath.
+function toUntypedCall<Ops>(client: Client<Ops>): UntypedCall;
 
-  return { text: typeof text === 'string' ? text : '' };
-}
-
-function isJsonObject(value: JsonValue): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function toUntypedCall(client: UntypedClient): UntypedCall {
+  return client.call;
 }
 
 interface NoteOperations {

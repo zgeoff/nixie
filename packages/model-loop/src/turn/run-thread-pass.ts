@@ -32,6 +32,7 @@ export async function runThreadPass(
     const step = pickStep(records, {
       settings: runtime.settings,
       hasContext: runtime.context.length > 0,
+      nowMs: ctx.clock.now(),
     });
 
     const moved = await runStep({ ctx, runtime, thread, records }, step);
@@ -46,6 +47,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
   return match(step)
     .returnType<Promise<Moved>>()
     .with({ kind: 'idle' }, () => runInboxRead(run))
+    .with({ kind: 'wait' }, () => Promise.resolve<Moved>('wait'))
     .with({ kind: 'close-request' }, (close) => {
       writeLoopEvent(run, LOOP_KINDS.requestEnded, {
         open: {
@@ -63,6 +65,14 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
       writeLoopEvent(run, LOOP_KINDS.callEnded, {
         open: { turnID: end.turnID, callID: end.call.id, outcome: 'unknown' },
         payload: { text: UNKNOWN_RESULT_TEXT, isError: true },
+      });
+
+      return Promise.resolve('continue');
+    })
+    .with({ kind: 'skip-call' }, (skip) => {
+      writeLoopEvent(run, LOOP_KINDS.callEnded, {
+        open: { turnID: skip.turnID, callID: skip.call.id, outcome: 'interrupted' },
+        payload: { text: 'This call did not run: the owner interrupted the turn.', isError: true },
       });
 
       return Promise.resolve('continue');
@@ -85,7 +95,7 @@ async function runTurnRequest(run: StepRun, turnID: string): Promise<Moved> {
   return match(sent)
     .returnType<Moved>()
     .with({ kind: 'stopped' }, () => 'wait')
-    .with({ kind: 'ended' }, (ended) => (ended.isRetry ? 'wait' : 'continue'))
+    .with({ kind: 'ended' }, () => 'continue')
     .with({ kind: 'answer' }, (answer) => {
       writeAnswer(run, turnID, answer.requestID, answer.event);
 

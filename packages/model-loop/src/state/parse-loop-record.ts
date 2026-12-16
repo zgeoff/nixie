@@ -22,6 +22,7 @@ const CALL_OUTCOMES = [
   'failed',
   'stopped',
   'unknown',
+  'interrupted',
 ] as const satisfies readonly CallOutcome[];
 
 const FAILURE_KINDS = [
@@ -117,6 +118,7 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       stop: pickLiteral(field('stop'), STOPS, eventID),
       calls: parseCalls(open['calls'], eventID),
       contextTokens: typeof tokens === 'number' ? tokens : null,
+      reply: open['reply'] === undefined ? null : (parseRefs([open['reply']], eventID)[0] ?? null),
     };
   }
 
@@ -131,6 +133,7 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       turnID: field('turnID'),
       callID: field('callID'),
       outcome: pickLiteral(field('outcome'), CALL_OUTCOMES, eventID),
+      sources: open['sources'] === undefined ? [] : parseRefs(open['sources'], eventID),
     };
   }
 

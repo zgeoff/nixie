@@ -24,6 +24,7 @@ export function writeAnswer(
 
   run.ctx.transaction((tx) => {
     const receipt = text === '' ? null : writeReply(tx, run.thread, requestID, text);
+    const reply = receipt === null ? null : { type: run.thread.receiptType, id: receipt };
 
     appendLoopEvent(tx, threadID, LOOP_KINDS.message, {
       open: {
@@ -31,15 +32,13 @@ export function writeAnswer(
         requestID,
         stop: event.stop,
         calls: calls.map((call) => ({ id: call.id, name: call.name })),
+        ...(reply === null ? {} : { reply }),
         ...(event.usage === undefined
           ? {}
           : { contextTokens: toContextTokens(event.usage), usage: { ...event.usage } }),
       },
       payload: { message: toJsonObject(event.message) },
-      references:
-        receipt === null
-          ? []
-          : [{ role: 'copies', target: { type: run.thread.receiptType, id: receipt } }],
+      references: reply === null ? [] : [{ role: 'copies', target: reply }],
     });
 
     if (isFinal) {

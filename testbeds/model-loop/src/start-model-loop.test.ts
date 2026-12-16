@@ -12,9 +12,10 @@ async function setupTest(
   options: Partial<Omit<LoopHostOptions, 'clock' | 'provider'>> = {},
 ) {
   const scripted = buildScriptedProvider(replies);
+  const clock = manualClock(1000);
 
   const host = await startModelLoop({
-    clock: manualClock(1000),
+    clock,
     provider: scripted.provider,
     ...options,
   });
@@ -41,7 +42,7 @@ async function setupTest(
       .map((message) => (message.state === 'present' ? message.text : null));
   };
 
-  return { host, requests: scripted.requests, readTexts, readReplies };
+  return { host, clock, requests: scripted.requests, readTexts, readReplies };
 }
 
 test('it answers a message, streams the answer and stores the transcript', async () => {
@@ -281,20 +282,29 @@ test('it fails the turn on a refused credential and tells the owner how to get p
   expect(ctx.host.updates.at(-1)).toMatchObject({ kind: 'turn-ended', outcome: 'failed' });
 });
 
-test('it retries a rate-limited request on the next pass', async () => {
-  const ctx = await setupTest([
-    { fail: { error: 'rate_limit', detail: 'slow down' } },
-    { text: 'Here now.' },
-  ]);
+test('it waits out the retry delay after a rate limit, then sends the request again', async () => {
+  const ctx = await setupTest(
+    [{ fail: { error: 'rate_limit', detail: 'slow down' } }, { text: 'Here now.' }],
+    { settings: { retryDelayMs: 5000 } },
+  );
 
   await ctx.host.say('Are you there?');
   await ctx.host.runWorkers();
   await ctx.host.runWorkers();
 
+  const early = ctx.requests.length;
+
+  ctx.clock.advance(5000);
+
+  await ctx.host.runWorkers();
+
   const replies = await ctx.readReplies();
 
-  expect(ctx.requests).toHaveLength(2);
-  expect(replies).toStrictEqual(['Here now.']);
+  expect({ early, sent: ctx.requests.length, replies }).toStrictEqual({
+    early: 1,
+    sent: 2,
+    replies: ['Here now.'],
+  });
 });
 
 test('it gives the turn the context a reader returns, once', async () => {
@@ -357,4 +367,85 @@ test('it answers the conversation while a task that joined later holds its own r
   const replies = await ctx.readReplies();
 
   expect(replies).toContain('Sorting.');
+});
+
+test('it erases a summary when the owner forgets an assistant reply it holds', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        text: 'The spare key is under the blue pot.',
+        usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'Summary: the spare key is under the blue pot.' },
+      { text: 'Noted.' },
+    ],
+    { settings: { contextWindow: 1000, compactionThreshold: 0.8 } },
+  );
+
+  await ctx.host.say('Where is the spare key?');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Thanks.');
+  await ctx.host.runWorkers();
+
+  const messages = await ctx.host.readMessages();
+
+  const reply = messages.find(
+    (message) => message.state === 'present' && message.text.includes('blue pot'),
+  );
+
+  await ctx.host.forgetMessage(reply?.messageID ?? '');
+
+  const transcript = await ctx.host.readTranscript();
+
+  const compacted = transcript.find((entry) => entry.kind === 'compacted');
+
+  expect(compacted?.text).toBeNull();
+  expect(ctx.host.readStoreText()).not.toContain('blue pot');
+});
+
+test("it copies a tool result's sources, so forgetting a source erases the result", async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notes_write', input: { text: 'call the plumber' } }] },
+    { text: 'Noted.' },
+  ]);
+
+  await ctx.host.say('Remember to call the plumber.');
+  await ctx.host.runWorkers();
+
+  const ended = ctx.host.readHistory().find((event) => event.kind === 'loop.call-ended');
+
+  expect(ended?.references).toMatchObject([{ role: 'copies', target: { type: 'notes.item' } }]);
+});
+
+test("it hands the model's raw input to the operation's own parse", async () => {
+  const ctx = await setupTest([
+    { calls: [{ name: 'notes_write', input: { text: 5 } }] },
+    { text: 'That failed.' },
+  ]);
+
+  await ctx.host.say('Note the number five.');
+  await ctx.host.runWorkers();
+
+  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({
+    role: 'result',
+    isError: true,
+    text: 'The input was refused: set text',
+  });
+});
+
+test('it summarises the transcript after an overflow and answers the turn on the summary', async () => {
+  const ctx = await setupTest([
+    { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    { text: 'The owner asked what time the market opens.' },
+    { text: 'It opens at eight.' },
+  ]);
+
+  await ctx.host.say('When does the market open?');
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  expect(ctx.readTexts(1).at(-1)).toContain('Write the summary to yourself');
+  expect(ctx.readTexts(2)[0]).toContain('The owner asked what time the market opens.');
+  expect(replies).toStrictEqual(['It opens at eight.']);
 });

@@ -2,6 +2,7 @@ import type { Ref } from '@heynixie/core';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { ModelRequest } from '../types.ts';
+import { buildFittedMessages } from './build-fitted-messages.ts';
 import { collectAnswerText } from './build-model-request.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
@@ -14,12 +15,16 @@ import { writeLoopEvent } from './write-loop-event.ts';
 // request that fails, or an answer that is no summary, leaves the turn on the transcript it has.
 export async function runCompaction(run: StepRun, turnID: string): Promise<Moved> {
   const built = readModelRequest(run);
+  const settings = run.runtime.settings;
+
+  const budgetTokens =
+    settings.contextWindow * settings.compactionThreshold - settings.summaryTokens;
 
   const request: ModelRequest = {
     ...built,
     messages: [
-      ...built.messages,
-      { role: 'user', text: renderCompactionInstruction(run.runtime.settings.summaryTokens) },
+      ...buildFittedMessages(built.messages, budgetTokens),
+      { role: 'user', text: renderCompactionInstruction(settings.summaryTokens) },
     ],
   };
 
@@ -84,8 +89,12 @@ function collectRecordRefs(record: LoopRecord): readonly Ref[] {
     return [record.source];
   }
 
-  if (record.kind === 'context') {
+  if (record.kind === 'context' || record.kind === 'call-ended') {
     return record.sources;
+  }
+
+  if (record.kind === 'message') {
+    return record.reply === null ? [] : [record.reply];
   }
 
   return record.kind === 'compacted' ? record.covers : [];

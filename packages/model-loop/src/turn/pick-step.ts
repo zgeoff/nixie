@@ -21,7 +21,9 @@ export type Step =
       readonly requestID: string;
       readonly purpose: RequestPurpose;
     }
+  | { readonly kind: 'wait' }
   | { readonly kind: 'end-call'; readonly turnID: string; readonly call: CallRef }
+  | { readonly kind: 'skip-call'; readonly turnID: string; readonly call: CallRef }
   | { readonly kind: 'call'; readonly turnID: string; readonly call: CallRef }
   | { readonly kind: 'context'; readonly turnID: string }
   | { readonly kind: 'compact'; readonly turnID: string; readonly contextTokens: number | null }
@@ -31,11 +33,16 @@ export type Step =
 export interface StepFacts {
   readonly settings: Pick<
     LoopSettings,
-    'contextWindow' | 'compactionThreshold' | 'maxRequestsPerTurn' | 'unansweredLimit'
+    | 'contextWindow'
+    | 'compactionThreshold'
+    | 'maxRequestsPerTurn'
+    | 'unansweredLimit'
+    | 'retryDelayMs'
   >;
 
   // Whether any context reader is wired, so a turn reads its context once before its request.
   readonly hasContext: boolean;
+  readonly nowMs: number;
 }
 
 // Takes every record of one thread in seq order. A pass recovers what a killed pass left before it
@@ -56,11 +63,15 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
     return { kind: 'close-request', turnID, requestID: open.requestID, purpose: open.purpose };
   }
 
-  if (turnRecords.some((record) => record.kind === 'interrupt' && record.turnID === turnID)) {
-    return { kind: 'end-turn', turnID, end: { outcome: 'interrupted' } };
-  }
-
   const round = pickRoundStep(turnRecords, turnID);
+
+  // An interrupt closes every call the round left unanswered first: a provider refuses a
+  // transcript with a call that has no result, and that would fail every later turn.
+  if (turnRecords.some((record) => record.kind === 'interrupt' && record.turnID === turnID)) {
+    return round?.kind === 'call'
+      ? { kind: 'skip-call', turnID, call: round.call }
+      : (round ?? { kind: 'end-turn', turnID, end: { outcome: 'interrupted' } });
+  }
 
   if (round !== null) {
     return round;
@@ -148,9 +159,8 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
   return null;
 }
 
-// A retry sends the same input, so these end the turn at once; the rest try again next pass.
+// A retry sends the same input, so these end the turn at once; the rest try again after a wait.
 const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set([
-  'overflow',
   'invalid_request',
   'auth',
   'billing',
@@ -166,34 +176,42 @@ function pickRequestStep(
   facts: StepFacts,
 ): Step {
   const settings = facts.settings;
-  const lastMessage = turn.findLastIndex((record) => record.kind === 'message');
+  const lastMessage = turn.findLast((record) => record.kind === 'message');
+  const lastCompacted = turn.findLast((record) => record.kind === 'compacted');
+  const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0);
 
-  const ends = turn
-    .slice(lastMessage + 1)
-    .filter((record) => record.kind === 'request-ended' && record.purpose === 'turn');
-
+  // The failures since the transcript last changed: an answer or a summary resets the count.
+  const ends = turn.filter((record) => record.kind === 'request-ended' && record.seq > sinceSeq);
   const lastEnd = ends.at(-1);
 
-  const hasCompacted = turn.some(
-    (record) =>
-      record.kind === 'compacted' ||
-      (record.kind === 'request-started' && record.purpose === 'compaction'),
-  );
-
-  if (lastEnd !== undefined && lastEnd.kind === 'request-ended' && lastEnd.error !== null) {
-    if (lastEnd.error === 'overflow') {
-      return hasCompacted
-        ? failTurn(turnID, { kind: 'overflow-after-compaction' })
-        : { kind: 'compact', turnID, contextTokens: findContextTokens(records) };
-    }
-
-    if (FINAL_FAILURES.has(lastEnd.error)) {
-      return failTurn(turnID, { kind: 'model', error: lastEnd.error });
-    }
+  if (
+    lastEnd !== undefined &&
+    lastEnd.kind === 'request-ended' &&
+    lastEnd.error !== null &&
+    FINAL_FAILURES.has(lastEnd.error)
+  ) {
+    return failTurn(turnID, { kind: 'model', error: lastEnd.error });
   }
 
   if (ends.length >= settings.unansweredLimit) {
     return failTurn(turnID, { kind: 'unanswered', count: ends.length });
+  }
+
+  if (
+    lastEnd !== undefined &&
+    lastEnd.kind === 'request-ended' &&
+    lastEnd.error !== null &&
+    lastEnd.error !== 'overflow' &&
+    facts.nowMs < lastEnd.atMs + settings.retryDelayMs * 2 ** (ends.length - 1)
+  ) {
+    return { kind: 'wait' };
+  }
+
+  // A summary with no answer after it that still overflows can't be shortened further.
+  if (ends.some((record) => record.kind === 'request-ended' && record.error === 'overflow')) {
+    return lastCompacted !== undefined && lastCompacted.seq > (lastMessage?.seq ?? 0)
+      ? failTurn(turnID, { kind: 'overflow-after-compaction' })
+      : { kind: 'compact', turnID, contextTokens: findContextTokens(records) };
   }
 
   const requests = turn.filter(
@@ -212,7 +230,7 @@ function pickRequestStep(
 
   if (
     requests === 0 &&
-    !hasCompacted &&
+    lastCompacted === undefined &&
     contextTokens !== null &&
     contextTokens >= settings.compactionThreshold * settings.contextWindow
   ) {
