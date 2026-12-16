@@ -22,6 +22,11 @@ export interface CommandIO {
 const usage =
   'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
+// The command runs no model until the owner's client shows each memory notice with its undo, and
+// each task, as decision 0008 asks. A host built on the library may still pass its own model.
+const MODEL_REFUSAL: string | null =
+  'nixie runs no model until the owner can see and undo what it remembers, and see its tasks, in the client; unset NIXIE_MODEL_API to start nixie without a model';
+
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
 // usage mistake.
 export async function runNixieCommand(io: CommandIO): Promise<number> {
@@ -99,6 +104,12 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     io.print(`${usage}; ${modelSettings.issue}`);
 
     return 2;
+  }
+
+  if (modelSettings.kind === 'set' && MODEL_REFUSAL !== null) {
+    io.print(`refused model: ${MODEL_REFUSAL}`);
+
+    return 1;
   }
 
   const rules = readRules(io);
