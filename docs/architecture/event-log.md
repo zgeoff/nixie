@@ -141,16 +141,17 @@ system, so deleting the importer leaves nothing behind except the events, which 
   `out-of-order` and `reserved-kind`.
 - `importEvents` refuses once the log holds any event that a running host wrote.
 
-Imported history is read-only. A record imported as erased stays erased. A feature's forget erases
-the imported records its own events copy, by their event IDs, as notebook, reminders and
-conversation do. Only an imported event's `copied-from` references count, so no native event can
-make a forget reach another feature's records.
+Imported history is read-only. A record imported as erased stays erased. When the user forgets a
+note, a reminder or a message, its feature erases the imported records its own events copy, by their
+event IDs. An importer gives an imported copy a `copied-from` reference to `{ type: 'event', id }`
+of each record it copies, and a forget follows only those references on imported events, so no
+native event can make a forget reach another feature's records.
 
 The conversation importer turns each v1 conversation turn into an imported message whose ID is the
-event ID of its history record, so another importer can name it. When the owner forgets one,
+event ID of its history record, so another importer can name it. When the user forgets one,
 conversation erases the turn, the records of the report it delivered, and every transcript and
-summary of its v1 thread, which v1 also dropped on any forget in a thread. A reply that v1 voided is
-no message: it joins those thread records, so any forget on the thread erases it too. To have an
+summary of its v1 thread, which v1 also dropped on any forget in a thread. The importer stores a
+reply that v1 voided as a thread record, so any forget on the thread erases it too. To have an
 imported copy erased with a turn, give it a `copies` reference to
 `{ type: 'conversation.message', id }`, or to `{ type: 'conversation.context', id: <v1 thread> }`
 for a copy of the whole thread's session. Other records on the thread, such as tool calls, stay in
