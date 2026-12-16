@@ -989,3 +989,56 @@ test("it hides a private note's words, and the turn after them, from the owner's
     sent: true,
   });
 });
+
+test('it renews from an older readable summary and the messages after it when a forget drops a newer untraced one', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        text: 'Pancakes it is.',
+        usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'The owner wants pancakes on Sunday.' },
+      { calls: [{ name: 'notes_write', input: { text: 'the safe holds the deeds' } }] },
+      {
+        text: 'That waits for your approval.',
+        usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'A held note about the safe.' },
+      { text: 'Bread too.' },
+      { text: 'Jam, yes.' },
+    ],
+    { holdWord: 'safe', settings: { contextWindow: 1000, compactionThreshold: 0.8 } },
+  );
+
+  await ctx.host.say('Pancakes on Sunday?');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Note what the safe holds.');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Bread?');
+  await ctx.host.runWorkers();
+
+  const noteID = await ctx.host.writeNote('buy oats');
+
+  await ctx.host.forgetNote(noteID);
+  await ctx.host.say('And jam?');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect({
+    summaries: transcript
+      .filter((entry) => entry.kind === 'compacted')
+      .map((entry) => [entry.detail['unlinked'], entry.text === null]),
+    sent: ctx.readTexts(ctx.requests.length - 1),
+  }).toStrictEqual({
+    summaries: [
+      [false, false],
+      [true, true],
+    ],
+    sent: [
+      expect.stringContaining('The owner wants pancakes on Sunday.'),
+      expect.stringContaining('[The owner, 1970-01-01T00:00:01.001Z]\nNote what the safe holds.'),
+      'And jam?',
+    ],
+  });
+});

@@ -47,3 +47,20 @@ test('it reads after the message the newest renewal read after', () => {
 
   expect(pickHistoryAnchor(records)).toBe('m-7');
 });
+
+test('it reads after the message before an older readable summary when a forget erased the newer one', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build(
+    { kind: 'input', turnID: 't-1', messageID: 'm-1', source: ctx.source },
+    { kind: 'input', turnID: 't-2', messageID: 'm-2', source: ctx.source },
+    { kind: 'compacted', turnID: 't-2', requestID: 'r-1', covers: [], unlinked: false },
+    { kind: 'input', turnID: 't-3', messageID: 'm-3', source: ctx.source },
+    { kind: 'input', turnID: 't-4', messageID: 'm-4', source: ctx.source },
+    { kind: 'compacted', turnID: 't-4', requestID: 'r-2', covers: [], unlinked: true },
+  );
+
+  Object.assign(records.at(-1) ?? {}, { erased: true });
+
+  expect(pickHistoryAnchor(records)).toBe('m-1');
+});

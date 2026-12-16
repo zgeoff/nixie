@@ -118,7 +118,7 @@ function buildRenewedMessages(
 
   const compacted = records
     .slice(0, openingIndex)
-    .findLast((record) => record.kind === 'compacted');
+    .findLast((record) => record.kind === 'compacted' && !record.erased);
 
   const summary =
     compacted === undefined ? null : pickText(payloads.get(compacted.eventID), 'summary');
