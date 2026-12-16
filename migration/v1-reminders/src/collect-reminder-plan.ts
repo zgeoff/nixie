@@ -516,7 +516,8 @@ function buildReminderText(version: V1VersionRow): string {
 }
 
 // The reminder's own v1 records. None holds its text, which v1 kept in its version table; they are
-// what forgetting the imported reminder erases. Conversation turns that mention it stay.
+// what forgetting the imported reminder erases. Imported conversation turns that mention it stay,
+// because no operation erases imported conversation history in this release.
 function collectSourceSequences(facts: ReminderFacts): readonly number[] {
   const reminderID = facts.row.reminder_id;
   const definitionID = `${reminderPrefix}${reminderID}`;

@@ -141,6 +141,12 @@ system, so deleting the importer leaves nothing behind except the events, which 
   `out-of-order` and `reserved-kind`.
 - `importEvents` refuses once the log holds any event that a running host wrote.
 
+Imported history is read-only. A record imported as erased stays erased. A feature's forget erases
+the imported records its own events copy, by their event IDs, as notebook and reminders do. No
+operation erases any other imported record: conversation's forget finds only messages that nixie
+received, so a v1 conversation turn stays in the history it was imported with. Resolve this before
+you move a live v1 install.
+
 The types each call takes and returns are in [`types.ts`](../../packages/events/src/types.ts), and
 the import types are in [`import-events.ts`](../../packages/events/src/import/import-events.ts). The
 tests that run the log on a real SQLite store are in
