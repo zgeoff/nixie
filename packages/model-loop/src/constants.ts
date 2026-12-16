@@ -12,6 +12,8 @@ export const LOOP_KINDS = {
   compacted: 'loop.compacted',
   interrupt: 'loop.interrupt',
   settled: 'loop.settled',
+  cleared: 'loop.cleared',
+  renewed: 'loop.renewed',
 } as const;
 
 export const THREAD_SUBJECT_TYPE = 'loop-thread';

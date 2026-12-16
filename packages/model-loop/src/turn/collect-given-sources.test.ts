@@ -29,6 +29,7 @@ test('it collects the sources of context from the compacting turn and after, unl
     turnID: 'turn-b',
     requestID: null,
     covers: [],
+    unlinked: false,
   };
 
   expect(

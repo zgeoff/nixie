@@ -15,6 +15,7 @@
     "@heynixie/tasks": "workspace:*",
     "@heynixie/v1-conversation": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
+    "@heynixie/v1-loop": "workspace:*",
     "@heynixie/v1-memory": "workspace:*",
     "@heynixie/v1-notebook": "workspace:*",
     "@heynixie/v1-reminders": "workspace:*",

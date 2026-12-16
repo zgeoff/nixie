@@ -21,6 +21,19 @@ function setupTest() {
   return { noop, items };
 }
 
+test("it accepts a projection that reads the log's record of each erasure", () => {
+  const ctx = setupTest();
+
+  const features: AnyFeature[] = [
+    { name: 'garden', projections: [{ ...ctx.items, kinds: ['garden.sown', 'events.erased'] }] },
+  ];
+
+  expect(collectOperations(features, [])).toStrictEqual({
+    kind: 'collected',
+    operations: new Map(),
+  });
+});
+
 test('it collects every operation with the feature that owns it', () => {
   const ctx = setupTest();
 
@@ -82,6 +95,11 @@ test.each([
     'a projection kind outside the feature prefix',
     (ctx) => [{ name: 'garden', projections: [{ ...ctx.items, kinds: ['shed.locked'] }] }],
     'name the event kind shed.locked of garden as garden.<event>, in lowercase words joined by hyphens',
+  ],
+  [
+    'a projection of a log kind other than its record of each erasure',
+    (ctx) => [{ name: 'garden', projections: [{ ...ctx.items, kinds: ['events.appended'] }] }],
+    'name the event kind events.appended of garden as garden.<event>, in lowercase words joined by hyphens',
   ],
   [
     'two workers with one name',

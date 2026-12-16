@@ -3,6 +3,8 @@ import type { CallOutcome, FailureKind, Stop, TurnOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
+export type RenewalReason = 'forget' | 'import';
+
 export interface CallRef {
   readonly id: string;
   readonly name: string;
@@ -59,6 +61,12 @@ export type LoopRecord = RecordBase &
 
         // The hold core made when the outcome is held.
         readonly holdID: string | null;
+
+        // The tool marked the call's words as the assistant's alone.
+        readonly isPrivate: boolean;
+
+        // The call finished, but its tool names no subject its words came from.
+        readonly isUntraced: boolean;
       }
     | {
         readonly kind: 'request-ended';
@@ -74,6 +82,10 @@ export type LoopRecord = RecordBase &
         readonly turnID: string | null;
         readonly requestID: string | null;
         readonly covers: readonly Ref[];
+
+        // true when the summarised transcript held a call no link ties to what it made or read: a
+        // held or cut-off call, or one whose tool names no source.
+        readonly unlinked: boolean;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }
 
@@ -83,5 +95,24 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly callID: string;
         readonly holdID: string;
+      }
+
+    // The transcript before forgetSeq is erased, and the next request renews it.
+    | {
+        readonly kind: 'cleared';
+        readonly reason: RenewalReason;
+        readonly forgetSeq: number | null;
+        readonly untracedSummaries: number;
+      }
+
+    // Opens a transcript with the thread's recent messages, read after afterMessageID.
+    | {
+        readonly kind: 'renewed';
+        readonly reason: RenewalReason;
+        readonly afterMessageID: string | null;
+        readonly sources: readonly Ref[];
+
+        // Summaries the clears before it dropped because they held a call with no link.
+        readonly untracedSummaries: number;
       }
   );

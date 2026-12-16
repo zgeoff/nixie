@@ -1,4 +1,5 @@
 import type { Sql } from '@heynixie/storage';
+import { ERASED_KIND } from './constants.ts';
 import { registerLogInternals } from './log-internals.ts';
 import { buildStoredPayload } from './log/build-stored-payload.ts';
 import { eraseEventRecord } from './log/erase-event-record.ts';
@@ -211,8 +212,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
   return log;
 }
 
-const ERASED_KIND = 'events.erased';
-
 // Events not yet erased that the target names: one event, or a subject's events plus every event
 // that copies from that subject. The log's own records are never erased.
 function collectErasable(sql: Sql, target: EraseTarget): string[] {
@@ -275,7 +274,10 @@ function writeErasedEvent(sql: Sql, writer: ErasedEventWriter, erasure: Erasure)
       role: 'erases',
       target: { type: 'event', id: eventID },
     })),
-    open: { count: erasure.erasedEventIDs.length },
+    open: {
+      count: erasure.erasedEventIDs.length,
+      target: 'subject' in erasure.target ? 'subject' : 'event',
+    },
     origin: 'native',
     content: { kind: 'present', payload: {}, attachments: [], keyID: null },
   });

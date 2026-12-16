@@ -27,6 +27,7 @@ export type Step =
   | { readonly kind: 'call'; readonly turnID: string; readonly call: CallRef }
   | { readonly kind: 'context'; readonly turnID: string }
   | { readonly kind: 'compact'; readonly turnID: string; readonly contextTokens: number | null }
+  | { readonly kind: 'renew'; readonly turnID: string }
   | { readonly kind: 'request'; readonly turnID: string }
   | { readonly kind: 'end-turn'; readonly turnID: string; readonly end: TurnEnd };
 
@@ -222,6 +223,10 @@ function pickRequestStep(
     return { kind: 'end-turn', turnID, end: { outcome: 'limit' } };
   }
 
+  if (isRenewalDue(records)) {
+    return { kind: 'renew', turnID };
+  }
+
   if (facts.hasContext && !turn.some((record) => record.kind === 'context')) {
     return { kind: 'context', turnID };
   }
@@ -245,12 +250,14 @@ function failTurn(turnID: string, reason: FailureReason): Step {
 }
 
 // The context of the transcript's newest answer that reported usage, or null when the transcript
-// since its last compaction holds none.
+// since it last opened, with a summary or a renewal, holds none.
 function findContextTokens(records: readonly LoopRecord[]): number | null {
-  const compacted = records.findLast((record) => record.kind === 'compacted');
+  const opening = records.findLast(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
 
   for (const record of records.toReversed()) {
-    if (compacted !== undefined && record.seq < compacted.seq) {
+    if (opening !== undefined && record.seq < opening.seq) {
       return null;
     }
 
@@ -260,4 +267,12 @@ function findContextTokens(records: readonly LoopRecord[]): number | null {
   }
 
   return null;
+}
+
+// A clear erased the transcript, and no renewal has opened a new one since.
+function isRenewalDue(records: readonly LoopRecord[]): boolean {
+  const cleared = records.findLast((record) => record.kind === 'cleared');
+  const renewed = records.findLast((record) => record.kind === 'renewed');
+
+  return cleared !== undefined && (renewed === undefined || renewed.seq < cleared.seq);
 }

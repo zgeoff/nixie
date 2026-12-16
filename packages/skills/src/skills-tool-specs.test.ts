@@ -31,3 +31,18 @@ test('it names the skill as the source only of a result that gives the model its
     read?.sources?.({ kind: 'not-listed', skill: 'garden' }),
   ]).toStrictEqual([[{ type: 'skill', id: 'garden' }], [], []]);
 });
+
+test('it names no source for a write, edit or retire result, which holds no skill text', () => {
+  const changes = SKILLS_TOOL_SPECS.filter((spec) => spec.name !== 'skills_read');
+
+  expect(
+    changes.map((spec) => [
+      spec.name,
+      spec.sources?.({ kind: 'applied', name: 'garden', version: 'v' }),
+    ]),
+  ).toStrictEqual([
+    ['skills_write', []],
+    ['skills_edit', []],
+    ['skills_retire', []],
+  ]);
+});

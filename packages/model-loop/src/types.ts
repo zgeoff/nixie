@@ -7,6 +7,7 @@ import type {
   Ref,
   WriteTx,
 } from '@heynixie/core';
+import type { RenewalReason } from './state/types.ts';
 
 // Ports. model-loop declares each shape it needs; the distribution passes the matching parts.
 
@@ -24,6 +25,10 @@ export interface ToolSpec {
   // The subjects a done result copies words from, such as the memory items a recall returns, so
   // forgetting one erases the result and any summary that holds it.
   readonly sources?: (value: unknown) => readonly Ref[];
+
+  // True when the call's words are for the assistant alone, such as a private note's. value is
+  // undefined when the call did not finish. Only the assistant then reads them in the transcript.
+  readonly isPrivate?: (input: JsonObject, value: unknown) => boolean;
 }
 
 export type ThreadAuthor = 'owner' | 'assistant' | 'sender';
@@ -362,6 +367,18 @@ export interface CompactedOpen {
   readonly turnID: string | null;
   readonly requestID: string | null;
   readonly covers: readonly Ref[];
+
+  // The summary holds words nixie can't trace to what they came from, so the next forget drops it.
+  readonly unlinked: boolean;
+}
+
+// Marks a thread for renewal: the next request opens with its recent messages read again.
+export interface ClearedOpen {
+  readonly reason: RenewalReason;
+
+  // The forget the clear followed, or null for an import.
+  readonly forgetSeq: number | null;
+  readonly untracedSummaries: number;
 }
 
 export interface CompactedPayload {

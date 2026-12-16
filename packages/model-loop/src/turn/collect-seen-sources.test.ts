@@ -23,6 +23,8 @@ test('it collects the sources of results that ran or a gate stopped, after the l
     outcome,
     sources: [{ type: 'skill', id }],
     holdID: null,
+    isPrivate: false,
+    isUntraced: false,
   }));
 
   const compacted: LoopRecord = {
@@ -34,6 +36,7 @@ test('it collects the sources of results that ran or a gate stopped, after the l
     turnID: null,
     requestID: null,
     covers: [],
+    unlinked: false,
   };
 
   expect(collectSeenSources([...ended.slice(0, 1), compacted, ...ended.slice(1)])).toStrictEqual([

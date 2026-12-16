@@ -108,3 +108,119 @@ test('it names each listed or found note as a source of the result', () => {
     ],
   ]);
 });
+
+test.each([
+  {
+    name: 'a private write',
+    operation: 'notebook.write',
+    input: { title: 'Diary', body: 'Key', isPrivate: true },
+    value: { kind: 'written' },
+    expected: true,
+  },
+  {
+    name: 'a public write',
+    operation: 'notebook.write',
+    input: { title: 'Shop', body: 'Oats' },
+    value: { kind: 'written' },
+    expected: false,
+  },
+  {
+    name: 'an edit that keeps the note as it was',
+    operation: 'notebook.edit',
+    input: { noteID: 'note-a', body: 'More' },
+    value: { kind: 'edited' },
+    expected: true,
+  },
+  {
+    name: 'an edit that makes the note public',
+    operation: 'notebook.edit',
+    input: { noteID: 'note-a', isPrivate: false },
+    value: { kind: 'edited' },
+    expected: false,
+  },
+  {
+    name: 'a read of a private note',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: { kind: 'found', note: { isPrivate: true } },
+    expected: true,
+  },
+  {
+    name: 'a read of a public note linked to another',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: {
+      kind: 'found',
+      note: {
+        isPrivate: false,
+        links: [{ toNoteID: 'note-b', reason: 'Its key' }],
+        linkedFrom: [],
+      },
+    },
+    expected: true,
+  },
+  {
+    name: 'a read of a note another links to',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: {
+      kind: 'found',
+      note: { isPrivate: false, links: [], linkedFrom: [{ toNoteID: 'note-a', reason: 'See' }] },
+    },
+    expected: true,
+  },
+  {
+    name: 'a read of a public note',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: { kind: 'found', note: { isPrivate: false } },
+    expected: false,
+  },
+  {
+    name: 'a list with a private note',
+    operation: 'notebook.list',
+    input: {},
+    value: [{ isPrivate: false }, { isPrivate: true }],
+    expected: true,
+  },
+  {
+    name: 'a find of public notes',
+    operation: 'notebook.find',
+    input: { query: 'oats' },
+    value: [{ isPrivate: false }],
+    expected: false,
+  },
+  {
+    name: 'a link',
+    operation: 'notebook.link',
+    input: { fromNoteID: 'note-a' },
+    value: { kind: 'linked' },
+    expected: true,
+  },
+  {
+    name: 'a retire',
+    operation: 'notebook.retire',
+    input: { noteID: 'note-a' },
+    value: { kind: 'retired' },
+    expected: false,
+  },
+])('it marks $name as private: $expected', (row) => {
+  const spec = NOTEBOOK_TOOL_SPECS.find((candidate) => candidate.operation === row.operation);
+
+  expect(spec?.isPrivate?.(row.input, row.value) ?? false).toBe(row.expected);
+});
+
+test('it names no source for a retire or forget result, which holds no note text', () => {
+  const ends = NOTEBOOK_TOOL_SPECS.filter(
+    (spec) => spec.operation === 'notebook.retire' || spec.operation === 'notebook.forget',
+  );
+
+  expect(ends.map((spec) => spec.sources?.({ kind: 'retired', noteID: 'note-a' }))).toStrictEqual([
+    [],
+    [],
+  ]);
+});
+
+test('it declares the sources of every tool, so no call of its tools counts as untraced', () => {
+  expect(NOTEBOOK_TOOL_SPECS.filter((spec) => spec.sources === undefined)).toStrictEqual([]);
+});

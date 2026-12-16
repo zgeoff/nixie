@@ -8,6 +8,7 @@ import {
 import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
+import { v1Loop } from '@heynixie/v1-loop';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
@@ -25,15 +26,16 @@ if (parsed.kind === 'invalid') {
 
   process.exitCode = 64;
 } else {
-  // Memory's quotes copy imported conversation messages, so both import in the same run. An armed
-  // v1 task schedule becomes a job that holds the same tools a task of nixie start may hold. One
-  // that runs in the owner's zone needs NIXIE_OWNER_ZONE, so it never moves to another zone.
+  // Memory's quotes copy imported conversation messages, so both import in the same run. The loop
+  // reads the imported messages, so it runs after the conversation. A task schedule in the owner's
+  // zone needs NIXIE_OWNER_ZONE, so it never moves to another zone.
   const keywordIndex = openKeywordIndex();
 
   const importers = [
     v1Reminders(),
     v1Notebook(),
     v1Conversation(),
+    v1Loop(),
     v1Memory(),
     v1Tasks({
       taskTools: NIXIE_TASK_TOOL_NAMES,

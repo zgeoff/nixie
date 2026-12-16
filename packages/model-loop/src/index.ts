@@ -10,6 +10,7 @@ export type {
   CallGateDecision,
   CallGateQuery,
   CallOutcome,
+  ClearedOpen,
   CompactedOpen,
   CompactedPayload,
   ContextBlock,

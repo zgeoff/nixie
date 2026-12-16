@@ -4,7 +4,7 @@ import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
 import { THREAD_SUBJECT_TYPE, inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
 import type { ModelProvider, ReadHold, WriteUpdate } from '@heynixie/model-loop';
-import { notebook } from '@heynixie/notebook';
+import { NOTEBOOK_TOOL_SPECS, notebook } from '@heynixie/notebook';
 import { REMINDER_TOOL_SPECS, reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { SKILLS_TOOL_SPECS, skills, skillsContext, skillsGate } from '@heynixie/skills';
@@ -76,7 +76,12 @@ export interface NixieFeaturePorts {
 const TASK_HELD_TOOLS = [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...TIME_TOOL_SPECS];
 
 // Every tool the conversation's model is offered.
-const NIXIE_TOOL_SPECS = [...TASK_HELD_TOOLS, ...TASK_TOOL_SPECS, ...SKILLS_TOOL_SPECS];
+const NIXIE_TOOL_SPECS = [
+  ...TASK_HELD_TOOLS,
+  ...NOTEBOOK_TOOL_SPECS,
+  ...TASK_TOOL_SPECS,
+  ...SKILLS_TOOL_SPECS,
+];
 
 // The tools by name, which a skill's covered tools match.
 export const NIXIE_TOOL_NAMES = NIXIE_TOOL_SPECS.map((spec) => spec.name);

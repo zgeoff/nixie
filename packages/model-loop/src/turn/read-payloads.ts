@@ -10,6 +10,7 @@ const WORDED_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'call-ended',
   'compacted',
   'settled',
+  'renewed',
 ]);
 
 // Opens the sealed payload of each record that carries words. An erased record reads as erased

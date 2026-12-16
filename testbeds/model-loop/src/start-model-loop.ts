@@ -48,6 +48,10 @@ export interface LoopHostOptions {
   // Tasks the loop's pool lists; a test pushes one to start it.
   readonly tasks?: TaskSpec[];
 
+  // Calls that commit and then lose their result, as a crash between the two would: each takes one
+  // from the count and throws once the operation has run.
+  readonly cutAfterCall?: { count: number };
+
   readonly gate?: GateCall;
 }
 
@@ -70,6 +74,9 @@ export const NOTE_TOOLS: readonly ToolSpec[] = [
       required: ['text'],
     },
     operation: 'notes.write',
+
+    // A note whose text starts with private: is the assistant's alone.
+    isPrivate: (input) => typeof input['text'] === 'string' && input['text'].startsWith('private:'),
   },
   {
     name: 'notes_clear',
@@ -153,8 +160,13 @@ export async function startModelLoop(options: LoopHostOptions) {
       return posted.messageID;
     },
     readMessages: (): Promise<readonly ConversationMessage[]> => call('conversation.read', {}),
-    readTranscript: (): Promise<readonly TranscriptEntry[]> =>
-      call('loop.transcript', { threadID: CONVERSATION_THREAD_ID }),
+    readTranscript: (threadID = CONVERSATION_THREAD_ID): Promise<readonly TranscriptEntry[]> =>
+      call('loop.transcript', { threadID }),
+    writeNote: async (text: string): Promise<string> => {
+      const written = await call('notes.write', { text });
+
+      return written.noteID;
+    },
     readNotes: (): Promise<readonly string[]> => call('notes.list', {}),
     forgetMessage: (messageID: string) => call('conversation.forget', { messageID }),
     forgetNote: (noteID: string) => call('notes.forget', { noteID }),
@@ -227,7 +239,17 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       return Promise.resolve({ kind: 'stopped' });
     }
 
-    return toUntypedCall(assistant)(name, input);
+    const cut = plan.cutAfterCall;
+
+    if (cut === undefined || cut.count === 0) {
+      return toUntypedCall(assistant)(name, input);
+    }
+
+    cut.count -= 1;
+
+    return toUntypedCall(assistant)(name, input).then(() => {
+      throw new Error('the pass died after the call committed');
+    });
   };
 
   const loop = modelLoop({

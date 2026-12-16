@@ -1,6 +1,7 @@
 import type { Worker } from '@heynixie/core';
 import { buildInterrupt } from './operations/build-interrupt.ts';
 import { buildReadTranscript } from './operations/build-read-transcript.ts';
+import { forgetsProjection } from './state/forgets-projection.ts';
 import { LOOP_SCHEMA } from './state/loop-schema.ts';
 import { recordsProjection } from './state/records-projection.ts';
 import type { ModelLoop } from './types.ts';
@@ -13,7 +14,7 @@ export function buildLoopFeature(
   return {
     name: 'loop',
     schema: LOOP_SCHEMA,
-    projections: [recordsProjection],
+    projections: [recordsProjection, forgetsProjection],
     operations: {
       'loop.interrupt': buildInterrupt(active),
       'loop.transcript': buildReadTranscript(),

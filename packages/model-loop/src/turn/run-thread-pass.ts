@@ -1,5 +1,6 @@
 import type { WorkContext } from '@heynixie/core';
 import { match } from 'ts-pattern';
+import { writeClearedThread } from '../clear/write-cleared-thread.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { Thread } from '../types.ts';
@@ -12,6 +13,7 @@ import { runCompaction } from './run-compaction.ts';
 import { runContextRead } from './run-context-read.ts';
 import { runInboxRead } from './run-inbox-read.ts';
 import { runModelRequest } from './run-model-request.ts';
+import { runRenewal } from './run-renewal.ts';
 import { sendUpdate } from './send-update.ts';
 import type { LoopRuntime, Moved, StepRun } from './types.ts';
 import { writeAnswer } from './write-answer.ts';
@@ -28,7 +30,12 @@ export async function runThreadPass(
   thread: Thread,
 ): Promise<void> {
   for (let count = 0; count < MAX_STEPS_PER_PASS && !ctx.signal.aborted; count += 1) {
-    const records = ctx.transaction((tx) => readThreadRecords(tx, thread.threadID));
+    // Clearing first means no request goes out with words from before a forget.
+    const records = ctx.transaction((tx) => {
+      writeClearedThread(tx, thread.threadID);
+
+      return readThreadRecords(tx, thread.threadID);
+    });
 
     const step = pickStep(records, {
       settings: runtime.settings,
@@ -89,6 +96,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
     .with({ kind: 'call' }, (call) => runCall(run, call.turnID, call.call))
     .with({ kind: 'context' }, (context) => runContextRead(run, context.turnID))
     .with({ kind: 'compact' }, (compact) => runCompaction(run, compact.turnID))
+    .with({ kind: 'renew' }, () => runRenewal(run))
     .with({ kind: 'request' }, (request) => runTurnRequest(run, request.turnID))
     .with({ kind: 'end-turn' }, (end) => {
       writeTurnEnd(run, end.turnID, end.end);
