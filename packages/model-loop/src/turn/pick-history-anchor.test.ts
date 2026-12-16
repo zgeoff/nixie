@@ -20,7 +20,14 @@ function setupTest() {
 
 test('it reads from the start of a thread that never opened a new transcript', () => {
   const ctx = setupTest();
-  const records = ctx.build({ kind: 'input', turnID: 't-1', messageID: 'm-1', source: ctx.source });
+
+  const records = ctx.build({
+    kind: 'input',
+    wake: false,
+    turnID: 't-1',
+    messageID: 'm-1',
+    source: ctx.source,
+  });
 
   expect(pickHistoryAnchor(records)).toBeNull();
 });
@@ -29,8 +36,8 @@ test("it reads after the message before the newest summary's turn", () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'input', turnID: 't-1', messageID: 'm-1', source: ctx.source },
-    { kind: 'input', turnID: 't-2', messageID: 'm-3', source: ctx.source },
+    { kind: 'input', wake: false, turnID: 't-1', messageID: 'm-1', source: ctx.source },
+    { kind: 'input', wake: false, turnID: 't-2', messageID: 'm-3', source: ctx.source },
     { kind: 'compacted', turnID: 't-2', requestID: 'r-1', covers: [], unlinked: false },
   );
 
@@ -52,11 +59,11 @@ test('it reads after the message before an older readable summary when a forget 
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'input', turnID: 't-1', messageID: 'm-1', source: ctx.source },
-    { kind: 'input', turnID: 't-2', messageID: 'm-2', source: ctx.source },
+    { kind: 'input', wake: false, turnID: 't-1', messageID: 'm-1', source: ctx.source },
+    { kind: 'input', wake: false, turnID: 't-2', messageID: 'm-2', source: ctx.source },
     { kind: 'compacted', turnID: 't-2', requestID: 'r-1', covers: [], unlinked: false },
-    { kind: 'input', turnID: 't-3', messageID: 'm-3', source: ctx.source },
-    { kind: 'input', turnID: 't-4', messageID: 'm-4', source: ctx.source },
+    { kind: 'input', wake: false, turnID: 't-3', messageID: 'm-3', source: ctx.source },
+    { kind: 'input', wake: false, turnID: 't-4', messageID: 'm-4', source: ctx.source },
     { kind: 'compacted', turnID: 't-4', requestID: 'r-2', covers: [], unlinked: true },
   );
 

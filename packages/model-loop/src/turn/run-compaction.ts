@@ -87,7 +87,7 @@ function collectCovers(records: readonly LoopRecord[]): Ref[] {
 
 function collectRecordRefs(record: LoopRecord): readonly Ref[] {
   if (record.kind === 'input') {
-    return [record.source];
+    return record.wake ? [] : [record.source];
   }
 
   if (record.kind === 'context' || record.kind === 'call-ended' || record.kind === 'renewed') {

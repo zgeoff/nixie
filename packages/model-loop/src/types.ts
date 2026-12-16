@@ -86,6 +86,9 @@ export interface Thread {
   readonly tools?: readonly ToolSpec[];
   readonly dispatch?: Dispatch;
 
+  // Offers the model the loop's silent end, so a turn that only woke it can end with nothing sent.
+  readonly canEndSilently?: boolean;
+
   // Runs in the transaction that records the turn's end, after any final reply, so a thread can
   // act on the end exactly once. A throw rolls back the end and its reply; the next pass tries again.
   readonly turnEnded?: (tx: WriteTx, end: TurnEnded) => void;
@@ -341,7 +344,19 @@ export interface LoopOperations {
   readonly 'loop.transcript': Operation<TranscriptInput, readonly TranscriptEntry[]>;
 }
 
-export type ModelLoop = Feature<LoopOperations>;
+// One wake for a thread. The key names the wake, such as the idle period it ends.
+export interface WakeItem {
+  readonly threadID: string;
+  readonly key: string;
+  readonly text: string;
+}
+
+// wake queues a wake for the thread's next inbox read, and readIdleSinceMs tells a trigger when the
+// thread last finished a turn. Both run in the caller's transaction.
+export type ModelLoop = Feature<LoopOperations> & {
+  readonly wake: (tx: WriteTx, item: WakeItem) => void;
+  readonly readIdleSinceMs: (tx: WriteTx, threadID: string) => number | null;
+};
 
 // Import surface: an importer appends these through the event log, subject
 // { type: 'loop-thread', id: threadID }, and the projection builds the rows a live install would.

@@ -24,6 +24,7 @@ test.each(['held', 'unknown'] as const)(
 
     const records = ctx.build({
       kind: 'call-ended',
+      endsTurn: false,
       turnID: 't-1',
       callID: 'c-1',
       outcome,
@@ -58,6 +59,7 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
   const records = ctx.build(
     {
       kind: 'call-ended',
+      endsTurn: false,
       turnID: 't-1',
       callID: 'c-1',
       outcome: 'held',
@@ -76,6 +78,7 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
     },
     {
       kind: 'call-ended',
+      endsTurn: false,
       turnID: 't-2',
       callID: 'c-2',
       outcome: 'done',
@@ -94,6 +97,7 @@ test('#isUnlinked flags a transcript with a finished call whose tool names no so
 
   const records = ctx.build({
     kind: 'call-ended',
+    endsTurn: false,
     turnID: 't-1',
     callID: 'c-1',
     outcome: 'done',

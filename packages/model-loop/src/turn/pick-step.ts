@@ -6,8 +6,9 @@ export type FailureReason =
   | { readonly kind: 'unanswered'; readonly count: number }
   | { readonly kind: 'overflow-after-compaction' };
 
+// silent: a call ended the turn with nothing sent.
 export type TurnEnd =
-  | { readonly outcome: 'finished' }
+  | { readonly outcome: 'finished'; readonly silent?: true }
   | { readonly outcome: 'interrupted' }
   | { readonly outcome: 'limit' }
   | { readonly outcome: 'failed'; readonly reason: FailureReason };
@@ -157,7 +158,9 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
     return { kind: isStarted ? 'end-call' : 'call', turnID, call };
   }
 
-  return null;
+  const endsTurn = later.some((record) => record.kind === 'call-ended' && record.endsTurn);
+
+  return endsTurn ? { kind: 'end-turn', turnID, end: { outcome: 'finished', silent: true } } : null;
 }
 
 // A retry sends the same input, so these end the turn at once; the rest try again after a wait.
@@ -227,7 +230,8 @@ function pickRequestStep(
     return { kind: 'renew', turnID };
   }
 
-  if (facts.hasContext && !turn.some((record) => record.kind === 'context')) {
+  // A turn that only woke reads no context, so the model gets nothing it didn't ask for.
+  if (facts.hasContext && !isWakeTurn(turn) && !turn.some((record) => record.kind === 'context')) {
     return { kind: 'context', turnID };
   }
 
@@ -275,4 +279,8 @@ function isRenewalDue(records: readonly LoopRecord[]): boolean {
   const renewed = records.findLast((record) => record.kind === 'renewed');
 
   return cleared !== undefined && (renewed === undefined || renewed.seq < cleared.seq);
+}
+
+function isWakeTurn(turn: readonly LoopRecord[]): boolean {
+  return turn.every((record) => record.kind !== 'input' || record.wake);
 }

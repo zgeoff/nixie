@@ -22,9 +22,23 @@ test("it ends just before the open turn's message that a clear kept", () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'turn-ended', turnID: 't-0', outcome: 'finished', erased: false },
+    {
+      kind: 'turn-ended',
+      silent: false,
+      omitted: false,
+      turnID: 't-0',
+      outcome: 'finished',
+      erased: false,
+    },
     { kind: 'cursor', messageID: 'm-2', erased: false },
-    { kind: 'input', turnID: 't-1', messageID: 'm-3', source: ctx.source, erased: false },
+    {
+      kind: 'input',
+      wake: false,
+      turnID: 't-1',
+      messageID: 'm-3',
+      source: ctx.source,
+      erased: false,
+    },
   );
 
   expect(pickHistoryEnd(records)).toStrictEqual({ messageID: 'm-3', isIncluded: false });
@@ -34,7 +48,14 @@ test('it ends at the newest message read when the clear took the open turn too',
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'input', turnID: 't-1', messageID: 'm-3', source: ctx.source, erased: true },
+    {
+      kind: 'input',
+      wake: false,
+      turnID: 't-1',
+      messageID: 'm-3',
+      source: ctx.source,
+      erased: true,
+    },
     { kind: 'cleared', reason: 'forget', forgetSeq: 2, untracedSummaries: 0, erased: false },
   );
 

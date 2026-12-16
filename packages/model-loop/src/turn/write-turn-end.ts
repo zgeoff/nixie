@@ -1,5 +1,6 @@
 import { LOOP_KINDS } from '../constants.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { isOmittedTurn } from './is-omitted-turn.ts';
 import type { TurnEnd } from './pick-step.ts';
 import { renderTurnFailure } from './render-turn-failure.ts';
 import { sendUpdate } from './send-update.ts';
@@ -9,6 +10,7 @@ import { writeReply } from './write-reply.ts';
 // A failed turn tells the owner why, in the same transaction as its end, so the notice comes once.
 export function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): void {
   const threadID = run.thread.threadID;
+  const isSilent = end.outcome === 'finished' && end.silent === true;
 
   run.ctx.transaction((tx) => {
     if (end.outcome === 'failed') {
@@ -24,6 +26,8 @@ export function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): void {
         turnID,
         outcome: end.outcome,
         ...(end.outcome === 'failed' ? { reason: end.reason.kind } : {}),
+        ...(isSilent ? { silent: true } : {}),
+        ...(isSilent && isOmittedTurn(run.records, turnID) ? { omitted: true } : {}),
       },
       payload: {},
     });
