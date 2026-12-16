@@ -7,4 +7,5 @@ export const reservedTags: Readonly<Record<string, string>> = {
   'packages/model-provider': 'adapter',
   'packages/storage': 'core',
   'packages/store-sqlite': 'adapter',
+  'packages/wire': 'lib',
 };

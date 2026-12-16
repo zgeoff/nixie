@@ -201,6 +201,10 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/wire": {
+      "name": "@heynixie/wire",
+      "version": "0.0.0",
+    },
     "testbeds/conversation": {
       "name": "@heynixie/conversation-testbed",
       "version": "0.0.0",
@@ -452,6 +456,8 @@
     "@heynixie/v1-notebook": ["@heynixie/v1-notebook@workspace:migration/v1-notebook"],
 
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
+
+    "@heynixie/wire": ["@heynixie/wire@workspace:packages/wire"],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
