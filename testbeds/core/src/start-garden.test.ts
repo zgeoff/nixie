@@ -728,7 +728,7 @@ test('#settle rejects a hold without running it', async () => {
   expect(running.history({}).map((event) => [event.kind, event.open])).toStrictEqual([
     ['core.held', { operation: 'garden.sow', actorRole: 'assistant' }],
     ['core.settled', { operation: 'garden.sow', verdict: 'reject', outcome: 'rejected' }],
-    ['events.erased', { count: 1 }],
+    ['events.erased', { count: 1, target: 'event' }],
   ]);
 });
 
@@ -784,7 +784,7 @@ test('#settle records a failed run once, rolls back its writes, and refuses a se
   expect(running.history({}).map((event) => [event.kind, event.open])).toStrictEqual([
     ['core.held', { operation: 'garden.sow', actorRole: 'assistant' }],
     ['core.settled', { operation: 'garden.sow', verdict: 'approve', outcome: 'failed' }],
-    ['events.erased', { count: 1 }],
+    ['events.erased', { count: 1, target: 'event' }],
   ]);
 });
 

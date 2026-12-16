@@ -1,3 +1,4 @@
+import { ERASED_KIND } from '@heynixie/events';
 import type { AnyFeature, Parsed, WriteTx } from '../types.ts';
 
 // How core calls an operation it checked: with the input the same operation's parse returned.
@@ -148,10 +149,13 @@ function findWorkerIssue(feature: AnyFeature): string | null {
 }
 
 // The prefix keeps two features from sharing a kind. Kinds already in the log are not checked, so
-// imported history of a feature left out never refuses a start.
+// imported history of a feature left out never refuses a start. Any feature may read the log's
+// record of each erasure, to drop what it derived from erased content.
 function findKindIssue(feature: AnyFeature): string | null {
   for (const projection of feature.projections ?? []) {
-    const stray = projection.kinds.find((kind) => !hasFeaturePrefix(kind, feature.name));
+    const stray = projection.kinds.find(
+      (kind) => kind !== ERASED_KIND && !hasFeaturePrefix(kind, feature.name),
+    );
 
     if (stray !== undefined) {
       return `name the event kind ${stray} of ${feature.name} as ${feature.name}.<event>, in lowercase words joined by hyphens`;

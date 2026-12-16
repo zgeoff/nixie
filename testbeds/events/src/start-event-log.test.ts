@@ -462,7 +462,7 @@ test('it erases one event, keeping its envelope and open part, and records the e
         kind: 'events.erased',
         subject: { type: 'note', id: 'n-1' },
         references: [{ role: 'erases', target: { type: 'event', id: 'e-1' } }],
-        open: { count: 1 },
+        open: { count: 1, target: 'event' },
         origin: 'native',
         payload: { kind: 'present' },
         attachments: [],
@@ -511,6 +511,18 @@ test('it erases a subject with every event that copies from it, and nothing else
       ['e-own', 'e-copy', 'e-cause', 'e-other'].map((id) => ctx.log.readPayload(sql, id).kind),
     ),
   ).toStrictEqual(['erased', 'erased', 'present', 'present']);
+
+  expect(
+    ctx.store
+      .transaction((sql) => ctx.log.read(sql, {}))
+      .filter((event) => event.kind === 'events.erased')
+      .map((event) => [event.subject, event.open]),
+  ).toStrictEqual([
+    [
+      { type: 'note', id: 'n-1' },
+      { count: 2, target: 'subject' },
+    ],
+  ]);
 });
 
 test('it erases nothing and records nothing for a target with no live events', () => {

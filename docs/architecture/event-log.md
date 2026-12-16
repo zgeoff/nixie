@@ -30,7 +30,8 @@ added. A read also fails, naming the event, when a row marked erased still holds
 attachments.
 
 Only the log writes kinds that start with `events.`, such as `events.erased`, and those kinds need
-no projection.
+no projection. A feature's projection may list `events.erased`, the one log kind a feature reads, to
+drop what it derived from content that is now erased.
 
 Erasure removes only the payload and the attachments. The rest of the envelope stays readable:
 `actorID`, `subject.id`, each reference target, and `open`. Put only what nixie needs to say what it
@@ -52,7 +53,9 @@ lets the error propagate.
 `log.erase(sql, { eventID } | { subject }, { actorID, atMs })` deletes the data key, the sealed
 payload and the attachments of each matching event. The envelope stays, with its `open` part, and
 its payload reads as erased. The log then calls `forget` on each projection that lists the event's
-kind, and appends one `events.erased` event that references each erased event.
+kind, and appends one `events.erased` event that references each erased event. Its `open` part holds
+`count`, the number erased, and `target`: `subject` when the erase named a subject, and `event` when
+it named one event.
 
 `erase` refuses, and changes nothing, when a projection that the log once rebuilt is not installed
 now and read the kind of an event the erase would reach. That projection's rows may still hold a
