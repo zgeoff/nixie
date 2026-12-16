@@ -59,7 +59,8 @@ export type LoopUpdate =
         | 'failed'
         | 'stopped'
         | 'unknown'
-        | 'interrupted';
+        | 'interrupted'
+        | 'gated';
     }
   | {
       readonly kind: 'turn-ended';
