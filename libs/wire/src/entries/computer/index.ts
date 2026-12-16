@@ -63,6 +63,7 @@ export type { MoneyTotal } from '../../computer/build-money-total';
 
 export {
   buildMoneyTotal,
+  collectSameMarkCurrencies,
   dollarMark,
   isSameMoney,
   parseMoneyTotal,

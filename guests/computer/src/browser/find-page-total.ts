@@ -90,7 +90,7 @@ const centsPattern = /[.,]\d{2}$/u;
 
 function collectCandidates(text: string): Candidate[] {
   const amounts = [...text.matchAll(amountPattern)].map((found) => ({
-    mark: found.groups?.['before'] ?? found.groups?.['after'],
+    mark: pickMark(found.groups?.['before'], found.groups?.['after']),
     amount: found.groups?.['number'] ?? '',
   }));
 
@@ -106,6 +106,16 @@ function collectCandidates(text: string): Candidate[] {
 }
 
 const isoCodes = new Set(Intl.supportedValuesOf('currency'));
+
+// An ISO code names the currency outright, so it wins over a symbol on the other side, as in
+// `$8.00 CAD`
+function pickMark(before: string | undefined, after: string | undefined): string | undefined {
+  if (after !== undefined && isoCodes.has(after)) {
+    return after;
+  }
+
+  return before ?? after;
+}
 
 function toCurrency(mark: string): string | null {
   if (mark === '$') {

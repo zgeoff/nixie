@@ -36,8 +36,8 @@ export interface DeclaredMoney {
 }
 
 // Whether a total and a declared amount are the same sum to the currency's smallest unit. A total
-// in bare dollars matches any currency whose symbol is `$`, because the page proves the sum and the
-// declaration names which dollar.
+// in bare dollars matches any currency whose symbol is `$` by value, because the page proves the sum
+// and the declaration names which dollar, whose digits may differ from the 2 the page total takes.
 export function isSameMoney(total: string, declared: DeclaredMoney): boolean {
   const parsed = parseMoneyTotal(total);
 
@@ -45,12 +45,26 @@ export function isSameMoney(total: string, declared: DeclaredMoney): boolean {
     return false;
   }
 
-  const isSameCurrency =
-    parsed.currency === dollarMark
-      ? isDollarCurrency(declared.currency)
-      : parsed.currency === declared.currency;
+  const declaredAmount = parseMoneyAmount(declared.value, declared.currency);
 
-  return isSameCurrency && parsed.amount === parseMoneyAmount(declared.value, declared.currency);
+  if (parsed.currency === dollarMark) {
+    return (
+      isDollarCurrency(declared.currency) &&
+      declaredAmount !== null &&
+      Number(parsed.amount) === Number(declaredAmount)
+    );
+  }
+
+  return parsed.currency === declared.currency && parsed.amount === declaredAmount;
+}
+
+// The ISO codes that a bare `$` can stand for: a currency's own code when its symbol is another
+const dollarCurrencies = Intl.supportedValuesOf('currency').filter((code) =>
+  isDollarCurrency(code),
+);
+
+export function collectSameMarkCurrencies(currency: string): readonly string[] {
+  return dollarCurrencies.includes(currency) ? dollarCurrencies : [currency];
 }
 
 function isDollarCurrency(currency: string): boolean {

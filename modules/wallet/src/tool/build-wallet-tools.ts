@@ -1,7 +1,7 @@
 import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { runPayAttempt } from '../pay/run-pay-attempt';
-import type { PayExpectation, PayToolOptions } from '../pay/types';
+import type { HeldPayment, PayExpectation, PayToolOptions } from '../pay/types';
 import type { WalletContext } from '../types';
 import { buildWalletCancelTool } from './build-wallet-cancel-tool';
 import { buildWalletPayTool } from './build-wallet-pay-tool';
@@ -35,7 +35,7 @@ export function buildWalletTools(inputs: WalletToolInputs): WalletTools {
     ...inputs.pay,
     context: inputs.context,
     expectations: new Map<string, PayExpectation>(),
-    paying: new Set<string>(),
+    paying: new Map<string, HeldPayment>(),
   };
 
   return {

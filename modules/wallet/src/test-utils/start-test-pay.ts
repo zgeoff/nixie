@@ -1,8 +1,9 @@
-import { createAllowedAction } from '@heynixie/actions';
+import { createAllowedAction, createApprovedAction } from '@heynixie/actions';
 import { createTestStep } from '@heynixie/actions/test-utils';
 import type { DatedRate, RateSource } from '@heynixie/budgets';
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
 import type { Prepared, ToolRun } from '@heynixie/tools/definition';
 import { startTestComputer, startTestVault } from '@heynixie/vault/test-utils';
@@ -138,11 +139,75 @@ export async function startTestPay(options: TestPayOptions) {
     };
   };
 
+  // queues a prepared call as the user's approval does, with the newest record standing for the
+  // call record that follows the prepare step, and returns the attempt the action queue would run
+  const queueApprovedPay = async (
+    input: JSONObject,
+    prepared: Prepared,
+  ): Promise<ActionAttempt> => {
+    const actionHash = buildActionHash({
+      tool: 'wallet.pay',
+      input,
+      destinations: [...prepared.destinations],
+      deadlineAt: null,
+      expectURL: prepared.expectURL,
+      expectWindow: prepared.expectWindow,
+    });
+
+    const step = await createTestStep(api.context);
+
+    const actionID = crypto.randomUUID();
+
+    await withWriteTransaction(api.context.log.writer, async (tx) => {
+      const newest = await tx
+        .$extendTables<{ records: { sequence: number } }>()
+        .selectFrom('records')
+        .select((builder) => builder.fn.max('sequence').as('sequence'))
+        .executeTakeFirstOrThrow();
+
+      await createApprovedAction(tx, api.context, {
+        proposalID: actionID,
+        taskID: step.lease.workID,
+        stepKey: step.stepKey,
+        tool: 'wallet.pay',
+        effects: ['spend'],
+        actionHash,
+        arguments: input,
+        callSequence: newest.sequence,
+        riskClass: 'always_ask',
+        deadlineAt: null,
+        runsInStep: false,
+      });
+    });
+
+    return {
+      actionID,
+      tool: 'wallet.pay',
+      arguments: input,
+      snapshotHash: 'sha256:test',
+      attempt: 1,
+      idempotencyKey: `key-${actionID}`,
+      destinations: [...prepared.destinations],
+      actionHash,
+      deadlineAt: null,
+    };
+  };
+
   const runAttempt = (attempt: ActionAttempt) => {
     invariant(wallet.connector, 'the wallet pays through its connector');
 
     return wallet.connector.run(attempt);
   };
 
-  return { api, context, guest, wallet, addCard, preparePay, queuePay, runAttempt };
+  return {
+    api,
+    context,
+    guest,
+    wallet,
+    addCard,
+    preparePay,
+    queuePay,
+    queueApprovedPay,
+    runAttempt,
+  };
 }

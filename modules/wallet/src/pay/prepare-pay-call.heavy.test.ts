@@ -80,6 +80,29 @@ test('it asks whatever a rule says when the page shows no total, and binds none'
   });
 });
 
+test('it asks whatever a rule says when a page in bare dollars is declared in another dollar', async () => {
+  const ctx = await setupTest('8.00 $');
+
+  const prepared = await ctx.preparePay({
+    ...ctx.input,
+    amount: { value: '8.00', currency: 'CAD' },
+  });
+
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: '8.00 $',
+      charged: null,
+    },
+    alwaysAsk: true,
+  });
+});
+
 test('it leaves a page in bare dollars to the rules when its amount matches the declared one', async () => {
   const ctx = await setupTest('8.00 $');
 

@@ -2,6 +2,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
 import type { DirectResult, Prepared, ToolRun } from '@heynixie/tools/definition';
 import {
+  dollarMark,
   findCurrencyDigits,
   isSameMoney,
   parseMoneyAmount,
@@ -104,6 +105,11 @@ export async function preparePayCall(
     currency,
   });
 
+  // a page in bare dollars proves the sum but not which dollar, so a call that names one worth less
+  // than the US dollar could pass a rule's limit for more than the card pays
+  const isOtherDollar =
+    tab.total !== null && parseMoneyTotal(tab.total)?.currency === dollarMark && currency !== 'USD';
+
   return {
     destinations: [tab.host],
     entryGroup: card.groupShortID,
@@ -113,8 +119,10 @@ export async function preparePayCall(
 
     // a locked card's call asks whatever a rule says, because only the user's fresh tap opens the
     // secret. So does a repeat of an unconfirmed purchase, which may have charged the card, and a
-    // call on a page with no readable total, where nothing checks the declared amount.
-    ...(card.isLocked || repeated !== null || tab.total === null ? { alwaysAsk: true } : {}),
+    // call on a page whose total doesn't pin the declared amount.
+    ...(card.isLocked || repeated !== null || tab.total === null || isOtherDollar
+      ? { alwaysAsk: true }
+      : {}),
   };
 }
 

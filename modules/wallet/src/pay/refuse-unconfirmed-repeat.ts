@@ -6,7 +6,7 @@ export function refuseUnconfirmedRepeat(): ProviderResponse {
   return toProviderRefusal(
     refusePay(
       'UNCONFIRMED_REPEAT',
-      'an earlier payment of the same amount to this site became unconfirmed while this one waited, so nothing was filled. Call again to ask for approval',
+      'an earlier payment of the same amount to this site is unconfirmed, and nobody approved this one after it, so nothing was filled. Call again to ask for approval',
     ),
   );
 }

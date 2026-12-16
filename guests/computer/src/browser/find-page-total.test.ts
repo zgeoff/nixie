@@ -16,6 +16,8 @@ test.each([
   { text: 'Tax €1.00\nTotal\n€8.00', expected: '8.00 EUR' },
   { text: 'Total $8.00', expected: '8.00 $' },
   { text: 'Total $1,234.50', expected: '1234.50 $' },
+  { text: 'Total $8.00 CAD', expected: '8.00 CAD' },
+  { text: 'Total US$8.00', expected: '8.00 USD' },
 ])('#findPageTotal reads $expected from the text', (row) => {
   expect(findPageTotal(row.text)).toBe(row.expected);
 });

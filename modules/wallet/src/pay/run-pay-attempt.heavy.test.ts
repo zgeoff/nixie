@@ -21,7 +21,7 @@ async function setupTest() {
   return { ...ctx, input };
 }
 
-test('it fills nothing when an earlier purchase of the same amount turned unconfirmed after the call was queued', async () => {
+test('it fills nothing for a rule-allowed call when an earlier purchase of the same amount turned unconfirmed after it was queued', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.preparePay(ctx.input);
 
@@ -36,7 +36,7 @@ test('it fills nothing when an earlier purchase of the same amount turned unconf
   expect(response).toStrictEqual({
     kind: 'refused',
     reason:
-      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site became unconfirmed while this one waited, so nothing was filled. Call again to ask for approval',
+      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site is unconfirmed, and nobody approved this one after it, so nothing was filled. Call again to ask for approval',
   });
 });
 
@@ -57,11 +57,50 @@ test('it fills nothing for a queued call when an identical later call was prepar
   expect(response).toStrictEqual({
     kind: 'refused',
     reason:
-      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site became unconfirmed while this one waited, so nothing was filled. Call again to ask for approval',
+      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site is unconfirmed, and nobody approved this one after it, so nothing was filled. Call again to ask for approval',
   });
 });
 
-test('it fills a call queued after the earlier unconfirmed purchase, whose decision weighed it', async () => {
+test('it fills a call that the user approved after it was prepared beside the earlier unconfirmed purchase', async () => {
+  const ctx = await setupTest();
+
+  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
+
+  const prepared = await ctx.preparePay(ctx.input);
+
+  invariant('destinations' in prepared, 'the call was prepared');
+
+  const attempt = await ctx.queueApprovedPay(ctx.input, prepared);
+
+  // the stand-in browser refuses every fill, so a refusal from it shows the repeat check let it by
+  const response = await ctx.runAttempt(attempt);
+
+  expect(response).toStrictEqual({
+    kind: 'refused',
+    reason: 'FAILED: the browser failed while it filled the form. The report says what it saw',
+  });
+});
+
+test('it fills nothing for an approved call prepared before the earlier purchase turned unconfirmed', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.preparePay(ctx.input);
+
+  invariant('destinations' in prepared, 'the call was prepared');
+
+  const attempt = await ctx.queueApprovedPay(ctx.input, prepared);
+
+  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
+
+  const response = await ctx.runAttempt(attempt);
+
+  expect(response).toStrictEqual({
+    kind: 'refused',
+    reason:
+      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site is unconfirmed, and nobody approved this one after it, so nothing was filled. Call again to ask for approval',
+  });
+});
+
+test('it fills nothing for a rule-allowed call prepared after the earlier unconfirmed purchase', async () => {
   const ctx = await setupTest();
 
   await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
@@ -71,13 +110,12 @@ test('it fills a call queued after the earlier unconfirmed purchase, whose decis
   invariant('destinations' in prepared, 'the call was prepared');
 
   const attempt = await ctx.queuePay(ctx.input, prepared);
-
-  // the stand-in browser refuses every fill, so a refusal from it shows the repeat check let it by
   const response = await ctx.runAttempt(attempt);
 
   expect(response).toStrictEqual({
     kind: 'refused',
-    reason: 'FAILED: the browser failed while it filled the form. The report says what it saw',
+    reason:
+      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site is unconfirmed, and nobody approved this one after it, so nothing was filled. Call again to ask for approval',
   });
 });
 

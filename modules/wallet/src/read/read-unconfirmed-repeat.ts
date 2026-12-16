@@ -1,3 +1,4 @@
+import { collectSameMarkCurrencies } from '@heynixie/wire/computer';
 import type { WalletContext, WalletTables } from '../types';
 
 export interface RepeatFacts {
@@ -7,7 +8,8 @@ export interface RepeatFacts {
 }
 
 // The log sequence of the newest unconfirmed purchase from the same merchant for the same amount, or
-// null for none. nixie can't tell whether that one charged the card, so paying again may pay twice.
+// null for none. A dollar amount matches in every dollar, because a page in bare dollars lets the
+// call name any of them.
 export async function readUnconfirmedRepeat(
   context: WalletContext,
   facts: RepeatFacts,
@@ -19,7 +21,7 @@ export async function readUnconfirmedRepeat(
     .where('status', '=', 'unconfirmed')
     .where('merchant', '=', facts.merchant)
     .where('amount_micros', '=', facts.amountMicros)
-    .where('currency', '=', facts.currency)
+    .where('currency', 'in', collectSameMarkCurrencies(facts.currency))
     .executeTakeFirst();
 
   return row?.sequence ?? null;

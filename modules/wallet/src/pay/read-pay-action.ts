@@ -12,8 +12,9 @@ export interface PayAction {
   // where the call came from: the conversation, or a task
   readonly origin: PurchaseOrigin;
 
-  // the log sequence of the decision that queued the action
-  readonly queuedSequence: number;
+  // the log sequence of the call record, written just after the wallet prepared the call, or null
+  // for an action queued with none
+  readonly callSequence: number | null;
 }
 
 // The action's task, and what let the call through, read from the decision that the queue stored.
@@ -25,7 +26,7 @@ export async function readPayAction(
   const row = await context.log.writer.db
     .$extendTables<ActionsTables>()
     .selectFrom('actions')
-    .select(['task_id', 'is_approved', 'queued_sequence'])
+    .select(['task_id', 'is_approved', 'queued_sequence', 'call_sequence'])
     .where('action_id', '=', actionID)
     .executeTakeFirst();
 
@@ -42,7 +43,7 @@ export async function readPayAction(
 
   return {
     taskID: row.task_id,
-    queuedSequence: row.queued_sequence,
+    callSequence: row.call_sequence,
     allowedBy: pickAllowedBy(decision, { isApproved: row.is_approved === 1, actionID }),
     origin:
       decision?.inputs?.context === 'conversation'

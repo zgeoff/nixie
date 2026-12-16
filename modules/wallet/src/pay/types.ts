@@ -61,6 +61,12 @@ export interface PayToolOptions {
   // the expectation of each prepared call, by the hash its action is queued under
   readonly expectations: Map<string, PayExpectation>;
 
-  // the merchant, amount and currency of each payment that is filling now
-  readonly paying: Set<string>;
+  // the action that holds each payment, by its merchant, amount and currency, while the payment
+  // fills or waits for the user to say whether it happened
+  readonly paying: Map<string, HeldPayment>;
+}
+
+export interface HeldPayment {
+  readonly actionID: string;
+  isFilling: boolean;
 }

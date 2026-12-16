@@ -6,6 +6,7 @@ import { buildCardHeldValues, buildFillScans, cardSecretSchema } from '@heynixie
 import type { VaultGuard } from '@heynixie/vault';
 import { readUnconfirmedRepeat } from '../read/read-unconfirmed-repeat';
 import { buildSubmitting } from './build-submitting';
+import { isRepeatRefused } from './is-repeat-refused';
 import { payArguments } from './pay-arguments';
 import type { PickedFrames } from './probe-picked-frames';
 import { probePickedFrames } from './probe-picked-frames';
@@ -51,11 +52,15 @@ export async function runPay(
     return { kind: 'refused', reason: 'UNKNOWN_ACTION: the action has no row' };
   }
 
-  // an earlier purchase that turned unconfirmed after the decision that queued this one was never
-  // weighed by that decision
-  const repeated = await readUnconfirmedRepeat(options.context, expectation);
+  const repeatedSequence = await readUnconfirmedRepeat(options.context, expectation);
 
-  if (repeated !== null && repeated > action.queuedSequence) {
+  if (
+    isRepeatRefused({
+      repeatedSequence,
+      allowedBy: action.allowedBy,
+      callSequence: action.callSequence,
+    })
+  ) {
     return refuseUnconfirmedRepeat();
   }
 
