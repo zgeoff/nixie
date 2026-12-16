@@ -1547,3 +1547,91 @@ test("it erases a task's message from the receiving task's transcript when the s
     kept: transcript.filter((entry) => entry.text?.includes('under the mat') === true),
   }).toStrictEqual({ delivered: true, kept: [] });
 });
+
+test('it ends the receiving task once its turn ends when the sender of the message it read last is forgotten', async () => {
+  const keeperBrief = 'Keep the garden gate shut.';
+  const scoutBrief = 'Find the gate latch.';
+  const keeping = Promise.withResolvers<void>();
+  const holding = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Keeper', brief: keeperBrief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    { text: 'Keeping. ', gate: keeping.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Keep the gate.');
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(1);
+  });
+
+  const [keeper] = await ctx.host.readTasks();
+
+  const keeperID = keeper?.taskID ?? 'no task';
+
+  ctx.script(
+    {
+      calls: [
+        {
+          name: 'tasks_message',
+          input: { to: keeperID, text: 'Check the side gate too.', wake: true },
+        },
+        { name: 'tasks_start', input: { name: 'Scout', brief: scoutBrief } },
+      ],
+      when: isConversationRequest,
+    },
+    { text: 'Asked and started.', when: isConversationRequest },
+    {
+      calls: [
+        {
+          name: 'tasks_message',
+          input: { to: keeperID, text: 'The latch is rusty.', wake: true },
+        },
+      ],
+      when: makeBriefCheck(scoutBrief),
+    },
+    { text: 'Told the keeper.', when: makeBriefCheck(scoutBrief) },
+    { text: 'The scout is done.', when: isConversationRequest },
+    { text: 'Noted. ', gate: holding.promise, when: makeBriefCheck(keeperBrief) },
+  );
+
+  await ctx.host.say('Ask the keeper about the side gate, and send a scout.');
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const listed = await ctx.host.readTasks();
+
+    expect(listed.map((task) => task.state)).toStrictEqual(['running', 'done']);
+  });
+
+  keeping.resolve();
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(keeperBrief))).toHaveLength(2);
+  });
+
+  const listed = await ctx.host.readTasks();
+
+  await ctx.host.forgetTask(listed[1]?.taskID ?? 'no task');
+
+  holding.resolve();
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const tasksLeft = await ctx.host.readTasks();
+
+    expect(tasksLeft.map((task) => task.state)).toStrictEqual(['done']);
+  });
+});

@@ -15,7 +15,7 @@ import { parseTaskEvent } from './parse-task-event.ts';
 export const tasksProjection: Projection = {
   owner: 'tasks',
   name: 'items',
-  version: '2',
+  version: '3',
   kinds: TASK_EVENT_KINDS,
   reset(sql) {
     sql.run('DELETE FROM tasks_items');
@@ -246,5 +246,5 @@ function forgetTaskEvent(sql: Sql, event: EventEnvelope): void {
 }
 
 function removeMessages(sql: Sql, taskID: string): void {
-  sql.run('DELETE FROM tasks_messages WHERE to_task = ? OR from_task = ?', taskID, taskID);
+  sql.run('DELETE FROM tasks_messages WHERE to_task = ?', taskID);
 }
