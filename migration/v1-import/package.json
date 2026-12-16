@@ -1,0 +1,16 @@
+{
+  "name": "@heynixie/v1-import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./extension": "./src/extension/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*"
+  }
+}

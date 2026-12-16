@@ -1,0 +1,117 @@
+import type { Refusal, V1Source } from '../extension/types.ts';
+import { collectKeyStates } from '../history/collect-key-states.ts';
+import { excludedTables, historyTables } from '../history/history-tables.ts';
+import { collectHistoryDamage } from '../source/collect-history-damage.ts';
+import { collectSourceRefusals } from '../source/collect-source-refusals.ts';
+import { readV1Snapshot } from '../source/read-v1-snapshot.ts';
+import type { V1Snapshot } from '../source/read-v1-snapshot.ts';
+import type { V1Database } from '../source/types.ts';
+import { readOpenedRecords } from './read-opened-records.ts';
+import { describeError, refuse } from './refuse.ts';
+import type { CheckedSource, ImportRun, Refused, V1Copies } from './types.ts';
+
+// Reads the private copy and runs every source check and every feature importer's check. Returns
+// what the import writes from, or every reason it cannot.
+// After these v1 records, v1 removes earlier transcript or summary keys on the same thread.
+const sessionMarkKinds: ReadonlySet<string> = new Set([
+  'model.transcript_opened',
+  'model.session_invalidated',
+]);
+
+export async function readCheckedSource(
+  run: ImportRun,
+  databases: V1Copies,
+): Promise<CheckedSource | Refused> {
+  let snapshot: V1Snapshot;
+
+  try {
+    snapshot = readV1Snapshot(databases.nixie, databases.keys);
+  } catch (error) {
+    return refuse([
+      { code: 'source-damaged', detail: `the source does not read as v1: ${describeError(error)}` },
+    ]);
+  }
+
+  const damage = collectHistoryDamage(snapshot.records, snapshot.attachments);
+
+  if (damage.length > 0) {
+    return refuse(damage);
+  }
+
+  const sealedRecords = snapshot.records.flatMap((record) =>
+    record.keyID === null
+      ? []
+      : [
+          {
+            sequence: record.sequence,
+            kind: record.kind,
+            thread: record.thread,
+            keyID: record.keyID,
+          },
+        ],
+  );
+
+  const keyStates = collectKeyStates(sealedRecords, {
+    presentKeyIDs: new Set(snapshot.wrappedKeys.keys()),
+    erasures: snapshot.finishedErasures,
+    expiredKeys: snapshot.expiredKeys,
+    legacyForgets: snapshot.legacyForgets,
+    sessionMarks: snapshot.records.filter((record) => sessionMarkKinds.has(record.kind)),
+    threads: new Map(snapshot.records.map((record) => [record.sequence, record.thread])),
+  });
+
+  const opened = await readOpenedRecords(snapshot, keyStates, run.opener);
+
+  if (opened.unreadable.length > 0 && opened.unreadable.length === opened.attempted) {
+    return refuse([
+      {
+        code: 'key-wrong',
+        detail: 'the deployment key opens no sealed record; pass the key file of this v1 install',
+      },
+    ]);
+  }
+
+  const claims = {
+    importers: new Map<string, readonly string[]>([
+      ['history', historyTables],
+      ...run.importers.map((importer): [string, readonly string[]] => [
+        importer.name,
+        importer.tables,
+      ]),
+    ]),
+    excluded: excludedTables,
+  };
+
+  const refusals: Refusal[] = collectSourceRefusals(snapshot, keyStates, opened.unreadable, claims);
+
+  if (opened.malformed.length > 0) {
+    refusals.push({
+      code: 'source-damaged',
+      detail: `${String(opened.malformed.length)} records open with their key but do not hold v1 content (first: sequence ${String(opened.malformed[0])}); restore nixie.db from a backup`,
+    });
+  }
+
+  const source = buildV1Source(snapshot, databases.nixie);
+
+  if (refusals.length === 0) {
+    for (const importer of run.importers) {
+      const found = await importer.check(source);
+
+      refusals.push(...found);
+    }
+  }
+
+  if (refusals.length > 0) {
+    return refuse(refusals);
+  }
+
+  return { kind: 'checked', snapshot, keyStates, opened: opened.records, source };
+}
+
+function buildV1Source(snapshot: V1Snapshot, nixie: V1Database): V1Source {
+  return {
+    head: { recordedAtMs: snapshot.records.at(-1)?.recordedAtMs ?? 0 },
+    all: (text, ...params) => nixie.all(text, ...params),
+    get: (text, ...params) => nixie.get(text, ...params),
+  };
+}

@@ -1,0 +1,178 @@
+import type { JsonObject, JsonValue } from '@heynixie/events';
+import type { ImportRecord } from '@heynixie/events/import';
+import type { V1Record } from '../types.ts';
+import type { KeyState } from './collect-key-states.ts';
+
+// The sealed content of one readable v1 record, opened: its erasable fields and its attachments in
+// position order.
+export interface OpenedRecord {
+  readonly fields: JsonObject | null;
+  readonly attachments: readonly Uint8Array[];
+}
+
+interface HistoryActors {
+  readonly ownerID: string;
+  readonly assistantID: string;
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+// Keeps a v1 key ID as the event ID when it is a UUID that names exactly one record, so the event
+// keeps the identity v1 gave its content; every other record gets a fresh ID.
+export function pickEventIDs(
+  records: readonly V1Record[],
+  newID: () => string,
+): ReadonlyMap<number, string> {
+  const uses = new Map<string, number>();
+
+  for (const record of records) {
+    if (record.keyID !== null) {
+      uses.set(record.keyID, (uses.get(record.keyID) ?? 0) + 1);
+    }
+  }
+
+  return new Map(
+    records.map((record) => [
+      record.sequence,
+      record.keyID !== null && uuidPattern.test(record.keyID) && uses.get(record.keyID) === 1
+        ? record.keyID
+        : newID(),
+    ]),
+  );
+}
+
+export interface HistoryInputs {
+  readonly records: readonly V1Record[];
+  readonly eventIDs: ReadonlyMap<number, string>;
+  readonly keyStates: ReadonlyMap<number, KeyState>;
+  readonly opened: ReadonlyMap<number, OpenedRecord>;
+  readonly actors: HistoryActors;
+}
+
+export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
+  return inputs.records.map((record) => {
+    const eventID = getEventID(inputs.eventIDs, record.sequence);
+
+    const base = {
+      eventID,
+      seq: record.sequence,
+      atMs: record.recordedAtMs,
+      actorID: pickActorID(record, inputs.actors),
+      kind: `history.${record.kind}`,
+      subject:
+        record.thread === null
+          ? { type: 'history', id: String(record.sequence) }
+          : { type: 'thread', id: record.thread },
+      references:
+        record.parent === null
+          ? []
+          : [
+              {
+                role: 'parent',
+                target: { type: 'event', id: getEventID(inputs.eventIDs, record.parent) },
+              },
+            ],
+      open: buildOpenPart(record),
+    };
+
+    const state = record.keyID === null ? null : inputs.keyStates.get(record.sequence);
+
+    if (state === null || state?.kind === 'present') {
+      const content = inputs.opened.get(record.sequence) ?? { fields: null, attachments: [] };
+
+      return {
+        ...base,
+        content: {
+          kind: 'present',
+          payload: content.fields === null ? {} : { fields: content.fields },
+          attachments: content.attachments.map((bytes, position) => ({
+            attachmentID: `${eventID}:${String(position)}`,
+            bytes,
+          })),
+          ...(eventID === record.keyID ? { keyID: record.keyID } : {}),
+        },
+      };
+    }
+
+    if (state?.kind === 'forgotten') {
+      return { ...base, content: { kind: 'erased', erasedAtMs: state.erasedAtMs } };
+    }
+
+    if (state?.kind === 'discarded') {
+      return { ...base, content: { kind: 'erased', erasedAtMs: null } };
+    }
+
+    throw new Error(
+      `record ${String(record.sequence)} has no usable key; the source check must refuse it first`,
+    );
+  });
+}
+
+function getEventID(eventIDs: ReadonlyMap<number, string>, sequence: number): string {
+  const eventID = eventIDs.get(sequence);
+
+  if (eventID === undefined) {
+    throw new Error(`record ${String(sequence)} has no event ID`);
+  }
+
+  return eventID;
+}
+
+export const historySystemActorID = 'system/history';
+
+function pickActorID(record: V1Record, actors: HistoryActors): string {
+  if (record.contentSource === 'owner') {
+    return actors.ownerID;
+  }
+
+  if (record.kind.startsWith('model.') || record.kind.startsWith('tool_')) {
+    return actors.assistantID;
+  }
+
+  return historySystemActorID;
+}
+
+// v1 keeps these fields readable after a forget, so the import keeps them in the open part, which
+// erasure never reaches.
+function buildOpenPart(record: V1Record): JsonObject {
+  const v1: Record<string, JsonValue> = {
+    sequence: record.sequence,
+    kind: record.kind,
+    snapshotHash: record.snapshotHash,
+  };
+
+  const optional: Record<string, string | null> = {
+    stepKey: record.stepKey,
+    contentSource: record.contentSource,
+    decision: record.decision,
+    promptCause: record.promptCause,
+    personaVersion: record.personaVersion,
+    jobVersion: record.jobVersion,
+    proposalID: record.proposalID,
+    approvalID: record.approvalID,
+    actionHash: record.actionHash,
+    keyID: record.keyID,
+  };
+
+  for (const [name, value] of Object.entries(optional)) {
+    if (value !== null) {
+      v1[name] = value;
+    }
+  }
+
+  return { v1, payload: parseJsonObject(record.payload) };
+}
+
+function parseJsonObject(text: string): JsonObject {
+  const parsed: unknown = JSON.parse(text);
+
+  if (!isJsonObject(parsed)) {
+    throw new Error('a v1 payload is not a JSON object');
+  }
+
+  return parsed;
+}
+
+export function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
