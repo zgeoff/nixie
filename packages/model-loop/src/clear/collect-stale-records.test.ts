@@ -78,6 +78,7 @@ test('it clears every transcript record from before the forget and keeps structu
   expect(collectStaleRecords(records, [ctx.forget(10)])).toStrictEqual({
     forgetSeq: 10,
     eventIDs: ['e-1', 'e-2', 'e-4', 'e-5', 'e-6'],
+    untracedSummaries: 0,
   });
 });
 
@@ -103,6 +104,7 @@ test('it clears an answer a request that started before the forget wrote after i
   expect(collectStaleRecords(records, [ctx.forget(2)])).toStrictEqual({
     forgetSeq: 2,
     eventIDs: ['e-3', 'e-4', 'e-5'],
+    untracedSummaries: 0,
   });
 });
 
@@ -110,7 +112,14 @@ test('it keeps what a request that started after the forget wrote', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { seq: 2, kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [] },
+    {
+      seq: 2,
+      kind: 'renewed',
+      reason: 'forget',
+      afterMessageID: null,
+      sources: [],
+      untracedSummaries: 0,
+    },
     { seq: 3, kind: 'request-started', turnID: 't-1', requestID: 'r-1', purpose: 'turn' },
     {
       seq: 4,
@@ -142,6 +151,7 @@ test('it clears a summary of a write whose result the loop never saw', () => {
   expect(collectStaleRecords(records, [ctx.forget(2)])).toStrictEqual({
     forgetSeq: 2,
     eventIDs: ['e-1'],
+    untracedSummaries: 1,
   });
 });
 
@@ -159,6 +169,7 @@ test('it clears a copy written after the forget of the subject it copies', () =>
   expect(collectStaleRecords(records, [ctx.forget(1, ctx.message)])).toStrictEqual({
     forgetSeq: 1,
     eventIDs: ['e-2'],
+    untracedSummaries: 0,
   });
 });
 

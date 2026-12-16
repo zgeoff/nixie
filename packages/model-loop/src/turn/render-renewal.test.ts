@@ -8,6 +8,7 @@ function setupTest() {
     reason: 'forget',
     afterMessageID: null,
     sources: [],
+    untracedSummaries: 0,
     seq: 1,
     eventID: 'e-1',
     atMs: 1,

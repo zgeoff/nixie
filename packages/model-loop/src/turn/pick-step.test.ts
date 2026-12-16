@@ -417,7 +417,7 @@ test('it doubles the retry delay after a second failure in a row', () => {
 
 test('it renews a transcript that a forget cleared before the next request', () => {
   const ctx = setupTest();
-  const records = ctx.build(ctx.input(), { kind: 'cleared', forgetSeq: 1 });
+  const records = ctx.build(ctx.input(), { kind: 'cleared', forgetSeq: 1, untracedSummaries: 0 });
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'renew', turnID: 't-1' });
 });
@@ -427,8 +427,14 @@ test('it sends the request once a renewal follows the clear', () => {
 
   const records = ctx.build(
     ctx.input(),
-    { kind: 'cleared', forgetSeq: 1 },
-    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [ctx.source] },
+    { kind: 'cleared', forgetSeq: 1, untracedSummaries: 0 },
+    {
+      kind: 'renewed',
+      reason: 'forget',
+      afterMessageID: null,
+      sources: [ctx.source],
+      untracedSummaries: 0,
+    },
   );
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'request', turnID: 't-1' });
@@ -438,9 +444,9 @@ test('it renews again after a later clear', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'renewed', reason: 'import', afterMessageID: null, sources: [] },
+    { kind: 'renewed', reason: 'import', afterMessageID: null, sources: [], untracedSummaries: 0 },
     ctx.input(),
-    { kind: 'cleared', forgetSeq: 2 },
+    { kind: 'cleared', forgetSeq: 2, untracedSummaries: 0 },
   );
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({ kind: 'renew', turnID: 't-1' });
@@ -452,6 +458,7 @@ test('it answers the calls of an open round before it renews', () => {
   const records = ctx.build(ctx.input(), ctx.started('r-1'), ctx.calls('r-1', ['c-1']), {
     kind: 'cleared',
     forgetSeq: 3,
+    untracedSummaries: 0,
   });
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({

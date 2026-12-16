@@ -1,5 +1,6 @@
 import type { JsonObject } from '@heynixie/core';
 import { LOOP_KINDS } from '../constants.ts';
+import type { LoopRecord } from '../state/types.ts';
 import type { Thread, ThreadMessage } from '../types.ts';
 import { pickHistoryAnchor } from './pick-history-anchor.ts';
 import { pickHistoryEnd } from './pick-history-end.ts';
@@ -24,7 +25,12 @@ export async function runRenewal(run: StepRun): Promise<Moved> {
   const sources = recent.map((message) => ({ type: message.source.type, id: message.source.id }));
 
   writeLoopEvent(run, LOOP_KINDS.renewed, {
-    open: { reason: 'forget', afterMessageID: anchor, sources },
+    open: {
+      reason: 'forget',
+      afterMessageID: anchor,
+      sources,
+      untracedSummaries: countUntracedSummaries(run.records),
+    },
     payload: { messages: recent.map((message) => toHistoryItem(message)) },
     references: sources.map((target) => ({ role: 'copies', target })),
   });
@@ -65,6 +71,15 @@ async function readThreadMessages(
   }
 
   return messages;
+}
+
+// The summaries each clear since the last renewal dropped as untraced.
+function countUntracedSummaries(records: readonly LoopRecord[]): number {
+  const renewed = records.findLast((record) => record.kind === 'renewed');
+
+  return records
+    .filter((record) => record.kind === 'cleared' && record.seq > (renewed?.seq ?? 0))
+    .reduce((sum, record) => sum + (record.kind === 'cleared' ? record.untracedSummaries : 0), 0);
 }
 
 function toHistoryItem(message: ThreadMessage): JsonObject {

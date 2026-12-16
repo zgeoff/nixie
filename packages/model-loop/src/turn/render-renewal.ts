@@ -10,6 +10,9 @@ const RENEWAL_LEADS = {
     'nixie moved to a new version and kept this thread. These are its recent messages, oldest first:',
 } as const;
 
+const UNTRACED_NOTICE =
+  'Your summary of earlier messages is gone too, because it held a tool call nixie could not link to what it made.';
+
 // The renewal as one message: why the transcript reopened, then each message it holds.
 export function renderRenewal(record: LoopRecord, opened: Opened | undefined): string | null {
   if (record.kind !== 'renewed' || opened?.kind !== 'present') {
@@ -26,7 +29,9 @@ export function renderRenewal(record: LoopRecord, opened: Opened | undefined): s
       })
     : [];
 
-  return [RENEWAL_LEADS[record.reason], ...lines].join('\n\n');
+  const dropped = record.untracedSummaries > 0 ? [UNTRACED_NOTICE] : [];
+
+  return [RENEWAL_LEADS[record.reason], ...dropped, ...lines].join('\n\n');
 }
 
 // Each message with who it came from. A delivered message names its sender, so the model never

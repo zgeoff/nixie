@@ -35,7 +35,7 @@ test('it ends at the newest message read when the clear took the open turn too',
 
   const records = ctx.build(
     { kind: 'input', turnID: 't-1', messageID: 'm-3', source: ctx.source, erased: true },
-    { kind: 'cleared', forgetSeq: 2, erased: false },
+    { kind: 'cleared', forgetSeq: 2, untracedSummaries: 0, erased: false },
   );
 
   expect(pickHistoryEnd(records)).toStrictEqual({ messageID: 'm-3', isIncluded: true });

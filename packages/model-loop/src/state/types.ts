@@ -76,7 +76,11 @@ export type LoopRecord = RecordBase &
     | { readonly kind: 'interrupt'; readonly turnID: string }
 
     // The transcript before forgetSeq is erased, and the next request renews it.
-    | { readonly kind: 'cleared'; readonly forgetSeq: number }
+    | {
+        readonly kind: 'cleared';
+        readonly forgetSeq: number;
+        readonly untracedSummaries: number;
+      }
 
     // Opens a transcript with the thread's recent messages, read after afterMessageID.
     | {
@@ -84,5 +88,8 @@ export type LoopRecord = RecordBase &
         readonly reason: RenewalReason;
         readonly afterMessageID: string | null;
         readonly sources: readonly Ref[];
+
+        // Summaries the clears before it dropped because they held a call with no link.
+        readonly untracedSummaries: number;
       }
   );

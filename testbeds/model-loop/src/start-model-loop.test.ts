@@ -900,3 +900,58 @@ test('it clears an answer whose request started before a forget, and renews the 
     texts: [expect.stringContaining('A slow answer about oats.'), 'Again.'],
   });
 });
+
+test('it drops a later summary that inherits an untraced call at an unrelated forget, keeps the replies, and says so in the renewal', async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'the shed key is under the pot' } }] },
+      {
+        text: 'I may have noted it.',
+        usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'A note about the shed key may exist.' },
+      {
+        text: 'Okay.',
+        usage: { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      },
+      { text: 'Earlier: a shed key note may exist; then the owner checked in.' },
+      { text: 'Sure.' },
+      { text: 'Fine.' },
+    ],
+    { cutAfterCall: { count: 1 }, settings: { contextWindow: 1000, compactionThreshold: 0.8 } },
+  );
+
+  await ctx.host.say('Note where the shed key is.');
+  await ctx.host.runWorkers();
+  await ctx.host.restart();
+  await ctx.host.runWorkers();
+  await ctx.host.say('Anything else?');
+  await ctx.host.runWorkers();
+  await ctx.host.say('Still there?');
+  await ctx.host.runWorkers();
+
+  const noteID = await ctx.host.writeNote('buy oats');
+
+  await ctx.host.forgetNote(noteID);
+  await ctx.host.say('One more thing.');
+  await ctx.host.runWorkers();
+
+  const transcript = await ctx.host.readTranscript();
+
+  expect({
+    summaries: transcript
+      .filter((entry) => entry.kind === 'compacted')
+      .map((entry) => [entry.detail['unlinked'], entry.text]),
+    cleared: transcript.find((entry) => entry.kind === 'cleared')?.detail['untracedSummaries'],
+    renewal: ctx.readTexts(6)[0],
+    replies: await ctx.readReplies(),
+  }).toStrictEqual({
+    summaries: [
+      [true, null],
+      [true, null],
+    ],
+    cleared: 2,
+    renewal: expect.stringContaining('Your summary of earlier messages is gone too'),
+    replies: ['I may have noted it.', 'Okay.', 'Sure.', 'Fine.'],
+  });
+});

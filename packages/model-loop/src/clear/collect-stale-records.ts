@@ -5,6 +5,9 @@ import type { LoopRecord } from '../state/types.ts';
 export interface StaleRecords {
   readonly forgetSeq: number;
   readonly eventIDs: readonly string[];
+
+  // Summaries dropped only because they held a call with no link to what it made.
+  readonly untracedSummaries: number;
 }
 
 // The kinds that hold the transcript's words. A summary is kept unless it copies a forgotten
@@ -47,25 +50,35 @@ export function collectStaleRecords(
     ((record.kind === 'call-input' || record.kind === 'call-ended') &&
       earlyCalls.has(record.callID));
 
-  const eventIDs = records
-    .filter((record) => {
-      if (record.erased) {
-        return false;
-      }
+  const stale = records.filter((record) => {
+    if (record.erased) {
+      return false;
+    }
 
-      if (collectRefs(record).some((ref) => forgotten.has(toKey(ref)))) {
-        return true;
-      }
+    if (collectRefs(record).some((ref) => forgotten.has(toKey(ref)))) {
+      return true;
+    }
 
-      if (CLEARED_KINDS.has(record.kind)) {
-        return isEarly(record);
-      }
+    if (CLEARED_KINDS.has(record.kind)) {
+      return isEarly(record);
+    }
 
-      return record.kind === 'compacted' && record.unlinked && isEarly(record);
-    })
-    .map((record) => record.eventID);
+    return record.kind === 'compacted' && record.unlinked && isEarly(record);
+  });
 
-  return eventIDs.length === 0 ? null : { forgetSeq: cut, eventIDs };
+  if (stale.length === 0) {
+    return null;
+  }
+
+  return {
+    forgetSeq: cut,
+    eventIDs: stale.map((record) => record.eventID),
+    untracedSummaries: stale.filter(
+      (record) =>
+        record.kind === 'compacted' &&
+        !collectRefs(record).some((ref) => forgotten.has(toKey(ref))),
+    ).length,
+  };
 }
 
 function toKey(ref: Ref): string {

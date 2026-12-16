@@ -62,7 +62,14 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
       sources: [],
       erased: true,
     },
-    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [], erased: false },
+    {
+      kind: 'renewed',
+      reason: 'forget',
+      afterMessageID: null,
+      sources: [],
+      untracedSummaries: 0,
+      erased: false,
+    },
     {
       kind: 'call-ended',
       turnID: 't-2',

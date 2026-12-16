@@ -19,7 +19,7 @@ export function writeClearedThread(tx: WriteTx, threadID: string): void {
   }
 
   appendLoopEvent(tx, threadID, LOOP_KINDS.cleared, {
-    open: { forgetSeq: stale.forgetSeq },
+    open: { forgetSeq: stale.forgetSeq, untracedSummaries: stale.untracedSummaries },
     payload: {},
   });
 }
