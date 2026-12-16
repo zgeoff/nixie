@@ -44,3 +44,20 @@ test('it names the written item as the source of a remember or edit result, and 
     [[{ type: 'memory-item', id: 'item-a' }], []],
   ]);
 });
+
+test('it names no source for a retire, restore or pin result, which holds no item text', () => {
+  const changes = MEMORY_TOOL_SPECS.filter(
+    (spec) =>
+      spec.operation === 'memory.retire' ||
+      spec.operation === 'memory.restore' ||
+      spec.operation === 'memory.pin',
+  );
+
+  const written = { kind: 'written', itemID: 'item-a', shortID: 'k3v9x0q2ab', version: 3 };
+
+  expect(changes.map((spec) => spec.sources?.(written))).toStrictEqual([[], [], []]);
+});
+
+test('it declares the sources of every tool, so no call of its tools counts as untraced', () => {
+  expect(MEMORY_TOOL_SPECS.filter((spec) => spec.sources === undefined)).toStrictEqual([]);
+});

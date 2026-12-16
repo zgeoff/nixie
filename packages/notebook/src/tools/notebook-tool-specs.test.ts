@@ -209,3 +209,18 @@ test.each([
 
   expect(spec?.isPrivate?.(row.input, row.value) ?? false).toBe(row.expected);
 });
+
+test('it names no source for a retire or forget result, which holds no note text', () => {
+  const ends = NOTEBOOK_TOOL_SPECS.filter(
+    (spec) => spec.operation === 'notebook.retire' || spec.operation === 'notebook.forget',
+  );
+
+  expect(ends.map((spec) => spec.sources?.({ kind: 'retired', noteID: 'note-a' }))).toStrictEqual([
+    [],
+    [],
+  ]);
+});
+
+test('it declares the sources of every tool, so no call of its tools counts as untraced', () => {
+  expect(NOTEBOOK_TOOL_SPECS.filter((spec) => spec.sources === undefined)).toStrictEqual([]);
+});

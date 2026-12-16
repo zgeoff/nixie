@@ -212,6 +212,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_retire',
     operation: 'notebook.retire',
+    sources: () => [],
     description:
       'Retires a note you are done with but want to keep, so notebook_list and notebook_find ' +
       'leave it out unless asked for all. Use it for a note that no longer needs your attention, ' +
@@ -227,6 +228,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_forget',
     operation: 'notebook.forget',
+    sources: () => [],
     description:
       'Forgets one of your notes for good, with every version and every link from it. Use it ' +
       'for a note you no longer need. To keep a note out of the way, use notebook_retire. The ' +

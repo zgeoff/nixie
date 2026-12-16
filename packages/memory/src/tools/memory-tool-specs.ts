@@ -153,6 +153,7 @@ export const MEMORY_TOOL_SPECS: readonly MemoryToolSpec[] = [
   {
     name: 'memory_retire',
     operation: 'memory.retire',
+    sources: () => [],
     description:
       'Retires a memory item, which keeps it for history but takes it out of search and turns, and returns its version. Use it when a fact no longer holds. To bring it back, use memory_restore; to change it, use memory_edit.',
     inputSchema: {
@@ -165,6 +166,7 @@ export const MEMORY_TOOL_SPECS: readonly MemoryToolSpec[] = [
   {
     name: 'memory_restore',
     operation: 'memory.restore',
+    sources: () => [],
     description:
       'Brings a retired memory item back into search and turns, and returns its version. Use it when a retired fact holds again. It refuses an item whose until has passed; edit until first.',
     inputSchema: {
@@ -177,6 +179,7 @@ export const MEMORY_TOOL_SPECS: readonly MemoryToolSpec[] = [
   {
     name: 'memory_pin',
     operation: 'memory.pin',
+    sources: () => [],
     description:
       "Pins a memory item into every turn, or unpins it, and returns its version. Use it for a fact you need in nearly every conversation, such as the owner's name. It refuses a pin when the pinned items would pass their shared size budget; unpin another item first.",
     inputSchema: {
