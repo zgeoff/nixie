@@ -20,7 +20,7 @@ async function setupTest() {
     sandboxes.create({
       image: TEST_IMAGE,
       owner: 'sandbox-docker-test',
-      limits: { vcpus: 1, memoryMiB: 128, diskMiB: 16 },
+      limits: { vcpus: 1, memoryMiB: 128, diskMiB: 1024 },
       toolRoute,
     });
 
@@ -235,7 +235,7 @@ test('it removes every sandbox of an owner that a stopped host left behind', asy
   await ctx.sandboxes.adapter.create({
     image: TEST_IMAGE,
     owner: 'left-by-crash',
-    limits: { vcpus: 1, memoryMiB: 128, diskMiB: 16 },
+    limits: { vcpus: 1, memoryMiB: 128, diskMiB: 1024 },
     toolRoute: false,
   });
 

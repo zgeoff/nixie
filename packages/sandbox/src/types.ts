@@ -10,7 +10,8 @@ export interface SandboxSpec {
   // an image reference pinned by its digest
   readonly image: string;
 
-  // who the sandbox belongs to, so a restarted host can find and remove what it left
+  // who the sandbox belongs to, so a restarted host can find and remove what it left: 1 to 63 of
+  // a-z, 0-9, '.', '_' and '-', which impd takes as a label value
   readonly owner: string;
   readonly limits: SandboxLimits;
 

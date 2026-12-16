@@ -166,7 +166,7 @@ test('it refuses a guest request with no stand-in, or outside the base path, and
   const sandbox = await ctx.sandboxes.create({
     image: TEST_IMAGE,
     owner: 'broker-probe',
-    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 16 },
+    limits: { vcpus: 1, memoryMiB: 256, diskMiB: 1024 },
     toolRoute: true,
   });
 
@@ -264,7 +264,7 @@ test('it removes the model sandboxes a crashed host left when it starts', async 
   await ctx.sandboxes.adapter.create({
     image: TEST_IMAGE,
     owner: MODEL_GUEST_OWNER,
-    limits: { vcpus: 1, memoryMiB: 128, diskMiB: 16 },
+    limits: { vcpus: 1, memoryMiB: 128, diskMiB: 1024 },
     toolRoute: false,
   });
 

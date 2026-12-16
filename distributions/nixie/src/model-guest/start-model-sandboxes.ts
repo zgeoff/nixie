@@ -118,7 +118,7 @@ function openSessionSandbox(holder: Holder, sessionID: string): SessionSandbox {
   return held;
 }
 
-const LIMITS: SandboxLimits = { vcpus: 1, memoryMiB: 512, diskMiB: 64 };
+const LIMITS: SandboxLimits = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 };
 
 async function createSessionSandbox(plan: ModelSandboxesPlan): Promise<Sandbox> {
   const sandbox = await plan.sandboxes.create({

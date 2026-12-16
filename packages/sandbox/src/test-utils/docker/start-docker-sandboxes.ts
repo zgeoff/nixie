@@ -1,3 +1,4 @@
+import { requireSandboxSpec } from '../../sandbox/require-sandbox-spec.ts';
 import type { Sandbox, SandboxAdapter, SandboxSpec, ToolTargetResolver } from '../../types.ts';
 import type { RelayServer } from '../relay/serve-relay.ts';
 import { serveRelay } from '../relay/serve-relay.ts';
@@ -36,6 +37,8 @@ export function startDockerSandboxes(config: DockerSandboxesConfig): SandboxAdap
 }
 
 async function createSandbox(config: DockerSandboxesConfig, spec: SandboxSpec): Promise<Sandbox> {
+  requireSandboxSpec(spec);
+
   const id = crypto.randomUUID();
   const name = `nixie-sandbox-${id}`;
   const target = { dockerPath: config.dockerPath, container: name };
