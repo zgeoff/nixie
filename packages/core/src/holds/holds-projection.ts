@@ -1,8 +1,9 @@
 import type { EventEnvelope, JsonObject, ProjectedEvent, Projection, Sql } from '../types.ts';
 import { CORE_KINDS } from './core-kinds.ts';
 
-// Keeps core_holds from the log. Erasing a held event withdraws its hold, the same as a rebuild,
-// which never sees an erased payload.
+// Erasing a held event removes its row, which withdraws a pending hold and drops the row of a
+// settled one. A settlement is read from the envelope alone, so erasing its payload keeps the
+// verdict, live and in a rebuild.
 export const holdsProjection: Projection = {
   owner: 'core',
   name: 'holds',
@@ -10,6 +11,7 @@ export const holdsProjection: Projection = {
   kinds: Object.values(CORE_KINDS),
   reset: (sql) => {
     sql.run('DELETE FROM core_holds');
+    sql.run('DELETE FROM core_settlements');
   },
   apply: (sql, event) => {
     if (event.kind === CORE_KINDS.held) {
@@ -17,34 +19,37 @@ export const holdsProjection: Projection = {
     }
 
     if (event.kind === CORE_KINDS.settled) {
-      applySettled(sql, event);
+      writeSettlement(sql, event);
     }
   },
-  forget: (sql, envelope: EventEnvelope) => {
+  forget: (sql, envelope) => {
     if (envelope.kind === CORE_KINDS.held) {
       sql.run('DELETE FROM core_holds WHERE held_event_id = ?', envelope.eventID);
+    }
+
+    if (envelope.kind === CORE_KINDS.settled) {
+      writeSettlement(sql, envelope);
     }
   },
 };
 
+// Only structure: the input and the reason stay in the sealed payload.
 function applyHeld(sql: Sql, event: ProjectedEvent): void {
   const operation = readString(event.open, 'operation');
   const role = readString(event.open, 'actorRole');
-  const reason = readString(event.data, 'reason');
 
-  if (operation === null || role === null || reason === null) {
+  if (operation === null || role === null) {
     return;
   }
 
   sql.run(
-    `INSERT INTO core_holds (hold_id, held_event_id, actor_id, actor_role, operation, reason, at_ms)
-     VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (hold_id) DO NOTHING`,
+    `INSERT INTO core_holds (hold_id, held_event_id, actor_id, actor_role, operation, at_ms)
+     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (hold_id) DO NOTHING`,
     event.subject.id,
     event.eventID,
     event.actorID,
     role,
     operation,
-    reason,
     event.atMs,
   );
 }
@@ -59,21 +64,24 @@ function readString(value: JsonObject | null, key: string): string | null {
   return typeof field === 'string' ? field : null;
 }
 
-function applySettled(sql: Sql, event: ProjectedEvent): void {
-  const verdict = readString(event.open, 'verdict');
-  const outcome = readString(event.open, 'outcome');
+// The first settlement of a hold wins, so a replay writes the same row the live append did.
+function writeSettlement(sql: Sql, envelope: EventEnvelope): void {
+  const operation = readString(envelope.open, 'operation');
+  const verdict = readString(envelope.open, 'verdict');
+  const outcome = readString(envelope.open, 'outcome');
 
-  if ((verdict !== 'approve' && verdict !== 'reject') || outcome === null) {
+  if (operation === null || (verdict !== 'approve' && verdict !== 'reject') || outcome === null) {
     return;
   }
 
   sql.run(
-    `UPDATE core_holds SET verdict = ?, outcome = ?, settled_by = ?, settled_at_ms = ?
-     WHERE hold_id = ? AND verdict IS NULL`,
+    `INSERT INTO core_settlements (hold_id, operation, verdict, outcome, settled_by, settled_at_ms)
+     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (hold_id) DO NOTHING`,
+    envelope.subject.id,
+    operation,
     verdict,
     outcome,
-    event.actorID,
-    event.atMs,
-    event.subject.id,
+    envelope.actorID,
+    envelope.atMs,
   );
 }

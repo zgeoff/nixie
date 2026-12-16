@@ -12,6 +12,22 @@ test.each([
   ['two statements', 'SELECT 1; DELETE FROM garden_packets', false],
   ['a PRAGMA', 'PRAGMA query_only = 0', false],
   ['an ATTACH', "ATTACH 'other.db' AS other", false],
+  ['a semicolon inside a quoted value', "SELECT 'a;b' AS label", true],
+  ['a semicolon inside a quoted name', 'SELECT 1 AS "a;b"', true],
+  [
+    'a write word inside a value in a WITH',
+    "WITH item AS (SELECT 'update' AS label) SELECT * FROM item",
+    true,
+  ],
+  ['a quote doubled inside a value', "SELECT 'it''s; done' AS label", true],
+  ['a semicolon inside a comment', 'SELECT 1 -- one; two', true],
+  [
+    'a write word inside a block comment in a WITH',
+    'WITH x AS (SELECT 1) /* delete */ SELECT * FROM x',
+    true,
+  ],
+  ['a second statement after a quoted value', "SELECT 'a'; DELETE FROM garden_packets", false],
+  ['a value with no closing quote', "SELECT 'a; DELETE FROM garden_packets", false],
 ])('it judges %s', (_name, text, isRead) => {
   expect(isReadStatement(text)).toBe(isRead);
 });

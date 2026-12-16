@@ -4,6 +4,7 @@ import type {
   EventDraft,
   EventEnvelope,
   EventQuery,
+  JsonObject,
   JsonValue,
   KeyRing,
   Projection,
@@ -49,6 +50,11 @@ export interface Closable {
 
 // What an operation, a worker transaction and a receiver get. Reads see every table, only a SELECT
 // reads, and the caller parses the fields it reads. Writes happen only through append, whose projections run in this transaction.
+export type PayloadOpened =
+  | { readonly kind: 'present'; readonly payload: JsonObject }
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'damaged'; readonly detail: string };
+
 export interface WriteTx {
   readonly actor: Actor;
   readonly nowMs: number;
@@ -64,6 +70,10 @@ export interface WriteTx {
 
   // Runs work in a nested scope. A throw, or a returned promise, rolls back only work's writes.
   readonly attempt: <T>(work: (tx: WriteTx) => T) => Attempt<T>;
+
+  // Opens one event's sealed payload. Damage is a value, so a caller reports it and never drops
+  // it. Throws for an unknown event, and for an event no installed feature owns.
+  readonly readPayload: (eventID: string) => PayloadOpened;
 }
 
 export type Attempt<T> =

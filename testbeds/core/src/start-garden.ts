@@ -12,8 +12,8 @@ import type {
   Started,
   Store,
 } from '@heynixie/core';
-import { stageImport } from '@heynixie/core/import';
 import { openLocalKeyRing } from '@heynixie/events';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { garden } from './garden.ts';
 import type { GardenOperations, GardenOptions } from './garden.ts';
@@ -65,35 +65,60 @@ export interface GardenStart {
   readonly stopTimeoutMs?: number;
 }
 
-// Leaves the store as a process that stopped inside stageImport would: migrated, with no
-// installation row. The stop comes at the first transaction that starts after the core tables
-// committed.
-export function stopGardenImportPartway(place: GardenPlace): void {
+// Leaves the store holding a table and no installation row, as a build of core that migrated before
+// it recorded the installation could leave it after a crash.
+export function leaveGardenStorePartial(place: GardenPlace): void {
   const store = openGardenStore(place);
 
-  const stopping: Store = {
-    readCatalog: store.readCatalog.bind(store),
-    scrub: store.scrub.bind(store),
-    close: store.close.bind(store),
-    transaction: (work) => {
-      const catalog = store.transaction((sql) => store.readCatalog(sql));
+  try {
+    store.transaction((sql) => sql.run('CREATE TABLE garden_packets (packet_id TEXT PRIMARY KEY)'));
+  } finally {
+    store.close();
+  }
+}
 
-      if (catalog.some((entry) => entry.name === 'core_installation')) {
-        throw new Error('the import process stopped');
-      }
-
-      return store.transaction(work);
-    },
-  };
+// Every row of core's hold tables, for a test that compares live rows with a rebuild.
+export function readHoldTables(place: GardenPlace): unknown {
+  const store = openGardenStore(place);
 
   try {
-    stageImport({
-      store: stopping,
-      keyRing: openLocalKeyRing(place.rootKey),
-      features: [garden()],
-    });
-  } catch {
-    // The stop is the point: the store keeps whatever committed before it.
+    return store.transaction((sql) => ({
+      holds: sql.all('SELECT * FROM core_holds ORDER BY hold_id'),
+      settlements: sql.all('SELECT * FROM core_settlements ORDER BY hold_id'),
+    }));
+  } finally {
+    store.close();
+  }
+}
+
+// Damages one event's sealed payload on disk, as a bad sector would.
+export function damageGardenPayload(place: GardenPlace, eventID: string): void {
+  const store = openGardenStore(place);
+
+  try {
+    seedDamagedPayload(store, eventID);
+  } finally {
+    store.close();
+  }
+}
+
+// Leaves every projection due for a rebuild, so the next start replays the log into them.
+export function staleGardenProjections(place: GardenPlace): void {
+  const store = openGardenStore(place);
+
+  try {
+    seedStaleProjections(store);
+  } finally {
+    store.close();
+  }
+}
+
+// Loses the owner's actor rows, as a bad restore of the store could.
+export function loseGardenOwners(place: GardenPlace): void {
+  const store = openGardenStore(place);
+
+  try {
+    store.transaction((sql) => sql.run("DELETE FROM core_actors WHERE role = 'owner'"));
   } finally {
     store.close();
   }

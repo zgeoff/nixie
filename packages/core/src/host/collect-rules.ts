@@ -8,12 +8,14 @@ export type CollectedRules =
   | { readonly kind: 'collected'; readonly rules: ReadonlyMap<string, UntypedRule> }
   | { readonly kind: 'refused'; readonly issue: string };
 
-export function collectRules(policy: object): CollectedRules {
+// Reads the rule of each installed operation by name, so a rule the policy inherits, such as a class
+// method, counts the same as its own property.
+export function collectRules(policy: object, operationNames: Iterable<string>): CollectedRules {
   const rules = new Map<string, UntypedRule>();
 
-  const entries: [string, unknown][] = Object.entries(policy);
+  for (const name of operationNames) {
+    const rule: unknown = Reflect.get(policy, name);
 
-  for (const [name, rule] of entries) {
     if (rule === undefined) {
       continue;
     }

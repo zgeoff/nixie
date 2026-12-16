@@ -1,6 +1,7 @@
 import type { Schema } from '../types.ts';
 
-// core_holds is a projection of core.held and core.settled events. The installation and its actors
+// core_holds and core_settlements are a projection of core.held and core.settled events. A hold
+// is pending while it has a row in core_holds and none in core_settlements. The installation and its actors
 // are written once, by install or by an import.
 export const CORE_SCHEMA: Schema = {
   owner: 'core',
@@ -25,14 +26,15 @@ export const CORE_SCHEMA: Schema = {
           actor_id TEXT NOT NULL,
           actor_role TEXT NOT NULL,
           operation TEXT NOT NULL,
-          reason TEXT NOT NULL,
-          at_ms INTEGER NOT NULL,
-          verdict TEXT CHECK (verdict IN ('approve', 'reject')),
-          outcome TEXT,
-          settled_by TEXT,
-          settled_at_ms INTEGER,
-          CHECK ((verdict IS NULL) = (settled_by IS NULL)))`,
-        'CREATE INDEX core_holds_pending ON core_holds (at_ms) WHERE verdict IS NULL',
+          at_ms INTEGER NOT NULL)`,
+        'CREATE INDEX core_holds_at ON core_holds (at_ms)',
+        `CREATE TABLE core_settlements (
+          hold_id TEXT PRIMARY KEY,
+          operation TEXT NOT NULL,
+          verdict TEXT NOT NULL CHECK (verdict IN ('approve', 'reject')),
+          outcome TEXT NOT NULL,
+          settled_by TEXT NOT NULL,
+          settled_at_ms INTEGER NOT NULL)`,
       ],
     },
   ],

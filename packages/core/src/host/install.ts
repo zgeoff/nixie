@@ -1,13 +1,14 @@
-import { migrate } from '@heynixie/storage';
 import { describeError } from '../describe-error.ts';
 import { systemClock } from '../system-clock.ts';
 import type { Actor, AnyFeature, InstallPlan, Installed, Sql } from '../types.ts';
 import { buildHost } from './build-host.ts';
+import { migrateThenFinish } from './migrate-then-finish.ts';
+import type { Finish, MigratedThen } from './migrate-then-finish.ts';
 import { PARTIAL_STORE, readInstallation } from './read-installation.ts';
 
-// Migrates every schema, then records the installation and its actors as active. install runs only
-// on an empty store, so it never finishes a partial import. A refusal after migrate leaves a partial
-// store, which the operator moves aside and checks before running install again.
+// Migrates every schema and records the installation and its actors as active, all in one
+// transaction, so a refusal or failure leaves the store empty and install can run again. install
+// runs only on an empty store, so it never finishes a partial import.
 export function install<const Features extends readonly AnyFeature[]>(
   plan: InstallPlan<Features>,
   actors: readonly { readonly role: string }[],
@@ -39,61 +40,81 @@ export function install<const Features extends readonly AnyFeature[]>(
     };
   }
 
-  try {
-    const migrated = migrate(plan.store, host.schemas, clock.now());
+  let migrated: MigratedThen<Installed>;
 
-    if (migrated.kind === 'refused') {
-      return {
-        kind: 'refused',
-        reason: 'migrate',
-        detail: `${migrated.owner}: ${migrated.reason}: ${migrated.detail}`,
-      };
-    }
+  try {
+    migrated = migrateThenFinish(
+      plan.store,
+      host.schemas,
+      clock.now(),
+      (sql): Finish<Installed> => {
+        const current = readInstallation(plan.store, sql);
+
+        if (current.kind === 'staged' || current.kind === 'active') {
+          return {
+            kind: 'roll-back',
+            value: {
+              kind: 'refused',
+              reason: 'already-installed',
+              detail: `installation ${current.installationID} exists`,
+            },
+          };
+        }
+
+        const key = host.log.checkKeyRing(sql);
+
+        if (key.kind !== 'unbound') {
+          return {
+            kind: 'roll-back',
+            value: { kind: 'refused', reason: 'key', detail: `the log's key ring is ${key.kind}` },
+          };
+        }
+
+        host.log.bindKeyRing(sql);
+
+        const nowMs = clock.now();
+        const installationID = crypto.randomUUID();
+
+        sql.run(
+          'INSERT INTO core_installation (singleton, installation_id, created_at_ms, activated_at_ms) VALUES (1, ?, ?, ?)',
+          installationID,
+          nowMs,
+          nowMs,
+        );
+
+        const created = actors.map((actor) =>
+          writeActor(sql, { actorID: crypto.randomUUID(), role: actor.role }, nowMs),
+        );
+
+        const synced = host.log.syncProjections(sql);
+
+        if (synced.kind !== 'synced') {
+          return {
+            kind: 'roll-back',
+            value: {
+              kind: 'refused',
+              reason: 'migrate',
+              detail: `projection ${synced.owner}/${synced.name} could not sync`,
+            },
+          };
+        }
+
+        return { kind: 'commit', value: { kind: 'installed', installationID, actors: created } };
+      },
+    );
   } catch (error) {
     return { kind: 'refused', reason: 'migrate', detail: describeError(error) };
   }
 
-  return plan.store.transaction((sql): Installed => {
-    const current = readInstallation(plan.store, sql);
+  if (migrated.kind === 'refused') {
+    return {
+      kind: 'refused',
+      reason: 'migrate',
+      detail: `${migrated.owner}: ${migrated.reason}: ${migrated.detail}`,
+    };
+  }
 
-    if (current.kind === 'staged' || current.kind === 'active') {
-      return {
-        kind: 'refused',
-        reason: 'already-installed',
-        detail: `installation ${current.installationID} exists`,
-      };
-    }
-
-    const key = host.log.checkKeyRing(sql);
-
-    if (key.kind !== 'unbound') {
-      return { kind: 'refused', reason: 'key', detail: `the log's key ring is ${key.kind}` };
-    }
-
-    host.log.bindKeyRing(sql);
-
-    const nowMs = clock.now();
-    const installationID = crypto.randomUUID();
-
-    sql.run(
-      'INSERT INTO core_installation (singleton, installation_id, created_at_ms, activated_at_ms) VALUES (1, ?, ?, ?)',
-      installationID,
-      nowMs,
-      nowMs,
-    );
-
-    const created = actors.map((actor) =>
-      writeActor(sql, { actorID: crypto.randomUUID(), role: actor.role }, nowMs),
-    );
-
-    const synced = host.log.syncProjections(sql);
-
-    if (synced.kind !== 'synced') {
-      throw new Error(`projection ${synced.owner}/${synced.name} could not sync`);
-    }
-
-    return { kind: 'installed', installationID, actors: created };
-  });
+  return migrated.value;
 }
 
 const ROLE_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;

@@ -1,7 +1,8 @@
 import { describeError } from '../describe-error.ts';
 import { CORE_KINDS } from '../holds/core-kinds.ts';
-import { parseHoldRow } from '../holds/parse-hold-row.ts';
+import { findVerdict, parseHoldRow } from '../holds/parse-hold-row.ts';
 import type { HoldRow } from '../holds/parse-hold-row.ts';
+import { readHeldPayload } from '../holds/read-held-payload.ts';
 import type { OperationTable, OwnedOperation } from '../host/collect-operations.ts';
 import type { UntypedRule } from '../host/collect-rules.ts';
 import type { HandleScope } from '../host/create-handle-scope.ts';
@@ -18,6 +19,7 @@ import type {
   Hold,
   JsonValue,
   Parsed,
+  PayloadOpened,
   PolicyCall,
   Ref,
   Running,
@@ -67,16 +69,16 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
   const operations = config.operations;
   const clock = config.clock;
 
+  const featureNames: ReadonlySet<string> = new Set(config.features.map((feature) => feature.name));
   const abort = new AbortController();
-
-  const stopSignal = new Promise<typeof STOPPED>((resolve) => {
-    abort.signal.addEventListener('abort', () => resolve(STOPPED), { once: true });
-  });
-
   const inFlight = new Set<Promise<unknown>>();
   const passes = new Map<Promise<void>, string>();
 
   let admitting = true;
+
+  // Set once stop has waited out the passes. A pass that outlived the timeout then cannot write,
+  // so no erasure commits after the last scrub.
+  let sealed = false;
   let stopping: Promise<Shutdown> | null = null;
 
   const admit = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -94,11 +96,17 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
   // One transaction. Each WriteTx inside it shares the erasure count, so the store is scrubbed once
   // after the commit when anything erased.
   const transact = <T>(work: (scopeFor: (actor: Actor) => TxScope, sql: Sql) => T): T => {
+    if (sealed) {
+      throw new Error('the host stopped, so a pass that outlived the stop timeout cannot write');
+    }
+
     const nowMs = clock.now();
     const erasures = { count: 0 };
 
+    const opened = new Map<string, PayloadOpened>();
+
     const value = store.transaction((sql) =>
-      work((actor) => ({ log, actor, nowMs, erasures }), sql),
+      work((actor) => ({ log, actor, nowMs, features: featureNames, opened, erasures }), sql),
     );
 
     if (erasures.count > 0) {
@@ -166,33 +174,40 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return { kind: 'deny', reason: `no policy rule allows ${call.operation}` };
     }
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late: Decision = {
+      kind: 'deny',
+      reason: `the policy took longer than ${config.policyTimeoutMs} ms`,
+    };
 
-    const timeout = new Promise<Decision>((resolve) => {
-      timer = setTimeout(
-        () =>
-          resolve({
-            kind: 'deny',
-            reason: `the policy took longer than ${config.policyTimeoutMs} ms`,
-          }),
-        config.policyTimeoutMs,
-      );
-    });
+    const answered = Promise.withResolvers<Decision | typeof STOPPED>();
+    const onStop = () => answered.resolve(STOPPED);
+    const timer = setTimeout(() => answered.resolve(late), config.policyTimeoutMs);
 
-    const decided = (async (): Promise<Decision> => {
+    abort.signal.addEventListener('abort', onStop, { once: true });
+
+    const startedMs = performance.now();
+
+    void (async () => {
       try {
         const answer = await rule(call);
 
-        return parseDecision(answer);
+        // A timer cannot interrupt a rule that blocks the thread, so the deadline is checked again
+        // when the rule returns.
+        const tookMs = performance.now() - startedMs;
+        const decision = tookMs > config.policyTimeoutMs ? late : parseDecision(answer);
+
+        answered.resolve(decision);
       } catch (error) {
-        return { kind: 'deny', reason: `the policy failed: ${describeError(error)}` };
+        answered.resolve({ kind: 'deny', reason: `the policy failed: ${describeError(error)}` });
       }
     })();
 
     try {
-      return await Promise.race([decided, timeout, stopSignal]);
+      return await answered.promise;
     } finally {
       clearTimeout(timer);
+
+      abort.signal.removeEventListener('abort', onStop);
     }
   };
 
@@ -218,17 +233,17 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return copy;
     }
 
-    const judged = parseSafely(owned, copy.input);
+    // One parse, frozen: the policy judges the value the run gets, and neither can change it.
+    const parsed = parseSafely(owned, copy.input);
 
-    if (judged.kind === 'invalid') {
-      return judged;
+    if (parsed.kind === 'invalid') {
+      return parsed;
     }
 
+    const input = freezeDeep(parsed.input);
     const nowMs = clock.now();
 
-    const decision = await askPolicy(
-      Object.freeze({ actor, operation: name, input: freezeDeep(judged.input), nowMs }),
-    );
+    const decision = await askPolicy(Object.freeze({ actor, operation: name, input, nowMs }));
 
     if (decision === STOPPED || !admitting) {
       return { kind: 'stopped' };
@@ -249,17 +264,10 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return writeHold(actor, name, copy.input, decision.reason);
     }
 
-    // The run gets its own parse of the frozen copy, so nothing the rule did to its input reaches it.
-    const admitted = parseSafely(owned, copy.input);
-
-    if (admitted.kind === 'invalid') {
-      return admitted;
-    }
-
     try {
       return {
         kind: 'done',
-        value: transactAs(actor, (tx) => owned.operation.run(tx, admitted.input)),
+        value: transactAs(actor, (tx) => owned.operation.run(tx, input)),
       };
     } catch (error) {
       const reason = describeError(error);
@@ -299,7 +307,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     }
   };
 
-  // Claim, run and record commit together. Reading the row and appending core.settled in one
+  // Claim, run, record and erase commit together. Reading the rows and appending core.settled in one
   // synchronous transaction on the store's one writer means exactly one settlement wins.
   const settleHold = (settler: Actor, holdID: string, verdict: Verdict): Settlement => {
     if (!admitting) {
@@ -323,6 +331,14 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       }
 
       return transact((scopeFor, sql) => {
+        const earlier = findVerdict(
+          sql.get('SELECT verdict FROM core_settlements WHERE hold_id = ?', holdID),
+        );
+
+        if (earlier !== null) {
+          return { kind: 'already-settled' as const, verdict: earlier };
+        }
+
         const found = sql.get('SELECT * FROM core_holds WHERE hold_id = ?', holdID);
 
         if (found === undefined) {
@@ -330,10 +346,6 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         }
 
         const row = parseHoldRow(found);
-
-        if (row.verdict !== null) {
-          return { kind: 'already-settled' as const, verdict: row.verdict };
-        }
 
         const settlement: Settlement =
           verdict === 'reject'
@@ -348,6 +360,10 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
           open: { operation: row.operation, verdict, outcome: settlement.kind },
           payload: reason === null ? {} : { reason },
         });
+
+        // The settled hold needs neither its input nor its reason, which can quote what the actor
+        // sent. The envelope keeps the operation and the actor's role.
+        buildWriteTx(sql, scopeFor(owner)).erase({ eventID: row.heldEventID });
 
         return settlement;
       });
@@ -365,13 +381,17 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return { kind: 'invalid', issue: `${row.operation} is not installed` };
     }
 
-    const input = readHeldInput(log, sql, row.heldEventID);
+    const held = readHeldPayload(log, sql, row.heldEventID);
 
-    if (input.kind === 'invalid') {
-      return input;
+    if (held.kind === 'erased') {
+      return { kind: 'invalid', issue: 'the held input is no longer stored' };
     }
 
-    const parsed = parseSafely(owned, input.input);
+    if (held.kind === 'damaged') {
+      return { kind: 'invalid', issue: `the held input could not be opened: ${held.detail}` };
+    }
+
+    const parsed = parseSafely(owned, held.input);
 
     if (parsed.kind === 'invalid') {
       return parsed;
@@ -387,22 +407,32 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
   const readHolds = (): readonly Hold[] =>
     store.transaction((sql) =>
       sql
-        .all('SELECT * FROM core_holds WHERE verdict IS NULL ORDER BY at_ms, hold_id')
+        .all(
+          `SELECT * FROM core_holds AS hold WHERE NOT EXISTS
+             (SELECT 1 FROM core_settlements AS settled WHERE settled.hold_id = hold.hold_id)
+           ORDER BY hold.at_ms, hold.hold_id`,
+        )
         .map((row) => parseHoldRow(row))
         .flatMap((row) => {
-          const input = readHeldInput(log, sql, row.heldEventID);
+          const held = readHeldPayload(log, sql, row.heldEventID);
 
-          if (input.kind === 'invalid') {
+          if (held.kind === 'erased') {
             return [];
           }
+
+          // A damaged hold stays listed, so the owner sees it and can settle it.
+          const opened =
+            held.kind === 'present'
+              ? held
+              : { input: null, reason: `the held payload could not be opened: ${held.detail}` };
 
           return [
             Object.freeze({
               holdID: row.holdID,
               actor: row.actor,
               operation: row.operation,
-              input: input.input,
-              reason: row.reason,
+              input: opened.input,
+              reason: opened.reason,
               atMs: row.atMs,
             }),
           ];
@@ -465,6 +495,8 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       }
 
       const abandoned = await waitForPasses(passes, config.stopTimeoutMs);
+
+      sealed = true;
 
       scrubber.stop();
 
@@ -554,20 +586,6 @@ function readSettlementReason(settlement: Settlement): string | null {
   }
 
   return null;
-}
-
-function readHeldInput(log: EventLog, sql: Sql, heldEventID: string): Parsed<JsonValue> {
-  const read = log.readPayload(sql, heldEventID);
-
-  if (read.kind !== 'present') {
-    return { kind: 'invalid', issue: 'the held input is no longer stored' };
-  }
-
-  if (!Object.hasOwn(read.payload, 'input')) {
-    return { kind: 'invalid', issue: 'the held event has no input' };
-  }
-
-  return parsePlainData(read.payload['input']);
 }
 
 async function forgetWhenSettled(

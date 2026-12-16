@@ -1,13 +1,18 @@
 import { operation } from '@heynixie/core';
-import type { Feature, Operation, Parsed, Worker } from '@heynixie/core';
+import type { Feature, Operation, Parsed, PayloadOpened, Projection, Worker } from '@heynixie/core';
 
 export interface SowInput {
   readonly crop: string;
 }
 
-interface EraseInput {
-  readonly type: string;
-  readonly id: string;
+type EraseInput = { readonly eventID: string } | { readonly type: string; readonly id: string };
+
+interface EventInput {
+  readonly eventID: string;
+}
+
+interface StampInput {
+  readonly stamp: string;
 }
 
 export interface GardenOperations {
@@ -16,15 +21,54 @@ export interface GardenOperations {
   readonly 'garden.erase': Operation<EraseInput, readonly string[]>;
   readonly 'garden.sow-with-nettle': Operation<SowInput, string>;
   readonly 'garden.sow-later': Operation<SowInput, Promise<string>>;
+  readonly 'garden.stamp': Operation<StampInput, string>;
+  readonly 'garden.read-payload': Operation<EventInput, PayloadOpened>;
 }
 
 export interface GardenOptions {
   readonly weeder?: Worker;
+
+  // Makes the packets projection throw on reset, as a broken projection would.
+  readonly failsReset?: boolean;
+
+  // Leaves the packets projection out, as a plan that drops a projection would.
+  readonly leavesOutPackets?: boolean;
 }
 
 // A synthetic feature that exercises every part of the author surface. Sowing a nettle appends its
 // event and then throws, so a test can see the append roll back.
 export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
+  const packets: Projection = {
+    owner: 'garden',
+    name: 'packets',
+    version: '1',
+    kinds: ['garden.sown', 'garden.weeded'],
+    reset: (sql) => {
+      if (options.failsReset === true) {
+        throw new Error('the packets projection could not reset');
+      }
+
+      sql.run('DELETE FROM garden_packets');
+    },
+    apply: (sql, event) => {
+      const crop = event.data['crop'];
+
+      if (event.kind !== 'garden.sown' || typeof crop !== 'string') {
+        return;
+      }
+
+      sql.run(
+        'INSERT INTO garden_packets (packet_id, crop, sown_by) VALUES (?, ?, ?)',
+        event.subject.id,
+        crop,
+        event.actorID,
+      );
+    },
+    forget: (sql, event) => {
+      sql.run('DELETE FROM garden_packets WHERE packet_id = ?', event.subject.id);
+    },
+  };
+
   return {
     name: 'garden',
     schema: {
@@ -38,34 +82,7 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
         },
       ],
     },
-    projections: [
-      {
-        owner: 'garden',
-        name: 'packets',
-        version: '1',
-        kinds: ['garden.sown', 'garden.weeded'],
-        reset: (sql) => {
-          sql.run('DELETE FROM garden_packets');
-        },
-        apply: (sql, event) => {
-          const crop = event.data['crop'];
-
-          if (event.kind !== 'garden.sown' || typeof crop !== 'string') {
-            return;
-          }
-
-          sql.run(
-            'INSERT INTO garden_packets (packet_id, crop, sown_by) VALUES (?, ?, ?)',
-            event.subject.id,
-            crop,
-            event.actorID,
-          );
-        },
-        forget: (sql, event) => {
-          sql.run('DELETE FROM garden_packets WHERE packet_id = ?', event.subject.id);
-        },
-      },
-    ],
+    projections: options.leavesOutPackets === true ? [] : [packets],
     operations: {
       'garden.sow': operation({
         parse: parseSowInput,
@@ -86,11 +103,33 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
         },
       }),
 
-      // Erases any subject, such as a hold, so a test can forget what an actor sent.
+      // Erases one event, or every event of a subject such as a hold, so a test can forget what an
+      // actor sent.
       'garden.erase': operation({
         parse: parseEraseInput,
-        run: (tx, input: EraseInput) =>
-          tx.erase({ subject: { type: input.type, id: input.id } }).erasedEventIDs,
+        run: (tx, input: EraseInput) => {
+          const target = 'eventID' in input ? { eventID: input.eventID } : { subject: input };
+
+          return tx.erase(target).erasedEventIDs;
+        },
+      }),
+
+      // Opens any event's payload, so a test can see what readPayload answers.
+      'garden.read-payload': operation({
+        parse: (input: unknown) =>
+          typeof input === 'object' &&
+          input !== null &&
+          'eventID' in input &&
+          typeof input.eventID === 'string'
+            ? { kind: 'valid', input: { eventID: input.eventID } }
+            : { kind: 'invalid', issue: 'send { eventID } naming the event to open' },
+        run: (tx, input: EventInput) => tx.readPayload(input.eventID),
+      }),
+
+      // Its parse makes a new stamp each time it runs, so a test can see which parse the run got.
+      'garden.stamp': operation({
+        parse: () => ({ kind: 'valid', input: { stamp: crypto.randomUUID() } }),
+        run: (_tx, input: StampInput) => input.stamp,
       }),
 
       // Sows the crop, then tries a nettle in a nested scope that throws.
@@ -153,6 +192,12 @@ function parseSowInput(input: unknown): Parsed<SowInput> {
 }
 
 function parseEraseInput(input: unknown): Parsed<EraseInput> {
+  if (typeof input === 'object' && input !== null && 'eventID' in input) {
+    return typeof input.eventID === 'string'
+      ? { kind: 'valid', input: { eventID: input.eventID } }
+      : { kind: 'invalid', issue: 'send eventID as a string' };
+  }
+
   if (typeof input !== 'object' || input === null || !('type' in input) || !('id' in input)) {
     return { kind: 'invalid', issue: 'send { type, id } naming the subject to erase' };
   }

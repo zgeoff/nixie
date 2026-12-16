@@ -1,11 +1,18 @@
 import { describeError } from '../describe-error.ts';
-import type { Actor, Attempt, EventLog, Sql, WriteTx } from '../types.ts';
+import type { Actor, Attempt, EventLog, PayloadOpened, Sql, WriteTx } from '../types.ts';
+import { freezeDeep } from './freeze-deep.ts';
 import { isReadStatement } from './is-read-statement.ts';
 
 export interface TxScope {
   readonly log: EventLog;
   readonly actor: Actor;
   readonly nowMs: number;
+
+  // The name of each installed feature, whose events readPayload may open.
+  readonly features: ReadonlySet<string>;
+
+  // Payloads opened in this transaction, reused until it erases. Never kept across transactions.
+  readonly opened: Map<string, PayloadOpened>;
 
   // Set when the transaction erased, so core scrubs the store after it commits.
   readonly erasures: { count: number };
@@ -43,7 +50,22 @@ export function buildWriteTx(sql: Sql, scope: TxScope): WriteTx {
 
       scope.erasures.count += 1;
 
+      scope.opened.clear();
+
       return erased;
+    },
+    readPayload: (eventID) => {
+      const reused = scope.opened.get(eventID);
+
+      if (reused !== undefined) {
+        return reused;
+      }
+
+      const opened = freezeDeep(openPayload(sql, scope, eventID));
+
+      scope.opened.set(eventID, opened);
+
+      return opened;
     },
     attempt: <T>(work: (inner: WriteTx) => T): Attempt<T> => {
       try {
@@ -62,6 +84,60 @@ export function buildWriteTx(sql: Sql, scope: TxScope): WriteTx {
 function refuseWrite(text: string): void {
   if (!isReadStatement(text)) {
     throw new Error('read with a SELECT, and write only by appending an event');
+  }
+}
+
+function openPayload(sql: Sql, scope: TxScope, eventID: string): PayloadOpened {
+  let kind: string;
+
+  try {
+    const envelope = scope.log.readEvent(sql, eventID);
+
+    if (envelope === null) {
+      throw new UnknownEventError(eventID);
+    }
+
+    kind = envelope.kind;
+  } catch (error) {
+    if (error instanceof UnknownEventError) {
+      throw error;
+    }
+
+    return { kind: 'damaged', detail: describeError(error) };
+  }
+
+  const [prefix = ''] = kind.split('.');
+
+  if (!scope.features.has(prefix)) {
+    throw new Error(`open the payload of an installed feature's event, not a ${kind} event`);
+  }
+
+  try {
+    const read = scope.log.readPayload(sql, eventID);
+
+    if (read.kind === 'present') {
+      return { kind: 'present', payload: read.payload };
+    }
+
+    if (read.kind === 'erased') {
+      return { kind: 'erased' };
+    }
+
+    throw new UnknownEventError(eventID);
+  } catch (error) {
+    if (error instanceof UnknownEventError) {
+      throw error;
+    }
+
+    return { kind: 'damaged', detail: describeError(error) };
+  }
+}
+
+class UnknownEventError extends Error {
+  override readonly name = 'UnknownEventError';
+
+  constructor(eventID: string) {
+    super(`open the payload of an event in the log, not ${eventID}`);
   }
 }
 

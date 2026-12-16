@@ -57,16 +57,16 @@ function startPlan<Features extends readonly AnyFeature[]>(
 ): Promise<Started<OperationsOf<Features>>> {
   const store = plan.store;
   const clock = plan.clock ?? systemClock;
-  const collected = collectRules(plan.policy);
-
-  if (collected.kind === 'refused') {
-    return failStart(handles, 'check', collected.issue);
-  }
-
-  const host = buildHost(plan.features, plan.keyRing, [...collected.rules.keys()]);
+  const host = buildHost(plan.features, plan.keyRing, Object.keys(plan.policy));
 
   if (host.kind === 'refused') {
     return failStart(handles, 'check', host.issue);
+  }
+
+  const collected = collectRules(plan.policy, host.operations.keys());
+
+  if (collected.kind === 'refused') {
+    return failStart(handles, 'check', collected.issue);
   }
 
   const found = store.transaction((sql) => {
@@ -93,6 +93,15 @@ function startPlan<Features extends readonly AnyFeature[]>(
       return {
         kind: 'refused' as const,
         issue: 'not-activated: an import staged this store and never activated it',
+      };
+    }
+
+    // A bad restore can keep the installation and lose its actors. Without an owner no hold could
+    // settle, so start refuses before any call or worker runs.
+    if (sql.get("SELECT 1 FROM core_actors WHERE role = 'owner' LIMIT 1") === undefined) {
+      return {
+        kind: 'refused' as const,
+        issue: 'no-owner: the installation has no owner actor; restore the actors from a backup',
       };
     }
 

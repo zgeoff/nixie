@@ -1,8 +1,9 @@
-import { migrate } from '@heynixie/storage';
 import { describeError } from '../describe-error.ts';
 import { CORE_KINDS } from '../holds/core-kinds.ts';
 import { buildHost } from '../host/build-host.ts';
 import { writeActor } from '../host/install.ts';
+import { migrateThenFinish } from '../host/migrate-then-finish.ts';
+import type { Finish, MigratedThen } from '../host/migrate-then-finish.ts';
 import { PARTIAL_STORE, readInstallation } from '../host/read-installation.ts';
 import { systemClock } from '../system-clock.ts';
 import type { Actor, AnyFeature, EventLog, Plan, Sql } from '../types.ts';
@@ -12,7 +13,6 @@ export interface StagedHold {
   readonly heldEventID: string;
   readonly actor: Actor;
   readonly operation: string;
-  readonly reason: string;
   readonly atMs: number;
 }
 
@@ -32,6 +32,10 @@ export interface StagedImport {
   readonly hold: (sql: Sql, hold: StagedHold) => void;
   readonly activate: (summary: ImportSummary) => { readonly installationID: string };
 }
+
+type StageStep =
+  | { readonly kind: 'staged'; readonly installationID: string }
+  | { readonly kind: 'refused'; readonly reason: string };
 
 export type StageResult = StagedImport | { readonly kind: 'refused'; readonly reason: string };
 
@@ -61,44 +65,56 @@ export function stageImport<const Features extends readonly AnyFeature[]>(
     };
   }
 
-  try {
-    const migrated = migrate(store, host.schemas, systemClock.now());
+  // The staged row commits with the schema, so a crash leaves the store empty or staged, never
+  // migrated with no installation.
+  let migrated: MigratedThen<StageStep>;
 
-    if (migrated.kind === 'refused') {
-      return {
-        kind: 'refused',
-        reason: `migrate: ${migrated.owner}: ${migrated.reason}: ${migrated.detail}`,
-      };
-    }
+  try {
+    migrated = migrateThenFinish(
+      store,
+      host.schemas,
+      systemClock.now(),
+      (sql): Finish<StageStep> => {
+        const current = readInstallation(store, sql).kind;
+
+        if (current === 'staged' || current === 'active') {
+          return { kind: 'roll-back', value: { kind: 'refused', reason: 'already-installed' } };
+        }
+
+        const key = log.checkKeyRing(sql);
+
+        if (key.kind !== 'unbound') {
+          return {
+            kind: 'roll-back',
+            value: { kind: 'refused', reason: `key: the log's key ring is ${key.kind}` },
+          };
+        }
+
+        log.bindKeyRing(sql);
+
+        const installationID = crypto.randomUUID();
+
+        sql.run(
+          'INSERT INTO core_installation (singleton, installation_id, created_at_ms) VALUES (1, ?, ?)',
+          installationID,
+          systemClock.now(),
+        );
+
+        return { kind: 'commit', value: { kind: 'staged', installationID } };
+      },
+    );
   } catch (error) {
     return { kind: 'refused', reason: `migrate: ${describeError(error)}` };
   }
 
-  const staged = store.transaction((sql) => {
-    const current = readInstallation(store, sql).kind;
+  if (migrated.kind === 'refused') {
+    return {
+      kind: 'refused',
+      reason: `migrate: ${migrated.owner}: ${migrated.reason}: ${migrated.detail}`,
+    };
+  }
 
-    if (current === 'staged' || current === 'active') {
-      return { kind: 'refused' as const, reason: 'already-installed' };
-    }
-
-    const key = log.checkKeyRing(sql);
-
-    if (key.kind !== 'unbound') {
-      return { kind: 'refused' as const, reason: `key: the log's key ring is ${key.kind}` };
-    }
-
-    log.bindKeyRing(sql);
-
-    const installationID = crypto.randomUUID();
-
-    sql.run(
-      'INSERT INTO core_installation (singleton, installation_id, created_at_ms) VALUES (1, ?, ?)',
-      installationID,
-      systemClock.now(),
-    );
-
-    return { kind: 'staged' as const, installationID };
-  });
+  const staged = migrated.value;
 
   if (staged.kind === 'refused') {
     return staged;
@@ -152,14 +168,13 @@ export function stageImport<const Features extends readonly AnyFeature[]>(
       }
 
       sql.run(
-        `INSERT INTO core_holds (hold_id, held_event_id, actor_id, actor_role, operation, reason, at_ms)
-         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (hold_id) DO NOTHING`,
+        `INSERT INTO core_holds (hold_id, held_event_id, actor_id, actor_role, operation, at_ms)
+         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (hold_id) DO NOTHING`,
         hold.holdID,
         hold.heldEventID,
         hold.actor.actorID,
         hold.actor.role,
         hold.operation,
-        hold.reason,
         hold.atMs,
       );
     },

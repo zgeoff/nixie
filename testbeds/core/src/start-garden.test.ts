@@ -9,13 +9,17 @@ import { garden } from './garden.ts';
 import type { GardenOperations, SowInput } from './garden.ts';
 import {
   createGardenPlace,
+  damageGardenPayload,
   installGarden,
   installGardenOrThrow,
+  leaveGardenStorePartial,
+  loseGardenOwners,
   openGardenStore,
   readGardenFiles,
+  readHoldTables,
+  staleGardenProjections,
   startGarden,
   startRunningGarden,
-  stopGardenImportPartway,
 } from './start-garden.ts';
 import type { GardenStart } from './start-garden.ts';
 
@@ -33,6 +37,8 @@ function setupTest() {
     'garden.erase': () => ({ kind: 'allow' }),
     'garden.sow-with-nettle': () => ({ kind: 'allow' }),
     'garden.sow-later': () => ({ kind: 'allow' }),
+    'garden.stamp': () => ({ kind: 'allow' }),
+    'garden.read-payload': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -89,11 +95,11 @@ test('#start refuses a store that was never installed and closes it', async () =
   });
 });
 
-test('#install refuses a store that an import left part way, so a fresh install never finishes it', () => {
+test('#install refuses a store that holds tables but no installation', () => {
   const place = createGardenPlace();
 
   onTestFinished(() => place.remove());
-  stopGardenImportPartway(place);
+  leaveGardenStorePartial(place);
 
   const installed = installGarden(place, manualClock(0));
 
@@ -105,11 +111,11 @@ test('#install refuses a store that an import left part way, so a fresh install 
   });
 });
 
-test('#start refuses a store that an import left part way and closes it', async () => {
+test('#start refuses a store that holds tables but no installation, and closes it', async () => {
   const place = createGardenPlace();
 
   onTestFinished(() => place.remove());
-  stopGardenImportPartway(place);
+  leaveGardenStorePartial(place);
 
   const started = await startGarden(place, { clock: manualClock(0), policy: {} });
 
@@ -513,6 +519,7 @@ test('#settle approves a hold once, running it as the actor who asked', async ()
     ['core.held', ctx.assistant.actorID],
     ['garden.sown', ctx.assistant.actorID],
     ['core.settled', ctx.owner.actorID],
+    ['events.erased', ctx.owner.actorID],
   ]);
 });
 
@@ -566,6 +573,7 @@ test('#settle rejects a hold without running it', async () => {
   expect(running.history({}).map((event) => [event.kind, event.open])).toStrictEqual([
     ['core.held', { operation: 'garden.sow', actorRole: 'assistant' }],
     ['core.settled', { operation: 'garden.sow', verdict: 'reject', outcome: 'rejected' }],
+    ['events.erased', { count: 1 }],
   ]);
 });
 
@@ -621,6 +629,7 @@ test('#settle records a failed run once, rolls back its writes, and refuses a se
   expect(running.history({}).map((event) => [event.kind, event.open])).toStrictEqual([
     ['core.held', { operation: 'garden.sow', actorRole: 'assistant' }],
     ['core.settled', { operation: 'garden.sow', verdict: 'approve', outcome: 'failed' }],
+    ['events.erased', { count: 1 }],
   ]);
 });
 
@@ -886,9 +895,7 @@ test('#start scrubs the store before it admits a call, and each erasure scrubs a
     const store = await scope.open('store', () => openGardenStore(ctx.place));
 
     const counted = {
-      transaction: store.transaction.bind(store),
-      readCatalog: store.readCatalog.bind(store),
-      close: store.close.bind(store),
+      ...store,
       scrub: () => {
         scrubs.push('scrub');
         store.scrub();
@@ -934,9 +941,7 @@ test('#cleanup reports a failed scrub as pending, and a retry clears it with no 
     const store = await scope.open('store', () => openGardenStore(ctx.place));
 
     const busy = {
-      transaction: store.transaction.bind(store),
-      readCatalog: store.readCatalog.bind(store),
-      close: store.close.bind(store),
+      ...store,
       scrub: () => {
         const failure = failures.shift();
 
@@ -994,8 +999,7 @@ test('#stop scrubs a pending cleanup once more before it closes the store', asyn
       const store = openGardenStore(ctx.place);
 
       return Promise.resolve({
-        transaction: store.transaction.bind(store),
-        readCatalog: store.readCatalog.bind(store),
+        ...store,
         close: () => {
           steps.push('closed');
           store.close();
@@ -1077,4 +1081,378 @@ test('#cleanup clears erased text from the files once a busy reader lets go, wit
       onDisk: false,
     },
   );
+});
+
+test('#settle answers already-settled after a rebuild, even when the settlement payload was erased', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'check the crop' }) },
+  });
+
+  const held = await running.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+
+  await running.settle(ctx.owner, holdID, 'approve');
+
+  const settledID =
+    running
+      .history({ subject: { type: 'hold', id: holdID } })
+      .find((event) => event.kind === 'core.settled')?.eventID ?? '';
+
+  await running.client(ctx.owner, ['garden.erase']).call('garden.erase', { eventID: settledID });
+  await running.stop();
+
+  staleGardenProjections(ctx.place);
+
+  const rebuilt = await ctx.startWith({ policy: ctx.allowAll });
+  const second = await rebuilt.settle(ctx.owner, holdID, 'approve');
+  const count = await rebuilt.client(ctx.owner, ['garden.count']).call('garden.count', {});
+
+  expect({ second, count }).toStrictEqual({
+    second: { kind: 'already-settled', verdict: 'approve' },
+    count: { kind: 'done', value: 1 },
+  });
+});
+
+test('#settle erases the held input and removes the hold reason once the hold settles', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': () => ({ kind: 'hold', reason: 'check the crop tansy-4be2' }),
+    },
+  });
+
+  const held = await running.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+
+  await running.settle(ctx.owner, holdID, 'reject');
+
+  const heldEvent = running
+    .history({ subject: { type: 'hold', id: holdID } })
+    .find((event) => event.kind === 'core.held');
+
+  expect({
+    payload: heldEvent?.payload.kind,
+    open: heldEvent?.open,
+    reasonOnDisk: readGardenFiles(ctx.place).includes('tansy-4be2'),
+  }).toStrictEqual({
+    payload: 'erased',
+    open: { operation: 'garden.sow', actorRole: 'owner' },
+    reasonOnDisk: false,
+  });
+});
+
+test('#stop refuses a write from a worker pass that outlived the stop timeout', async () => {
+  const ctx = setupTest();
+  const gate = Promise.withResolvers<undefined>();
+  const write = Promise.withResolvers<unknown>();
+
+  const weeder: Worker = {
+    name: 'weeder',
+    everyMs: 60_000,
+    run: async (work) => {
+      await gate.promise;
+
+      write.resolve(
+        new Promise((resolve) => {
+          resolve(work.transaction((tx) => tx.erase({ subject: { type: 'packet', id: 'any' } })));
+        }),
+      );
+    },
+  };
+
+  const running = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: { weeder },
+    stopTimeoutMs: 10,
+  });
+
+  await running.stop();
+
+  gate.resolve(undefined);
+
+  await expect(write.promise).rejects.toThrow(
+    'the host stopped, so a pass that outlived the stop timeout cannot write',
+  );
+});
+
+test('#start refuses an active store whose owner actors are gone, and closes it', async () => {
+  const ctx = setupTest();
+
+  loseGardenOwners(ctx.place);
+
+  const started = await ctx.startRaw({ policy: ctx.allowAll });
+
+  expect(started).toStrictEqual({
+    kind: 'failed',
+    step: 'check',
+    error: 'no-owner: the installation has no owner actor; restore the actors from a backup',
+    closed: ['store'],
+  });
+});
+
+test('#call runs the operation with the same parsed input the policy judged', async () => {
+  const ctx = setupTest();
+  const judged: string[] = [];
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.stamp': (call) => {
+        judged.push(call.input.stamp);
+
+        return { kind: 'allow' };
+      },
+    },
+  });
+
+  const stamped = await running
+    .client(ctx.owner, ['garden.stamp'])
+    .call('garden.stamp', { stamp: 'the caller sent this' });
+
+  expect({ stamped, judged }).toStrictEqual({
+    stamped: { kind: 'done', value: String(judged[0]) },
+    judged: [expect.any(String)],
+  });
+});
+
+test('#call denies a call whose synchronous rule returned after the policy timeout', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policyTimeoutMs: 5,
+    policy: {
+      ...ctx.allowAll,
+      'garden.count': () => {
+        const untilMs = performance.now() + 30;
+
+        while (performance.now() < untilMs) {
+          // A rule that blocks the thread past its deadline.
+        }
+
+        return { kind: 'allow' };
+      },
+    },
+  });
+
+  const counted = await running.client(ctx.owner, ['garden.count']).call('garden.count', {});
+
+  expect(counted).toStrictEqual({ kind: 'denied', reason: 'the policy took longer than 5 ms' });
+});
+
+test('#start returns failed when the build throws a value with no prototype', async () => {
+  const started = await start(() => Promise.reject(Object.create(null)));
+
+  expect(started).toStrictEqual({
+    kind: 'failed',
+    step: 'build',
+    error: 'a thrown value that could not be described',
+    closed: [],
+  });
+});
+
+test('#install succeeds on a store where an earlier install failed after migrating', () => {
+  const place = createGardenPlace();
+
+  onTestFinished(() => place.remove());
+  installGarden(place, manualClock(0), [garden({ failsReset: true })]);
+
+  const installed = installGarden(place, manualClock(0));
+
+  expect(installed).toStrictEqual({
+    kind: 'installed',
+    installationID: expect.any(String),
+    actors: [
+      { actorID: expect.any(String), role: 'owner' },
+      { actorID: expect.any(String), role: 'assistant' },
+    ],
+  });
+});
+
+test('#call fails an erase that a projection left out of the plan would miss, until the plan installs it again', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.startWith({ policy: ctx.allowAll });
+  const sown = await first.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const packetID = sown.kind === 'done' ? sown.value.packetID : '';
+
+  await first.stop();
+
+  const without = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: { leavesOutPackets: true },
+  });
+
+  const refused = await without
+    .client(ctx.owner, ['garden.erase'])
+    .call('garden.erase', { type: 'packet', id: packetID });
+
+  await without.stop();
+
+  const restored = await ctx.startWith({ policy: ctx.allowAll });
+
+  const erased = await restored
+    .client(ctx.owner, ['garden.erase'])
+    .call('garden.erase', { type: 'packet', id: packetID });
+
+  expect({ refused, erased }).toStrictEqual({
+    refused: {
+      kind: 'failed',
+      reason:
+        'cannot erase: projection garden/packets read garden.sown events and is not installed, so a copy may stay in its rows; install it, sync, and erase again',
+    },
+    erased: { kind: 'done', value: [expect.any(String)] },
+  });
+});
+
+test('#settle leaves the same hold rows live as a rebuild makes, after the settlement event is erased', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'check the crop' }) },
+  });
+
+  const settled = await running
+    .client(ctx.owner, ['garden.sow'])
+    .call('garden.sow', { crop: 'bean' });
+
+  const pending = await running
+    .client(ctx.owner, ['garden.sow'])
+    .call('garden.sow', { crop: 'leek' });
+
+  const settledID = settled.kind === 'held' ? settled.holdID : '';
+
+  await running.settle(ctx.owner, settledID, 'approve');
+
+  const settlementEventID =
+    running
+      .history({ subject: { type: 'hold', id: settledID } })
+      .find((event) => event.kind === 'core.settled')?.eventID ?? '';
+
+  await running
+    .client(ctx.owner, ['garden.erase'])
+    .call('garden.erase', { eventID: settlementEventID });
+
+  await running.stop();
+
+  const live = readHoldTables(ctx.place);
+
+  staleGardenProjections(ctx.place);
+
+  const rebuilt = await ctx.startWith({ policy: ctx.allowAll });
+
+  await rebuilt.stop();
+
+  const afterRebuild = readHoldTables(ctx.place);
+
+  expect({ pendingKind: pending.kind, afterRebuild }).toStrictEqual({
+    pendingKind: 'held',
+    afterRebuild: live,
+  });
+});
+
+test('#holds reads a hold reason and input back while neither is in the files on disk', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': () => ({ kind: 'hold', reason: 'ask about borage-c81f' }),
+    },
+  });
+
+  await running.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'yarrow-5d3a' });
+
+  const holds = running.holds();
+  const files = readGardenFiles(ctx.place);
+
+  expect({
+    holds: holds.map((hold) => [hold.input, hold.reason]),
+    onDisk: [files.includes('yarrow-5d3a'), files.includes('borage-c81f')],
+  }).toStrictEqual({
+    holds: [[{ crop: 'yarrow-5d3a' }, 'ask about borage-c81f']],
+    onDisk: [false, false],
+  });
+});
+
+test('#readPayload opens a present payload, and reports an erased one', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+  const sown = await running.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const packetID = sown.kind === 'done' ? sown.value.packetID : '';
+  const eventID = running.history({ subject: { type: 'packet', id: packetID } })[0]?.eventID ?? '';
+  const reader = running.client(ctx.owner, ['garden.read-payload', 'garden.erase']);
+
+  const present = await reader.call('garden.read-payload', { eventID });
+
+  await reader.call('garden.erase', { eventID });
+
+  const erased = await reader.call('garden.read-payload', { eventID });
+
+  expect({ present, erased }).toStrictEqual({
+    present: { kind: 'done', value: { kind: 'present', payload: { crop: 'bean' } } },
+    erased: { kind: 'done', value: { kind: 'erased' } },
+  });
+});
+
+test('#readPayload reports a damaged payload as a value naming the event', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.startWith({ policy: ctx.allowAll });
+  const sown = await first.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const packetID = sown.kind === 'done' ? sown.value.packetID : '';
+  const eventID = first.history({ subject: { type: 'packet', id: packetID } })[0]?.eventID ?? '';
+
+  await first.stop();
+
+  damageGardenPayload(ctx.place, eventID);
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const opened = await running
+    .client(ctx.owner, ['garden.read-payload'])
+    .call('garden.read-payload', { eventID });
+
+  expect(opened).toStrictEqual({
+    kind: 'done',
+    value: { kind: 'damaged', detail: expect.stringContaining(eventID) },
+  });
+});
+
+test.each([
+  ['core', 'core'],
+  ['an unknown ID', 'unknown'],
+])('#readPayload refuses an event of %s', async (_name, which) => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'check' }) },
+  });
+
+  const held = await running.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+  const coreEventID = running.history({ subject: { type: 'hold', id: holdID } })[0]?.eventID ?? '';
+  const eventID = which === 'core' ? coreEventID : crypto.randomUUID();
+
+  const opened = await running
+    .client(ctx.owner, ['garden.read-payload'])
+    .call('garden.read-payload', { eventID });
+
+  expect(opened).toStrictEqual({
+    kind: 'failed',
+    reason:
+      which === 'core'
+        ? "open the payload of an installed feature's event, not a core.held event"
+        : `open the payload of an event in the log, not ${eventID}`,
+  });
 });
