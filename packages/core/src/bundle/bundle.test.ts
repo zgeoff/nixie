@@ -125,3 +125,9 @@ test('it refuses a resource that a second bundle declares', () => {
 
   expect(() => bundle({ features: [notes], resources: [store] })).toThrow('belongs to one bundle');
 });
+
+test('it types a part that carries ops as no bundle', () => {
+  const garden = bundle({ features: [] });
+
+  expectTypeOf({ ...garden, ops: {} }).not.toExtend<typeof garden>();
+});

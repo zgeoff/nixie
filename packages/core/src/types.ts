@@ -41,6 +41,9 @@ export interface Bundle<X extends object = object, L extends Feature = Feature> 
   readonly exports: X;
   readonly resources: readonly Closable[];
   readonly attach: readonly AttachHook[];
+
+  // a part with ops is a feature, so a bundle may never carry them
+  readonly ops?: never;
 }
 
 export type Part = Feature | Bundle;
