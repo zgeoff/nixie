@@ -66,8 +66,6 @@
 - [Run nixie on Kubernetes](guides/kubernetes.md)
 - [Vendor a skill](guides/vendoring-a-skill.md)
 - [Override a prompt](guides/overriding-a-prompt.md)
-- [Take notes and tidy memory with tasks](guides/taking-notes-with-a-task.md)
-- [Connect a Google account](guides/google.md)
 - [Connect an MCP server](guides/mcp-servers.md)
 - [Lock a vault entry](guides/vault.md)
 - [Set up voice calls](guides/voice-calls.md)
@@ -82,17 +80,12 @@
 ## Runbooks
 
 - [Upgrade and roll back](runbooks/upgrades.md)
-- [Run a preview](runbooks/preview.md)
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md)
-- [Choose a verification check](runbooks/evidence-lanes.md)
-- [Declare an erasable kind](runbooks/declare-an-erasable-kind.md)
-- [Change the decision point](runbooks/change-the-decision-point.md)
 - [Use a ChatGPT plan login on the loop harness](runbooks/chatgpt-plan-login.md)
 - [Restore nixie on a new host](runbooks/restore.md)
 
 ## Design
 
-- [Design queue](design/queue/README.md)
 - [Calendar polls](design/queue/calendar-polls.md)
 - [Paging, shell imports and reset](design/queue/computer.md)
 - [Disconnect file-backed credentials](design/queue/credentials.md)

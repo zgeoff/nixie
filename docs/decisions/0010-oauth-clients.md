@@ -9,8 +9,6 @@
 When you connect a Google account, register your own OAuth client. Use a separate Google Cloud
 project for each deployment.
 
-See [Connect a Google account](../guides/google.md).
-
 ## Why
 
 - You can connect your accounts without giving the nixie project access to your data.
