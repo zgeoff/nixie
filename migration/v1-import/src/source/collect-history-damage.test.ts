@@ -4,7 +4,7 @@ import { collectHistoryDamage } from './collect-history-damage.ts';
 
 test('it finds nothing in records whose parents and attachments all line up', () => {
   const records = [
-    buildV1Record({ sequence: 1, keyID: 'k-1' }),
+    buildV1Record({ sequence: 1, keyID: '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10' }),
     buildV1Record({ sequence: 2, parent: 1 }),
   ];
 
@@ -20,7 +20,7 @@ test.each([
   ['a dangling parent', [buildV1Record({ sequence: 2, parent: 1 })], []],
   [
     'an attachment with no record',
-    [buildV1Record({ sequence: 1, keyID: 'k-1' })],
+    [buildV1Record({ sequence: 1, keyID: '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10' })],
     [{ sequence: 9, position: 0, sealed: new Uint8Array([1]) }],
   ],
   [
@@ -30,13 +30,24 @@ test.each([
   ],
   [
     'a gap in attachment positions',
-    [buildV1Record({ sequence: 1, keyID: 'k-1' })],
+    [buildV1Record({ sequence: 1, keyID: '6f1d3a52-6a4e-4a8b-9a63-0d6c1e7f2b10' })],
     [{ sequence: 1, position: 1, sealed: new Uint8Array([1]) }],
   ],
   ['sealed content with no key', [buildV1Record({ sequence: 1, sealed: new Uint8Array([1]) })], []],
   ['a payload that is not JSON', [buildV1Record({ sequence: 1, payload: '{' })], []],
   ['a payload that is a list', [buildV1Record({ sequence: 1, payload: '[]' })], []],
   ['a decision that is not JSON', [buildV1Record({ sequence: 1, decision: 'SYNTH' })], []],
+  ['a thread outside v1 format', [buildV1Record({ sequence: 1, thread: 'SYNTH free text' })], []],
+  [
+    'a payload number too large for JSON',
+    [buildV1Record({ sequence: 1, payload: '{"n":1e400}' })],
+    [],
+  ],
+  [
+    'a decision number too large for JSON',
+    [buildV1Record({ sequence: 1, decision: '{"n":[-1e999]}' })],
+    [],
+  ],
   [
     'a payload nested past the limit',
     [buildV1Record({ sequence: 1, payload: `${'{"a":'.repeat(150)}1${'}'.repeat(150)}` })],

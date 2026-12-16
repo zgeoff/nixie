@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -131,6 +132,11 @@ test('it leaves, when killed after creating the target, a file that a rerun refu
   expect(existsSync(ctx.options.targetPath)).toBe(true);
   expect(readdirSync(ctx.childTmp)).toStrictEqual([]);
   expect(rerun).toMatchObject({ kind: 'refused', code: 'target-exists' });
+  expect(statSync(ctx.options.targetPath).size).toBe(0);
+
+  expect(rerun).toMatchObject({
+    detail: expect.stringContaining('If the file is empty (0 bytes)'),
+  });
 });
 
 test('it leaves, when killed before activation, only a staged store that a fresh install and a rerun refuse', async () => {

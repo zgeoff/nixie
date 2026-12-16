@@ -1,4 +1,6 @@
 import type { Refusal, V1Attachment, V1Record } from '../types.ts';
+import { collectColumnIssues } from './collect-column-issues.ts';
+import { pickJsonValueIssue } from './pick-json-value-issue.ts';
 
 // Links between v1 records and attachments that v1 itself never leaves broken. Each one found means
 // the copy is damaged, and importing it would drop history or point at nothing.
@@ -8,7 +10,7 @@ export function collectHistoryDamage(
 ): Refusal[] {
   const bySequence = new Map(records.map((record) => [record.sequence, record]));
 
-  const problems: string[] = [];
+  const problems: string[] = collectColumnIssues(records);
 
   for (const record of records) {
     const name = `record ${String(record.sequence)}`;
@@ -71,10 +73,7 @@ export function collectHistoryDamage(
 }
 
 // v1 writes these columns with JSON.stringify of an object. The issue never quotes the text, which
-// can hold user content. The v2 log refuses past 100 levels, and the sealed payload wraps each
-// column a level deeper, so 90 leaves room.
-const maxJsonDepth = 90;
-
+// can hold user content.
 function pickJsonObjectIssue(text: string): string | null {
   let parsed: unknown;
 
@@ -88,29 +87,5 @@ function pickJsonObjectIssue(text: string): string | null {
     return 'is not a JSON object';
   }
 
-  return pickJsonDepth(parsed) > maxJsonDepth
-    ? `nests deeper than ${String(maxJsonDepth)} levels`
-    : null;
-}
-
-// Walks the value without recursion, so a deeply nested value cannot exhaust the stack.
-function pickJsonDepth(value: unknown): number {
-  let deepest = 0;
-  const pending: [unknown, number][] = [[value, 1]];
-
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const [item, depth] = next;
-
-    if (typeof item === 'object' && item !== null) {
-      deepest = Math.max(deepest, depth);
-
-      if (depth <= maxJsonDepth) {
-        for (const child of Object.values(item)) {
-          pending.push([child, depth + 1]);
-        }
-      }
-    }
-  }
-
-  return deepest;
+  return pickJsonValueIssue(parsed);
 }

@@ -76,7 +76,7 @@ test('#buildHistoryImports keeps the sequence, time, thread, parent and open fie
       v1: {
         sequence: 5,
         kind: 'tool_called',
-        snapshotHash: 'sha256:synthetic',
+        snapshotHash: '0'.repeat(64),
         stepKey: 'step-1',
         keyID: 'k-5',
       },
@@ -154,6 +154,8 @@ test('#buildHistoryImports seals the v1 payload and decision of an unsealed reco
         payload: '{"taskID":"SYNTH-t-1"}',
         decision: '{"outcome":"deny","autoMode":{"reason":"SYNTH-reason"}}',
         promptCause: 'ask_rule',
+        approvalID: 'approval-1',
+        actionHash: 'SYNTH-action-hash',
       }),
     ],
     eventIDs: new Map([[1, 'event-1']]),
@@ -167,12 +169,16 @@ test('#buildHistoryImports seals the v1 payload and decision of an unsealed reco
     payload: {
       payload: { taskID: 'SYNTH-t-1' },
       decision: { outcome: 'deny', autoMode: { reason: 'SYNTH-reason' } },
+      actionHash: 'SYNTH-action-hash',
     },
     attachments: [],
   });
 
   expect(JSON.stringify(imported?.open)).not.toContain('SYNTH');
-  expect(imported?.open).toMatchObject({ v1: { promptCause: 'ask_rule' } });
+
+  expect(imported?.open).toMatchObject({
+    v1: { promptCause: 'ask_rule', approvalID: 'approval-1' },
+  });
 });
 
 test('#buildHistoryImports keeps a v1 key ID as the key ID when it is the event ID', () => {
@@ -202,4 +208,17 @@ test('#buildHistoryImports throws on a lost key the source check should have ref
   };
 
   expect(() => buildHistoryImports(inputs)).toThrow();
+});
+
+test('#buildHistoryImports imports a forgotten record with no key as erased, with none of its v1 columns sealed', () => {
+  const [imported] = buildHistoryImports({
+    records: [buildV1Record({ sequence: 2, payload: '{"text":"SYNTH-forgotten"}' })],
+    eventIDs: new Map([[2, 'event-2']]),
+    keyStates: new Map([[2, { kind: 'forgotten', erasedAtMs: 7000 }]]),
+    opened: new Map(),
+    actors: { ownerID: 'owner-actor', assistantID: 'assistant-actor' },
+  });
+
+  expect(imported?.content).toStrictEqual({ kind: 'erased', erasedAtMs: 7000 });
+  expect(JSON.stringify(imported)).not.toContain('SYNTH');
 });

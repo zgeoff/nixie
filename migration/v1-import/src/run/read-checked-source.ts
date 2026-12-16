@@ -1,5 +1,6 @@
 import type { Refusal, V1Source } from '../extension/types.ts';
 import { collectKeyStates } from '../history/collect-key-states.ts';
+import { collectUnkeyedForgets } from '../history/collect-unkeyed-forgets.ts';
 import { excludedTables, historyTables } from '../history/history-tables.ts';
 import { collectHistoryDamage } from '../source/collect-history-damage.ts';
 import { collectSourceRefusals } from '../source/collect-source-refusals.ts';
@@ -60,6 +61,11 @@ export async function readCheckedSource(
     threads: new Map(snapshot.records.map((record) => [record.sequence, record.thread])),
   });
 
+  const allStates = new Map([
+    ...keyStates,
+    ...collectUnkeyedForgets(snapshot.records, snapshot.finishedErasures, snapshot.legacyForgets),
+  ]);
+
   const opened = await readOpenedRecords(snapshot, keyStates, run.opener);
 
   if (opened.unreadable.length > 0 && opened.unreadable.length === opened.attempted) {
@@ -105,7 +111,7 @@ export async function readCheckedSource(
     return refuse(refusals);
   }
 
-  return { kind: 'checked', snapshot, keyStates, opened: opened.records, source };
+  return { kind: 'checked', snapshot, keyStates: allStates, opened: opened.records, source };
 }
 
 function buildV1Source(snapshot: V1Snapshot, nixie: V1Database): V1Source {

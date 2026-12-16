@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readFileSHA256 } from '../source/read-file-sha256.ts';
+import type { V1Record } from '../types.ts';
 import { buildV1Record } from './build-v1-record.ts';
 import { createV1Database } from './create-v1-database.ts';
 import { createV1Sealed } from './create-v1-sealed.ts';
@@ -21,6 +22,9 @@ export interface V1SourceOptions {
 
   // Bytes that replace keys.db before the fingerprint is taken, to make it unreadable.
   readonly keysBytes?: Uint8Array;
+
+  // Records added after the built-in ones.
+  readonly extraRecords?: readonly V1Record[];
 }
 
 export interface V1SourceFiles {
@@ -91,6 +95,7 @@ export async function createV1Source(
         sealed: forgotten.content,
       }),
       ...(options.withErasure ? erasure : []),
+      ...(options.extraRecords ?? []),
     ],
     attachments: kept.attachments.map((sealed, position) => ({ sequence: 2, position, sealed })),
     keys: [

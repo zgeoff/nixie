@@ -75,7 +75,8 @@ export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
       open: buildOpenPart(record),
     };
 
-    const state = record.keyID === null ? null : inputs.keyStates.get(record.sequence);
+    const state =
+      inputs.keyStates.get(record.sequence) ?? (record.keyID === null ? null : undefined);
 
     if (state === null || state?.kind === 'present') {
       const content = inputs.opened.get(record.sequence) ?? { fields: null, attachments: [] };
@@ -133,7 +134,8 @@ function pickActorID(record: V1Record, actors: HistoryActors): string {
 }
 
 // Only structural v1 columns stay readable without the root key: IDs, hashes, versions and fixed
-// codes. v1's payload and decision columns can carry user text, such as a destination or a reason.
+// codes. v1's payload and decision columns can carry user text, such as a destination or a reason,
+// and its action hash is a plain hash of a tool's input that would confirm a guess.
 function buildOpenPart(record: V1Record): JsonObject {
   const v1: Record<string, JsonValue> = {
     sequence: record.sequence,
@@ -149,7 +151,6 @@ function buildOpenPart(record: V1Record): JsonObject {
     jobVersion: record.jobVersion,
     proposalID: record.proposalID,
     approvalID: record.approvalID,
-    actionHash: record.actionHash,
     keyID: record.keyID,
   };
 
@@ -162,13 +163,14 @@ function buildOpenPart(record: V1Record): JsonObject {
   return { v1 };
 }
 
-// The sealed payload holds the opened v1 content, v1's plain payload and its decision. An erased
-// event has no sealed payload, so an erased record keeps neither.
+// The sealed payload holds the opened v1 content, v1's plain payload, its decision and its action
+// hash. An erased event has no sealed payload, so an erased record keeps none of them.
 function buildSealedPayload(record: V1Record, fields: JsonObject | null): JsonObject {
   return {
     ...(fields === null ? {} : { fields }),
     payload: parseJsonObject(record.payload),
     ...(record.decision === null ? {} : { decision: parseJsonObject(record.decision) }),
+    ...(record.actionHash === null ? {} : { actionHash: record.actionHash }),
   };
 }
 

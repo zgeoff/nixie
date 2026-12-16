@@ -150,6 +150,10 @@ function readErasures(records: readonly V1Record[]): {
       finishedAtMs: record.recordedAtMs,
       ...readCapturedKeys(start.payload),
       cleanupSequences: readCleanupSequences(start.payload),
+      targetID:
+        start.payload['targetID'] === undefined || start.payload['targetID'] === null
+          ? null
+          : parseText(start.payload, 'targetID'),
     });
   }
 

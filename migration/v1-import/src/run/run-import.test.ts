@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFileSHA256 } from '../source/read-file-sha256.ts';
+import { buildV1Record } from '../test-utils/build-v1-record.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
 import type { V1SourceOptions } from '../test-utils/create-v1-source.ts';
@@ -278,5 +279,33 @@ test('it refuses before activation when the source write-ahead log gains writes 
   const outcome = await runImport(ctx.options, [writing], createTestTarget());
 
   expect(outcome).toMatchObject({ kind: 'refused', code: 'fingerprint-mismatch' });
+  expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
+});
+
+test('it imports a record with no key that v1 forgot as erased, and keeps its text out of every file', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraRecords: [
+      buildV1Record({ sequence: 6, kind: 'owner_message', payload: '{"text":"SYNTH-gamma"}' }),
+      buildV1Record({ sequence: 7, kind: 'record.forgotten', payload: '{"recordSequence":6}' }),
+    ],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'imported', counts: { 'history.erased': 2 } });
+
+  for (const name of readdirSync(ctx.targetDir)) {
+    expect(readFileSync(join(ctx.targetDir, name)).includes('SYNTH-gamma')).toBe(false);
+  }
+});
+
+test('it refuses a v1 payload with a number too large for JSON before it creates the target', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraRecords: [buildV1Record({ sequence: 6, payload: '{"n":1e400}' })],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'source-damaged' });
   expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
 });

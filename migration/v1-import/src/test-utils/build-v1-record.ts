@@ -11,7 +11,7 @@ export function buildV1Record(overrides: Partial<V1Record> & Pick<V1Record, 'seq
     contentSource: null,
     decision: null,
     promptCause: null,
-    snapshotHash: 'sha256:synthetic',
+    snapshotHash: '0'.repeat(64),
     personaVersion: null,
     jobVersion: null,
     proposalID: null,

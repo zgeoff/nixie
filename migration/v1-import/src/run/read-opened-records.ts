@@ -2,6 +2,7 @@ import type { OpenedRecord } from '../history/build-history-imports.ts';
 import { isJsonObject } from '../history/build-history-imports.ts';
 import type { KeyState } from '../history/collect-key-states.ts';
 import type { SealedOpener } from '../source/create-sealed-opener.ts';
+import { pickJsonValueIssue } from '../source/pick-json-value-issue.ts';
 import type { V1Snapshot } from '../source/read-v1-snapshot.ts';
 import type { V1Attachment } from '../types.ts';
 
@@ -92,7 +93,7 @@ async function readOpenedRecord(
 
     const parsed = parseSealedFields(content.bytes);
 
-    if (!isJsonObject(parsed)) {
+    if (!isJsonObject(parsed) || pickJsonValueIssue(parsed) !== null) {
       return 'malformed';
     }
 

@@ -38,3 +38,14 @@ test('it reads decrypted content that is a JSON object as opened fields', async 
 
   expect(opened.records.get(1)).toStrictEqual({ fields: { text: 'SYNTH-alpha' }, attachments: [] });
 });
+
+test.each([
+  ['a number too large for JSON', '{"n":1e400}'],
+  ['nesting deeper than the v2 log takes', `{"n":${'['.repeat(95)}${']'.repeat(95)}}`],
+])('it reads decrypted content holding %s as malformed', async (_case, text) => {
+  const ctx = setupTest(new TextEncoder().encode(text));
+
+  const opened = await ctx.read();
+
+  expect(opened.malformed).toStrictEqual([1]);
+});

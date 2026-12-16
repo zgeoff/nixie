@@ -83,4 +83,7 @@ export interface V1FinishedErasure {
   // The records whose threads the erasure's session cleanup names: a forgotten record, the calls
   // that hold its brief, or the wakes that show a connection's mail or a text.
   readonly cleanupSequences: readonly number[];
+
+  // What a `record` erasure forgot: the record's sequence, as text. Null for other erasures.
+  readonly targetID: string | null;
 }
