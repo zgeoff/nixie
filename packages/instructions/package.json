@@ -1,0 +1,16 @@
+{
+  "name": "@heynixie/instructions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

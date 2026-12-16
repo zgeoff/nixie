@@ -168,6 +168,21 @@ test('it fails boundaries when a package depends on a testbed', async () => {
   expect(checks).toMatchObject({ boundaries: 'fail' });
 });
 
+test('it fails boundaries when the web client depends on a feature', async () => {
+  const ctx = await setupTest();
+
+  await ctx.workspace.writePackage('packages/web', 'client', ['@heynixie/alpha']);
+
+  await ctx.workspace.writeFile(
+    'packages/web/src/index.ts',
+    "import { alphaID } from '@heynixie/alpha';\n\nexport const webName = alphaID;\n",
+  );
+
+  const checks = await ctx.workspace.runChecks();
+
+  expect(checks).toMatchObject({ boundaries: 'fail' });
+});
+
 test('it fails boundaries when a package has no tag', async () => {
   const ctx = await setupTest();
 

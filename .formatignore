@@ -3,6 +3,9 @@
 # verbatim copies that repo-sync delivers from zgeoff/tools; edit them there
 .claude/hooks/start.ts
 
+# written by panda codegen on install
+packages/web/src/styled-system/**
+
 # build output
 **/dist/**
 **/coverage/**

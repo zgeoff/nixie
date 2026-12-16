@@ -119,6 +119,7 @@ test('it reads a note with its current content, links and the links that point a
           linkID: expect.any(String),
           fromNoteID: fence.noteID,
           to: { kind: 'note', noteID: hinge.noteID },
+          toNoteID: hinge.noteID,
           type: 'related',
           reason: 'same weekend',
           atMs: t0,
@@ -144,7 +145,7 @@ test('it makes no version for an edit that changes nothing', async () => {
     tags: ['Seeds'],
   });
 
-  expect(edited).toStrictEqual({ kind: 'unchanged', version: 1 });
+  expect(edited).toStrictEqual({ kind: 'unchanged', noteID: written.noteID, version: 1 });
 });
 
 test('it refuses an edit made from an older version and names the current one', async () => {
@@ -165,7 +166,7 @@ test('it refuses an edit made from an older version and names the current one', 
     body: 'Fourteen.',
   });
 
-  expect(stale).toStrictEqual({ kind: 'stale', version: 2 });
+  expect(stale).toStrictEqual({ kind: 'stale', noteID: written.noteID, version: 2 });
 });
 
 test('it makes no version for a stale edit', async () => {
@@ -273,7 +274,7 @@ test('it refuses a part-of link that would make a note part of itself through a 
     type: 'part-of',
   });
 
-  expect(linked).toStrictEqual({ kind: 'cycle' });
+  expect(linked).toStrictEqual({ kind: 'cycle', noteIDs: [shed.noteID, box.noteID] });
 });
 
 test('it refuses a part-of link back to a note that is already part of the other', async () => {
@@ -305,7 +306,7 @@ test('it refuses a part-of link back to a note that is already part of the other
     type: 'part-of',
   });
 
-  expect(linked).toStrictEqual({ kind: 'cycle' });
+  expect(linked).toStrictEqual({ kind: 'cycle', noteIDs: [shelf.noteID, box.noteID] });
 });
 
 test('it allows a related link that runs against a part-of link', async () => {
@@ -337,7 +338,11 @@ test('it allows a related link that runs against a part-of link', async () => {
     type: 'related',
   });
 
-  expect(linked).toStrictEqual({ kind: 'linked', linkID: expect.any(String) });
+  expect(linked).toStrictEqual({
+    kind: 'linked',
+    linkID: expect.any(String),
+    noteIDs: [shelf.noteID, box.noteID],
+  });
 });
 
 test('it shows the owner only the number, time and author of versions written while a now-public note was private', async () => {
@@ -612,7 +617,7 @@ test('it refuses the owner a link to a private note as if the note did not exist
     type: 'related',
   });
 
-  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to' });
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to', noteIDs: [open.noteID] });
 });
 
 test('it keeps a retired note readable, out of the default list, and closed to edits', async () => {
@@ -639,7 +644,7 @@ test('it keeps a retired note readable, out of the default list, and closed to e
   expect(after).toStrictEqual({
     current: [],
     all: [expect.objectContaining({ noteID: written.noteID, state: 'retired' })],
-    edit: { kind: 'retired' },
+    edit: { kind: 'retired', noteID: written.noteID },
     read: {
       kind: 'found',
       note: expect.objectContaining({
@@ -1201,7 +1206,7 @@ test('it refuses the owner a link to a version written while its note was privat
     type: 'cites',
   });
 
-  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to' });
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to', noteIDs: [open.noteID] });
 });
 
 test('it refuses the owner a link to an event of a private note as if the event did not exist', async () => {
@@ -1231,7 +1236,7 @@ test('it refuses the owner a link to an event of a private note as if the event 
     type: 'cites',
   });
 
-  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to' });
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to', noteIDs: [open.noteID] });
 });
 
 test('it erases a link to an event of a note, and its reason, when that note is forgotten', async () => {
