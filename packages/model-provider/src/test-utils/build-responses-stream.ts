@@ -1,4 +1,4 @@
-import type { ScriptedStream } from './build-scripted-fetch.ts';
+import type { ScriptedEvent, ScriptedStream } from './build-scripted-fetch.ts';
 
 type ResponsesItem =
   | { readonly type: 'message'; readonly id: string; readonly text: string }
@@ -40,11 +40,9 @@ export function buildResponsesStream(parts: ResponsesStreamParts): ScriptedStrea
   const usage = parts.usage ?? defaultUsage;
   const items = parts.items.map((item) => toWireItem(item));
 
-  const done = items.map((item, index) => ({
-    type: 'response.output_item.done',
-    output_index: index,
-    item,
-  }));
+  const streamed = parts.items.flatMap((item, index) =>
+    buildItemEvents(item, items[index] ?? {}, index),
+  );
 
   const terminal =
     parts.status === null
@@ -73,7 +71,7 @@ export function buildResponsesStream(parts: ResponsesStreamParts): ScriptedStrea
     kind: 'stream',
     events: [
       { type: 'response.created', response: { id: 'resp_loop_1', status: 'in_progress' } },
-      ...done,
+      ...streamed,
       ...terminal,
     ],
   };
@@ -117,4 +115,44 @@ function toWireItem(item: ResponsesItem): Readonly<Record<string, unknown>> {
     summary: [{ type: 'summary_text', text: item.summary }],
     encrypted_content: item.encrypted,
   };
+}
+
+// The API opens each item, streams a message's text as deltas, then sends the whole item again.
+function buildItemEvents(
+  item: ResponsesItem,
+  wire: Readonly<Record<string, unknown>>,
+  index: number,
+): ScriptedEvent[] {
+  const done: ScriptedEvent = {
+    type: 'response.output_item.done',
+    output_index: index,
+    item: wire,
+  };
+
+  if (item.type !== 'message') {
+    return [done];
+  }
+
+  return [
+    {
+      type: 'response.output_item.added',
+      output_index: index,
+      item: { type: 'message', id: item.id, role: 'assistant', status: 'in_progress', content: [] },
+    },
+    {
+      type: 'response.content_part.added',
+      item_id: item.id,
+      output_index: index,
+      content_index: 0,
+      part: { type: 'output_text', text: '', annotations: [] },
+    },
+    {
+      type: 'response.output_text.delta',
+      item_id: item.id,
+      output_index: index,
+      content_index: 0,
+      delta: item.text,
+    },
+    done,
+  ];
 }

@@ -205,12 +205,15 @@ test('it streams a Responses answer, and counts cached tokens apart from the inp
 
   const events = await ctx.readEvents(ctx.responsesProfile({ kind: 'api_key' }));
 
-  expect(events.at(-1)).toMatchObject({
-    kind: 'answer',
-    stop: 'end',
-    message: { content: [{ type: 'text', text: 'Kale.' }] },
-    usage: { inputTokens: 40, cacheReadTokens: 60, cacheWriteTokens: 0, outputTokens: 9 },
-  });
+  expect(events).toMatchObject([
+    { kind: 'text-delta', text: 'Kale.' },
+    {
+      kind: 'answer',
+      stop: 'end',
+      message: { content: [{ type: 'text', text: 'Kale.' }] },
+      usage: { inputTokens: 40, cacheReadTokens: 60, cacheWriteTokens: 0, outputTokens: 9 },
+    },
+  ]);
 });
 
 test('it reads a Responses refusal as a refusal stop', async () => {
