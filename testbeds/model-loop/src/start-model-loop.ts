@@ -33,7 +33,7 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 import { buildTaskThread } from './build-task-thread.ts';
 
-export interface TaskSpec {
+interface TaskSpec {
   readonly taskID: string;
   readonly brief: string;
 }
@@ -53,7 +53,7 @@ export interface LoopHostOptions {
 
 // The tools the model may call: notes as a stand-in feature, and one tool whose operation the
 // assistant is not granted.
-export const NOTE_TOOLS: readonly ToolSpec[] = [
+const NOTE_TOOLS: readonly ToolSpec[] = [
   {
     name: 'notes_write',
     description: 'Writes a note, and returns its ID.',

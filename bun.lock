@@ -135,7 +135,6 @@
       "dependencies": {
         "@heynixie/core": "workspace:*",
         "@zgeoff/std": "catalog:",
-        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
       },
     },
@@ -217,6 +216,9 @@
         "@heynixie/events": "workspace:*",
         "@heynixie/model-loop": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
     "testbeds/notebook": {

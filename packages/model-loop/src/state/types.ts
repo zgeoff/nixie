@@ -68,5 +68,3 @@ export type LoopRecord = RecordBase &
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }
   );
-
-export type LoopRecordKind = LoopRecord['kind'];

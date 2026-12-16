@@ -12,5 +12,8 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/model-loop": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }
