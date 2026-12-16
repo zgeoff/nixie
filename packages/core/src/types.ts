@@ -89,15 +89,25 @@ export type Parsed<Input> =
   | { readonly kind: 'invalid'; readonly issue: string };
 
 // parse gets a frozen copy of plain JSON data and does no I/O. run is synchronous.
-export interface Operation<Input, Output, Prepared = undefined> {
+interface OperationSteps<Input, Output, Prepared> {
   readonly parse: (input: unknown) => Parsed<Input>;
-
-  // Work that must await, such as encoding a query, reading no store and changing nothing. Core runs
-  // it after the policy and before the transaction, and again when a hold is approved; a rejection
-  // answers failed.
-  readonly prepare?: (input: Input, signal: AbortSignal) => Promise<Prepared>;
   readonly run: (tx: WriteTx, input: Input, prepared: Prepared) => Output;
 }
+
+// Work that must await, such as encoding a query, reading no store and changing nothing. Core runs
+// it after the policy and before the transaction; a held call prepares only when it is approved, and
+// a rejection answers failed.
+type Prepare<Input, Prepared> = (input: Input, signal: AbortSignal) => Promise<Prepared>;
+
+// A run that takes a prepared value fails the type check without the prepare that makes it.
+export type Operation<Input, Output, Prepared = undefined> = OperationSteps<
+  Input,
+  Output,
+  Prepared
+> &
+  ([Prepared] extends [undefined]
+    ? { readonly prepare?: Prepare<Input, Prepared> }
+    : { readonly prepare: Prepare<Input, Prepared> });
 
 // Every operation fits here: its parse gives some input, and its run takes one.
 export interface AnyOperation {
