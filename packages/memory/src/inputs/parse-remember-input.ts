@@ -9,6 +9,7 @@ const REMEMBER_FIELDS = new Set([
   'gist',
   'topic',
   'triggers',
+  'until',
   'untilMs',
   'isPinned',
 ]);

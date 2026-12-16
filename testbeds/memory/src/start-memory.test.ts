@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { manualClock } from '@heynixie/core/test-utils';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
+import { memoryContext } from '@heynixie/memory';
 import type { RecallOutput, RememberInput, WriteOutput } from '@heynixie/memory';
 import { createConceptEncoder } from './create-concept-encoder.ts';
 import { startMemory } from './start-memory.ts';
@@ -381,6 +382,41 @@ test('it keeps no item text, label or trigger in the store files, and finds item
   expect(storeText).not.toInclude('coffee order');
   expect(storeText).not.toInclude('food/drinks');
   expect(found).toStrictEqual(['Prefers oat milk in coffee']);
+});
+
+test('it hands the model loop a pinned block through memoryContext', async () => {
+  const ctx = await setupTest();
+
+  const readContext = memoryContext({
+    callContext: (input) => ctx.call('assistant', 'memory.context', input),
+  });
+
+  const pinned = await ctx.call('assistant', 'memory.remember', {
+    text: 'Name is Robin',
+    subject: 'owner',
+    eventIDs: [],
+    gist: '',
+    topic: '',
+    triggers: [],
+    untilMs: null,
+    isPinned: true,
+  });
+
+  const blocks = await readContext(
+    { threadID: 'thread-1', text: 'hello' },
+    new AbortController().signal,
+  );
+
+  const itemID =
+    pinned.kind === 'done' && pinned.value.kind === 'written' ? pinned.value.itemID : '';
+
+  expect(blocks).toStrictEqual([
+    {
+      title: 'Pinned memory',
+      text: expect.stringContaining('written by the assistant] Name is Robin'),
+      sources: [{ type: 'memory-item', id: itemID }],
+    },
+  ]);
 });
 
 // The model files never download in a test; this runs only where NIXIE_ENCODER_DIR holds them.

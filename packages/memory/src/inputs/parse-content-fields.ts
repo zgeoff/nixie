@@ -20,7 +20,8 @@ export interface ContentFields {
   readonly untilMs?: number | null;
 }
 
-// Checks whichever content fields the input holds. The text's length limit hangs on the subject, so
+// Checks whichever content fields the input holds. A model sends until as an ISO time; any other
+// caller may send untilMs. The text's length limit hangs on the subject, so
 // the operation checks it against the item.
 export function parseContentFields(input: object): Parsed<ContentFields> {
   const fields: {
@@ -99,6 +100,20 @@ export function parseContentFields(input: object): Parsed<ContentFields> {
     fields.triggers = triggers;
   }
 
+  if ('until' in input) {
+    const untilMs = parseUntil(input.until);
+
+    if (untilMs === undefined) {
+      return {
+        kind: 'invalid',
+        issue:
+          'set until to an ISO time with an offset, such as 2026-10-19T23:59:59+01:00, or null',
+      };
+    }
+
+    fields.untilMs = untilMs;
+  }
+
   if ('untilMs' in input) {
     if (
       input.untilMs !== null &&
@@ -127,4 +142,21 @@ function parseTexts(value: unknown, maxItems: number, maxLength: number): string
   );
 
   return texts.length === value.length ? texts.map((text) => text.trim()) : undefined;
+}
+
+// An ISO time with an offset, so the end never depends on the host's zone.
+const isoWithOffset = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
+
+function parseUntil(value: unknown): number | null | undefined {
+  if (value === null) {
+    return null;
+  }
+
+  if (typeof value !== 'string' || !isoWithOffset.test(value)) {
+    return undefined;
+  }
+
+  const untilMs = Date.parse(value);
+
+  return Number.isNaN(untilMs) ? undefined : untilMs;
 }

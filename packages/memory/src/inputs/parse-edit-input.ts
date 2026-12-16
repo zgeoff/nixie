@@ -12,6 +12,7 @@ const EDIT_FIELDS = new Set([
   'gist',
   'topic',
   'triggers',
+  'until',
   'untilMs',
 ]);
 
