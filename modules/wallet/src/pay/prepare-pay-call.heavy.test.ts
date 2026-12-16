@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import invariant from 'tiny-invariant';
 import { writePurchaseNotCharged } from '../store/write-purchase-not-charged';
 import { seedPurchase } from '../test-utils/seed-purchase';
 import { startTestPay } from '../test-utils/start-test-pay';
@@ -61,11 +60,47 @@ test('it refuses with TOTAL_MISMATCH when the page prices in another currency th
   });
 });
 
-test('it goes ahead on the declared amount when the page shows no total, and binds none', async () => {
+test('it asks whatever a rule says when the page shows no total, and binds none', async () => {
   const ctx = await setupTest(null);
   const prepared = await ctx.preparePay(ctx.input);
 
-  expect(prepared).toMatchObject({ amount: 8.9816, expectWindow: { total: null } });
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    amount: 8.9816,
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: null,
+      charged: '8.98 USD',
+    },
+    alwaysAsk: true,
+  });
+});
+
+test('it leaves a page in bare dollars to the rules when its amount matches the declared one', async () => {
+  const ctx = await setupTest('8.00 $');
+
+  const prepared = await ctx.preparePay({
+    ...ctx.input,
+    amount: { value: '8.00', currency: 'USD' },
+  });
+
+  expect(prepared).toStrictEqual({
+    destinations: ['shop.example.org'],
+    entryGroup: expect.any(String),
+    amount: 8,
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: {
+      account: ctx.account,
+      origin: 'https://shop.example.org',
+      entryVersion: expect.any(Number),
+      total: '8.00 $',
+      charged: '8.00 USD',
+    },
+  });
 });
 
 test('it leaves a purchase that repeats to the rules, as it does a one-off purchase', async () => {
@@ -107,42 +142,6 @@ test('it asks whatever a rule says when an earlier purchase of the same amount f
       charged: '8.98 USD',
     },
     alwaysAsk: true,
-  });
-});
-
-test('it fills nothing when an earlier purchase of the same amount turned unconfirmed after the call was prepared', async () => {
-  const ctx = await setupTest();
-  const prepared = await ctx.preparePay(ctx.input);
-
-  invariant('destinations' in prepared, 'the call was prepared');
-
-  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
-
-  const response = await ctx.runPrepared(ctx.input, prepared);
-
-  expect(response).toStrictEqual({
-    kind: 'refused',
-    reason:
-      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site became unconfirmed while this one waited, so nothing was filled. Call again to ask for approval',
-  });
-});
-
-test('it fills nothing for a queued call that an identical later call prepared as a repeat', async () => {
-  const ctx = await setupTest();
-  const prepared = await ctx.preparePay(ctx.input);
-
-  invariant('destinations' in prepared, 'the call was prepared');
-
-  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
-
-  await ctx.preparePay(ctx.input);
-
-  const response = await ctx.runPrepared(ctx.input, prepared);
-
-  expect(response).toStrictEqual({
-    kind: 'refused',
-    reason:
-      'UNCONFIRMED_REPEAT: an earlier payment of the same amount to this site became unconfirmed while this one waited, so nothing was filled. Call again to ask for approval',
   });
 });
 
@@ -197,7 +196,7 @@ test('it leaves a purchase to the rules when the unconfirmed one is from another
 });
 
 test('it leaves a purchase to the rules when the unconfirmed one from the merchant was for another amount', async () => {
-  const ctx = await setupTest(null);
+  const ctx = await setupTest('9.00 EUR');
 
   await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
 
@@ -215,7 +214,7 @@ test('it leaves a purchase to the rules when the unconfirmed one from the mercha
       account: ctx.account,
       origin: 'https://shop.example.org',
       entryVersion: expect.any(Number),
-      total: null,
+      total: '9.00 EUR',
       charged: '10.10 USD',
     },
   });

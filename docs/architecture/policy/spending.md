@@ -115,7 +115,9 @@ cannot resolve the card or tab. Apply a conversion margin when converting a purc
 Require a fresh passkey tap to approve a purchase with a locked card. Ask the user to approve a
 payment whenever an earlier purchase of the same amount from the same merchant is unconfirmed, even
 when a rule allows it, because the earlier one may have charged the card. Stop asking once the user
-marks that purchase as never charged.
+marks that purchase as never charged. Ask too when the page shows no total the wallet can read,
+because nothing on the page then checks the declared amount. Accept a bare `$` total when the
+declared currency's symbol is `$` and the amounts match.
 
 The broker passes card values from the vault to the browser without exposing them to the assistant.
 Before filling, the browser refuses a changed page, unsuitable card fields or a form action outside

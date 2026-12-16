@@ -1,4 +1,4 @@
-import { buildMoneyTotal } from '@heynixie/wire/computer';
+import { buildMoneyTotal, dollarMark } from '@heynixie/wire/computer';
 
 const labelPattern =
   /(?:^|[^a-z])(?:grand total|order total|total due|total to pay|total amount|total price|amount due|amount to pay|due today|total today|to pay|total)(?![a-z])/giu;
@@ -47,8 +47,8 @@ export function findPageTotal(text: string): string | null {
   return totals.size === 1 ? (candidates[0]?.total ?? null) : null;
 }
 
-// Symbols that only one currency uses. A symbol that several currencies share, such as `$`, is
-// absent on purpose: a total in one counts as no total found.
+// Symbols that only one currency uses. A bare `$` reads as the dollar mark, which the call's declared
+// currency names. `¥` stays unread, because its currencies differ in their digits.
 const symbolCurrencies: Readonly<Record<string, string>> = {
   US$: 'USD',
   CA$: 'CAD',
@@ -108,6 +108,10 @@ function collectCandidates(text: string): Candidate[] {
 const isoCodes = new Set(Intl.supportedValuesOf('currency'));
 
 function toCurrency(mark: string): string | null {
+  if (mark === '$') {
+    return dollarMark;
+  }
+
   const symbol = symbolCurrencies[mark];
 
   if (symbol !== undefined) {

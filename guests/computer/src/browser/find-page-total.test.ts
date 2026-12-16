@@ -14,12 +14,13 @@ test.each([
   { text: 'Total 8.00 USD (2 items)', expected: '8.00 USD' },
   { text: '8.00 USD\nDue today', expected: '8.00 USD' },
   { text: 'Tax €1.00\nTotal\n€8.00', expected: '8.00 EUR' },
+  { text: 'Total $8.00', expected: '8.00 $' },
+  { text: 'Total $1,234.50', expected: '1234.50 $' },
 ])('#findPageTotal reads $expected from the text', (row) => {
   expect(findPageTotal(row.text)).toBe(row.expected);
 });
 
 test.each([
-  { name: 'a dollar sign alone', text: 'Total $8.00' },
   { name: 'a yen sign alone', text: 'Total ¥800' },
   { name: 'an amount with no currency', text: 'Total 8.00' },
   { name: 'no total label', text: 'Price €8.00' },

@@ -1252,12 +1252,12 @@ test('it reads the checkout total from the page', async () => {
   expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: '8.00 EUR' });
 });
 
-test('it reads no total from a price in a symbol that several currencies share', async () => {
+test('it reads a price in bare dollars as the dollar mark, which the declared currency names', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/dollar-total');
   const reply = await ctx.send({ op: 'total', tab: page.tab });
 
-  expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: null });
+  expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: '8.00 $' });
 });
 
 test('it fills the card, clicks while the total matches and reports the total it read', async () => {

@@ -376,7 +376,7 @@ test('it refuses TOTAL_MISMATCH, with the total the page shows, when the page to
   }).toStrictEqual({ showsPageTotal: true, asked: [], posted: [] });
 });
 
-test('it pays on the declared amount when the page shows no total, and records no page total', async () => {
+test('it asks, though a rule allows the purchase, when the page shows no total, and pays once approved', async () => {
   const ctx = await setupTest();
   const allowed = await ctx.allow();
 
@@ -387,9 +387,35 @@ test('it pays on the declared amount when the page shows no total, and records n
     text: 'Buy the font licence with the club card.',
   });
 
-  await ctx.nixie.waitForRecord(
-    (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
+  const item = await waitFor(
+    async () => {
+      const items = await allowed.client.approvals.listItems();
+
+      expect(items.items).toHaveLength(1);
+
+      return items.items[0];
+    },
+    { timeoutMs: 10_000 },
   );
+
+  const proposal = item?.proposal;
+
+  if (proposal === undefined) {
+    throw new Error('no card waits');
+  }
+
+  await allowed.client.approvals.answerProposal({
+    proposalID: proposal.proposalID,
+    actionHash: proposal.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+    passkey: await allowed.sign({
+      kind: 'answer',
+      proposalID: proposal.proposalID,
+      actionHash: proposal.actionHash,
+      choice: 'approve',
+    }),
+  });
 
   const result = await ctx.readPayResult();
   const recorded = await ctx.nixie.waitForRecord((record) => record.kind === 'purchase.recorded');
@@ -400,8 +426,15 @@ test('it pays on the declared amount when the page shows no total, and records n
     status: result?.['status'],
     pageTotal: result?.['pageTotal'],
     recorded: recorded.payload['pageTotalMicros'],
+    allowedBy: recorded.payload['allowedBy'],
     posted: ctx.taken.length,
-  }).toStrictEqual({ status: 'paid', pageTotal: undefined, recorded: null, posted: 1 });
+  }).toStrictEqual({
+    status: 'paid',
+    pageTotal: undefined,
+    recorded: null,
+    allowedBy: { kind: 'approval', approval: expect.any(String) },
+    posted: 1,
+  });
 });
 
 test('it ends as an unconfirmed purchase, with nothing submitted, when the total moves after the card is typed', async () => {

@@ -60,6 +60,13 @@ export { vncChunkLimitBytes } from '../../computer/vnc-frame';
 export { decodeVNCFrame } from '../../computer/decode-vnc-frame';
 export { encodeVNCFrame } from '../../computer/encode-vnc-frame';
 export type { MoneyTotal } from '../../computer/build-money-total';
-export { buildMoneyTotal, isSameMoney, parseMoneyTotal } from '../../computer/build-money-total';
+
+export {
+  buildMoneyTotal,
+  dollarMark,
+  isSameMoney,
+  parseMoneyTotal,
+} from '../../computer/build-money-total';
+
 export { parseMoneyAmount } from '../../computer/parse-money-amount';
 export { findCurrencyDigits } from '../../computer/find-currency-digits';
