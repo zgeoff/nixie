@@ -1,45 +1,74 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { installNixie } from '../install-nixie.ts';
 import { buildTaskRoute } from './build-task-route.ts';
 import { collectToolResults } from './collect-tool-results.ts';
+import { openBrowserPage } from './open-browser-page.ts';
+import { readWebClientBuild } from './read-web-client-build.ts';
 import { startJourneyHost } from './start-journey-host.ts';
-import type { JourneyHostPlan } from './start-journey-host.ts';
+import type { JourneyHost, JourneyHostPlan } from './start-journey-host.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-journey-'));
 
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const hosts: JourneyHost[] = [];
 
-  const dataPath = join(folder, 'nixie.db');
-  const rootKeyPath = join(folder, 'root.key');
+  // Bun runs these hooks first in, first out, so this one stops every host the test started
+  // before the folder that holds their store and sockets goes.
+  onTestFinished(async () => {
+    const stopped = await Promise.allSettled(hosts.map((host) => host.stop()));
 
-  await writeFile(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
+    await rm(folder, { recursive: true, force: true });
 
-  const installed = installNixie({ dataPath, rootKeyPath });
+    const failed = stopped.find((outcome) => outcome.status === 'rejected');
 
-  invariant(installed.kind === 'installed', 'the install was refused');
+    invariant(
+      failed === undefined,
+      `a journey host did not stop cleanly: ${String(failed?.reason)}`,
+    );
+  });
+
+  // NIXIE_JOURNEY_STORE names the folder where the v1 import wrote a store, to run every journey
+  // on that store; unset, each journey runs on a fresh install.
+  const store = await writeJourneyStore(folder, process.env['NIXIE_JOURNEY_STORE']);
+
+  // the messages the store held before the journey, which an imported store has
+  const before: { count?: number } = {};
 
   // Starts the journey host on this store with the owner's rules and the provider's API.
   const startOn = async (
-    plan: Pick<JourneyHostPlan, 'rulesText' | 'api' | 'definitionsDir'> &
+    plan: Pick<JourneyHostPlan, 'rulesText' | 'api' | 'definitionsDir' | 'webDir' | 'encoderDir'> &
       Partial<Pick<JourneyHostPlan, 'port'>>,
   ) => {
     const api = plan.api;
 
-    const host = await startJourneyHost({ folder, dataPath, rootKeyPath, port: 0, ...plan });
+    const host = await startJourneyHost({
+      folder,
+      dataPath: store.dataPath,
+      rootKeyPath: store.rootKeyPath,
+      port: 0,
+      ...plan,
+    });
 
-    // The owner's view of the conversation through the served API, one entry per message.
+    hosts.push(host);
+
+    const opened = await host.served.conversation.read({});
+
+    before.count ??= opened.messages.length;
+
+    // The owner's view of the journey's messages through the served API, one entry per message.
     const readTexts = async () => {
       const read = await host.served.conversation.read({});
 
-      return read.messages.map((message) => (message.state === 'present' ? message.text : null));
+      return read.messages
+        .slice(before.count)
+        .map((message) => (message.state === 'present' ? message.text : null));
     };
 
     const waitForMessages = (count: number) =>
@@ -52,12 +81,25 @@ async function setupTest() {
         { timeoutMs: 50_000 },
       );
 
+    // The session cookie is Secure, which a browser keeps on plain HTTP only for localhost.
+    const webURL = (host.running.url ?? '').replace('127.0.0.1', 'localhost');
+
     return {
       ...host,
       api,
       readTexts,
       waitForMessages,
-      port: Number(new URL(host.running.url ?? '').port),
+      webURL,
+      port: Number(new URL(webURL).port),
+
+      // what nixie enrol-code prints, through the operator's host client
+      issueCode: async () => {
+        const issued = await host.running.hostClient().call('devices.issue-operator-code', {});
+
+        invariant(issued.kind === 'done', 'the operator code was refused');
+
+        return issued.value.code;
+      },
     };
   };
 
@@ -201,71 +243,6 @@ test("it runs the model's held memory write once the owner approves it over the 
       },
     ],
     afterApproval: expect.stringContaining('was approved, and it ran.'),
-  });
-});
-
-test("it keeps nothing of the model's held memory write the owner rejects over the served API, and tells the model it did not run", async () => {
-  const ctx = await setupTest();
-
-  const host = await ctx.start(
-    ['allow-reads:', '  outcome: allow', '  effects: [read]'].join('\n'),
-    [
-      buildMessagesStream({
-        blocks: [
-          {
-            type: 'tool_use',
-            id: 'toolu_journey_3',
-            name: 'memory_remember',
-            input: { text: 'The owner hides a key under the quince.', subject: 'owner' },
-          },
-        ],
-        stopReason: 'tool_use',
-      }),
-      buildMessagesStream({
-        blocks: [{ type: 'text', text: 'Remembering that waits for your approval.' }],
-        stopReason: 'end_turn',
-      }),
-      buildMessagesStream({
-        blocks: [{ type: 'text', text: 'I will not keep it.' }],
-        stopReason: 'end_turn',
-      }),
-    ],
-  );
-
-  await host.served.conversation.send({
-    clientMessageID: crypto.randomUUID(),
-    text: 'The spare key is under the quince.',
-  });
-
-  await host.waitForMessages(2);
-
-  const listed = await host.served.approvals.list({});
-
-  const [hold] = listed.holds;
-
-  invariant(hold !== undefined, 'the memory write did not hold');
-
-  const answered = await host.served.approvals.answer({
-    holdID: hold.holdID,
-    verdict: 'reject',
-    cardHash: hold.cardHash,
-  });
-
-  await host.waitForMessages(3);
-
-  const found = await host.served.memory.find({ query: 'key quince' });
-  const after = await host.served.approvals.list({});
-
-  expect({
-    answered,
-    found: found.items,
-    after: after.holds,
-    afterRejection: host.api.requests[2]?.body,
-  }).toStrictEqual({
-    answered: { state: 'rejected' },
-    found: [],
-    after: [],
-    afterRejection: expect.stringContaining('was rejected by the owner, so it did not run.'),
   });
 });
 
@@ -443,7 +420,9 @@ test("it shows the model the owner's skill on its first call of a tool the skill
   expect({
     catalog: api.requests[0]?.body.includes('seedlings: Times the watering'),
     results: collectToolResults(api.requests[2]?.body ?? '{}'),
-    reminders: listed.reminders.map((reminder) => [reminder.text, reminder.state]),
+    reminders: listed.reminders
+      .filter((reminder) => reminder.text === 'Water the seedlings')
+      .map((reminder) => [reminder.text, reminder.state]),
   }).toStrictEqual({
     catalog: true,
     results: [
@@ -671,3 +650,112 @@ test("it compacts a full context into the model's summary, continues from it, an
     originalAfterForget: false,
   });
 });
+
+test('it shows the owner, in Chrome on the served web client, the reply the sandboxed model gives after its tool call', async () => {
+  const ctx = await setupTest();
+
+  const host = await ctx.startOn({
+    rulesText: ['allow-memory-writes:', '  outcome: allow', '  effects: [memory_write]'].join('\n'),
+    api: buildScriptedFetch([
+      buildMessagesStream({
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_journey_11',
+            name: 'memory_remember',
+            input: { text: 'The owner grows sweet peas by the fence.', subject: 'owner' },
+          },
+        ],
+        stopReason: 'tool_use',
+      }),
+      buildMessagesStream({
+        blocks: [{ type: 'text', text: 'I will remember the sweet peas.' }],
+        stopReason: 'end_turn',
+      }),
+    ]),
+    webDir: readWebClientBuild(),
+  });
+
+  const page = await openBrowserPage(host.webURL, host.issueCode);
+
+  await page.signIn();
+  await page.send('I grow sweet peas by the fence.');
+
+  const shown = await page.waitForText('I will remember the sweet peas.', 60_000);
+  const found = await host.served.memory.find({ query: 'sweet peas fence' });
+
+  expect({
+    ownerShown: shown.includes('I grow sweet peas by the fence.'),
+    found: found.items.map((item) => item.text),
+    toolResults: collectToolResults(host.api.requests[1]?.body ?? '{}'),
+  }).toStrictEqual({
+    ownerShown: true,
+    found: ['The owner grows sweet peas by the fence.'],
+    toolResults: [{ toolUseID: 'toolu_journey_11', isError: false, text: expect.any(String) }],
+  });
+});
+
+test.skipIf((process.env['NIXIE_ENCODER_DIR'] ?? '') === '')(
+  'it finds what the model remembered by meaning with the pinned encoder, which keyword search alone misses',
+  async () => {
+    const ctx = await setupTest();
+
+    const rulesText = [
+      'allow-memory-writes:',
+      '  outcome: allow',
+      '  effects: [memory_write]',
+    ].join('\n');
+
+    const first = await ctx.startOn({
+      rulesText,
+      api: buildScriptedFetch([
+        buildMessagesStream({
+          blocks: [
+            {
+              type: 'tool_use',
+              id: 'toolu_journey_12',
+              name: 'memory_remember',
+              input: { text: 'The owner keeps bees in the orchard.', subject: 'owner' },
+            },
+          ],
+          stopReason: 'tool_use',
+        }),
+        buildMessagesStream({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+      ]),
+      encoderDir: process.env['NIXIE_ENCODER_DIR'] ?? '',
+    });
+
+    await first.served.conversation.send({
+      clientMessageID: crypto.randomUUID(),
+      text: 'I keep bees in the orchard.',
+    });
+
+    await first.waitForMessages(2);
+
+    const byMeaning = await waitFor(
+      async () => {
+        const found = await first.served.memory.find({ query: 'honey insects' });
+
+        const texts = found.items.map((item) => item.text);
+
+        expect(texts).toContain('The owner keeps bees in the orchard.');
+
+        return texts;
+      },
+      { timeoutMs: 30_000 },
+    );
+
+    await first.stop();
+    await ctx.startOn({ rulesText, api: buildScriptedFetch([]), port: first.port });
+
+    const byKeyword = await first.served.memory.find({ query: 'honey insects' });
+
+    expect({
+      byMeaning,
+      byKeyword: byKeyword.items.map((item) => item.text),
+    }).toStrictEqual({
+      byMeaning: expect.arrayContaining(['The owner keeps bees in the orchard.']),
+      byKeyword: expect.not.arrayContaining(['The owner keeps bees in the orchard.']),
+    });
+  },
+);

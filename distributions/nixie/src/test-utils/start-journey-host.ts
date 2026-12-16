@@ -1,11 +1,12 @@
-import { onTestFinished } from 'bun:test';
 import { join } from 'node:path';
+import { CODE_RUN_OWNER } from '@heynixie/code';
 import type { ContractClient } from '@heynixie/contract';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { TEST_IMAGE, setupTestSandboxes } from '@heynixie/sandbox/test-utils';
 import { readOptionalText, systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { buildHostSandboxes } from '../model-guest/build-host-sandboxes.ts';
 import type { ModelSandboxFailure } from '../model-guest/start-model-sandboxes.ts';
 import { startNixieModel } from '../model-guest/start-nixie-model.ts';
 import { writeReleaseBundle } from '../release/write-release-bundle.ts';
@@ -31,6 +32,16 @@ export interface JourneyHostPlan {
 
   // The owner's definitions folder, as NIXIE_DEFINITIONS_DIR names it.
   readonly definitionsDir?: string;
+
+  // Gives the model the code tools, run in Docker sandboxes of the test image as root, as the code
+  // image's VM runs them.
+  readonly hasCode?: boolean;
+
+  // The web client's build, served beside the API, as NIXIE_WEB_DIR names it.
+  readonly webDir?: string;
+
+  // Memory's pinned encoder model, as NIXIE_ENCODER_DIR names it. Unset, memory searches keywords.
+  readonly encoderDir?: string;
 }
 
 export interface JourneyHost {
@@ -38,6 +49,9 @@ export interface JourneyHost {
 
   // The owner's device, enrolled with a code over the served API.
   readonly served: ContractClient;
+
+  // Stops nixie, then the model and its sandboxes, then fails when any model sandbox failed. The
+  // caller stops each host it starts, before it removes the folder.
   readonly stop: () => Promise<void>;
 }
 
@@ -52,7 +66,7 @@ const PROFILE: ProviderProfile = {
 
 // The standard distribution on an installed or imported store, served on loopback, with the model
 // on its shipped path: the release bundle's guest in a Docker sandbox per thread, behind the host
-// broker. Only the provider's API is scripted. A failed sandbox fails the test.
+// broker. Only the provider's API is scripted. It destroys only the sandboxes it created.
 export async function startJourneyHost(plan: JourneyHostPlan): Promise<JourneyHost> {
   const rules = parseRuleFiles(new Map([['rules/owner.yaml', plan.rulesText]]));
 
@@ -62,20 +76,32 @@ export async function startJourneyHost(plan: JourneyHostPlan): Promise<JourneyHo
 
   const socketPath = join(plan.folder, 'broker.sock');
 
-  const sandboxes = await setupTestSandboxes(() => ({ path: socketPath }));
+  // Docker sandboxes in place of impd, as one runtime other hosts may share: the guests as the
+  // image's own user, each code run as root, as the code image's VM runs it. The host's share
+  // labels each sandbox with the installation and starts none before nixie claims it.
+  const guests = await setupTestSandboxes(() => ({ path: socketPath }));
+
+  const runs = await setupTestSandboxes(() => ({ path: socketPath }), {
+    writablePaths: ['/work', '/opt/nixie'],
+  });
+
+  const pick = (owner: string) => (owner.startsWith(`${CODE_RUN_OWNER}-`) ? runs : guests).adapter;
+
+  const host = buildHostSandboxes({
+    addImage: () => Promise.resolve(),
+    create: (spec) => pick(spec.owner).create(spec),
+    removeOwned: (owner) => pick(owner).removeOwned(owner),
+    checkRuntime: (signal) => guests.adapter.checkRuntime(signal),
+  });
 
   const failures: ModelSandboxFailure[] = [];
-
-  onTestFinished(() => {
-    invariant(failures.length === 0, `a model sandbox failed: ${JSON.stringify(failures)}`);
-  });
 
   const model = await startNixieModel({
     profile: PROFILE,
     readSecret: () => Promise.resolve('orchard-secret-key'),
     send: plan.api.send,
     socketPath,
-    sandboxes: sandboxes.adapter,
+    sandboxes: host.sandboxes,
     image: TEST_IMAGE,
     guestScript,
     clock: systemClock,
@@ -85,18 +111,23 @@ export async function startJourneyHost(plan: JourneyHostPlan): Promise<JourneyHo
     },
   });
 
+  const code = plan.hasCode === true ? { sandboxes: host.sandboxes, image: TEST_IMAGE } : undefined;
+
   const started = await startNixie(
     {
       dataPath: plan.dataPath,
       rootKeyPath: plan.rootKeyPath,
       rules: rules.rules,
-      serve: { port: plan.port },
+      serve: { port: plan.port, ...(plan.webDir === undefined ? {} : { webDir: plan.webDir }) },
       ...(plan.definitionsDir === undefined ? {} : { definitionsDir: plan.definitionsDir }),
+      ...(plan.encoderDir === undefined ? {} : { encoderDir: plan.encoderDir }),
     },
-    { model: model.model },
+    { model: model.model, claimSandboxes: host.claim, ...(code === undefined ? {} : { code }) },
   );
 
   if (started.kind === 'failed') {
+    host.close();
+
     await model.stop();
 
     throw new Error(`the journey host did not start: ${started.error}`);
@@ -112,12 +143,19 @@ export async function startJourneyHost(plan: JourneyHostPlan): Promise<JourneyHo
     state.isStopped = true;
 
     await started.stop();
+
+    host.close();
+
     await model.stop();
+
+    invariant(failures.length === 0, `a model sandbox failed: ${JSON.stringify(failures)}`);
   };
 
-  onTestFinished(stop);
+  const served = await signInServed(started).catch(async (error: unknown) => {
+    await stop();
 
-  const served = await signInServed(started);
+    throw error;
+  });
 
   return { running: started, served, stop };
 }
