@@ -36,8 +36,10 @@
       },
       "dependencies": {
         "@heynixie/api": "workspace:*",
+        "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/core": "workspace:*",
+        "@heynixie/devices": "workspace:*",
         "@heynixie/encoder-onnx": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/instructions": "workspace:*",
@@ -53,14 +55,15 @@
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/tasks": "workspace:*",
         "@heynixie/time": "workspace:*",
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
+        "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/contract": "workspace:*",
-        "@orpc/client": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -260,6 +263,16 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/devices": {
+      "name": "@heynixie/devices",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+    },
     "packages/encoder-onnx": {
       "name": "@heynixie/encoder-onnx",
       "version": "0.0.0",
@@ -440,16 +453,22 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/api": "workspace:*",
+        "@heynixie/code": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/core": "workspace:*",
+        "@heynixie/devices": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/memory": "workspace:*",
         "@heynixie/model-loop": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@orpc/client": "catalog:",
       },
       "devDependencies": {
+        "@zgeoff/std": "catalog:",
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "testbeds/code": {
@@ -487,6 +506,16 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "testbeds/devices": {
+      "name": "@heynixie/devices-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/devices": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
       },
     },
     "testbeds/events": {
@@ -590,23 +619,6 @@
         "@heynixie/scheduling": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/tasks": "workspace:*",
-      },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
-      },
-    },
-    "testbeds/web": {
-      "name": "@heynixie/web-testbed",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/api": "workspace:*",
-        "@heynixie/conversation": "workspace:*",
-        "@heynixie/core": "workspace:*",
-        "@heynixie/events": "workspace:*",
-        "@heynixie/model-loop": "workspace:*",
-        "@heynixie/notebook": "workspace:*",
-        "@heynixie/store-sqlite": "workspace:*",
-        "@heynixie/web": "workspace:*",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
@@ -814,6 +826,10 @@
 
     "@heynixie/core-testbed": ["@heynixie/core-testbed@workspace:testbeds/core"],
 
+    "@heynixie/devices": ["@heynixie/devices@workspace:packages/devices"],
+
+    "@heynixie/devices-testbed": ["@heynixie/devices-testbed@workspace:testbeds/devices"],
+
     "@heynixie/encoder-onnx": ["@heynixie/encoder-onnx@workspace:packages/encoder-onnx"],
 
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
@@ -883,8 +899,6 @@
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 
     "@heynixie/web": ["@heynixie/web@workspace:packages/web"],
-
-    "@heynixie/web-testbed": ["@heynixie/web-testbed@workspace:testbeds/web"],
 
     "@heynixie/wire": ["@heynixie/wire@workspace:packages/wire"],
 

@@ -33,6 +33,6 @@ test('it keeps a denied send for the owner, with the rule reason', () => {
   });
 });
 
-test('it signs the owner out when nixie refuses the token', () => {
+test('it signs the owner out when nixie refuses the session', () => {
   expect(pickSendOutcome(new ORPCError('UNAUTHORIZED'))).toStrictEqual({ status: 'signed-out' });
 });

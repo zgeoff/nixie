@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
-import { StrictMode, useState } from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { SignedInApp } from './app/signed-in-app.tsx';
+import { buildBrowserClient } from './client/build-browser-client.ts';
 import { documentBody } from './components/document-body.ts';
-import { SignInForm } from './sign-in/sign-in-form.tsx';
-import { useOwnerToken } from './sign-in/use-owner-token.ts';
+import { EnrolForm } from './session/enrol-form.tsx';
+import { SessionWait } from './session/session-wait.tsx';
+import { useSession } from './session/use-session.ts';
 import { themeStorageKey } from './theme/theme-storage-key.ts';
 import { updateDocumentTheme } from './theme/update-document-theme.ts';
+import { startPlatformTimer } from './utils/start-platform-timer.ts';
 
 updateDocumentTheme(themeStorageKey);
 
@@ -17,6 +21,8 @@ invariant(root, 'index.html holds the root element');
 
 globalThis.document.body.className = documentBody;
 
+const client = buildBrowserClient();
+
 createRoot(root).render(
   <StrictMode>
     <App />
@@ -24,31 +30,18 @@ createRoot(root).render(
 );
 
 function App(): ReactNode {
-  const owner = useOwnerToken();
-  const [isRefused, setRefused] = useState(false);
+  const session = useSession(client, startPlatformTimer);
 
-  if (owner.token === null) {
-    return (
-      <SignInForm
-        isRefused={isRefused}
-        onSignIn={(token) => {
-          setRefused(false);
-
-          owner.setToken(token);
-        }}
-      />
-    );
-  }
-
-  return (
-    <SignedInApp
-      key={owner.token}
-      onSignOut={(refused) => {
-        setRefused(refused);
-
-        owner.clearToken();
-      }}
-      token={owner.token}
-    />
-  );
+  return match(session.state)
+    .with({ kind: 'checking' }, () => null)
+    .with({ kind: 'waiting' }, (waiting) => (
+      <SessionWait onRetry={session.checkAgain} text={waiting.text} />
+    ))
+    .with({ kind: 'signed-out' }, (signedOut) => (
+      <EnrolForm client={client} notice={signedOut.notice} onEnrolled={session.markSignedIn} />
+    ))
+    .with({ kind: 'signed-in' }, (signedIn) => (
+      <SignedInApp client={client} key={signedIn.generation} onSignedOut={session.markSignedOut} />
+    ))
+    .exhaustive();
 }

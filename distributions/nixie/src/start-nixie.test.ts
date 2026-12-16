@@ -10,8 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ContractClient } from '@heynixie/contract';
-import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
+import { readErrorStatus } from '@heynixie/contract';
 import type { JsonObject, Policy, Ref } from '@heynixie/core';
 import { stageImport } from '@heynixie/core/import';
 import { manualClock } from '@heynixie/core/test-utils';
@@ -23,7 +22,6 @@ import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { buildTimerSetDraft } from '@heynixie/scheduling';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { buildJobImport } from '@heynixie/tasks';
-import { createORPCClient } from '@orpc/client';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -37,6 +35,8 @@ import { parseRuleFiles } from './rules/parse-rule-files.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
 import type { NixieRule } from './rules/types.ts';
 import { startNixie } from './start-nixie.ts';
+import { buildServedClient } from './test-utils/build-served-client.ts';
+import { signInServed } from './test-utils/sign-in-served.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-distribution-'));
@@ -158,27 +158,14 @@ function setupTest() {
 
   // Starts the host with a scripted model and returns the owner's client and a way to let the
   // loop take its turns.
-  // A synthetic owner token for a local test identity, served on loopback only.
-  const serveToken = 'synthetic-owner-token-0123456789abcdef';
-
   const writeServeFiles = () => {
-    const ownerTokenPath = join(folder, 'owner-token');
     const webDir = join(folder, 'web');
 
-    writeFileSync(ownerTokenPath, `${serveToken}\n`);
     mkdirSync(webDir);
     writeFileSync(join(webDir, 'index.html'), '<p>owner client</p>');
 
-    return { ownerTokenPath, webDir, port: 0 };
+    return { webDir, port: 0 };
   };
-
-  const buildServedClient = (url: string, token = serveToken) =>
-    createORPCClient<ContractClient>(
-      buildRPCLink({
-        baseURL: url,
-        headers: { [clientHeaderName]: 'test', authorization: `Bearer ${token}` },
-      }),
-    );
 
   // The owner's deliberate rule that allows every call of the assistant, as v1 let an owner write.
   const allowEveryCall: NixieRule = {
@@ -224,6 +211,7 @@ function setupTest() {
     return {
       client: started.client(owner),
       url: started.url,
+      signIn: () => signInServed(started),
       runTurns,
       readRequestText,
       requests: scripted.requests,
@@ -359,7 +347,6 @@ function setupTest() {
     allowEveryCall,
     importIdleJob,
     writeServeFiles,
-    buildServedClient,
     readRulesFolder,
     install: () => installNixie(config, { clock }),
     start: () => startNixie(config, { clock }),
@@ -1084,7 +1071,7 @@ test('it leaves the messages and reminders a forgotten note cited as they were',
     'the note did not cite both events',
   );
 
-  await notebook.call('notebook.forget', { noteID: written.value.noteID });
+  await notebook.call('notebook.forget', { noteID: written.value.noteID, version: 1 });
 
   const messages = await host.client(owner).call('conversation.read', {});
   const reminders = await host.client(owner).call('reminders.list', {});
@@ -1716,7 +1703,7 @@ test("it holds the model's call under the policy, and the owner approves it over
 
   invariant(host.url !== null, 'the host serves');
 
-  const served = ctx.buildServedClient(host.url);
+  const served = await host.signIn();
 
   await served.conversation.send({
     clientMessageID: crypto.randomUUID(),
@@ -1729,8 +1716,9 @@ test("it holds the model's call under the policy, and the owner approves it over
   const listed = await served.approvals.list({});
 
   const holdID = listed.holds[0]?.holdID ?? '';
+  const cardHash = listed.holds[0]?.cardHash ?? '';
 
-  const answered = await served.approvals.answer({ holdID, verdict: 'approve' });
+  const answered = await served.approvals.answer({ holdID, verdict: 'approve', cardHash });
   const after = await host.client.call('reminders.list', {});
 
   expect({
@@ -2338,15 +2326,13 @@ test('it serves the web client and the API on loopback, and the owner posts and 
   onTestFinished(() => started.stop());
 
   const page = await fetch(`${started.url}/conversation`).then((response) => response.text());
-
-  const client = ctx.buildServedClient(started.url);
+  const client = await signInServed(started);
 
   await client.conversation.send({ clientMessageID: crypto.randomUUID(), text: 'Plant the leeks' });
 
   const read = await client.conversation.read({});
 
-  const refused = await ctx
-    .buildServedClient(started.url, 'another-token-0123456789abcdefghijkl')
+  const refused = await buildServedClient(started.url, 'another-token-0123456789abcdefghijkl')
     .conversation.read({})
     .catch((error: unknown) => error);
 
@@ -2383,33 +2369,13 @@ test('it stops listening when the host stops', async () => {
   expect(after).toBe('refused');
 });
 
-test('it refuses to start, and opens no store, when the owner token file is missing', async () => {
-  const ctx = setupTest();
-
-  invariant(ctx.install().kind === 'installed', 'the install was refused');
-
-  const ownerTokenPath = join(ctx.folder, 'no-token');
-
-  const started = await startNixie({ ...ctx.config, serve: { ownerTokenPath, port: 0 } });
-
-  expect(started).toStrictEqual({
-    kind: 'failed',
-    step: 'check',
-    error: `owner-token: no owner token file at ${ownerTokenPath}`,
-    closed: [],
-  });
-});
-
 test("it streams the model's reply word by word to a client following the served live stream", async () => {
   const ctx = setupTest();
 
   invariant(ctx.install().kind === 'installed', 'the install was refused');
 
   const host = await ctx.startModelHost([{ text: 'Dusk suits tomatoes.' }], true);
-
-  invariant(host.url !== null, 'the host did not serve');
-
-  const client = ctx.buildServedClient(host.url);
+  const client = await host.signIn();
 
   const controller = new AbortController();
 

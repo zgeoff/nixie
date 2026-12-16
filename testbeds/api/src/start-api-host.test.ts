@@ -1,17 +1,28 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import type { APIPorts } from '@heynixie/api';
 import { readErrorStatus } from '@heynixie/contract';
 import type { ContractInputs } from '@heynixie/contract';
 import { manualClock } from '@heynixie/core/test-utils';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startAPIHost } from './start-api-host.ts';
 
-async function setupTest(replies: readonly ScriptedReply[] = []) {
+async function setupTest(
+  replies: readonly ScriptedReply[] = [],
+  presentHold?: APIPorts['presentHold'],
+) {
   const clock = manualClock(1_800_000_000_000);
   const scripted = buildScriptedProvider(replies);
 
-  const host = await startAPIHost({ clock, provider: scripted.provider, holdWord: 'passport' });
+  const host = await startAPIHost({
+    clock,
+    provider: scripted.provider,
+    holdWord: 'passport',
+    ...(presentHold === undefined ? {} : { presentHold }),
+  });
 
   const streams: { readonly controller: AbortController; readonly done: Promise<void> }[] = [];
 
@@ -60,7 +71,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     return { events };
   };
 
-  return { host, follow };
+  return { host, follow, clock };
 }
 
 test('it posts a client message once across a restart, and answers the retry as a duplicate', async () => {
@@ -309,8 +320,8 @@ test('it streams a forget made through the API, and reads the message after with
   });
 
   expect({ forgot, again, read: read.messages }).toStrictEqual({
-    forgot: { state: 'forgotten' },
-    again: { state: 'already-forgotten' },
+    forgot: { state: 'forgotten', sources: [] },
+    again: { state: 'already-forgotten', sources: [] },
     read: [
       { messageID: sent.messageID, atMs: expect.any(Number), from: 'owner', state: 'forgotten' },
     ],
@@ -354,7 +365,206 @@ test('it interrupts the running turn once, and answers idle to a repeat', async 
   });
 });
 
-test('it lists a held call with no words of its input, approves it once, and refuses the other answer', async () => {
+test("it lists the assistant's memory changes as notices, undoes one once, and refuses one changed since", async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.host.rememberAsAssistant('The greenhouse key hangs by the back door');
+  const moved = await ctx.host.rememberAsAssistant('Water the ferns on Thursdays');
+
+  invariant(kept.kind === 'done' && kept.value.kind === 'written', 'the first remember failed');
+  invariant(moved.kind === 'done' && moved.value.kind === 'written', 'the second remember failed');
+
+  const keptID = kept.value.itemID;
+  const movedID = moved.value.itemID;
+
+  const edited = await ctx.host.editAsAssistant(movedID, 1, 'Water the ferns on Fridays');
+  const listed = await ctx.host.client.memory.notices({});
+
+  const keptNotice = listed.notices.find((notice) => notice.itemID === keptID);
+
+  const movedNotice = listed.notices.find(
+    (notice) => notice.itemID === movedID && notice.change === 'remembered',
+  );
+
+  const undone = await ctx.host.client.memory.undo({ notice: keptNotice?.noticeID ?? '' });
+  const repeat = await ctx.host.client.memory.undo({ notice: keptNotice?.noticeID ?? '' });
+
+  const stale = await ctx.host.client.memory
+    .undo({ notice: movedNotice?.noticeID ?? '' })
+    .catch((error: unknown) => error);
+
+  const unknown = await ctx.host.client.memory
+    .undo({ notice: 'no-such-notice' })
+    .catch((error: unknown) => error);
+
+  const after = await ctx.host.client.memory.notices({});
+
+  expect({
+    edited: edited.kind,
+    listed: listed.notices.map((notice) => [notice.actor, notice.change, notice.text, notice.undo]),
+    undone,
+    repeat,
+    stale: stale instanceof Error && 'code' in stale ? [stale.code, readErrorStatus(stale)] : null,
+    unknown:
+      unknown instanceof Error && 'code' in unknown
+        ? [unknown.code, readErrorStatus(unknown)]
+        : null,
+    after: after.notices.find((notice) => notice.noticeID === keptNotice?.noticeID)?.undo,
+  }).toStrictEqual({
+    edited: 'done',
+    listed: [
+      ['assistant', 'edited', 'Water the ferns on Fridays', 'available'],
+      ['assistant', 'remembered', 'Water the ferns on Thursdays', 'changed-since'],
+      ['assistant', 'remembered', 'The greenhouse key hangs by the back door', 'available'],
+    ],
+    undone: { itemID: keptID, version: expect.any(Number) },
+    repeat: undone,
+    stale: ['STALE_VERSION', 409],
+    unknown: ['NOT_FOUND', 404],
+    after: 'undone',
+  });
+});
+
+test('it shows a sent file on its message, serves only an image as itself, and forgets the run on request', async () => {
+  const ctx = await setupTest();
+
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+
+  const chart = await ctx.host.sendCodeFile('chart.png', pngBytes, 'Seedling heights this week');
+
+  const page = await ctx.host.sendCodeFile(
+    'report.html',
+    new TextEncoder().encode('<p>garden report</p>'),
+    '',
+  );
+
+  const read = await ctx.host.client.conversation.read({});
+
+  const sent = read.messages.flatMap((message) =>
+    message.state === 'present' && message.file !== undefined ? [message] : [],
+  );
+
+  const png = await ctx.host.client.files.read({ file: chart.file });
+  const html = await ctx.host.client.files.read({ file: page.file });
+  const pngBuffer = await png.arrayBuffer();
+
+  const pngContent = new Uint8Array(pngBuffer);
+
+  const forgot = await ctx.host.client.conversation.forget({ messageID: sent[0]?.messageID ?? '' });
+  const kept = await ctx.host.client.files.read({ file: chart.file });
+  const forgotRun = await ctx.host.client.files.forgetRun({ run: chart.run });
+
+  const gone = await ctx.host.client.files
+    .read({ file: chart.file })
+    .catch((error: unknown) => error);
+
+  const again = await ctx.host.client.files
+    .forgetRun({ run: chart.run })
+    .catch((error: unknown) => error);
+
+  expect({
+    sent: sent.map((message) => ({ text: message.text, file: message.file })),
+    png: [png.type, png.name, pngContent],
+    html: [html.type, html.name],
+    forgot,
+    kept: kept.size,
+    forgotRun,
+    gone: gone instanceof Error && 'code' in gone ? [gone.code, readErrorStatus(gone)] : null,
+    again: again instanceof Error && 'code' in again ? [again.code, readErrorStatus(again)] : null,
+  }).toStrictEqual({
+    sent: [
+      {
+        text: 'Seedling heights this week',
+        file: { file: chart.file, name: 'chart.png', bytes: 11, mediaType: 'image/png' },
+      },
+      {
+        text: '',
+        file: { file: page.file, name: 'report.html', bytes: 20, mediaType: expect.any(String) },
+      },
+    ],
+    png: ['image/png', 'chart.png', pngBytes],
+    html: ['application/octet-stream', 'report.html'],
+    forgot: { state: 'forgotten', sources: [{ sender: 'code', type: 'code-run', id: chart.run }] },
+    kept: 11,
+    forgotRun: { state: 'forgotten' },
+    gone: ['FILE_NOT_FOUND', 404],
+    again: ['NOT_FOUND', 404],
+  });
+});
+
+test('it streams a forgotten event for each message a run forget takes, and leaves other messages', async () => {
+  const ctx = await setupTest();
+  const chart = await ctx.host.sendCodeFile('chart.png', new Uint8Array([1, 2]), 'Rainfall');
+  const other = await ctx.host.sendCodeFile('plan.txt', new Uint8Array([3]), 'Bed plan');
+  const read = await ctx.host.client.conversation.read({});
+
+  const sentID = (file: string) =>
+    read.messages.find((message) => message.state === 'present' && message.file?.file === file)
+      ?.messageID;
+
+  const live = await ctx.follow({});
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([{ kind: 'opened' }]);
+  });
+
+  await ctx.host.client.files.forgetRun({ run: chart.run });
+
+  await waitFor(() => {
+    expect(live.events).toContainEqual({ kind: 'changed', topics: ['activity'] });
+  });
+
+  expect({
+    forgotten: live.events.filter((event) => isRecord(event) && event['kind'] === 'forgotten'),
+    other: sentID(other.file),
+  }).toStrictEqual({
+    forgotten: [{ kind: 'forgotten', messageID: sentID(chart.file) }],
+    other: expect.any(String),
+  });
+});
+
+test('it answers STOPPED, not CARD_STALE, and settles nothing when a card is drawn while nixie stops', async () => {
+  const ctx = await setupTest([], () => Promise.resolve({ kind: 'stopped' }));
+  const held = await ctx.host.writeNoteForTask({}, 'the passport photo is in the drawer');
+  const listed = await ctx.host.client.approvals.list({}).catch((error: unknown) => error);
+
+  const answered = await ctx.host.client.approvals
+    .answer({
+      holdID: held.kind === 'held' ? held.holdID : '',
+      verdict: 'approve',
+      cardHash: 'shown',
+    })
+    .catch((error: unknown) => error);
+
+  const settled = ctx.host.history().filter((event) => event.kind === 'core.settled');
+
+  expect({
+    held: held.kind,
+    listed: readErrorStatus(listed),
+    answered: readErrorStatus(answered),
+    settled,
+  }).toStrictEqual({ held: 'held', listed: 503, answered: 503, settled: [] });
+});
+
+test('it names the task and job that asked for a held call, from the call and not its input', async () => {
+  const ctx = await setupTest();
+
+  const held = await ctx.host.writeNoteForTask(
+    { taskID: 'task-seedlings', jobID: 'job-weekly-check' },
+    'the passport renewal form is in the shed',
+  );
+
+  const listed = await ctx.host.client.approvals.list({});
+
+  expect({
+    held: held.kind,
+    asked: listed.holds.map((hold) => [hold.operation, hold.actor, hold.context]),
+  }).toStrictEqual({
+    held: 'held',
+    asked: [['notes.write', 'assistant', { taskID: 'task-seedlings', jobID: 'job-weekly-check' }]],
+  });
+});
+
+test('it lists a held call with its feature card, approves it once, and refuses the other answer', async () => {
   const ctx = await setupTest([
     { calls: [{ name: 'notes_write', input: { text: `my passport number is X1234567` } }] },
     { text: 'Saved once you approve.' },
@@ -370,19 +580,19 @@ test('it lists a held call with no words of its input, approves it once, and ref
   const listed = await ctx.host.client.approvals.list({});
 
   const holdID = listed.holds[0]?.holdID ?? '';
+  const cardHash = listed.holds[0]?.cardHash ?? '';
 
-  const approved = await ctx.host.client.approvals.answer({ holdID, verdict: 'approve' });
-  const repeat = await ctx.host.client.approvals.answer({ holdID, verdict: 'approve' });
+  const approved = await ctx.host.client.approvals.answer({ holdID, verdict: 'approve', cardHash });
+  const repeat = await ctx.host.client.approvals.answer({ holdID, verdict: 'approve', cardHash });
 
   const other = await ctx.host.client.approvals
-    .answer({ holdID, verdict: 'reject' })
+    .answer({ holdID, verdict: 'reject', cardHash })
     .catch((error: unknown) => error);
 
   const after = await ctx.host.client.approvals.list({});
 
   expect({
     listed,
-    shown: JSON.stringify(listed).includes('X1234567'),
     approved,
     repeat,
     other: other instanceof Error && 'code' in other ? [other.code, readErrorStatus(other)] : null,
@@ -396,15 +606,48 @@ test('it lists a held call with no words of its input, approves it once, and ref
           reason: 'a note about this waits for the owner',
           atMs: expect.any(Number),
           actor: 'assistant',
+          cardHash: expect.any(String),
+          context: { taskID: null, jobID: null },
+          card: {
+            sentence: 'Write a note',
+            fields: [{ label: 'Text', value: 'my passport number is X1234567' }],
+            approveLabel: 'Write note',
+          },
         },
       ],
     },
-    shown: false,
     approved: { state: 'done' },
     repeat: { state: 'done' },
     other: ['CLOSED', 409],
     after: { holds: [] },
   });
+});
+
+test('it cuts a card to the contract limits, so no long raw input reaches the owner whole', async () => {
+  const ctx = await setupTest([
+    {
+      calls: [{ name: 'notes_write', input: { text: `passport ${'x'.repeat(600)} tail-marker` } }],
+    },
+    { text: 'Waiting on you.' },
+  ]);
+
+  await ctx.host.client.conversation.send({
+    clientMessageID: crypto.randomUUID(),
+    text: 'Note it',
+  });
+
+  await ctx.host.runWorkers();
+
+  const listed = await ctx.host.client.approvals.list({});
+
+  const value = listed.holds[0]?.card?.fields[0]?.value ?? '';
+
+  expect({ length: value.length, cut: value.endsWith('…') }).toStrictEqual({
+    length: 500,
+    cut: true,
+  });
+
+  expect(JSON.stringify(listed)).not.toContain('tail-marker');
 });
 
 test('it shows a denied call and a settled hold in the activity, with no words', async () => {
@@ -424,8 +667,9 @@ test('it shows a denied call and a settled hold in the activity, with no words',
   const listed = await ctx.host.client.approvals.list({});
 
   const holdID = listed.holds[0]?.holdID ?? '';
+  const cardHash = listed.holds[0]?.cardHash ?? '';
 
-  await ctx.host.client.approvals.answer({ holdID, verdict: 'reject' });
+  await ctx.host.client.approvals.answer({ holdID, verdict: 'reject', cardHash });
 
   const activity = await ctx.host.client.activity.list({ limit: 200 });
 
@@ -474,7 +718,7 @@ test('it runs nothing for a call without the client header, and answers 403', as
 
   const request = new Request('http://nixie.test/rpc/conversation/send', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: 'Bearer test-owner-token' },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.host.token}` },
     body,
   });
 
@@ -487,7 +731,7 @@ test('it runs nothing for a call without the client header, and answers 403', as
   });
 });
 
-test('it refuses a call without the owner token with UNAUTHORIZED and 401', async () => {
+test('it refuses a call without a session token with UNAUTHORIZED and 401', async () => {
   const ctx = await setupTest();
   const refused = await ctx.host.signedOut.conversation.read({}).catch((error: unknown) => error);
 
@@ -507,4 +751,147 @@ test('it refuses a GET to a procedure with 405, and runs nothing', async () => {
   );
 
   expect(response.status).toBe(405);
+});
+
+test('it finds, reads, retires, restores, pins and forgets a memory item through its own checks', async () => {
+  const ctx = await setupTest();
+
+  const remembered = await ctx.host.callAsOwner('memory.remember', {
+    text: 'The spare key is in the blue pot',
+    subject: 'owner',
+    eventIDs: [],
+    untilMs: null,
+    isPinned: false,
+    gist: 'where the spare key is',
+    topic: 'home/keys',
+    triggers: [],
+  });
+
+  invariant(
+    remembered.kind === 'done' &&
+      isRecord(remembered.value) &&
+      typeof remembered.value['itemID'] === 'string',
+    'the item was not remembered',
+  );
+
+  const item = remembered.value['itemID'];
+
+  const found = await ctx.host.client.memory.find({ query: 'spare key' });
+  const retired = await ctx.host.client.memory.retire({ item, version: 1 });
+
+  const twice = await ctx.host.client.memory
+    .retire({ item, version: retired.version })
+    .catch((error: unknown) => error);
+
+  const stale = await ctx.host.client.memory
+    .restore({ item, version: retired.version + 1 })
+    .catch((error: unknown) => error);
+
+  const restored = await ctx.host.client.memory.restore({ item, version: retired.version });
+
+  const pinned = await ctx.host.client.memory.pin({
+    item,
+    version: restored.version,
+    isPinned: true,
+  });
+
+  const read = await ctx.host.client.memory.read({ item });
+  const forgot = await ctx.host.client.memory.forget({ item, version: pinned.version });
+  const gone = await ctx.host.client.memory.read({ item }).catch((error: unknown) => error);
+
+  const toShown = [twice, stale, gone].map((error) =>
+    error instanceof Error && 'code' in error ? [error.code, readErrorStatus(error)] : null,
+  );
+
+  expect({
+    found: found.items.map((match) => match.text),
+    pinned: read.isPinned,
+    history: read.history.map((version) => [version.version, version.isRemoved]),
+    forgot,
+    errors: toShown,
+  }).toStrictEqual({
+    found: ['The spare key is in the blue pot'],
+    pinned: true,
+    history: [[1, false]],
+    forgot: { itemID: item },
+    errors: [
+      ['WRONG_STATE', 409],
+      ['STALE_VERSION', 409],
+      ['NOT_FOUND', 404],
+    ],
+  });
+});
+
+test("it answers UNTIL_PASSED with memory's reason for a restore of an item whose end time passed", async () => {
+  const ctx = await setupTest();
+
+  const remembered = await ctx.host.callAsOwner('memory.remember', {
+    text: 'The plumber visits on Tuesday',
+    subject: 'owner',
+    eventIDs: [],
+    untilMs: ctx.clock.now() + 60_000,
+    isPinned: false,
+    gist: 'The plumber visits on Tuesday',
+    topic: 'home',
+    triggers: [],
+  });
+
+  invariant(
+    remembered.kind === 'done' &&
+      isRecord(remembered.value) &&
+      typeof remembered.value['itemID'] === 'string',
+    'the item was not remembered',
+  );
+
+  const item = remembered.value['itemID'];
+
+  await ctx.host.client.memory.retire({ item, version: 1 });
+
+  ctx.clock.advance(120_000);
+
+  const refused = await ctx.host.client.memory
+    .restore({ item, version: 1 })
+    .catch((error: unknown) => error);
+
+  const shown =
+    refused instanceof Error && 'code' in refused && 'data' in refused
+      ? [refused.code, readErrorStatus(refused), refused.data]
+      : null;
+
+  expect(shown).toStrictEqual([
+    'UNTIL_PASSED',
+    409,
+    { reason: expect.stringContaining('has passed its end time; edit until first') },
+  ]);
+});
+
+test('it finds only active memory items, and reads a retired one by its ID', async () => {
+  const ctx = await setupTest();
+
+  const remembered = await ctx.host.callAsOwner('memory.remember', {
+    text: 'The old wifi password was on the fridge',
+    subject: 'owner',
+    eventIDs: [],
+    untilMs: null,
+    isPinned: false,
+    gist: 'The old wifi password was on the fridge',
+    topic: 'home',
+    triggers: [],
+  });
+
+  invariant(
+    remembered.kind === 'done' &&
+      isRecord(remembered.value) &&
+      typeof remembered.value['itemID'] === 'string',
+    'the item was not remembered',
+  );
+
+  const item = remembered.value['itemID'];
+
+  await ctx.host.client.memory.retire({ item, version: 1 });
+
+  const found = await ctx.host.client.memory.find({ query: 'wifi password' });
+  const read = await ctx.host.client.memory.read({ item });
+
+  expect({ found: found.items, state: read.state }).toStrictEqual({ found: [], state: 'retired' });
 });

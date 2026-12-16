@@ -3,8 +3,9 @@ import { buildRPCLink, clientHeaderName, liveStreamTiming } from '@heynixie/cont
 import { createORPCClient } from '@orpc/client';
 import { makeWatchedFetch } from './make-watched-fetch.ts';
 
-// The client calls the API on the origin that served the page, with the owner's token.
-export function buildBrowserClient(token: string): ContractClient {
+// The client calls the API on the origin that served the page. The browser sends the session
+// cookie the enrolment set, which no script can read.
+export function buildBrowserClient(): ContractClient {
   return createORPCClient<ContractClient>(
     buildRPCLink({
       baseURL: () => globalThis.location.origin,
@@ -13,7 +14,7 @@ export function buildBrowserClient(token: string): ContractClient {
         isStreamRequest: isLiveStreamRequest,
         send: (url, init) => fetch(url, init),
       }),
-      headers: { [clientHeaderName]: 'web', authorization: `Bearer ${token}` },
+      headers: { [clientHeaderName]: 'web' },
     }),
   );
 }

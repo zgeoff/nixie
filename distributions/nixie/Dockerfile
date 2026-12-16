@@ -59,7 +59,7 @@ VOLUME /data
 # is a file the deployment mounts read-only, never an env value
 ENV NIXIE_DATA_PATH=/data/nixie.db
 ENV NIXIE_ROOT_KEY_PATH=/run/secrets/nixie-root-key
-# the web client nixie serves once the deployment sets NIXIE_OWNER_TOKEN_PATH; unset, it runs headless.
+# the web client nixie serves once the deployment sets NIXIE_PORT; unset, it runs headless.
 # nixie listens on the container's loopback only, so run it with --network host to reach it; a
 # published port on the default bridge network answers connection refused
 ENV NIXIE_WEB_DIR=/app/web

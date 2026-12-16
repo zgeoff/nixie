@@ -14,8 +14,10 @@
   },
   "dependencies": {
     "@heynixie/api": "workspace:*",
+    "@heynixie/contract": "workspace:*",
     "@heynixie/conversation": "workspace:*",
     "@heynixie/core": "workspace:*",
+    "@heynixie/devices": "workspace:*",
     "@heynixie/encoder-onnx": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/instructions": "workspace:*",
@@ -31,14 +33,15 @@
     "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/tasks": "workspace:*",
     "@heynixie/time": "workspace:*",
+    "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/contract": "workspace:*",
-    "@orpc/client": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

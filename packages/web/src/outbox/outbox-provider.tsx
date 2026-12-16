@@ -5,7 +5,7 @@ import { useOutbox } from './use-outbox.ts';
 export interface OutboxProviderProps {
   readonly children: ReactNode;
 
-  // runs when nixie refuses the token on a send
+  // runs when nixie refuses the session on a send
   readonly onSignedOut: () => void;
 }
 

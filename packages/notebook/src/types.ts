@@ -230,9 +230,16 @@ export type RetireNoteOutput =
   | { readonly kind: 'already-retired' }
   | { readonly kind: 'not-found' };
 
+export interface ForgetNoteInput extends NoteIDInput {
+  // The version the caller read. A note that moved past it is refused as stale and kept, so a held
+  // forget erases only what its card showed.
+  readonly version: number;
+}
+
 export type ForgetNoteOutput =
   | { readonly kind: 'forgotten' }
   | { readonly kind: 'already-forgotten' }
+  | { readonly kind: 'stale'; readonly version: number }
   | { readonly kind: 'not-found' };
 
 export interface NotebookOperations {
@@ -244,7 +251,7 @@ export interface NotebookOperations {
   readonly 'notebook.versions': Operation<NoteIDInput, ReadVersionsOutput>;
   readonly 'notebook.link': Operation<LinkNotesInput, LinkNotesOutput>;
   readonly 'notebook.retire': Operation<NoteIDInput, RetireNoteOutput>;
-  readonly 'notebook.forget': Operation<NoteIDInput, ForgetNoteOutput>;
+  readonly 'notebook.forget': Operation<ForgetNoteInput, ForgetNoteOutput>;
 }
 
 export type Notebook = Feature<NotebookOperations>;

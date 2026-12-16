@@ -27,7 +27,7 @@ export interface LiveConnectionOptions {
   // runs after each attempt, with the failures in a row so far
   readonly onAttempt: (failures: number) => void;
 
-  // runs once when the API refuses the token; the connection then stops for good
+  // runs once when the API refuses the session; the connection then stops for good
   readonly onRefused: () => void;
 
   // calls back when a dead connection may hide behind a live one, such as when a phone wakes

@@ -35,4 +35,7 @@ export interface LiveSubscription {
   // Resolves when an event waits, after durationMs, or on abort.
   readonly wait: (signal: AbortSignal, durationMs: number, clock: Clock) => Promise<void>;
   readonly leave: () => void;
+
+  // Whether the stream's session was revoked or signed out through this API.
+  readonly isEnded: () => boolean;
 }

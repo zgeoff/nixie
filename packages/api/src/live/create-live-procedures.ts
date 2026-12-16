@@ -5,12 +5,17 @@ import { withEventMeta } from '@orpc/server';
 import { apiImplementer } from '../api-implementer.ts';
 import { PORT_SCHEMAS } from '../conversation/port-schemas.ts';
 import { toContractMessage } from '../conversation/to-contract-message.ts';
-import { requireOwner } from '../require-owner.ts';
+import { probeSession } from '../sessions/probe-session.ts';
+import { requireCaller } from '../sessions/require-caller.ts';
 import type { APIPorts, CallOperation } from '../types.ts';
 import type { LiveHub } from './create-live-hub.ts';
 
 const BATCH = 100;
 const DEFAULT_POLL_MS = 1000;
+
+// How often an open stream checks its session again, as v1's stream watch did. A revoke or sign-out
+// through this API ends the session's streams at once; this catches one made anywhere else.
+const SESSION_RECHECK_MS = 60_000;
 
 export function createLiveProcedures(ports: APIPorts, hub: LiveHub) {
   return {
@@ -18,10 +23,12 @@ export function createLiveProcedures(ports: APIPorts, hub: LiveHub) {
     // gets the messages after its last event ID, and first every forgotten message, which a forget
     // made while it was away has no later message to carry.
     follow: apiImplementer.live.follow.handler(async function* followLive(options) {
-      const owner: Actor = requireOwner(options.context, options.errors.UNAUTHORIZED);
+      const caller = requireCaller(options.context, options.errors);
+      const owner: Actor = caller.actor;
       const call = ports.callAs(owner);
+      let checkedAtMs = ports.clock.now();
       const signal = options.signal ?? new AbortController().signal;
-      const subscription = hub.subscribe(options.input.deltas === true);
+      const subscription = hub.subscribe(options.input.deltas === true, caller.sessionID);
 
       try {
         const resumeAfter = options.lastEventId ?? options.input.after ?? null;
@@ -65,6 +72,24 @@ export function createLiveProcedures(ports: APIPorts, hub: LiveHub) {
           }
 
           await subscription.wait(signal, ports.pollMs ?? DEFAULT_POLL_MS, ports.clock);
+
+          if (subscription.isEnded()) {
+            throw options.errors.UNAUTHORIZED();
+          }
+
+          if (ports.clock.now() - checkedAtMs >= SESSION_RECHECK_MS) {
+            checkedAtMs = ports.clock.now();
+
+            const checked = await probeSession(call, caller);
+
+            if (checked.kind === 'refused') {
+              throw options.errors.UNAUTHORIZED();
+            }
+
+            if (checked.kind === 'stopped') {
+              throw options.errors.STOPPED();
+            }
+          }
         }
       } finally {
         subscription.leave();

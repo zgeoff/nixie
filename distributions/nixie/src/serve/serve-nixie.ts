@@ -16,8 +16,8 @@ export interface NixieServer {
   readonly stop: () => Promise<void>;
 }
 
-// Serves the API at /rpc and the web client's build on the same origin, on loopback only: the
-// owner token stands in for device sessions, so nothing outside the machine may reach it.
+// Serves the API at /rpc and the web client's build on the same origin, on loopback only: passkeys,
+// the client lock and limits on wrong tokens are not ported, so nothing outside the machine may reach it.
 export function serveNixie(plan: NixieServePlan): NixieServer {
   const server = Bun.serve({
     hostname: '127.0.0.1',

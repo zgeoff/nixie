@@ -1,5 +1,8 @@
 import { isTimeZone } from '@heynixie/tasks';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
+import { requestOperatorCode } from './host/request-operator-code.ts';
+import { serveHostSocket } from './host/serve-host-socket.ts';
+import type { HostSocket } from './host/serve-host-socket.ts';
 import { installNixie } from './install-nixie.ts';
 import { pickModelSettings } from './model-guest/pick-model-settings.ts';
 import { startModelFromSettings } from './model-guest/start-model-from-settings.ts';
@@ -9,6 +12,7 @@ import { NO_RULES_WARNING } from './rules/constants.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
 import type { NixieRule } from './rules/types.ts';
 import { startNixie } from './start-nixie.ts';
+import type { NixieRunning } from './start-nixie.ts';
 
 export interface CommandIO {
   readonly argv: readonly string[];
@@ -20,7 +24,9 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+  'usage: nixie install | nixie start | nixie enrol-code, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_PORT (default 8080; in a container, reach it on the host network) and NIXIE_WEB_DIR as needed, then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+
+const commands: ReadonlySet<string> = new Set(['install', 'start', 'enrol-code']);
 
 // The command runs no model until the owner's client shows each memory notice with its undo, and
 // each task, as decision 0008 asks. A host built on the library may still pass its own model.
@@ -50,11 +56,28 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     dataPath === undefined ||
     rootKeyPath === undefined ||
     io.argv.length !== 1 ||
-    (command !== 'install' && command !== 'start')
+    command === undefined ||
+    !commands.has(command)
   ) {
     io.print(usage);
 
     return 2;
+  }
+
+  // The running host's socket for the operator's commands, beside the store it holds.
+  const socketPath = `${dataPath}.host.sock`;
+
+  if (command === 'enrol-code') {
+    return printOperatorCode(io, socketPath);
+  }
+
+  // A deployment that still names an owner token would otherwise start headless without a word.
+  if (command === 'start' && readSetting(io.env, 'NIXIE_OWNER_TOKEN_PATH') !== undefined) {
+    io.print(
+      'refused owner-token: nixie signs browsers in with enrolment codes now; unset NIXIE_OWNER_TOKEN_PATH, set NIXIE_PORT to serve, and run nixie enrol-code for a code',
+    );
+
+    return 1;
   }
 
   const encoderDir = readSetting(io.env, 'NIXIE_ENCODER_DIR');
@@ -150,6 +173,16 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 1;
   }
 
+  const hostSocket = openHostSocket(started, socketPath);
+
+  if (hostSocket.kind === 'failed') {
+    await started.stop();
+
+    io.print(`start failed at host-socket: ${hostSocket.error}`);
+
+    return 1;
+  }
+
   io.print(`running ${started.installationID}`);
 
   for (const warning of started.warnings) {
@@ -161,6 +194,8 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   }
 
   await io.stopRequested;
+
+  await hostSocket.socket.stop();
 
   const shutdown = await started.stop();
 
@@ -191,17 +226,38 @@ function readSetting(env: Env, name: string): string | undefined {
   return value === '' ? undefined : value;
 }
 
-const DEFAULT_PORT = 8080;
+// The operator's way to enrol a device, as v1's `nixie enrol-code`: it works while other devices are
+// signed in, so an owner who lost every device gets back in.
+async function printOperatorCode(io: CommandIO, socketPath: string): Promise<number> {
+  const requested = await requestOperatorCode(socketPath);
+
+  if (requested.kind === 'not-running') {
+    io.print(`refused not-running: no nixie answers at ${socketPath}; run nixie start first`);
+
+    return 1;
+  }
+
+  if (requested.kind === 'failed') {
+    io.print(`refused failed: nixie answered ${requested.detail}`);
+
+    return 1;
+  }
+
+  io.print(
+    `enrolment code ${requested.code}, works once until ${new Date(requested.expiresAtMs).toISOString()}`,
+  );
+
+  return 0;
+}
 
 function readServeConfig(env: Env): NixieServeConfig | 'invalid-port' | undefined {
-  const ownerTokenPath = readSetting(env, 'NIXIE_OWNER_TOKEN_PATH');
+  const portSetting = readSetting(env, 'NIXIE_PORT');
 
-  if (ownerTokenPath === undefined) {
+  if (portSetting === undefined) {
     return undefined;
   }
 
-  const portSetting = readSetting(env, 'NIXIE_PORT');
-  const port = portSetting === undefined ? DEFAULT_PORT : Number(portSetting);
+  const port = Number(portSetting);
 
   if (!Number.isInteger(port) || port < 0 || port > 65_535) {
     return 'invalid-port';
@@ -209,7 +265,7 @@ function readServeConfig(env: Env): NixieServeConfig | 'invalid-port' | undefine
 
   const webDir = readSetting(env, 'NIXIE_WEB_DIR');
 
-  return { ownerTokenPath, port, ...(webDir === undefined ? {} : { webDir }) };
+  return { port, ...(webDir === undefined ? {} : { webDir }) };
 }
 
 function readPromptConfig(env: Env): Pick<NixieConfig, 'definitionsDir' | 'ownerName'> {
@@ -254,4 +310,16 @@ function readRules(io: CommandIO): readonly NixieRule[] | null {
   }
 
   return parsed.rules;
+}
+
+type OpenedSocket =
+  | { readonly kind: 'open'; readonly socket: HostSocket }
+  | { readonly kind: 'failed'; readonly error: string };
+
+function openHostSocket(started: NixieRunning, socketPath: string): OpenedSocket {
+  try {
+    return { kind: 'open', socket: serveHostSocket(started.hostClient(), socketPath) };
+  } catch (error) {
+    return { kind: 'failed', error: `${socketPath}: ${String(error)}` };
+  }
 }

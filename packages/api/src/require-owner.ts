@@ -1,12 +1,8 @@
 import type { Actor } from '@heynixie/core';
-import type { RequestContext } from './types.ts';
+import { requireCaller } from './sessions/require-caller.ts';
+import type { RequestContext, SignInErrors } from './types.ts';
 
-// The token check ran before the call; a call without an owner answers UNAUTHORIZED here, so the
-// error is the one the contract declares.
-export function requireOwner(context: RequestContext, buildUnauthorized: () => Error): Actor {
-  if (context.actor === null) {
-    throw buildUnauthorized();
-  }
-
-  return context.actor;
+// The token check ran before the call, so each refusal here is one the contract declares.
+export function requireOwner(context: RequestContext, errors: SignInErrors): Actor {
+  return requireCaller(context, errors).actor;
 }

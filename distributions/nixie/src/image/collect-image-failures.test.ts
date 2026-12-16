@@ -157,7 +157,11 @@ test.each<[string, Partial<ServedObservations>, string]>([
     { page: 'this nixie serves no web client' },
     "http://127.0.0.1:41873 did not serve the web client's page: this nixie serves no web client",
   ],
-  ['lets a wrong owner token in', { refusedStatus: 200 }, 'a wrong owner token got 200, not 401'],
+  [
+    'lets a wrong session token in',
+    { refusedStatus: 200 },
+    'a wrong session token got 200, not 401',
+  ],
   [
     'shows the browser nothing after sign-in',
     { isShownInBrowser: false },

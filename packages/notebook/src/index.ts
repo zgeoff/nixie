@@ -1,3 +1,5 @@
+export { presentNotebookCall } from './cards/present-notebook-call.ts';
+
 export {
   COPIED_FROM_ROLE,
   NOTE_SUBJECT_TYPE,
@@ -19,6 +21,7 @@ export type {
   EditNoteInput,
   EditNoteOutput,
   FindNotesInput,
+  ForgetNoteInput,
   ForgetNoteOutput,
   ForgottenNoteView,
   HiddenVersionView,

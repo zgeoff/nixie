@@ -29,7 +29,7 @@ export interface ImageObservations {
   // nixie check-encoder in the image, on the encoder it carries.
   readonly encoderCheck: RunResult;
 
-  // A run with an owner token, which serves the API and the web client on loopback.
+  // A run with a port, which serves the API and the web client on loopback.
   readonly served: ServedObservations;
 
   // The two container runs on the host-seeded store, whose texts are read below.

@@ -14,25 +14,39 @@ import type {
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import { buildReadHold } from '@heynixie/model-loop';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
-import { NIXIE_TOOL_NAMES, buildNixieFeatures, nixieGrants } from './build-nixie-features.ts';
-import type { NixieGrant, NixieHostPorts, NixieOperations } from './build-nixie-features.ts';
+import {
+  NIXIE_TOOL_NAMES,
+  buildNixieFeatures,
+  nixieGrants,
+  nixieHostGrant,
+} from './build-nixie-features.ts';
+import type {
+  NixieGrant,
+  NixieHostGrant,
+  NixieHostPorts,
+  NixieOperations,
+} from './build-nixie-features.ts';
 import { readNixiePrompt } from './instructions/read-nixie-prompt.ts';
 import type { NixieConfig, NixieDeps } from './nixie-config.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
-import { readOwnerToken } from './serve/read-owner-token.ts';
 import { serveNixie } from './serve/serve-nixie.ts';
 import type { NixieServer } from './serve/serve-nixie.ts';
 import { pickTaskGrant } from './tasks/pick-task-grant.ts';
 
 export type NixieClient = Client<Pick<NixieOperations, NixieGrant>>;
 
-// A running host whose clients take their grants from the actor's role.
+export type NixieHostClient = Client<Pick<NixieOperations, NixieHostGrant>>;
+
+// A running host whose clients take their grants from the actor's role. The host client speaks
+// for the owner with the operator's grant, for commands run on the host only.
 export type NixieRunning = Omit<Running<NixieOperations>, 'client'> & {
   // context names the task or job the client's calls run for, which the owner's rules can read.
   readonly client: (actor: Actor, context?: CallContext) => NixieClient;
+  readonly hostClient: () => NixieHostClient;
 
   // Where the API and the web client listen, or null when the host runs headless.
   readonly url: string | null;
@@ -59,12 +73,6 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   if (issue !== null) {
     return { kind: 'failed', step: 'check', error: issue, closed: [] };
-  }
-
-  const token = config.serve === undefined ? null : readOwnerToken(config.serve.ownerTokenPath);
-
-  if (token?.kind === 'refused') {
-    return { kind: 'failed', step: 'check', error: `owner-token: ${token.detail}`, closed: [] };
   }
 
   const prompt =
@@ -133,19 +141,23 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
   bound.running = started;
   bound.assistant = started.actors().find((actor) => actor.role === 'assistant') ?? null;
 
+  const owner = started.actors().find((actor) => actor.role === 'owner');
+
+  invariant(owner !== undefined, 'an installed store has an owner');
+
   const running: NixieRunning = {
     ...started,
     client: (actor, context) => started.client(actor, readGrant(actor.role), context),
+    hostClient: () => started.client(owner, nixieHostGrant),
     url: null,
     warnings: (prompt?.warnings ?? []).map((warning) => `definitions: ${warning}`),
   };
 
-  if (config.serve === undefined || token === null) {
+  if (config.serve === undefined) {
     return running;
   }
 
   const served = startServer(running, {
-    ownerToken: token.token,
     port: config.serve.port,
     ...(config.serve.webDir === undefined ? {} : { webDir: config.serve.webDir }),
   });
@@ -262,7 +274,6 @@ function readGrant(role: string): readonly NixieGrant[] {
 }
 
 interface ServerPlan {
-  readonly ownerToken: string;
   readonly webDir?: string;
   readonly port: number;
 }
@@ -273,7 +284,7 @@ type ServerStarted =
 
 // A port another process holds fails the start, and the host stops again.
 function startServer(running: NixieRunning, plan: ServerPlan): ServerStarted {
-  const api = createNixieAPI(running, { ownerToken: plan.ownerToken });
+  const api = createNixieAPI(running);
 
   try {
     const server = serveNixie({

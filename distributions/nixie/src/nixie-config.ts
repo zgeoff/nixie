@@ -30,10 +30,8 @@ export interface NixieConfig {
   readonly ownerZone?: string;
 }
 
+// Serving the API signs browsers in with device sessions: a code from nixie enrol-code enrols one.
 export interface NixieServeConfig {
-  // A file the operator writes, holding the owner's bearer token. Read once at start.
-  readonly ownerTokenPath: string;
-
   // The folder of the web client's build. Unset, nixie serves the API alone.
   readonly webDir?: string;
 

@@ -295,6 +295,27 @@ export interface Client<Ops> {
 
 export type Verdict = 'approve' | 'reject';
 
+// A held call as the owner judges it: what it would do, in words its feature drew from what the
+// owner may read, so it never quotes a private record or a raw input.
+export interface CallCard {
+  readonly sentence: string;
+  readonly fields: readonly CardField[];
+  readonly approveLabel: string;
+
+  // The state the card was drawn from, such as a note's version; never shown. An approval holds only
+  // while it is the same, so the owner approves what the card showed.
+  readonly drawnFrom: string;
+
+  // false when the feature already knows that approving would change nothing, such as a forget of a
+  // note that changed after it was read. The operation still checks every approval.
+  readonly canApprove?: false;
+}
+
+export interface CardField {
+  readonly label: string;
+  readonly value: string;
+}
+
 export interface Hold {
   readonly holdID: string;
   readonly actor: Actor;

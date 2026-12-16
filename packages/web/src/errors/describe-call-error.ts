@@ -18,7 +18,30 @@ export function describeCallError(error: unknown): string {
     .with('DENIED', () => `A rule refuses this: ${readField(data, 'reason')}.`)
     .with('INVALID', () => `nixie refused it: ${readField(data, 'issue')}.`)
     .with('STOPPED', () => 'nixie is stopping or has not started. Try again in a moment.')
-    .with('UNAUTHORIZED', () => 'nixie refused the token. Sign in again.')
+    .with(
+      'UNAUTHORIZED',
+      () => 'Your session ended. Enrol this browser again with a code from nixie enrol-code.',
+    )
+    .with(
+      'ENROLMENT_CODE_INVALID',
+      () => 'That code is unknown, used or lapsed. Run nixie enrol-code on the host for a new one.',
+    )
+    .with(
+      'CARD_STALE',
+      () =>
+        'This call changed after you opened it, so nothing ran. Check the new card, then answer.',
+    )
+    .with(
+      'STALE_VERSION',
+      () => 'It changed after you opened it, so nothing changed. Check it, then try again.',
+    )
+    .with('WRONG_STATE', () => 'It moved to another state after you opened it, so nothing changed.')
+    .with(
+      'PINNED_CORE_FULL',
+      () => 'The pinned core has no room for this item. Unpin another item first.',
+    )
+    .with('UNTIL_PASSED', () => `Its end time has passed: ${readField(data, 'reason')}.`)
+    .with('NOT_ACTIVE', () => 'The reminder was already delivered, so nothing changed.')
     .with('NOT_FOUND', () => 'nixie has no record of it. It may be gone already.')
     .with('CLOSED', () => `It was already answered: ${readVerdict(data)}.`)
     .with(
