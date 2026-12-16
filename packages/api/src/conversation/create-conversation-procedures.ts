@@ -21,6 +21,15 @@ export function createConversationProcedures(ports: APIPorts, hub: LiveHub) {
       const limit = input.limit ?? DEFAULT_PAGE;
       const isForward = input.after !== undefined;
       const cursor = pickReadCursor(input, limit);
+      const cursorID = input.after ?? input.before;
+
+      if (cursorID !== undefined) {
+        const found = await ports.callAs(owner)('conversation.read', { messageID: cursorID });
+
+        if (PORT_SCHEMAS.messages.parse(readDone(found, errors)).length === 0) {
+          throw errors.NOT_FOUND();
+        }
+      }
 
       const read = await ports.callAs(owner)('conversation.read', cursor);
 

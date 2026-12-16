@@ -6,10 +6,13 @@ export interface LiveHub {
 
   // Makes every open stream read again now, such as after a write it will find in the log.
   readonly wake: () => void;
-  readonly subscribe: () => LiveSubscription;
+
+  // A stream that asked for no deltas is never queued or woken for one.
+  readonly subscribe: (wantsDeltas: boolean) => LiveSubscription;
 }
 
 interface Entry {
+  readonly wantsDeltas: boolean;
   readonly queue: LiveEvent[];
   wake: () => void;
 }
@@ -22,8 +25,10 @@ export function createLiveHub(): LiveHub {
   return {
     send(event) {
       for (const subscription of subscriptions) {
-        subscription.queue.push(event);
-        subscription.wake();
+        if (event.kind !== 'delta' || subscription.wantsDeltas) {
+          subscription.queue.push(event);
+          subscription.wake();
+        }
       }
     },
     wake() {
@@ -31,8 +36,8 @@ export function createLiveHub(): LiveHub {
         subscription.wake();
       }
     },
-    subscribe() {
-      const entry: Entry = { queue: [], wake: () => {} };
+    subscribe(wantsDeltas) {
+      const entry: Entry = { wantsDeltas, queue: [], wake: () => {} };
 
       subscriptions.add(entry);
 

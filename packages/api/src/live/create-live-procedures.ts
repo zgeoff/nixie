@@ -1,3 +1,4 @@
+// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { Message } from '@heynixie/contract';
 import type { Actor } from '@heynixie/core';
 import { withEventMeta } from '@orpc/server';
@@ -13,13 +14,14 @@ const DEFAULT_POLL_MS = 1000;
 
 export function createLiveProcedures(ports: APIPorts, hub: LiveHub) {
   return {
-    // Joins the hub before the first read, so nothing that commits after opened is missed. Each
-    // message's event ID is its message ID, so a reconnect resumes with exactly the later messages.
+    // Joins the hub before the first read, so nothing that commits after opened is missed. A resume
+    // gets the messages after its last event ID, and first every forgotten message, which a forget
+    // made while it was away has no later message to carry.
     follow: apiImplementer.live.follow.handler(async function* followLive(options) {
       const owner: Actor = requireOwner(options.context, options.errors.UNAUTHORIZED);
       const call = ports.callAs(owner);
       const signal = options.signal ?? new AbortController().signal;
-      const subscription = hub.subscribe();
+      const subscription = hub.subscribe(options.input.deltas === true);
 
       try {
         const resumeAfter = options.lastEventId ?? options.input.after ?? null;
@@ -27,11 +29,17 @@ export function createLiveProcedures(ports: APIPorts, hub: LiveHub) {
 
         if (cursor === null) {
           cursor = await readNewestID(call, ports);
+        } else if (!(await probeMessage(call, ports, cursor))) {
+          throw options.errors.NOT_FOUND();
         }
 
         let holdIDs = toHoldKey(ports);
 
         yield { kind: 'opened' as const };
+
+        if (resumeAfter !== null) {
+          yield* readForgotten(call, ports);
+        }
 
         while (!signal.aborted) {
           const page = await readAfter(call, ports, cursor);
@@ -46,9 +54,7 @@ export function createLiveProcedures(ports: APIPorts, hub: LiveHub) {
           }
 
           for (const event of subscription.take()) {
-            if (event.kind !== 'delta' || options.input.deltas === true) {
-              yield event.kind === 'changed' ? { ...event, topics: [...event.topics] } : event;
-            }
+            yield event.kind === 'changed' ? { ...event, topics: [...event.topics] } : event;
           }
 
           const nowHoldIDs = toHoldKey(ports);
@@ -89,12 +95,47 @@ async function readMessages(
     .map((message) => toContractMessage(message, ports.actors()));
 }
 
+async function probeMessage(
+  call: CallOperation,
+  ports: APIPorts,
+  messageID: string,
+): Promise<boolean> {
+  const found = await readMessages(call, ports, { messageID });
+
+  return found.length > 0;
+}
+
 function toHoldKey(ports: APIPorts): string {
   return ports
     .holds()
     .map((hold) => hold.holdID)
     .toSorted()
     .join(',');
+}
+
+async function* readForgotten(call: CallOperation, ports: APIPorts) {
+  let after: string | null = null;
+
+  for (;;) {
+    const input =
+      after === null
+        ? { forgotten: true, limit: BATCH }
+        : { forgotten: true, afterMessageID: after, limit: BATCH };
+
+    const page = await readMessages(call, ports, input);
+
+    for (const message of page) {
+      yield { kind: 'forgotten' as const, messageID: message.messageID };
+    }
+
+    const last = page.at(-1);
+
+    if (page.length < BATCH || last === undefined) {
+      return;
+    }
+
+    after = last.messageID;
+  }
 }
 
 function readAfter(

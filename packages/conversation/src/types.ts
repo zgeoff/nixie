@@ -70,6 +70,8 @@ export interface ReadInput {
   readonly afterMessageID?: string;
   readonly beforeMessageID?: string;
   readonly newest?: true;
+  readonly messageID?: string;
+  readonly forgotten?: true;
   readonly limit?: number;
 }
 

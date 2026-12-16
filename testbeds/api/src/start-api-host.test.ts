@@ -235,6 +235,58 @@ test('it resumes a stream after the last event ID with exactly the messages it m
   });
 });
 
+test('it sends forgotten for a message forgotten while the stream was away, on resume across a restart', async () => {
+  const ctx = await setupTest();
+
+  const sent: { readonly messageID: string }[] = [];
+
+  for (const text of ['Locker 14', 'Bring towels']) {
+    const posted = await ctx.host.client.conversation.send({
+      clientMessageID: crypto.randomUUID(),
+      text,
+    });
+
+    sent.push(posted);
+  }
+
+  const firstID = sent[0]?.messageID ?? '';
+  const lastID = sent[1]?.messageID ?? '';
+
+  await ctx.host.client.conversation.forget({ messageID: firstID });
+  await ctx.host.restart();
+
+  const live = await ctx.follow({}, lastID);
+
+  await waitFor(() => {
+    expect(live.events).toStrictEqual([
+      { kind: 'opened' },
+      { kind: 'forgotten', messageID: firstID },
+    ]);
+  });
+});
+
+test('it refuses a stream or a page whose cursor no message has, with NOT_FOUND and 404', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.client.conversation.send({ clientMessageID: crypto.randomUUID(), text: 'Hello' });
+
+  const stream = await ctx.host.client.live.follow({ after: 'no-such-message' });
+  const streamed = await stream.next().catch((error: unknown) => error);
+
+  const paged = await ctx.host.client.conversation
+    .read({ after: 'no-such-message' })
+    .catch((error: unknown) => error);
+
+  const shown = [streamed, paged].map((error) =>
+    error instanceof Error && 'code' in error ? [error.code, readErrorStatus(error)] : null,
+  );
+
+  expect(shown).toStrictEqual([
+    ['NOT_FOUND', 404],
+    ['NOT_FOUND', 404],
+  ]);
+});
+
 test('it streams a forget made through the API, and reads the message after with no text', async () => {
   const ctx = await setupTest();
 

@@ -7,7 +7,9 @@ import { called, signedIn } from './signed-in.ts';
 const messageIDSchema = z.string().min(1).max(200);
 const roleSchema = z.enum(['owner', 'assistant', 'system', 'unknown']);
 
-// No cursor reads the newest page; before reads the page just older, after the page just newer.
+// No cursor reads the newest page; before reads the page just older, after the page just newer. A
+// cursor no message has answers NOT_FOUND. hasEarlier says whether older messages exist on a newest
+// or before page; on an after page it is always true, since the cursor's own message is older.
 const readInputSchema = z
   .object({
     before: messageIDSchema.optional(),
@@ -44,6 +46,7 @@ const holdSchema = z.object({
 export const contract = {
   conversation: {
     read: called
+      .errors({ NOT_FOUND: { message: 'No message has this cursor ID' } })
       .input(readInputSchema)
       .output(z.object({ messages: z.array(messageSchema), hasEarlier: z.boolean() })),
 
@@ -74,7 +77,10 @@ export const contract = {
       .output(z.object({ state: z.enum(['interrupted', 'idle']) })),
   },
   live: {
+    // A resume, by last event ID or after, sends forgotten for every forgotten message first, so a
+    // client that was away drops the words of a message forgotten while it was gone.
     follow: signedIn
+      .errors({ NOT_FOUND: { message: 'No message has this cursor ID' } })
       .input(
         z.strictObject({ after: messageIDSchema.optional(), deltas: z.literal(true).optional() }),
       )

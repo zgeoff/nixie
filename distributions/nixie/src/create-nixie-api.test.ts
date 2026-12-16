@@ -233,3 +233,41 @@ test('it refuses an owner token shorter than 32 characters', async () => {
     'give createNixieAPI an owner token of at least 32 characters',
   );
 });
+
+test('it posts a held keyed send once when the owner approves it and its retry', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost({
+    ...nixiePolicy,
+    'conversation.post': () => ({ kind: 'hold', reason: 'every post waits in this test' }),
+  });
+
+  const clientMessageID = crypto.randomUUID();
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await host.client.conversation
+      .send({ clientMessageID, text: 'Book the vet' })
+      .catch((error: unknown) => error);
+  }
+
+  const listed = await host.client.approvals.list({});
+
+  const answers = [];
+
+  for (const hold of listed.holds) {
+    const answered = await host.client.approvals.answer({
+      holdID: hold.holdID,
+      verdict: 'approve',
+    });
+
+    answers.push(answered);
+  }
+
+  const read = await host.client.conversation.read({});
+
+  expect({ cards: listed.holds.length, answers, count: read.messages.length }).toStrictEqual({
+    cards: 2,
+    answers: [{ state: 'done' }, { state: 'done' }],
+    count: 1,
+  });
+});

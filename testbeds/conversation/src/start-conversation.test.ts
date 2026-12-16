@@ -760,6 +760,68 @@ test('it refuses a read that names two cursors', async () => {
 
   expect(read).toStrictEqual({
     kind: 'invalid',
-    issue: 'send at most one of afterMessageID, beforeMessageID and newest',
+    issue: 'send at most one of afterMessageID, beforeMessageID, newest and messageID',
+  });
+});
+
+test('it reads one message by ID, and nothing for an ID no message has', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+  const posted = await host.client.call('conversation.post', { text: 'Bins out tonight' });
+
+  const postedID = posted.kind === 'done' ? posted.value.messageID : 'none';
+
+  const found = await host.client.call('conversation.read', { messageID: postedID });
+  const missing = await host.client.call('conversation.read', { messageID: 'no-such-message' });
+
+  expect({ found, missing }).toStrictEqual({
+    found: {
+      kind: 'done',
+      value: [expect.objectContaining({ messageID: postedID, text: 'Bins out tonight' })],
+    },
+    missing: { kind: 'done', value: [] },
+  });
+});
+
+test('it reads only the forgotten messages, in order, across a restart', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  const ids: string[] = [];
+
+  for (const text of ['Keep', 'Drop one', 'Keep too', 'Drop two']) {
+    const posted = await host.client.call('conversation.post', { text });
+
+    const postedID = posted.kind === 'done' ? posted.value.messageID : 'none';
+
+    ids.push(postedID);
+  }
+
+  const dropOneID = ids[1] ?? '';
+  const dropTwoID = ids[3] ?? '';
+
+  await host.client.call('conversation.forget', { messageID: dropTwoID });
+  await host.client.call('conversation.forget', { messageID: dropOneID });
+  await host.running.stop();
+
+  const again = await ctx.startHost(conversation());
+  const forgotten = await again.client.call('conversation.read', { forgotten: true });
+
+  const later = await again.client.call('conversation.read', {
+    forgotten: true,
+    afterMessageID: dropOneID,
+  });
+
+  const toIDs = (result: typeof forgotten) =>
+    result.kind === 'done' ? result.value.map((message) => [message.messageID, message.state]) : [];
+
+  expect({ forgotten: toIDs(forgotten), later: toIDs(later) }).toStrictEqual({
+    forgotten: [
+      [dropOneID, 'forgotten'],
+      [dropTwoID, 'forgotten'],
+    ],
+    later: [[dropTwoID, 'forgotten']],
   });
 });

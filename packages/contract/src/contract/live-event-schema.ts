@@ -16,8 +16,9 @@ const callOutcomeSchema = z.enum([
 
 const turnOutcomeSchema = z.enum(['finished', 'interrupted', 'failed', 'limit']);
 
-// message and forgotten are durable: a resumed stream sends every later message again. turn, call
-// and delta are a live preview of the model's work, which a reconnect never replays.
+// message and forgotten are durable: a resumed stream sends every later message, and forgotten for
+// every forgotten message, again. turn, call and delta are a live preview of the model's work,
+// which a reconnect never replays.
 export const liveEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('opened') }),
   z.object({ kind: z.literal('message'), message: messageSchema }),
