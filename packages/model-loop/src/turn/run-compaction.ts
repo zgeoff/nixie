@@ -1,0 +1,101 @@
+import type { Ref } from '@heynixie/core';
+import { LOOP_KINDS } from '../constants.ts';
+import type { LoopRecord } from '../state/types.ts';
+import type { ModelRequest } from '../types.ts';
+import { buildFittedMessages } from './build-fitted-messages.ts';
+import { collectAnswerText } from './build-model-request.ts';
+import { readModelRequest } from './read-model-request.ts';
+import { renderCompactionInstruction } from './render-compaction-instruction.ts';
+import { runModelRequest } from './run-model-request.ts';
+import type { Moved, StepRun } from './types.ts';
+import { writeLoopEvent } from './write-loop-event.ts';
+
+// Sends the transcript with the summary instruction after it. A summary opens a new transcript and
+// copies every record it carries words from, so forgetting any of them erases the summary too. A
+// request that fails, or an answer that is no summary, leaves the turn on the transcript it has.
+export async function runCompaction(run: StepRun, turnID: string): Promise<Moved> {
+  const built = readModelRequest(run);
+  const settings = run.runtime.settings;
+
+  const budgetTokens =
+    settings.contextWindow * settings.compactionThreshold - settings.summaryTokens;
+
+  const request: ModelRequest = {
+    ...built,
+    messages: [
+      ...buildFittedMessages(built.messages, budgetTokens),
+      { role: 'user', text: renderCompactionInstruction(settings.summaryTokens) },
+    ],
+  };
+
+  const sent = await runModelRequest(run, turnID, 'compaction', request);
+
+  if (sent.kind === 'stopped') {
+    return 'wait';
+  }
+
+  if (sent.kind !== 'answer') {
+    return 'continue';
+  }
+
+  const summary = collectAnswerText(sent.event.message);
+
+  if (sent.event.stop !== 'end' || summary === '') {
+    writeLoopEvent(run, LOOP_KINDS.requestEnded, {
+      open: {
+        turnID,
+        requestID: sent.requestID,
+        purpose: 'compaction',
+        outcome: 'failed',
+        error: 'unknown',
+      },
+      payload: { detail: 'the compaction answer held no summary' },
+    });
+
+    return 'continue';
+  }
+
+  const covers = collectCovers(run.records);
+
+  writeLoopEvent(run, LOOP_KINDS.compacted, {
+    open: {
+      turnID,
+      requestID: sent.requestID,
+      covers: covers.map((ref) => ({ type: ref.type, id: ref.id })),
+    },
+    payload: { summary },
+    references: covers.map((target) => ({ role: 'copies', target })),
+  });
+
+  return 'continue';
+}
+
+function collectCovers(records: readonly LoopRecord[]): Ref[] {
+  const covers = new Map<string, Ref>();
+
+  for (const record of records) {
+    const refs = collectRecordRefs(record);
+
+    for (const ref of refs) {
+      covers.set(`${ref.type}/${ref.id}`, ref);
+    }
+  }
+
+  return [...covers.values()];
+}
+
+function collectRecordRefs(record: LoopRecord): readonly Ref[] {
+  if (record.kind === 'input') {
+    return [record.source];
+  }
+
+  if (record.kind === 'context' || record.kind === 'call-ended') {
+    return record.sources;
+  }
+
+  if (record.kind === 'message') {
+    return record.reply === null ? [] : [record.reply];
+  }
+
+  return record.kind === 'compacted' ? record.covers : [];
+}

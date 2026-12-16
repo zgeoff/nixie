@@ -1,0 +1,18 @@
+{
+  "name": "@heynixie/model-loop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:"
+  }
+}
