@@ -457,8 +457,16 @@ test('#call rolls back the writes of an operation that throws, and records the f
     .client(ctx.owner, ['garden.sow'])
     .call('garden.sow', { crop: 'nettle' });
 
+  const history = running.history({});
+
+  await running.stop();
+
   expect(result).toStrictEqual({ kind: 'failed', reason: 'nettles sting the planter' });
-  expect(running.history({}).map((event) => event.kind)).toStrictEqual(['core.call-failed']);
+  expect(history.map((event) => event.kind)).toStrictEqual(['core.call-failed']);
+
+  expect(readSealedPayload(ctx.place, history[0]?.eventID ?? '')).toStrictEqual({
+    reason: 'the run failed',
+  });
 });
 
 test('#call refuses an operation run that returns a promise, and rolls back its writes', async () => {
@@ -1775,12 +1783,20 @@ test('#call answers failed and writes only the failure record when prepare rejec
     .client(ctx.assistant, ['garden.sow-prepared'])
     .call('garden.sow-prepared', { crop: 'leek' });
 
+  const history = running.history({});
+
+  await running.stop();
+
   expect(result).toStrictEqual({
     kind: 'failed',
     reason: 'the preparation failed: the seed tray cracked',
   });
 
-  expect(running.history({}).map((event) => event.kind)).toStrictEqual(['core.call-failed']);
+  expect(history.map((event) => event.kind)).toStrictEqual(['core.call-failed']);
+
+  expect(readSealedPayload(ctx.place, history[0]?.eventID ?? '')).toStrictEqual({
+    reason: 'the preparation failed',
+  });
 });
 
 test('#call answers stopped and writes nothing when the host stops during prepare', async () => {
@@ -1810,6 +1826,54 @@ test('#call answers stopped and writes nothing when the host stops during prepar
   expect(result).toStrictEqual({ kind: 'stopped' });
   expect(shutdown.errors).toStrictEqual([]);
   expect(restarted.history({})).toStrictEqual([]);
+});
+
+test('#settle answers not-owner to an approval by anyone but the owner, and never prepares the hold', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow-prepared': () => ({ kind: 'hold', reason: 'ask' }) },
+    options: { preparer: gate.preparer },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'secret leek' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+
+  const settled = await running.settle(ctx.assistant, holdID, 'approve');
+
+  expect(settled).toStrictEqual({ kind: 'not-owner' });
+  expect(gate.crops).toStrictEqual([]);
+  expect(running.holds().map((hold) => hold.holdID)).toStrictEqual([holdID]);
+});
+
+test('#settle answers already-settled to an approval of a settled hold, and never prepares it again', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow-prepared': () => ({ kind: 'hold', reason: 'ask' }) },
+    options: { preparer: gate.preparer },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+
+  const rejected = await running.settle(ctx.owner, holdID, 'reject');
+  const approved = await running.settle(ctx.owner, holdID, 'approve');
+
+  expect({ rejected, approved }).toStrictEqual({
+    rejected: { kind: 'rejected' },
+    approved: { kind: 'already-settled', verdict: 'reject' },
+  });
+
+  expect(gate.crops).toStrictEqual([]);
 });
 
 test('#settle prepares an approved hold from its held input and runs it once', async () => {

@@ -95,8 +95,8 @@ interface OperationSteps<Input, Output, Prepared> {
 }
 
 // Work that must await, such as encoding a query, reading no store and changing nothing. Core runs
-// it after the policy and before the transaction; a held call prepares only when it is approved, and
-// a rejection answers failed.
+// it after the policy and before the transaction; a held call prepares only when the owner approves
+// it. A failed prepare answers failed, and leaves a held call open for another approval.
 type Prepare<Input, Prepared> = (input: Input, signal: AbortSignal) => Promise<Prepared>;
 
 // A run that takes a prepared value fails the type check without the prepare that makes it.

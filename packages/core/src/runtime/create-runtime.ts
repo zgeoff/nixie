@@ -251,12 +251,14 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       return { kind: 'stopped' };
     }
 
+    // The caller gets the error, which can quote the input. The record is never erased, so it keeps
+    // a fixed reason.
     if (prepared.kind === 'failed') {
       recordSafely(actor, {
         kind: CORE_KINDS.callFailed,
         subject: { type: 'operation', id: name },
         open: { operation: name },
-        reason: prepared.reason,
+        reason: 'the preparation failed',
       });
 
       return prepared;
@@ -270,16 +272,14 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         ),
       };
     } catch (error) {
-      const reason = describeError(error);
-
       recordSafely(actor, {
         kind: CORE_KINDS.callFailed,
         subject: { type: 'operation', id: name },
         open: { operation: name },
-        reason,
+        reason: 'the run failed',
       });
 
-      return { kind: 'failed', reason };
+      return { kind: 'failed', reason: describeError(error) };
     }
   };
 
@@ -411,12 +411,16 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
       : { kind: 'failed', reason: attempt.error };
   };
 
-  // Only an approval of an operation with a prepare awaits before its transaction, which checks
-  // stop, the settlement and the hold again. Every other settlement runs at once, in call order.
+  // Only the owner's approval of a hold whose operation has a prepare awaits before its
+  // transaction, which checks stop, the owner, the settlement and the hold again. Every other
+  // settlement runs at once, in call order, so a non-owner never makes core prepare.
   const settleAfterPrepare = (settler: Actor, holdID: string, verdict: Verdict) =>
     runSettlement({
       readHold: () =>
-        verdict === 'approve' && typeof holdID === 'string' && admitting
+        verdict === 'approve' &&
+        typeof holdID === 'string' &&
+        admitting &&
+        findActor(settler)?.role === 'owner'
           ? store.transaction((sql) => readPreparableHold(sql, log, operations, holdID))
           : null,
       settle: (prepared) => settleHold(settler, holdID, verdict, prepared),
