@@ -1,4 +1,4 @@
-# Fails a pull request that changes a package's public entries or a migration, unless its title
+# Fails a pull request that changes a package's public entries or a schema revision, unless its title
 # marks a breaking change with "!" before the colon, which also makes release-please list the change
 # under the changelog's breaking changes. The shared workflow runs the compare command at the pull
 # request's head and at its base, so each pull request answers only for its own change. An edit of
@@ -6,9 +6,11 @@
 # older edit's run, and a push only an older push's run, so an edit of the description never cancels
 # the run of a push.
 #
-# The command runs in a checkout of the base too, so it uses only git and jq. It prints each
-# package's name and exports map, and the checksum of each file in a migrations folder, so an edit
-# of a released migration counts too.
+# The command runs in a checkout of the base too, with no install, so it uses only git, jq and
+# Bun. It prints each package's name and exports map, then one line per schema revision in a
+# `packages/*/src/**/*-schema.ts` file: the owner, the name and the checksum that storage records
+# for it. Appending a revision only adds a line, and editing or renaming a released one changes a
+# line, which counts as breaking.
 name: Breaking change
 
 on:
@@ -31,6 +33,10 @@ jobs:
     uses: zgeoff/tools/.github/workflows/breaking-change.yml@15cafe834e62c92d20b0e8cf2a7275f7f8d9570f # main
     with:
       compare: >-
-        git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}' && git ls-files -z
-        -- '*/src/migrations/*.ts' | xargs -0 -r sha256sum
+        git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}' && bun -e 'for
+        (const file of [...new Bun.Glob("packages/*/src/**/*-schema.ts").scanSync()].sort()) for
+        (const value of Object.values(await import("./" + file))) for (const revision of
+        value?.revisions ?? []) console.log(value.owner, revision.name, new
+        Bun.CryptoHasher("sha256").update(JSON.stringify({ name: revision.name, statements:
+        revision.statements })).digest("hex"))'
       against: base

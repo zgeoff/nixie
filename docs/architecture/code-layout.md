@@ -13,20 +13,45 @@ consumed as source through an `exports` map whose `.` points at `src/index.ts`.
 | `testbeds/`      | tests that run one package on a real SQLite store; nothing depends on a testbed  |
 | `scripts/`       | repo tooling, such as the boundary checks, outside the workspace                 |
 
+## Packages
+
+Find what each tag may depend on under [Tags](#tags).
+
+| Package                  | Tag          | Holds                                                                       | Subpaths beside `.`        |
+| ------------------------ | ------------ | --------------------------------------------------------------------------- | -------------------------- |
+| `packages/storage`       | core         | the SQL port that every store implements, and the schema migration runner   | `./test-utils`             |
+| `packages/store-sqlite`  | adapter      | the SQLite store, the only runtime code that opens `bun:sqlite`             |                            |
+| `packages/events`        | core         | the encrypted event log, its keys and erasure, and the projections it feeds | `./import`, `./test-utils` |
+| `packages/core`          | core         | typed operations, policy, holds, workers and the lifecycle of a start       | `./import`, `./test-utils` |
+| `packages/conversation`  | feature      | the local conversation and its delivered messages                           |                            |
+| `packages/scheduling`    | feature      | timers that call a feature back when they come due                          |                            |
+| `packages/reminders`     | feature      | reminders, which use a timer and deliver to a conversation                  |                            |
+| `distributions/nixie`    | distribution | the standard distribution, which wires every feature, and the `nixie` bin   |                            |
+| `migration/v1-import`    | migration    | the offline reader of a stopped v1 store, and the import into a new store   | `./extension`              |
+| `migration/v1-reminders` | migration    | the import extension for v1 reminders                                       |                            |
+| `migration/v1-cli`       | migration    | the `nixie-v1-import` bin                                                   |                            |
+| `testbeds/<package>`     | testbed      | the real-SQLite tests of core, events, conversation, scheduling, reminders  |                            |
+
 ## Tags
 
 Each package names one tag in its `turbo.json`. `turbo boundaries` checks every dependency, dev
 dependency and indirect dependency against the rules in the root `turbo.json`.
 
-| Tag            | Folder           | May depend on                                        |
-| -------------- | ---------------- | ---------------------------------------------------- |
-| `lib`          | `packages/`      | lib                                                  |
-| `core`         | `packages/`      | core, lib                                            |
-| `adapter`      | `packages/`      | core, lib                                            |
-| `feature`      | `packages/`      | core, lib                                            |
-| `distribution` | `distributions/` | core, lib, adapter, feature                          |
-| `migration`    | `migration/`     | core, lib, adapter, feature, distribution, migration |
-| `testbed`      | `testbeds/`      | core, lib, adapter, feature                          |
+| Tag            | Folder                | May depend on                                        |
+| -------------- | --------------------- | ---------------------------------------------------- |
+| `lib`          | `packages/`, reserved | lib                                                  |
+| `core`         | `packages/`, reserved | core, lib                                            |
+| `adapter`      | `packages/`, reserved | core, lib                                            |
+| `feature`      | `packages/`           | core, lib                                            |
+| `distribution` | `distributions/`      | core, lib, adapter, feature                          |
+| `migration`    | `migration/`          | core, lib, adapter, feature, distribution, migration |
+| `testbed`      | `testbeds/`           | core, lib, adapter, feature                          |
+
+Tag every package under `packages/` as a feature, except the packages that
+[`reserved-tags.ts`](../../scripts/boundaries/reserved-tags.ts) names: storage, events and core take
+`core`, and store-sqlite takes `adapter`. A new feature needs only its own `turbo.json`. A new lib,
+core package or adapter needs an entry in that file too, and the user's agreement, so a package
+can't tag itself out of the feature rules.
 
 No tag allows `migration` outside `migration/`, so the runtime never reaches the import. No tag
 allows `testbed`, so nothing depends on a test package. A feature never depends on another feature

@@ -18,8 +18,8 @@ For development, install the Bun version in `.bun-version` and run `bun install 
 
 ## Checks
 
-CI runs `bun run` with `deadcode`, `format:check`, `lint:full`, `typecheck`, `boundaries`, `test`
-and `test:heavy`. CI also checks for name leaks, secrets and breaking changes.
+CI runs each package script listed in [`.github/ci.yml`](./.github/ci.yml), and checks for name
+leaks, secrets and breaking changes.
 
 ## Layout
 

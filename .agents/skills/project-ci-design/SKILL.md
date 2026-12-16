@@ -1,9 +1,9 @@
 ---
 name: project-ci-design
 description:
-  "nixie's test budget and required checks, what its breaking-change job compares, and why the heavy
-  lane runs on every pull request. Load it beside ci-design before you add or change a workflow, a
-  job or a step in nixie."
+  "nixie's test budget and required checks, what its breaking-change job compares, why the heavy
+  lane runs on every pull request, and why pr.yml has a job of its own. Load it beside ci-design
+  before you add or change a workflow, a job or a step in nixie."
 metadata:
   kind: rule-set
 ---
@@ -22,11 +22,21 @@ metadata:
 - Keep `against: base` in `breaking-change.yml`. It compares with the base and not the shared
   default of the last release, so a breaking change that merged with its `!` never fails a later
   pull request, which answers only for its own change (principle 4).
-- Mark a breaking change with `!` in the pull request title. `breaking-change.yml` prints each
-  package's name and `exports` map and the checksum of each file in a `src/migrations/` folder, so a
-  change to a public entry or a released migration needs it. Keep the command to git and jq, because
-  it also runs in a checkout of the base.
-- Keep `test:heavy` in [`ci.yml`](../../../.github/ci.yml), so it runs on every pull request, not
-  only on main, because the heavy lane holds the proofs that each boundary rule refuses a real
-  violation.
+- Mark a breaking change with `!` in the pull request title, including a change to a package's
+  public entry or to a released schema revision. `breaking-change.yml` prints each package's name
+  and `exports` map, and one line per revision in a `packages/*/src/**/*-schema.ts` file, with the
+  checksum storage records. Appending a revision passes, and editing or renaming a released one
+  fails without the `!`. Keep each package's revisions in a `*-schema.ts` file that imports only
+  types, because the command imports the file with no install. Keep the command to git, jq and Bun,
+  because it also runs in a checkout of the base.
+- Keep `test:heavy` in the `scripts` of [`ci.yml`](../../../.github/ci.yml), on every pull request,
+  though principle 2 of the `ci-design` skill has you run the slow checks on main. The heavy lane
+  holds the proofs that each boundary rule refuses a real violation, and a pull request that loosens
+  a rule must fail.
+- Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
+  the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
+  `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
+
+## Releases
+
 - Never add a release, publish or deploy job to `main.yml` without the user's agreement.

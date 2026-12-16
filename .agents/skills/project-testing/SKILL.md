@@ -17,6 +17,13 @@ metadata:
 | Test commands | the `test*` scripts in the root [`package.json`](../../../package.json), and `lanes` in [`rig.config.ts`](../../../rig.config.ts)  |
 | Test utils    | `src/test-utils/` in the package that owns what the helper starts, builds or fakes, exported as `./test-utils` when others need it |
 
+## Departures
+
+- Give a test file that spawns a process, installs a scratch workspace or holds a second store
+  connection the `.heavy` suffix, where the "Where each test runs" table in the `testing` skill
+  would make it an `e2e` test. These tests need the heavy lane's 60 s limit, and CI runs them on
+  every pull request, as the `project-ci-design` skill says.
+
 ## Test commands
 
 | Files                                   | Command                     | In CI                    |
@@ -24,13 +31,16 @@ metadata:
 | `*.heavy.test.ts`                       | `bun run test:heavy <file>` | every pull request, main |
 | every other `*.test.ts`: the unit tests | `bun run test <file>`       | every pull request, main |
 
-- Give a test file that spawns a process or installs a scratch workspace the `.heavy` suffix.
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
   run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
+- Run each test from the repo root. The root `bunfig.toml` preloads the matchers, so a run inside a
+  package fails on a matcher it can't find.
 - Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
   test preload refuses a bare `bun test` that names no test file. rig runs only files that git
   tracks, so `git add` a new test file first.
+- When a test starts a file as a child process by its path, add that file to the package's `entry`
+  in [`knip.json`](../../../knip.json), because knip can't follow a path in a string.
 
 ## Tests on real SQLite
 

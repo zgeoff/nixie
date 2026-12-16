@@ -1,5 +1,6 @@
-# Runs the shared checks on each push to main, each day and on dispatch. It releases, publishes and
-# deploys nothing. An agent runs it on its own branch with `gh workflow run main.yml --ref <branch>`.
+# Runs the shared checks and the slow tests that `.github/ci.yml` lists on each push to main, each
+# day and on dispatch. It releases, publishes and deploys nothing. An agent runs it on its own branch
+# with `gh workflow run main.yml --ref <branch>`.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
@@ -8,6 +9,12 @@ on:
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:
+    inputs:
+      tests:
+        description:
+          Space-separated slow-test job names to run; empty runs every test but the daily ones
+        type: string
+        default: ''
 
 # Pushes queue in one group and never cancel. The schedule and each dispatch get a group of their
 # own, so neither replaces a waiting push run.
@@ -20,5 +27,13 @@ permissions:
   contents: read
 
 jobs:
+  pick-tests:
+    permissions:
+      contents: read
+      actions: read
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@15cafe834e62c92d20b0e8cf2a7275f7f8d9570f # main
+    with:
+      only: ${{ inputs.tests }}
+
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@15cafe834e62c92d20b0e8cf2a7275f7f8d9570f # main

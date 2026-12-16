@@ -48,21 +48,11 @@ When you write or edit a skill:
 
 ## Repo structure
 
-nixie is one Bun workspace, which the [code layout](docs/architecture/code-layout.md) describes.
-Every package takes the name `@heynixie/<folder>`, is private, and is consumed as source through an
+nixie is one Bun workspace. Find its folders, the tag each package takes, what each tag may depend
+on, and the check that holds each boundary in the [code layout](docs/architecture/code-layout.md).
+Name every package `@heynixie/<folder>`, keep it private, and consume it as source through an
 `exports` map whose `.` points at `src/index.ts`. Add a second named subpath, such as
 `./test-utils`, only when another package needs it, and never a wildcard.
-
-```text
-packages/        core, adapters, features and pure libraries, one package each
-distributions/   programs that wire plain packages together; the standard one is nixie
-migration/       the offline import from v1; deleting this folder leaves a working build
-testbeds/        tests that run a package on a real SQLite store; nothing depends on them
-scripts/         repo tooling, such as the boundary checks
-docs/
-  architecture/  what is built
-  decisions/     numbered decision records
-```
 
 ## Packages
 
@@ -76,31 +66,20 @@ Dependencies:
 
 Boundaries:
 
-- Give each package one tag in its `turbo.json`. `bun run boundaries` runs `turbo boundaries`, which
-  checks every dependency, dev dependency and indirect dependency against the tag rules in the root
-  `turbo.json`. It also fails a package with no tag, a tag its folder doesn't allow, a name that
-  doesn't match its folder, or a wildcard export.
-- `lib` depends only on libs. `core` and `adapter` depend only on core and libs. `feature` depends
-  only on core and libs: never on another feature and never on an adapter, so a distribution can
-  leave any feature out. A feature declares each port it needs, and the distribution wires it.
-- `distribution` depends on core, libs, adapters and features. `migration` may depend on anything
-  but a testbed. `testbed` depends on core, libs, adapters and features. No tag allows `migration`
-  outside `migration/`, and no tag allows `testbed`.
-- A test that needs a real SQLite store lives in `testbeds/<name>/`, beside a small module that
-  wires the package to the store. turbo counts dev dependencies, so a core or feature package can't
-  list the store even for its tests.
-- `chex name-leaks` keeps each feature's folder name out of the `src/` of every core package.
-- When `turbo boundaries` or an import-zones error refuses an import, move the code to the package
+- Give each package one tag in its `turbo.json`, from the tags the code layout lists. Tag a new
+  package under `packages/` as a feature, unless the user agrees to reserve another tag for it.
+- Keep each feature free of every other feature and of every adapter, so a distribution can leave
+  any feature out. Declare each port a feature needs in that feature, and wire it in the
+  distribution.
+- Put a test that needs a real SQLite store in `testbeds/<name>/`, beside a small module that wires
+  the package to the store. turbo counts dev dependencies, so a core or feature package can't list
+  the store even for its tests.
+- When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, or
+  `bun run check:name-leaks` finds a feature's name in a core package, move the code to the package
   that owns it. Loosen a tag or a zone only when the user agrees, because each one records a choice
-  about architecture. `turbo.heavy.test.ts` proves that each rule refuses a real violation.
-
-The `zgeoff/import-zones` lint rule refuses each of these imports outside the files named for it:
-
-- `bun:sqlite`: `packages/store-sqlite`, and the two files of the offline v1 reader that the lint
-  config names.
-- `node:crypto`, and calls to `crypto.subtle`: `packages/events`, and the two v1 cipher files that
-  the lint config names. `crypto.randomUUID()` is allowed everywhere.
-- `@heynixie/store-sqlite`: `distributions/`, `migration/` and `testbeds/`.
+  about architecture.
+- When you add or change a tag rule or a lint zone, add the violation it refuses to
+  `turbo.heavy.test.ts`, as the `project-testing` skill says.
 
 ## Working here
 
@@ -117,8 +96,10 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the fi
 
 - Every ID that names a record, an actor, a key or an event is random, from `crypto.randomUUID()`,
   and never a row number or any other sequence.
-- Each package that owns tables names them `<owner>_*` and ships its own migration steps. Never
-  change a released step: the store records each step's checksum and refuses to open on a change.
+- Name a package's tables `<owner>_*`, and keep its schema revisions in a `*-schema.ts` file in that
+  package that imports only types. Never change a released revision: the store records each
+  revision's checksum and refuses to open on a change, and `breaking-change.yml` fails a pull
+  request that edits one without a `!` in its title.
 
 ## Public repo
 
@@ -126,7 +107,7 @@ The repo is public, and everything pushed to it stays public: commits, PRs, issu
 replies. Keep your own environment out of it, so your setup never leaks through your work.
 
 - Leave out home directory paths, host names, private network names, cloud details, and the names of
-  the tools and agents you work with. A private deployment repo holds a deployment's details.
+  the tools and agents you work with. Keep a deployment's details in a private deployment repo.
 - Explain each choice by what nixie needs, so the reason stays true when other products change.
 
 gitleaks scans each commit and each PR for secrets and tailnet host names, and the pre-push hook
@@ -145,8 +126,8 @@ a secret value, and never write one to a file in the repo.
   skill. The pre-push hook runs the unit tests related to the files you push, so don't run
   `bun run test:related` by hand first.
 - Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
-  Outside CI, rig and the test preload refuse a wide test run and say why. Run a whole lane only
-  when a runbook's command sets `RIG_ALLOW_WIDE_RUN=1`.
+  Outside CI, rig and the test preload refuse a wide test run and say why. Never set
+  `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and

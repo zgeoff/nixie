@@ -23,7 +23,7 @@ metadata:
 ## The function-verb lint rule
 
 - When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, add
-  that exact name to the `exemptNames` array under `zgeoff/function-verb` in
+  that exact name to the `exemptNames` option of `zgeoff/function-verb` in
   [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit that adds the method. For a handler you
   pass under a key such as `fetch`, follow the next rule instead. The array matches exact names, so
   your own helper `executeQueryBatch` still fails. Name a helper with a verb that code-style allows.
@@ -60,7 +60,7 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 
   ```text
   Marks a book on the shelf as lent, and returns how many books are still at home.
-  Use it when you hear a book was lent a book to someone. To mark a book as back, use
+  Use it when you hear that a book was lent to someone. To mark a book as back, use
   shelf.return. A book the shelf already shows as lent can't be marked again.
   ```
 
