@@ -32,11 +32,9 @@ import type {
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 import { buildTaskThread } from './build-task-thread.ts';
+import type { TaskSpec } from './build-task-thread.ts';
 
-interface TaskSpec {
-  readonly taskID: string;
-  readonly brief: string;
-}
+export type { TaskSpec } from './build-task-thread.ts';
 
 export interface LoopHostOptions {
   readonly clock: ManualClock;
@@ -236,10 +234,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       {
         name: 'tasks',
         slots: 2,
-        list: () =>
-          Promise.resolve(
-            (plan.tasks ?? []).map((task) => buildTaskThread(inbox, task.taskID, task.brief)),
-          ),
+        list: () => Promise.resolve((plan.tasks ?? []).map((task) => buildTaskThread(inbox, task))),
       },
     ],
     system: 'You are a helpful assistant.',

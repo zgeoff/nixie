@@ -9,7 +9,7 @@ export function readModelRequest(run: StepRun): ModelRequest {
   return buildModelRequest(run.records, payloads, {
     threadID: run.thread.threadID,
     system: run.runtime.system,
-    tools: run.runtime.tools.map((tool) => ({
+    tools: (run.thread.tools ?? run.runtime.tools).map((tool) => ({
       name: tool.name,
       description: tool.description,
       inputSchema: tool.inputSchema,

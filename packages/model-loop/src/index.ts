@@ -37,6 +37,7 @@ export type {
   ToolSpec,
   TranscriptEntry,
   TranscriptInput,
+  TurnEnded,
   TurnOutcome,
   WriteUpdate,
 } from './types.ts';
