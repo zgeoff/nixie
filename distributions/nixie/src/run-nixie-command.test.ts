@@ -20,7 +20,7 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH, and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
   return {
     env,
@@ -85,6 +85,17 @@ test('it installs with a model set, since install runs no model', async () => {
   const code = await ctx.run(['install'], Promise.resolve(), {
     NIXIE_MODEL_API: 'anthropic-messages',
   });
+
+  expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
+    code: 0,
+    last: expect.stringMatching(/^installed /u),
+  });
+});
+
+test('it installs with a bad NIXIE_PORT, since install serves nothing', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['install'], Promise.resolve(), { NIXIE_PORT: 'eighty' });
 
   expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
     code: 0,

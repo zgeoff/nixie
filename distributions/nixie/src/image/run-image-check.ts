@@ -175,7 +175,7 @@ async function runServedCheck(
 
   writeFileSync(tokenPath, `${token}\n`, { mode: 0o644 });
 
-  const port = pickFreePort();
+  const port = readFreePort();
   const url = `http://127.0.0.1:${String(port)}`;
 
   const onHostNetwork = [
@@ -219,7 +219,7 @@ async function runServedCheck(
   return { run, url, page, texts, refusedStatus, isShownInBrowser };
 }
 
-function pickFreePort(): number {
+function readFreePort(): number {
   const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
   const port = probe.port;
 

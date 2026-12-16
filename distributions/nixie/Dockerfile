@@ -2,7 +2,8 @@
 # build, the web client's build, and the memory encoder's pinned model files with the ONNX Runtime
 # package the bundle leaves external. It holds no other node_modules, no tests and no importer, and
 # runs as a non-root user on a read-only root filesystem, with /data its one writable mount, a tmpfs
-# at /tmp for SQLite's temp files, and the root key mounted as a file.
+# at /tmp for SQLite's temp files, and the root key mounted as a file. It runs on linux x64 only,
+# because it carries only the x64 build of the ONNX runtime.
 # Build it from the repository root:
 #   docker build -f distributions/nixie/Dockerfile -t nixie .
 
@@ -58,7 +59,9 @@ VOLUME /data
 # is a file the deployment mounts read-only, never an env value
 ENV NIXIE_DATA_PATH=/data/nixie.db
 ENV NIXIE_ROOT_KEY_PATH=/run/secrets/nixie-root-key
-# the web client nixie serves once the deployment sets NIXIE_OWNER_TOKEN_PATH; unset, it runs headless
+# the web client nixie serves once the deployment sets NIXIE_OWNER_TOKEN_PATH; unset, it runs headless.
+# nixie listens on the container's loopback only, so run it with --network host to reach it; a
+# published port on the default bridge network answers connection refused
 ENV NIXIE_WEB_DIR=/app/web
 # memory searches by meaning with the pinned encoder the image carries
 ENV NIXIE_ENCODER_DIR=/app/encoder

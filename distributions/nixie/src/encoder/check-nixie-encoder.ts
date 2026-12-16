@@ -35,7 +35,7 @@ export async function checkNixieEncoder(
       return 1;
     }
 
-    if (readDot(query, meant) <= readDot(query, other)) {
+    if (buildDot(query, meant) <= buildDot(query, other)) {
       print(`refused encoder: the question landed nearer "${otherNote}" than "${meantNote}"`);
 
       return 1;
@@ -52,6 +52,6 @@ export async function checkNixieEncoder(
 }
 
 // The vectors are unit length, so their dot product is their cosine.
-function readDot(left: Float32Array, right: Float32Array): number {
+function buildDot(left: Float32Array, right: Float32Array): number {
   return left.reduce((sum, value, index) => sum + value * (right[index] ?? 0), 0);
 }
