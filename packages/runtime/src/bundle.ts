@@ -12,7 +12,7 @@ export function bundle<const Ps extends readonly Part[], const X extends object>
 
 export function bundle<const Ps extends readonly Part[]>(
   definition: BundleDefinition<Ps>,
-): Bundle<Record<never, never>, LeafOf<Ps[number]>>;
+): Bundle<Record<string, never>, LeafOf<Ps[number]>>;
 
 export function bundle(
   definition: BundleDefinition<readonly Part[]> & { exports?: object },
