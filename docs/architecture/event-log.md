@@ -10,16 +10,16 @@ them.
 
 Each event has an envelope that anyone can read without the feature that wrote it:
 
-| Field             | What it holds                                                                                                     |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `eventID`         | A random UUID, or the ID an imported event had in its source                                                      |
-| `seq`             | The event's place in the log, which is an order and never an identity                                             |
-| `atMs`, `actorID` | When the event happened and who caused it                                                                         |
-| `kind`            | `<owner>.<name>`, such as `reminders.set`                                                                         |
-| `subject`         | What the event is about, as `{ type, id }`                                                                        |
-| `references`      | Explicit links to other things, each `{ role, target: { type, id } }`, stored as rows                             |
-| `open`            | An optional JSON object stored unencrypted, which survives erasure                                                |
-| `payload`         | Present, or erased with the time of erasure, which is `null` for an imported event whose source never recorded it |
+| Field             | What it holds                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `eventID`         | A random UUID, or the ID an imported event had in its source                                                       |
+| `seq`             | The event's place in the log, which is an order and never an identity                                              |
+| `atMs`, `actorID` | When the event happened and who caused it                                                                          |
+| `kind`            | `<owner>.<name>`, such as `reminders.set`                                                                          |
+| `subject`         | What the event is about, as `{ type, id }`                                                                         |
+| `references`      | Explicit links to other things, each `{ role, target: { type, id } }`, stored as rows                              |
+| `open`            | An optional JSON object stored unencrypted, which survives erasure                                                 |
+| `payload`         | Present, or erased with its erasure time, which is `null` when an imported event's source never recorded that time |
 
 The payload and each attachment are encrypted with AES-256-GCM under a data key that belongs to that
 event alone. The key ring wraps each data key under the root key, which the host holds outside the
@@ -30,14 +30,16 @@ added. A read also fails, naming the event, when a row marked erased still holds
 attachments.
 
 Only the log writes kinds that start with `events.`, such as `events.erased`, and those kinds need
-no projection. To drop what a projection derived from content that is now erased, list
-`events.erased` among the kinds it reads. It is the one log kind a feature reads.
+no projection. The log calls a projection's `forget` only for erased events of the kinds it lists.
+When a projection holds copies of other subjects' content, such as the model loop's transcript, list
+`events.erased` among its kinds too, so it sees every erase, including one that reached none of its
+own events. `events.erased` is the one log kind a feature reads.
 
-Erasure removes only the payload and the attachments. The rest of the envelope stays readable:
-`actorID`, `subject.id`, each reference target, and `open`. Put only what nixie needs to say what it
-did in `open`, such as a tool name or a decision. Never put personal content in any of these fields,
-because erasure can't reach them. An importer must not carry a source ID that holds personal
-content, such as an email address, into an envelope ID.
+Erasure removes only the data key, the payload and the attachments. The rest of the envelope stays
+readable: `actorID`, `subject.id`, each reference target, and `open`. Put only what nixie needs to
+say what it did in `open`, such as a tool name or a decision. Never put personal content in any of
+these fields, because erasure can't reach them. An importer must not carry a source ID that holds
+personal content, such as an email address, into an envelope ID.
 
 ## Appending
 
