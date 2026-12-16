@@ -79,8 +79,11 @@ export async function startNixieModel(plan: NixieModelPlan): Promise<NixieModelR
       model: { provider, contextWindow: plan.contextWindow },
       removedAtStart: sandboxes.removedAtStart,
       stop: async () => {
-        await sandboxes.stop();
-        await broker.stop();
+        try {
+          await sandboxes.stop();
+        } finally {
+          await broker.stop();
+        }
       },
     };
   } catch (error) {

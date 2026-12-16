@@ -9,6 +9,7 @@ import type {
   Failed,
   JsonValue,
   Running,
+  Store,
 } from '@heynixie/core';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import { buildReadHold } from '@heynixie/model-loop';
@@ -44,7 +45,6 @@ export type NixieStarted = NixieRunning | Failed;
 interface Bound {
   running: Running<NixieOperations> | null;
   assistant: Actor | null;
-  owner: Actor | null;
 
   // The served API, whose live stream gets the model's updates; null while headless or stopped.
   api: APIHandler | null;
@@ -75,7 +75,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
     return { kind: 'failed', step: 'check', error: `definitions: ${prompt.detail}`, closed: [] };
   }
 
-  const bound: Bound = { running: null, assistant: null, owner: null, api: null };
+  const bound: Bound = { running: null, assistant: null, api: null };
   const host = buildHostPorts(bound);
 
   const started = await start(async (scope) => {
@@ -97,6 +97,9 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
     const keywordIndex = await scope.open('keyword-index', () => openKeywordIndex());
 
+    // Core names the owner only once start returns, but each worker's first pass runs inside start,
+    // so the owner's ID comes from the store itself.
+    const ownerID = readOwnerID(store);
     const encoderDir = config.encoderDir;
 
     const encoder =
@@ -114,6 +117,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
           ? {}
           : { assistant: { model: deps.model, system: prompt.system, host } }),
         ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
+        ...(ownerID === null ? {} : { ownerID }),
       }),
       policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
       ...(deps.clock ? { clock: deps.clock } : {}),
@@ -126,7 +130,6 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   bound.running = started;
   bound.assistant = started.actors().find((actor) => actor.role === 'assistant') ?? null;
-  bound.owner = started.actors().find((actor) => actor.role === 'owner') ?? null;
 
   const running: NixieRunning = {
     ...started,
@@ -213,7 +216,6 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
         ? Promise.resolve(stopped)
         : bound.running.client(bound.assistant, ['memory.context']).call('memory.context', input),
     readAssistantID: () => bound.assistant?.actorID ?? null,
-    readOwnerID: () => bound.owner?.actorID ?? null,
     writeUpdate: (update) => {
       bound.api?.writeUpdate(update);
     },
@@ -233,6 +235,16 @@ function toUntypedCall<Ops>(client: Client<Ops>): UntypedCall;
 
 function toUntypedCall(client: UntypedClient): UntypedCall {
   return client.call;
+}
+
+function readOwnerID(store: Store): string | null {
+  const row = store.transaction((sql) =>
+    sql.get("SELECT actor_id FROM core_actors WHERE role = 'owner' LIMIT 1"),
+  );
+
+  const ownerID = row?.['actor_id'];
+
+  return typeof ownerID === 'string' ? ownerID : null;
 }
 
 function readGrant(role: string): readonly NixieGrant[] {

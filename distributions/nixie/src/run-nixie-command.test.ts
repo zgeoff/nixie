@@ -277,3 +277,23 @@ test('it refuses an owner zone that is not an IANA time zone with the usage line
     last: `${ctx.usage}; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney`,
   });
 });
+
+test.each(['Etc/UTC', 'US/Eastern', 'Asia/Calcutta'])(
+  'it starts with the owner zone %s, which is a valid alias outside the canonical list',
+  async (zone) => {
+    const ctx = setupTest();
+
+    await ctx.run(['install'], Promise.resolve());
+
+    const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_OWNER_ZONE: zone });
+
+    expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+      code: 0,
+      lines: [
+        expect.stringMatching(/^warning: no rules are in force/u),
+        expect.stringMatching(/^running /u),
+        expect.stringMatching(/^stopped; closed /u),
+      ],
+    });
+  },
+);

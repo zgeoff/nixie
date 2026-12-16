@@ -12,20 +12,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ContractClient } from '@heynixie/contract';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
-import type { Policy } from '@heynixie/core';
+import type { JsonObject, Policy, Ref } from '@heynixie/core';
+import { stageImport } from '@heynixie/core/import';
 import { manualClock } from '@heynixie/core/test-utils';
+import { importEvents } from '@heynixie/events/import';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { ModelRequest } from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { buildTimerSetDraft } from '@heynixie/scheduling';
+import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { buildJobImport } from '@heynixie/tasks';
 import { createORPCClient } from '@orpc/client';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildNixieFeatures } from './build-nixie-features.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { installNixie } from './install-nixie.ts';
 import type { NixieConfig } from './nixie-config.ts';
+import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
 import { parseRuleFiles } from './rules/parse-rule-files.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
@@ -174,11 +180,18 @@ function setupTest() {
       }),
     );
 
+  // The owner's deliberate rule that allows every call of the assistant, as v1 let an owner write.
+  const allowEveryCall: NixieRule = {
+    id: 'allow-every-call',
+    outcome: 'allow',
+    hasCondition: false,
+  };
+
   const startModelHost = async (
     replies: readonly ScriptedReply[] | null,
     isServed = false,
     hostConfig: Partial<NixieConfig> = {},
-    policy: Policy<NixieOperations> = nixiePolicy,
+    policy: Policy<NixieOperations> = buildNixiePolicy([allowEveryCall]),
   ) => {
     const scripted = buildScriptedProvider(replies ?? []);
     const model = { provider: scripted.provider, contextWindow: 200_000 };
@@ -215,6 +228,7 @@ function setupTest() {
       readRequestText,
       requests: scripted.requests,
       readHistory: () => started.history({ limit: 1000 }),
+      readHolds: () => started.holds(),
     };
   };
 
@@ -269,10 +283,80 @@ function setupTest() {
     return readRuleFiles(rulesDir);
   };
 
+  // Stages the store as the v1 importer does, with one job in v1's idle-window shape, which fires
+  // only once the owner has been quiet for 30 minutes inside the window.
+  const importIdleJob = (afterMs: number) => {
+    const opened = openSqliteStore(config.dataPath);
+    const keyRing = openNixieKeyRing(config.rootKeyPath);
+
+    invariant(opened.kind === 'opened' && keyRing.kind === 'opened', 'the target opens');
+
+    const keywordIndex = openKeywordIndex();
+
+    const staged = stageImport({
+      store: opened.store,
+      keyRing: keyRing.keyRing,
+      features: buildNixieFeatures({ keywordIndex }),
+    });
+
+    invariant(staged.kind === 'staged', 'the target stages');
+
+    const job = buildJobImport({
+      jobID: crypto.randomUUID(),
+      taskID: crypto.randomUUID(),
+      name: 'Watering',
+      brief: 'Check the soil in the raised beds.',
+      tools: [],
+      trigger: {
+        schedule: { every: 'day', window: { from: '09:00', until: '17:00' }, idleMinutes: 30 },
+      },
+      afterMs,
+      ownerZone: 'UTC',
+    });
+
+    invariant(job.kind === 'planned' && job.timer !== null, 'the job builds');
+
+    const timer = buildTimerSetDraft(job.timer);
+
+    interface ImportDraft {
+      readonly kind: string;
+      readonly subject: Ref;
+      readonly open?: JsonObject;
+      readonly payload: JsonObject;
+    }
+
+    const record = (draft: ImportDraft) => ({
+      eventID: crypto.randomUUID(),
+      atMs: afterMs,
+      actorID: 'system/history',
+      kind: draft.kind,
+      subject: draft.subject,
+      ...(draft.open === undefined ? {} : { open: draft.open }),
+      content: { kind: 'present' as const, payload: draft.payload },
+    });
+
+    staged.transaction((sql) => {
+      staged.actor(sql, { actorID: crypto.randomUUID(), role: 'owner' });
+      staged.actor(sql, { actorID: crypto.randomUUID(), role: 'assistant' });
+    });
+
+    const imported = staged.transaction((sql, log) =>
+      importEvents(sql, log, [record(job.scheduled), record(timer)]),
+    );
+
+    invariant(imported.kind !== 'refused', 'the job imports');
+
+    staged.activate({ sourceFingerprint: 'synthetic', counts: { 'tasks.jobs': 1 } });
+    keywordIndex.close();
+    opened.store.close();
+  };
+
   return {
     folder,
     config,
     clock,
+    allowEveryCall,
+    importIdleJob,
     writeServeFiles,
     buildServedClient,
     readRulesFolder,
@@ -1566,7 +1650,7 @@ test("it holds the model's call under the policy, and the owner approves it over
     true,
     {},
     {
-      ...nixiePolicy,
+      ...buildNixiePolicy([ctx.allowEveryCall]),
       'reminders.set': (call) =>
         call.actor.role === 'assistant'
           ? { kind: 'hold', reason: "the owner approves the assistant's reminders" }
@@ -1603,6 +1687,164 @@ test("it holds the model's call under the policy, and the owner approves it over
     listed: [['reminders.set', 'assistant']],
     answered: { state: 'done' },
     after: { kind: 'done', value: [{ text: 'Net the brassicas', dueAtMs }] },
+  });
+});
+
+test("it gives the policy a task's ID, so a rule can hold the task's call that it allows from the conversation", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Set the reminder for the frost cloth.';
+  const dueAtMs = Date.UTC(2031, 2, 6, 7, 0, 0);
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost(
+    [
+      {
+        calls: [
+          { name: 'reminders_set', input: { text: 'Check the seed trays', dueAtMs } },
+          { name: 'tasks_start', input: { name: 'Frost', brief, tools: ['reminders_set'] } },
+        ],
+        when: isConversationRequest,
+      },
+      { text: 'Started.', when: isConversationRequest },
+      {
+        calls: [{ name: 'reminders_set', input: { text: 'Lay the frost cloth', dueAtMs } }],
+        when: isTaskRequest,
+      },
+      { text: 'Asked for the reminder.', when: isTaskRequest },
+      { text: 'Noted.', when: isConversationRequest },
+    ],
+    false,
+    {},
+    buildNixiePolicy([
+      ctx.allowEveryCall,
+      {
+        id: 'ask-task-reminders',
+        outcome: 'ask',
+        tools: ['reminders.set'],
+        contexts: ['task'],
+        hasCondition: false,
+      },
+    ]),
+  );
+
+  await host.client.call('conversation.post', { text: 'Plan for the frost.' });
+  await host.runTurns();
+
+  const listed = await host.client.call('reminders.list', {});
+
+  expect({ listed, holds: host.readHolds().map((hold) => hold.operation) }).toMatchObject({
+    listed: { kind: 'done', value: [{ text: 'Check the seed trays' }] },
+    holds: ['reminders.set'],
+  });
+});
+
+test('it waits for a quiet conversation before an imported idle-window job fires, with no model', async () => {
+  const ctx = setupTest();
+
+  ctx.importIdleJob(Date.UTC(2031, 2, 4, 8, 0, 0));
+
+  const started = await ctx.startHostAt(Date.UTC(2031, 2, 4, 8, 50, 0));
+
+  started.clock.advance(5 * 60_000);
+
+  await started.client.call('conversation.post', { text: 'Back from the allotment.' });
+
+  started.clock.advance(6 * 60_000);
+
+  await started.host.idle();
+
+  const waiting = await started.client.call('tasks.jobs', { include: 'all' });
+
+  started.clock.advance(30 * 60_000);
+
+  await started.host.idle();
+
+  const quiet = await started.client.call('tasks.jobs', { include: 'all' });
+
+  expect({ waiting, waited: started.countKind('tasks.waited'), quiet }).toMatchObject({
+    waiting: { kind: 'done', value: [{ name: 'Watering', fires: 0 }] },
+    waited: 1,
+    quiet: { kind: 'done', value: [{ name: 'Watering', fires: 1 }] },
+  });
+});
+
+test("it reads when the owner last spoke from a restart's first pass, so a due idle job still waits", async () => {
+  const ctx = setupTest();
+
+  ctx.importIdleJob(Date.UTC(2031, 2, 4, 8, 0, 0));
+
+  const before = await ctx.startHostAt(Date.UTC(2031, 2, 4, 8, 50, 0));
+
+  before.clock.advance(8 * 60_000);
+
+  await before.client.call('conversation.post', { text: 'Back from the allotment.' });
+  await before.host.stop();
+
+  const after = await ctx.startHostAt(Date.UTC(2031, 2, 4, 9, 1, 0));
+
+  await after.host.idle();
+
+  const jobs = await after.client.call('tasks.jobs', { include: 'all' });
+
+  expect({ jobs, waited: after.countKind('tasks.waited') }).toMatchObject({
+    jobs: { kind: 'done', value: [{ name: 'Watering', fires: 0 }] },
+    waited: 1,
+  });
+});
+
+test('it lets a task message the main thread as itself', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Ask which bed the garlic goes in.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const isConversationRequest = (request: ModelRequest) => !isTaskRequest(request);
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Garlic', brief } }],
+      when: isConversationRequest,
+    },
+    { text: 'Started.', when: isConversationRequest },
+    {
+      calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which bed?' } }],
+      when: isTaskRequest,
+    },
+    { text: 'Asked.', when: isTaskRequest },
+    { text: 'Bed two.', when: isConversationRequest },
+    { text: 'Bed two.', when: isConversationRequest },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Plant the garlic.' });
+  await host.runTurns();
+
+  const denied = host.readHistory().filter((event) => event.kind === 'core.denied');
+
+  const read = await host.client.call('conversation.read', {});
+
+  const fromTasks =
+    read.kind === 'done'
+      ? read.value
+          .filter(
+            (message) => message.author.kind === 'sender' && message.author.sender === 'tasks',
+          )
+          .map((message) => (message.state === 'present' ? message.text : null))
+      : read;
+
+  expect({ denied: denied.length, fromTasks }).toMatchObject({
+    denied: 0,
+    fromTasks: expect.arrayContaining([expect.stringContaining('Which bed?')]),
   });
 });
 
@@ -1685,7 +1927,7 @@ test('it runs a task the model starts with only the tools it names, and reports 
     listed,
     recalled,
   }).toMatchObject({
-    tools: ['reminders_set'],
+    tools: ['reminders_set', 'tasks_message'],
     recalled: { kind: 'done', value: { kind: 'recalled', items: [] } },
     reports: ['Report from the task "Seeds":\n\nSow the beans this week.'],
     listed: { kind: 'done', value: [{ name: 'Seeds', state: 'done' }] },

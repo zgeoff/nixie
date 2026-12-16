@@ -26,7 +26,6 @@ export interface NixieHostPorts {
   readonly readMessages: ReadMessages;
   readonly callContext: (input: ContextInput) => Promise<CallResult<ContextOutput>>;
   readonly readAssistantID: () => string | null;
-  readonly readOwnerID: () => string | null;
 
   // Hands each streamed part of a model turn to the clients that follow the live stream.
   readonly writeUpdate: WriteUpdate;
@@ -59,6 +58,10 @@ export interface NixieFeaturePorts {
 
   // The IANA zone a task schedule set in the owner's zone reads in. UTC when left out.
   readonly ownerZone?: string;
+
+  // The owner's actor ID, so a job's idle window reads when the owner last spoke from the first
+  // worker pass, model or not. Left out only for install and import, which run no worker.
+  readonly ownerID?: string;
 }
 
 // The tools a task may be given: what the assistant may do itself, but no further tasks.
@@ -82,11 +85,8 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
     tools: TASK_HELD_TOOLS,
     timers,
     ownerZone: ports.ownerZone ?? 'UTC',
-    readLastOwnerMessageAtMs: (tx) => {
-      const ownerID = host?.readOwnerID() ?? null;
-
-      return ownerID === null ? null : inbox.readLastMessageAtMs(tx, ownerID);
-    },
+    readLastOwnerMessageAtMs: (tx) =>
+      ports.ownerID === undefined ? null : inbox.readLastMessageAtMs(tx, ports.ownerID),
   });
 
   const loop =
@@ -205,6 +205,8 @@ export const nixieGrants = Object.freeze({
     'tasks.schedule',
     'tasks.jobs',
     'tasks.unschedule',
+    'tasks.message',
+    'tasks.send',
   ] as const),
 }) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations)[]>>;
 
@@ -246,4 +248,6 @@ export const nixieAssistantEffects = Object.freeze({
   'tasks.schedule': ['schedule'],
   'tasks.jobs': ['read'],
   'tasks.unschedule': ['schedule'],
+  'tasks.message': ['write'],
+  'tasks.send': ['write'],
 } as const) satisfies Readonly<Record<AssistantGrant, readonly Effect[] | null>>;

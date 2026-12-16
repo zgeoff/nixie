@@ -1,3 +1,4 @@
+import { isTimeZone } from '@heynixie/tasks';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { installNixie } from './install-nixie.ts';
 import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
@@ -60,7 +61,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
   const ownerZone = readSetting(io.env, 'NIXIE_OWNER_ZONE');
 
-  if (ownerZone !== undefined && !Intl.supportedValuesOf('timeZone').includes(ownerZone)) {
+  if (ownerZone !== undefined && !isTimeZone(ownerZone)) {
     io.print(`${usage}; NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney`);
 
     return 2;

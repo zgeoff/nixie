@@ -4,6 +4,7 @@ export { buildJobImport } from './jobs/build-job-import.ts';
 export type { JobImport, JobImportInput, JobImportTimer } from './jobs/build-job-import.ts';
 export { tasks } from './tasks.ts';
 export { toThreadID } from './to-thread-id.ts';
+export { isTimeZone } from './zone/is-time-zone.ts';
 
 export type {
   Deliver,

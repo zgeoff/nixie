@@ -13,7 +13,7 @@ import { startNixie } from '../start-nixie.ts';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { startNixieModel } from './start-nixie-model.ts';
 
-async function setupTest() {
+async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-model-'));
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
@@ -67,7 +67,21 @@ async function setupTest() {
     },
     send: api.send,
     socketPath,
-    sandboxes: sandboxes.adapter,
+    sandboxes: {
+      ...sandboxes.adapter,
+      create: async (spec) => {
+        const sandbox = await sandboxes.adapter.create(spec);
+
+        onTestFinished(() => sandbox.destroy());
+
+        return options.isDestroyBroken === true
+          ? {
+              ...sandbox,
+              destroy: () => Promise.reject(new Error('the test runtime lost the sandbox')),
+            }
+          : sandbox;
+      },
+    },
     image: TEST_IMAGE,
     guestScript: new Uint8Array(guestBytes ?? new ArrayBuffer(0)),
     clock: systemClock,
@@ -77,9 +91,24 @@ async function setupTest() {
     },
   });
 
-  onTestFinished(running.stop);
+  onTestFinished(async () => {
+    try {
+      await running.stop();
+    } catch {
+      // a test that breaks a sandbox's destroy has already seen this stop fail
+    }
+  });
 
-  return { config, api, running };
+  // Whether a client can still reach the broker's socket.
+  const probeBroker = async () => {
+    const reached = await fetch('http://broker/v1/messages', { unix: socketPath })
+      .then(() => true)
+      .catch(() => false);
+
+    return reached;
+  };
+
+  return { config, api, running, failures, probeBroker };
 }
 
 test("it answers the owner through a model guest in a sandbox, and only the broker adds the provider's key", async () => {
@@ -132,5 +161,38 @@ test("it answers the owner through a model guest in a sandbox, and only the brok
         asksAboutPeas: true,
       },
     ],
+  });
+}, 60_000);
+
+test('it closes the broker when it stops, even when a sandbox fails to go', async () => {
+  const ctx = await setupTest({ isDestroyBroken: true });
+  const started = await startNixie(ctx.config, { model: ctx.running.model });
+
+  invariant(started.kind === 'running', 'the host did not start');
+  onTestFinished(() => started.stop());
+
+  const owner = started.actors().find((actor) => actor.role === 'owner');
+
+  invariant(owner, 'no owner actor');
+
+  const client = started.client(owner);
+
+  await client.call('conversation.post', { text: 'When should I sow the peas?' });
+
+  await waitFor(
+    () => {
+      expect(ctx.api.requests).toHaveLength(1);
+    },
+    { timeoutMs: 45_000 },
+  );
+
+  const before = await ctx.probeBroker();
+  const stopped = await ctx.running.stop().catch(String);
+  const after = await ctx.probeBroker();
+
+  expect({ before, stopped, after }).toStrictEqual({
+    before: true,
+    stopped: 'Error: the test runtime lost the sandbox',
+    after: false,
   });
 }, 60_000);
