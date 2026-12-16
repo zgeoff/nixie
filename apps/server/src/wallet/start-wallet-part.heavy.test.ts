@@ -29,6 +29,7 @@ async function setupTest() {
         reason: 'failed',
         origin: null,
         hasFilled: false,
+        stoppedAt: 'checks',
         report: null,
       },
     },
