@@ -73,9 +73,9 @@ function setupTest() {
     });
   };
 
-  // Runs nixie start as main does, with a model, until the test ends: the release build's guest
-  // and the code runs in Docker sandboxes in place of impd, and the model's API on a loopback port
-  // that the test answers. Once it stops, the sandboxes a failed test left behind go too.
+  // Runs nixie start as main does, with the release build's guest and the code runs in Docker
+  // sandboxes in place of impd, and the model's API on a loopback port. Cleanup removes only this
+  // installation's labels, so another host's sandboxes on the daemon stay.
   const startWithModel = async (
     rulesText: string,
     settings: Readonly<Record<string, string>> = {},
@@ -174,7 +174,8 @@ function setupTest() {
           writablePaths: ['/work', '/opt/nixie'],
         });
 
-        const pick = (owner: string) => (owner === CODE_RUN_OWNER ? runs : guests).adapter;
+        const pick = (owner: string) =>
+          (owner.startsWith(`${CODE_RUN_OWNER}-`) ? runs : guests).adapter;
 
         opened.push(guests.adapter, runs.adapter);
 
@@ -240,9 +241,13 @@ function setupTest() {
 
       await exit;
 
+      const installationID = lines
+        .find((line) => line.startsWith('running '))
+        ?.slice('running '.length);
+
       for (const adapter of opened) {
-        await adapter.removeOwned(CODE_RUN_OWNER);
-        await adapter.removeOwned(MODEL_GUEST_OWNER);
+        await adapter.removeOwned(`${CODE_RUN_OWNER}-${installationID ?? ''}`);
+        await adapter.removeOwned(`${MODEL_GUEST_OWNER}-${installationID ?? ''}`);
       }
     });
 

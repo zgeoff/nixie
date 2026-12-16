@@ -57,4 +57,8 @@ export interface NixieDeps extends NixieInstallDeps {
   // Where the model's code runs: sandboxes that hold the code image under the name given. Unset,
   // the model has no code tools.
   readonly code?: Omit<NixieCodeRunner, 'clock'>;
+
+  // Runs with the installation's ID once the store is open and its writer lock held, before any
+  // feature starts, so a second start of a held store never reaches it. A rejection fails the start.
+  readonly claimSandboxes?: (installationID: string) => Promise<unknown>;
 }

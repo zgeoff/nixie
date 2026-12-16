@@ -29,16 +29,10 @@ export interface ModelSandboxesPlan {
 }
 
 export interface ModelSandboxes {
-  // how many sandboxes a crashed host had left, which the start removed
-  readonly removedAtStart: number;
-
   readonly startGuest: (sessionID: string) => Promise<GuestChannel>;
   readonly endSession: (sessionID: string) => Promise<void>;
   readonly stop: () => Promise<void>;
 }
-
-// Every model sandbox has this owner, so a restarted host removes the ones a crash left.
-export const MODEL_GUEST_OWNER = 'model-guest';
 
 interface SessionSandbox {
   readonly sandbox: Promise<Sandbox>;
@@ -57,14 +51,11 @@ interface Holder {
 
 // Each session's model guests share one sandbox, with no network but its tool route to the model
 // broker, and each request runs in a fresh guest process. The sandbox goes at the session's end,
-// after it idles, or, after a crash, at the next start.
-export async function startModelSandboxes(plan: ModelSandboxesPlan): Promise<ModelSandboxes> {
-  const removedAtStart = await plan.sandboxes.removeOwned(MODEL_GUEST_OWNER);
-
+// after it idles, or, after a crash, when the host next claims its sandboxes.
+export function startModelSandboxes(plan: ModelSandboxesPlan): ModelSandboxes {
   const holder: Holder = { plan, sessions: new Map(), removals: new Set(), isStopped: false };
 
   return {
-    removedAtStart,
     startGuest: (sessionID) => startSessionGuest(holder, sessionID),
     endSession: async (sessionID) => {
       const held = holder.sessions.get(sessionID);
@@ -141,6 +132,9 @@ function openSessionSandbox(holder: Holder, sessionID: string): SessionSandbox {
   return held;
 }
 
+// Every model sandbox has this owner, which the host's sandboxes extend with its installation, so a
+// restarted host removes the ones its crash left and no other host's.
+export const MODEL_GUEST_OWNER = 'model-guest';
 const LIMITS: SandboxLimits = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 };
 
 async function createSessionSandbox(plan: ModelSandboxesPlan): Promise<Sandbox> {

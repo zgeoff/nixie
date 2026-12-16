@@ -172,7 +172,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   const code = model?.code ?? null;
 
   const deps = {
-    ...(model === undefined ? {} : { model: model.model }),
+    ...(model === undefined ? {} : { model: model.model, claimSandboxes: model.claim }),
     ...(code === null ? {} : { code }),
   };
 

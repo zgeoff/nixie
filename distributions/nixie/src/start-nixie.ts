@@ -108,6 +108,12 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
       return result.store;
     });
 
+    const installationID = readInstallationID(store);
+
+    if (deps.claimSandboxes !== undefined && installationID !== null) {
+      await deps.claimSandboxes(installationID);
+    }
+
     const keywordIndex = await scope.open('keyword-index', () => openKeywordIndex());
 
     // Core names the owner only once start returns, but each worker's first pass runs inside start,
@@ -266,6 +272,16 @@ function toUntypedCall<Ops>(client: Client<Ops>): UntypedCall;
 
 function toUntypedCall(client: UntypedClient): UntypedCall {
   return client.call;
+}
+
+function readInstallationID(store: Store): string | null {
+  const row = store.transaction((sql) =>
+    sql.get('SELECT installation_id FROM core_installation LIMIT 1'),
+  );
+
+  const installationID = row?.['installation_id'];
+
+  return typeof installationID === 'string' ? installationID : null;
 }
 
 function readOwnerID(store: Store): string | null {

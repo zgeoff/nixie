@@ -264,27 +264,6 @@ test('it destroys a session sandbox after it idles, and gives the next request a
   });
 });
 
-test('it removes the model sandboxes a crashed host left when it starts', async () => {
-  const api = buildScriptedFetch([]);
-
-  const ctx = await setupTest(api.send);
-
-  await ctx.sandboxes.adapter.create({
-    image: TEST_IMAGE,
-    owner: MODEL_GUEST_OWNER,
-    limits: { vcpus: 1, memoryMiB: 128, diskMiB: 1024 },
-    toolRoute: false,
-  });
-
-  const models = await ctx.startModelSandboxes();
-  const left = await ctx.countModelContainers();
-
-  expect({ removed: models.removedAtStart, left }).toStrictEqual({
-    removed: 1,
-    left: 0,
-  });
-});
-
 test('it streams an answer whose provider stream goes quiet for longer than 10 s', async () => {
   const api = buildScriptedFetch([
     buildMessagesStream({ blocks: [{ type: 'text', text: 'Beans.' }], stopReason: 'end_turn' }),

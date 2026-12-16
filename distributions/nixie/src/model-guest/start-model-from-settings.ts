@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { CODE_RUN_OWNER } from '@heynixie/code';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { buildImpPort, startImpSandboxes } from '@heynixie/sandbox-imp';
 import type { ImpSandboxes } from '@heynixie/sandbox-imp';
 import { systemClock } from '@zgeoff/std';
 import type { NixieCodeRunner } from '../build-nixie-features.ts';
+import { buildHostSandboxes } from './build-host-sandboxes.ts';
 import type { NixieModelSettings } from './pick-model-settings.ts';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { startNixieModel } from './start-nixie-model.ts';
@@ -20,15 +20,19 @@ export interface ModelHostPorts {
 export interface ModelFromSettings extends NixieModelRunning {
   // where the model's code runs; null when no code image is set
   readonly code: Omit<NixieCodeRunner, 'clock'> | null;
+
+  // Names the installation once its store is held, removes the sandboxes its own last run left, and
+  // lets the guests and code runs start.
+  readonly claim: (installationID: string) => Promise<number>;
 }
 
 // the names impd holds the pinned images under
 const MODEL_IMAGE_NAME = 'nixie-model-guest';
 const CODE_IMAGE_NAME = 'nixie-code';
 
-// Starts the production model, and the sandboxes for its code when a code image is set. Guests and
-// code runs share one sandbox runtime, the operator's impd unless the caller passes its own ports.
-// The broker listens beside the store. Code sandboxes a stopped host left are removed first.
+// Starts the production model, with the code sandboxes when a code image is set, on one runtime
+// that other hosts may share: impd unless the caller passes its own ports. No sandbox is removed
+// or started until the caller claims the installation whose store it holds.
 export async function startModelFromSettings(
   settings: NixieModelSettings,
   dataPath: string,
@@ -37,15 +41,16 @@ export async function startModelFromSettings(
 ): Promise<ModelFromSettings> {
   const socketPath = join(dirname(dataPath), 'model-broker.sock');
 
-  const sandboxes = await ports.openSandboxes(() => ({ path: socketPath }));
+  const shared = await ports.openSandboxes(() => ({ path: socketPath }));
+
+  const host = buildHostSandboxes(shared);
+  const sandboxes = host.sandboxes;
 
   await sandboxes.addImage({ name: MODEL_IMAGE_NAME, ref: settings.image });
 
   if (settings.codeImage !== null) {
     await sandboxes.addImage({ name: CODE_IMAGE_NAME, ref: settings.codeImage });
   }
-
-  await sandboxes.removeOwned(CODE_RUN_OWNER);
 
   const guestScript = await ports.readGuestScript();
 
@@ -63,8 +68,14 @@ export async function startModelFromSettings(
   });
 
   return {
-    ...running,
+    model: running.model,
     code: settings.codeImage === null ? null : { sandboxes, image: CODE_IMAGE_NAME },
+    claim: host.claim,
+    stop: async () => {
+      host.close();
+
+      await running.stop();
+    },
   };
 }
 

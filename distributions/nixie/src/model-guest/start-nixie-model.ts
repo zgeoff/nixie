@@ -34,9 +34,6 @@ export interface NixieModelPlan {
 
 export interface NixieModelRunning {
   readonly model: NixieModel;
-
-  // How many sandboxes a crashed host had left, which the start removed.
-  readonly removedAtStart: number;
   readonly stop: () => Promise<void>;
 }
 
@@ -55,7 +52,7 @@ export async function startNixieModel(plan: NixieModelPlan): Promise<NixieModelR
   });
 
   try {
-    const sandboxes = await startModelSandboxes({
+    const sandboxes = startModelSandboxes({
       sandboxes: plan.sandboxes,
       image: plan.image,
       guestScript: plan.guestScript,
@@ -77,7 +74,6 @@ export async function startNixieModel(plan: NixieModelPlan): Promise<NixieModelR
 
     return {
       model: { provider, contextWindow: plan.contextWindow },
-      removedAtStart: sandboxes.removedAtStart,
       stop: async () => {
         try {
           await sandboxes.stop();
