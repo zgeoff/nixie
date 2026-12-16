@@ -1,13 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Policy } from '@heynixie/core';
@@ -143,19 +135,17 @@ function setupTest() {
     // Each request's messages as plain text, so a test can look for words the model was sent.
     const readRequestText = (index: number) => JSON.stringify(scripted.requests[index] ?? null);
 
-    return { client: started.client(owner), runTurns, readRequestText };
+    return {
+      client: started.client(owner),
+      runTurns,
+      readRequestText,
+      readHistory: () => started.history({ limit: 1000 }),
+    };
   };
-
-  // Every file in the data folder as latin1 text, so a test can look for plain text left behind.
-  const readStoreText = () =>
-    readdirSync(folder)
-      .map((name) => readFileSync(join(folder, name)).toString('latin1'))
-      .join('');
 
   return {
     config,
     clock,
-    readStoreText,
     install: () => installNixie(config, { clock }),
     start: () => startNixie(config, { clock }),
     startHost,
@@ -1397,6 +1387,23 @@ test('it erases what the loop kept of a memory once the owner forgets it', async
 
   const before = await host.client.call('loop.transcript', { threadID: 'conversation' });
 
+  // Every event that is the item or copies it, with whether its sealed payload is still there.
+  const copies = host
+    .readHistory()
+    .filter(
+      (event) =>
+        event.subject.id === item.itemID ||
+        event.references.some((reference) => reference.target.id === item.itemID),
+    );
+
+  const readStates = () => {
+    const states = new Map(host.readHistory().map((event) => [event.eventID, event.payload.kind]));
+
+    return copies.map((event) => [event.kind, states.get(event.eventID)]);
+  };
+
+  const statesBefore = readStates();
+
   const forgotten = await host.client.call('memory.forget', {
     item: item.itemID,
     version: item.version,
@@ -1415,12 +1422,20 @@ test('it erases what the loop kept of a memory once the owner forgets it', async
     before: textsOf(before).includes(marker),
     after: textsOf(after).includes(marker),
     nextRequest: host.readRequestText(2).includes(marker),
-    store: ctx.readStoreText().includes(marker),
+    statesBefore,
+    statesAfter: readStates(),
   }).toStrictEqual({
     forgotten: 'done',
     before: true,
     after: false,
     nextRequest: false,
-    store: false,
+    statesBefore: copies.map((event) => [event.kind, 'present']),
+    statesAfter: copies.map((event) => [event.kind, 'erased']),
   });
+
+  expect(copies.map((event) => event.kind)).toStrictEqual([
+    'memory.remembered',
+    'loop.call-ended',
+    'loop.call-input',
+  ]);
 });

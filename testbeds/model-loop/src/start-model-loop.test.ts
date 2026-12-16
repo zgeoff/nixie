@@ -259,12 +259,38 @@ test("it erases the transcript's copy of a forgotten message and tells the model
   const secret = await ctx.host.say('My locker code is QX7ZK-LOCKER-4417.');
 
   await ctx.host.runWorkers();
+
+  // Every event that is the message or copies it, with whether its sealed payload is still there.
+  const copies = ctx.host
+    .readHistory()
+    .filter(
+      (event) =>
+        event.subject.id === secret ||
+        event.references.some((reference) => reference.target.id === secret),
+    );
+
+  const readStates = () => {
+    const states = new Map(
+      ctx.host.readHistory().map((event) => [event.eventID, event.payload.kind]),
+    );
+
+    return copies.map((event) => [event.kind, states.get(event.eventID)]);
+  };
+
+  const before = readStates();
+
   await ctx.host.forgetMessage(secret);
   await ctx.host.say('What else?');
   await ctx.host.runWorkers();
 
   expect(ctx.readTexts(1)[0]).toBe('(This message was forgotten.)');
-  expect(ctx.host.readStoreText()).not.toContain('QX7ZK-LOCKER-4417');
+
+  expect({ before, after: readStates() }).toStrictEqual({
+    before: copies.map((event) => [event.kind, 'present']),
+    after: copies.map((event) => [event.kind, 'erased']),
+  });
+
+  expect(copies.map((event) => event.kind)).toStrictEqual(['conversation.posted', 'loop.input']);
 });
 
 test('it fails the turn on a refused credential and tells the owner how to get past it', async () => {
