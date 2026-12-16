@@ -1,5 +1,6 @@
 import { conversation } from '@heynixie/conversation';
 import type { OperationsOf, Policy } from '@heynixie/core';
+import { notebook } from '@heynixie/notebook';
 import { reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 
@@ -9,16 +10,21 @@ export function buildNixieFeatures() {
   const inbox = conversation();
   const reminding = reminders({ timers, deliver: inbox.receiveFrom('reminders') });
 
-  return [inbox, reminding, scheduling({ handlers: { reminders: reminding.onDue } })] as const;
+  return [
+    inbox,
+    reminding,
+    scheduling({ handlers: { reminders: reminding.onDue } }),
+    notebook(),
+  ] as const;
 }
 
 export type NixieFeatures = ReturnType<typeof buildNixieFeatures>;
 
 export type NixieOperations = OperationsOf<NixieFeatures>;
 
-// The operations each role's client may name. Any other name is out of scope before policy runs.
-// Only the owner may forget: forgetting a reminder also erases the message it delivered. Frozen, so
-// no caller can widen a role's grant at run time.
+// The operations each role's client may name; any other is out of scope. Only the owner may forget
+// a reminder or a message. The assistant owns the notebook and may forget its own notes. Frozen, so
+// no caller can widen a grant at run time.
 export const nixieGrants = Object.freeze({
   owner: Object.freeze([
     'conversation.post',
@@ -29,6 +35,15 @@ export const nixieGrants = Object.freeze({
     'reminders.reschedule',
     'reminders.cancel',
     'reminders.forget',
+    'notebook.write',
+    'notebook.edit',
+    'notebook.read',
+    'notebook.list',
+    'notebook.find',
+    'notebook.versions',
+    'notebook.link',
+    'notebook.retire',
+    'notebook.forget',
   ] as const),
   assistant: Object.freeze([
     'conversation.post',
@@ -37,6 +52,15 @@ export const nixieGrants = Object.freeze({
     'reminders.list',
     'reminders.reschedule',
     'reminders.cancel',
+    'notebook.write',
+    'notebook.edit',
+    'notebook.read',
+    'notebook.list',
+    'notebook.find',
+    'notebook.versions',
+    'notebook.link',
+    'notebook.retire',
+    'notebook.forget',
   ] as const),
 }) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations & string)[]>>;
 
@@ -55,4 +79,13 @@ export const nixiePolicy: Policy<NixieOperations> = {
   'reminders.list': () => allow,
   'reminders.cancel': () => allow,
   'reminders.forget': () => allow,
+  'notebook.write': () => allow,
+  'notebook.edit': () => allow,
+  'notebook.read': () => allow,
+  'notebook.list': () => allow,
+  'notebook.find': () => allow,
+  'notebook.versions': () => allow,
+  'notebook.link': () => allow,
+  'notebook.retire': () => allow,
+  'notebook.forget': () => allow,
 };

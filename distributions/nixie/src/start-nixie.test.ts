@@ -86,6 +86,18 @@ function setupTest() {
     opened.store.close();
   };
 
+  // Starts the host with the standard policy and returns the owner's and the assistant's clients.
+  const startNotebookClients = async () => {
+    const started = await startHost();
+
+    const owner = started.actors().find((actor) => actor.role === 'owner');
+    const assistant = started.actors().find((actor) => actor.role === 'assistant');
+
+    invariant(owner && assistant, 'missing actors');
+
+    return { owner: started.client(owner), assistant: started.client(assistant) };
+  };
+
   return {
     config,
     clock,
@@ -95,6 +107,7 @@ function setupTest() {
     startHostAt,
     setReminderAndStop,
     withStoppedStore,
+    startNotebookClients,
   };
 }
 
@@ -751,5 +764,338 @@ test('it fails the start at the projection step, naming the event, when a sealed
     kind: 'failed',
     step: 'project',
     error: expect.stringContaining(set.setEventID),
+  });
+});
+
+test('it leaves the messages and reminders a forgotten note cited as they were', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startHost();
+
+  const owner = host.actors().find((actor) => actor.role === 'owner');
+  const assistant = host.actors().find((actor) => actor.role === 'assistant');
+
+  invariant(owner && assistant);
+
+  const notebook = host.client(assistant);
+
+  const posted = await host
+    .client(owner)
+    .call('conversation.post', { text: 'the kiln cools by noon' });
+
+  const set = await notebook.call('reminders.set', {
+    text: 'glaze the bowls',
+    dueAtMs: Date.UTC(2031, 2, 5, 9),
+  });
+
+  const written = await notebook.call('notebook.write', {
+    title: 'kiln log',
+    body: 'firing notes',
+    tags: [],
+    isPrivate: false,
+  });
+
+  invariant(posted.kind === 'done' && set.kind === 'done' && set.value.kind === 'set');
+  invariant(written.kind === 'done');
+
+  const citedIDs = new Set([posted.value.messageID, set.value.reminderID]);
+
+  const eventIDs = host
+    .history({ limit: 500 })
+    .filter((event) => citedIDs.has(event.subject.id))
+    .map((event) => event.eventID);
+
+  const links = await Promise.all(
+    eventIDs.map((eventID) =>
+      notebook.call('notebook.link', {
+        fromNoteID: written.value.noteID,
+        to: { kind: 'event', eventID },
+        type: 'cites',
+      }),
+    ),
+  );
+
+  invariant(
+    links.length === 2 && links.every((link) => link.kind === 'done'),
+    'the note did not cite both events',
+  );
+
+  await notebook.call('notebook.forget', { noteID: written.value.noteID });
+
+  const messages = await host.client(owner).call('conversation.read', {});
+  const reminders = await host.client(owner).call('reminders.list', {});
+
+  expect({ messages, reminders }).toMatchObject({
+    messages: { kind: 'done', value: [{ state: 'present', text: 'the kiln cools by noon' }] },
+    reminders: { kind: 'done', value: [{ state: 'scheduled', text: 'glaze the bowls' }] },
+  });
+});
+
+// The assistant marks a note private to ask the owner not to read it. The assistant keeps full use
+// of it, and the owner's list, find and version history leave its private content out.
+test('it lets the assistant read a private note it wrote', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  const written = await clients.assistant.call('notebook.write', {
+    title: 'gift ideas',
+    body: 'a kite for the spring fair',
+    tags: [],
+    isPrivate: true,
+  });
+
+  invariant(
+    written.kind === 'done' && written.value.kind === 'written',
+    'the note was not written',
+  );
+
+  const read = await clients.assistant.call('notebook.read', { noteID: written.value.noteID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { kind: 'found', note: { title: 'gift ideas', isPrivate: true } },
+  });
+});
+
+test('it lets the assistant list, find and edit a private note it wrote', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  const written = await clients.assistant.call('notebook.write', {
+    title: 'gift ideas',
+    body: 'a kite for the spring fair',
+    tags: ['gifts'],
+    isPrivate: true,
+  });
+
+  invariant(
+    written.kind === 'done' && written.value.kind === 'written',
+    'the note was not written',
+  );
+
+  const listed = await clients.assistant.call('notebook.list', {});
+  const found = await clients.assistant.call('notebook.find', { text: 'kite' });
+
+  const edited = await clients.assistant.call('notebook.edit', {
+    noteID: written.value.noteID,
+    body: 'a kite and a sketchbook',
+  });
+
+  expect({ listed, found, edited }).toMatchObject({
+    listed: { kind: 'done', value: [{ noteID: written.value.noteID }] },
+    found: { kind: 'done', value: [{ noteID: written.value.noteID }] },
+    edited: { kind: 'done', value: { kind: 'edited', version: 2 } },
+  });
+});
+
+test('it keeps a note the assistant marks private readable to the assistant', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  const written = await clients.assistant.call('notebook.write', {
+    title: 'surprise party',
+    body: 'saturday at the boathouse',
+    tags: [],
+    isPrivate: false,
+  });
+
+  invariant(
+    written.kind === 'done' && written.value.kind === 'written',
+    'the note was not written',
+  );
+
+  await clients.assistant.call('notebook.edit', { noteID: written.value.noteID, isPrivate: true });
+
+  const read = await clients.assistant.call('notebook.read', { noteID: written.value.noteID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { kind: 'found', note: { version: 2, isPrivate: true } },
+  });
+});
+
+test("it leaves the assistant's private note out of the owner's ordinary list and find", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  await clients.assistant.call('notebook.write', {
+    title: 'gift ideas',
+    body: 'a kite for the spring fair',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const listed = await clients.owner.call('notebook.list', {});
+  const found = await clients.owner.call('notebook.find', { text: 'kite' });
+
+  expect({ listed, found }).toStrictEqual({
+    listed: { kind: 'done', value: [] },
+    found: { kind: 'done', value: [] },
+  });
+});
+
+test('it refuses an edit based on a version that is no longer current', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  const written = await clients.assistant.call('notebook.write', {
+    title: 'packing list',
+    body: 'tent, stove',
+    tags: [],
+    isPrivate: false,
+  });
+
+  invariant(
+    written.kind === 'done' && written.value.kind === 'written',
+    'the note was not written',
+  );
+
+  await clients.owner.call('notebook.edit', {
+    noteID: written.value.noteID,
+    body: 'tent, stove, lantern',
+  });
+
+  // `version` names the version the edit was based on, as v1's edit did.
+  const stale = await clients.assistant.call('notebook.edit', {
+    noteID: written.value.noteID,
+    body: 'tent, stove, map',
+    version: 1,
+  });
+
+  expect(stale).toMatchObject({ kind: 'done', value: { kind: 'stale', version: 2 } });
+});
+
+test('it refuses a part-of link that would close a cycle', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  const trip = await clients.assistant.call('notebook.write', {
+    title: 'trip',
+    body: 'the whole trip',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const day = await clients.assistant.call('notebook.write', {
+    title: 'day one',
+    body: 'the ferry',
+    tags: [],
+    isPrivate: false,
+  });
+
+  invariant(trip.kind === 'done' && trip.value.kind === 'written', 'the trip note was not written');
+  invariant(day.kind === 'done' && day.value.kind === 'written', 'the day note was not written');
+
+  await clients.assistant.call('notebook.link', {
+    fromNoteID: day.value.noteID,
+    to: { kind: 'note', noteID: trip.value.noteID },
+    type: 'part-of',
+  });
+
+  const closing = await clients.assistant.call('notebook.link', {
+    fromNoteID: trip.value.noteID,
+    to: { kind: 'note', noteID: day.value.noteID },
+    type: 'part-of',
+  });
+
+  expect(closing).toStrictEqual({ kind: 'done', value: { kind: 'cycle' } });
+});
+
+test('it keeps the content of formerly private versions from the owner after the note stops being private', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  const written = await clients.assistant.call('notebook.write', {
+    title: 'hazel-orbit-6612',
+    body: 'hazel-orbit-6612 draft',
+    tags: ['hazel-orbit-6612'],
+    isPrivate: true,
+  });
+
+  invariant(
+    written.kind === 'done' && written.value.kind === 'written',
+    'the note was not written',
+  );
+
+  await clients.assistant.call('notebook.edit', {
+    noteID: written.value.noteID,
+    title: 'reading list',
+    body: 'two novels',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const versions = await clients.owner.call('notebook.versions', { noteID: written.value.noteID });
+  const found = await clients.owner.call('notebook.find', { text: 'hazel-orbit-6612' });
+
+  expect({ versions, found }).toMatchObject({
+    versions: {
+      kind: 'done',
+      value: {
+        kind: 'found',
+        versions: [
+          { version: 1, isPrivate: true, title: null, body: null, tags: null },
+          { version: 2, isPrivate: false, title: 'reading list', body: 'two novels', tags: [] },
+        ],
+      },
+    },
+    found: { kind: 'done', value: [] },
+  });
+});
+
+test('it still shows the assistant the content of its formerly private versions', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const clients = await ctx.startNotebookClients();
+
+  const written = await clients.assistant.call('notebook.write', {
+    title: 'hazel-orbit-6612',
+    body: 'hazel-orbit-6612 draft',
+    tags: [],
+    isPrivate: true,
+  });
+
+  invariant(
+    written.kind === 'done' && written.value.kind === 'written',
+    'the note was not written',
+  );
+
+  await clients.assistant.call('notebook.edit', { noteID: written.value.noteID, isPrivate: false });
+
+  const versions = await clients.assistant.call('notebook.versions', {
+    noteID: written.value.noteID,
+  });
+
+  expect(versions).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'found',
+      versions: [{ version: 1, body: 'hazel-orbit-6612 draft' }, { version: 2 }],
+    },
   });
 });

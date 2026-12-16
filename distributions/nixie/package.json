@@ -16,6 +16,7 @@
     "@heynixie/conversation": "workspace:*",
     "@heynixie/core": "workspace:*",
     "@heynixie/events": "workspace:*",
+    "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
