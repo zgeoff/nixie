@@ -30,6 +30,7 @@ export interface GardenOperations {
   readonly 'garden.fingerprint': Operation<TextsInput, readonly string[]>;
   readonly 'garden.erase-in-attempt': Operation<EventInput, PayloadOpened>;
   readonly 'garden.sow-in-attempt': Operation<SowInput, PayloadOpened>;
+  readonly 'garden.sow-prepared': Operation<SowInput, { crop: string }, string>;
 }
 
 export interface GardenOptions {
@@ -40,6 +41,9 @@ export interface GardenOptions {
 
   // Leaves the packets projection out, as a plan that drops a projection would.
   readonly leavesOutPackets?: boolean;
+
+  // Prepares the crop that garden.sow-prepared sows. Without it, the crop is labelled at once.
+  readonly preparer?: (crop: string) => Promise<string>;
 }
 
 // A synthetic feature that exercises every part of the author surface. Sowing a nettle appends its
@@ -214,6 +218,23 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
           return Promise.resolve('sown');
         },
       },
+
+      // Sows the crop its prepare labelled, so a test can see what prepare handed the run.
+      'garden.sow-prepared': operation({
+        parse: parseSowInput,
+        prepare: (input: SowInput) =>
+          options.preparer?.(input.crop) ?? Promise.resolve(`labelled ${input.crop}`),
+        run: (tx, _input: SowInput, crop: string) => {
+          tx.append({
+            kind: 'garden.sown',
+            subject: { type: 'packet', id: tx.newID() },
+            payload: { crop },
+          });
+
+          return { crop };
+        },
+      }),
+
       'garden.count': operation({
         parse: () => ({ kind: 'valid', input: {} }),
         run: (tx) => Number(tx.get('SELECT COUNT(*) AS n FROM garden_packets')?.['n'] ?? 0),

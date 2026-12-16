@@ -3,7 +3,7 @@ import type { AnyFeature, Operation, Projection } from '../types.ts';
 import { collectOperations } from './collect-operations.ts';
 
 function setupTest() {
-  const noop: Operation<unknown, null> = {
+  const noop: Operation<unknown, null, unknown> = {
     parse: (input) => ({ kind: 'valid', input }),
     run: () => null,
   };

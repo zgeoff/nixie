@@ -9,6 +9,7 @@ import { garden } from './garden.ts';
 import type { GardenOperations, SowInput } from './garden.ts';
 import {
   createGardenPlace,
+  createPrepareGate,
   damageGardenPayload,
   dropGardenEvent,
   installGarden,
@@ -48,6 +49,7 @@ function setupTest() {
     'garden.fingerprint': () => ({ kind: 'allow' }),
     'garden.erase-in-attempt': () => ({ kind: 'allow' }),
     'garden.sow-in-attempt': () => ({ kind: 'allow' }),
+    'garden.sow-prepared': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -1705,4 +1707,279 @@ test('#install reports the refusal of a racing installer, not a failed commit', 
     reason: 'already-installed',
     detail: 'installation the-racing-installation exists',
   });
+});
+
+test('#call hands the run what prepare made, after the policy judged the input as sent', async () => {
+  const ctx = setupTest();
+  const policed: string[] = [];
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow-prepared': (call) => {
+        policed.push(call.input.crop);
+
+        return { kind: 'allow' };
+      },
+    },
+    options: { preparer: gate.preparer },
+  });
+
+  const call = running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(1);
+  });
+
+  gate.waiting[0]?.resolve('leek seedlings');
+
+  const result = await call;
+
+  expect(result).toStrictEqual({ kind: 'done', value: { crop: 'leek seedlings' } });
+  expect(policed).toStrictEqual(['leek']);
+  expect(gate.crops).toStrictEqual(['leek']);
+});
+
+test('#call never prepares a call the policy denies', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow-prepared': () => ({ kind: 'deny', reason: 'no leeks' }),
+    },
+    options: { preparer: gate.preparer },
+  });
+
+  const result = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  expect(result).toStrictEqual({ kind: 'denied', reason: 'no leeks' });
+  expect(gate.crops).toStrictEqual([]);
+});
+
+test('#call answers failed and writes only the failure record when prepare rejects', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: { preparer: () => Promise.reject(new Error('the seed tray cracked')) },
+  });
+
+  const result = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  expect(result).toStrictEqual({
+    kind: 'failed',
+    reason: 'the preparation failed: the seed tray cracked',
+  });
+
+  expect(running.history({}).map((event) => event.kind)).toStrictEqual(['core.call-failed']);
+});
+
+test('#call answers stopped and writes nothing when the host stops during prepare', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: ctx.allowAll,
+    options: { preparer: gate.preparer },
+  });
+
+  const call = running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(1);
+  });
+
+  const shutdown = await running.stop();
+  const result = await call;
+
+  gate.waiting[0]?.resolve('leek seedlings');
+
+  const restarted = await ctx.startWith({ policy: ctx.allowAll });
+
+  expect(result).toStrictEqual({ kind: 'stopped' });
+  expect(shutdown.errors).toStrictEqual([]);
+  expect(restarted.history({})).toStrictEqual([]);
+});
+
+test('#settle prepares an approved hold from its held input and runs it once', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow-prepared': () => ({ kind: 'hold', reason: 'ask' }) },
+    options: { preparer: gate.preparer },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+  const cropsBeforeApproval = [...gate.crops];
+  const settlement = running.settle(ctx.owner, holdID, 'approve');
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(1);
+  });
+
+  gate.waiting[0]?.resolve('leek seedlings');
+
+  const settled = await settlement;
+
+  expect(cropsBeforeApproval).toStrictEqual([]);
+  expect(settled).toStrictEqual({ kind: 'done', value: { crop: 'leek seedlings' } });
+  expect(running.holds()).toStrictEqual([]);
+});
+
+test('#settle lets one of two approvals that both prepared run the hold', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow-prepared': () => ({ kind: 'hold', reason: 'ask' }) },
+    options: { preparer: gate.preparer },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+  const first = running.settle(ctx.owner, holdID, 'approve');
+  const second = running.settle(ctx.owner, holdID, 'approve');
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(2);
+  });
+
+  gate.waiting[1]?.resolve('second seedlings');
+  gate.waiting[0]?.resolve('first seedlings');
+
+  const settlements = await Promise.all([first, second]);
+  const count = await running.client(ctx.owner, ['garden.count']).call('garden.count', {});
+
+  expect(settlements).toStrictEqual([
+    { kind: 'already-settled', verdict: 'approve' },
+    { kind: 'done', value: { crop: 'second seedlings' } },
+  ]);
+
+  expect(count).toStrictEqual({ kind: 'done', value: 1 });
+});
+
+test('#settle lets a rejection that lands while an approval prepares win, and never runs the hold', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow-prepared': () => ({ kind: 'hold', reason: 'ask' }) },
+    options: { preparer: gate.preparer },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+  const approval = running.settle(ctx.owner, holdID, 'approve');
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(1);
+  });
+
+  const rejection = await running.settle(ctx.owner, holdID, 'reject');
+
+  gate.waiting[0]?.resolve('leek seedlings');
+
+  const approved = await approval;
+  const count = await running.client(ctx.owner, ['garden.count']).call('garden.count', {});
+
+  expect(rejection).toStrictEqual({ kind: 'rejected' });
+  expect(approved).toStrictEqual({ kind: 'already-settled', verdict: 'reject' });
+  expect(count).toStrictEqual({ kind: 'done', value: 0 });
+});
+
+test('#settle answers failed and keeps the hold open when prepare rejects, so a later approval runs it', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow-prepared': () => ({ kind: 'hold', reason: 'ask' }) },
+    options: { preparer: gate.preparer },
+  });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+  const firstApproval = running.settle(ctx.owner, holdID, 'approve');
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(1);
+  });
+
+  gate.waiting[0]?.reject(new Error('the seed tray cracked'));
+
+  const failed = await firstApproval;
+
+  const openHolds = running.holds().map((hold) => hold.holdID);
+  const secondApproval = running.settle(ctx.owner, holdID, 'approve');
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(2);
+  });
+
+  gate.waiting[1]?.resolve('leek seedlings');
+
+  const done = await secondApproval;
+
+  expect(failed).toStrictEqual({
+    kind: 'failed',
+    reason: 'the preparation failed: the seed tray cracked',
+  });
+
+  expect(openHolds).toStrictEqual([holdID]);
+  expect(done).toStrictEqual({ kind: 'done', value: { crop: 'leek seedlings' } });
+});
+
+test('#settle answers stopped and keeps the hold when the host stops during its prepare', async () => {
+  const ctx = setupTest();
+  const gate = createPrepareGate();
+
+  const policy: Policy<GardenOperations> = {
+    ...ctx.allowAll,
+    'garden.sow-prepared': () => ({ kind: 'hold', reason: 'ask' }),
+  };
+
+  const running = await ctx.startWith({ policy, options: { preparer: gate.preparer } });
+
+  const held = await running
+    .client(ctx.assistant, ['garden.sow-prepared'])
+    .call('garden.sow-prepared', { crop: 'leek' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+  const approval = running.settle(ctx.owner, holdID, 'approve');
+
+  await waitFor(() => {
+    expect(gate.waiting).toHaveLength(1);
+  });
+
+  await running.stop();
+
+  const stopped = await approval;
+  const restarted = await ctx.startWith({ policy });
+
+  expect(stopped).toStrictEqual({ kind: 'stopped' });
+  expect(restarted.holds().map((hold) => hold.holdID)).toStrictEqual([holdID]);
 });
