@@ -108,10 +108,12 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
       return result.store;
     });
 
-    const installationID = readInstallationID(store);
+    if (deps.claimSandboxes !== undefined) {
+      const installationID = readInstallationID(store);
 
-    if (deps.claimSandboxes !== undefined && installationID !== null) {
-      await deps.claimSandboxes(installationID);
+      if (installationID !== null) {
+        await deps.claimSandboxes(installationID);
+      }
     }
 
     const keywordIndex = await scope.open('keyword-index', () => openKeywordIndex());
@@ -274,14 +276,26 @@ function toUntypedCall(client: UntypedClient): UntypedCall {
   return client.call;
 }
 
+// The ID of an active installation, read before core checks the store. Null for any other store,
+// such as a partial one, so core's check refuses it with its own reason.
 function readInstallationID(store: Store): string | null {
-  const row = store.transaction((sql) =>
-    sql.get('SELECT installation_id FROM core_installation LIMIT 1'),
-  );
+  return store.transaction((sql) => {
+    const hasTable = store
+      .readCatalog(sql)
+      .some((entry) => entry.type === 'table' && entry.name === 'core_installation');
 
-  const installationID = row?.['installation_id'];
+    if (!hasTable) {
+      return null;
+    }
 
-  return typeof installationID === 'string' ? installationID : null;
+    const row = sql.get(
+      'SELECT installation_id FROM core_installation WHERE activated_at_ms IS NOT NULL',
+    );
+
+    const installationID = row?.['installation_id'];
+
+    return typeof installationID === 'string' ? installationID : null;
+  });
 }
 
 function readOwnerID(store: Store): string | null {

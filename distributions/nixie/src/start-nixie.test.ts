@@ -397,6 +397,47 @@ test('it refuses to start an empty file left at the data path, such as an import
   });
 });
 
+test.each([
+  ['without a model', false],
+  ['with a model that would claim its sandboxes', true],
+])(
+  'it refuses to start, %s, a store with tables but no installation, and claims no sandboxes',
+  async (_name, hasClaim) => {
+    const ctx = setupTest();
+
+    installNixie(ctx.config);
+
+    ctx.withStoppedStore((store) => {
+      store.transaction((sql) => sql.run('DROP TABLE core_installation'));
+    });
+
+    const claims: string[] = [];
+
+    const started = await startNixie(ctx.config, {
+      clock: ctx.clock,
+      ...(hasClaim
+        ? {
+            claimSandboxes: (installationID: string) => {
+              claims.push(installationID);
+
+              return Promise.resolve();
+            },
+          }
+        : {}),
+    });
+
+    expect({ started, claims }).toStrictEqual({
+      started: {
+        kind: 'failed',
+        step: 'check',
+        error: expect.stringMatching(/^partial: the store holds tables but no installation/u),
+        closed: expect.any(Array),
+      },
+      claims: [],
+    });
+  },
+);
+
 test('it leaves an empty file at the data path unchanged when it refuses to start', async () => {
   const ctx = setupTest();
 
