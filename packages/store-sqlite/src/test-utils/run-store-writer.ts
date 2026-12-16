@@ -34,7 +34,9 @@ if (mode === 'crash') {
 // bun:sqlite closes a connection once nothing references it, which drops the writer lock. The
 // interval keeps the store referenced, and a full collection after this module has run makes a
 // lost reference fail the tests that need the lock held.
-setInterval(() => opened.store, 60_000);
+setInterval(() => {
+  void opened.store;
+}, 60_000);
 
 setTimeout(() => {
   Bun.gc(true);
