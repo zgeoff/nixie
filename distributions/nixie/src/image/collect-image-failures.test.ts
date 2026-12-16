@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectImageFailures } from './collect-image-failures.ts';
+import { NO_RULES_WARNING } from './constants.ts';
 import type { ImageObservations, ServedObservations } from './types.ts';
 
 function setupTest() {
@@ -9,16 +10,16 @@ function setupTest() {
 
   const passing: ImageObservations = {
     user: '10001',
-    appFiles: ['encoder', 'main.js', 'node_modules', 'web'],
+    appFiles: ['encoder', 'main.js', 'model-guest.js', 'node_modules', 'web'],
     install: { exitCode: 0, output: `installed ${installationID}\n` },
     reinstall: { exitCode: 1, output: 'refused check: a file is already at /data/nixie.db' },
     start: {
       exitCode: 0,
-      output: `running ${installationID}\nstopped; closed encoder, keyword-index, store\n`,
+      output: `${NO_RULES_WARNING}\nrunning ${installationID}\nstopped; closed encoder, keyword-index, store\n`,
     },
     restart: {
       exitCode: 0,
-      output: `running ${installationID}\nstopped; closed encoder, keyword-index, store\n`,
+      output: `${NO_RULES_WARNING}\nrunning ${installationID}\nstopped; closed encoder, keyword-index, store\n`,
     },
     wrongKey: {
       exitCode: 1,
@@ -36,7 +37,7 @@ function setupTest() {
     served: {
       run: {
         exitCode: 0,
-        output: `running ${installationID}\nserving ${servedURL}\nstopped; closed encoder, keyword-index, store\n`,
+        output: `${NO_RULES_WARNING}\nrunning ${installationID}\nserving ${servedURL}\nstopped; closed encoder, keyword-index, store\n`,
       },
       url: servedURL,
       page: '<!doctype html><html><body><div id="root"></div></body></html>',
@@ -47,13 +48,11 @@ function setupTest() {
     deliveryRuns: [
       {
         exitCode: 0,
-        output:
-          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n',
+        output: `${NO_RULES_WARNING}\nrunning 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n`,
       },
       {
         exitCode: 0,
-        output:
-          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n',
+        output: `${NO_RULES_WARNING}\nrunning 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n`,
       },
     ],
     delivered: [reminderText],
@@ -85,8 +84,8 @@ test.each<[string, Partial<ImageObservations>, string]>([
   ['runs as root', { user: '0' }, 'the image runs as user 0, not the nixie user 10001'],
   [
     'carries more than the bundle',
-    { appFiles: ['encoder', 'main.js', 'node_modules', 'tests', 'web'] },
-    '/app holds encoder, main.js, node_modules, tests, web, not the encoder, the bundle main.js, its node_modules and the web client',
+    { appFiles: ['encoder', 'main.js', 'model-guest.js', 'node_modules', 'tests', 'web'] },
+    '/app holds encoder, main.js, model-guest.js, node_modules, tests, web, not the encoder, the bundle main.js, the model guest, its node_modules and the web client',
   ],
   [
     'installs twice',
@@ -98,11 +97,10 @@ test.each<[string, Partial<ImageObservations>, string]>([
     {
       restart: {
         exitCode: 0,
-        output:
-          'running 00000000-0000-0000-0000-000000000000\nstopped; closed encoder, keyword-index, store',
+        output: `${NO_RULES_WARNING}\nrunning 00000000-0000-0000-0000-000000000000\nstopped; closed encoder, keyword-index, store`,
       },
     },
-    'restart exited 0, not 0 with the installed ID: running 00000000-0000-0000-0000-000000000000\nstopped; closed encoder, keyword-index, store',
+    `restart exited 0, not 0 with the installed ID: ${NO_RULES_WARNING}\nrunning 00000000-0000-0000-0000-000000000000\nstopped; closed encoder, keyword-index, store`,
   ],
   [
     'starts with another root key',
@@ -124,8 +122,7 @@ test.each<[string, Partial<ImageObservations>, string]>([
         },
         {
           exitCode: 0,
-          output:
-            'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n',
+          output: `${NO_RULES_WARNING}\nrunning 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed encoder, keyword-index, store\n`,
         },
       ],
     },

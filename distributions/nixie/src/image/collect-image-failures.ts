@@ -1,4 +1,4 @@
-import { SERVED_TEXTS } from './constants.ts';
+import { RUNNING_PREFIX, SERVED_TEXTS } from './constants.ts';
 import type { ImageObservations } from './types.ts';
 
 const installedLine = /^installed (?<id>[0-9a-f-]{36})$/mu;
@@ -12,9 +12,9 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
     failures.push(`the image runs as user ${seen.user}, not the nixie user 10001`);
   }
 
-  if (seen.appFiles.join(',') !== 'encoder,main.js,node_modules,web') {
+  if (seen.appFiles.join(',') !== 'encoder,main.js,model-guest.js,node_modules,web') {
     failures.push(
-      `/app holds ${seen.appFiles.join(', ')}, not the encoder, the bundle main.js, its node_modules and the web client`,
+      `/app holds ${seen.appFiles.join(', ')}, not the encoder, the bundle main.js, the model guest, its node_modules and the web client`,
     );
   }
 
@@ -30,7 +30,7 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
     ['start', seen.start],
     ['restart', seen.restart],
   ] as const) {
-    const expected = `running ${installationID ?? '<no installation>'}\nstopped; closed encoder, keyword-index, store`;
+    const expected = `${RUNNING_PREFIX}${installationID ?? '<no installation>'}\nstopped; closed encoder, keyword-index, store`;
 
     if (run.exitCode !== 0 || !run.output.startsWith(expected)) {
       failures.push(`${name} exited ${run.exitCode}, not 0 with the installed ID: ${run.output}`);
@@ -59,7 +59,7 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
   }
 
   for (const [index, run] of seen.deliveryRuns.entries()) {
-    if (run.exitCode !== 0 || !run.output.startsWith('running ')) {
+    if (run.exitCode !== 0 || !run.output.startsWith(RUNNING_PREFIX)) {
       failures.push(`delivery run ${index + 1} exited ${run.exitCode}: ${run.output}`);
     }
   }
@@ -83,7 +83,7 @@ function collectServedFailures(
 ): string[] {
   const served = seen.served;
   const failures: string[] = [];
-  const expected = `running ${installationID ?? '<no installation>'}\nserving ${served.url}\n`;
+  const expected = `${RUNNING_PREFIX}${installationID ?? '<no installation>'}\nserving ${served.url}\n`;
 
   if (served.run.exitCode !== 0 || !served.run.output.startsWith(expected)) {
     failures.push(
