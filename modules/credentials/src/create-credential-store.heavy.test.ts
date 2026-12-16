@@ -839,22 +839,31 @@ test('it reuses the binding of one reference and one spec', async () => {
   );
 });
 
-test('it grants a host-held credential under the name its profile always gave', async () => {
+test('it grants a host-held credential under the name of its credential', async () => {
   const ctx = await setupTest();
 
   const added: SecretSpec[] = [];
 
   const granted = await ctx.store.grant(
     { hostHeld: true },
-    { addSecret: (secret) => Promise.resolve(void added.push(secret)) },
-    { profileID: 'opus', header: 'bearer', host: 'api.anthropic.com' },
+    {
+      probeSecret: () => Promise.resolve(false),
+      addSecret: (secret) => Promise.resolve(void added.push(secret)),
+    },
+    {
+      profileID: 'opus',
+      credential: 'deployment:anthropic',
+      heldBy: 'credential',
+      header: 'bearer',
+      host: 'api.anthropic.com',
+    },
   );
 
-  expect(granted).toStrictEqual({ secret: 'nixie-model-528d8dae09a6d4f1e0e' });
+  expect(granted).toStrictEqual({ secret: 'nixie-model-dff366a9c212bbaa9b0' });
 
   expect(added).toStrictEqual([
     {
-      name: 'nixie-model-528d8dae09a6d4f1e0e',
+      name: 'nixie-model-dff366a9c212bbaa9b0',
       value: null,
       host: 'api.anthropic.com',
       header: 'bearer',
@@ -862,16 +871,48 @@ test('it grants a host-held credential under the name its profile always gave', 
   ]);
 });
 
+test('it grants a host-held credential under the profile name that earlier releases gave, when only that is held', async () => {
+  const ctx = await setupTest();
+
+  const granted = await ctx.store.grant(
+    { hostHeld: true },
+    {
+      probeSecret: (name) => Promise.resolve(name === 'nixie-model-528d8dae09a6d4f1e0e'),
+      addSecret: () => Promise.resolve(),
+    },
+    {
+      profileID: 'opus',
+      credential: 'deployment:anthropic',
+      heldBy: 'credential',
+      header: 'bearer',
+      host: 'api.anthropic.com',
+    },
+  );
+
+  expect(granted).toStrictEqual({ secret: 'nixie-model-528d8dae09a6d4f1e0e' });
+});
+
 test('it names a held credential by a keyed digest and records its reference and fingerprint', async () => {
   const ctx = await setupTest();
 
   const added: SecretSpec[] = [];
-  const request = { profileID: 'opus', header: 'bearer', host: 'api.anthropic.com' } as const;
+
+  const request = {
+    profileID: 'opus',
+    credential: 'deployment:anthropic',
+    heldBy: 'credential',
+    header: 'bearer',
+    host: 'api.anthropic.com',
+  } as const;
+
   const binding = ctx.store.register(ctx.ref, { ...ctx.spec([ctx.origin]), kind: 'model' });
 
   const granted = await ctx.store.grant(
     binding,
-    { addSecret: (secret) => Promise.resolve(void added.push(secret)) },
+    {
+      probeSecret: () => Promise.resolve(false),
+      addSecret: (secret) => Promise.resolve(void added.push(secret)),
+    },
     request,
   );
 
@@ -898,8 +939,19 @@ test('it names a held credential by a keyed digest and records its reference and
 test('it gives a rotated value a new broker name', async () => {
   const ctx = await setupTest();
 
-  const sandboxes = { addSecret: () => Promise.resolve() };
-  const request = { profileID: 'opus', header: 'bearer', host: 'api.anthropic.com' } as const;
+  const sandboxes = {
+    probeSecret: () => Promise.resolve(false),
+    addSecret: () => Promise.resolve(),
+  };
+
+  const request = {
+    profileID: 'opus',
+    credential: 'deployment:anthropic',
+    heldBy: 'credential',
+    header: 'bearer',
+    host: 'api.anthropic.com',
+  } as const;
+
   const binding = ctx.store.register(ctx.ref, ctx.spec([ctx.origin]));
 
   const before = await ctx.store.grant(binding, sandboxes, request);

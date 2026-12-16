@@ -324,7 +324,18 @@ The suite takes the model API and its base URL from the credential. Pass the mod
    register cleanup for their imps and secrets. After an interruption or failed cleanup, verify
    which resources remain from this test session before you remove anything. The tests use
    `nixie-<id>` for imps and `nixie-test-<id>` for secrets, except the scripted loop tests, which
-   names its secrets `nixie-model-<hash>`, the way nixie names a key that impd holds.
+   name their secrets `nixie-model-<hash>`, one per profile. A deployment's model secrets in impd
+   start with `nixie-model-` too, so remove such a secret only when you can attribute it to this
+   test session. To find the name of a deployment's shared model secret, run this with the profile's
+   `credential` value, such as `deployment:openrouter`, its header, `bearer` or `x-api-key`, and the
+   host of its base URL:
+
+   ```bash
+   printf '%s\n%s\n%s' '<credential>' '<header>' '<host>' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
+   ```
+
+   See [model credentials](../architecture/connectors/credentials.md#model-credentials) for how
+   nixie names model secrets.
 
    Expect the inventories to differ only by resources you can attribute to this test session.
 

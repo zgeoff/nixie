@@ -157,6 +157,14 @@ export type CredentialFetcher = CredentialFetch & { readonly openSocket: Credent
 
 export interface GrantRequest {
   readonly profileID: string;
+
+  // the profile's raw credential reference, such as deployment:openrouter
+  readonly credential: string;
+
+  // What names a host-held secret. A secret that holds one profile's own key, such as a plan
+  // route's key, is named by the profile; any other, by the credential, so profiles that share a
+  // credential share the secret.
+  readonly heldBy: 'credential' | 'profile';
   readonly header: 'bearer' | 'x-api-key';
   readonly host: string;
 }

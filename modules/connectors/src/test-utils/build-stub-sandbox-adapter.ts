@@ -148,6 +148,7 @@ export function buildStubSandboxAdapter(
 
       return [...live.values()].filter((sandbox) => sandbox.spec.owner === owner);
     },
+    probeSecret: () => Promise.resolve(true),
     addSecret: () => Promise.resolve(),
     removeSecret: () => Promise.resolve(),
     addImage: () => Promise.resolve(),

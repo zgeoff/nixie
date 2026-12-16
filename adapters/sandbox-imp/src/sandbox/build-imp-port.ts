@@ -21,6 +21,14 @@ export function buildImpPort(connection: ImpConnection): ImpPort {
 
       return found ? found.rules.map((rule) => rule.host) : null;
     },
+    readGrantable: async () => {
+      const identity = await client.tokens.whoami();
+
+      return {
+        isAll: (identity.grants ?? []).some((grant) => grant.on === 'all'),
+        names: identity.grantable,
+      };
+    },
     readSecretUpstreams: async (secret) => {
       const secrets = await client.secrets.list();
 

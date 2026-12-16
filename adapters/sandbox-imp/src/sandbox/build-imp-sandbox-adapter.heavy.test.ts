@@ -1010,6 +1010,49 @@ test('it writes no started grant when the broker already holds the name', async 
   expect(records).toStrictEqual([]);
 });
 
+test('it says whether the broker holds a secret name', async () => {
+  const ctx = await setupTest();
+
+  await seedSecret(ctx.impd, 'model-default', ['api.anthropic.com']);
+
+  expect([
+    await ctx.adapter.probeSecret('model-default'),
+    await ctx.adapter.probeSecret('model-other'),
+  ]).toStrictEqual([true, false]);
+});
+
+test('it counts a held secret that its token may not grant as missing', async () => {
+  const ctx = await setupTest();
+
+  await seedSecret(ctx.impd, 'model-default', ['api.anthropic.com']);
+  await seedSecret(ctx.impd, 'model-staged', ['api.anthropic.com']);
+
+  const adapter = ctx.buildAdapter({
+    port: {
+      ...ctx.imp.port,
+      readGrantable: () => Promise.resolve({ isAll: false, names: ['model-default'] }),
+    },
+  });
+
+  expect([
+    await adapter.probeSecret('model-default'),
+    await adapter.probeSecret('model-staged'),
+  ]).toStrictEqual([true, false]);
+});
+
+test('it refuses a name it cannot add, and says which name', async () => {
+  const ctx = await setupTest();
+
+  expect(
+    ctx.adapter.addSecret({
+      name: 'model-missing',
+      value: null,
+      host: 'api.anthropic.com',
+      header: 'bearer',
+    }),
+  ).rejects.toThrow(/impd holds no secret model-missing/u);
+});
+
 test('it removes a secret by name, and a name the broker lacks is no error', async () => {
   const ctx = await setupTest();
 

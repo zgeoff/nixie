@@ -124,6 +124,7 @@ export function buildStubGuestSandboxes(options: StubGuestSandboxesOptions): Stu
           buildSandbox(state, row.sandboxID, row.spec, registerSandboxState(state, row)),
         );
       },
+      probeSecret: () => Promise.resolve(true),
       addSecret: () => Promise.resolve(),
       removeSecret: () => Promise.resolve(),
       addImage: () => Promise.resolve(),

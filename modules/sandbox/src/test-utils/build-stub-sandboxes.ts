@@ -58,6 +58,7 @@ export function buildStubSandboxes(): StubSandboxes {
       },
       read: (id) => Promise.resolve(getLive(state, (sandbox) => sandbox.id === id)[0] ?? null),
       list: (owner) => Promise.resolve(getLive(state, (sandbox) => sandbox.spec.owner === owner)),
+      probeSecret: (name) => Promise.resolve(state.secrets.some((secret) => secret.name === name)),
       addSecret: (secret) => {
         state.secrets.push(secret);
 

@@ -33,7 +33,10 @@ async function setupTest() {
     port,
     chat,
     added,
-    sandboxes: { addSecret: (secret: SecretSpec) => Promise.resolve(void added.push(secret)) },
+    sandboxes: {
+      probeSecret: () => Promise.resolve(false),
+      addSecret: (secret: SecretSpec) => Promise.resolve(void added.push(secret)),
+    },
     startDeployment: async () => {
       const origin = 'https://nixie.example.org';
       const grantSchema = z.object({ reference: z.string(), fingerprint: z.string() });
@@ -184,6 +187,8 @@ test('it never grants a profile whose stored key is missing under the sandbox ho
         spec.name ===
         buildHostHeldName({
           profileID: 'chat',
+          credential: ctx.chat.credential,
+          heldBy: 'credential',
           header: 'x-api-key',
           host: new URL(ctx.chat.baseURL).hostname,
         }),

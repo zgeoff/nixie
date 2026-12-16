@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildHostHeldName } from '@heynixie/credentials';
+import { buildHostHeldName, buildLegacyHostHeldName } from '@heynixie/credentials';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
 import { collectHostHeldNames } from './collect-host-held-names';
@@ -68,7 +68,7 @@ test('it holds a define that sets self notes for a passkey, and applies nothing 
   });
 });
 
-test('#collectHostHeldNames names the secret of a profile the secrets file lacks, and none for a stored key', () => {
+test('#collectHostHeldNames names the secret of a profile the secrets file lacks under its credential and under its profile, and none for a stored key', () => {
   const held = buildMockLoopProfile({ id: 'held', credential: 'deployment:missing' });
   const stored = buildMockLoopProfile({ id: 'stored', credential: 'stored:work-key' });
 
@@ -77,11 +77,49 @@ test('#collectHostHeldNames names the secret of a profile the secrets file lacks
     { resolveCredential: () => null },
   );
 
-  expect(names).toStrictEqual([
-    buildHostHeldName({
-      profileID: 'held',
-      header: 'x-api-key',
-      host: new URL(held.baseURL).hostname,
-    }),
-  ]);
+  const request = {
+    profileID: 'held',
+    credential: 'deployment:missing',
+    heldBy: 'credential',
+    header: 'x-api-key',
+    host: new URL(held.baseURL).hostname,
+  } as const;
+
+  expect(names).toStrictEqual([buildHostHeldName(request), buildLegacyHostHeldName(request)]);
+});
+
+test('#collectHostHeldNames names one secret for a plan profile, which keeps a secret of its own', () => {
+  const plan = buildMockLoopProfile({
+    id: 'plan',
+    api: 'openai-responses',
+    baseURL: 'https://chatgpt.com',
+    credential: 'deployment:plan',
+    planLogin: true,
+  });
+
+  const names = collectHostHeldNames({ profiles: { plan } }, { resolveCredential: () => null });
+
+  expect(names).toHaveLength(1);
+});
+
+test('#collectHostHeldNames names one secret for profiles that share a credential, header and host', () => {
+  const first = buildMockLoopProfile({
+    id: 'first',
+    baseURL: 'https://api.example.com',
+    credential: 'deployment:shared',
+  });
+
+  const second = buildMockLoopProfile({
+    id: 'second',
+    baseURL: 'https://api.example.com',
+    credential: 'deployment:shared',
+  });
+
+  const names = collectHostHeldNames(
+    { profiles: { first, second } },
+    { resolveCredential: () => null },
+  );
+
+  // the shared name, and each profile's own
+  expect(names).toHaveLength(3);
 });
