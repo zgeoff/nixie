@@ -28,6 +28,26 @@
         "typescript": "catalog:",
       },
     },
+    "distributions/nixie": {
+      "name": "@heynixie/nixie",
+      "version": "0.0.0",
+      "bin": {
+        "nixie": "./src/main.ts",
+      },
+      "dependencies": {
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/reminders": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "packages/conversation": {
       "name": "@heynixie/conversation",
       "version": "0.0.0",
@@ -222,6 +242,8 @@
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
 
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
+
+    "@heynixie/nixie": ["@heynixie/nixie@workspace:distributions/nixie"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:packages/reminders"],
 
