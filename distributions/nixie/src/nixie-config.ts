@@ -9,6 +9,20 @@ export interface NixieConfig {
 
   // The folder holding memory's pinned encoder model. Unset, memory searches keywords only.
   readonly encoderDir?: string;
+
+  // Serves the API and the web client on loopback. Unset, the host runs headless.
+  readonly serve?: NixieServeConfig;
+}
+
+export interface NixieServeConfig {
+  // A file the operator writes, holding the owner's bearer token. Read once at start.
+  readonly ownerTokenPath: string;
+
+  // The folder of the web client's build. Unset, nixie serves the API alone.
+  readonly webDir?: string;
+
+  // 0 picks a free port.
+  readonly port: number;
 }
 
 export interface NixieInstallDeps {

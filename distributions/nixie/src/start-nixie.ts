@@ -4,16 +4,23 @@ import type { Actor, CallResult, Client, Failed, JsonValue, Running } from '@hey
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
+import { createNixieAPI } from './api/create-nixie-api.ts';
 import { buildNixieFeatures, nixieGrants, nixiePolicy } from './build-nixie-features.ts';
 import type { NixieGrant, NixieHostPorts, NixieOperations } from './build-nixie-features.ts';
 import type { NixieConfig, NixieDeps } from './nixie-config.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
+import { readOwnerToken } from './serve/read-owner-token.ts';
+import { serveNixie } from './serve/serve-nixie.ts';
+import type { NixieServer } from './serve/serve-nixie.ts';
 
 export type NixieClient = Client<Pick<NixieOperations, NixieGrant>>;
 
 // A running host whose clients take their grants from the actor's role.
 export type NixieRunning = Omit<Running<NixieOperations>, 'client'> & {
   readonly client: (actor: Actor) => NixieClient;
+
+  // Where the API and the web client listen, or null when the host runs headless.
+  readonly url: string | null;
 };
 
 export type NixieStarted = NixieRunning | Failed;
@@ -26,6 +33,12 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   if (issue !== null) {
     return { kind: 'failed', step: 'check', error: issue, closed: [] };
+  }
+
+  const token = config.serve === undefined ? null : readOwnerToken(config.serve.ownerTokenPath);
+
+  if (token?.kind === 'refused') {
+    return { kind: 'failed', step: 'check', error: `owner-token: ${token.detail}`, closed: [] };
   }
 
   const bound: { running: Running<NixieOperations> | null; assistant: Actor | null } = {
@@ -81,7 +94,39 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
   bound.running = started;
   bound.assistant = started.actors().find((actor) => actor.role === 'assistant') ?? null;
 
-  return { ...started, client: (actor) => started.client(actor, readGrant(actor.role)) };
+  const running: NixieRunning = {
+    ...started,
+    client: (actor) => started.client(actor, readGrant(actor.role)),
+    url: null,
+  };
+
+  if (config.serve === undefined || token === null) {
+    return running;
+  }
+
+  const served = startServer(running, {
+    ownerToken: token.token,
+    port: config.serve.port,
+    ...(config.serve.webDir === undefined ? {} : { webDir: config.serve.webDir }),
+  });
+
+  if (served.kind === 'failed') {
+    const stopped = await started.stop();
+
+    return { kind: 'failed', step: 'check', error: served.error, closed: stopped.closed };
+  }
+
+  const server = served.server;
+
+  return {
+    ...running,
+    url: server.url,
+    stop: async () => {
+      await server.stop();
+
+      return started.stop();
+    },
+  };
 }
 
 function checkDataFile(dataPath: string): string | null {
@@ -149,4 +194,31 @@ function readGrant(role: string): readonly NixieGrant[] {
     .otherwise(() => {
       throw new Error(`no grant for the role ${role}`);
     });
+}
+
+interface ServerPlan {
+  readonly ownerToken: string;
+  readonly webDir?: string;
+  readonly port: number;
+}
+
+type ServerStarted =
+  | { readonly kind: 'serving'; readonly server: NixieServer }
+  | { readonly kind: 'failed'; readonly error: string };
+
+// A port another process holds fails the start, and the host stops again.
+function startServer(running: NixieRunning, plan: ServerPlan): ServerStarted {
+  const api = createNixieAPI(running, { ownerToken: plan.ownerToken });
+
+  try {
+    const server = serveNixie({
+      api,
+      port: plan.port,
+      ...(plan.webDir === undefined ? {} : { webDir: plan.webDir }),
+    });
+
+    return { kind: 'serving', server };
+  } catch (error) {
+    return { kind: 'failed', error: `serve-port: port ${String(plan.port)}: ${String(error)}` };
+  }
 }
