@@ -9,17 +9,17 @@ export function pickUnconfirmedReason(stoppedAt: FillStage): string {
       'checks',
       'typing',
       () =>
-        'the fill stopped while typing the card, before it pressed pay, so the page may have sent the card details on its own',
+        'the fill stopped after it began typing the card and before it pressed pay, so the page may have sent the card details on its own',
     )
     .with(
       'click',
       () =>
-        'the card was typed, and the page changed as the fill pressed pay, so the fill held the press back. The page may still have sent the card details on its own',
+        'the page changed as the fill pressed pay, so the fill cancelled the press and never pressed again. The page may still have taken the card details',
     )
     .with(
       'after_click',
       () =>
-        'the fill pressed pay and then could not read the page, so the payment may have gone through',
+        'the fill pressed pay, or was pressing it, and could not read the page after, so the payment may have gone through',
     )
     .exhaustive();
 }

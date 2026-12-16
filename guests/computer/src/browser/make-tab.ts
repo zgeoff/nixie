@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core';
+import type { Page, Request } from 'playwright-core';
 import type { Tab } from './types';
 
 // A tab over a page, which keeps the last URLs the page requested and the last lines of its console
@@ -11,12 +11,26 @@ export function makeTab(page: Page): Tab {
     status: 0,
     requests: [],
     consoleLines: [],
+    pendingFetches: 0,
     holdsCard: false,
   };
 
   page.on('request', (request) => {
     keep(tab.requests, `${request.method()} ${request.url()}`);
+
+    if (isFetch(request)) {
+      tab.pendingFetches += 1;
+    }
   });
+
+  const settle = (request: Request) => {
+    if (isFetch(request)) {
+      tab.pendingFetches = Math.max(0, tab.pendingFetches - 1);
+    }
+  };
+
+  page.on('requestfinished', settle);
+  page.on('requestfailed', settle);
 
   page.on('console', (message) => {
     keep(tab.consoleLines, `${message.type()}: ${message.text()}`);
@@ -37,4 +51,10 @@ function keep(lines: string[], line: string): void {
   if (lines.length > keptLines) {
     lines.shift();
   }
+}
+
+function isFetch(request: Request): boolean {
+  const type = request.resourceType();
+
+  return type === 'fetch' || type === 'xhr';
 }

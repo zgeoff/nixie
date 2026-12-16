@@ -12,6 +12,7 @@ import { match } from 'ts-pattern';
 import { toSelector } from './act-on-tab';
 import { awaitBankCheck } from './await-bank-check';
 import type { BankCheckTimes } from './await-bank-check';
+import { awaitQuietPage } from './await-quiet-page';
 import { clearCardFields } from './clear-card-fields';
 import { pickCardRoles, toCardToken } from './pick-card-roles';
 import type { FrameFields, RoleAssignment, RolePick } from './pick-field-roles';
@@ -106,6 +107,16 @@ async function runFillSafely(
 
 const actionTimeoutMs = 10_000;
 
+interface FillGuard {
+  readonly expectOrigin: string;
+
+  // the origins a control's frame may have: the page's own, and for a card its payment frames
+  readonly allowedOrigins: readonly string[];
+  readonly expectURL: string;
+  readonly selector: string;
+  readonly submit: SubmitFacts;
+}
+
 async function runFill(
   id: string,
   tab: Tab,
@@ -175,14 +186,16 @@ async function runFill(
     }
   }
 
+  const guard: FillGuard = {
+    expectOrigin: request.expectOrigin,
+    allowedOrigins,
+    expectURL: request.expectURL,
+    selector,
+    submit,
+  };
+
   const staleReason = await fillAssignments(page, picked.assignments, request.fields, {
-    guard: {
-      expectOrigin: request.expectOrigin,
-      allowedOrigins,
-      expectURL: request.expectURL,
-      selector,
-      submit,
-    },
+    guard,
     progress,
     onFilling: () => {
       tab.holdsCard ||= run.isCard;
@@ -196,10 +209,15 @@ async function runFill(
     });
   }
 
-  // the click waits for the control to take a click, and the page may recalculate in that wait, so
-  // wait for it first and read the total after
-  if (run.isCard) {
-    await page.locator(selector).click({ trial: true, timeout: actionTimeoutMs });
+  // a checkout recalculates after the card is typed, so a card fill waits for the page to go quiet
+  // and checks the page again before it arms the click
+  const settledReason = run.isCard ? await readSettledReason(tab, guard) : null;
+
+  if (settledReason !== null) {
+    return refuseFill(settledReason, liveOrigin, picked.report, {
+      hasFilled: progress.hasFilled,
+      stoppedAt: 'typing',
+    });
   }
 
   const clicked = await runSubmitClick(tab, {
@@ -283,16 +301,6 @@ function buildFillRoles(roles: readonly FillRole[]): readonly FillRole[] {
 const fillMark = 'data-nixie-fill';
 
 type StaleReason = 'origin_mismatch' | 'page_changed' | 'stale_element';
-
-interface FillGuard {
-  readonly expectOrigin: string;
-
-  // the origins a control's frame may have: the page's own, and for a card its payment frames
-  readonly allowedOrigins: readonly string[];
-  readonly expectURL: string;
-  readonly selector: string;
-  readonly submit: SubmitFacts;
-}
 
 interface FillChecks {
   readonly guard: FillGuard;
@@ -526,16 +534,14 @@ function buildEditableScript(index: number): string {
 
 // A function the frame calls with the value. It writes the value through the field's own setter and
 // sends the events typing sends, only while the field is marked, editable and names its card part.
-// A field whose type changed throws, as a fill into it does.
+// A field whose type changed gets nothing. Every answer but `written` comes before the setter runs.
 function buildWriteScript(part: CardPart, allowedOrigins: readonly string[]): string {
   return `(value) => {
   if (!${JSON.stringify(allowedOrigins)}.includes(location.origin)) return 'other_origin';
   const el = document.querySelector('[${fillMark}="${String(part.index)}"]');
   if (!el || el.disabled || el.readOnly || !${buildTokenTest(part.cardToken)}) return 'gone';
   const type = String(el.getAttribute('type') || 'text').trim().replace(/\\s+/g, ' ').slice(0, 80);
-  if (el.tagName === 'INPUT' && type !== ${JSON.stringify(part.assignment.type)}) {
-    throw new Error('the field changed its type');
-  }
+  if (el.tagName === 'INPUT' && type !== ${JSON.stringify(part.assignment.type)}) return 'type_changed';
   const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype
     : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   el.focus();
@@ -557,9 +563,30 @@ async function runWrite(
   }
 }
 
+// Waits for the submit control to show and enable and for the page to go quiet, then checks the
+// page, the control and its form again, so a page that changed in the wait gets no click. A trial
+// click would send the page a real click event, so the wait reads the control instead.
+async function readSettledReason(tab: Tab, guard: FillGuard): Promise<StaleReason | null> {
+  await tab.page.waitForFunction(buildEnabledScript(guard.selector), undefined, {
+    timeout: actionTimeoutMs,
+  });
+
+  await awaitQuietPage(tab);
+
+  return readStaleReason(tab.page, guard, null);
+}
+
+function buildEnabledScript(selector: string): string {
+  return `(() => {
+  const el = document.querySelector(${JSON.stringify(selector)});
+  return !!el && !el.disabled && el.getClientRects().length > 0;
+})()`;
+}
+
+// A throw once the press began counts as after the click, because the press may have gone out
 function pickThrownStage(progress: FillProgress): FillStage {
   if (progress.hasClicked) {
-    return 'click';
+    return 'after_click';
   }
 
   return progress.hasFilled ? 'typing' : 'checks';

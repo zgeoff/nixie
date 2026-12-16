@@ -30,6 +30,7 @@ async function setupTest() {
   const posted: string[] = [];
   const refused: string[] = [];
   const driven: { state: BrowserState | null } = { state: null };
+  const quote = Promise.withResolvers<void>();
 
   const otherSite = Bun.serve({
     port: 0,
@@ -189,12 +190,35 @@ async function setupTest() {
       '/redraws-at-click': new Response(
         `<html><title>Checkout</title><body><p>Order total: €8.00</p><p id="s">Shipping: calculating</p>
         <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form>
-        <script>let isArmed = false;
+        <script>let isArmed = false; window.presses = 0;
+        window.addEventListener('click', (event) => { if (event.target.closest('button')) window.presses += 1; }, true);
         Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
           if (!isArmed) { isArmed = true; document.getElementById('s').textContent = 'Shipping: €2.00'; }
         } });</script></body></html>`,
         html,
       ),
+      '/recalculates-after-typing': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p><p id="s">Shipping: calculating</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" /><input name="e" autocomplete="cc-exp" />
+        <input name="c" autocomplete="cc-csc" oninput="fetch('/slow-quote').then(() => {
+          document.getElementById('s').textContent = 'Shipping: €2.00'; document.querySelector('[name=q]').value = 'ready'; });
+          setTimeout(() => fetch('/release-quote'), 600)" />
+        <input type="hidden" name="q" value="pending" /><button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+
+      // the quote stays in flight until the page asks for its release
+      '/slow-quote': async () => {
+        await quote.promise;
+
+        return new Response('quoted');
+      },
+      '/release-quote': () => {
+        quote.resolve();
+
+        return new Response('released');
+      },
       '/disables-at-click': new Response(
         `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
         <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
@@ -638,6 +662,13 @@ async function setupTest() {
     return values.map(String);
   };
 
+  // how many clicks the page saw, which a page in this file counts in `window.presses`
+  const readPresses = async (): Promise<unknown> => {
+    await send({ op: 'takeoverBegin' });
+
+    return driven.state?.tabs.get('t1')?.page.evaluate('window.presses');
+  };
+
   return {
     send,
     sendCancelled,
@@ -650,6 +681,7 @@ async function setupTest() {
     refused,
     picked,
     readValues,
+    readPresses,
     site,
     secret,
     driven,
@@ -1304,14 +1336,26 @@ test.each([
   ]);
 });
 
-test('it presses again and pays when the page redraws other text at the click but keeps the total', async () => {
+test('it presses once, and never again, when the page redraws other text at the click', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/redraws-at-click');
   const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
 
+  expect([reply, ctx.posted, await ctx.readPresses()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true, stoppedAt: 'click' },
+    [],
+    1,
+  ]);
+});
+
+test('it waits for the page to finish recalculating after the card is typed before it presses', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/recalculates-after-typing');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
   expect([reply, ctx.posted]).toMatchObject([
     { kind: 'filled', isNavigated: true, pageTotal: '8.00 EUR' },
-    ['n=4242424242424242&e=12%2F30&c=737'],
+    ['n=4242424242424242&e=12%2F30&c=737&q=ready'],
   ]);
 });
 
@@ -1387,7 +1431,7 @@ test('it gives no card value to a field that stopped naming its card part', asyn
   ]);
 });
 
-test('it ends a card fill that cannot type into a later field as a refusal with a report, with no click', async () => {
+test('it ends a card fill whose later field changed its type as a refusal while typing, with no click', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/unfillable-field');
   const reply = await ctx.send(ctx.cardFillRequest(page));
@@ -1397,7 +1441,8 @@ test('it ends a card fill that cannot type into a later field as a refusal with 
       kind: 'fill-refused',
       reason: 'stale_element',
       hasFilled: true,
-      report: { error: expect.stringContaining('the fill threw') },
+      stoppedAt: 'typing',
+      report: { error: null },
     },
     [],
   ]);

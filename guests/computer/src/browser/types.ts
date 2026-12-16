@@ -19,6 +19,9 @@ export interface Tab {
   readonly requests: string[];
   readonly consoleLines: string[];
 
+  // the fetch and XHR requests of the page that have not finished yet
+  pendingFetches: number;
+
   // true from a card fill until the page has no card field that still holds a value
   holdsCard: boolean;
 }
