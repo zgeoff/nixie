@@ -88,7 +88,7 @@ test('it refuses to start with a model set, since this build has no sandbox for 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [
-      "refused model: this build can't run a model, because it has no sandbox for the model's guest; unset NIXIE_MODEL_API to start nixie without a model",
+      'refused model: nixie runs no model until the owner can see and undo what it remembers; unset NIXIE_MODEL_API to start nixie without a model',
     ],
   });
 });

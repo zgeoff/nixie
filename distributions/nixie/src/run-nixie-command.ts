@@ -88,11 +88,11 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return installed.kind === 'installed' ? 0 : 1;
   }
 
-  // A model's guest must run in a sandbox, and this build has none, so start refuses a model
-  // setting instead of running a host that never answers.
+  // A model may run only once the owner sees and can undo each memory it writes (decision 0008), so
+  // start refuses a model setting until memory notices land.
   if (io.env['NIXIE_MODEL_API'] !== undefined) {
     io.print(
-      "refused model: this build can't run a model, because it has no sandbox for the model's guest; unset NIXIE_MODEL_API to start nixie without a model",
+      'refused model: nixie runs no model until the owner can see and undo what it remembers; unset NIXIE_MODEL_API to start nixie without a model',
     );
 
     return 1;
