@@ -38,12 +38,14 @@ metadata:
 - Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
-- Keep the images job's image check in `distributions/nixie/src/image/`, though `ci-design` puts
-  step scripts under `scripts/<job>/`. The check seeds and reads a store through the distribution's
-  own API, and a root script that imported a package's source would cross a package boundary.
+- Put the image check, which the images job in `main.yml` runs, in `distributions/nixie/src/image/`,
+  though `ci-design` puts step scripts under `scripts/<job>/`. The check seeds and reads a store
+  through the distribution's own API, and a root script that imported a package's source would cross
+  a package boundary.
 
 ## Releases
 
 - Never add a release, publish or deploy job to `main.yml` without the user's agreement.
 - Push the images job's image only to the registry service that the job starts, which ends with the
-  job. Log in to no registry from the job, and give it no token that can write a package.
+  job. Log in to no registry from the job, and give it no token that can write a package, so the job
+  publishes nothing, as the bullet above requires.
