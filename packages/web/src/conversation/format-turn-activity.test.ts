@@ -24,6 +24,7 @@ test.each([
   ['held', 'notes_write: waits for your approval'],
   ['denied', 'notes_write: refused by a rule'],
   ['done', 'notes_write: done'],
+  ['gated', 'notes_write: did not run'],
 ] as const)('#formatCall describes a %s call', (outcome, expected) => {
   expect(formatCall({ name: 'notes_write', outcome })).toBe(expected);
 });

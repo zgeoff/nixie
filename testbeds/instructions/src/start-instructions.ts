@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { conversation } from '@heynixie/conversation';
 import type { ConversationMessage, ReadInput } from '@heynixie/conversation';
 import { install, start } from '@heynixie/core';
@@ -12,6 +13,7 @@ import type {
   JsonValue,
   OperationsOf,
   Store,
+  Verdict,
 } from '@heynixie/core';
 import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
@@ -23,7 +25,10 @@ import type { LoopSettings, ModelProvider, TranscriptEntry } from '@heynixie/mod
 import { NOTEBOOK_TOOL_SPECS, notebook } from '@heynixie/notebook';
 import { REMINDER_TOOL_SPECS, reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
+import { SKILLS_TOOL_SPECS, readSkills, skills, skillsContext, skillsGate } from '@heynixie/skills';
+import type { Skill } from '@heynixie/skills';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { TIME_TOOL_SPECS, time } from '@heynixie/time';
 import { readOptionalText } from '@zgeoff/std';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 
@@ -35,6 +40,9 @@ export interface InstructionsHostOptions {
   readonly definitions: Readonly<Record<string, string>>;
   readonly ownerName?: string;
   readonly settings?: Partial<LoopSettings>;
+
+  // The model's context window in tokens; the skill catalog gets 2% of it.
+  readonly contextWindow?: number;
 }
 
 const ASSISTANT_GRANT = [
@@ -58,6 +66,12 @@ const ASSISTANT_GRANT = [
   'notebook.link',
   'notebook.retire',
   'notebook.forget',
+  'time.now',
+  'skills.read',
+  'skills.list',
+  'skills.write',
+  'skills.edit',
+  'skills.retire',
 ] as const;
 
 const OWNER_GRANT = [
@@ -78,6 +92,7 @@ type OwnerGrant = (typeof OWNER_GRANT)[number];
 type AssistantClient = Client<Pick<HostOperations, (typeof ASSISTANT_GRANT)[number]>>;
 
 interface HostPlan extends InstructionsHostOptions {
+  readonly skills: readonly Skill[];
   readonly dataPath: string;
   readonly keyRing: ReturnType<typeof openLocalKeyRing>;
   readonly system: string;
@@ -96,6 +111,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
   }
 
   const definitions = await readFolder(definitionsPath);
+  const skillsRead = await readSkillsFolder(definitionsPath);
 
   const system = renderPrompt(
     'session',
@@ -107,8 +123,9 @@ export async function startInstructions(options: InstructionsHostOptions) {
     definitions.prompts,
   );
 
-  const plan: HostPlan = {
+  let plan: HostPlan = {
     ...options,
+    skills: skillsRead.skills,
     dataPath: join(folder, 'nixie.db'),
     keyRing: openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32))),
     system,
@@ -117,7 +134,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
 
   const actors = installHost(plan);
 
-  const running = await openRunning(plan, actors);
+  let running = await openRunning(plan, actors);
 
   const call = async <Name extends OwnerGrant>(
     name: Name,
@@ -133,7 +150,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
   };
 
   return {
-    warnings: definitions.warnings,
+    warnings: [...definitions.warnings, ...skillsRead.warnings],
     say: async (text: string): Promise<string> => {
       const posted = await call('conversation.post', { text });
 
@@ -145,6 +162,26 @@ export async function startInstructions(options: InstructionsHostOptions) {
     listReminders: () => call('reminders.list', {}),
     forgetReminder: (reminderID: string) => call('reminders.forget', { reminderID }),
     listNotes: () => call('notebook.list', {}),
+    listHolds: () => running.holds(),
+
+    settle: (holdID: string, verdict: Verdict) => running.settle(actors.owner, holdID, verdict),
+
+    // Stops the host, writes each changed definitions file, and starts it again on the same store,
+    // reading the folder again, as a restart of the process would.
+    restart: async (changed: Readonly<Record<string, string>> = {}) => {
+      await running.stop();
+
+      for (const [path, text] of Object.entries(changed)) {
+        mkdirSync(dirname(join(definitionsPath, path)), { recursive: true });
+        writeFileSync(join(definitionsPath, path), text);
+      }
+
+      const reread = await readSkillsFolder(definitionsPath);
+
+      plan = { ...plan, skills: reread.skills };
+
+      running = await openRunning(plan, actors);
+    },
 
     // Moves the clock past the worker's interval, and waits for the pass.
     runWorkers: async () => {
@@ -170,6 +207,43 @@ async function readFolder(definitionsPath: string): Promise<Definitions> {
   }
 
   return read.definitions;
+}
+
+const TOOL_SPECS = [
+  ...MEMORY_TOOL_SPECS,
+  ...REMINDER_TOOL_SPECS,
+  ...NOTEBOOK_TOOL_SPECS,
+  ...TIME_TOOL_SPECS,
+  ...SKILLS_TOOL_SPECS,
+];
+
+async function readSkillsFolder(definitionsPath: string) {
+  const read = await readSkills(
+    {
+      listSkillFiles: async () => {
+        const entries = await readdir(join(definitionsPath, 'skills'), {
+          recursive: true,
+          withFileTypes: true,
+        }).catch(() => []);
+
+        return entries
+          .filter((entry) => entry.isFile())
+          .map((entry) => relative(definitionsPath, join(entry.parentPath, entry.name)));
+      },
+      read: async (path) => {
+        const bytes = await readFile(join(definitionsPath, path)).catch(() => null);
+
+        return bytes === null ? undefined : new Uint8Array(bytes);
+      },
+    },
+    { tools: TOOL_SPECS.map((spec) => spec.name) },
+  );
+
+  if (read.kind === 'refused') {
+    throw new Error(`the skills were refused: ${JSON.stringify(read.problems)}`);
+  }
+
+  return read;
 }
 
 interface HostActors {
@@ -213,6 +287,16 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     },
   });
 
+  const listSkills = () => {
+    const assistant = plan.binding.assistant;
+
+    if (assistant === null) {
+      return Promise.resolve({ kind: 'stopped' } as const);
+    }
+
+    return assistant.call('skills.list', {});
+  };
+
   const loop = modelLoop({
     provider: plan.provider,
     dispatch,
@@ -222,8 +306,16 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       }),
     ],
     system: plan.system,
-    tools: [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...NOTEBOOK_TOOL_SPECS],
-    context: [recall],
+    tools: TOOL_SPECS,
+    context: [
+      recall,
+      skillsContext({
+        callList: listSkills,
+        conversationThreadID: CONVERSATION_THREAD_ID,
+        contextWindow: plan.contextWindow ?? 200_000,
+      }),
+    ],
+    gate: skillsGate({ callList: listSkills, conversationThreadID: CONVERSATION_THREAD_ID }),
     settings: { everyMs: 1, retryDelayMs: 1, ...plan.settings },
   });
 
@@ -233,6 +325,8 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     reminding,
     scheduling({ handlers: { reminders: reminding.onDue }, everyMs: 1 }),
     notebook(),
+    time({ ownerZone: 'Europe/London' }),
+    skills({ skills: plan.skills, tools: TOOL_SPECS.map((spec) => spec.name) }),
     loop,
   ] as const;
 }
@@ -316,6 +410,12 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'notebook.link': allow,
       'notebook.retire': allow,
       'notebook.forget': allow,
+      'time.now': allow,
+      'skills.read': allow,
+      'skills.list': allow,
+      'skills.write': holdForOwner,
+      'skills.edit': holdForOwner,
+      'skills.retire': allow,
       'loop.interrupt': allow,
       'loop.transcript': allow,
     },
@@ -332,4 +432,10 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
 
 function allow() {
   return { kind: 'allow' } as const;
+}
+
+// v1 asked the owner to approve each skill the assistant wrote or edited, and let it retire one it
+// wrote without asking.
+function holdForOwner() {
+  return { kind: 'hold', reason: 'the owner approves each skill you write' } as const;
 }

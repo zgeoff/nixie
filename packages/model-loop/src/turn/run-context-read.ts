@@ -2,6 +2,7 @@ import type { WriteTx } from '@heynixie/core';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { ContextBlock } from '../types.ts';
+import { collectGivenSources } from './collect-given-sources.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
 
@@ -15,6 +16,7 @@ export async function runContextRead(run: StepRun, turnID: string): Promise<Move
     threadID: run.thread.threadID,
     text,
     epoch: compacted === undefined ? 'start' : compacted.eventID,
+    given: collectGivenSources(run.records),
   };
 
   const blocks: ContextBlock[] = [];

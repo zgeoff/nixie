@@ -20,6 +20,7 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
     system: options.system,
     tools: options.tools ?? [],
     context: options.context ?? [],
+    gate: options.gate ?? null,
     onUpdate: options.onUpdate ?? ignoreUpdate,
     settings: { ...DEFAULT_LOOP_SETTINGS, ...options.settings },
     active: new Map(),

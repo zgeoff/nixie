@@ -12,6 +12,7 @@ const callOutcomeSchema = z.enum([
   'stopped',
   'unknown',
   'interrupted',
+  'gated',
 ]);
 
 const turnOutcomeSchema = z.enum(['finished', 'interrupted', 'failed', 'limit']);
