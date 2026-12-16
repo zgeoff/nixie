@@ -1,7 +1,7 @@
 import type { Clock, Evaluate, Policy, Store } from '@heynixie/core';
 import { knowledge } from '@heynixie/knowledge';
 import { reminders } from '@heynixie/reminders';
-import { plan } from '@heynixie/runtime';
+import { bundle, plan } from '@heynixie/runtime';
 
 interface PersonalDependencies {
   store: Store;
@@ -14,12 +14,16 @@ interface PersonalDependencies {
 // caller's program. Planning opens nothing.
 export function planPersonal(dependencies: PersonalDependencies) {
   const store = dependencies.store;
-  const reminderList = reminders(store.space('reminders'), dependencies.clock);
+  const personal = bundle({ features: [knowledge(store), schedule(store, dependencies.clock)] });
 
   return plan({
     store,
     policy: dependencies.policy,
     evaluate: dependencies.evaluate,
-    features: [knowledge(store), reminderList],
+    features: [personal],
   });
+}
+
+function schedule(store: Store, clock: Clock) {
+  return bundle({ features: [reminders(store.space('reminders'), clock)] });
 }

@@ -1,7 +1,7 @@
 import type { Evaluate, Policy } from '@heynixie/core';
 import { memoryStore } from '@heynixie/fixtures';
 import { knowledge } from '@heynixie/knowledge';
-import { plan } from '@heynixie/runtime';
+import { bundle, plan } from '@heynixie/runtime';
 import { fakeSpeech } from '@heynixie/voice/fake';
 import { phone } from './phone.ts';
 
@@ -18,11 +18,21 @@ const callGrant = Object.freeze(['notebook.search', 'voice.hangUp']);
 export function planVoice(dependencies: VoiceDependencies) {
   const store = memoryStore();
   const calls = phone(fakeSpeech(), callGrant);
-  const features = [knowledge(store), calls] as const;
+
+  // a parent passes on only what it names, so the speech line is re-exported on purpose
+  const assistant = bundle({
+    features: [knowledge(store), calls],
+    exports: { speech: calls.exports.speech },
+  });
 
   return {
     store,
-    speech: calls.exports.speech,
-    plan: plan({ store, policy: dependencies.policy, evaluate: dependencies.evaluate, features }),
+    speech: assistant.exports.speech,
+    plan: plan({
+      store,
+      policy: dependencies.policy,
+      evaluate: dependencies.evaluate,
+      features: [assistant],
+    }),
   };
 }
