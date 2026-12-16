@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test';
 import { assemble, feature, operation } from '@heynixie/core';
 import type { Decision, Evaluate, Policy } from '@heynixie/core';
 import { z } from 'zod';
-import { openFakeSpeech } from './fake-speech.ts';
+import { fakeSpeech } from './fake-speech.ts';
 import type { CallReport } from './types.ts';
 import { voice } from './voice.ts';
 
-async function setupTest() {
+function setupTest() {
   // stands in for the evaluator: a program is a JSON list of [path, input] calls through the bridge
   const programSteps = z.array(z.tuple([z.string(), z.unknown()]));
 
@@ -22,8 +22,7 @@ async function setupTest() {
     return result;
   };
 
-  const speech = await openFakeSpeech();
-
+  const speech = fakeSpeech();
   const calls = voice(speech);
   const cropInput = z.object({ crop: z.string() });
 
@@ -75,7 +74,7 @@ async function setupTest() {
 }
 
 test('it runs an unrelated operation on a call and then hangs up its own line', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const line = await ctx.ring('+15550111', [
     ctx.program(['seeds.find', { crop: 'kale' }], ['voice.hangUp', {}]),
@@ -89,8 +88,7 @@ test('it runs an unrelated operation on a call and then hangs up its own line', 
 });
 
 test('it keeps ring out of a call, both in describe and when the call guesses the name', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const named = z.object({ name: z.string() });
   const description = z.object({ summary: z.string(), operations: z.array(named) });
 
@@ -112,8 +110,7 @@ test('it keeps ring out of a call, both in describe and when the call guesses th
 });
 
 test('it refuses to let a call hang up a different call', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const other = ctx.speech.ring('+15550113', [ctx.program(['seeds.find', { crop: 'kale' }])]);
 
   const line = await ctx.ring('+15550114', [ctx.program(['voice.hangUp', { call: other.id }])]);
@@ -124,7 +121,8 @@ test('it refuses to let a call hang up a different call', async () => {
 });
 
 test('it fails hangUp for an actor that is not on a call', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const run = await ctx.owner.run((api) => api.voice.hangUp({}));
 
   expect(run.kind).toBe('stopped');
@@ -132,7 +130,8 @@ test('it fails hangUp for an actor that is not on a call', async () => {
 });
 
 test('it holds ring for the owner and dials once after two approvals', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
   const run = await ctx.owner.run((api) => api.voice.ring({ to: '+15550120' }));
 
   const pending = ctx.app.owner.pending();
@@ -148,7 +147,7 @@ test('it holds ring for the owner and dials once after two approvals', async () 
 });
 
 test('it takes no more calls once the listener closes', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.answering.close();
 
@@ -156,8 +155,7 @@ test('it takes no more calls once the listener closes', async () => {
 });
 
 test('it ends a live line as stopped when speech closes', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const line = ctx.speech.ring('+15550131', [ctx.program(['seeds.find', { crop: 'kale' }])]);
 
   await ctx.speech.close();
@@ -168,7 +166,7 @@ test('it ends a live line as stopped when speech closes', async () => {
 });
 
 test('it refuses every later step once a call hangs up', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const line = await ctx.ring('+15550132', [
     ctx.program(['voice.hangUp', {}], ['seeds.find', { crop: 'kale' }]),
@@ -179,7 +177,7 @@ test('it refuses every later step once a call hangs up', async () => {
 });
 
 test('it fails a held ring that the owner approves after speech closes', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.owner.run((api) => api.voice.ring({ to: '+15550133' }));
 
@@ -194,8 +192,7 @@ test('it fails a held ring that the owner approves after speech closes', async (
 });
 
 test('it stops waiting for a caller who never speaks once the call is stopped', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const silent = Promise.withResolvers<string | undefined>();
   const answered = Promise.withResolvers<CallReport>();
 
@@ -232,8 +229,7 @@ test('it stops waiting for a caller who never speaks once the call is stopped', 
 });
 
 test('it reports a failed call when the listener closes', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const calls = voice(ctx.speech);
 
   const failing = new Error('call setup failed');
@@ -250,7 +246,7 @@ test('it reports a failed call when the listener closes', async () => {
 });
 
 test('it waits for a slow hang-up and reports its failure when the listener closes', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const failing = new Error('line would not drop');
 

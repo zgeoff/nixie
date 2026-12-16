@@ -10,7 +10,6 @@ export function assemblePlan<L extends Leaf>(planned: Plan<L>, admit?: Life['run
     features: planned.features,
     ...(planned.clock === undefined ? {} : { clock: planned.clock }),
     ...(planned.evaluate === undefined ? {} : { evaluate: planned.evaluate }),
-    ...(planned.limits === undefined ? {} : { limits: planned.limits }),
     ...(admit === undefined ? {} : { admit }),
   });
 }

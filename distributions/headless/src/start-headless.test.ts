@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fakeClock } from '@heynixie/fixtures';
 import { z } from 'zod';
-import { buildHeadlessCallers, startHeadless } from './start-headless.ts';
+import { buildHeadlessCallers } from './build-headless-callers.ts';
+import { startHeadless } from './start-headless.ts';
 
 async function setupTest() {
   const clock = fakeClock('2030-04-08T08:00:00Z');

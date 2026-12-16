@@ -17,7 +17,6 @@ export function phone<S extends Speech>(speech: S, grant: readonly string[]) {
 
 function answerCalls(calls: ReturnType<typeof voice>, grant: readonly string[]): Worker {
   return {
-    name: 'calls',
     grant,
     attach: (ctx, signal) =>
       calls.listen((call) => {

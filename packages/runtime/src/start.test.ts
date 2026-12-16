@@ -14,7 +14,6 @@ function setupTest() {
     resource: (name: string) => buildTestResource(name, events),
     failingResource: (name: string) => buildTestResource(name, events, true),
     worker: (name: string, grant: readonly string[]): Worker => ({
-      name,
       grant,
       attach: () => {
         events.push(`attach ${name}`);
@@ -82,9 +81,9 @@ test('it closes what it opened and attaches no worker when a later open fails', 
   const startup = await server.ready.then(() => 'started').catch(String);
   const report = await server.stop();
 
-  expect({ startup, ok: report.ok, events: ctx.events }).toStrictEqual({
+  expect({ startup, report, events: ctx.events }).toStrictEqual({
     startup: 'Error: lamp failed to open',
-    ok: false,
+    report: { ok: false, startupError: new Error('lamp failed to open'), cleanupErrors: [] },
     events: ['open store', 'close store'],
   });
 });
@@ -112,7 +111,6 @@ test('it limits a worker caller to its grant', async () => {
   const indexes: unknown[] = [];
 
   const door: Worker = {
-    name: 'door',
     grant: ['shelf.write'],
     attach: (attached) => {
       indexes.push(attached.forActor({ id: 'visitor', role: 'guest' }).execute.index);
@@ -188,5 +186,65 @@ test('it refuses a run after stop', async () => {
     kind: 'stopped',
     steps: [],
     reason: 'not admitted: host is stopping',
+  });
+});
+
+test('it keeps the grant it checked when the worker list changes during startup', async () => {
+  const ctx = setupTest();
+  const grant = ['shelf.write'];
+  const indexes: unknown[] = [];
+
+  const door: Worker = {
+    grant,
+    attach: (attached) => {
+      indexes.push(attached.forActor({ id: 'visitor', role: 'guest' }).execute.index);
+
+      return { close: () => null };
+    },
+  };
+
+  const store = {
+    ...ctx.resource('store'),
+    open: () => {
+      grant.push('bench.write');
+    },
+  };
+
+  const features = [{ ...buildTestFeature('shelf'), workers: [door] }, buildTestFeature('bench')];
+  const server = start(plan({ store, policy: () => 'allow', features }));
+
+  await server.ready;
+
+  await server.stop();
+
+  expect(indexes).toStrictEqual([
+    [{ feature: 'shelf', summary: 'The shelf labels', operations: ['write'] }],
+  ]);
+});
+
+test('it refuses to start a plan a second time and opens nothing', async () => {
+  const ctx = setupTest();
+
+  const planned = plan({
+    store: ctx.resource('store'),
+    policy: () => 'allow',
+    features: [buildTestFeature('shelf')],
+  });
+
+  const first = start(planned);
+
+  await first.ready;
+
+  await first.stop();
+
+  const second = start(planned);
+
+  const startup = await second.ready.then(() => 'started').catch(String);
+
+  await second.stop();
+
+  expect({ startup, events: ctx.events }).toStrictEqual({
+    startup: 'Error: this plan has already started; make a new plan to start again',
+    events: ['open store', 'close store'],
   });
 });

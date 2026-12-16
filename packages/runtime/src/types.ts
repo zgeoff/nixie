@@ -8,7 +8,6 @@ import type {
   Evaluate,
   Feature,
   Life,
-  Limits,
   Policy,
 } from '@heynixie/core';
 
@@ -29,7 +28,6 @@ export interface AttachContext {
 // Takes work from outside, such as incoming calls, once every resource is open. Closing the
 // returned value stops taking work and waits for what it took.
 export interface Worker {
-  name: string;
   grant: readonly string[];
   attach: (ctx: AttachContext, signal: AbortSignal) => Closable | Promise<Closable>;
 }
@@ -58,7 +56,6 @@ export interface PlanOptions<Ps extends readonly Part[]> {
   features: Ps;
   clock?: Clock;
   evaluate?: Evaluate | undefined;
-  limits?: Partial<Limits>;
 }
 
 // Everything a start needs, built from inert values. Making a plan opens and runs nothing.
@@ -70,7 +67,6 @@ export interface Plan<L extends Leaf = Leaf> {
   readonly workers: readonly Worker[];
   readonly clock?: Clock;
   readonly evaluate?: Evaluate | undefined;
-  readonly limits?: Partial<Limits>;
 }
 
 export type PlannedApp<L extends Leaf> = App<Client<readonly L[]>>;

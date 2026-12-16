@@ -1,5 +1,6 @@
 import { fakeClock } from '@heynixie/fixtures';
-import { buildHeadlessCallers, startHeadless } from './start-headless.ts';
+import { buildHeadlessCallers } from './build-headless-callers.ts';
+import { startHeadless } from './start-headless.ts';
 
 const clock = fakeClock('2030-04-08T08:00:00Z');
 const server = startHeadless(clock);
