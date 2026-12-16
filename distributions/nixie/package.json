@@ -20,10 +20,13 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-loop": "workspace:*",
+    "@heynixie/model-provider": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:"
   },

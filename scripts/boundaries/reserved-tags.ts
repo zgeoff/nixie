@@ -8,6 +8,8 @@ export const reservedTags: Readonly<Record<string, string>> = {
   'packages/encoder-onnx': 'adapter',
   'packages/events': 'core',
   'packages/model-provider': 'adapter',
+  'packages/sandbox': 'lib',
+  'packages/sandbox-imp': 'adapter',
   'packages/storage': 'core',
   'packages/store-sqlite': 'adapter',
   'packages/wire': 'lib',
