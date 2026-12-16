@@ -10,7 +10,7 @@ test('it passes every check on a workspace that keeps every boundary', async () 
 
   expect(checks).toStrictEqual({
     boundaries: 'pass',
-    lint: 'pass',
+    lint: [],
     nameLeaks: 'pass',
     typecheck: 'pass',
   });

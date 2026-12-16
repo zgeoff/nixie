@@ -44,7 +44,7 @@ test('it fails boundaries when a feature lists the SQLite store, even for a test
 
   expect(checks).toStrictEqual({
     boundaries: 'fail',
-    lint: 'fail',
+    lint: ['zgeoff(import-zones)'],
     nameLeaks: 'pass',
     typecheck: 'pass',
   });
@@ -61,7 +61,7 @@ test('it fails boundaries when core reaches a feature through a library', async 
 
   expect(checks).toStrictEqual({
     boundaries: 'fail',
-    lint: 'pass',
+    lint: [],
     nameLeaks: 'pass',
     typecheck: 'pass',
   });
@@ -126,7 +126,7 @@ test('it fails boundaries when a package has no tag', async () => {
 
   expect(checks).toStrictEqual({
     boundaries: 'fail',
-    lint: 'pass',
+    lint: [],
     nameLeaks: 'pass',
     typecheck: 'pass',
   });
@@ -174,7 +174,7 @@ test.each([
 
   expect(checks).toStrictEqual({
     boundaries: 'pass',
-    lint: 'fail',
+    lint: ['zgeoff(import-zones)'],
     nameLeaks: 'pass',
     typecheck: 'pass',
   });
@@ -184,18 +184,21 @@ test.each([
   {
     file: 'packages/core/src/seal-core.ts',
     source:
-      "import { createCipheriv } from 'node:crypto';\n\nexport const sealCore = createCipheriv;\n",
+      "import { createCipheriv } from 'node:crypto';\n\nexport function sealCore(key: Uint8Array, iv: Uint8Array) {\n  return createCipheriv('aes-256-gcm', key, iv);\n}\n",
     call: 'node:crypto',
+    rule: 'zgeoff(import-zones)',
   },
   {
     file: 'packages/alpha/src/seal-alpha.ts',
     source: 'export function sealAlpha() {\n  return crypto.subtle;\n}\n',
     call: 'crypto.subtle',
+    rule: 'eslint(no-restricted-properties)',
   },
   {
     file: 'migration/v1-import/src/seal-v1.ts',
     source: 'export function sealV1() {\n  return crypto.subtle;\n}\n',
     call: 'crypto.subtle in migration outside the v1 cipher',
+    rule: 'eslint(no-restricted-properties)',
   },
 ])('it fails lint on a cipher call through $call', async (row) => {
   const ctx = await setupTest();
@@ -204,7 +207,12 @@ test.each([
 
   const checks = await ctx.workspace.runChecks();
 
-  expect(checks).toMatchObject({ lint: 'fail' });
+  expect(checks).toStrictEqual({
+    boundaries: 'pass',
+    lint: [row.rule],
+    nameLeaks: 'pass',
+    typecheck: 'pass',
+  });
 });
 
 test('it fails the name check when core names a feature', async () => {
@@ -216,7 +224,7 @@ test('it fails the name check when core names a feature', async () => {
 
   expect(checks).toStrictEqual({
     boundaries: 'pass',
-    lint: 'pass',
+    lint: [],
     nameLeaks: 'fail',
     typecheck: 'pass',
   });

@@ -25,5 +25,10 @@ minimumReleaseAgeExcludes = [
 ]
 
 [test]
-# registers the jest-extended matchers and the shared test helpers for `bun test`
-preload = ["@zgeoff/bun-test-extended", "@zgeoff/testing/preload"]
+# registers the jest-extended matchers and the shared test helpers for `bun test`. The first preload
+# refuses a bare `bun test` over a folder or the suite outside CI, before the others start.
+preload = [
+  "./scripts/test-run/refuse-wide-test-run.ts",
+  "@zgeoff/bun-test-extended",
+  "@zgeoff/testing/preload",
+]

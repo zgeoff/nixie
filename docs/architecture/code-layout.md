@@ -42,5 +42,15 @@ and the distribution wires an implementation in.
 | `bun run lint`             | `bun:sqlite` outside the SQLite store and the v1 reader; `node:crypto` and `crypto.subtle` outside the event log and the v1 cipher files; `@heynixie/store-sqlite` outside distributions, migration and testbeds                                  |
 | `bun run check:name-leaks` | the folder name of a feature package in the `src/` of a core package                                                                                                                                                                              |
 
+`bun run boundaries` also fails when `bun.lock` still names a workspace whose folder is gone, which
+`bun install --frozen-lockfile` lets through.
+
+## Removing a feature or the migration
+
+1. Delete the folder, such as `migration/` or `packages/<feature>/` with `testbeds/<feature>/`.
+2. Remove the feature from each distribution that wires it.
+3. Run `bun install`, which drops the deleted workspaces from `bun.lock`, and commit `bun.lock`.
+4. Run `bun run boundaries`: it fails while `bun.lock` names a deleted workspace.
+
 [`turbo.heavy.test.ts`](../../turbo.heavy.test.ts) proves that each check refuses a real violation,
 in a scratch copy of the workspace.

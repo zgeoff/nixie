@@ -145,8 +145,8 @@ a secret value, and never write one to a file in the repo.
   skill. The pre-push hook runs the unit tests related to the files you push, so don't run
   `bun run test:related` by hand first.
 - Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
-  Outside CI, rig refuses a wide test run and says why. Run a whole lane only when a runbook's
-  command sets `RIG_ALLOW_WIDE_RUN=1`.
+  Outside CI, rig and the test preload refuse a wide test run and say why. Run a whole lane only
+  when a runbook's command sets `RIG_ALLOW_WIDE_RUN=1`.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and

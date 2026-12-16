@@ -28,8 +28,9 @@ metadata:
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. Don't
   run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
-- Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite. rig runs
-  only files that git tracks, so `git add` a new test file first.
+- Name each test file you run. Outside CI, rig refuses a folder, a lane or the whole suite, and the
+  test preload refuses a bare `bun test` that names no test file. rig runs only files that git
+  tracks, so `git add` a new test file first.
 
 ## Tests on real SQLite
 

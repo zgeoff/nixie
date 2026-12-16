@@ -1,13 +1,16 @@
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { isRecord } from '@zgeoff/std';
 import { $ } from 'bun';
 
 type CheckResult = 'pass' | 'fail';
 
 interface BoundaryChecks {
   readonly boundaries: CheckResult;
-  readonly lint: CheckResult;
+
+  // the codes of the lint rules that fired, such as zgeoff(import-zones), each once
+  readonly lint: readonly string[];
   readonly nameLeaks: CheckResult;
   readonly typecheck: CheckResult;
 }
@@ -36,9 +39,11 @@ const configFiles = [
   '.oxlintrc.json',
   'tsconfig.base.json',
   'chex.config.ts',
+  'scripts/boundaries/collect-lock-faults.ts',
   'scripts/boundaries/collect-tag-faults.ts',
   'scripts/boundaries/folder-tags.ts',
   'scripts/boundaries/pick-name-leaks.ts',
+  'scripts/boundaries/read-lock-folders.ts',
   'scripts/boundaries/read-workspace-packages.ts',
   'scripts/boundaries/run-tag-check.ts',
   'scripts/boundaries/types.ts',
@@ -108,7 +113,7 @@ async function runChecks(root: string): Promise<BoundaryChecks> {
 
   const [boundaries, lint, nameLeaks, typecheck] = await Promise.all([
     $`bun run boundaries`.cwd(root).nothrow().quiet(),
-    $`node_modules/.bin/oxlint --deny-warnings`.cwd(root).nothrow().quiet(),
+    $`node_modules/.bin/oxlint --deny-warnings --format json`.cwd(root).nothrow().quiet(),
     $`bun run check:name-leaks`.cwd(root).nothrow().quiet(),
     $`../../node_modules/.bin/tsrs --fast --noEmit`
       .cwd(join(root, 'distributions/nixie'))
@@ -118,7 +123,7 @@ async function runChecks(root: string): Promise<BoundaryChecks> {
 
   return {
     boundaries: toResult(boundaries.exitCode),
-    lint: toResult(lint.exitCode),
+    lint: collectRuleCodes(lint.stdout.toString()),
     nameLeaks: toResult(nameLeaks.exitCode),
     typecheck: toResult(typecheck.exitCode),
   };
@@ -126,6 +131,19 @@ async function runChecks(root: string): Promise<BoundaryChecks> {
 
 function toResult(exitCode: number): CheckResult {
   return exitCode === 0 ? 'pass' : 'fail';
+}
+
+function collectRuleCodes(output: string): string[] {
+  const report: unknown = JSON.parse(output);
+
+  const diagnostics =
+    isRecord(report) && Array.isArray(report['diagnostics']) ? report['diagnostics'] : [];
+
+  const codes = diagnostics.map((diagnostic: unknown) =>
+    isRecord(diagnostic) ? String(diagnostic['code']) : 'unknown',
+  );
+
+  return [...new Set(codes)].toSorted();
 }
 
 async function writeLegalPackages(workspace: BoundaryWorkspace): Promise<void> {
