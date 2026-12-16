@@ -1,8 +1,8 @@
 import { readFile, readdir } from 'node:fs/promises';
 
 // Returns the arguments of the first running process whose command line holds every given text.
-// Chromium rewrites its process title to one string of space-separated arguments, so this splits
-// on spaces as well as on the separators Linux keeps between arguments.
+// Chromium rewrites its process title to one string of space-separated arguments, so a command
+// line with no separator between arguments is split on spaces.
 export async function readProcessArgs(texts: readonly string[]): Promise<string[]> {
   const entries = await readdir('/proc');
 
@@ -18,5 +18,7 @@ export async function readProcessArgs(texts: readonly string[]): Promise<string[
     throw new Error(`no running process has ${texts.join(' and ')} in its command line`);
   }
 
-  return line.split(/[\0 ]/u).filter((arg) => arg !== '');
+  const args = line.split('\0').filter((arg) => arg !== '');
+
+  return args.length > 1 ? args : line.split(' ').filter((arg) => arg !== '');
 }

@@ -97,9 +97,6 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
       // the computer stops Chromium without closing it, and the next start would offer to restore
       '--hide-crash-restore-bubble',
       `--disable-features=${disabledFeatures.join(',')}`,
-
-      // a page that asks for notifications, the camera or the location gets no, and the window
-      // shows no prompt over the page
       '--deny-permission-prompts',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',

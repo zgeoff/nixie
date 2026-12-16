@@ -228,7 +228,14 @@ test('it tells the pages to reduce motion', async () => {
 
 test('it refuses a permission that a page asks for, with no prompt', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'launch-browser-prompt-'));
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
   const xvfb = await startXvfb();
+
+  onTestFinished(() => {
+    xvfb.stop();
+  });
 
   const site = Bun.serve({
     hostname: '127.0.0.1',
@@ -239,6 +246,8 @@ test('it refuses a permission that a page asks for, with no prompt', async () =>
       }),
   });
 
+  onTestFinished(() => site.stop(true));
+
   const proxy = await startCheckingProxy({
     checkAddress: () => true,
     resolveHost: () => Promise.resolve(['127.0.0.1']),
@@ -247,14 +256,7 @@ test('it refuses a permission that a page asks for, with no prompt', async () =>
     canTunnel: true,
   });
 
-  onTestFinished(async () => {
-    await proxy.stop();
-    await site.stop(true);
-
-    xvfb.stop();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  onTestFinished(() => proxy.stop());
 
   const state = await launchBrowser({
     home: join(folder, 'browser'),
@@ -281,7 +283,7 @@ test('it refuses a permission that a page asks for, with no prompt', async () =>
   expect(answer).toBe('denied');
 });
 
-test('it keeps every feature that Playwright turns off in the one feature switch Chromium reads', async () => {
+test("it passes one last feature switch that holds Playwright's list and nixie's 3 features", async () => {
   const ctx = await setupTest();
 
   const args = await readProcessArgs([
@@ -293,10 +295,17 @@ test('it keeps every feature that Playwright turns off in the one feature switch
     .filter((arg) => arg.startsWith('--disable-features='))
     .map((arg) => arg.slice('--disable-features='.length).split(','));
 
-  const read = lists.at(-1) ?? [];
-  const missing = lists.flat().filter((feature) => !read.includes(feature));
+  const [playwrightList = [], readList = []] = lists;
 
-  expect({ switchCount: lists.length, missing }).toStrictEqual({ switchCount: 2, missing: [] });
+  expect({ switchCount: lists.length, read: readList.toSorted() }).toStrictEqual({
+    switchCount: 2,
+    read: [
+      ...playwrightList,
+      'WebRtcHideLocalIpsWithMdns',
+      'PasswordManagerOnboarding',
+      'AutofillServerCommunication',
+    ].toSorted(),
+  });
 });
 
 test('it opens a page on a profile that another host locked', async () => {
