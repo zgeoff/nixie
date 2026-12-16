@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/core';
 import { isRecord } from '@zgeoff/std';
 import { describeUnreadable } from '../run/describe-unreadable.ts';
 
-export interface StoredFile {
+interface StoredFile {
   readonly file: string;
   readonly run: string;
   readonly eventID: string;

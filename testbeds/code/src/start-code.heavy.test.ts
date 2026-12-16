@@ -348,3 +348,26 @@ test('it answers a read of a damaged file as damaged, not as missing', async () 
     },
   });
 });
+
+test('it keeps a stream past 32 KiB whole as a file, and says where in the shown text', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.assistant().call('code.run', {
+    language: 'bash',
+    program: String.raw`head -c 40000 /dev/zero | tr "\0" "a"`,
+  });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'ran',
+      stdout: expect.stringMatching(
+        /^a{32768}\n\[cut at 32 KiB: the file \.stdout holds the whole stream\]$/u,
+      ),
+      limit: null,
+      files: [
+        { file: expect.any(String), path: '.stdout', bytes: 40_000, mediaType: 'text/plain' },
+      ],
+    },
+  });
+});

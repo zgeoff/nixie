@@ -133,7 +133,7 @@ export type PreparedRun =
       readonly written: readonly WrittenFile[];
     };
 
-interface WrittenFile {
+export interface WrittenFile {
   readonly path: string;
   readonly mediaType: string;
   readonly content: Uint8Array<ArrayBuffer>;

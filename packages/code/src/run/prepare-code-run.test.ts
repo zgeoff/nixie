@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ReadTx } from '@heynixie/core';
+import type { SandboxSpec } from '@heynixie/sandbox';
 import type { StubSandboxSteps } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -361,4 +362,26 @@ test('it creates no sandbox when the host stopped before the call', async () => 
     },
     calls: [],
   });
+});
+
+test('it creates the sandbox from the code image with no tool route, the code owner and its size', async () => {
+  const ctx = setupTest();
+  const specs: SandboxSpec[] = [];
+
+  ctx.steps.create = (spec) => {
+    specs.push(spec);
+
+    return Promise.resolve();
+  };
+
+  await ctx.run();
+
+  expect(specs).toStrictEqual([
+    {
+      image: 'test',
+      owner: 'code-run',
+      limits: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 },
+      toolRoute: false,
+    },
+  ]);
 });

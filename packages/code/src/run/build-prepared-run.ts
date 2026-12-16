@@ -1,5 +1,6 @@
+import type { CollectedOutput } from '@heynixie/sandbox';
 import { CODE_RUN_LIMITS } from '../constants.ts';
-import type { PreparedRun, UsedInput } from '../types.ts';
+import type { PreparedRun, UsedInput, WrittenFile } from '../types.ts';
 import { isFilesLimitPassed, sumBytes } from './collect-out-listing.ts';
 import { pickCodeRunLimit } from './pick-code-run-limit.ts';
 import { pickMediaType } from './pick-media-type.ts';
@@ -34,21 +35,39 @@ export function buildPreparedRun(
     inputs,
     exitCode: program.exit.code,
     signal: program.exit.signal,
-    stdout: buildShownText(program.exit.stdout.bytes),
-    stderr: buildShownText(program.exit.stderr.bytes),
+    stdout: buildShownText(program.exit.stdout, '.stdout'),
+    stderr: buildShownText(program.exit.stderr, '.stderr'),
     limit: limit?.sentence ?? null,
-    written: program.copied.map((content, index) => {
-      const path = program.listed[index]?.path ?? `out/file-${String(index + 1)}`;
+    written: [
+      ...program.copied.map((content, index) => {
+        const path = program.listed[index]?.path ?? `out/file-${String(index + 1)}`;
 
-      return { path, mediaType: pickMediaType(path, content), content };
-    }),
+        return { path, mediaType: pickMediaType(path, content), content };
+      }),
+      ...buildStreamFiles(program),
+    ],
   };
 }
 
-function buildShownText(bytes: Uint8Array): string {
-  const shown = bytes.subarray(0, CODE_RUN_LIMITS.shownStreamBytes);
+function buildShownText(output: CollectedOutput, path: string): string {
+  const shown = output.bytes.subarray(0, CODE_RUN_LIMITS.shownStreamBytes);
 
   const text = new TextDecoder().decode(shown);
 
-  return bytes.byteLength > shown.byteLength ? `${text}\n[cut at 32 KiB]` : text;
+  return output.totalBytes > CODE_RUN_LIMITS.shownStreamBytes
+    ? `${text}\n[cut at 32 KiB: the file ${path} holds the whole stream]`
+    : text;
+}
+
+// A stream past the shown size keeps what the sandbox collected of it, up to its exec cap, as a
+// file that counts toward neither files limit.
+function buildStreamFiles(program: ProgramRun): WrittenFile[] {
+  return (
+    [
+      ['.stdout', program.exit.stdout],
+      ['.stderr', program.exit.stderr],
+    ] as const
+  )
+    .filter(([, output]) => output.totalBytes > CODE_RUN_LIMITS.shownStreamBytes)
+    .map(([path, output]) => ({ path, mediaType: 'text/plain', content: output.bytes }));
 }
