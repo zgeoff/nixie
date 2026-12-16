@@ -97,5 +97,5 @@ export async function startTestPay(options: TestPayOptions) {
     return tool.prepare(input, { run });
   };
 
-  return { api, guest, wallet, addCard, preparePay };
+  return { api, context, guest, wallet, addCard, preparePay };
 }

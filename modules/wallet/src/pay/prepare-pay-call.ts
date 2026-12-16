@@ -7,6 +7,7 @@ import {
   parseMoneyAmount,
   parseMoneyTotal,
 } from '@heynixie/wire/computer';
+import { probeUnconfirmedRepeat } from '../read/probe-unconfirmed-repeat';
 import { buildCharge } from './build-charge';
 import { payArguments } from './pay-arguments';
 import { isCardFacts, readPayCard } from './read-pay-card';
@@ -66,6 +67,12 @@ export async function preparePayCall(
   const charged =
     charge.chargedMicros === null ? null : `${(charge.chargedMicros / 1_000_000).toFixed(2)} USD`;
 
+  const isRepeat = await probeUnconfirmedRepeat(options.context, {
+    merchant: tab.host,
+    amountMicros: charge.amountMicros,
+    currency,
+  });
+
   const window: JSONObject = {
     account: card.account,
     origin: tab.origin,
@@ -105,8 +112,9 @@ export async function preparePayCall(
     expectWindow: window,
 
     // a call that fills the secret of a locked card asks whatever a rule says, and takes the
-    // user's fresh tap, because only that tap opens the secret
-    ...(card.isLocked ? { alwaysAsk: true } : {}),
+    // user's fresh tap, because only that tap opens the secret. So does a call that repeats an
+    // unconfirmed purchase, because the first one may have charged the card.
+    ...(card.isLocked || isRepeat ? { alwaysAsk: true } : {}),
   };
 }
 

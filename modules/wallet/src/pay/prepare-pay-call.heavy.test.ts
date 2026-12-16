@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { writePurchaseNotCharged } from '../store/write-purchase-not-charged';
+import { seedPurchase } from '../test-utils/seed-purchase';
 import { startTestPay } from '../test-utils/start-test-pay';
 
 async function setupTest(pageTotal: string | null = '8.00 EUR') {
@@ -68,6 +70,42 @@ test('it goes ahead on the declared amount when the page shows no total, and bin
 test('it leaves a purchase that repeats to the rules, as it does a one-off purchase', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.preparePay({ ...ctx.input, repeats: 'monthly' });
+
+  expect(prepared).not.toHaveProperty('alwaysAsk');
+});
+
+test('it asks whatever a rule says when an earlier purchase of the same amount from the merchant is unconfirmed', async () => {
+  const ctx = await setupTest();
+
+  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'shop.example.org' });
+
+  const prepared = await ctx.preparePay(ctx.input);
+
+  expect(prepared).toMatchObject({ alwaysAsk: true });
+});
+
+test('it leaves a purchase to the rules once the earlier unconfirmed one is marked as never charged', async () => {
+  const ctx = await setupTest();
+
+  await seedPurchase(ctx.context, {
+    purchase: 'k4m9t2x7qa',
+    status: 'unconfirmed',
+    merchant: 'shop.example.org',
+  });
+
+  await writePurchaseNotCharged(ctx.context, 'k4m9t2x7qa');
+
+  const prepared = await ctx.preparePay(ctx.input);
+
+  expect(prepared).not.toHaveProperty('alwaysAsk');
+});
+
+test('it leaves a purchase to the rules when the unconfirmed one is from another merchant', async () => {
+  const ctx = await setupTest();
+
+  await seedPurchase(ctx.context, { status: 'unconfirmed', merchant: 'fonts.example.com' });
+
+  const prepared = await ctx.preparePay(ctx.input);
 
   expect(prepared).not.toHaveProperty('alwaysAsk');
 });

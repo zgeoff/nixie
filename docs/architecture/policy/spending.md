@@ -112,7 +112,10 @@ from purchase records. When the user forgets a purchase, erase the item text and
 The wallet prepares a payment from the live browser tab and binds the page address, origin, observed
 total and card version to the call. Refuse the payment if the amount is unusable or the wallet
 cannot resolve the card or tab. Apply a conversion margin when converting a purchase to US dollars.
-Require a fresh passkey tap to approve a purchase with a locked card.
+Require a fresh passkey tap to approve a purchase with a locked card. Ask the user to approve a
+payment whenever an earlier purchase of the same amount from the same merchant is unconfirmed,
+whatever a rule says, because the earlier one may have charged the card. Stop asking once the user
+marks that purchase as never charged.
 
 The broker passes card values from the vault to the browser without exposing them to the assistant.
 Before filling, the browser refuses a changed page, unsuitable card fields or a form action outside

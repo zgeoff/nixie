@@ -35,7 +35,7 @@ export async function settleUnconfirmed(
     status: 'unconfirmed',
     purchase: facts.submitting.purchase,
     merchant: facts.expectation.merchant,
-    note: `${reason}. The purchase is on the wallet page as unconfirmed. Tell the user to check the bank's app, and never pay again for it`,
+    note: `${reason}. The purchase is on the wallet page as unconfirmed. Tell the user to check the bank's app. Another payment of the same amount to this site waits for the user's approval until they mark this one as never charged`,
   };
 
   return { kind: 'success', result };
