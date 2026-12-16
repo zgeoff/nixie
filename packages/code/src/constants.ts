@@ -21,6 +21,22 @@ export const CODE_RUN_LIMITS = {
 
   // in one host process
   runsAtOnce: 2,
+
+  // one destroy attempt's limit, and the wait before the next after one fails
+  destroyRetryMs: 60_000,
+
+  // how long a call past its limit keeps its slot while its late sandbox goes; past it, the next
+  // start's removal of the owner's sandboxes takes what is left
+  cleanupMs: 600_000,
+} as const;
+
+export const CODE_RUN_MESSAGES = {
+  runsAtOnce:
+    '2 code runs are in progress, which is the most at once. Call again when one has returned.',
+  startFailed: 'nixie could not start the code sandbox. A second call starts a new one.',
+  callTimeout: 'The code run took more than 120 s, so nixie stopped it.',
+  runFailed: 'nixie could not finish the code run in its sandbox. A second call starts a new one.',
+  stopped: 'nixie stopped before the code run ended, so it kept nothing from it.',
 } as const;
 
 export const WORK_DIRECTORY = '/work';
