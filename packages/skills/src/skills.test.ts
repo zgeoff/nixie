@@ -28,7 +28,7 @@ test.each([
   ],
   [[], { kind: 'invalid', issue: 'send an object with the name of a skill' }],
 ] as const)('it parses %j as the input of skills.read', (input, parsed) => {
-  const feature = skills({ skills: [] });
+  const feature = skills({ skills: [], tools: [] });
 
   expect(feature.operations?.['skills.read'].parse(input)).toStrictEqual(parsed);
 });

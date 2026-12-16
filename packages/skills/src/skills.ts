@@ -1,16 +1,74 @@
 import { operation } from '@heynixie/core';
 import { isRecord } from '@zgeoff/std';
-import type { Skill, Skills, SkillsOptions, SkillsReadInput, SkillsReadOutput } from './types.ts';
+import { buildEditedFiles } from './operations/build-edited-files.ts';
+import { readEffectiveSkills } from './operations/read-effective-skills.ts';
+import { writeSkillRetirement } from './operations/write-skill-retirement.ts';
+import { writeSkill } from './operations/write-skill.ts';
+import { skillsProjection } from './state/skills-projection.ts';
+import { SKILLS_SCHEMA } from './state/skills-schema.ts';
+import type {
+  Skill,
+  Skills,
+  SkillsEditInput,
+  SkillsEditOutput,
+  SkillsListOutput,
+  SkillsOptions,
+  SkillsReadInput,
+  SkillsReadOutput,
+  SkillsRetireInput,
+  SkillsRetireOutput,
+  SkillsWriteInput,
+  SkillsWriteOutput,
+} from './types.ts';
 
-// The conversation's skills, which the model reads with skills.read. The skills come from the
-// owner's definitions folder at start, so the feature keeps no state of its own.
+// The conversation's skills: the owner's definitions folder, read at start, with the skills the
+// assistant writes, edits and retires kept as sealed events. Policy decides whether a write waits
+// for the owner.
 export function skills(options: SkillsOptions): Skills {
   return {
     name: 'skills',
+    schema: SKILLS_SCHEMA,
+    projections: [skillsProjection],
     operations: {
       'skills.read': operation<SkillsReadInput, SkillsReadOutput>({
         parse: parseReadInput,
-        run: (_tx, input) => pickSkillRead(options.skills, input),
+        run: (tx, input) => pickSkillRead(readEffectiveSkills(tx, options), input),
+      }),
+      'skills.list': operation<Readonly<Record<string, never>>, SkillsListOutput>({
+        parse: parseNoInput,
+        run: (tx) => ({
+          skills: readEffectiveSkills(tx, options).map((skill) => toListedSkill(skill)),
+        }),
+      }),
+      'skills.write': operation<SkillsWriteInput, SkillsWriteOutput>({
+        parse: parseWriteInput,
+        run: (tx, input) => writeSkill(tx, options, input.name, input.files),
+      }),
+      'skills.edit': operation<SkillsEditInput, SkillsEditOutput>({
+        parse: parseEditInput,
+        run: (tx, input) => {
+          const skill = readEffectiveSkills(tx, options).find(
+            (candidate) => candidate.name === input.name,
+          );
+
+          if (skill === undefined) {
+            return { kind: 'not-listed', skill: input.name };
+          }
+
+          if (skill.version !== input.version) {
+            return { kind: 'stale', name: skill.name, version: skill.version };
+          }
+
+          const edited = buildEditedFiles(skill, input);
+
+          return edited.kind === 'refused'
+            ? edited
+            : writeSkill(tx, options, skill.name, edited.files);
+        },
+      }),
+      'skills.retire': operation<SkillsRetireInput, SkillsRetireOutput>({
+        parse: parseRetireInput,
+        run: (tx, input) => writeSkillRetirement(tx, options, input.name, input.retired),
       }),
     },
   };
@@ -69,7 +127,7 @@ function pickSkillRead(listed: readonly Skill[], input: SkillsReadInput): Skills
       skill: skill.name,
       version: skill.version,
       text: skill.body,
-      files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
+      files: collectOtherFiles(skill),
     };
   }
 
@@ -78,4 +136,115 @@ function pickSkillRead(listed: readonly Skill[], input: SkillsReadInput): Skills
   return text === undefined
     ? { kind: 'no-file', skill: skill.name, path: input.path }
     : { kind: 'file', skill: skill.name, version: skill.version, path: input.path, text };
+}
+
+function collectOtherFiles(skill: Skill): readonly string[] {
+  return [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted();
+}
+
+function parseNoInput(input: unknown) {
+  return isRecord(input) && Object.keys(input).length === 0
+    ? ({ kind: 'valid', input: {} } as const)
+    : ({ kind: 'invalid', issue: 'send an empty object' } as const);
+}
+
+function toListedSkill(skill: Skill) {
+  return {
+    name: skill.name,
+    description: skill.description,
+    version: skill.version,
+    coveredTools: skill.coveredTools,
+    body: skill.body,
+    files: collectOtherFiles(skill),
+  };
+}
+
+function parseWriteInput(input: unknown) {
+  const unknown = isRecord(input)
+    ? Object.keys(input).find((key) => key !== 'name' && key !== 'files')
+    : undefined;
+
+  if (!isRecord(input) || unknown !== undefined) {
+    return { kind: 'invalid', issue: 'send an object with name and files only' } as const;
+  }
+
+  const name = input['name'];
+  const files = input['files'];
+
+  if (typeof name !== 'string' || !Array.isArray(files) || files.length === 0) {
+    return {
+      kind: 'invalid',
+      issue: 'name: write the skill name; files: give every file of the skill, SKILL.md first',
+    } as const;
+  }
+
+  const entries = files.flatMap((file: unknown) =>
+    isRecord(file) && typeof file['path'] === 'string' && typeof file['text'] === 'string'
+      ? [[file['path'], file['text']] as const]
+      : [],
+  );
+
+  return entries.length === files.length
+    ? ({ kind: 'valid', input: { name, files: Object.fromEntries(entries) } } as const)
+    : ({ kind: 'invalid', issue: 'files: give each file as { path, text }' } as const);
+}
+
+const EDIT_FIELDS = new Set(['name', 'version', 'path', 'body', 'append']);
+
+function parseEditInput(input: unknown) {
+  if (!isRecord(input) || Object.keys(input).some((key) => !EDIT_FIELDS.has(key))) {
+    return {
+      kind: 'invalid',
+      issue: 'send an object with name, version, and path, body or append',
+    } as const;
+  }
+
+  const name = input['name'];
+  const version = input['version'];
+  const path = input['path'];
+  const body = input['body'];
+  const append = input['append'];
+
+  if (
+    typeof name !== 'string' ||
+    typeof version !== 'string' ||
+    ![path, body, append].every((value) => isOptionalText(value))
+  ) {
+    return {
+      kind: 'invalid',
+      issue: 'name and version: give the name and the version skills_read returned',
+    } as const;
+  }
+
+  if ((body === undefined) === (append === undefined)) {
+    return { kind: 'invalid', issue: 'give body or append, one of them' } as const;
+  }
+
+  return {
+    kind: 'valid',
+    input: {
+      name,
+      version,
+      ...(typeof path === 'string' ? { path } : {}),
+      ...(typeof body === 'string' ? { body } : {}),
+      ...(typeof append === 'string' ? { append } : {}),
+    },
+  } as const;
+}
+
+function isOptionalText(value: unknown): boolean {
+  return value === undefined || typeof value === 'string';
+}
+
+function parseRetireInput(input: unknown) {
+  if (!isRecord(input) || Object.keys(input).some((key) => key !== 'name' && key !== 'retired')) {
+    return { kind: 'invalid', issue: 'send an object with name, and retired to restore' } as const;
+  }
+
+  const name = input['name'];
+  const retired = input['retired'] ?? true;
+
+  return typeof name === 'string' && typeof retired === 'boolean'
+    ? ({ kind: 'valid', input: { name, retired } } as const)
+    : ({ kind: 'invalid', issue: 'name: write the skill name; retired: true or false' } as const);
 }

@@ -298,6 +298,7 @@
       "dependencies": {
         "@heynixie/core": "workspace:*",
         "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "packages/storage": {

@@ -7,3 +7,4 @@ export const CATALOG_SUBJECT_TYPE = 'skill-catalog';
 
 // A skill that covers tools keeps its body within this, so the gate can show it whole.
 export const MAX_COVERING_BODY_CHARACTERS = 24_000;
+export const SKILL_EVENT_KINDS = ['skills.written', 'skills.retired'];

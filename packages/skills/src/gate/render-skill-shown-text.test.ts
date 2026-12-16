@@ -8,11 +8,7 @@ test('it shows one covering skill with its version, its files and its instructio
       description: 'Plans a vegetable bed.',
       version: 'v-garden',
       body: 'Water at dawn.',
-      files: new Map([
-        ['SKILL.md', '---'],
-        ['rows.md', 'Rows.'],
-        ['beds/raised.md', 'Raised.'],
-      ]),
+      files: ['beds/raised.md', 'rows.md'],
       coveredTools: ['notebook_write'],
     },
   ]);
@@ -34,7 +30,7 @@ test('it names every covering skill that fits one batch, and leaves the rest for
       description: 'Beds.',
       version: 'v-garden',
       body: 'Water.',
-      files: new Map([['SKILL.md', '---']]),
+      files: [],
       coveredTools: ['notebook_write'],
     },
     {
@@ -42,7 +38,7 @@ test('it names every covering skill that fits one batch, and leaves the rest for
       description: 'Trees.',
       version: 'v-orchard',
       body: 'Prune.',
-      files: new Map([['SKILL.md', '---']]),
+      files: [],
       coveredTools: ['notebook_write'],
     },
     {
@@ -50,7 +46,7 @@ test('it names every covering skill that fits one batch, and leaves the rest for
       description: 'Water plants.',
       version: 'v-pond',
       body: 'p'.repeat(30_000),
-      files: new Map([['SKILL.md', '---']]),
+      files: [],
       coveredTools: ['notebook_write'],
     },
   ]);
@@ -72,7 +68,7 @@ test('it asks for skills_read when the first covering skill alone is too long to
       description: 'Beds.',
       version: 'v-garden',
       body: 'w'.repeat(64_000),
-      files: new Map([['SKILL.md', '---']]),
+      files: [],
       coveredTools: ['notebook_write'],
     },
   ]);

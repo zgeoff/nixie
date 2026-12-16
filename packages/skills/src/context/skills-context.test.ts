@@ -1,18 +1,24 @@
 import { expect, test } from 'bun:test';
 import { skillsContext } from './skills-context.ts';
 
-test('it gives the catalog as a block whose source names its text', async () => {
+test('it gives the conversation the catalog as a block whose source names its text', async () => {
   const read = skillsContext({
-    skills: [
-      {
-        name: 'garden',
-        description: 'Plans a vegetable bed.',
-        version: 'v-garden',
-        body: 'Water.',
-        files: new Map([['SKILL.md', '---']]),
-        coveredTools: [],
-      },
-    ],
+    callList: () =>
+      Promise.resolve({
+        kind: 'done',
+        value: {
+          skills: [
+            {
+              name: 'garden',
+              description: 'Plans a vegetable bed.',
+              version: 'v-garden',
+              coveredTools: [],
+              body: 'Water.',
+              files: [],
+            },
+          ],
+        },
+      }),
     capTokens: 1000,
   });
 
@@ -29,16 +35,22 @@ test('it gives the catalog as a block whose source names its text', async () => 
 
 test('it gives nothing while the model still holds the same catalog', async () => {
   const read = skillsContext({
-    skills: [
-      {
-        name: 'garden',
-        description: 'Plans a vegetable bed.',
-        version: 'v-garden',
-        body: 'Water.',
-        files: new Map([['SKILL.md', '---']]),
-        coveredTools: [],
-      },
-    ],
+    callList: () =>
+      Promise.resolve({
+        kind: 'done',
+        value: {
+          skills: [
+            {
+              name: 'garden',
+              description: 'Plans a vegetable bed.',
+              version: 'v-garden',
+              coveredTools: [],
+              body: 'Water.',
+              files: [],
+            },
+          ],
+        },
+      }),
     capTokens: 1000,
   });
 
@@ -54,16 +66,22 @@ test('it gives nothing while the model still holds the same catalog', async () =
 
 test('it gives the catalog again when the model holds an older one', async () => {
   const read = skillsContext({
-    skills: [
-      {
-        name: 'garden',
-        description: 'Plans a vegetable bed.',
-        version: 'v-garden',
-        body: 'Water.',
-        files: new Map([['SKILL.md', '---']]),
-        coveredTools: [],
-      },
-    ],
+    callList: () =>
+      Promise.resolve({
+        kind: 'done',
+        value: {
+          skills: [
+            {
+              name: 'garden',
+              description: 'Plans a vegetable bed.',
+              version: 'v-garden',
+              coveredTools: [],
+              body: 'Water.',
+              files: [],
+            },
+          ],
+        },
+      }),
     capTokens: 1000,
   });
 

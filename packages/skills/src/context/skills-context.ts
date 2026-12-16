@@ -1,37 +1,38 @@
 import { CATALOG_SUBJECT_TYPE } from '../constants.ts';
-import type { CatalogBlock, CatalogQuery, Skill } from '../types.ts';
+import type { CatalogBlock, CatalogQuery, SkillsListPorts } from '../types.ts';
 import { renderSkillCatalog } from './render-skill-catalog.ts';
 
-export interface SkillsContextOptions {
-  readonly skills: readonly Skill[];
-
-  // the most tokens the catalog may take; v1 gave it 2% of the model's context window
+export interface SkillsContextOptions extends SkillsListPorts {
   readonly capTokens: number;
 }
 
-// The model loop's context reader for the skill catalog. It gives the catalog once, and again only
-// when a compaction or a forget drops it, or when the skills change.
+// The model loop's context reader for the skill catalog. It gives the model the catalog
+// once, and again only when a compaction or a forget drops it, or when the skills change.
 export function skillsContext(
   options: SkillsContextOptions,
 ): (query: CatalogQuery, signal: AbortSignal) => Promise<readonly CatalogBlock[]> {
-  const catalog = renderSkillCatalog(options.skills, options.capTokens);
+  return async (query) => {
+    const listed = await options.callList();
 
-  if (catalog === null) {
-    return () => Promise.resolve([]);
-  }
+    if (listed.kind !== 'done') {
+      throw new Error(`skills.list ended ${listed.kind}: ${JSON.stringify(listed)}`);
+    }
 
-  const source = {
-    type: CATALOG_SUBJECT_TYPE,
-    id: new Bun.CryptoHasher('sha256').update(catalog).digest('hex'),
-  };
+    const catalog = renderSkillCatalog(listed.value.skills, options.capTokens);
 
-  return (query) => {
+    if (catalog === null) {
+      return [];
+    }
+
+    const source = {
+      type: CATALOG_SUBJECT_TYPE,
+      id: new Bun.CryptoHasher('sha256').update(catalog).digest('hex'),
+    };
+
     const isGiven = query.given.some(
       (given) => given.type === source.type && given.id === source.id,
     );
 
-    const blocks = isGiven ? [] : [{ title: 'Skills', text: catalog, sources: [source] }];
-
-    return Promise.resolve(blocks);
+    return isGiven ? [] : [{ title: 'Skills', text: catalog, sources: [source] }];
   };
 }

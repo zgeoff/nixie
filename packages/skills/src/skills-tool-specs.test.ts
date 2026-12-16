@@ -1,14 +1,19 @@
 import { expect, test } from 'bun:test';
 import { SKILLS_TOOL_SPECS } from './skills-tool-specs.ts';
 
-test('it offers skills_read with a closed input', () => {
+test('it offers the four skill tools, each with a closed input', () => {
   expect(
     SKILLS_TOOL_SPECS.map((spec) => [
       spec.name,
       spec.operation,
       spec.inputSchema['additionalProperties'],
     ]),
-  ).toStrictEqual([['skills_read', 'skills.read', false]]);
+  ).toStrictEqual([
+    ['skills_read', 'skills.read', false],
+    ['skills_write', 'skills.write', false],
+    ['skills_edit', 'skills.edit', false],
+    ['skills_retire', 'skills.retire', false],
+  ]);
 });
 
 test('it names the skill as the source only of a result that gives the model its instructions', () => {

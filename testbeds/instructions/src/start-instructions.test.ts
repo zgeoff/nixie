@@ -81,6 +81,9 @@ test("it sends the model the session prompt with the owner's persona and overrid
       'notebook_forget',
       'time_now',
       'skills_read',
+      'skills_write',
+      'skills_edit',
+      'skills_retire',
     ],
   });
 });
@@ -400,6 +403,210 @@ test("it keeps a covered call waiting until skills_read gives the skill's instru
       name: 'notebook_write',
       text: expect.stringContaining('"kind":"written"'),
       isError: false,
+    }),
+  ]);
+});
+
+test("it holds the assistant's new skill for the owner, and lists it from the next turn once approved, after a restart too", async () => {
+  const ctx = await setupTest(
+    [
+      {
+        calls: [
+          {
+            name: 'skills_write',
+            input: {
+              name: 'compost',
+              files: [
+                {
+                  path: 'SKILL.md',
+                  text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+                },
+              ],
+            },
+          },
+        ],
+      },
+      { text: 'I asked to save it.' },
+    ],
+    {
+      'nixie.yaml': 'format: 7\nskills: [garden]\n',
+      'skills/garden/SKILL.md':
+        '---\nname: garden\ndescription: Plans a vegetable bed.\n---\nWater.\n',
+    },
+  );
+
+  await ctx.runTurn('Save how we compost.', []);
+
+  const [hold] = ctx.host.listHolds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'approve');
+  await ctx.host.restart();
+  await ctx.runTurn('Thanks.', [{ text: 'Glad to.' }]);
+
+  const catalogs = ctx.requests
+    .at(-1)
+    ?.messages.flatMap((message) =>
+      message.role === 'user' && message.text.includes('<skills>') ? [message.text] : [],
+    );
+
+  expect(catalogs?.at(-1)).toStrictEqual(
+    expect.stringContaining('- compost: Turns the heap.\n- garden: Plans a vegetable bed.\n'),
+  );
+});
+
+test("it leaves the skills as they were when the owner rejects the assistant's skill", async () => {
+  const ctx = await setupTest(
+    [
+      {
+        calls: [
+          {
+            name: 'skills_write',
+            input: {
+              name: 'compost',
+              files: [
+                {
+                  path: 'SKILL.md',
+                  text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+                },
+              ],
+            },
+          },
+        ],
+      },
+      { text: 'I asked to save it.' },
+    ],
+    {
+      'nixie.yaml': 'format: 7\nskills: [garden]\n',
+      'skills/garden/SKILL.md':
+        '---\nname: garden\ndescription: Plans a vegetable bed.\n---\nWater.\n',
+    },
+  );
+
+  await ctx.runTurn('Save how we compost.', []);
+
+  const [hold] = ctx.host.listHolds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'reject');
+
+  await ctx.runTurn('Never mind.', [
+    { calls: [{ name: 'skills_read', input: { name: 'compost' } }] },
+    { text: 'Gone.' },
+  ]);
+
+  expect(ctx.requests.at(-1)?.messages.at(-1)).toStrictEqual(
+    expect.objectContaining({
+      name: 'skills_read',
+      text: '{"kind":"not-listed","skill":"compost"}',
+    }),
+  );
+});
+
+test("it gives the owner-approved edit of a folder skill in place of the folder's version", async () => {
+  const ctx = await setupTest(
+    [{ calls: [{ name: 'skills_read', input: { name: 'garden' } }] }, { text: 'Read it.' }],
+    {
+      'nixie.yaml': 'format: 7\nskills: [garden]\n',
+      'skills/garden/SKILL.md':
+        '---\nname: garden\ndescription: Plans a vegetable bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+    },
+  );
+
+  await ctx.runTurn('Read the garden skill.', []);
+
+  const readResult = ctx.requests.at(-1)?.messages.at(-1);
+  const readText = readResult !== undefined && 'text' in readResult ? readResult.text : '{}';
+  const read = JSON.parse(readText);
+
+  await ctx.runTurn('Add mulch to it.', [
+    {
+      calls: [
+        {
+          name: 'skills_edit',
+          input: { name: 'garden', version: read.version, append: 'Mulch.\n' },
+        },
+      ],
+    },
+    { text: 'Asked.' },
+  ]);
+
+  const [hold] = ctx.host.listHolds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'approve');
+
+  await ctx.runTurn('Show it again.', [
+    { calls: [{ name: 'skills_read', input: { name: 'garden' } }] },
+    { text: 'Here.' },
+  ]);
+
+  const shown = ctx.requests.at(-1)?.messages.at(-1);
+  const shownText = shown !== undefined && 'text' in shown ? shown.text : '{}';
+
+  expect(JSON.parse(shownText)).toStrictEqual({
+    kind: 'skill',
+    skill: 'garden',
+    version: expect.not.stringMatching(read.version),
+    text: 'Water.\nMulch.\n',
+    files: [],
+  });
+});
+
+test('it lets the assistant retire a skill it wrote, and refuses to retire a folder skill', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        calls: [
+          {
+            name: 'skills_write',
+            input: {
+              name: 'compost',
+              files: [
+                {
+                  path: 'SKILL.md',
+                  text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it weekly.\n',
+                },
+              ],
+            },
+          },
+        ],
+      },
+      { text: 'Asked.' },
+    ],
+    {
+      'nixie.yaml': 'format: 7\nskills: [garden]\n',
+      'skills/garden/SKILL.md':
+        '---\nname: garden\ndescription: Plans a vegetable bed.\n---\nWater.\n',
+    },
+  );
+
+  await ctx.runTurn('Save how we compost.', []);
+
+  const [hold] = ctx.host.listHolds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'approve');
+
+  await ctx.runTurn('Drop both.', [
+    {
+      calls: [
+        { name: 'skills_retire', input: { name: 'compost' } },
+        { name: 'skills_retire', input: { name: 'garden' } },
+      ],
+    },
+    { calls: [{ name: 'skills_read', input: { name: 'compost' } }] },
+    { text: 'Dropped compost.' },
+  ]);
+
+  expect([
+    ...(ctx.requests.at(-2)?.messages.slice(-2) ?? []),
+    ctx.requests.at(-1)?.messages.at(-1),
+  ]).toStrictEqual([
+    expect.objectContaining({ name: 'skills_retire', text: '{"kind":"retired","name":"compost"}' }),
+    expect.objectContaining({
+      name: 'skills_retire',
+      text: '{"kind":"refused","reason":"You can only retire an active skill you wrote yourself."}',
+    }),
+    expect.objectContaining({
+      name: 'skills_read',
+      text: '{"kind":"not-listed","skill":"compost"}',
     }),
   ]);
 });

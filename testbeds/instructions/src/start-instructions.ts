@@ -13,6 +13,7 @@ import type {
   JsonValue,
   OperationsOf,
   Store,
+  Verdict,
 } from '@heynixie/core';
 import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
@@ -64,6 +65,10 @@ const ASSISTANT_GRANT = [
   'notebook.forget',
   'time.now',
   'skills.read',
+  'skills.list',
+  'skills.write',
+  'skills.edit',
+  'skills.retire',
 ] as const;
 
 const OWNER_GRANT = [
@@ -126,7 +131,7 @@ export async function startInstructions(options: InstructionsHostOptions) {
 
   const actors = installHost(plan);
 
-  const running = await openRunning(plan, actors);
+  let running = await openRunning(plan, actors);
 
   const call = async <Name extends OwnerGrant>(
     name: Name,
@@ -154,6 +159,15 @@ export async function startInstructions(options: InstructionsHostOptions) {
     listReminders: () => call('reminders.list', {}),
     forgetReminder: (reminderID: string) => call('reminders.forget', { reminderID }),
     listNotes: () => call('notebook.list', {}),
+    listHolds: () => running.holds(),
+    settle: (holdID: string, verdict: Verdict) => running.settle(actors.owner, holdID, verdict),
+
+    // Stops the host and starts it again on the same store, as a restart of the process would.
+    restart: async () => {
+      await running.stop();
+
+      running = await openRunning(plan, actors);
+    },
 
     // Moves the clock past the worker's interval, and waits for the pass.
     runWorkers: async () => {
@@ -259,6 +273,16 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     },
   });
 
+  const listSkills = () => {
+    const assistant = plan.binding.assistant;
+
+    if (assistant === null) {
+      return Promise.resolve({ kind: 'stopped' } as const);
+    }
+
+    return assistant.call('skills.list', {});
+  };
+
   const loop = modelLoop({
     provider: plan.provider,
     dispatch,
@@ -269,8 +293,8 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     ],
     system: plan.system,
     tools: TOOL_SPECS,
-    context: [recall, skillsContext({ skills: plan.skills, capTokens: 4000 })],
-    gate: skillsGate({ skills: plan.skills }),
+    context: [recall, skillsContext({ callList: listSkills, capTokens: 4000 })],
+    gate: skillsGate({ callList: listSkills }),
     settings: { everyMs: 1, retryDelayMs: 1, ...plan.settings },
   });
 
@@ -281,7 +305,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     scheduling({ handlers: { reminders: reminding.onDue }, everyMs: 1 }),
     notebook(),
     time({ ownerZone: 'Europe/London' }),
-    skills({ skills: plan.skills }),
+    skills({ skills: plan.skills, tools: TOOL_SPECS.map((spec) => spec.name) }),
     loop,
   ] as const;
 }
@@ -367,6 +391,10 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'notebook.forget': allow,
       'time.now': allow,
       'skills.read': allow,
+      'skills.list': allow,
+      'skills.write': holdForOwner,
+      'skills.edit': holdForOwner,
+      'skills.retire': allow,
       'loop.interrupt': allow,
       'loop.transcript': allow,
     },
@@ -383,4 +411,10 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
 
 function allow() {
   return { kind: 'allow' } as const;
+}
+
+// v1 asked the owner to approve each skill the assistant wrote or edited, and let it retire one it
+// wrote without asking.
+function holdForOwner() {
+  return { kind: 'hold', reason: 'the owner approves each skill you write' } as const;
 }

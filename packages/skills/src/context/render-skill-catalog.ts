@@ -1,8 +1,11 @@
-import type { Skill } from '../types.ts';
+import type { ListedSkill } from '../types.ts';
 
 // v1's catalog: a line for each skill with its description, in name order. Past the cap, the last
 // skills lose their descriptions and keep only their names.
-export function renderSkillCatalog(skills: readonly Skill[], capTokens: number): string | null {
+export function renderSkillCatalog(
+  skills: readonly ListedSkill[],
+  capTokens: number,
+): string | null {
   if (skills.length === 0) {
     return null;
   }
@@ -18,7 +21,7 @@ const CATALOG_HEAD = [
   'Each skill below is a procedure you can follow. Read one with skills_read when a task matches its description. A skill grants nothing: every action it describes is still a tool call that nixie decides on.',
 ].join('\n');
 
-function buildCatalogText(sorted: readonly Skill[], kept: number): string {
+function buildCatalogText(sorted: readonly ListedSkill[], kept: number): string {
   const cutNames = sorted.slice(kept).map((skill) => skill.name);
 
   return [
