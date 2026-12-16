@@ -27,6 +27,12 @@ test.each([
     true,
   ],
   ['a second statement after a quoted value', "SELECT 'a'; DELETE FROM garden_packets", false],
+  [
+    'a WITH that calls the replace function',
+    'WITH x(v) AS (VALUES (1)) SELECT replace(v, 1, 2) FROM x',
+    true,
+  ],
+  ['a WITH that ends in a REPLACE INTO', 'WITH x AS (SELECT 1) REPLACE INTO t VALUES (1)', false],
   ['a value with no closing quote', "SELECT 'a; DELETE FROM garden_packets", false],
 ])('it judges %s', (_name, text, isRead) => {
   expect(isReadStatement(text)).toBe(isRead);

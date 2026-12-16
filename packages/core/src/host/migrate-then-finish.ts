@@ -38,12 +38,10 @@ export function migrateThenFinish<T>(
       }),
   };
 
-  try {
-    const migrated = migrate(joined, schemas, atMs);
+  let migrated: MigrationResult | null = null;
 
-    if (migrated.kind === 'refused') {
-      return migrated;
-    }
+  try {
+    migrated = migrate(joined, schemas, atMs);
   } catch (error) {
     if (!(error instanceof RollBackError)) {
       throw error;
@@ -51,6 +49,15 @@ export function migrateThenFinish<T>(
   }
 
   const [result] = finished;
+
+  // migrate reports finish's roll back as a failed commit, so finish's own refusal comes first.
+  if (result?.kind === 'roll-back') {
+    return { kind: 'finished', value: result.value };
+  }
+
+  if (migrated?.kind === 'refused') {
+    return migrated;
+  }
 
   if (finished.length !== 1 || result === undefined) {
     throw new Error('migrate ran other than one transaction, so core cannot finish inside it');

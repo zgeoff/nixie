@@ -10,13 +10,17 @@ import type { GardenOperations, SowInput } from './garden.ts';
 import {
   createGardenPlace,
   damageGardenPayload,
+  dropGardenEvent,
   installGarden,
+  installGardenAgainstRacer,
   installGardenOrThrow,
   leaveGardenStorePartial,
   loseGardenOwners,
   openGardenStore,
   readGardenFiles,
   readHoldTables,
+  readSealedPayload,
+  stageGardenImport,
   staleGardenProjections,
   startGarden,
   startRunningGarden,
@@ -40,6 +44,8 @@ function setupTest() {
     'garden.stamp': () => ({ kind: 'allow' }),
     'garden.read-payload': () => ({ kind: 'allow' }),
     'garden.fingerprint': () => ({ kind: 'allow' }),
+    'garden.erase-in-attempt': () => ({ kind: 'allow' }),
+    'garden.sow-in-attempt': () => ({ kind: 'allow' }),
   };
 
   const startWith = async (settings: Omit<GardenStart, 'clock'>) => {
@@ -1498,4 +1504,155 @@ test('#fingerprint gives the same text the same fingerprint after a restart', as
     .call('garden.fingerprint', { texts: ['yarrow'] });
 
   expect(after).toStrictEqual(before);
+});
+
+test('#readPayload reads an event as present again after a scope that erased it rolls back', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+  const sown = await running.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const packetID = sown.kind === 'done' ? sown.value.packetID : '';
+  const eventID = running.history({ subject: { type: 'packet', id: packetID } })[0]?.eventID ?? '';
+
+  const opened = await running
+    .client(ctx.owner, ['garden.erase-in-attempt'])
+    .call('garden.erase-in-attempt', { eventID });
+
+  expect(opened).toStrictEqual({
+    kind: 'done',
+    value: { kind: 'present', payload: { crop: 'bean' } },
+  });
+});
+
+test('#readPayload refuses an event whose append a scope rolled back after reading it', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const opened = await running
+    .client(ctx.owner, ['garden.sow-in-attempt'])
+    .call('garden.sow-in-attempt', { crop: 'bean' });
+
+  expect(opened).toStrictEqual({
+    kind: 'failed',
+    reason: expect.stringMatching(/^open the payload of an event in the log, not /v),
+  });
+});
+
+test('#holds lists a hold whose held event is missing as damaged', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'check' }) },
+  });
+
+  const held = await first.client(ctx.owner, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+  const heldEventID = first.history({ subject: { type: 'hold', id: holdID } })[0]?.eventID ?? '';
+
+  await first.stop();
+
+  dropGardenEvent(ctx.place, heldEventID);
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const holds = running.holds();
+
+  expect(holds).toStrictEqual([
+    {
+      holdID,
+      actor: ctx.owner,
+      operation: 'garden.sow',
+      input: null,
+      reason: `the held payload could not be opened: the core.held event ${heldEventID} is missing from the log`,
+      atMs: ctx.clock.now(),
+    },
+  ]);
+});
+
+test('#settle returns the error of a failed run to the settler and seals only the outcome', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'check' }) },
+  });
+
+  const held = await running
+    .client(ctx.owner, ['garden.sow'])
+    .call('garden.sow', { crop: 'thistle-7b2e' });
+
+  const holdID = held.kind === 'held' ? held.holdID : '';
+
+  const settlement = await running.settle(ctx.owner, holdID, 'approve');
+
+  const settled =
+    running
+      .history({ subject: { type: 'hold', id: holdID } })
+      .find((event) => event.kind === 'core.settled')?.eventID ?? '';
+
+  await running.stop();
+
+  expect({ settlement, sealed: readSealedPayload(ctx.place, settled) }).toStrictEqual({
+    settlement: { kind: 'failed', reason: 'the planter dropped thistle-7b2e' },
+    sealed: {},
+  });
+});
+
+test('#stageImport refuses a hold whose held event is erased', () => {
+  const place = createGardenPlace();
+
+  onTestFinished(() => place.remove());
+
+  const stagedImport = stageGardenImport(place);
+
+  onTestFinished(() => stagedImport.store.close());
+
+  const staged = stagedImport.staged;
+  const holdID = crypto.randomUUID();
+  const heldEventID = crypto.randomUUID();
+
+  staged.transaction((sql, log) => {
+    log.append(sql, {
+      eventID: heldEventID,
+      actorID: 'actor-3f1c',
+      atMs: 1,
+      kind: 'core.held',
+      subject: { type: 'hold', id: holdID },
+      open: { operation: 'garden.sow', actorRole: 'owner' },
+      payload: { input: { crop: 'bean' }, reason: 'check' },
+    });
+
+    log.erase(sql, { eventID: heldEventID }, { actorID: 'actor-3f1c', atMs: 2 });
+  });
+
+  expect(() =>
+    staged.transaction((sql) =>
+      staged.hold(sql, {
+        holdID,
+        heldEventID,
+        actor: { actorID: 'actor-3f1c', role: 'owner' },
+        operation: 'garden.sow',
+        atMs: 1,
+      }),
+    ),
+  ).toThrowWithMessage(
+    Error,
+    `import hold ${holdID} with its held input, not the erased event ${heldEventID}`,
+  );
+});
+
+test('#install reports the refusal of a racing installer, not a failed commit', () => {
+  const place = createGardenPlace();
+
+  onTestFinished(() => place.remove());
+
+  const installed = installGardenAgainstRacer(place, manualClock(Date.UTC(2026, 11, 16, 9)));
+
+  expect(installed).toStrictEqual({
+    kind: 'refused',
+    reason: 'already-installed',
+    detail: 'installation the-racing-installation exists',
+  });
 });

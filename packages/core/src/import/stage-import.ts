@@ -167,6 +167,13 @@ export function stageImport<const Features extends readonly AnyFeature[]>(
         );
       }
 
+      // A rebuild drops the row of an erased held event, so the import refuses to write one.
+      if (log.readPayload(sql, hold.heldEventID).kind === 'erased') {
+        throw new Error(
+          `import hold ${hold.holdID} with its held input, not the erased event ${hold.heldEventID}`,
+        );
+      }
+
       sql.run(
         `INSERT INTO core_holds (hold_id, held_event_id, actor_id, actor_role, operation, at_ms)
          VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (hold_id) DO NOTHING`,

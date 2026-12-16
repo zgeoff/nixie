@@ -1,7 +1,7 @@
 const READ_START = /^\s*(?:select|with|values)\b/iu;
 
 const WRITE_WORD =
-  /\b(?:insert|update|delete|replace|create|drop|alter|pragma|attach|detach|vacuum|reindex|analyze|savepoint|release|begin|commit|rollback)\b/iu;
+  /\b(?:insert|update|delete|replace|create|drop|alter|pragma|attach|detach|vacuum|reindex|analyze|savepoint|release|begin|commit|rollback)\b(?!\s*\()/iu;
 
 // One statement that only reads. A CTE can end in a write, and a second statement could do
 // anything, so either refuses. Quoted text and comments are blanked first, so a semicolon or a

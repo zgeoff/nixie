@@ -23,7 +23,14 @@ export function readHeldPayload(log: EventLog, sql: Sql, heldEventID: string): H
     return { kind: 'damaged', detail: describeError(error) };
   }
 
-  if (read.kind !== 'present') {
+  if (read.kind === 'missing') {
+    return {
+      kind: 'damaged',
+      detail: `the core.held event ${heldEventID} is missing from the log`,
+    };
+  }
+
+  if (read.kind === 'erased') {
     return { kind: 'erased' };
   }
 

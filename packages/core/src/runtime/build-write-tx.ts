@@ -74,8 +74,17 @@ export function buildWriteTx(sql: Sql, scope: TxScope): WriteTx {
       return opened;
     },
     attempt: <T>(work: (inner: WriteTx) => T): Attempt<T> => {
+      // The scope reads through its own copy of the opened payloads, which a roll back discards.
+      const scoped: TxScope = { ...scope, opened: new Map(scope.opened) };
+
       try {
-        const value = sql.savepoint((inner) => runSynchronously(work, buildWriteTx(inner, scope)));
+        const value = sql.savepoint((inner) => runSynchronously(work, buildWriteTx(inner, scoped)));
+
+        scope.opened.clear();
+
+        for (const [eventID, opened] of scoped.opened) {
+          scope.opened.set(eventID, opened);
+        }
 
         return { kind: 'returned', value };
       } catch (error) {

@@ -28,6 +28,8 @@ export interface GardenOperations {
   readonly 'garden.stamp': Operation<StampInput, string>;
   readonly 'garden.read-payload': Operation<EventInput, PayloadOpened>;
   readonly 'garden.fingerprint': Operation<TextsInput, readonly string[]>;
+  readonly 'garden.erase-in-attempt': Operation<EventInput, PayloadOpened>;
+  readonly 'garden.sow-in-attempt': Operation<SowInput, PayloadOpened>;
 }
 
 export interface GardenOptions {
@@ -104,6 +106,10 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
             throw new Error('nettles sting the planter');
           }
 
+          if (input.crop.startsWith('thistle')) {
+            throw new Error(`the planter dropped ${input.crop}`);
+          }
+
           return { packetID };
         },
       }),
@@ -120,19 +126,48 @@ export function garden(options: GardenOptions = {}): Feature<GardenOperations> {
       }),
 
       // Opens any event's payload, so a test can see what readPayload answers.
+      // Erases and reads an event in a scope that then throws, and reads it again after the roll back.
+      'garden.erase-in-attempt': operation({
+        parse: parseEventInput,
+        run: (tx, input: EventInput) => {
+          tx.attempt((inner) => {
+            inner.erase({ eventID: input.eventID });
+            inner.readPayload(input.eventID);
+            throw new Error('the scope rolls back');
+          });
+
+          return tx.readPayload(input.eventID);
+        },
+      }),
+
+      // Sows and reads the packet in a scope that then throws, and reads it again after the roll back.
+      'garden.sow-in-attempt': operation({
+        parse: parseSowInput,
+        run: (tx, input: SowInput) => {
+          let eventID = '';
+
+          tx.attempt((inner) => {
+            eventID = inner.append({
+              kind: 'garden.sown',
+              subject: { type: 'packet', id: inner.newID() },
+              payload: { crop: input.crop },
+            }).eventID;
+
+            inner.readPayload(eventID);
+            throw new Error('the scope rolls back');
+          });
+
+          return tx.readPayload(eventID);
+        },
+      }),
+
       'garden.fingerprint': operation({
         parse: (input: unknown) => parseTexts(input),
         run: (tx, input: TextsInput) => input.texts.map((text) => tx.fingerprint(text)),
       }),
 
       'garden.read-payload': operation({
-        parse: (input: unknown) =>
-          typeof input === 'object' &&
-          input !== null &&
-          'eventID' in input &&
-          typeof input.eventID === 'string'
-            ? { kind: 'valid', input: { eventID: input.eventID } }
-            : { kind: 'invalid', issue: 'send { eventID } naming the event to open' },
+        parse: parseEventInput,
         run: (tx, input: EventInput) => tx.readPayload(input.eventID),
       }),
 
@@ -217,6 +252,19 @@ function parseEraseInput(input: unknown): Parsed<EraseInput> {
   }
 
   return { kind: 'valid', input: { type: input.type, id: input.id } };
+}
+
+function parseEventInput(input: unknown): Parsed<EventInput> {
+  if (
+    typeof input === 'object' &&
+    input !== null &&
+    'eventID' in input &&
+    typeof input.eventID === 'string'
+  ) {
+    return { kind: 'valid', input: { eventID: input.eventID } };
+  }
+
+  return { kind: 'invalid', issue: 'send { eventID } naming the event to open' };
 }
 
 function parseTexts(input: unknown): Parsed<TextsInput> {

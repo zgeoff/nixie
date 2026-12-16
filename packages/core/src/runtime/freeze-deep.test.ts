@@ -20,3 +20,12 @@ test('it leaves an instance of a class unfrozen', () => {
 
   expect(Object.isFrozen(sownAt)).toBe(false);
 });
+
+test('it freezes a mutable value nested inside an already frozen object', () => {
+  const rows = [{ depthCm: 3 }];
+  const value = { rows: Object.freeze(rows) };
+
+  freezeDeep(value);
+
+  expect(Object.isFrozen(rows[0])).toBe(true);
+});

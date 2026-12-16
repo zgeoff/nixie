@@ -371,13 +371,13 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         const settlement: Settlement =
           verdict === 'reject' ? { kind: 'rejected' } : runHeld(sql, row, scopeFor);
 
-        const reason = readSettlementReason(settlement);
-
         buildWriteTx(sql, scopeFor(owner, null)).append({
           kind: CORE_KINDS.settled,
           subject: { type: 'hold', id: holdID },
           open: { operation: row.operation, verdict, outcome: settlement.kind },
-          payload: reason === null ? {} : { reason },
+
+          // The run's error can quote the input and is never erased, so only the settler gets it.
+          payload: {},
         });
 
         // The settled hold needs neither its input nor its reason, which can quote what the actor
@@ -594,16 +594,4 @@ function parseSafely(owned: OwnedOperation, input: JsonValue): Parsed<unknown> {
   } catch (error) {
     return { kind: 'invalid', issue: `the input could not be read: ${describeError(error)}` };
   }
-}
-
-function readSettlementReason(settlement: Settlement): string | null {
-  if (settlement.kind === 'failed') {
-    return settlement.reason;
-  }
-
-  if (settlement.kind === 'invalid') {
-    return settlement.issue;
-  }
-
-  return null;
 }

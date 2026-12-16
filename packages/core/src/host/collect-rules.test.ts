@@ -3,22 +3,39 @@ import { collectRules } from './collect-rules.ts';
 
 test('it collects the rule of each operation and skips an operation left undefined', () => {
   const rules = { 'garden.sow': () => ({ kind: 'allow' }), 'garden.count': undefined };
+  const collected = collectRules(rules, ['garden.sow', 'garden.count']);
+  const names = collected.kind === 'collected' ? [...collected.rules.keys()] : [];
 
-  expect(collectRules(rules, ['garden.sow', 'garden.count'])).toStrictEqual({
-    kind: 'collected',
-    rules: new Map([['garden.sow', rules['garden.sow']]]),
-  });
+  expect(names).toStrictEqual(['garden.sow']);
 });
 
-test('it collects a rule that the policy object inherits, such as a class method', () => {
-  const inherited = { 'garden.sow': () => ({ kind: 'allow' }) };
-  const policy = {};
+interface GardenPolicy {
+  readonly answer: unknown;
+}
 
-  Reflect.setPrototypeOf(policy, inherited);
+test('it collects an inherited method as a rule that runs with its policy as this', () => {
+  const methods = {
+    'garden.sow'(this: GardenPolicy) {
+      return this.answer;
+    },
+  };
 
-  expect(collectRules(policy, ['garden.sow'])).toStrictEqual({
-    kind: 'collected',
-    rules: new Map([['garden.sow', inherited['garden.sow']]]),
+  const policy = { answer: { kind: 'allow' } };
+
+  Reflect.setPrototypeOf(policy, methods);
+
+  const collected = collectRules(policy, ['garden.sow']);
+  const rule = collected.kind === 'collected' ? collected.rules.get('garden.sow') : undefined;
+
+  expect(
+    rule?.({
+      actor: { actorID: 'a', role: 'owner' },
+      operation: 'garden.sow',
+      input: {},
+      nowMs: 0,
+    }),
+  ).toStrictEqual({
+    kind: 'allow',
   });
 });
 

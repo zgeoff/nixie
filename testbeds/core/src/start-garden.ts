@@ -12,7 +12,10 @@ import type {
   Started,
   Store,
 } from '@heynixie/core';
-import { openLocalKeyRing } from '@heynixie/events';
+import { stageImport } from '@heynixie/core/import';
+import type { StagedImport } from '@heynixie/core/import';
+import { openEventLog, openLocalKeyRing } from '@heynixie/events';
+import type { JsonObject } from '@heynixie/events';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { garden } from './garden.ts';
@@ -108,6 +111,85 @@ export function staleGardenProjections(place: GardenPlace): void {
 
   try {
     seedStaleProjections(store);
+  } finally {
+    store.close();
+  }
+}
+
+// Removes one event's row from the log, as a bad restore of the store could.
+export function dropGardenEvent(place: GardenPlace, eventID: string): void {
+  const store = openGardenStore(place);
+
+  try {
+    store.transaction((sql) => sql.run('DELETE FROM events_log WHERE event_id = ?', eventID));
+  } finally {
+    store.close();
+  }
+}
+
+// Opens any event's payload straight from the log, core's own events too, for a test that checks
+// what core sealed.
+export function readSealedPayload(place: GardenPlace, eventID: string): JsonObject | null {
+  const store = openGardenStore(place);
+  const log = openEventLog({ keyRing: openLocalKeyRing(place.rootKey), projections: [] });
+
+  try {
+    return store.transaction((sql) => {
+      const read = log.readPayload(sql, eventID);
+
+      return read.kind === 'present' ? read.payload : null;
+    });
+  } finally {
+    store.close();
+  }
+}
+
+// Stages an import of the garden into a fresh store. The caller closes the store.
+export function stageGardenImport(place: GardenPlace): { store: Store; staged: StagedImport } {
+  const store = openGardenStore(place);
+
+  const staged = stageImport({
+    store,
+    keyRing: openLocalKeyRing(place.rootKey),
+    features: [garden()],
+  });
+
+  if (staged.kind !== 'staged') {
+    store.close();
+    throw new Error(`stage refused: ${staged.reason}`);
+  }
+
+  return { store, staged };
+}
+
+// Installs while another installer finishes first: once install's own transaction has made core's
+// tables, a racing installer's row appears in them, as a second process that committed would leave.
+export function installGardenAgainstRacer(place: GardenPlace, clock: Clock): Installed {
+  const store = openGardenStore(place);
+  let raced = false;
+
+  const racing: Store = {
+    ...store,
+    readCatalog: (sql) => {
+      const catalog = store.readCatalog(sql);
+
+      if (!raced && catalog.some((entry) => entry.name === 'core_installation')) {
+        raced = true;
+
+        sql.run(
+          "INSERT INTO core_installation (singleton, installation_id, created_at_ms, activated_at_ms) VALUES (1, 'the-racing-installation', 1, 1)",
+        );
+      }
+
+      return catalog;
+    },
+  };
+
+  try {
+    return install(
+      { store: racing, keyRing: openLocalKeyRing(place.rootKey), features: [garden()], clock },
+      [{ role: 'owner' }],
+    );
   } finally {
     store.close();
   }
