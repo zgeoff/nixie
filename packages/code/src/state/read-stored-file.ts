@@ -56,7 +56,7 @@ export function readStoredFile(
 
   const paths = payload.payload['paths'];
 
-  const entry = Array.isArray(paths)
+  const entry: unknown = Array.isArray(paths)
     ? paths.find((item) => isRecord(item) && item['file'] === file)
     : undefined;
 

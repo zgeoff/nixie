@@ -1902,7 +1902,7 @@ test('#call answers failed when a prepare read returns a promise', async () => {
     policy: ctx.allowAll,
     options: {
       copier: (scope) => {
-        scope.read(() => Promise.resolve('later'));
+        void scope.read(() => Promise.resolve('later'));
 
         return Promise.resolve();
       },

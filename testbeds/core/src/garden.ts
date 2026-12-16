@@ -33,12 +33,12 @@ interface PhotoInput {
   readonly attachmentID: string;
 }
 
-export type PhotoRead =
+type PhotoRead =
   | { readonly kind: 'present'; readonly text: string }
   | { readonly kind: 'erased' }
   | { readonly kind: 'damaged' };
 
-export interface CopiedPacket {
+interface CopiedPacket {
   readonly crop: string;
   readonly readBy: string;
   readonly context: CallContext;
