@@ -62,6 +62,7 @@
         "@heynixie/core": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/mail": "workspace:*",
+        "@heynixie/runtime": "workspace:*",
         "zod": "catalog:",
       },
     },
@@ -85,8 +86,10 @@
         "@heynixie/evaluator": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/harness-sdk": "workspace:*",
+        "@heynixie/knowledge": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/reminders": "workspace:*",
+        "@heynixie/runtime": "workspace:*",
         "zod": "catalog:",
       },
     },
@@ -97,8 +100,10 @@
         "@heynixie/core": "workspace:*",
         "@heynixie/evaluator": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
-        "@heynixie/notebook": "workspace:*",
+        "@heynixie/knowledge": "workspace:*",
+        "@heynixie/runtime": "workspace:*",
         "@heynixie/voice": "workspace:*",
+        "zod": "catalog:",
       },
     },
     "packages/browser": {
@@ -149,6 +154,14 @@
         "@heynixie/core": "workspace:*",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "packages/knowledge": {
+      "name": "@heynixie/knowledge",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/notebook": "workspace:*",
       },
     },
     "packages/ledger": {
@@ -213,6 +226,14 @@
     },
     "packages/reminders": {
       "name": "@heynixie/reminders",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
+    "packages/runtime": {
+      "name": "@heynixie/runtime",
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
@@ -359,6 +380,8 @@
 
     "@heynixie/harness-sdk": ["@heynixie/harness-sdk@workspace:packages/harness-sdk"],
 
+    "@heynixie/knowledge": ["@heynixie/knowledge@workspace:packages/knowledge"],
+
     "@heynixie/ledger": ["@heynixie/ledger@workspace:packages/ledger"],
 
     "@heynixie/mail": ["@heynixie/mail@workspace:packages/mail"],
@@ -376,6 +399,8 @@
     "@heynixie/purchasing-vault": ["@heynixie/purchasing-vault@workspace:packages/purchasing-vault"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:packages/reminders"],
+
+    "@heynixie/runtime": ["@heynixie/runtime@workspace:packages/runtime"],
 
     "@heynixie/vault": ["@heynixie/vault@workspace:packages/vault"],
 

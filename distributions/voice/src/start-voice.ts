@@ -1,37 +1,9 @@
-import type { Evaluate, Policy } from '@heynixie/core';
-import { assemble, host } from '@heynixie/core';
-import { openMemoryStore } from '@heynixie/fixtures';
-import { notebook } from '@heynixie/notebook';
-import { voice } from '@heynixie/voice';
-import { openFakeSpeech } from '@heynixie/voice/fake';
-import { attachCalls } from './attach-calls.ts';
+import { start } from '@heynixie/runtime';
+import type { VoiceDependencies } from './plan-voice.ts';
+import { planVoice } from './plan-voice.ts';
 
-interface VoiceDependencies {
-  policy: Policy;
-  evaluate: Evaluate;
-}
-
-// what a caller on the phone may reach; remove a line to take it away from every call
-const callOperations: readonly string[] = Object.freeze(['notebook.search', 'voice.hangUp']);
-
-// Notebook and voice in one assistant. Voice declares hang-up before assembly; calls attach after.
 export function startVoice(dependencies: VoiceDependencies) {
-  return host(async (life) => {
-    const store = await life.take(() => openMemoryStore());
-    const speech = await life.take((signal) => openFakeSpeech(signal));
+  const planned = planVoice(dependencies);
 
-    const calls = voice(speech);
-    const notes = notebook(store.space('notes'));
-
-    const app = assemble({
-      policy: dependencies.policy,
-      features: [notes, calls],
-      evaluate: dependencies.evaluate,
-      admit: life.run,
-    });
-
-    await attachCalls(life, calls, app, callOperations);
-
-    return { app, speech, store };
-  });
+  return { ...start(planned.plan), store: planned.store, speech: planned.speech };
 }

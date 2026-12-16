@@ -3,13 +3,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fakeClock } from '@heynixie/fixtures';
 import { z } from 'zod';
+import { buildHeadlessCallers } from './build-headless-callers.ts';
 import { startHeadless } from './start-headless.ts';
 
 async function setupTest() {
   const clock = fakeClock('2030-04-08T08:00:00Z');
   const server = startHeadless(clock);
 
-  const headless = await server.ready;
+  const app = await server.ready;
+
+  const headless = { ...buildHeadlessCallers(app, clock), outbox: server.outbox };
 
   return { clock, server, headless, hourMs: 60 * 60 * 1000 };
 }
@@ -104,7 +107,14 @@ test('it refuses a tick after stop and closes cleanly', async () => {
   const report = await ctx.server.stop();
 
   expect(report).toStrictEqual({ ok: true, cleanupErrors: [] });
-  expect(ctx.headless.tick()).rejects.toThrow();
+
+  const tick = await ctx.headless.tick();
+
+  expect(tick).toStrictEqual({
+    kind: 'stopped',
+    steps: [],
+    reason: 'not admitted: host is stopping',
+  });
 });
 
 test('it reaches no model, harness, evaluator, chat or voice package', () => {
@@ -127,11 +137,11 @@ test('it reaches no model, harness, evaluator, chat or voice package', () => {
   const reached = ['@heynixie/distribution-headless'];
 
   for (const name of reached) {
-    for (const dependency of workspace.get(name) ?? []) {
-      if (!reached.includes(dependency)) {
-        reached.push(dependency);
-      }
-    }
+    const unseen = (workspace.get(name) ?? []).filter(
+      (dependency) => !reached.includes(dependency),
+    );
+
+    reached.push(...unseen);
   }
 
   expect(reached.toSorted()).toStrictEqual([
@@ -139,6 +149,7 @@ test('it reaches no model, harness, evaluator, chat or voice package', () => {
     '@heynixie/distribution-headless',
     '@heynixie/fixtures',
     '@heynixie/mail',
+    '@heynixie/runtime',
     '@zgeoff/std',
     'zod',
   ]);

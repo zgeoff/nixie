@@ -18,9 +18,8 @@ export type FakeSpeech = Speech & {
   dialed: string[];
 };
 
-export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
-  signal?.throwIfAborted();
-
+// A fake line that a plan can hold before start: it answers only once voice listens.
+export function fakeSpeech(): FakeSpeech {
   const live = new Map<string, (end: LineEnd) => void>();
 
   const dialed: string[] = [];
@@ -85,7 +84,7 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
     return { id, done: transcript.promise };
   };
 
-  return Promise.resolve({
+  return {
     answer: (handler) => {
       state.onLine = handler;
 
@@ -126,5 +125,5 @@ export function openFakeSpeech(signal?: AbortSignal): Promise<FakeSpeech> {
     },
     ring,
     dialed,
-  });
+  };
 }

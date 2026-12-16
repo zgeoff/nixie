@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bundles, inert plans and the start that opens, attaches and stops them",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/test-utils/**"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/core": "workspace:*",
+    "zod": "catalog:"
+  }
+}

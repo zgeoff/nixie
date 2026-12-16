@@ -20,8 +20,10 @@
     "@heynixie/evaluator": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
     "@heynixie/harness-sdk": "workspace:*",
+    "@heynixie/knowledge": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
+    "@heynixie/runtime": "workspace:*",
     "zod": "catalog:"
   }
 }

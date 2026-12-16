@@ -20,6 +20,7 @@
     "@heynixie/core": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
     "@heynixie/mail": "workspace:*",
+    "@heynixie/runtime": "workspace:*",
     "zod": "catalog:"
   }
 }
