@@ -8,6 +8,7 @@ function setupTest() {
   const identity = {
     actors: { ownerID: 'owner-1', assistantID: 'assistant-1' },
     eventIDOf: (sequence: number) => `history-${String(sequence)}`,
+    citedEventIDOf: (sequence: number) => `message-${String(sequence)}`,
     erasedAtOf: () => 5000,
     newID: () => {
       next += 1;
@@ -51,7 +52,7 @@ function setupTest() {
   return { identity, item };
 }
 
-test('it writes each version, quote, pin and retirement in v1 order, citing and copying the history', () => {
+test("it writes each version, quote, pin and retirement in v1 order, citing the message's event and copying the history", () => {
   const ctx = setupTest();
   const records = buildMemoryEvents({ items: [ctx.item], refusals: [] }, ctx.identity);
 
@@ -61,7 +62,7 @@ test('it writes each version, quote, pin and retirement in v1 order, citing and 
     [
       'memory.remembered',
       'owner-1',
-      [{ role: 'cites', target: { type: 'event', id: 'history-4' } }],
+      [{ role: 'cites', target: { type: 'event', id: 'message-4' } }],
     ],
     [
       'memory.quoted',
@@ -89,7 +90,7 @@ test('it writes each version, quote, pin and retirement in v1 order, citing and 
       text: 'Prefers tea',
       subject: 'owner',
       untilMs: null,
-      eventIDs: ['history-4'],
+      eventIDs: ['message-4'],
       gist: 'tea',
       topic: 'food',
       triggers: [],
