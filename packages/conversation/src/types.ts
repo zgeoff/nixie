@@ -106,6 +106,7 @@ export interface MessageRow {
   readonly author_kind: string;
   readonly author: string;
   readonly forgotten: boolean;
+  readonly context_id: string | null;
 }
 
 export type OpenedText =

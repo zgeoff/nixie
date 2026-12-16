@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { buildNixieFeatures, openNixieKeyRing } from '@heynixie/nixie';
+import { v1Conversation } from '@heynixie/v1-conversation';
 import { runImport } from '@heynixie/v1-import';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
@@ -15,7 +16,7 @@ if (parsed.kind === 'invalid') {
 
   process.exitCode = 64;
 } else {
-  const outcome = await runImport(parsed.options, [v1Reminders(), v1Notebook()], {
+  const outcome = await runImport(parsed.options, [v1Reminders(), v1Notebook(), v1Conversation()], {
     features: buildNixieFeatures(),
     openKeyRing: openNixieKeyRing,
   });

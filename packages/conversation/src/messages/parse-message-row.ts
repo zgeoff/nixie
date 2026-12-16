@@ -2,7 +2,8 @@ import type { SqlRow } from '@heynixie/core';
 import invariant from 'tiny-invariant';
 import type { MessageRow } from '../types.ts';
 
-export const MESSAGE_COLUMNS = 'message_id, event_id, seq, at_ms, author_kind, author, forgotten';
+export const MESSAGE_COLUMNS =
+  'message_id, event_id, seq, at_ms, author_kind, author, forgotten, context_id';
 
 // conversation_messages declares these columns STRICT, so another shape is a bug.
 export function parseMessageRow(row: SqlRow): MessageRow {
@@ -13,6 +14,7 @@ export function parseMessageRow(row: SqlRow): MessageRow {
   const authorKind = row['author_kind'];
   const author = row['author'];
   const forgotten = row['forgotten'];
+  const contextID = row['context_id'];
 
   invariant(typeof messageID === 'string', 'conversation_messages.message_id is TEXT');
   invariant(typeof eventID === 'string', 'conversation_messages.event_id is TEXT');
@@ -22,6 +24,11 @@ export function parseMessageRow(row: SqlRow): MessageRow {
   invariant(typeof author === 'string', 'conversation_messages.author is TEXT');
   invariant(forgotten === 0 || forgotten === 1, 'conversation_messages.forgotten is 0 or 1');
 
+  invariant(
+    contextID === null || typeof contextID === 'string',
+    'conversation_messages.context_id is TEXT or null',
+  );
+
   return {
     message_id: messageID,
     event_id: eventID,
@@ -30,5 +37,6 @@ export function parseMessageRow(row: SqlRow): MessageRow {
     author_kind: authorKind,
     author,
     forgotten: forgotten === 1,
+    context_id: contextID,
   };
 }

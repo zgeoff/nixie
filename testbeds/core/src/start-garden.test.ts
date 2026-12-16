@@ -1288,6 +1288,22 @@ test('#start returns failed when the build throws a value with no prototype', as
   });
 });
 
+test('#install names the cause when a projection cannot sync', () => {
+  const place = createGardenPlace();
+
+  onTestFinished(() => {
+    place.remove();
+  });
+
+  const installed = installGarden(place, manualClock(0), [garden({ failsReset: true })]);
+
+  expect(installed).toStrictEqual({
+    kind: 'refused',
+    reason: 'migrate',
+    detail: 'failed: garden/packets: the packets projection could not reset',
+  });
+});
+
 test('#install succeeds on a store where an earlier install failed after migrating', () => {
   const place = createGardenPlace();
 

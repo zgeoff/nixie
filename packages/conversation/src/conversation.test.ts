@@ -19,7 +19,7 @@ test('it declares only names, tables and kinds under its own prefix', () => {
     name: 'conversation',
     owner: 'conversation',
     operations: ['conversation.post', 'conversation.read', 'conversation.forget'],
-    kinds: ['conversation.posted', 'conversation.received'],
+    kinds: ['conversation.posted', 'conversation.received', 'conversation.context-imported'],
   });
 });
 

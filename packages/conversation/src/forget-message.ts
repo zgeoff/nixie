@@ -1,13 +1,13 @@
 import type { WriteTx } from '@heynixie/core';
 import { operation } from '@heynixie/core';
 import invariant from 'tiny-invariant';
-import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
+import { CONTEXT_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { MESSAGE_COLUMNS, parseMessageRow } from './messages/parse-message-row.ts';
 import type { ForgetInput, Forgotten, MessageSource } from './types.ts';
 
-// Erases every event about the message, so its text can no longer be read. The message keeps its
-// place, author and time. A delivered message is a copy: forgetting it leaves the record it copied
-// untouched, and the result names that record so the caller can forget it too.
+// Erases every event about the message; it keeps its place, author and time. A delivered copy leaves
+// its source and names it. An imported message also erases what it was copied from and its
+// thread's imported session material, which the earlier system dropped on any forget in the thread.
 export const forgetMessage = operation<ForgetInput, Forgotten>({
   parse(input) {
     if (
@@ -41,7 +41,17 @@ export const forgetMessage = operation<ForgetInput, Forgotten>({
       return { kind: 'already-forgotten' };
     }
 
+    const copies = readImportedCopies(tx, row.message_id, row.context_id);
+
     tx.erase({ subject: { type: MESSAGE_SUBJECT_TYPE, id: input.messageID } });
+
+    if (row.context_id !== null) {
+      tx.erase({ subject: { type: CONTEXT_SUBJECT_TYPE, id: row.context_id } });
+    }
+
+    for (const eventID of copies) {
+      tx.erase({ eventID });
+    }
 
     return {
       kind: 'forgotten',
@@ -49,6 +59,24 @@ export const forgetMessage = operation<ForgetInput, Forgotten>({
     };
   },
 });
+
+function readImportedCopies(tx: WriteTx, messageID: string, contextID: string | null): string[] {
+  return tx
+    .all(
+      `SELECT copied_from FROM conversation_copies
+       WHERE (holder_type = 'message' AND holder_id = ?) OR (holder_type = 'context' AND holder_id = ?)
+       ORDER BY copied_from`,
+      messageID,
+      contextID,
+    )
+    .map((copy) => {
+      const eventID = copy['copied_from'];
+
+      invariant(typeof eventID === 'string', 'conversation_copies.copied_from is TEXT');
+
+      return eventID;
+    });
+}
 
 function readSources(tx: WriteTx, messageID: string, sender: string): MessageSource[] {
   return tx

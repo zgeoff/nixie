@@ -7,8 +7,8 @@ import { buildReminderTimer } from './build-reminder-timer.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
 
 // One transaction erases the timer, every event about the reminder, the message it delivered and
-// the imported v1 records it came from. Imported v1 conversation turns that mention it stay: no
-// operation erases imported conversation history in this release.
+// the imported v1 records it came from. Imported v1 conversation turns that mention it stay until
+// the owner forgets them.
 export function buildForgetReminder(
   timers: Timers,
 ): Operation<ReminderIDInput, ForgetReminderOutput> {

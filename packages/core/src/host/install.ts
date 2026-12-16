@@ -2,6 +2,7 @@ import { describeError } from '../describe-error.ts';
 import { systemClock } from '../system-clock.ts';
 import type { Actor, AnyFeature, InstallPlan, Installed, Sql } from '../types.ts';
 import { buildHost } from './build-host.ts';
+import { describeSyncFailure } from './describe-sync-failure.ts';
 import { migrateThenFinish } from './migrate-then-finish.ts';
 import type { Finish, MigratedThen } from './migrate-then-finish.ts';
 import { PARTIAL_STORE, readInstallation } from './read-installation.ts';
@@ -94,7 +95,7 @@ export function install<const Features extends readonly AnyFeature[]>(
             value: {
               kind: 'refused',
               reason: 'migrate',
-              detail: `projection ${synced.owner}/${synced.name} could not sync`,
+              detail: describeSyncFailure(synced),
             },
           };
         }
