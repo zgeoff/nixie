@@ -527,6 +527,7 @@ async function handleRequest(
             reason: 'tab_gone' as const,
             origin: null,
             hasFilled: false,
+            stoppedAt: 'checks' as const,
             report: null,
           })
         : fillTab(fill.tab, tab, fill, fillOptions);

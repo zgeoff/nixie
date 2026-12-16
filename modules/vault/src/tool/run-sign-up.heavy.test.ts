@@ -27,6 +27,7 @@ async function setupTest() {
       reason: 'no_field',
       origin: 'https://library.example.org',
       hasFilled: false,
+      stoppedAt: 'checks',
       report: null,
     };
   };
@@ -163,6 +164,7 @@ test.each<{ title: string; reply: ComputerReply }>([
       reason: 'failed',
       origin: 'https://library.example.org',
       hasFilled: true,
+      stoppedAt: 'typing',
       report: null,
     },
   },
@@ -174,6 +176,7 @@ test.each<{ title: string; reply: ComputerReply }>([
       reason: 'stale_element',
       origin: 'https://library.example.org',
       hasFilled: true,
+      stoppedAt: 'typing',
       report: null,
     },
   },

@@ -432,6 +432,7 @@ test.each([
     reason: row.reason,
     origin: 'https://library.example.org',
     hasFilled: false,
+    stoppedAt: 'checks',
     report: null,
   };
 
@@ -446,12 +447,32 @@ test.each([
 });
 
 test.each([
-  { reason: 'origin_mismatch', hasFilled: false, says: 'so nothing was filled' },
-  { reason: 'page_changed', hasFilled: false, says: 'so nothing was filled' },
-  { reason: 'stale_element', hasFilled: false, says: 'so nothing was filled' },
-  { reason: 'origin_mismatch', hasFilled: true, says: 'so the fill stopped before the submit' },
-  { reason: 'page_changed', hasFilled: true, says: 'so the fill stopped before the submit' },
-  { reason: 'stale_element', hasFilled: true, says: 'so the fill stopped before the submit' },
+  {
+    reason: 'origin_mismatch',
+    hasFilled: false,
+    stoppedAt: 'checks',
+    says: 'so nothing was filled',
+  },
+  { reason: 'page_changed', hasFilled: false, stoppedAt: 'checks', says: 'so nothing was filled' },
+  { reason: 'stale_element', hasFilled: false, stoppedAt: 'checks', says: 'so nothing was filled' },
+  {
+    reason: 'origin_mismatch',
+    hasFilled: true,
+    stoppedAt: 'typing',
+    says: 'so the fill stopped before the submit',
+  },
+  {
+    reason: 'page_changed',
+    hasFilled: true,
+    stoppedAt: 'typing',
+    says: 'so the fill stopped before the submit',
+  },
+  {
+    reason: 'stale_element',
+    hasFilled: true,
+    stoppedAt: 'typing',
+    says: 'so the fill stopped before the submit',
+  },
 ] as const)(
   'it says "$says" when the guest refuses with $reason and hasFilled $hasFilled',
   async (row) => {
@@ -464,6 +485,7 @@ test.each([
       reason: row.reason,
       origin: 'https://library.example.org',
       hasFilled: row.hasFilled,
+      stoppedAt: row.stoppedAt,
       report: null,
     };
 
@@ -490,6 +512,7 @@ test('it keeps the fill report in the reason of a refusal', async () => {
     reason: 'no_field',
     origin: 'https://library.example.org',
     hasFilled: false,
+    stoppedAt: 'checks',
     report,
   };
 

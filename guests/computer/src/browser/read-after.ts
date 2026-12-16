@@ -44,7 +44,7 @@ export async function readAfter(id: string, tab: Tab, after: AfterFill): Promise
   });
 
   if (read.kind === 'failed') {
-    return refuseFill('failed', after.origin, null, true);
+    return refuseFill('failed', after.origin, null, { hasFilled: true, stoppedAt: 'after_click' });
   }
 
   const hasPasswordField = await probePasswordField(page);

@@ -2,11 +2,13 @@ import type { JSONObject } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
 import type { DirectResult, Prepared, ToolRun } from '@heynixie/tools/definition';
 import {
+  dollarMark,
   findCurrencyDigits,
   isSameMoney,
   parseMoneyAmount,
   parseMoneyTotal,
 } from '@heynixie/wire/computer';
+import { readUnconfirmedRepeat } from '../read/read-unconfirmed-repeat';
 import { buildCharge } from './build-charge';
 import { payArguments } from './pay-arguments';
 import { isCardFacts, readPayCard } from './read-pay-card';
@@ -66,6 +68,12 @@ export async function preparePayCall(
   const charged =
     charge.chargedMicros === null ? null : `${(charge.chargedMicros / 1_000_000).toFixed(2)} USD`;
 
+  const repeated = await readUnconfirmedRepeat(options.context, {
+    merchant: tab.host,
+    amountMicros: charge.amountMicros,
+    currency,
+  });
+
   const window: JSONObject = {
     account: card.account,
     origin: tab.origin,
@@ -97,6 +105,11 @@ export async function preparePayCall(
     currency,
   });
 
+  // a page in bare dollars proves the sum but not which dollar, so a call that names one worth less
+  // than the US dollar could pass a rule's limit for more than the card pays
+  const isOtherDollar =
+    tab.total !== null && parseMoneyTotal(tab.total)?.currency === dollarMark && currency !== 'USD';
+
   return {
     destinations: [tab.host],
     entryGroup: card.groupShortID,
@@ -104,9 +117,12 @@ export async function preparePayCall(
     expectURL: tab.url,
     expectWindow: window,
 
-    // a call that fills the secret of a locked card asks whatever a rule says, and takes the
-    // user's fresh tap, because only that tap opens the secret
-    ...(card.isLocked ? { alwaysAsk: true } : {}),
+    // a locked card's call asks whatever a rule says, because only the user's fresh tap opens the
+    // secret. So does a repeat of an unconfirmed purchase, which may have charged the card, and a
+    // call on a page whose total doesn't pin the declared amount.
+    ...(card.isLocked || repeated !== null || tab.total === null || isOtherDollar
+      ? { alwaysAsk: true }
+      : {}),
   };
 }
 

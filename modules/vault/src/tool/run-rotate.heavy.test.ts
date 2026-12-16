@@ -243,6 +243,7 @@ test('it keeps the old password out of a refusal whose report echoes it after th
       reason: 'no_field',
       origin: 'https://library.example.org',
       hasFilled: false,
+      stoppedAt: 'checks',
       report: { ...ctx.report, error: `the page said ${ctx.old}` },
     };
   };

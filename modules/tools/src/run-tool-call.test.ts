@@ -5092,6 +5092,37 @@ test('it names the effect that always asks in a held call', async () => {
   ]);
 });
 
+test('it says the call itself always asks when its prepare step asks with no effect that does', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'notes_send',
+        execution: 'queued',
+        declaration: { effects: ['send'] },
+        prepare: () => Promise.resolve({ destinations: [], alwaysAsk: true }),
+      }),
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_send', input: { query: 'hello' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      tools: ['notes_send'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: expect.stringMatching(/ Held because this call always asks, whatever a rule says\.$/u),
+    },
+  ]);
+});
+
 test('it names the effect of the snapshot declaration that always asks in a held call', async () => {
   const ctx = await setupTest({
     tools: [

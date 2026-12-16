@@ -19,6 +19,9 @@ export interface Tab {
   readonly requests: string[];
   readonly consoleLines: string[];
 
+  // the fetch and XHR requests of the page that have not finished yet
+  pendingFetches: number;
+
   // true from a card fill until the page has no card field that still holds a value
   holdsCard: boolean;
 }
@@ -37,7 +40,7 @@ export interface BrowserState {
 
 // How far a fill got, so a fill that throws or times out says whether it may have typed or submitted
 export interface FillProgress {
-  // set just before the first value is typed
+  // set once a value may have reached a field
   hasFilled: boolean;
 
   // set just before the submit control is pressed

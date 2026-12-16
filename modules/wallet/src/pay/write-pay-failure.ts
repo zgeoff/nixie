@@ -37,6 +37,7 @@ export async function writePayFailure(
       account: failure.account,
       origin: reply.origin,
       outcome: reply.ok ? 'filled' : reply.reason,
+      stoppedAt: reply.ok ? null : reply.stoppedAt,
       report,
       dump,
     },

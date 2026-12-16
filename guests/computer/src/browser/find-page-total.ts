@@ -1,4 +1,4 @@
-import { buildMoneyTotal } from '@heynixie/wire/computer';
+import { buildMoneyTotal, dollarMark } from '@heynixie/wire/computer';
 
 const labelPattern =
   /(?:^|[^a-z])(?:grand total|order total|total due|total to pay|total amount|total price|amount due|amount to pay|due today|total today|to pay|total)(?![a-z])/giu;
@@ -47,8 +47,8 @@ export function findPageTotal(text: string): string | null {
   return totals.size === 1 ? (candidates[0]?.total ?? null) : null;
 }
 
-// Symbols that only one currency uses. A symbol that several currencies share, such as `$`, is
-// absent on purpose: a total in one counts as no total found.
+// Symbols that only one currency uses. A bare `$` reads as the dollar mark, which the call's declared
+// currency names. `¥` stays unread, because its currencies differ in their digits.
 const symbolCurrencies: Readonly<Record<string, string>> = {
   US$: 'USD',
   CA$: 'CAD',
@@ -79,7 +79,7 @@ const markAlternatives = [...Object.keys(symbolCurrencies), ...sharedSymbols]
 const numberPattern = String.raw`\d{1,3}(?:[   .,]\d{3})+(?:[.,]\d{1,3})?|\d+(?:[.,]\d{1,3})?`;
 
 const amountPattern = new RegExp(
-  String.raw`(?:(?<before>[A-Z]{3}|${markAlternatives})\s?)?(?<number>${numberPattern})(?:\s?(?<after>[A-Z]{3}|${markAlternatives}))?`,
+  String.raw`(?:(?<before>[A-Z]{3}|${markAlternatives})\s?)?(?<number>${numberPattern})(?:\s?(?<after>[A-Z]{3}(?![A-Za-z])|${markAlternatives}))?`,
   'gu',
 );
 
@@ -90,7 +90,7 @@ const centsPattern = /[.,]\d{2}$/u;
 
 function collectCandidates(text: string): Candidate[] {
   const amounts = [...text.matchAll(amountPattern)].map((found) => ({
-    mark: found.groups?.['before'] ?? found.groups?.['after'],
+    mark: pickMark(found.groups?.['before'], found.groups?.['after']),
     amount: found.groups?.['number'] ?? '',
   }));
 
@@ -107,7 +107,21 @@ function collectCandidates(text: string): Candidate[] {
 
 const isoCodes = new Set(Intl.supportedValuesOf('currency'));
 
+// An ISO code names the currency outright, so it wins over a symbol on the other side, as in
+// `$8.00 CAD`
+function pickMark(before: string | undefined, after: string | undefined): string | undefined {
+  if (after !== undefined && isoCodes.has(after)) {
+    return after;
+  }
+
+  return before ?? after;
+}
+
 function toCurrency(mark: string): string | null {
+  if (mark === '$') {
+    return dollarMark;
+  }
+
   const symbol = symbolCurrencies[mark];
 
   if (symbol !== undefined) {
