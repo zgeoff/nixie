@@ -20,7 +20,7 @@ function setupTest() {
   const lines: string[] = [];
 
   const usage =
-    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+    'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
   // Writes each named rules file into a folder of the test's own, and returns the folder.
   const makeRulesDir = (files: Readonly<Record<string, string>>) => {
@@ -78,7 +78,30 @@ test('it refuses a known command followed by another argument with the usage lin
   });
 });
 
-test('it refuses to start with a model set, since this build has no sandbox for its guest', async () => {
+test('it refuses to start a model until the owner can see and undo what it remembers, and reaches no impd', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start'], Promise.resolve(), {
+    NIXIE_MODEL_API: 'anthropic-messages',
+    NIXIE_MODEL: 'garden-model-1',
+    NIXIE_MODEL_BASE_URL: 'https://models.example.test',
+    NIXIE_MODEL_EFFORT: 'medium',
+    NIXIE_MODEL_KEY_PATH: '/nonexistent/model-key',
+    NIXIE_MODEL_CONTEXT_WINDOW: '200000',
+    NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+    NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
+    NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused model: nixie runs no model until the owner can see and undo what it remembers; unset NIXIE_MODEL_API to start nixie without a model',
+    ],
+  });
+});
+
+test('it refuses incomplete model settings with the usage line, naming what is missing', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['start'], Promise.resolve(), {
@@ -86,9 +109,9 @@ test('it refuses to start with a model set, since this build has no sandbox for 
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
-    code: 1,
+    code: 2,
     lines: [
-      'refused model: nixie runs no model until the owner can see and undo what it remembers; unset NIXIE_MODEL_API to start nixie without a model',
+      `${ctx.usage}; NIXIE_MODEL_API is set, so set NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too`,
     ],
   });
 });

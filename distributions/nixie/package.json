@@ -25,6 +25,7 @@
     "@heynixie/notebook": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
+    "@heynixie/sandbox-imp": "workspace:*",
     "@heynixie/scheduling": "workspace:*",
     "@heynixie/skills": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",

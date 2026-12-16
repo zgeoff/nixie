@@ -9,6 +9,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { installNixie } from '../install-nixie.ts';
+import { writeReleaseBundle } from '../release/write-release-bundle.ts';
 import { startNixie } from '../start-nixie.ts';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { startNixieModel } from './start-nixie-model.ts';
@@ -40,10 +41,14 @@ async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
 
   const sandboxes = await setupTestSandboxes(() => ({ path: socketPath }));
 
-  const guestEntry = Bun.fileURLToPath(import.meta.resolve('@heynixie/model-provider/guest-main'));
+  // the guest the image ships, built by the release build itself
+  const bundleDir = await mkdtemp(join(tmpdir(), 'nixie-guest-'));
 
-  const built = await Bun.build({ entrypoints: [guestEntry], target: 'bun' });
-  const guestBytes = await built.outputs[0]?.arrayBuffer();
+  onTestFinished(() => rm(bundleDir, { recursive: true, force: true }));
+
+  await writeReleaseBundle(bundleDir);
+
+  const guestBytes = await Bun.file(join(bundleDir, 'model-guest.js')).arrayBuffer();
 
   const failures: ModelSandboxFailure[] = [];
 
@@ -83,7 +88,7 @@ async function setupTest(options: { readonly isDestroyBroken?: boolean } = {}) {
       },
     },
     image: TEST_IMAGE,
-    guestScript: new Uint8Array(guestBytes ?? new ArrayBuffer(0)),
+    guestScript: new Uint8Array(guestBytes),
     clock: systemClock,
     contextWindow: 200_000,
     onFailure: (failure) => {

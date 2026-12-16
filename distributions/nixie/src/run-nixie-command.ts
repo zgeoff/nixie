@@ -1,6 +1,9 @@
 import { isTimeZone } from '@heynixie/tasks';
+import { nixieGrants } from './build-nixie-features.ts';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { installNixie } from './install-nixie.ts';
+import { pickModelSettings } from './model-guest/pick-model-settings.ts';
+import { startModelFromSettings } from './model-guest/start-model-from-settings.ts';
 import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
 import type { NixieRule } from './rules/types.ts';
@@ -16,7 +19,7 @@ export interface CommandIO {
 }
 
 const usage =
-  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; nixie check-encoder, with NIXIE_ENCODER_DIR set';
+  'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; NIXIE_OWNER_ZONE (default UTC) sets the zone of task schedules, and NIXIE_DEFINITIONS_DIR and NIXIE_OWNER_NAME shape the prompt the model gets; NIXIE_MODEL_API turns the model on, with NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL (default api_key), NIXIE_MODEL_KEY_PATH, NIXIE_MODEL_CONTEXT_WINDOW, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH and NIXIE_MODEL_IMAGE; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
 // Returns the process exit code: 0 done, 1 refused, failed or stopped with cleanup pending, 2 a
 // usage mistake.
@@ -89,9 +92,16 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return installed.kind === 'installed' ? 0 : 1;
   }
 
-  // A model may run only once the owner sees and can undo each memory it writes (decision 0008), so
-  // start refuses a model setting until memory notices land.
-  if (io.env['NIXIE_MODEL_API'] !== undefined) {
+  const modelSettings = pickModelSettings(io.env);
+
+  if (modelSettings.kind === 'invalid') {
+    io.print(`${usage}; ${modelSettings.issue}`);
+
+    return 2;
+  }
+
+  // A model may run only once the owner sees and can undo each memory it writes (decision 0008).
+  if (modelSettings.kind === 'set' && !isNoticeGranted()) {
     io.print(
       'refused model: nixie runs no model until the owner can see and undo what it remembers; unset NIXIE_MODEL_API to start nixie without a model',
     );
@@ -105,9 +115,22 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 1;
   }
 
-  const started = await startNixie({ ...config, rules });
+  const model =
+    modelSettings.kind === 'set'
+      ? await startModelFromSettings(modelSettings.settings, dataPath, (failure) => {
+          io.print(
+            `model sandbox ${failure.sessionID} failed to ${failure.action}: ${String(failure.error)}`,
+          );
+        })
+      : undefined;
+
+  const deps = model === undefined ? {} : { model: model.model };
+
+  const started = await startNixie({ ...config, rules }, deps);
 
   if (started.kind === 'failed') {
+    await model?.stop();
+
     io.print(`start failed at ${started.step}: ${started.error}`);
 
     return 1;
@@ -126,6 +149,8 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   await io.stopRequested;
 
   const shutdown = await started.stop();
+
+  await model?.stop();
 
   io.print(`stopped; closed ${shutdown.closed.join(', ')}`);
 
@@ -217,4 +242,12 @@ function readPromptConfig(env: Env): Pick<NixieConfig, 'definitionsDir' | 'owner
     ...(definitionsDir === undefined ? {} : { definitionsDir }),
     ...(ownerName === undefined ? {} : { ownerName }),
   };
+}
+
+const NOTICE_OPERATIONS = ['memory.notices', 'memory.undo'];
+
+function isNoticeGranted(): boolean {
+  const ownerOperations: readonly string[] = nixieGrants.owner;
+
+  return NOTICE_OPERATIONS.every((operation) => ownerOperations.includes(operation));
 }
