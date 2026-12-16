@@ -76,7 +76,7 @@ export interface ItemContent extends Labels {
   readonly eventIDs: readonly string[];
 }
 
-export interface RememberedPayload extends ItemContent {
+interface RememberedPayload extends ItemContent {
   readonly itemID: string;
   readonly isPinned: boolean;
 
@@ -85,7 +85,7 @@ export interface RememberedPayload extends ItemContent {
   readonly version?: number;
 }
 
-export interface EditedPayload extends ItemContent {
+interface EditedPayload extends ItemContent {
   readonly version: number;
 }
 
@@ -93,7 +93,7 @@ export type MemoryEvent =
   | { readonly kind: 'memory.remembered'; readonly payload: RememberedPayload }
   | { readonly kind: 'memory.edited'; readonly payload: EditedPayload }
   | { readonly kind: 'memory.retired'; readonly payload: { readonly isLapse: boolean } }
-  | { readonly kind: 'memory.restored'; readonly payload: Readonly<Record<never, never>> }
+  | { readonly kind: 'memory.restored'; readonly payload: Readonly<Record<string, never>> }
   | { readonly kind: 'memory.pinned'; readonly payload: { readonly isPinned: boolean } }
   | { readonly kind: 'memory.quoted'; readonly payload: { readonly quote: string } };
 
@@ -112,7 +112,7 @@ export interface ItemRow {
 }
 
 // Each refusal names what blocked the call and how to get past it.
-export type RefusalCode =
+type RefusalCode =
   | 'NOT_FOUND'
   | 'STALE_VERSION'
   | 'UNKNOWN_EVENT'
@@ -129,7 +129,7 @@ export interface Refused {
   readonly message: string;
 }
 
-export interface Written {
+interface Written {
   readonly kind: 'written';
   readonly itemID: string;
   readonly shortID: string;

@@ -22,7 +22,7 @@ export interface SearchResult {
   readonly fallback?: SearchFallback;
 }
 
-export interface PendingText {
+interface PendingText {
   readonly itemID: string;
   readonly contentEventID: string;
   readonly text: string;

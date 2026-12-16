@@ -126,7 +126,7 @@ function readIdentity(target: StagedStore, newID: () => string) {
 
 function readRowCount(source: V1Source, table: string): number {
   const row = source.get(`SELECT count(*) AS rows FROM ${table}`);
-  const rows = typeof row === 'object' && row !== null ? Reflect.get(row, 'rows') : 0;
+  const rows: unknown = typeof row === 'object' && row !== null ? Reflect.get(row, 'rows') : 0;
 
   return typeof rows === 'number' ? rows : 0;
 }

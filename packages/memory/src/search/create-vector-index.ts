@@ -1,11 +1,11 @@
 import { STORED_MAX, STORED_RANGE, STORED_WIDTH } from '../constants.ts';
 
-export interface VectorMatch {
+interface VectorMatch {
   readonly key: string;
   readonly similarity: number;
 }
 
-export interface VectorQuery {
+interface VectorQuery {
   readonly limit: number;
   readonly minSimilarity: number;
   readonly excludedKeys?: readonly string[];
