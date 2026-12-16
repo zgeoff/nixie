@@ -5,13 +5,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    "./test-utils": "./src/test-utils/index.ts",
+    "./guest-main": "./src/guest/main.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "catalog:",
+    "@heynixie/wire": "workspace:*",
     "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:"
   }
