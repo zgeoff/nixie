@@ -42,6 +42,8 @@ export const DEFAULT_RECALL_LIMIT = 20;
 export const MAX_RECALL_LIMIT = 50;
 export const MAX_QUERY_LENGTH = 2000;
 export const DEFAULT_PINNED_CORE_TOKENS = 2000;
+export const DEFAULT_NOTICE_LIMIT = 50;
+export const MAX_NOTICE_LIMIT = 200;
 export const LAPSE_EVERY_MS = 60_000;
 export const ENCODE_EVERY_MS = 2000;
 
