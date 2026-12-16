@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { dirname, join } from 'node:path';
 import { nixieSchema } from '@heynixie/db/migration';
-import { startPreviewBuild } from '../start-preview-build';
 import { readTestBundle } from '../test-utils/read-test-bundle';
 import { testBuildIDs } from '../test-utils/test-build-ids';
 import { readDevicePreviewBuild } from './read-device-preview-build';
@@ -26,7 +25,10 @@ test.each([
 
   const directory = dirname(bundle.entry);
 
-  const preview = await readDevicePreviewBuild(startPreviewBuild);
+  const preview = await readDevicePreviewBuild(() =>
+    Promise.reject(new Error('the test prep builds the preview, so the test only reads it')),
+  );
+
   const script = await Bun.file(join(directory, 'screen.js')).bytes();
   const styles = await Bun.file(join(directory, 'screen.css')).bytes();
   const originalScript = await Bun.file(join(preview, 'screen.js')).bytes();
