@@ -8,6 +8,8 @@ export type {
 } from '../../runtime/build-reminder-operations';
 
 export { buildReminderOperations } from '../../runtime/build-reminder-operations';
+export type { RecordStatus, RecordStatusRange } from '../../record/read-record-statuses';
+export { readRecordStatuses } from '../../record/read-record-statuses';
 export { readPendingDeliveries } from '../../runtime/read-pending-deliveries';
 export type { DeliveryPass } from '../../runtime/run-delivery-pass';
 export { runDeliveryPass } from '../../runtime/run-delivery-pass';

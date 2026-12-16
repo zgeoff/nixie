@@ -1,6 +1,6 @@
-import type { Operation, Parsed } from '@heynixie/handoff/runtime';
-import type { ErasableFields, Log } from '@heynixie/log/records';
-import { readRecords } from '@heynixie/log/records';
+import type { Operation, Parsed, RecordStatus } from '@heynixie/handoff/runtime';
+import { readRecordStatuses } from '@heynixie/handoff/runtime';
+import type { Log } from '@heynixie/log/records';
 import { isRecord } from '@zgeoff/std';
 
 export interface HistoryInput {
@@ -30,7 +30,7 @@ export interface HistoryOperationDeps {
   readonly log: Log;
 }
 
-const contentByStatus: Readonly<Record<ErasableFields['status'], HistoryContent>> = {
+const contentByStatus: Readonly<Record<RecordStatus['status'], HistoryContent>> = {
   none: 'none',
   readable: 'readable',
   shredded: 'forgotten',
@@ -44,17 +44,13 @@ export function buildHistoryOperations(deps: HistoryOperationDeps): HistoryOpera
     'history.read': {
       parse: parseHistoryInput,
       run: async (input) => {
-        const read = await readRecords(deps.log, {
-          afterSequence: input.afterSequence,
-          limit: input.limit,
-          order: 'oldest',
-        });
+        const read = await readRecordStatuses(deps.log, input);
 
         return {
-          records: read.map((entry) => ({
-            sequence: entry.record.sequence,
-            kind: entry.record.kind,
-            content: contentByStatus[entry.record.erasable.status],
+          records: read.map((record) => ({
+            sequence: record.sequence,
+            kind: record.kind,
+            content: contentByStatus[record.status],
           })),
         };
       },

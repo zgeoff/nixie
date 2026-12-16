@@ -7,6 +7,7 @@ export { decodeAttachment } from '../../record/decode-attachment';
 export { JSON_OBJECT_SCHEMA } from '../../utils/json-object-schema';
 export { logProjections } from '../../record/log-projections';
 export { parseJSONObject } from '../../record/parse-json-object';
+export { decodeErasable } from '../../record/decode-erasable';
 export { readRecordKeys } from '../../record/read-record-keys';
 export { MissingDefinitionsError } from '../../record/missing-definitions-error';
 export type { ReadRecordsOptions } from '../../record/read-records';

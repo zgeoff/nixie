@@ -3,6 +3,7 @@ import type { Destination } from '@heynixie/handoff/runtime';
 import { createWorkingCopy } from '@heynixie/handoff/takeover';
 import { buildTestDestination, startTestSource } from '@heynixie/handoff/test-utils';
 import { makeErasureRunner } from '@heynixie/log/erasure';
+import { decisionContexts, writeRecords } from '@heynixie/log/records';
 import {
   buildTestErasable,
   buildTestErasureEffects,
@@ -383,6 +384,57 @@ test('it reads v1 history for the operator, a forgotten message as forgotten and
         { sequence: lost, kind: 'owner_message', content: 'forgotten' },
       ],
     },
+  });
+});
+
+test('it reads history whose decision names a feature this host never loaded', async () => {
+  const ctx = await setupTest();
+
+  onTestFinished(() => {
+    decisionContexts.set([]);
+  });
+
+  decisionContexts.set(['orchard']);
+
+  const [record] = await writeRecords(ctx.source.log, [
+    {
+      kind: 'tool_called',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      contentSource: 'owner',
+      decision: {
+        outcome: 'allow',
+        stage: 2,
+        rule: null,
+        inputs: {
+          toolList: ['garden.water'],
+          context: 'orchard',
+          definitionID: null,
+          sources: ['owner'],
+          turnMessageSequence: null,
+        },
+      },
+      erasable: { text: 'Water the pear trees.' },
+    },
+  ]);
+
+  invariant(record !== undefined);
+
+  await ctx.source.stop();
+
+  decisionContexts.set([]);
+
+  await ctx.createWorkingCopy();
+
+  const host = await ctx.startHost();
+
+  const result = await host
+    .client({ id: 'operator-1', role: 'operator' }, ['history.read'])
+    .call('history.read', { afterSequence: record.sequence - 1, limit: 1 });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    value: { records: [{ sequence: record.sequence, kind: 'tool_called', content: 'readable' }] },
   });
 });
 

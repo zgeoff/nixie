@@ -165,10 +165,14 @@ async function runCall<Shapes extends ShapeMap<Shapes>, Name extends keyof Shape
     input: parsed.input,
   };
 
+  const answered = new AbortController();
+
   const decision = await Promise.race([
     askPolicy(() => attempt.policy(call)),
-    readStopped(attempt.signal),
-  ]);
+    readStopped(attempt.signal, answered.signal),
+  ]).finally(() => {
+    answered.abort();
+  });
 
   if (decision.kind === 'stopped' || attempt.signal.aborted) {
     return { kind: 'stopped' };
@@ -218,8 +222,12 @@ function pickDecision(answer: unknown): Decision {
   };
 }
 
-// Resolves once stop begins, so a caller still waiting on its policy answers stopped.
-function readStopped(signal: AbortSignal): Promise<{ readonly kind: 'stopped' }> {
+// Resolves once stop begins, so a caller still waiting on its policy answers stopped. The listener
+// goes once the call is answered, so finished calls leave none behind.
+function readStopped(
+  signal: AbortSignal,
+  answered: AbortSignal,
+): Promise<{ readonly kind: 'stopped' }> {
   const stopped = Promise.withResolvers<{ readonly kind: 'stopped' }>();
 
   if (signal.aborted) {
@@ -231,7 +239,7 @@ function readStopped(signal: AbortSignal): Promise<{ readonly kind: 'stopped' }>
     () => {
       stopped.resolve({ kind: 'stopped' });
     },
-    { once: true },
+    { once: true, signal: answered },
   );
 
   return stopped.promise;
