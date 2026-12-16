@@ -7,9 +7,10 @@ import { collectImportedLinks } from './collect-imported-links.ts';
 export const messagesProjection: Projection = {
   owner: 'conversation',
   name: 'messages',
-  version: '3',
+  version: '4',
   kinds: [POSTED_KIND, RECEIVED_KIND, CONTEXT_IMPORTED_KIND],
   reset(sql) {
+    sql.run('DELETE FROM conversation_posts');
     sql.run('DELETE FROM conversation_copies');
     sql.run('DELETE FROM conversation_deliveries');
     sql.run('DELETE FROM conversation_sources');
@@ -86,6 +87,15 @@ function writeMessage(
     }
   }
 
+  if (author.kind === 'actor' && author.keyDigest !== null) {
+    sql.run(
+      'INSERT INTO conversation_posts (actor_id, key_digest, message_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+      author.name,
+      author.keyDigest,
+      event.subject.id,
+    );
+  }
+
   if (author.kind === 'sender') {
     sql.run(
       'INSERT INTO conversation_deliveries (sender, key_digest, message_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
@@ -97,12 +107,18 @@ function writeMessage(
 }
 
 type Author =
-  | { readonly kind: 'actor'; readonly name: string }
+  | { readonly kind: 'actor'; readonly name: string; readonly keyDigest: string | null }
   | { readonly kind: 'sender'; readonly name: string; readonly keyDigest: string };
 
 function readAuthor(event: EventEnvelope): Author {
   if (event.kind === POSTED_KIND) {
-    return { kind: 'actor', name: event.actorID };
+    const postKey = event.open?.['keyDigest'];
+
+    return {
+      kind: 'actor',
+      name: event.actorID,
+      keyDigest: typeof postKey === 'string' ? postKey : null,
+    };
   }
 
   const sender = event.open?.['sender'];

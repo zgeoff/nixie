@@ -11,6 +11,8 @@ export {
 } from './constants.ts';
 
 export { notebook } from './notebook.ts';
+export { NOTEBOOK_TOOL_SPECS } from './tools/notebook-tool-specs.ts';
+export type { NotebookToolSpec } from './tools/notebook-tool-specs.ts';
 export { parseNotebookEvent } from './state/parse-notebook-event.ts';
 
 export type {

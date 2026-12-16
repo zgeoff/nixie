@@ -13,6 +13,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@heynixie/api": "workspace:*",
     "@heynixie/conversation": "workspace:*",
     "@heynixie/core": "workspace:*",
     "@heynixie/encoder-onnx": "workspace:*",
@@ -30,6 +31,8 @@
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/contract": "workspace:*",
+    "@orpc/client": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

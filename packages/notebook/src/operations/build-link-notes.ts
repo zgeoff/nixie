@@ -21,7 +21,7 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
       const from = readVisibleNote(tx, input.fromNoteID);
 
       if (from === undefined || from.state === 'forgotten') {
-        return { kind: 'not-found', which: 'from' };
+        return { kind: 'not-found', which: 'from', noteIDs: [] };
       }
 
       let to: LinkTarget = input.to;
@@ -30,11 +30,11 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
         const target = readVisibleNote(tx, to.noteID);
 
         if (target === undefined || target.state === 'forgotten') {
-          return { kind: 'not-found', which: 'to' };
+          return { kind: 'not-found', which: 'to', noteIDs: [from.note_id] };
         }
 
         if (target.note_id === from.note_id) {
-          return { kind: 'same-note' };
+          return { kind: 'same-note', noteIDs: [from.note_id] };
         }
 
         to = { kind: 'note', noteID: target.note_id };
@@ -43,7 +43,7 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
           input.type === 'part-of' &&
           hasPartOfPath(readPartOfEdges(tx), target.note_id, from.note_id)
         ) {
-          return { kind: 'cycle' };
+          return { kind: 'cycle', noteIDs: [from.note_id, target.note_id] };
         }
       }
 
@@ -57,8 +57,13 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
           !isNoteVisible(tx.actor.role, owner) ||
           (tx.actor.role !== 'assistant' && isPrivateVersionEvent(tx, citedEventID)))
       ) {
-        return { kind: 'not-found', which: 'to' };
+        return { kind: 'not-found', which: 'to', noteIDs: [from.note_id] };
       }
+
+      const noteIDs =
+        to.kind === 'note'
+          ? [from.note_id, to.noteID]
+          : [from.note_id, ...(owner === undefined ? [] : [owner.note_id])];
 
       const targetID = to.kind === 'note' ? to.noteID : to.eventID;
 
@@ -71,7 +76,7 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
       );
 
       if (existing !== undefined && typeof existing['link_id'] === 'string') {
-        return { kind: 'already-linked', linkID: existing['link_id'] };
+        return { kind: 'already-linked', linkID: existing['link_id'], noteIDs };
       }
 
       const references: Reference[] =
@@ -91,7 +96,7 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
         payload: { to: { ...to }, type: input.type, reason: input.reason ?? null },
       });
 
-      return { kind: 'linked', linkID: appended.eventID };
+      return { kind: 'linked', linkID: appended.eventID, noteIDs };
     },
   });
 }

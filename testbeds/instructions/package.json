@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/instructions-testbed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/core": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/instructions": "workspace:*",
+    "@heynixie/memory": "workspace:*",
+    "@heynixie/model-loop": "workspace:*",
+    "@heynixie/notebook": "workspace:*",
+    "@heynixie/reminders": "workspace:*",
+    "@heynixie/scheduling": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "@zgeoff/std": "catalog:"
+  }
+}

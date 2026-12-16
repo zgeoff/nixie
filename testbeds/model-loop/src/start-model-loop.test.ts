@@ -445,13 +445,15 @@ test("it copies a tool result's sources, so forgetting a source erases the resul
 
 test('it erases the call the model wrote when the owner forgets the item it made', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notes_write', input: { text: 'the gate code is 4417' } }] },
+    { calls: [{ name: 'notes_write', input: { text: 'the gate code is QX7ZK-GATE-4417-WREN' } }] },
     { text: 'Noted.' },
     { text: 'I no longer have it.' },
   ]);
 
   await ctx.host.say('Note the gate code.');
   await ctx.host.runWorkers();
+
+  const kept = await ctx.host.readTranscript();
 
   const ended = ctx.host.readHistory().find((event) => event.kind === 'loop.call-ended');
   const sources: unknown = ended?.open?.['sources'];
@@ -473,10 +475,12 @@ test('it erases the call the model wrote when the owner forgets the item it made
   const call = answer?.role === 'assistant' ? answer.content[0] : undefined;
 
   expect({
-    isInTranscript: JSON.stringify(transcript).includes('4417'),
+    wasInTranscript: JSON.stringify(kept).includes('QX7ZK-GATE-4417-WREN'),
+    isInTranscript: JSON.stringify(transcript).includes('QX7ZK-GATE-4417-WREN'),
     input: call?.type === 'call' ? call.input : null,
     result: sent[1],
   }).toStrictEqual({
+    wasInTranscript: true,
     isInTranscript: false,
     input: {},
     result: {
@@ -632,4 +636,51 @@ test('it offers a task thread only its own tools', async () => {
   await ctx.host.runWorkers();
 
   expect(ctx.requests[0]?.tools.map((tool) => tool.name)).toStrictEqual(['notes_write']);
+});
+
+test("it gives each thread its own system prompt, and a thread that sets none the loop's", async () => {
+  const ctx = await setupTest(
+    [
+      {
+        text: 'Watered.',
+        when: (request) =>
+          request.messages.some(
+            (message) => message.role === 'user' && message.text === 'Water the plants.',
+          ),
+      },
+      {
+        text: 'Fed.',
+        when: (request) =>
+          request.messages.some(
+            (message) => message.role === 'user' && message.text === 'Feed the cat.',
+          ),
+      },
+      {
+        text: 'Hello.',
+        when: (request) =>
+          request.messages.some((message) => message.role === 'user' && message.text === 'Hi.'),
+      },
+    ],
+    {
+      tasks: [
+        { taskID: 'plants', brief: 'Water the plants.', system: 'You are the plants task.' },
+        { taskID: 'cat', brief: 'Feed the cat.' },
+      ],
+    },
+  );
+
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+
+  const systems = ctx.requests.map((request) => {
+    const [first] = request.messages;
+
+    return [first?.role === 'user' ? first.text : null, request.system];
+  });
+
+  expect(systems).toIncludeSameMembers([
+    ['Water the plants.', 'You are the plants task.'],
+    ['Feed the cat.', 'You are a helpful assistant.'],
+    ['Hi.', 'You are a helpful assistant.'],
+  ]);
 });

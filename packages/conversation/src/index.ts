@@ -22,6 +22,7 @@ export type {
   MessageSource,
   MessagePayload,
   Posted,
+  PostedOpen,
   PostInput,
   ReadInput,
   Receive,

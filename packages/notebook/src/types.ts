@@ -57,6 +57,9 @@ export interface LinkView {
   readonly linkID: string;
   readonly fromNoteID: string;
   readonly to: LinkTarget;
+
+  // the note the link points at, or the note that owns the event it cites
+  readonly toNoteID: string | null;
   readonly type: LinkType;
   readonly reason: string | null;
   readonly atMs: number;
@@ -146,9 +149,9 @@ export interface EditNoteInput {
 
 export type EditNoteOutput =
   | { readonly kind: 'edited'; readonly noteID: string; readonly version: number }
-  | { readonly kind: 'unchanged'; readonly version: number }
-  | { readonly kind: 'stale'; readonly version: number }
-  | { readonly kind: 'retired' }
+  | { readonly kind: 'unchanged'; readonly noteID: string; readonly version: number }
+  | { readonly kind: 'stale'; readonly noteID: string; readonly version: number }
+  | { readonly kind: 'retired'; readonly noteID: string }
   | { readonly kind: 'not-found' };
 
 export interface NoteIDInput {
@@ -205,12 +208,22 @@ export interface LinkNotesInput {
   readonly reason?: string;
 }
 
+// Each outcome names the notes whose forgetting erases the link, or would have, so a copy of the
+// reason elsewhere can go with them.
 export type LinkNotesOutput =
-  | { readonly kind: 'linked'; readonly linkID: string }
-  | { readonly kind: 'already-linked'; readonly linkID: string }
-  | { readonly kind: 'not-found'; readonly which: 'from' | 'to' }
-  | { readonly kind: 'same-note' }
-  | { readonly kind: 'cycle' };
+  | { readonly kind: 'linked'; readonly linkID: string; readonly noteIDs: readonly string[] }
+  | {
+      readonly kind: 'already-linked';
+      readonly linkID: string;
+      readonly noteIDs: readonly string[];
+    }
+  | {
+      readonly kind: 'not-found';
+      readonly which: 'from' | 'to';
+      readonly noteIDs: readonly string[];
+    }
+  | { readonly kind: 'same-note'; readonly noteIDs: readonly string[] }
+  | { readonly kind: 'cycle'; readonly noteIDs: readonly string[] };
 
 export type RetireNoteOutput =
   | { readonly kind: 'retired' }
