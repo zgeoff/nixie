@@ -212,6 +212,41 @@ test('it stops the 60 s reads once a stream opens again', async () => {
   expect(ctx.invalidate).not.toHaveBeenCalled();
 });
 
+test('it follows from the newest message when nixie has no message with its cursor', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened' });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'message',
+    message: { messageID: 'msg-basil', atMs: 1, from: 'owner', state: 'present', text: 'Basil?' },
+  });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenCalledOnce();
+  });
+
+  ctx.streams.refuseNext(new ORPCError('NOT_FOUND'), 1);
+  ctx.wake();
+
+  await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  expect(ctx.streams.opened.map((stream) => stream.input)).toStrictEqual([
+    { deltas: true },
+    { deltas: true },
+  ]);
+});
+
 test('it stops following for good and reports the refusal when the API refuses the token', async () => {
   const ctx = setupTest();
 

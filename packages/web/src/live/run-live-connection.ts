@@ -131,6 +131,11 @@ async function readLiveStream(
     }
   } catch (error) {
     state.isRefused = error instanceof ORPCError && error.code === 'UNAUTHORIZED';
+
+    // nixie has no message with the cursor, such as after a restore, so follow from the newest
+    if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
+      state.after = undefined;
+    }
   }
 
   return reading.isConnected;
