@@ -20,7 +20,7 @@ const counter = { next: 0 };
 function writeFrame(frame: RelayFrame): void {
   const message = encoder.encode(JSON.stringify(frame));
 
-  writer.write(encodeFrame(message));
+  void writer.write(encodeFrame(message));
   void writer.flush();
 }
 

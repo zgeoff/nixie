@@ -101,7 +101,9 @@ test('it serves again on the socket path that a killed broker left behind', asyn
     ctx.socketPath,
   ]);
 
-  onTestFinished(() => holder.kill('SIGKILL'));
+  onTestFinished(() => {
+    holder.kill('SIGKILL');
+  });
 
   await waitFor(() => stat(ctx.socketPath));
 
@@ -121,7 +123,7 @@ test('it refuses to serve on a path that holds a file other than a socket', asyn
 
   await Bun.write(ctx.socketPath, 'a seed list');
 
-  await expect(ctx.serveModelBroker()).rejects.toThrow('is no socket');
+  expect(ctx.serveModelBroker()).rejects.toThrow('is no socket');
 });
 
 test('it refuses to serve on a socket that another broker still answers on', async () => {
@@ -129,5 +131,5 @@ test('it refuses to serve on a socket that another broker still answers on', asy
 
   await ctx.serveModelBroker();
 
-  await expect(ctx.serveModelBroker()).rejects.toThrow('another model broker answers on');
+  expect(ctx.serveModelBroker()).rejects.toThrow('another model broker answers on');
 });

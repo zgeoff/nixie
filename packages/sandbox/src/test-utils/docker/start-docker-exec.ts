@@ -30,8 +30,7 @@ export function startDockerExec(target: DockerExecTarget, command: ExecSpec): Pr
     stdout: child.stdout,
     stderr: child.stderr,
     write: async (bytes) => {
-      child.stdin.write(bytes);
-
+      await child.stdin.write(bytes);
       await child.stdin.flush();
     },
     closeStdin: async () => {

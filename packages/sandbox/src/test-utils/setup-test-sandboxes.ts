@@ -46,7 +46,9 @@ async function bundleRelay(): Promise<string> {
   const [bundle] = output.outputs;
 
   if (!output.success || bundle === undefined) {
-    throw new Error(`the relay did not bundle: ${output.logs.join('\n')}`);
+    throw new Error(
+      `the relay did not bundle: ${output.logs.map((entry) => entry.message).join('\n')}`,
+    );
   }
 
   return bundle.text();

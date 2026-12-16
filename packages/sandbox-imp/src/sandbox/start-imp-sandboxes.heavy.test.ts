@@ -82,7 +82,7 @@ test('it refuses a sandbox on an impd that cannot leave an imp out of its backup
     toolRoute: false,
   });
 
-  await expect(creating).rejects.toThrow('impd cannot leave an imp out of its backups');
+  expect(creating).rejects.toThrow('impd cannot leave an imp out of its backups');
 });
 
 test('it refuses a sandbox on an impd that does not enforce closed egress, before it creates an imp', async () => {
@@ -108,8 +108,7 @@ test('it refuses a sandbox on an impd that does not enforce closed egress, befor
     toolRoute: false,
   });
 
-  await expect(creating).rejects.toThrow('impd does not enforce closed egress');
-
+  expect(creating).rejects.toThrow('impd does not enforce closed egress');
   expect(ctx.readInputs('imps/create')).toStrictEqual([]);
 });
 
@@ -129,7 +128,7 @@ test("it fails a create that impd refuses with impd's code and message, and leav
     toolRoute: false,
   });
 
-  await expect(creating).rejects.toThrow(
+  expect(creating).rejects.toThrow(
     'impd refused the create: PRECONDITION_FAILED Not possible on this host',
   );
 
@@ -148,8 +147,7 @@ test('it refuses a spec under the smallest guest impd boots before it calls impd
     toolRoute: false,
   });
 
-  await expect(creating).rejects.toThrow('a sandbox needs at least 1024 MiB of disk, not 64');
-
+  expect(creating).rejects.toThrow('a sandbox needs at least 1024 MiB of disk, not 64');
   expect(ctx.readInputs('imps/create')).toStrictEqual([]);
 });
 
@@ -165,7 +163,7 @@ test("it names each field of the input that impd's check refuses", async () => {
     labels: { 'nixie-owner': 'garden' },
   });
 
-  await expect(creating).rejects.toThrow(
+  expect(creating).rejects.toThrow(
     'impd refused the create: BAD_REQUEST Input validation failed (name: must be a lowercase letter',
   );
 });
@@ -191,10 +189,9 @@ test('it lets the guest reach its tool target through the reverse forward', asyn
     env: { TOOL_URL: route?.url ?? '' },
   });
 
-  expect({
-    route,
-    answer: JSON.parse(new TextDecoder().decode(result.stdout.bytes)),
-  }).toStrictEqual({
+  const answer: unknown = JSON.parse(new TextDecoder().decode(result.stdout.bytes));
+
+  expect({ route, answer }).toStrictEqual({
     route: { url: `http://127.0.0.1:${String(ctx.imp.guestToolPort)}` },
     answer: { path: '/mcp', authorization: 'Bearer run-token' },
   });
@@ -261,8 +258,11 @@ test('it carries framed messages on a spawn stream, and a stop sends SIGTERM', a
   const echoed = await iterator.next();
   const exit = await stream.stop();
 
+  const echoedText =
+    echoed.value instanceof Uint8Array ? new TextDecoder().decode(echoed.value) : null;
+
   expect({
-    echoed: new TextDecoder().decode(echoed.value),
+    echoed: echoedText,
     signal: exit.signal,
     signals: ctx.imp.execs.map((exec) => exec.signals),
   }).toStrictEqual({ echoed: 'sow the peas', signal: 'SIGTERM', signals: [['SIGTERM']] });
@@ -325,7 +325,7 @@ test('it refuses a guest path that climbs', async () => {
     toolRoute: false,
   });
 
-  await expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow('must not climb');
+  expect(sandbox.copyOut(['/tmp/../etc/passwd'])).rejects.toThrow('must not climb');
 });
 
 test('it lets a restarted adapter remove the imps of an owner that the last one made', async () => {
@@ -438,7 +438,7 @@ test.each([
     ref: 'example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   });
 
-  await expect(ctx.adapter.addImage({ name: 'nixie-guest', ref })).rejects.toThrow(message);
+  expect(ctx.adapter.addImage({ name: 'nixie-guest', ref })).rejects.toThrow(message);
 });
 
 test('it names the image and its reference when impd refuses the add', async () => {
@@ -451,7 +451,7 @@ test('it names the image and its reference when impd refuses the add', async () 
     ref: 'example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   });
 
-  await expect(adding).rejects.toThrow(
+  expect(adding).rejects.toThrow(
     'impd did not add the image nixie-guest from example.test/guest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   );
 });

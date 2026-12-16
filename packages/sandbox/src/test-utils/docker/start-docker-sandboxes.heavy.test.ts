@@ -122,7 +122,10 @@ test('it carries framed messages both ways on a spawn stream', async () => {
 
   await stream.stop();
 
-  expect(new TextDecoder().decode(first.value)).toBe('seed');
+  const firstText =
+    first.value instanceof Uint8Array ? new TextDecoder().decode(first.value) : null;
+
+  expect(firstText).toBe('seed');
 });
 
 test('it stops a spawned process and every child in its group', async () => {

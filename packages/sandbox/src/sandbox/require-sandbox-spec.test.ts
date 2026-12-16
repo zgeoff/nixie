@@ -10,7 +10,9 @@ test('it accepts a spec at the smallest limits', () => {
     toolRoute: true,
   };
 
-  expect(() => requireSandboxSpec(spec)).not.toThrow();
+  expect(() => {
+    requireSandboxSpec(spec);
+  }).not.toThrow();
 });
 
 test.each([
@@ -42,5 +44,7 @@ test.each([
     ...change,
   };
 
-  expect(() => requireSandboxSpec(spec)).toThrow(message);
+  expect(() => {
+    requireSandboxSpec(spec);
+  }).toThrow(message);
 });

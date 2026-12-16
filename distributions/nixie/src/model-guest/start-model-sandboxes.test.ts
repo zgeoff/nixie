@@ -76,7 +76,9 @@ async function setupTest() {
     guestScript: new Uint8Array(),
     clock,
     idleMs: 60_000,
-    onFailure: (failure) => failures.push(failure),
+    onFailure: (failure) => {
+      failures.push(failure);
+    },
   });
 
   return { clock, runtime, models, failures, destroyed, created };
@@ -155,7 +157,7 @@ test('it refuses a guest once the sandboxes are stopped, and creates no sandbox'
 
   await ctx.models.stop();
 
-  await expect(ctx.models.startGuest('session-garden')).rejects.toThrow(
+  expect(ctx.models.startGuest('session-garden')).rejects.toThrow(
     'the model sandboxes are stopped',
   );
 

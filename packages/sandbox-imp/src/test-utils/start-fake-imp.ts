@@ -155,7 +155,11 @@ async function startToolBridge(
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on('error', () => {});
-    socket.once('close', () => sockets.delete(socket));
+
+    socket.once('close', () => {
+      sockets.delete(socket);
+    });
+
     void bridgeToGuest(socket, readExecImp(), getGuest, bound.port);
   });
 
@@ -197,9 +201,18 @@ async function bridgeToGuest(
 
     const stream = await connectWithin(getGuest(impName), port, PAIRING_LIMIT_MS);
 
-    stream.on('error', () => socket.destroy());
-    stream.once('close', () => socket.destroy());
-    socket.once('close', () => stream.destroy());
+    stream.on('error', () => {
+      socket.destroy();
+    });
+
+    stream.once('close', () => {
+      socket.destroy();
+    });
+
+    socket.once('close', () => {
+      stream.destroy();
+    });
+
     socket.pipe(stream);
     stream.pipe(socket);
   } catch {
@@ -266,15 +279,16 @@ function startHostExec(exec: FakeExec, stack: AsyncDisposableStack): ImpExec {
     detached: true,
   });
 
-  stack.defer(() => sendGroupSignal(child.pid, 'SIGKILL'));
+  stack.defer(() => {
+    sendGroupSignal(child.pid, 'SIGKILL');
+  });
 
   return {
     started: Promise.resolve(),
     stdout: child.stdout,
     stderr: child.stderr,
     write: async (data) => {
-      child.stdin.write(data);
-
+      await child.stdin.write(data);
       await child.stdin.flush();
     },
     closeStdin: async () => {
@@ -285,7 +299,9 @@ function startHostExec(exec: FakeExec, stack: AsyncDisposableStack): ImpExec {
 
       sendGroupSignal(child.pid, 'SIGTERM');
     },
-    close: () => sendGroupSignal(child.pid, 'SIGKILL'),
+    close: () => {
+      sendGroupSignal(child.pid, 'SIGKILL');
+    },
     exit: readHostExit(child),
   };
 }
