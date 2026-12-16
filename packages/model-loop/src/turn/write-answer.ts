@@ -25,7 +25,9 @@ export function writeAnswer(
   const isFinal = event.stop !== 'calls';
 
   run.ctx.transaction((tx) => {
-    const receipt = text === '' ? null : writeReply(tx, run.thread, requestID, text);
+    const receipt =
+      text === '' ? null : writeReply(tx, run.thread, { key: requestID, text, final: isFinal });
+
     const reply = receipt === null ? null : { type: run.thread.receiptType, id: receipt };
 
     appendLoopEvent(tx, threadID, LOOP_KINDS.message, {
@@ -55,6 +57,8 @@ export function writeAnswer(
         open: { turnID, outcome: 'finished' },
         payload: {},
       });
+
+      run.thread.turnEnded?.(tx, { turnID, outcome: 'finished' });
     }
   });
 

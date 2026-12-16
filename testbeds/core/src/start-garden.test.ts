@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { start } from '@heynixie/core';
-import type { CallResult, Decision, Policy, Worker } from '@heynixie/core';
+import type { CallContext, CallResult, Decision, Policy, Worker } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { openBusyReader } from '@heynixie/store-sqlite/test-utils';
@@ -530,12 +530,126 @@ test('#call holds an operation, writes only the held event, and lists the hold w
       input: { crop: 'bean' },
       reason: 'the owner picks crops',
       atMs: ctx.clock.now(),
+      context: {},
     },
   ]);
 
   expect(running.history({}).map((event) => [event.kind, event.open])).toStrictEqual([
     ['core.held', { operation: 'garden.sow', actorRole: 'assistant' }],
   ]);
+});
+
+test('#call hands each rule its client context, so one rule decides the same call apart for 2 jobs', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': (call) =>
+        call.context.jobID === 'weekly-seed-order'
+          ? { kind: 'allow' }
+          : { kind: 'hold', reason: 'the owner picks crops' },
+    },
+  });
+
+  const results = await Promise.all([
+    running
+      .client(ctx.assistant, ['garden.sow'], { jobID: 'weekly-seed-order' })
+      .call('garden.sow', { crop: 'bean' }),
+    running
+      .client(ctx.assistant, ['garden.sow'], { jobID: 'spring-planting' })
+      .call('garden.sow', { crop: 'bean' }),
+  ]);
+
+  expect(results).toStrictEqual([
+    { kind: 'done', value: { packetID: expect.any(String) } },
+    { kind: 'held', holdID: expect.any(String), reason: 'the owner picks crops' },
+  ]);
+});
+
+test('#call hands each rule its client context before a prepare, so one rule decides a prepared call apart for 2 jobs', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow-prepared': (call) =>
+        call.context.jobID === 'weekly-seed-order'
+          ? { kind: 'allow' }
+          : { kind: 'hold', reason: 'the owner picks crops' },
+    },
+  });
+
+  const results = await Promise.all([
+    running
+      .client(ctx.assistant, ['garden.sow-prepared'], { jobID: 'weekly-seed-order' })
+      .call('garden.sow-prepared', { crop: 'bean' }),
+    running
+      .client(ctx.assistant, ['garden.sow-prepared'], { jobID: 'spring-planting' })
+      .call('garden.sow-prepared', { crop: 'bean' }),
+  ]);
+
+  expect(results).toStrictEqual([
+    { kind: 'done', value: { crop: 'labelled bean' } },
+    { kind: 'held', holdID: expect.any(String), reason: 'the owner picks crops' },
+  ]);
+});
+
+test('#call gives a rule an empty context for a client made without one', async () => {
+  const ctx = setupTest();
+  const seen: CallContext[] = [];
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow': (call) => {
+        seen.push(call.context);
+
+        return { kind: 'allow' };
+      },
+    },
+  });
+
+  await running.client(ctx.assistant, ['garden.sow']).call('garden.sow', { crop: 'bean' });
+
+  expect(seen).toStrictEqual([{}]);
+});
+
+test('#holds keeps the context of the client whose call it holds', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: { ...ctx.allowAll, 'garden.sow': () => ({ kind: 'hold', reason: 'ask' }) },
+  });
+
+  await running
+    .client(ctx.assistant, ['garden.sow'], { taskID: 'task-1', jobID: 'weekly-seed-order' })
+    .call('garden.sow', { crop: 'bean' });
+
+  expect(running.holds()).toStrictEqual([
+    {
+      holdID: expect.any(String),
+      actor: ctx.assistant,
+      operation: 'garden.sow',
+      input: { crop: 'bean' },
+      reason: 'ask',
+      atMs: ctx.clock.now(),
+      context: { taskID: 'task-1', jobID: 'weekly-seed-order' },
+    },
+  ]);
+});
+
+test('#client refuses a context with a key core does not know', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({ policy: ctx.allowAll });
+
+  const context = { jobID: 'weekly-seed-order', rule: 'allow' };
+
+  expect(() => running.client(ctx.assistant, ['garden.sow'], context)).toThrowWithMessage(
+    Error,
+    /takes taskID and jobID, not rule/u,
+  );
 });
 
 test('#settle approves a hold once, running it as the actor who asked', async () => {
@@ -1622,6 +1736,7 @@ test('#holds lists a hold whose held event is missing as damaged', async () => {
       input: null,
       reason: `the held payload could not be opened: the core.held event ${heldEventID} is missing from the log`,
       atMs: ctx.clock.now(),
+      context: {},
     },
   ]);
 });

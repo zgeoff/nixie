@@ -32,11 +32,7 @@ import type {
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 import { buildTaskThread } from './build-task-thread.ts';
-
-interface TaskSpec {
-  readonly taskID: string;
-  readonly brief: string;
-}
+import type { TaskSpec } from './build-task-thread.ts';
 
 export interface LoopHostOptions {
   readonly clock: ManualClock;
@@ -53,7 +49,7 @@ export interface LoopHostOptions {
 
 // The tools the model may call: notes as a stand-in feature, and one tool whose operation the
 // assistant is not granted.
-const NOTE_TOOLS: readonly ToolSpec[] = [
+export const NOTE_TOOLS: readonly ToolSpec[] = [
   {
     name: 'notes_write',
     description: 'Writes a note, and returns its ID.',
@@ -236,10 +232,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       {
         name: 'tasks',
         slots: 2,
-        list: () =>
-          Promise.resolve(
-            (plan.tasks ?? []).map((task) => buildTaskThread(inbox, task.taskID, task.brief)),
-          ),
+        list: () => Promise.resolve((plan.tasks ?? []).map((task) => buildTaskThread(inbox, task))),
       },
     ],
     system: 'You are a helpful assistant.',
