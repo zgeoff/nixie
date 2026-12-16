@@ -102,6 +102,10 @@ export interface Conversation extends Feature<ConversationOperations> {
   // Returns a receiver that posts each item as a message from `sender`, inside the caller's
   // transaction, so the message commits or rolls back with the caller's own writes.
   readonly receiveFrom: (sender: string) => Receive;
+
+  // The time of the actor's newest message, or null when it has posted none, read in the caller's
+  // transaction.
+  readonly readLastMessageAtMs: (tx: Pick<WriteTx, 'get'>, actorID: string) => number | null;
 }
 
 // Sealed under the event's own key, and destroyed when the message is forgotten.

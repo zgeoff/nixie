@@ -27,7 +27,7 @@ export function collectImageFailures(seen: ImageObservations, reminderText: stri
     ['start', seen.start],
     ['restart', seen.restart],
   ] as const) {
-    const expected = `running ${installationID ?? '<no installation>'}\nstopped; closed store`;
+    const expected = `running ${installationID ?? '<no installation>'}\nstopped; closed keyword-index, store`;
 
     if (run.exitCode !== 0 || !run.output.startsWith(expected)) {
       failures.push(`${name} exited ${run.exitCode}, not 0 with the installed ID: ${run.output}`);

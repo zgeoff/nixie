@@ -43,6 +43,7 @@ export async function startConversation(options: ConversationHostOptions) {
       'garden.send': allow,
       'garden.forget': allow,
       'doorbell.ring': allow,
+      'porch.last-heard': allow,
     },
   }));
 
@@ -59,6 +60,7 @@ export async function startConversation(options: ConversationHostOptions) {
       'garden.send',
       'garden.forget',
       'doorbell.ring',
+      'porch.last-heard',
     ]),
   };
 }
@@ -107,6 +109,7 @@ function buildFeatures(inbox: Conversation) {
     inbox,
     buildGarden(inbox.receiveFrom('garden-bot')),
     buildDoorbell(inbox.receiveFrom('front-door')),
+    buildPorch(inbox),
   ] as const;
 }
 
@@ -215,6 +218,27 @@ function buildDoorbell(
             ? { kind: 'valid', input: { key: input.key } }
             : { kind: 'invalid', issue: 'send key' },
         run: (tx, input) => deliver(tx, { key: input.key, text: 'Parcel at the door' }),
+      }),
+    },
+  };
+}
+
+// A reader of conversation's last-message time, as a feature that waits for a quiet owner would be.
+function buildPorch(inbox: Conversation): Feature<{
+  readonly 'porch.last-heard': Operation<{ readonly actorID: string }, number | null>;
+}> {
+  return {
+    name: 'porch',
+    operations: {
+      'porch.last-heard': operation<{ readonly actorID: string }, number | null>({
+        parse: (input) =>
+          typeof input === 'object' &&
+          input !== null &&
+          'actorID' in input &&
+          typeof input.actorID === 'string'
+            ? { kind: 'valid', input: { actorID: input.actorID } }
+            : { kind: 'invalid', issue: 'send actorID' },
+        run: (tx, input) => inbox.readLastMessageAtMs(tx, input.actorID),
       }),
     },
   };

@@ -1,10 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { manualClock } from '@heynixie/core/test-utils';
-import type { ModelRequest } from '@heynixie/model-loop';
+import type { ModelRequest, ReplyItem, TurnEnded } from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { waitFor } from '@zgeoff/testing';
-import { startModelLoop } from './start-model-loop.ts';
+import { NOTE_TOOLS, startModelLoop } from './start-model-loop.ts';
 import type { LoopHostOptions } from './start-model-loop.ts';
 
 async function setupTest(
@@ -256,15 +256,41 @@ test('it compacts at the threshold, opens the next request with the summary, and
 
 test("it erases the transcript's copy of a forgotten message and tells the model it was forgotten", async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Sure.' }]);
-  const secret = await ctx.host.say('My locker code is 4417.');
+  const secret = await ctx.host.say('My locker code is QX7ZK-LOCKER-4417.');
 
   await ctx.host.runWorkers();
+
+  // Every event that is the message or copies it, with whether its sealed payload is still there.
+  const copies = ctx.host
+    .readHistory()
+    .filter(
+      (event) =>
+        event.subject.id === secret ||
+        event.references.some((reference) => reference.target.id === secret),
+    );
+
+  const readStates = () => {
+    const states = new Map(
+      ctx.host.readHistory().map((event) => [event.eventID, event.payload.kind]),
+    );
+
+    return copies.map((event) => [event.kind, states.get(event.eventID)]);
+  };
+
+  const before = readStates();
+
   await ctx.host.forgetMessage(secret);
   await ctx.host.say('What else?');
   await ctx.host.runWorkers();
 
   expect(ctx.readTexts(1)[0]).toBe('(This message was forgotten.)');
-  expect(ctx.host.readStoreText()).not.toContain('4417');
+
+  expect({ before, after: readStates() }).toStrictEqual({
+    before: copies.map((event) => [event.kind, 'present']),
+    after: copies.map((event) => [event.kind, 'erased']),
+  });
+
+  expect(copies.map((event) => event.kind)).toStrictEqual(['conversation.posted', 'loop.input']);
 });
 
 test('it fails the turn on a refused credential and tells the owner how to get past it', async () => {
@@ -419,13 +445,15 @@ test("it copies a tool result's sources, so forgetting a source erases the resul
 
 test('it erases the call the model wrote when the owner forgets the item it made', async () => {
   const ctx = await setupTest([
-    { calls: [{ name: 'notes_write', input: { text: 'the gate code is 4417' } }] },
+    { calls: [{ name: 'notes_write', input: { text: 'the gate code is QX7ZK-GATE-4417-WREN' } }] },
     { text: 'Noted.' },
     { text: 'I no longer have it.' },
   ]);
 
   await ctx.host.say('Note the gate code.');
   await ctx.host.runWorkers();
+
+  const kept = await ctx.host.readTranscript();
 
   const ended = ctx.host.readHistory().find((event) => event.kind === 'loop.call-ended');
   const sources: unknown = ended?.open?.['sources'];
@@ -447,10 +475,12 @@ test('it erases the call the model wrote when the owner forgets the item it made
   const call = answer?.role === 'assistant' ? answer.content[0] : undefined;
 
   expect({
-    isInTranscript: JSON.stringify(transcript).includes('4417'),
+    wasInTranscript: JSON.stringify(kept).includes('QX7ZK-GATE-4417-WREN'),
+    isInTranscript: JSON.stringify(transcript).includes('QX7ZK-GATE-4417-WREN'),
     input: call?.type === 'call' ? call.input : null,
     result: sent[1],
   }).toStrictEqual({
+    wasInTranscript: true,
     isInTranscript: false,
     input: {},
     result: {
@@ -522,4 +552,88 @@ test('it carries the previous summary into the next compaction', async () => {
   await ctx.host.runWorkers();
 
   expect(ctx.readTexts(3)[0]).toContain('First summary: lunch is at noon.');
+});
+
+test("it marks a task thread's final reply final and hands the thread its turn end in that commit", async () => {
+  const seen: (ReplyItem | TurnEnded)[] = [];
+
+  const ctx = await setupTest(
+    [
+      {
+        text: 'Writing it down.',
+        calls: [{ name: 'notes_write', input: { text: 'tide at six' } }],
+      },
+      { text: 'The tide turns at six.' },
+    ],
+    { tasks: [{ taskID: 'tide', brief: 'Find when the tide turns.', seen }] },
+  );
+
+  await ctx.host.runWorkers();
+
+  expect(seen).toStrictEqual([
+    { key: expect.any(String), text: 'Writing it down.', final: false },
+    { key: expect.any(String), text: 'The tide turns at six.', final: true },
+    { turnID: expect.any(String), outcome: 'finished' },
+  ]);
+});
+
+test("it rolls back a task's final reply when the thread's turn end throws, and delivers it once on a later pass", async () => {
+  const seen: (ReplyItem | TurnEnded)[] = [];
+
+  const ctx = await setupTest(
+    [{ text: 'The kettle is descaled.' }, { text: 'The kettle is descaled.' }],
+    {
+      tasks: [{ taskID: 'kettle', brief: 'Descale the kettle.', seen, endThrows: { count: 1 } }],
+    },
+  );
+
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const replies = await ctx.readReplies();
+
+  expect({
+    taskRequests: ctx.requests.filter((request) =>
+      request.messages.some(
+        (message) => message.role === 'user' && message.text === 'Descale the kettle.',
+      ),
+    ).length,
+    replies,
+    ends: seen.filter((item) => 'outcome' in item),
+  }).toStrictEqual({
+    taskRequests: 2,
+    replies: ['The kettle is descaled.'],
+    ends: [{ turnID: expect.any(String), outcome: 'finished' }],
+  });
+});
+
+test("it hands a task thread's turn end the outcome of a failed turn, after the failure notice", async () => {
+  const seen: (ReplyItem | TurnEnded)[] = [];
+
+  const ctx = await setupTest([{ fail: { error: 'auth', detail: 'the key was refused' } }], {
+    tasks: [{ taskID: 'bills', brief: 'Pay the bills.', seen }],
+  });
+
+  await ctx.host.runWorkers();
+
+  expect(seen).toStrictEqual([
+    { key: expect.any(String), text: expect.any(String), final: true },
+    { turnID: expect.any(String), outcome: 'failed' },
+  ]);
+});
+
+test('it offers a task thread only its own tools', async () => {
+  const ctx = await setupTest([{ text: 'Done.' }], {
+    tasks: [
+      {
+        taskID: 'plants',
+        brief: 'Water the plants.',
+        tools: NOTE_TOOLS.filter((tool) => tool.name === 'notes_write'),
+      },
+    ],
+  });
+
+  await ctx.host.runWorkers();
+
+  expect(ctx.requests[0]?.tools.map((tool) => tool.name)).toStrictEqual(['notes_write']);
 });

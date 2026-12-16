@@ -25,6 +25,7 @@ function setupTest() {
   return {
     folder,
     owner,
+    clock,
     damagePayload: (eventID: string) => {
       damagePayload(dataPath, eventID);
     },
@@ -824,4 +825,53 @@ test('it reads only the forgotten messages, in order, across a restart', async (
     ],
     later: [[dropTwoID, 'forgotten']],
   });
+});
+
+test("it reads null for the time of an actor's newest message when the actor posted none", async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+  const heard = await host.client.call('porch.last-heard', { actorID: ctx.owner.actorID });
+
+  expect(heard).toStrictEqual({ kind: 'done', value: null });
+});
+
+test("it reads the time of an actor's newest message, and leaves out a sender's message after it", async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('conversation.post', { text: 'Morning' });
+
+  ctx.clock.advance(60_000);
+
+  await host.client.call('conversation.post', { text: 'Off to work' });
+
+  ctx.clock.advance(60_000);
+
+  await host.client.call('garden.send', {
+    key: 'probe/7',
+    text: 'Soil is dry in bed 3',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+  });
+
+  const heard = await host.client.call('porch.last-heard', { actorID: ctx.owner.actorID });
+
+  expect(heard).toStrictEqual({ kind: 'done', value: 1_800_000_060_000 });
+});
+
+test("it still reads the time of an actor's newest message once that message is forgotten", async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+  const posted = await host.client.call('conversation.post', { text: 'My door code is 4417' });
+
+  const messageID = posted.kind === 'done' ? posted.value.messageID : '';
+
+  await host.client.call('conversation.forget', { messageID });
+
+  const heard = await host.client.call('porch.last-heard', { actorID: ctx.owner.actorID });
+
+  expect(heard).toStrictEqual({ kind: 'done', value: 1_800_000_000_000 });
 });

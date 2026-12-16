@@ -1,4 +1,3 @@
-// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { expect, onTestFinished, test } from 'bun:test';
 import { readErrorStatus } from '@heynixie/contract';
 import type { ContractInputs } from '@heynixie/contract';

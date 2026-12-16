@@ -20,6 +20,8 @@
         "src/test-utils/stop-points/store-sqlite.ts"
       ]
     },
+    // the Docker test sandboxes bundle the relay by its path and run it in each sandbox
+    "packages/sandbox": { "entry": ["src/test-utils/relay/relay-main.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
     "packages/web": { "entry": ["postcss.config.js"] },
     // a crash test starts the crashing delivery by its path

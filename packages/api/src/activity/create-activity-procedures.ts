@@ -1,4 +1,3 @@
-// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { Actor, EventEnvelope } from '@heynixie/core';
 import { apiImplementer } from '../api-implementer.ts';
 import { requireOwner } from '../require-owner.ts';

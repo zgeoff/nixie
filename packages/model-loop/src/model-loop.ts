@@ -1,9 +1,6 @@
 import type { Worker } from '@heynixie/core';
+import { buildLoopFeature } from './build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS } from './constants.ts';
-import { buildInterrupt } from './operations/build-interrupt.ts';
-import { buildReadTranscript } from './operations/build-read-transcript.ts';
-import { LOOP_SCHEMA } from './state/loop-schema.ts';
-import { recordsProjection } from './state/records-projection.ts';
 import { runThreadPass } from './turn/run-thread-pass.ts';
 import type { LoopRuntime } from './turn/types.ts';
 import type { ModelLoop, ModelLoopOptions, Thread, ThreadPool } from './types.ts';
@@ -30,19 +27,10 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
 
   const claimed = new Set<string>(fixedIDs);
 
-  return {
-    name: 'loop',
-    schema: LOOP_SCHEMA,
-    projections: [recordsProjection],
-    operations: {
-      'loop.interrupt': buildInterrupt(runtime.active),
-      'loop.transcript': buildReadTranscript(),
-    },
-    workers: [
-      ...options.threads.map((thread) => buildThreadWorker(runtime, thread)),
-      ...(options.pools ?? []).flatMap((pool) => buildPoolWorkers(runtime, pool, claimed)),
-    ],
-  };
+  return buildLoopFeature(runtime.active, [
+    ...options.threads.map((thread) => buildThreadWorker(runtime, thread)),
+    ...(options.pools ?? []).flatMap((pool) => buildPoolWorkers(runtime, pool, claimed)),
+  ]);
 }
 
 // With no subscriber wired, the event log alone records each turn.
