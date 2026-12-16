@@ -156,6 +156,34 @@ test('it fails a recall whose query the encoder could not encode, and never answ
   });
 });
 
+test('it still brings pinned items and keyword matches into a turn when the encoder fails, and says it fell back', async () => {
+  const encoder = createConceptEncoder({});
+
+  const ctx = await setupTest({ encoder });
+  const pinned = await ctx.remember('Always books an aisle seat', { isPinned: true });
+  const matched = await ctx.remember('Takes the early train to Leeds on Mondays');
+
+  for (const index of Array.from({ length: 40 }, (_unused, position) => position)) {
+    await ctx.remember(`Shelf ${String(index)} holds a jar of buttons`);
+  }
+
+  await ctx.runWorkers();
+
+  encoder.failWith('the model file is missing');
+
+  const context = await ctx.asAssistant('memory.context', {
+    threadID: 'conversation',
+    text: 'Is the early Leeds train still running on Mondays?',
+  });
+
+  expect(context).toMatchObject({
+    pinned: [{ itemID: pinned.itemID }],
+    triggered: [{ itemID: matched.itemID }],
+    searchMode: 'keyword',
+    fallback: 'encoder-failed',
+  });
+});
+
 test('it refuses an item that cites an unknown event, holds an invisible character, runs too long or ends in the past', async () => {
   const ctx = await setupTest();
 

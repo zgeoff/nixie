@@ -172,7 +172,9 @@ export interface PinInput extends ItemVersionInput {
 export type SearchMode = 'keyword' | 'hybrid';
 
 // Some active items have no vector yet, so only their keywords can match.
-export type SearchFallback = 'rebuilding';
+// rebuilding: some item vectors are still being made. encoder-failed: the encoder failed on this
+// query, so the search used keywords alone.
+export type SearchFallback = 'rebuilding' | 'encoder-failed';
 
 export interface ItemSearch {
   readonly score?: number;
@@ -251,6 +253,12 @@ export interface ContextOutput {
 // The stored form of an encoded query, or null when there is no encoder or nothing to encode.
 export type QueryVector = Int8Array | null;
 
+// What a turn's context searches with: the query vector, or the note that the encoder failed on it.
+export interface ContextQuery {
+  readonly vector: QueryVector;
+  readonly isEncoderFailed: boolean;
+}
+
 export type WriteOutput = Written | Refused;
 
 export type ForgetOutput = { readonly kind: 'forgotten'; readonly itemID: string } | Refused;
@@ -263,7 +271,7 @@ export interface MemoryOperations {
   readonly 'memory.pin': Operation<PinInput, WriteOutput>;
   readonly 'memory.forget': Operation<ItemVersionInput, ForgetOutput>;
   readonly 'memory.recall': Operation<RecallInput, RecallOutput, QueryVector>;
-  readonly 'memory.context': Operation<ContextInput, ContextOutput, QueryVector>;
+  readonly 'memory.context': Operation<ContextInput, ContextOutput, ContextQuery>;
 }
 
 export type Memory = Feature<MemoryOperations>;

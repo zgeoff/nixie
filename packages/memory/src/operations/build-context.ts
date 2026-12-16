@@ -4,7 +4,7 @@ import { DEFAULT_TRIGGER_SETTINGS } from '../constants.ts';
 import { parseContextInput } from '../inputs/parse-context-input.ts';
 import type { MemorySearch } from '../search/create-memory-search.ts';
 import { parseItemRow } from '../state/parse-item-row.ts';
-import type { ContextInput, ContextOutput, QueryVector } from '../types.ts';
+import type { ContextInput, ContextOutput, ContextQuery } from '../types.ts';
 import { readItem } from './read-item.ts';
 import { readRecalledItem } from './read-recalled-item.ts';
 
@@ -13,13 +13,13 @@ import { readRecalledItem } from './read-recalled-item.ts';
 // out of a turn that never asked for memory.
 export function buildContext(
   search: MemorySearch,
-): Operation<ContextInput, ContextOutput, QueryVector> {
-  return operation<ContextInput, ContextOutput, QueryVector>({
+): Operation<ContextInput, ContextOutput, ContextQuery> {
+  return operation<ContextInput, ContextOutput, ContextQuery>({
     parse: parseContextInput,
 
-    prepare: (input) => search.encodeQuery(input.text),
+    prepare: (input) => encodeContextQuery(search, input.text),
 
-    run(tx, input, vector) {
+    run(tx, input, query) {
       const pinned = tx
         .all(
           `SELECT * FROM memory_items WHERE state = 'active' AND is_pinned = 1
@@ -34,7 +34,7 @@ export function buildContext(
 
       const found = search.readMatches(tx, {
         query: input.text,
-        vector,
+        vector: query.vector,
         limit: DEFAULT_TRIGGER_SETTINGS.items,
         minScore: DEFAULT_TRIGGER_SETTINGS.minScore,
         minSimilarity: DEFAULT_TRIGGER_SETTINGS.minSimilarity,
@@ -53,6 +53,10 @@ export function buildContext(
         return item === undefined ? [] : [item];
       });
 
+      if (query.isEncoderFailed) {
+        return { pinned, triggered, searchMode: 'keyword', fallback: 'encoder-failed' };
+      }
+
       return {
         pinned,
         triggered,
@@ -61,4 +65,14 @@ export function buildContext(
       };
     },
   });
+}
+
+// A turn still gets its pinned items and keyword matches when the encoder fails, and the output
+// says so, as v1's did.
+async function encodeContextQuery(search: MemorySearch, text: string): Promise<ContextQuery> {
+  try {
+    return { vector: await search.encodeQuery(text), isEncoderFailed: false };
+  } catch {
+    return { vector: null, isEncoderFailed: true };
+  }
 }
