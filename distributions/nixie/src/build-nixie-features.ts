@@ -1,13 +1,16 @@
+import { CODE_TOOL_SPECS, code, presentCodeCall } from '@heynixie/code';
 import { conversation, presentConversationCall } from '@heynixie/conversation';
 import type {
   CallCard,
   CallContext,
   CallResult,
   Client,
+  Clock,
   Hold,
   JsonValue,
   OperationsOf,
 } from '@heynixie/core';
+import { systemClock } from '@heynixie/core';
 import { devices } from '@heynixie/devices';
 import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
@@ -15,6 +18,7 @@ import { THREAD_SUBJECT_TYPE, inactiveModelLoop, modelLoop } from '@heynixie/mod
 import type { ModelProvider, ReadHold, WriteUpdate } from '@heynixie/model-loop';
 import { NOTEBOOK_TOOL_SPECS, notebook, presentNotebookCall } from '@heynixie/notebook';
 import { REMINDER_TOOL_SPECS, presentReminderCall, reminders } from '@heynixie/reminders';
+import type { SandboxAdapter } from '@heynixie/sandbox';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { SKILLS_TOOL_SPECS, skills, skillsContext, skillsGate } from '@heynixie/skills';
 import type { Skill, SkillsListOutput } from '@heynixie/skills';
@@ -72,6 +76,14 @@ interface NixieAssistant {
   readonly wakeAfterMs?: number;
 }
 
+// Where the model's code runs: sandboxes holding the code image under its name, and the clock that
+// times each run.
+export interface NixieCodeRunner {
+  readonly sandboxes: SandboxAdapter;
+  readonly image: string;
+  readonly clock: Clock;
+}
+
 export interface NixieFeaturePorts {
   readonly keywordIndex: KeywordIndex;
 
@@ -91,28 +103,37 @@ export interface NixieFeaturePorts {
   // The owner's actor ID, so a job's idle window reads when the owner last spoke from the first
   // worker pass, model or not. Left out only for install and import, which run no worker.
   readonly ownerID?: string;
+
+  // Where the model's code runs. Left out, the model has no code tools, and the code feature only
+  // reads and forgets the files earlier runs kept.
+  readonly code?: NixieCodeRunner;
 }
 
-// The tools a task may be given: what the assistant may do itself, but no further tasks, and no
-// skills, whose gate guards the conversation only.
-const TASK_HELD_TOOLS = [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...TIME_TOOL_SPECS];
+// The model's tools. A task may be given what the assistant may do itself, but no further tasks,
+// and no skills, whose gate guards the conversation only. The code tools come only with a code
+// image to run them in.
+export function pickNixieTools(hasCode: boolean) {
+  const taskHeld = [
+    ...MEMORY_TOOL_SPECS,
+    ...REMINDER_TOOL_SPECS,
+    ...TIME_TOOL_SPECS,
+    ...(hasCode ? CODE_TOOL_SPECS : []),
+  ];
 
-// Every tool the conversation's model is offered.
-const NIXIE_TOOL_SPECS = [
-  ...TASK_HELD_TOOLS,
-  ...NOTEBOOK_TOOL_SPECS,
-  ...TASK_TOOL_SPECS,
-  ...SKILLS_TOOL_SPECS,
-];
+  return {
+    taskHeld,
+    conversation: [...taskHeld, ...NOTEBOOK_TOOL_SPECS, ...TASK_TOOL_SPECS, ...SKILLS_TOOL_SPECS],
+  };
+}
 
-// The tools by name, which a skill's covered tools match.
-export const NIXIE_TOOL_NAMES = NIXIE_TOOL_SPECS.map((spec) => spec.name);
+const ALL_TOOLS = pickNixieTools(true);
 
-// The tools a task may hold, by name, which an imported v1 task schedule's tools must match.
-export const NIXIE_TASK_TOOL_NAMES = TASK_HELD_TOOLS.map((spec) => spec.name);
+// The tools a task of this distribution may hold, by name, which an imported v1 task schedule's
+// tools must match.
+export const NIXIE_TASK_TOOL_NAMES = ALL_TOOLS.taskHeld.map((spec) => spec.name);
 
 // Every operation a task's call can be: the tools it may hold, and the message tool each task gets.
-export const NIXIE_TASK_OPERATIONS = [...TASK_HELD_TOOLS, TASK_MESSAGE_TOOL].map(
+export const NIXIE_TASK_OPERATIONS = [...ALL_TOOLS.taskHeld, TASK_MESSAGE_TOOL].map(
   (spec) => spec.operation,
 );
 
@@ -123,6 +144,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
   const reminding = reminders({ timers, deliver: inbox.receiveFrom('reminders') });
   const assistant = ports.assistant;
   const host = assistant?.host;
+  const tools = pickNixieTools(ports.code !== undefined);
   const wakeAfterMs = assistant?.wakeAfterMs;
 
   const delegating = tasks({
@@ -132,7 +154,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
     eraseTranscript: (tx, threadID) => {
       tx.erase({ subject: { type: THREAD_SUBJECT_TYPE, id: threadID } });
     },
-    tools: TASK_HELD_TOOLS,
+    tools: tools.taskHeld,
     ...(assistant === undefined ? {} : { system: assistant.renderTaskSystem }),
     timers,
     ownerZone: ports.ownerZone ?? 'UTC',
@@ -173,7 +195,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
             wakeAfterMs === undefined
               ? assistant.system
               : `${assistant.system}\n\n${IDLE_CLOCK_PROMPT}`,
-          tools: NIXIE_TOOL_SPECS,
+          tools: tools.conversation,
           context: [
             memoryContext({ callContext: assistant.host.callContext }),
             skillsContext({
@@ -202,11 +224,27 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
     }),
     delegating,
     time({ ownerZone: ports.ownerZone ?? 'UTC' }),
-    skills({ skills: ports.skills ?? [], tools: NIXIE_TOOL_NAMES }),
+    skills({ skills: ports.skills ?? [], tools: tools.conversation.map((spec) => spec.name) }),
     loop,
     devices(),
+    code({
+      sandboxes: ports.code?.sandboxes ?? noCodeSandboxes,
+      image: ports.code?.image ?? '',
+      clock: ports.code?.clock ?? systemClock,
+      receiveFile: inbox.receiveFrom('code'),
+    }),
   ] as const;
 }
+
+const NO_CODE_IMAGE = 'nixie runs no code without a code image; set NIXIE_CODE_IMAGE';
+
+// Without a code image the model has no code tools, so no run reaches these; a call that did would
+// fail with the reason.
+const noCodeSandboxes: SandboxAdapter = {
+  create: () => Promise.reject(new Error(NO_CODE_IMAGE)),
+  removeOwned: () => Promise.resolve(0),
+  checkRuntime: () => Promise.resolve({ isReady: false, reason: NO_CODE_IMAGE }),
+};
 
 // Without a running host, a task's call comes back stopped, as every call made before start does.
 function stoppedDispatch(): Promise<CallResult<unknown>> {
@@ -256,6 +294,8 @@ export const nixieGrants = Object.freeze({
     'tasks.jobs',
     'tasks.unschedule',
     'tasks.forget-job',
+    'code.read-file',
+    'code.forget',
     'loop.interrupt',
     'loop.transcript',
     'devices.issue-code',
@@ -304,6 +344,8 @@ export const nixieGrants = Object.freeze({
     'skills.write',
     'skills.edit',
     'skills.retire',
+    'code.run',
+    'code.send-file',
   ] as const),
 }) satisfies Readonly<Record<'owner' | 'assistant', readonly (keyof NixieOperations)[]>>;
 
@@ -361,6 +403,8 @@ export const nixieAssistantEffects = Object.freeze({
   'skills.write': ['write'],
   'skills.edit': ['write'],
   'skills.retire': ['write'],
+  'code.run': ['code_run'],
+  'code.send-file': ['write'],
 } as const) satisfies Readonly<Record<AssistantGrant, readonly Effect[] | null>>;
 
 export type CardReader = Client<
@@ -383,5 +427,6 @@ export function presentNixieHold(hold: Hold, owner: CardReader): Promise<CallCar
     .with('notebook', () =>
       presentNotebookCall(hold.operation, hold.input, (name, input) => owner.call(name, input)),
     )
+    .with('code', () => Promise.resolve(presentCodeCall(hold.operation, hold.input)))
     .otherwise(() => Promise.resolve(null));
 }

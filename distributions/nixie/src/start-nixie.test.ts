@@ -19,6 +19,7 @@ import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-
 import type { ModelRequest } from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
+import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildTimerSetDraft } from '@heynixie/scheduling';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { buildJobImport } from '@heynixie/tasks';
@@ -2217,6 +2218,59 @@ test('it never wakes the conversation, or offers a silent end, without NIXIE_WAK
     requests: 1,
     canEndSilently: false,
     system: expect.not.stringContaining('The clock occasionally wakes you'),
+  });
+});
+
+test('it offers the model the code tools, which a task may hold, only when a code image is set', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const brief = 'Add up the seed costs.';
+
+  const isTaskRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const scripted = buildScriptedProvider([
+    {
+      calls: [{ name: 'tasks_start', input: { name: 'Costs', brief, tools: ['code_run'] } }],
+      when: (request) => !isTaskRequest(request),
+    },
+    { text: 'Started.', when: (request) => !isTaskRequest(request) },
+    { text: 'Forty dollars.', when: isTaskRequest },
+    { text: 'Forty dollars in all.', when: (request) => !isTaskRequest(request) },
+  ]);
+
+  const started = await startNixie(
+    { ...ctx.config, rules: [ctx.allowEveryCall] },
+    {
+      clock: ctx.clock,
+      model: { provider: scripted.provider, contextWindow: 200_000 },
+      code: { sandboxes: buildStubSandboxes().adapter, image: 'nixie-code' },
+    },
+  );
+
+  invariant(started.kind === 'running', 'the host did not start');
+  onTestFinished(() => started.stop());
+
+  const owner = started.actors().find((actor) => actor.role === 'owner');
+
+  invariant(owner, 'no owner actor');
+
+  await started.client(owner).call('conversation.post', { text: 'What do the seeds cost?' });
+
+  for (let pass = 0; pass < 10; pass += 1) {
+    await started.idle();
+
+    ctx.clock.advance(500);
+  }
+
+  const conversationTools = scripted.requests[0]?.tools.map((tool) => tool.name);
+  const taskTools = scripted.requests.find(isTaskRequest)?.tools.map((tool) => tool.name);
+
+  expect({ conversationTools, taskTools }).toStrictEqual({
+    conversationTools: expect.arrayContaining(['code_run', 'code_send_file']),
+    taskTools: ['code_run', 'tasks_message'],
   });
 });
 

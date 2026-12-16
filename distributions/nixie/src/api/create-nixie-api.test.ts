@@ -1117,7 +1117,7 @@ test('it forgets a held note at the version its card showed', async () => {
   });
 });
 
-test('it answers UNAVAILABLE to a file read or run forget, since nixie runs no code feature', async () => {
+test('it answers not found to a file read or run forget that names nothing kept, with no code image set', async () => {
   const ctx = setupTest();
 
   const host = await ctx.startHost();
@@ -1132,8 +1132,8 @@ test('it answers UNAVAILABLE to a file read or run forget, since nixie runs no c
       error instanceof Error && 'code' in error ? [error.code, readErrorStatus(error)] : null,
     ),
   ).toStrictEqual([
-    ['UNAVAILABLE', 501],
-    ['UNAVAILABLE', 501],
+    ['FILE_NOT_FOUND', 404],
+    ['NOT_FOUND', 404],
   ]);
 });
 

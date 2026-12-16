@@ -1,3 +1,4 @@
+export { presentCodeCall } from './cards/present-code-call.ts';
 export { code } from './code.ts';
 export { CODE_RUN_OWNER } from './constants.ts';
 export { CODE_TOOL_SPECS } from './tools/code-tool-specs.ts';

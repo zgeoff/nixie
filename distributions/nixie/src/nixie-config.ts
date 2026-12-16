@@ -1,5 +1,5 @@
 import type { Clock, Policy } from '@heynixie/core';
-import type { NixieModel, NixieOperations } from './build-nixie-features.ts';
+import type { NixieCodeRunner, NixieModel, NixieOperations } from './build-nixie-features.ts';
 import type { NixieRule } from './rules/types.ts';
 
 export interface NixieConfig {
@@ -53,4 +53,8 @@ export interface NixieDeps extends NixieInstallDeps {
 
   // The model the loop runs. Unset, the host runs no model thread.
   readonly model?: NixieModel;
+
+  // Where the model's code runs: sandboxes that hold the code image under the name given. Unset,
+  // the model has no code tools.
+  readonly code?: Omit<NixieCodeRunner, 'clock'>;
 }

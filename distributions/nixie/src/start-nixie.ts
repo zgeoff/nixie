@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import type { APIHandler } from '@heynixie/api';
-import { start } from '@heynixie/core';
+import { start, systemClock } from '@heynixie/core';
 import type {
   Actor,
   CallContext,
@@ -18,10 +18,10 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
 import {
-  NIXIE_TOOL_NAMES,
   buildNixieFeatures,
   nixieGrants,
   nixieHostGrant,
+  pickNixieTools,
 } from './build-nixie-features.ts';
 import type {
   NixieGrant,
@@ -78,7 +78,11 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
   const prompt =
     deps.model === undefined
       ? null
-      : await readNixiePrompt(config.definitionsDir, config.ownerName, NIXIE_TOOL_NAMES);
+      : await readNixiePrompt(
+          config.definitionsDir,
+          config.ownerName,
+          pickNixieTools(deps.code !== undefined).conversation.map((spec) => spec.name),
+        );
 
   if (prompt?.kind === 'refused') {
     return { kind: 'failed', step: 'check', error: `definitions: ${prompt.detail}`, closed: [] };
@@ -136,6 +140,9 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
         ...(config.ownerZone === undefined ? {} : { ownerZone: config.ownerZone }),
         ...(ownerID === null ? {} : { ownerID }),
         ...(prompt === null ? {} : { skills: prompt.skills }),
+        ...(deps.code === undefined
+          ? {}
+          : { code: { ...deps.code, clock: deps.clock ?? systemClock } }),
       }),
       policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
       ...(deps.clock ? { clock: deps.clock } : {}),

@@ -36,6 +36,7 @@
       },
       "dependencies": {
         "@heynixie/api": "workspace:*",
+        "@heynixie/code": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/core": "workspace:*",
@@ -236,6 +237,7 @@
         "@heynixie/sandbox": "workspace:*",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
