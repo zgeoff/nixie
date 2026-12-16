@@ -239,15 +239,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     tools: NOTE_TOOLS,
     timers,
     ownerZone: plan.ownerZone ?? 'Australia/Sydney',
-    readLastOwnerMessageAtMs: (tx) => {
-      const newest = tx.get(
-        `SELECT MAX(at_ms) AS at_ms FROM conversation_messages
-          WHERE author_kind = 'actor' AND author = ? AND forgotten = 0`,
-        actors?.owner.actorID ?? '',
-      )?.['at_ms'];
-
-      return typeof newest === 'number' ? newest : null;
-    },
+    readLastOwnerMessageAtMs: (tx) => inbox.readLastMessageAtMs(tx, actors?.owner.actorID ?? ''),
     ...(plan.slots === undefined ? {} : { slots: plan.slots }),
     cleanupEveryMs: 60_000,
   });
