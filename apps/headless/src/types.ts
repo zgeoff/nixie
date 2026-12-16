@@ -12,7 +12,7 @@ export type Decision =
 
 export type HeadlessOperations = ReminderOperations & HistoryOperations;
 
-export type OperationName = keyof HeadlessOperations & string;
+export type OperationName = Extract<keyof HeadlessOperations, string>;
 
 export type InputOf<Op> = Op extends { readonly parse: (input: unknown) => Parsed<infer Input> }
   ? Input

@@ -62,7 +62,9 @@ function setupTest() {
       policy,
       pass: { everyMs: 3_600_000, run: pass },
       clock: createFakeClock(),
-      logger: (event, fields) => logged.push({ event, fields }),
+      logger: (event, fields) => {
+        logged.push({ event, fields });
+      },
     });
 
     onTestFinished(() => host.stop());

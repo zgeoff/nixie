@@ -56,7 +56,9 @@ export function startHost(options: HostOptions): Host {
 
     admitted.add(running);
 
-    return withRemoval(running, () => admitted.delete(running));
+    return withRemoval(running, () => {
+      admitted.delete(running);
+    });
   };
 
   const sweep = startSweep({
@@ -64,8 +66,9 @@ export function startHost(options: HostOptions): Host {
     intervalMs: options.pass.everyMs,
     runOnStart: true,
     run: () => options.pass.run(stopping.signal),
-    onError: (error) =>
-      options.logger('headless.pass_failed', { error: nameError(error) }, 'error'),
+    onError: (error) => {
+      options.logger('headless.pass_failed', { error: nameError(error) }, 'error');
+    },
   });
 
   return {
@@ -146,6 +149,9 @@ async function runCall<Shapes extends ShapeMap<Shapes>, Name extends keyof Shape
     return { kind: 'out-of-scope', operation: attempt.operation };
   }
 
+  // The key is a generic operation name, which the rule reads as an enum it cannot match; no enum
+  // is involved.
+  // oxlint-disable-next-line typescript/no-unsafe-enum-assignment
   const operation = attempt.operations[attempt.operation];
   const parsed = operation.parse(attempt.input);
 
