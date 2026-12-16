@@ -11,7 +11,7 @@ const modelDir = process.env['NIXIE_ENCODER_DIR'] ?? '';
 async function setupTest() {
   const encoder = await startONNXEncoder(process.env['NIXIE_ENCODER_DIR'] ?? '');
 
-  onTestFinished(() => encoder.stop());
+  onTestFinished(() => encoder.close());
 
   return { encoder };
 }
@@ -67,13 +67,13 @@ test.skipIf(modelDir === '')(
 );
 
 test.skipIf(modelDir === '')(
-  'it finishes an encode that is running when it stops, and refuses an encode after',
+  'it finishes an encode that is running when it closes, and refuses an encode after',
   async () => {
     const encoder = await startONNXEncoder(process.env['NIXIE_ENCODER_DIR'] ?? '');
 
     const running = encoder.encode(['The boiler service is booked for the 14th'], 'document');
 
-    await encoder.stop();
+    await encoder.close();
 
     const vectors = await running;
 

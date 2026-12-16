@@ -12,7 +12,7 @@ export interface ONNXEncoder {
     kind: 'query' | 'document',
   ) => Promise<readonly Float32Array[]>;
   readonly splitText: (text: string) => readonly string[];
-  readonly stop: () => Promise<void>;
+  readonly close: () => Promise<void>;
 }
 
 // The model reads at most 512 tokens, its 2 special tokens included, so a stored text of more splits
@@ -81,8 +81,8 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
     return normalizeVector(pooled.data);
   };
 
-  // Stop can come while a run is in flight, such as when the host stops during a recall. Releasing
-  // the session under a run is unsafe, so stop waits for that run and later encodes refuse.
+  // Close can come while a run is in flight, such as when the host stops during a recall. Releasing
+  // the session under a run is unsafe, so close waits for that run and later encodes refuse.
   let isStopped = false;
 
   const runs = new Set<Promise<void>>();
@@ -117,7 +117,7 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
       countTokens(text) <= windowTokens
         ? [text]
         : collectTextChunks(text, countTokens, chunkTokens),
-    stop: async () => {
+    close: async () => {
       isStopped = true;
 
       await Promise.all(runs);

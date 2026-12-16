@@ -425,7 +425,7 @@ test.skipIf(process.env['NIXIE_ENCODER_DIR'] === undefined)(
   async () => {
     const encoder = await startONNXEncoder(process.env['NIXIE_ENCODER_DIR'] ?? '');
 
-    onTestFinished(() => encoder.stop());
+    onTestFinished(() => encoder.close());
 
     const ctx = await setupTest({ encoder });
 
