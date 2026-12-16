@@ -515,14 +515,21 @@ test("it gives the owner-approved edit of a folder skill in place of the folder'
 
   const readResult = ctx.requests.at(-1)?.messages.at(-1);
   const readText = readResult !== undefined && 'text' in readResult ? readResult.text : '{}';
-  const read = JSON.parse(readText);
+  const readVersionParsed: unknown = JSON.parse(readText);
+
+  const readVersionField: unknown =
+    typeof readVersionParsed === 'object' && readVersionParsed !== null
+      ? Reflect.get(readVersionParsed, 'version')
+      : undefined;
+
+  const readVersion = typeof readVersionField === 'string' ? readVersionField : '';
 
   await ctx.runTurn('Add mulch to it.', [
     {
       calls: [
         {
           name: 'skills_edit',
-          input: { name: 'garden', version: read.version, append: 'Mulch.\n' },
+          input: { name: 'garden', version: readVersion, append: 'Mulch.\n' },
         },
       ],
     },
@@ -540,14 +547,17 @@ test("it gives the owner-approved edit of a folder skill in place of the folder'
 
   const shown = ctx.requests.at(-1)?.messages.at(-1);
   const shownText = shown !== undefined && 'text' in shown ? shown.text : '{}';
+  const shownSkill: unknown = JSON.parse(shownText);
 
-  expect(JSON.parse(shownText)).toStrictEqual({
+  expect(shownSkill).toStrictEqual({
     kind: 'skill',
     skill: 'garden',
-    version: expect.not.stringMatching(read.version),
+    version: expect.any(String),
     text: 'Water.\nMulch.\n',
     files: [],
   });
+
+  expect(shownSkill).not.toMatchObject({ version: readVersion });
 });
 
 test('it lets the assistant retire a skill it wrote, and refuses to retire a folder skill', async () => {
@@ -672,7 +682,14 @@ test('it refuses an approved write as stale when the owner changed the folder sk
 
   const readResult = ctx.requests.at(-1)?.messages.at(-1);
   const readText = readResult !== undefined && 'text' in readResult ? readResult.text : '{}';
-  const gardenVersion = JSON.parse(readText).version;
+  const gardenVersionParsed: unknown = JSON.parse(readText);
+
+  const gardenVersionField: unknown =
+    typeof gardenVersionParsed === 'object' && gardenVersionParsed !== null
+      ? Reflect.get(gardenVersionParsed, 'version')
+      : undefined;
+
+  const gardenVersion = typeof gardenVersionField === 'string' ? gardenVersionField : '';
 
   await ctx.runTurn('Rewrite it.', [
     {
@@ -706,6 +723,8 @@ test('it refuses an approved write as stale when the owner changed the folder sk
 
   expect(settled).toStrictEqual({
     kind: 'done',
-    value: { kind: 'stale', name: 'garden', version: expect.not.stringMatching(gardenVersion) },
+    value: { kind: 'stale', name: 'garden', version: expect.any(String) },
   });
+
+  expect(settled).not.toMatchObject({ value: { version: gardenVersion } });
 });
