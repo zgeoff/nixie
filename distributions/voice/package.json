@@ -20,6 +20,8 @@
     "@heynixie/evaluator": "workspace:*",
     "@heynixie/fixtures": "workspace:*",
     "@heynixie/notebook": "workspace:*",
-    "@heynixie/voice": "workspace:*"
+    "@heynixie/runtime": "workspace:*",
+    "@heynixie/voice": "workspace:*",
+    "zod": "catalog:"
   }
 }

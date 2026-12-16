@@ -98,7 +98,9 @@
         "@heynixie/evaluator": "workspace:*",
         "@heynixie/fixtures": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/runtime": "workspace:*",
         "@heynixie/voice": "workspace:*",
+        "zod": "catalog:",
       },
     },
     "packages/browser": {
@@ -213,6 +215,14 @@
     },
     "packages/reminders": {
       "name": "@heynixie/reminders",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
+    "packages/runtime": {
+      "name": "@heynixie/runtime",
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/core": "workspace:*",
@@ -376,6 +386,8 @@
     "@heynixie/purchasing-vault": ["@heynixie/purchasing-vault@workspace:packages/purchasing-vault"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:packages/reminders"],
+
+    "@heynixie/runtime": ["@heynixie/runtime@workspace:packages/runtime"],
 
     "@heynixie/vault": ["@heynixie/vault@workspace:packages/vault"],
 

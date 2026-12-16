@@ -1,95 +1,11 @@
-import type { Space, Store } from '@heynixie/core';
+import type { Store } from '@heynixie/core';
+import { memoryStore } from './memory-store.ts';
 
-// An in-memory store for trials: each space keeps its records by ID, and a restart loses them.
+// An in-memory store, already open.
 export async function openMemoryStore(): Promise<Store> {
-  await Promise.resolve();
+  const store = memoryStore();
 
-  const spaces = new Map<string, Map<string, unknown>>();
-  const onceKeys = new Map<string, Map<string, string>>();
+  await store.open();
 
-  let open = true;
-
-  const space = (name: string): Space => {
-    const records = spaces.get(name) ?? new Map<string, unknown>();
-    const keys = onceKeys.get(name) ?? new Map<string, string>();
-
-    spaces.set(name, records);
-    onceKeys.set(name, keys);
-
-    const checkOpen = (): void => {
-      if (!open) {
-        throw new Error(`store is closed; space "${name}" cannot be used`);
-      }
-    };
-
-    return {
-      async list(schema) {
-        await Promise.resolve();
-
-        checkOpen();
-
-        return [...records.values()].map((record) => schema.parse(record));
-      },
-      async read(schema, id) {
-        await Promise.resolve();
-
-        checkOpen();
-
-        const record = records.get(id);
-
-        return record === undefined ? undefined : schema.parse(record);
-      },
-      async put(value) {
-        await Promise.resolve();
-
-        checkOpen();
-
-        records.set(value.id, structuredClone(value));
-
-        return value;
-      },
-      async putOnce(key, value) {
-        await Promise.resolve();
-
-        checkOpen();
-
-        const existingID = keys.get(key);
-
-        if (existingID !== undefined && records.has(existingID)) {
-          return readSame(records.get(existingID), value);
-        }
-
-        keys.set(key, value.id);
-        records.set(value.id, structuredClone(value));
-
-        return value;
-      },
-      async remove(id) {
-        await Promise.resolve();
-
-        checkOpen();
-
-        records.delete(id);
-      },
-    };
-  };
-
-  return {
-    space,
-    async close() {
-      await Promise.resolve();
-
-      open = false;
-    },
-  };
-}
-
-// The first write under a key wins; the stored record has the caller's type because only this
-// space wrote it under that key.
-function readSame<T>(stored: unknown, fallback: T): T {
-  return isSameShape(stored, fallback) ? structuredClone(stored) : fallback;
-}
-
-function isSameShape<T>(stored: unknown, sample: T): stored is T {
-  return typeof stored === typeof sample && stored !== null;
+  return store;
 }

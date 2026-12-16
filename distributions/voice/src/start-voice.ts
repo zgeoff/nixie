@@ -1,10 +1,9 @@
 import type { Evaluate, Policy } from '@heynixie/core';
-import { assemble, host } from '@heynixie/core';
-import { openMemoryStore } from '@heynixie/fixtures';
-import { notebook } from '@heynixie/notebook';
-import { voice } from '@heynixie/voice';
-import { openFakeSpeech } from '@heynixie/voice/fake';
-import { attachCalls } from './attach-calls.ts';
+import { memoryStore } from '@heynixie/fixtures';
+import { plan, start } from '@heynixie/runtime';
+import { fakeSpeech } from '@heynixie/voice/fake';
+import { knowledge } from './knowledge.ts';
+import { phone } from './phone.ts';
 
 interface VoiceDependencies {
   policy: Policy;
@@ -12,26 +11,23 @@ interface VoiceDependencies {
 }
 
 // what a caller on the phone may reach; remove a line to take it away from every call
-const callOperations: readonly string[] = Object.freeze(['notebook.search', 'voice.hangUp']);
+const callGrant = Object.freeze(['notebook.search', 'voice.hangUp']);
 
-// Notebook and voice in one assistant. Voice declares hang-up before assembly; calls attach after.
+// Notebook and voice in one assistant. Making the plan opens nothing; start opens the store and
+// the speech line, then answers calls.
+export function planVoice(dependencies: VoiceDependencies) {
+  const store = memoryStore();
+  const calls = phone(fakeSpeech(), callGrant);
+
+  return {
+    store,
+    speech: calls.exports.speech,
+    plan: plan({ store, ...dependencies, features: [knowledge(store), calls] }),
+  };
+}
+
 export function startVoice(dependencies: VoiceDependencies) {
-  return host(async (life) => {
-    const store = await life.take(() => openMemoryStore());
-    const speech = await life.take((signal) => openFakeSpeech(signal));
+  const planned = planVoice(dependencies);
 
-    const calls = voice(speech);
-    const notes = notebook(store.space('notes'));
-
-    const app = assemble({
-      policy: dependencies.policy,
-      features: [notes, calls],
-      evaluate: dependencies.evaluate,
-      admit: life.run,
-    });
-
-    await attachCalls(life, calls, app, callOperations);
-
-    return { app, speech, store };
-  });
+  return { ...start(planned.plan), store: planned.store, speech: planned.speech };
 }
