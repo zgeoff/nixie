@@ -49,6 +49,9 @@ interface SessionSandbox {
 interface Holder {
   readonly plan: ModelSandboxesPlan;
   readonly sessions: Map<string, SessionSandbox>;
+
+  // destroys under way for sandboxes already gone from sessions, which a stop still waits for
+  readonly removals: Set<Promise<void>>;
   isStopped: boolean;
 }
 
@@ -58,7 +61,7 @@ interface Holder {
 export async function startModelSandboxes(plan: ModelSandboxesPlan): Promise<ModelSandboxes> {
   const removedAtStart = await plan.sandboxes.removeOwned(MODEL_GUEST_OWNER);
 
-  const holder: Holder = { plan, sessions: new Map(), isStopped: false };
+  const holder: Holder = { plan, sessions: new Map(), removals: new Set(), isStopped: false };
 
   return {
     removedAtStart,
@@ -76,6 +79,9 @@ export async function startModelSandboxes(plan: ModelSandboxesPlan): Promise<Mod
       const entries = [...holder.sessions.entries()];
 
       await Promise.all(entries.map(([id, held]) => removeSessionSandbox(holder, id, held)));
+
+      // their own callers report how they end
+      await Promise.allSettled(holder.removals);
     },
   };
 }
@@ -222,6 +228,18 @@ async function removeSessionSandbox(
   held.cancelIdle?.();
   held.cancelIdle = null;
 
+  const removal = destroyCreatedSandbox(held);
+
+  holder.removals.add(removal);
+
+  try {
+    await removal;
+  } finally {
+    holder.removals.delete(removal);
+  }
+}
+
+async function destroyCreatedSandbox(held: SessionSandbox): Promise<void> {
   const sandbox = await readCreatedSandbox(held);
 
   await sandbox?.destroy();

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ExecStream, Sandbox, SandboxAdapter, StreamExit } from '@heynixie/sandbox';
 import { waitFor } from '@zgeoff/testing';
-import { createFakeClock } from '@zgeoff/testing/clock';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { startModelSandboxes } from './start-model-sandboxes.ts';
 
@@ -15,6 +15,11 @@ async function setupTest() {
     stop: 'settles',
     isDestroyRefused: false,
   };
+
+  // how long each destroy takes on the test's clock, as a slow runtime's would, and the sandboxes
+  // whose destroy has finished
+  const slowness = { destroyMs: 0 };
+  const finished: string[] = [];
 
   const exit: StreamExit = {
     code: 0,
@@ -55,12 +60,18 @@ async function setupTest() {
         readFilePaths: () => Promise.resolve([]),
         toolRoute: () => Promise.resolve({ url: 'http://127.0.0.1:8901' }),
         readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
-        destroy: () => {
+        destroy: async () => {
           destroyed.push(id);
 
-          return runtime.isDestroyRefused
-            ? Promise.reject(new Error('the runtime refused the destroy'))
-            : Promise.resolve();
+          if (slowness.destroyMs > 0) {
+            await clock.sleep(slowness.destroyMs);
+          }
+
+          if (runtime.isDestroyRefused) {
+            throw new Error('the runtime refused the destroy');
+          }
+
+          finished.push(id);
         },
       };
 
@@ -81,7 +92,7 @@ async function setupTest() {
     },
   });
 
-  return { clock, runtime, models, failures, destroyed, created };
+  return { clock, runtime, slowness, models, failures, destroyed, finished, created };
 }
 
 test('it reports a destroy that fails at idle, and keeps serving', async () => {
@@ -162,4 +173,36 @@ test('it refuses a guest once the sandboxes are stopped, and creates no sandbox'
   );
 
   expect(ctx.created).toStrictEqual([]);
+});
+
+test('it waits, when stopped, for the destroy of a sandbox that idled out before the stop', async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.models.startGuest('session-garden');
+
+  await guest.stop();
+
+  ctx.slowness.destroyMs = 30_000;
+
+  ctx.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.destroyed).toStrictEqual(['sandbox-1']);
+  });
+
+  const state: { finishedAtStop: string[] | null } = { finishedAtStop: null };
+
+  const stopping = (async () => {
+    await ctx.models.stop();
+
+    state.finishedAtStop = [...ctx.finished];
+  })();
+
+  await runClockUntil(ctx.clock, () => state.finishedAtStop !== null, {
+    stepMs: 10_000,
+    maxMs: 120_000,
+  });
+
+  await stopping;
+
+  expect(state.finishedAtStop).toStrictEqual(['sandbox-1']);
 });
