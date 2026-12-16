@@ -18,13 +18,18 @@ export const REMINDER_SCHEMA: Schema = {
           attempts INTEGER NOT NULL,
           last_reason_event_id TEXT,
           last_reason_seq INTEGER,
-          receipt TEXT,
+          receipt_event_id TEXT,
           receipt_seq INTEGER,
           created_at_ms INTEGER NOT NULL,
           settled_at_ms INTEGER
         ) STRICT`,
         'CREATE INDEX reminders_items_owner_due ON reminders_items (owner_id, due_at_ms)',
         'CREATE INDEX reminders_items_due ON reminders_items (due_at_ms)',
+        `CREATE TABLE reminders_sources (
+          reminder_id TEXT NOT NULL,
+          source_event_id TEXT NOT NULL,
+          PRIMARY KEY (reminder_id, source_event_id)
+        ) STRICT`,
       ],
     },
   ],

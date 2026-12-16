@@ -2,6 +2,7 @@ import type { EventEnvelope, ProjectedEvent, Projection, Sql } from '@heynixie/c
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { REMINDER_EVENT_KINDS, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import { collectCopiedFrom } from './collect-copied-from.ts';
 import { parseReminderEvent } from './parse-reminder-event.ts';
 
 // Reads only the event and reminders_items, never the clock, so a rebuild gives the same rows.
@@ -13,6 +14,7 @@ export const reminderProjection: Projection = {
   kinds: REMINDER_EVENT_KINDS,
   reset(sql) {
     sql.run('DELETE FROM reminders_items');
+    sql.run('DELETE FROM reminders_sources');
   },
   apply(sql, event) {
     applyReminderEvent(sql, event);
@@ -49,6 +51,14 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
         payload.dueAtMs,
         atMs,
       );
+
+      for (const sourceEventID of collectCopiedFrom(event)) {
+        sql.run(
+          'INSERT OR IGNORE INTO reminders_sources (reminder_id, source_event_id) VALUES (?, ?)',
+          reminderID,
+          sourceEventID,
+        );
+      }
     })
     .with({ kind: 'reminders.rescheduled' }, (reminderEvent) => {
       const payload = reminderEvent.payload;
@@ -82,10 +92,10 @@ function applyReminderEvent(sql: Sql, event: ProjectedEvent): void {
 
       sql.run(
         `UPDATE reminders_items SET state = 'delivered', attempts = ?, last_reason_event_id = NULL, last_reason_seq = ?,
-          receipt = ?, receipt_seq = ?, settled_at_ms = ? WHERE reminder_id = ? AND occurrence_id = ? AND ${open}`,
+          receipt_event_id = ?, receipt_seq = ?, settled_at_ms = ? WHERE reminder_id = ? AND occurrence_id = ? AND ${open}`,
         payload.attempt,
         seq,
-        payload.receipt,
+        event.eventID,
         seq,
         atMs,
         reminderID,
@@ -115,6 +125,7 @@ function forgetReminderEvent(sql: Sql, event: EventEnvelope): void {
 
   if (event.kind === 'reminders.set') {
     sql.run('DELETE FROM reminders_items WHERE reminder_id = ?', event.subject.id);
+    sql.run('DELETE FROM reminders_sources WHERE reminder_id = ?', event.subject.id);
 
     return;
   }
@@ -130,7 +141,7 @@ function forgetReminderEvent(sql: Sql, event: EventEnvelope): void {
   );
 
   sql.run(
-    `UPDATE reminders_items SET receipt = NULL, receipt_seq = ?
+    `UPDATE reminders_items SET receipt_event_id = NULL, receipt_seq = ?
       WHERE reminder_id = ? AND (receipt_seq IS NULL OR receipt_seq <= ?)`,
     event.seq,
     event.subject.id,

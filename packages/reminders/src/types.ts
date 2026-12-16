@@ -81,7 +81,7 @@ export interface ReminderRow {
   readonly state: ReminderState;
   readonly attempts: number;
   readonly last_reason_event_id: string | null;
-  readonly receipt: string | null;
+  readonly receipt_event_id: string | null;
   readonly created_at_ms: number;
   readonly settled_at_ms: number | null;
 }

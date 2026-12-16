@@ -15,6 +15,7 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 
 type ReceiverMode =
   | 'accept'
+  | 'accept-with-text-receipt'
   | 'wait'
   | 'write-then-wait'
   | 'throw-after-write'
@@ -217,6 +218,10 @@ function wrapReceive(receive: Receive, receiver: Receiver): Deliver {
     }
 
     const received = receive(tx, item);
+
+    if (receiver.mode === 'accept-with-text-receipt') {
+      return { kind: 'accepted', receipt: `Delivered: ${item.text}` };
+    }
 
     if (receiver.mode === 'write-then-wait') {
       return { kind: 'wait', reason: receiver.waitReason };

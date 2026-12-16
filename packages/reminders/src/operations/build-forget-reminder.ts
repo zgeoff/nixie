@@ -6,9 +6,9 @@ import type { ForgetReminderOutput, ReminderIDInput, Timers } from '../types.ts'
 import { buildReminderTimer } from './build-reminder-timer.ts';
 import { readVisibleReminder } from './read-visible-reminder.ts';
 
-// One transaction: cancel any pending timer, then erase the timer's events and every event about the
-// reminder. Timer events carry the retry reasons, which can quote a receiver's error. Erasure follows
-// copies references, so a message a receiver copied the text into goes too.
+// One transaction erases the timer's events, every event about the reminder, the message a receiver
+// copied the text into (by its copies reference), and each history event an imported reminder's text
+// was copied from.
 export function buildForgetReminder(
   timers: Timers,
 ): Operation<ReminderIDInput, ForgetReminderOutput> {
@@ -31,8 +31,17 @@ export function buildForgetReminder(
         timers.cancel(tx, timer.key);
       }
 
+      const sources = tx
+        .all('SELECT source_event_id FROM reminders_sources WHERE reminder_id = ?', row.reminder_id)
+        .map((source) => source['source_event_id'])
+        .filter((eventID) => typeof eventID === 'string');
+
       tx.erase({ subject: { type: TIMER_SUBJECT_TYPE, id: timer.key } });
       tx.erase({ subject: { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id } });
+
+      for (const eventID of sources) {
+        tx.erase({ eventID });
+      }
 
       return { kind: 'forgotten' };
     },

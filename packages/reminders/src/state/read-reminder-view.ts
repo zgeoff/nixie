@@ -2,7 +2,7 @@ import type { WriteTx } from '@heynixie/core';
 import type { ReminderRow, ReminderView } from '../types.ts';
 import { readEventText } from './read-event-text.ts';
 
-// Opens the text and the last reason for a row the caller already filtered on indexed columns. A
+// Opens the text, the last reason and the receipt for a row the caller already filtered on indexed columns. A
 // damaged event fails the read, so a reminder is never shown without its text or silently dropped.
 export function readReminderView(tx: WriteTx, row: ReminderRow): ReminderView {
   const text = readEventText(tx, row.set_event_id, 'text');
@@ -22,7 +22,7 @@ export function readReminderView(tx: WriteTx, row: ReminderRow): ReminderView {
     state: row.state,
     attempts: row.attempts,
     lastReason: readLastReason(tx, row),
-    receipt: row.receipt,
+    receipt: readReceipt(tx, row),
     createdAtMs: row.created_at_ms,
     settledAtMs: row.settled_at_ms,
   };
@@ -46,4 +46,27 @@ function readLastReason(tx: WriteTx, row: ReminderRow): string | null {
   }
 
   return reason.kind === 'present' ? reason.text : null;
+}
+
+// An occurrence imported as already delivered has a delivered event with no receipt.
+function readReceipt(tx: WriteTx, row: ReminderRow): string | null {
+  if (row.receipt_event_id === null) {
+    return null;
+  }
+
+  const opened = tx.readPayload(row.receipt_event_id);
+
+  if (opened.kind === 'erased') {
+    return null;
+  }
+
+  const receipt = opened.kind === 'present' ? opened.payload['receipt'] : undefined;
+
+  if (receipt === null || typeof receipt === 'string') {
+    return receipt;
+  }
+
+  const detail = opened.kind === 'damaged' ? opened.detail : 'its delivered event has no receipt';
+
+  throw new Error(`reminder ${row.reminder_id} has an unreadable receipt: ${detail}`);
 }

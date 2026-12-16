@@ -11,7 +11,7 @@ test('it reads a stored reminder row', () => {
     state: 'failing' as const,
     attempts: 2,
     last_reason_event_id: 'e-2',
-    receipt: null,
+    receipt_event_id: null,
     created_at_ms: 1,
     settled_at_ms: null,
   };
@@ -33,7 +33,7 @@ test.each([
     state: 'scheduled',
     attempts: 0,
     last_reason_event_id: null,
-    receipt: null,
+    receipt_event_id: null,
     created_at_ms: 1,
     settled_at_ms: null,
     ...change,

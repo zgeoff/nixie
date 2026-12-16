@@ -803,3 +803,23 @@ test('it records a failing delivery, and offers nothing, when a reminder text ev
   expect(ctx.receiver.offered).toStrictEqual([]);
   expect(kinds).toStrictEqual(['reminders.set', 'reminders.delivery-failed']);
 });
+
+test('it keeps a receipt that echoes the reminder text out of every store file, and reads it back through list', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({ text: 'Feed the fish r7k', dueAtMs: ctx.clock.now() + 1 });
+
+  ctx.receiver.mode = 'accept-with-text-receipt';
+
+  await ctx.runWorkers();
+
+  const storeText = ctx.readStoreText();
+
+  const reminders = await ctx.readReminders('all');
+
+  expect(storeText).not.toContain('Delivered: Feed the fish r7k');
+
+  expect(reminders).toStrictEqual([
+    expect.objectContaining({ state: 'delivered', receipt: 'Delivered: Feed the fish r7k' }),
+  ]);
+});

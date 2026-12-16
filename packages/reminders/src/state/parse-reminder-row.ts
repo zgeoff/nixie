@@ -20,7 +20,7 @@ export function parseReminderRow(row: SqlRow): ReminderRow {
     state,
     attempts: getNumber(row, 'attempts'),
     last_reason_event_id: findText(row, 'last_reason_event_id'),
-    receipt: findText(row, 'receipt'),
+    receipt_event_id: findText(row, 'receipt_event_id'),
     created_at_ms: getNumber(row, 'created_at_ms'),
     settled_at_ms: findNumber(row, 'settled_at_ms'),
   };
