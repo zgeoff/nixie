@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/v1-cli",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "nixie-v1-import": "./src/main.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/nixie": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@heynixie/v1-reminders": "workspace:*"
+  }
+}
