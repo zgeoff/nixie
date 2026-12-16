@@ -10,11 +10,11 @@ import { manualClock } from '@heynixie/core/test-utils';
 import { createORPCClient } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { nixiePolicy } from './build-nixie-features.ts';
-import type { NixieOperations } from './build-nixie-features.ts';
+import { nixiePolicy } from '../build-nixie-features.ts';
+import type { NixieOperations } from '../build-nixie-features.ts';
+import { installNixie } from '../install-nixie.ts';
+import { startNixie } from '../start-nixie.ts';
 import { createNixieAPI } from './create-nixie-api.ts';
-import { installNixie } from './install-nixie.ts';
-import { startNixie } from './start-nixie.ts';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-api-'));
