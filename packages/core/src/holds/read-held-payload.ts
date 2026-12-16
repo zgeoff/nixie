@@ -1,3 +1,4 @@
+import { isDamagedRecord } from '@heynixie/events';
 import { describeError } from '../describe-error.ts';
 import { parsePlainData } from '../runtime/parse-plain-data.ts';
 import type { EventLog, JsonValue, Sql } from '../types.ts';
@@ -15,6 +16,10 @@ export function readHeldPayload(log: EventLog, sql: Sql, heldEventID: string): H
   try {
     read = log.readPayload(sql, heldEventID);
   } catch (error) {
+    if (!isDamagedRecord(error)) {
+      throw error;
+    }
+
     return { kind: 'damaged', detail: describeError(error) };
   }
 

@@ -1,3 +1,4 @@
+import { isDamagedRecord } from '@heynixie/events';
 import { describeError } from '../describe-error.ts';
 import type { Actor, Attempt, EventLog, PayloadOpened, Sql, WriteTx } from '../types.ts';
 import { freezeDeep } from './freeze-deep.ts';
@@ -87,57 +88,39 @@ function refuseWrite(text: string): void {
   }
 }
 
+// Only a damaged record reads as damaged. A store error is not damage, so it throws and fails the
+// transaction.
 function openPayload(sql: Sql, scope: TxScope, eventID: string): PayloadOpened {
-  let kind: string;
-
   try {
     const envelope = scope.log.readEvent(sql, eventID);
 
     if (envelope === null) {
-      throw new UnknownEventError(eventID);
+      throw new Error(`open the payload of an event in the log, not ${eventID}`);
     }
 
-    kind = envelope.kind;
-  } catch (error) {
-    if (error instanceof UnknownEventError) {
-      throw error;
+    const [prefix = ''] = envelope.kind.split('.');
+
+    if (!scope.features.has(prefix)) {
+      throw new Error(
+        `open the payload of an installed feature's event, not a ${envelope.kind} event`,
+      );
     }
 
-    return { kind: 'damaged', detail: describeError(error) };
-  }
-
-  const [prefix = ''] = kind.split('.');
-
-  if (!scope.features.has(prefix)) {
-    throw new Error(`open the payload of an installed feature's event, not a ${kind} event`);
-  }
-
-  try {
     const read = scope.log.readPayload(sql, eventID);
 
-    if (read.kind === 'present') {
-      return { kind: 'present', payload: read.payload };
+    if (read.kind === 'missing') {
+      throw new Error(`open the payload of an event in the log, not ${eventID}`);
     }
 
-    if (read.kind === 'erased') {
-      return { kind: 'erased' };
-    }
-
-    throw new UnknownEventError(eventID);
+    return read.kind === 'present'
+      ? { kind: 'present', payload: read.payload }
+      : { kind: 'erased' };
   } catch (error) {
-    if (error instanceof UnknownEventError) {
-      throw error;
+    if (isDamagedRecord(error)) {
+      return { kind: 'damaged', detail: describeError(error) };
     }
 
-    return { kind: 'damaged', detail: describeError(error) };
-  }
-}
-
-class UnknownEventError extends Error {
-  override readonly name = 'UnknownEventError';
-
-  constructor(eventID: string) {
-    super(`open the payload of an event in the log, not ${eventID}`);
+    throw error;
   }
 }
 
