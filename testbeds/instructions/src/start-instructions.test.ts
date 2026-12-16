@@ -79,6 +79,7 @@ test("it sends the model the session prompt with the owner's persona and overrid
       'notebook_link',
       'notebook_retire',
       'notebook_forget',
+      'time_now',
     ],
   });
 });
@@ -258,4 +259,28 @@ test("it erases an edit's copy of a note's words when the edit changed nothing a
   const entries = await ctx.host.readTranscript();
 
   expect(JSON.stringify(entries)).not.toContain('40 cm deep');
+});
+
+test('it answers time_now with the time on the clock, in UTC and in the owner zone', async () => {
+  const ctx = await setupTest([{ calls: [{ name: 'time_now', input: {} }] }, { text: 'Noon.' }]);
+
+  await ctx.host.say('What time is it?');
+  await ctx.host.runWorkers();
+
+  const messages = ctx.requests[1]?.messages ?? [];
+  const result = messages.at(-1);
+
+  expect(result).toStrictEqual({
+    role: 'result',
+    callID: 'call-1',
+    name: 'time_now',
+    text: JSON.stringify({
+      utc: '1970-01-01T00:00:01.001Z',
+      local: '1970-01-01T01:00:01+01:00',
+      weekday: 'Thursday',
+      timeZone: 'Europe/London',
+      nowMs: 1001,
+    }),
+    isError: false,
+  });
 });

@@ -24,6 +24,7 @@ import { NOTEBOOK_TOOL_SPECS, notebook } from '@heynixie/notebook';
 import { REMINDER_TOOL_SPECS, reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
+import { TIME_TOOL_SPECS, time } from '@heynixie/time';
 import { readOptionalText } from '@zgeoff/std';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
 
@@ -58,6 +59,7 @@ const ASSISTANT_GRANT = [
   'notebook.link',
   'notebook.retire',
   'notebook.forget',
+  'time.now',
 ] as const;
 
 const OWNER_GRANT = [
@@ -222,7 +224,12 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
       }),
     ],
     system: plan.system,
-    tools: [...MEMORY_TOOL_SPECS, ...REMINDER_TOOL_SPECS, ...NOTEBOOK_TOOL_SPECS],
+    tools: [
+      ...MEMORY_TOOL_SPECS,
+      ...REMINDER_TOOL_SPECS,
+      ...NOTEBOOK_TOOL_SPECS,
+      ...TIME_TOOL_SPECS,
+    ],
     context: [recall],
     settings: { everyMs: 1, retryDelayMs: 1, ...plan.settings },
   });
@@ -233,6 +240,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     reminding,
     scheduling({ handlers: { reminders: reminding.onDue }, everyMs: 1 }),
     notebook(),
+    time({ ownerZone: 'Europe/London' }),
     loop,
   ] as const;
 }
@@ -316,6 +324,7 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
       'notebook.link': allow,
       'notebook.retire': allow,
       'notebook.forget': allow,
+      'time.now': allow,
       'loop.interrupt': allow,
       'loop.transcript': allow,
     },
