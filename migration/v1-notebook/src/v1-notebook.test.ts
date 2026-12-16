@@ -7,7 +7,7 @@ import { stageImport } from '@heynixie/core/import';
 import { importEvents } from '@heynixie/events/import';
 import { buildNixieFeatures, openNixieKeyRing } from '@heynixie/nixie';
 import { notebook } from '@heynixie/notebook';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import invariant from 'tiny-invariant';
 import { buildV1NotebookSource } from './test-utils/build-v1-notebook-source';
@@ -52,7 +52,13 @@ function setupTest(data: V1NotebookSource, forgottenAtMs: number) {
   // way the import CLI stages them.
   const composition = {
     features: () => {
-      const standard = buildNixieFeatures();
+      const keywordIndex = openKeywordIndex();
+
+      onTestFinished(() => {
+        keywordIndex.close();
+      });
+
+      const standard = buildNixieFeatures({ keywordIndex });
 
       return standard.some((feature) => feature.name === 'notebook')
         ? standard
@@ -162,7 +168,9 @@ function setupTest(data: V1NotebookSource, forgottenAtMs: number) {
         return {
           store,
           keyRing: keyRing.keyRing,
-          features: buildNixieFeatures(),
+          features: buildNixieFeatures({
+            keywordIndex: await scope.open('keyword-index', () => openKeywordIndex()),
+          }),
           policy: {
             'notebook.read': () => ({ kind: 'allow' }) as const,
             'notebook.versions': () => ({ kind: 'allow' }) as const,

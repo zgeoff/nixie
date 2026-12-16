@@ -1,10 +1,11 @@
 import { statSync } from 'node:fs';
 import { start } from '@heynixie/core';
-import type { Actor, Client, Failed, Running } from '@heynixie/core';
-import { openSqliteStore } from '@heynixie/store-sqlite';
+import type { Actor, CallResult, Client, Failed, JsonValue, Running } from '@heynixie/core';
+import { startONNXEncoder } from '@heynixie/encoder-onnx';
+import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { buildNixieFeatures, nixieGrants, nixiePolicy } from './build-nixie-features.ts';
-import type { NixieGrant, NixieOperations } from './build-nixie-features.ts';
+import type { NixieGrant, NixieHostPorts, NixieOperations } from './build-nixie-features.ts';
 import type { NixieConfig, NixieDeps } from './nixie-config.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
 
@@ -27,6 +28,13 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
     return { kind: 'failed', step: 'check', error: issue, closed: [] };
   }
 
+  const bound: { running: Running<NixieOperations> | null; assistant: Actor | null } = {
+    running: null,
+    assistant: null,
+  };
+
+  const host = buildHostPorts(bound);
+
   const started = await start(async (scope) => {
     const opened = openNixieKeyRing(config.rootKeyPath);
 
@@ -44,10 +52,23 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
       return result.store;
     });
 
+    const keywordIndex = await scope.open('keyword-index', () => openKeywordIndex());
+
+    const encoderDir = config.encoderDir;
+
+    const encoder =
+      encoderDir === undefined
+        ? undefined
+        : await scope.open('encoder', () => startONNXEncoder(encoderDir));
+
     return {
       store,
       keyRing: opened.keyRing,
-      features: buildNixieFeatures(),
+      features: buildNixieFeatures({
+        keywordIndex,
+        ...(encoder === undefined ? {} : { encoder }),
+        ...(deps.model === undefined ? {} : { assistant: { model: deps.model, host } }),
+      }),
       policy: deps.policy ?? nixiePolicy,
       ...(deps.clock ? { clock: deps.clock } : {}),
     };
@@ -56,6 +77,9 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
   if (started.kind === 'failed') {
     return started;
   }
+
+  bound.running = started;
+  bound.assistant = started.actors().find((actor) => actor.role === 'assistant') ?? null;
 
   return { ...started, client: (actor) => started.client(actor, readGrant(actor.role)) };
 }
@@ -72,6 +96,49 @@ function checkDataFile(dataPath: string): string | null {
   }
 
   return null;
+}
+
+interface Bound {
+  running: Running<NixieOperations> | null;
+  assistant: Actor | null;
+}
+
+// The assistant's clients. Until the host has started, every call comes back stopped, and the
+// caller retries on its next pass.
+function buildHostPorts(bound: Bound): NixieHostPorts {
+  const stopped = { kind: 'stopped' } as const;
+
+  return {
+    dispatch: (name, input) =>
+      bound.running === null || bound.assistant === null
+        ? Promise.resolve(stopped)
+        : toUntypedCall(bound.running.client(bound.assistant, nixieGrants.assistant))(name, input),
+    readMessages: (input) =>
+      bound.running === null || bound.assistant === null
+        ? Promise.resolve(stopped)
+        : bound.running
+            .client(bound.assistant, ['conversation.read'])
+            .call('conversation.read', input),
+    callContext: (input) =>
+      bound.running === null || bound.assistant === null
+        ? Promise.resolve(stopped)
+        : bound.running.client(bound.assistant, ['memory.context']).call('memory.context', input),
+    readAssistantID: () => bound.assistant?.actorID ?? null,
+  };
+}
+
+type UntypedCall = (operation: string, input: JsonValue) => Promise<CallResult<unknown>>;
+
+interface UntypedClient {
+  readonly call: UntypedCall;
+}
+
+// The loop names operations as strings it read from the model, and core parses each input, so the
+// assistant's client is called untyped here.
+function toUntypedCall<Ops>(client: Client<Ops>): UntypedCall;
+
+function toUntypedCall(client: UntypedClient): UntypedCall {
+  return client.call;
 }
 
 function readGrant(role: string): readonly NixieGrant[] {
