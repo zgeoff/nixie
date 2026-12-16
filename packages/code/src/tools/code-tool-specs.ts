@@ -43,7 +43,7 @@ export const CODE_TOOL_SPECS: readonly CodeToolSpec[] = [
           type: 'array',
           maxItems: 50,
           description:
-            'Input files, each at its path in the work folder, such as [{"path": "orders.csv", "file": "f7k2m9p4qa"}]. Leave it out for none.',
+            'Input files, each at its path in the work folder, such as [{"path": "orders.csv", "file": "3f2b8c1e-6d4a-4f7b-9a21-5c0e8d7b4a19"}]. Leave it out for none.',
           items: {
             type: 'object',
             additionalProperties: false,
@@ -58,7 +58,8 @@ export const CODE_TOOL_SPECS: readonly CodeToolSpec[] = [
               },
               file: {
                 type: 'string',
-                description: 'The ID of a file an earlier code_run wrote here, such as f7k2m9p4qa.',
+                description:
+                  'The ID of a file an earlier code_run wrote here, such as 3f2b8c1e-6d4a-4f7b-9a21-5c0e8d7b4a19.',
               },
             },
           },
@@ -80,7 +81,8 @@ export const CODE_TOOL_SPECS: readonly CodeToolSpec[] = [
       properties: {
         file: {
           type: 'string',
-          description: "The file's ID from a code_run result, such as f7k2m9p4qa.",
+          description:
+            "The file's ID from a code_run result, such as 3f2b8c1e-6d4a-4f7b-9a21-5c0e8d7b4a19.",
         },
         caption: {
           type: 'string',
