@@ -144,7 +144,7 @@ test('it serves the same notebook with no voice package assembled', async () => 
 });
 
 test('it fails startup when the call scope names an operation the app lacks', async () => {
-  const calls = phone(fakeSpeech(), ['notebook.serch']);
+  const calls = phone(fakeSpeech(), ['notebook.serch', 'voice.hangUp']);
 
   const planned = plan({
     store: memoryStore(),

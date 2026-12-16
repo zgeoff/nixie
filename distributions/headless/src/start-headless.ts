@@ -13,27 +13,26 @@ export function startHeadless(clock: Clock) {
   const store = memoryStore();
   const outbox = openFakeOutbox();
   const sender = { ...mail({ space: store.space('mail'), clock, outbox }), resources: [outbox] };
-  const server = start(plan({ store, policy, clock, features: [sender] }));
 
-  const ready = (async () => {
-    const app = await server.ready;
+  return { ...start(plan({ store, policy, clock, features: [sender] })), outbox };
+}
 
-    const ticker = app.forActor(scheduler, ['mail.send']);
+type HeadlessApp = Awaited<ReturnType<typeof startHeadless>['ready']>;
 
-    return {
-      caller: app.forActor(owner, ['mail.sent']),
-      owner: app.owner,
-      outbox,
-      tick: () =>
-        ticker.run((api) =>
-          api.mail.send({
-            to: 'owner@example.test',
-            subject: 'Daily digest',
-            body: `Digest for ${clock.now().toISOString()}`,
-          }),
-        ),
-    };
-  })();
+// The scheduler may only send, and the owner may only read what was sent.
+export function buildHeadlessCallers(app: HeadlessApp, clock: Clock) {
+  const ticker = app.forActor(scheduler, ['mail.send']);
 
-  return { ready, stop: server.stop };
+  return {
+    caller: app.forActor(owner, ['mail.sent']),
+    owner: app.owner,
+    tick: () =>
+      ticker.run((api) =>
+        api.mail.send({
+          to: 'owner@example.test',
+          subject: 'Daily digest',
+          body: `Digest for ${clock.now().toISOString()}`,
+        }),
+      ),
+  };
 }

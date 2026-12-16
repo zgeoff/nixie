@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fakeClock } from '@heynixie/fixtures';
 import { z } from 'zod';
-import { startHeadless } from './start-headless.ts';
+import { buildHeadlessCallers, startHeadless } from './start-headless.ts';
 
 async function setupTest() {
   const clock = fakeClock('2030-04-08T08:00:00Z');
   const server = startHeadless(clock);
 
-  const headless = await server.ready;
+  const app = await server.ready;
+
+  const headless = { ...buildHeadlessCallers(app, clock), outbox: server.outbox };
 
   return { clock, server, headless, hourMs: 60 * 60 * 1000 };
 }

@@ -1,10 +1,12 @@
 import { fakeClock } from '@heynixie/fixtures';
-import { startHeadless } from './start-headless.ts';
+import { buildHeadlessCallers, startHeadless } from './start-headless.ts';
 
 const clock = fakeClock('2030-04-08T08:00:00Z');
 const server = startHeadless(clock);
 
-const headless = await server.ready;
+const app = await server.ready;
+
+const headless = buildHeadlessCallers(app, clock);
 
 clock.advance(60 * 60 * 1000);
 
