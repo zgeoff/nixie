@@ -12,7 +12,22 @@ export interface V1Source {
   readonly head: { readonly recordedAtMs: number };
   readonly all: (text: string, ...params: V1Value[]) => unknown[];
   readonly get: (text: string, ...params: V1Value[]) => unknown;
+
+  // Opens a value a v1 feature sealed itself under one of v1's record keys, such as a memory
+  // version's text, with the additional data v1 bound it to. The key never leaves the import.
+  readonly openSealed: (
+    keyID: string,
+    sealed: Uint8Array,
+    additionalData: string,
+  ) => Promise<V1Opened>;
 }
+
+// missing: the key is gone from v1's key store, as a finished forget leaves it. unreadable: the key
+// does not open the value, or the value is damaged.
+type V1Opened =
+  | { readonly kind: 'open'; readonly bytes: Uint8Array }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unreadable' };
 
 // The staged v2 store, after v1 history is imported and before activation.
 export interface StagedStore {

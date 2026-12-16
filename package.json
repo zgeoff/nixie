@@ -17,6 +17,8 @@
     ],
     "catalog": {
       "@earendil-works/pi-ai": "1.8.0",
+      "@huggingface/tokenizers": "0.2.0",
+      "onnxruntime-node": "1.31.1",
       "@zgeoff/chex": "0.10.5",
       "@zgeoff/rig": "0.3.20",
       "@zgeoff/std": "0.8.2",

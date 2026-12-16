@@ -1,0 +1,123 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { openKeywordIndex } from './open-keyword-index.ts';
+
+function setupTest() {
+  const index = openKeywordIndex();
+
+  onTestFinished(() => {
+    index.close();
+  });
+
+  const setEntries = (entries: Readonly<Record<string, string>>) => {
+    for (const [key, text] of Object.entries(entries)) {
+      index.set(key, text.split(' '));
+    }
+  };
+
+  const readKeys = (words: string, query: Parameters<typeof index.readMatches>[1]) =>
+    index.readMatches(words.split(' '), query).map((match) => match.key);
+
+  return { index, setEntries, readKeys };
+}
+
+test('it ranks the entries that hold any query word, best first, with higher scores for better matches', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({
+    'item-a': 'library closes six',
+    'item-b': 'library Elm Street closes six Sundays',
+    'item-c': 'Allergic hazelnuts',
+  });
+
+  const found = ctx.index.readMatches(['Sundays', 'library'], { limit: 10 });
+
+  expect(found.map((match) => match.key)).toStrictEqual(['item-b', 'item-a']);
+  expect(found[0]?.score).toBeGreaterThan(found[1]?.score ?? Number.POSITIVE_INFINITY);
+  expect(found[1]?.score).toBePositive();
+});
+
+test('it matches a word through its porter stem and a composed accent to a decomposed one', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({
+    'item-a': 'Prefers window seats trains',
+    'item-b': `sister lives ${'München'.normalize('NFD')}`,
+    'item-c': 'Allergic hazelnuts',
+  });
+
+  expect(ctx.readKeys('train', { limit: 10 })).toStrictEqual(['item-a']);
+  expect(ctx.readKeys('München'.normalize('NFC'), { limit: 10 })).toStrictEqual(['item-b']);
+});
+
+test('it drops a query word whose stems all belong to an excluded word, in any case or form', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({
+    'item-a': 'Nixie keeps spare key list',
+    'item-b': 'spare key sits blue flowerpot',
+    'item-c': 'Avery Quinn swims Tuesday',
+  });
+
+  const possessive = ctx.readKeys("NIXIE's flowerpot", { limit: 10, excludedWords: ['nixies'] });
+  const nameOnly = ctx.readKeys('Nixie', { limit: 10, excludedWords: ['Nixie'] });
+  const fullName = ctx.readKeys('quinn swims', { limit: 10, excludedWords: ['Avery', 'Quinn'] });
+
+  expect(possessive).toStrictEqual(['item-b']);
+  expect(nameOnly).toStrictEqual([]);
+  expect(fullName).toStrictEqual(['item-c']);
+});
+
+test('it drops every match in an index of 2 entries under a floor, and keeps them with none', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({
+    'item-a': 'spare key blue flowerpot Tuesday',
+    'item-b': 'dentist Tuesday nine',
+  });
+
+  expect(ctx.readKeys('flowerpot', { limit: 10, minScore: 0.25 })).toStrictEqual([]);
+  expect(ctx.readKeys('Tuesday', { limit: 10 })).toIncludeSameMembers(['item-a', 'item-b']);
+});
+
+test('it leaves the excluded keys out before it applies the limit', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({
+    'item-a': 'spare key',
+    'item-b': 'spare key sits blue flowerpot',
+    'item-c': 'Allergic hazelnuts',
+  });
+
+  const found = ctx.readKeys('spare key', { limit: 1, excludedKeys: ['item-a'] });
+
+  expect(found).toStrictEqual(['item-b']);
+});
+
+test('it reads every character of a query word as text, never as search syntax', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'Prefers window seats' });
+
+  const found = ctx.index.readMatches(['"window"', 'AND', '(NEAR*', 'seats:'], { limit: 10 });
+
+  expect(found.map((match) => match.key)).toStrictEqual(['item-a']);
+});
+
+test('it replaces the words of a key that is set again, and forgets a removed key', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'Lives Elm Street', 'item-b': 'Works Elm Street' });
+  ctx.index.set('item-a', ['Lives', 'Oak', 'Avenue']);
+  ctx.index.remove('item-b');
+
+  expect(ctx.readKeys('Elm', { limit: 10 })).toStrictEqual([]);
+  expect(ctx.readKeys('Oak', { limit: 10 })).toStrictEqual(['item-a']);
+});
+
+test('it finds nothing for a query with no words', () => {
+  const ctx = setupTest();
+
+  ctx.setEntries({ 'item-a': 'Prefers window seats' });
+
+  expect(ctx.index.readMatches([], { limit: 10 })).toStrictEqual([]);
+});

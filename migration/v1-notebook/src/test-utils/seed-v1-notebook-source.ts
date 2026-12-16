@@ -85,5 +85,6 @@ export function seedV1NotebookSource(store: Store, data: V1NotebookSource): V1So
     },
     all: (text, ...params) => store.transaction((sql) => sql.all(text, ...params)),
     get: (text, ...params) => store.transaction((sql) => sql.get(text, ...params)),
+    openSealed: () => Promise.resolve({ kind: 'missing' }),
   };
 }
