@@ -24,6 +24,10 @@ export interface Outbox {
   readonly add: (text: string) => void;
   readonly retry: (clientMessageID: string) => void;
   readonly discard: (clientMessageID: string) => void;
+
+  // the words in the composer that the owner has not sent yet
+  readonly draft: string;
+  readonly setDraft: (draft: string) => void;
 }
 
 // The messages this tab sends. A send that nixie never answered retries on its own, with the same
@@ -32,6 +36,7 @@ export function useOutbox(onSignedOut: () => void): Outbox {
   const nixie = useNixieClient();
   const [entries, setEntries] = useState<readonly OutboxEntry[]>([]);
   const [sentMessageID, setSentMessageID] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
   const retries = useRef(new Map<string, () => void>());
   const latest = useRef(entries);
 
@@ -156,6 +161,8 @@ export function useOutbox(onSignedOut: () => void): Outbox {
   return {
     entries,
     sentMessageID,
+    draft,
+    setDraft,
     add: (text) => {
       const entry: OutboxEntry = {
         clientMessageID: crypto.randomUUID(),

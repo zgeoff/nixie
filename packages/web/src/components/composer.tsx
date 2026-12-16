@@ -1,8 +1,9 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import { useState } from 'react';
 import { css } from '../styled-system/css';
 
 export interface ComposerProps {
+  readonly text: string;
+  readonly onTextChange: (text: string) => void;
   readonly onSend: (text: string) => void;
 
   // set while a turn runs, which the owner may stop
@@ -30,7 +31,7 @@ const button = css({
 });
 
 export function Composer(props: ComposerProps): ReactNode {
-  const [text, setText] = useState('');
+  const text = props.text;
 
   return (
     <form
@@ -45,8 +46,7 @@ export function Composer(props: ComposerProps): ReactNode {
         }
 
         props.onSend(trimmed);
-
-        setText('');
+        props.onTextChange('');
       }}
     >
       <div className={inputRow}>
@@ -54,7 +54,7 @@ export function Composer(props: ComposerProps): ReactNode {
           aria-label="Message"
           className={messageBox}
           onChange={(event) => {
-            setText(event.target.value);
+            props.onTextChange(event.target.value);
           }}
           onKeyDown={handleKeyDown}
           rows={3}

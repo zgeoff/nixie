@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildBrowserClient } from '../client/build-browser-client.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
+import { OutboxProvider } from '../outbox/outbox-provider.tsx';
 import type { NixieClient } from '../types.ts';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
 import { startPlatformTimer } from '../utils/start-platform-timer.ts';
@@ -18,8 +19,8 @@ export interface SignedInAppProps {
   readonly onSignOut: (isRefused: boolean) => void;
 }
 
-// Everything the pages need, built once per token: the client, the query cache, the live stream
-// and the router. A refused token anywhere signs the owner out.
+// Everything the pages need, built once per token: the client, the query cache, the live stream,
+// the outbox with the composer's draft, and the router. A refused token anywhere signs the owner out.
 export function SignedInApp(props: SignedInAppProps): ReactNode {
   const [app] = useState(() => {
     const onError = (error: Error): void => {
@@ -60,7 +61,13 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
             props.onSignOut(true);
           }}
         >
-          <RouterProvider router={app.router} />
+          <OutboxProvider
+            onSignedOut={() => {
+              props.onSignOut(true);
+            }}
+          >
+            <RouterProvider router={app.router} />
+          </OutboxProvider>
         </LiveProvider>
       </NixieClientContext>
     </QueryClientProvider>

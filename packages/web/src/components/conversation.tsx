@@ -4,17 +4,13 @@ import { useState } from 'react';
 import { isWorking } from '../conversation/is-working.ts';
 import { useConversation } from '../conversation/use-conversation.ts';
 import { describeCallError } from '../errors/describe-call-error.ts';
-import { useOutbox } from '../outbox/use-outbox.ts';
+import { useSharedOutbox } from '../outbox/use-shared-outbox.ts';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { Composer } from './composer.tsx';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { HeldCallsNotice } from './held-calls-notice.tsx';
-
-export interface ConversationProps {
-  readonly onSignedOut: () => void;
-}
 
 const layout = css({
   display: 'flex',
@@ -38,28 +34,13 @@ const notice = css({
   width: 'full',
 });
 
-export function Conversation(props: ConversationProps): ReactNode {
+export function Conversation(): ReactNode {
   const nixie = useNixieClient();
   const [isEarlierWanted, setEarlierWanted] = useState(false);
   const conversation = useConversation(isEarlierWanted);
-  const outbox = useOutbox(props.onSignedOut);
+  const outbox = useSharedOutbox();
   const [sends, setSends] = useState(0);
   const interrupt = useMutation(nixie.queryUtils.conversation.interrupt.mutationOptions());
-
-  if (conversation.status === 'pending') {
-    return <p className={notice}>Loading the conversation…</p>;
-  }
-
-  if (conversation.status === 'failed') {
-    return (
-      <p className={notice} role="alert">
-        The conversation did not load.{' '}
-        <button onClick={conversation.onReloadRetry} type="button">
-          Load it again
-        </button>
-      </p>
-    );
-  }
 
   const working = isWorking({
     messages: conversation.messages,
@@ -69,8 +50,23 @@ export function Conversation(props: ConversationProps): ReactNode {
     sentMessageID: outbox.sentMessageID,
   });
 
+  // The composer and the unsent messages stay while the conversation loads or fails to, so a
+  // slow or lost connection never hides words the owner has not sent.
   return (
     <main className={layout}>
+      {conversation.status === 'pending' ? (
+        <p className={notice} role="status">
+          Loading the conversation…
+        </p>
+      ) : null}
+      {conversation.status === 'failed' ? (
+        <p className={notice} role="alert">
+          The conversation did not load.{' '}
+          <button onClick={conversation.onReloadRetry} type="button">
+            Load it again
+          </button>
+        </p>
+      ) : null}
       {conversation.isLiveUnavailable ? (
         <p className={notice} role="status">
           Live updates unavailable. nixie reads the conversation again each minute.
@@ -99,7 +95,9 @@ export function Conversation(props: ConversationProps): ReactNode {
         sends={sends}
         startKey={conversation.messages[0]?.messageID}
       >
-        {conversation.messages.length === 0 && outbox.entries.length === 0 ? (
+        {conversation.status === 'ready' &&
+        conversation.messages.length === 0 &&
+        outbox.entries.length === 0 ? (
           <p className={notice}>No messages yet. Write to nixie below.</p>
         ) : null}
         <ConversationList
@@ -121,11 +119,13 @@ export function Conversation(props: ConversationProps): ReactNode {
       ) : null}
       <div className={composerBar}>
         <Composer
+          onTextChange={outbox.setDraft}
           onSend={(text) => {
             setSends(sends + 1);
 
             outbox.add(text);
           }}
+          text={outbox.draft}
           onStop={
             conversation.turn === null
               ? undefined

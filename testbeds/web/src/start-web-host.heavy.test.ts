@@ -75,6 +75,46 @@ test('it drops the words of a message the owner forgot while no live update reac
   expect(shown).toInclude('You\n— forgotten');
 });
 
+test('it keeps an unsent message and the draft when the owner moves to another page and back', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await page.signIn();
+  await page.setOffline(true);
+  await page.send('Rhubarb wants shade');
+  await page.waitForText('Rhubarb wants shade');
+  await page.view.click('textarea');
+  await page.view.type('Half a note on leeks');
+  await page.view.click('a[href="/activity"]');
+  await page.waitForText('Everything nixie recorded');
+  await page.view.click('a[href="/"]');
+  await page.waitForSelector('textarea');
+  await page.setOffline(false);
+
+  const shown = await page.waitForText('You wrote: Rhubarb wants shade', 30_000);
+  const draft: unknown = await page.view.evaluate("document.querySelector('textarea').value");
+
+  expect({ hasMessage: shown.includes('Rhubarb wants shade'), draft }).toStrictEqual({
+    hasMessage: true,
+    draft: 'Half a note on leeks',
+  });
+});
+
+test('it clears the draft when the owner signs out', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await page.signIn();
+  await page.view.click('textarea');
+  await page.view.type('Half a note on leeks');
+  await page.clickButton('Sign out');
+  await page.signIn();
+
+  const draft: unknown = await page.view.evaluate("document.querySelector('textarea').value");
+
+  expect(draft).toBe('');
+});
+
 test('it shows a reply sent after nixie restarts under the open page', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage();

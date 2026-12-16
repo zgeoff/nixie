@@ -19,7 +19,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Root 
 const conversationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: ConversationPage,
+  component: Conversation,
 });
 
 const approvalsRoute = createRoute({
@@ -54,10 +54,4 @@ function Root(): ReactNode {
       <Outlet />
     </AppShell>
   );
-}
-
-function ConversationPage(): ReactNode {
-  const context = rootRoute.useRouteContext();
-
-  return <Conversation onSignedOut={context.onSignOut} />;
 }
