@@ -12,7 +12,7 @@ export type DataRefusalCode =
   | 'key-store-empty'
   | 'schema-mismatch';
 
-export type KeyFileRefusalCode = 'key-missing';
+type KeyFileRefusalCode = 'key-missing';
 
 export type TakeoverRefusalCode =
   | DataRefusalCode
