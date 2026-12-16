@@ -119,6 +119,7 @@ export function isUnlinked(records: readonly LoopRecord[]): boolean {
     .slice(index + 1)
     .some(
       (record) =>
-        record.kind === 'call-ended' && (record.outcome === 'held' || record.outcome === 'unknown'),
+        record.kind === 'call-ended' &&
+        (record.outcome === 'held' || record.outcome === 'unknown' || record.isUntraced),
     );
 }

@@ -70,6 +70,7 @@ function setupTest(hasContext = false) {
       outcome,
       sources: [],
       isPrivate: false,
+      isUntraced: false,
     }),
     failed: (requestID: string, error: 'rate_limit' | 'auth' | 'overflow'): RecordSpec => ({
       kind: 'request-ended',

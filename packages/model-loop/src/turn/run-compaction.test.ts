@@ -29,6 +29,7 @@ test.each(['held', 'unknown'] as const)(
       outcome,
       sources: [],
       isPrivate: false,
+      isUntraced: false,
       erased: false,
     });
 
@@ -62,6 +63,7 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
       outcome: 'held',
       sources: [],
       isPrivate: false,
+      isUntraced: false,
       erased: true,
     },
     {
@@ -79,9 +81,27 @@ test('#isUnlinked leaves out a held call from before a renewal', () => {
       outcome: 'done',
       sources: [],
       isPrivate: false,
+      isUntraced: false,
       erased: false,
     },
   );
 
   expect(isUnlinked(records)).toBe(false);
+});
+
+test('#isUnlinked flags a transcript with a finished call whose tool names no source', () => {
+  const ctx = setupTest();
+
+  const records = ctx.build({
+    kind: 'call-ended',
+    turnID: 't-1',
+    callID: 'c-1',
+    outcome: 'done',
+    sources: [],
+    isPrivate: false,
+    isUntraced: true,
+    erased: false,
+  });
+
+  expect(isUnlinked(records)).toBe(true);
 });

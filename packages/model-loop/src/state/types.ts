@@ -56,6 +56,9 @@ export type LoopRecord = RecordBase &
 
         // The tool marked the call's words as the assistant's alone.
         readonly isPrivate: boolean;
+
+        // The call finished, but its tool names no subject its words came from.
+        readonly isUntraced: boolean;
       }
     | {
         readonly kind: 'request-ended';
@@ -72,8 +75,8 @@ export type LoopRecord = RecordBase &
         readonly requestID: string | null;
         readonly covers: readonly Ref[];
 
-        // true when the summarised transcript held a write whose result the loop never saw, a held
-        // or a cut-off call, so no link ties the summary to what the write made.
+        // true when the summarised transcript held a call no link ties to what it made or read: a
+        // held or cut-off call, or one whose tool names no source.
         readonly unlinked: boolean;
       }
     | { readonly kind: 'interrupt'; readonly turnID: string }

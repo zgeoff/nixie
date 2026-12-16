@@ -32,6 +32,7 @@ function setupTest() {
       outcome: 'done',
       sources: [],
       isPrivate,
+      isUntraced: false,
     }),
   };
 }

@@ -140,6 +140,7 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
       outcome: pickLiteral(field('outcome'), CALL_OUTCOMES, eventID),
       sources: open['sources'] === undefined ? [] : parseRefs(open['sources'], eventID),
       isPrivate: open['private'] === true,
+      isUntraced: open['untraced'] === true,
     };
   }
 
