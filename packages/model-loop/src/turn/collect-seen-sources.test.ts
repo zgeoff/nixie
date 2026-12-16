@@ -22,6 +22,7 @@ test('it collects the sources of results that ran or a gate stopped, after the l
     callID: `call-${String(seq)}`,
     outcome,
     sources: [{ type: 'skill', id }],
+    holdID: null,
   }));
 
   const compacted: LoopRecord = {

@@ -1,3 +1,5 @@
+export { buildReadHold } from './build-read-hold.ts';
+export type { HoldView } from './build-read-hold.ts';
 export { LOOP_KINDS, THREAD_SUBJECT_TYPE } from './constants.ts';
 export { inactiveModelLoop } from './inactive-model-loop.ts';
 export { modelLoop } from './model-loop.ts';
@@ -16,6 +18,7 @@ export type {
   Dispatch,
   FailureKind,
   GateCall,
+  HoldState,
   InterruptInput,
   Interrupted,
   LoopOperations,
@@ -29,6 +32,7 @@ export type {
   ModelRequest,
   ModelUsage,
   ReadContext,
+  ReadHold,
   Replied,
   ReplyItem,
   Stop,

@@ -23,6 +23,7 @@ export function modelLoop(options: ModelLoopOptions): ModelLoop {
     gate: options.gate ?? null,
     onUpdate: options.onUpdate ?? ignoreUpdate,
     settings: { ...DEFAULT_LOOP_SETTINGS, ...options.settings },
+    readHold: options.readHold ?? null,
     active: new Map(),
   };
 

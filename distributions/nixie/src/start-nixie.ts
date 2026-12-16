@@ -11,6 +11,7 @@ import type {
   Running,
 } from '@heynixie/core';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
+import { buildReadHold } from '@heynixie/model-loop';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
@@ -186,6 +187,7 @@ function buildHostPorts(bound: Bound): NixieHostPorts {
     writeUpdate: (update) => {
       bound.api?.writeUpdate(update);
     },
+    readHold: buildReadHold(() => bound.running),
   };
 }
 

@@ -159,6 +159,101 @@ test('it tells the model a held call waits for the owner, and the owner settles 
   });
 });
 
+test('it tells only the task whose call held what the owner decided, once, while the conversation goes on', async () => {
+  const tasks: { taskID: string; brief: string }[] = [];
+  const brief = 'Note the safe code.';
+
+  const isTask = (request: ModelRequest): boolean =>
+    request.messages.some((message) => message.role === 'user' && message.text === brief);
+
+  const notice = 'waited for the owner';
+
+  const isSettled = (request: ModelRequest): boolean =>
+    request.messages.some((message) => message.role === 'user' && message.text.includes(notice));
+
+  const ctx = await setupTest(
+    [
+      {
+        calls: [{ name: 'notes_write', input: { text: 'the safe code' } }],
+        when: (request) => isTask(request) && !isSettled(request),
+      },
+      {
+        text: 'That waits for approval.',
+        when: (request) => isTask(request) && !isSettled(request),
+      },
+      { text: 'Hello from the conversation.', when: (request) => !isTask(request) },
+      { text: 'The code is noted.', when: isSettled },
+      { text: 'The task noted it.', when: (request) => !isTask(request) },
+    ],
+    { holdWord: 'safe', tasks },
+  );
+
+  tasks.push({ taskID: 'safe', brief });
+
+  await ctx.host.runWorkers();
+  await ctx.host.say('Hi.');
+  await ctx.host.runWorkers();
+
+  const [hold] = ctx.host.holds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'approve');
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const notices = ctx.requests.flatMap((request) =>
+    request.messages.flatMap((message) =>
+      message.role === 'user' && message.text.includes(notice)
+        ? [{ thread: isTask(request) ? 'task' : 'conversation', text: message.text }]
+        : [],
+    ),
+  );
+
+  expect({ notes: await ctx.host.readNotes(), notices }).toStrictEqual({
+    notes: ['the safe code'],
+    notices: [
+      {
+        thread: 'task',
+        text: 'Your call to notes.write that waited for the owner was approved, and it ran.',
+      },
+    ],
+  });
+});
+
+test('it tells the model once that the owner rejected its held call, across a restart', async () => {
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'the safe code' } }] },
+      { text: 'That waits for your approval.' },
+      { text: 'Understood, I will not note it.' },
+    ],
+    { holdWord: 'safe' },
+  );
+
+  await ctx.host.say('Note the safe code.');
+  await ctx.host.runWorkers();
+
+  const [hold] = ctx.host.holds();
+
+  await ctx.host.settle(hold?.holdID ?? '', 'reject');
+  await ctx.host.restart();
+  await ctx.host.runWorkers();
+  await ctx.host.restart();
+  await ctx.host.runWorkers();
+
+  expect({
+    notes: await ctx.host.readNotes(),
+    requests: ctx.requests.length,
+    last: ctx.requests.at(-1)?.messages.at(-1),
+  }).toStrictEqual({
+    notes: [],
+    requests: 3,
+    last: {
+      role: 'user',
+      text: 'Your call to notes.write that waited for the owner was rejected by the owner, so it did not run.',
+    },
+  });
+});
+
 test('it ends a request that a restart cut as interrupted and answers once on the next start', async () => {
   const gate = Promise.withResolvers<void>();
 

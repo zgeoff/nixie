@@ -11,6 +11,7 @@ export const LOOP_KINDS = {
   turnEnded: 'loop.turn-ended',
   compacted: 'loop.compacted',
   interrupt: 'loop.interrupt',
+  settled: 'loop.settled',
 } as const;
 
 export const THREAD_SUBJECT_TYPE = 'loop-thread';

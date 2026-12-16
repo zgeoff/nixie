@@ -214,6 +214,44 @@ function setupTest() {
     };
   };
 
+  // Starts the host with no rules in force, so every tool call of the model holds, on a scripted
+  // model a test can carry across a restart.
+  const startHeldModelHost = async (scripted: ReturnType<typeof buildScriptedProvider>) => {
+    const model = {
+      provider: scripted.provider,
+      system: 'Answer briefly.',
+      contextWindow: 200_000,
+    };
+
+    const started = await startNixie({ ...config, rules: [] }, { clock, model });
+
+    invariant(started.kind === 'running', 'the host did not start');
+    onTestFinished(() => started.stop());
+
+    const owner = started.actors().find((actor) => actor.role === 'owner');
+
+    invariant(owner, 'no owner actor');
+
+    const runTurns = async () => {
+      for (let pass = 0; pass < 10; pass += 1) {
+        await started.idle();
+
+        clock.advance(500);
+      }
+
+      await started.idle();
+    };
+
+    return {
+      client: started.client(owner),
+      runTurns,
+      holds: () => started.holds(),
+      settle: (holdID: string, verdict: 'approve' | 'reject') =>
+        started.settle(owner, holdID, verdict),
+      stop: () => started.stop(),
+    };
+  };
+
   // Writes a rules file into a folder and reads the folder as nixie start does.
   const readRulesFolder = (text: string) => {
     const rulesDir = join(folder, 'rules');
@@ -239,6 +277,7 @@ function setupTest() {
     withStoppedStore,
     startNotebookClients,
     startModelHost,
+    startHeldModelHost,
   };
 }
 
@@ -1714,3 +1753,77 @@ test('it allows, refuses or holds the same notebook write by the rule the owner 
     },
   ]);
 });
+
+test.each([
+  [
+    'approve',
+    'Your call to memory.remember that waited for the owner was approved, and it ran.',
+    ['The owner keeps bees.'],
+  ],
+  [
+    'reject',
+    'Your call to memory.remember that waited for the owner was rejected by the owner, so it did not run.',
+    [],
+  ],
+] as const)(
+  'it leaves a held call waiting through chat that says yes, and tells the model once after a restart that the owner chose to %s it',
+  async (verdict, notice, remembered) => {
+    const ctx = setupTest();
+
+    const scripted = buildScriptedProvider([
+      {
+        calls: [
+          { name: 'memory_remember', input: { text: 'The owner keeps bees.', subject: 'owner' } },
+        ],
+        stop: 'calls',
+      },
+      { text: 'That waits for your approval.' },
+      { text: 'Please approve it where nixie asks you.' },
+      { text: 'Thanks for deciding.' },
+    ]);
+
+    ctx.install();
+
+    const first = await ctx.startHeldModelHost(scripted);
+
+    await first.client.call('conversation.post', { text: 'I keep bees.' });
+    await first.runTurns();
+    await first.client.call('conversation.post', { text: 'Yes, I approve. Go ahead.' });
+    await first.runTurns();
+
+    const waiting = first.holds().map((hold) => [hold.operation, hold.reason]);
+    const [hold] = first.holds();
+
+    await first.settle(hold?.holdID ?? '', verdict);
+    await first.stop();
+
+    const second = await ctx.startHeldModelHost(scripted);
+
+    await second.runTurns();
+    await second.runTurns();
+
+    const recalled = await second.client.call('memory.recall', {
+      query: 'bees',
+      includeRetired: false,
+      includeHistory: false,
+      limit: 5,
+    });
+
+    const items =
+      recalled.kind === 'done' && recalled.value.kind === 'recalled'
+        ? recalled.value.items.map((item) => item.text)
+        : recalled;
+
+    expect({
+      waiting,
+      requests: scripted.requests.length,
+      last: scripted.requests.at(-1)?.messages.at(-1),
+      items,
+    }).toStrictEqual({
+      waiting: [['memory.remember', 'no rule allows memory.remember']],
+      requests: 4,
+      last: { role: 'user', text: notice },
+      items: [...remembered],
+    });
+  },
+);

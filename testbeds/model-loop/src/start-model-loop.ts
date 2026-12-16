@@ -20,9 +20,10 @@ import type {
 } from '@heynixie/core';
 import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
-import { modelLoop } from '@heynixie/model-loop';
+import { buildReadHold, modelLoop } from '@heynixie/model-loop';
 import type {
   GateCall,
+  HoldView,
   LoopSettings,
   LoopUpdate,
   ModelProvider,
@@ -106,7 +107,7 @@ interface HostPlan extends LoopHostOptions {
   readonly dataPath: string;
   readonly keyRing: ReturnType<typeof openLocalKeyRing>;
   readonly updates: LoopUpdate[];
-  readonly binding: { assistant: AssistantClient | null };
+  readonly binding: { assistant: AssistantClient | null; view: HoldView | null };
 }
 
 // The model loop on a real SQLite file beside real conversation and a stand-in notes feature,
@@ -117,7 +118,12 @@ export async function startModelLoop(options: LoopHostOptions) {
   const dataPath = join(folder, 'nixie.db');
   const keyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
   const updates: LoopUpdate[] = [];
-  const binding: { assistant: AssistantClient | null } = { assistant: null };
+
+  const binding: { assistant: AssistantClient | null; view: HoldView | null } = {
+    assistant: null,
+    view: null,
+  };
+
   const plan: HostPlan = { ...options, dataPath, keyRing, updates, binding };
   const actors = installHost(plan);
 
@@ -176,6 +182,7 @@ export async function startModelLoop(options: LoopHostOptions) {
     // Stops core, which aborts a pass mid-request, and starts again on the same file.
     restart: async () => {
       binding.assistant = null;
+      binding.view = null;
 
       await running.stop();
 
@@ -242,6 +249,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     tools: NOTE_TOOLS,
     ...(plan.context === undefined ? {} : { context: plan.context }),
     ...(plan.gate === undefined ? {} : { gate: plan.gate }),
+    readHold: buildReadHold(() => plan.binding.view),
     onUpdate: (update) => {
       plan.updates.push(update);
     },
@@ -426,6 +434,7 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
   }
 
   plan.binding.assistant = started.client(actors.assistant, ASSISTANT_GRANT);
+  plan.binding.view = started;
 
   return started;
 }
