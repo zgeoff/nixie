@@ -104,7 +104,11 @@ test('it sends each event to a subscriber, in the order the stream sent them', a
   const ctx = setupTest();
   const received: LiveEvent[] = [];
 
-  onTestFinished(ctx.feed.subscribe((event) => received.push(event)));
+  onTestFinished(
+    ctx.feed.subscribe((event) => {
+      received.push(event);
+    }),
+  );
 
   ctx.holdOpen();
 

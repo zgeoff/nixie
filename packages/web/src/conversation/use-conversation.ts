@@ -129,10 +129,6 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
 
   // With no stream, the view catches up from its newest message each period instead.
   useEffect(() => {
-    if (!isLiveUnavailable) {
-      return;
-    }
-
     const state = { stop: (): void => {} };
 
     const arm = (): void => {
@@ -142,7 +138,9 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       }, liveFallbackMs);
     };
 
-    arm();
+    if (isLiveUnavailable) {
+      arm();
+    }
 
     return () => {
       state.stop();

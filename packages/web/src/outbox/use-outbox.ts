@@ -143,15 +143,13 @@ export function useOutbox(onSignedOut: () => void): Outbox {
   );
 
   useEffect(() => {
-    if (!hasUnsent) {
-      return;
-    }
-
     const warn = (event: Event): void => {
       event.preventDefault();
     };
 
-    globalThis.addEventListener('beforeunload', warn);
+    if (hasUnsent) {
+      globalThis.addEventListener('beforeunload', warn);
+    }
 
     return () => {
       globalThis.removeEventListener('beforeunload', warn);
