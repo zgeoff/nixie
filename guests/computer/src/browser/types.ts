@@ -37,7 +37,7 @@ export interface BrowserState {
 
 // How far a fill got, so a fill that throws or times out says whether it may have typed or submitted
 export interface FillProgress {
-  // set just before the first value is typed
+  // set once a value may have reached a field
   hasFilled: boolean;
 
   // set just before the submit control is pressed

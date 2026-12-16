@@ -1,6 +1,6 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { scrubJSONObject } from '@heynixie/tools/definition';
-import type { FillReport, PageDump } from '@heynixie/wire/computer';
+import type { FillReport, FillStage, PageDump } from '@heynixie/wire/computer';
 import { fillFailedCodec, fillFailedFieldsSchema } from '../record/fill-failed-codec';
 import type { VaultContext } from '../types';
 import type { DumpSecrets } from './types';
@@ -11,6 +11,9 @@ export interface FillFailure {
   readonly account: string | null;
   readonly origin: string | null;
   readonly outcome: string;
+
+  // null for a fill that did not refuse
+  readonly stoppedAt: FillStage | null;
   readonly report: FillReport | null;
   readonly dump: PageDump | null;
 }
@@ -31,6 +34,7 @@ export async function writeFillFailure(
       account: failure.account,
       origin: failure.origin,
       outcome: failure.outcome,
+      stoppedAt: failure.stoppedAt,
       report:
         failure.report === null
           ? null

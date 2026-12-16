@@ -7,6 +7,7 @@ export type {
   FillRefusalReason,
   FillReply,
   FillReport,
+  FillStage,
   PageDump,
   TakeoverNow,
   TakeoverTab,
@@ -16,6 +17,7 @@ export {
   computerFailureReasons,
   computerReplySchema,
   fillRefusalReasons,
+  fillStages,
 } from '../../computer/computer-reply';
 
 export type {

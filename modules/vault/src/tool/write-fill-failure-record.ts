@@ -33,6 +33,7 @@ export async function writeFillFailureRecord(
       account: facts.account,
       origin: facts.reply.origin,
       outcome: facts.reply.ok ? 'filled' : facts.reply.reason,
+      stoppedAt: facts.reply.ok ? null : facts.reply.stoppedAt,
       report,
       dump,
     },

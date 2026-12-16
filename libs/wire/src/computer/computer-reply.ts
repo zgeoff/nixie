@@ -270,6 +270,8 @@ const filledReplySchema = z.strictObject({
   report: fillReportSchema.nullable(),
 });
 
+export const fillStages = ['checks', 'typing', 'click', 'after_click'] as const;
+
 export const fillRefusalReasons = [
   'origin_mismatch',
   'no_field',
@@ -287,8 +289,12 @@ const fillRefusedReplySchema = z.strictObject({
   reason: z.enum(fillRefusalReasons),
   origin: textSchema.nullable(),
 
-  // true once the browser began to type a value into any field, so the page may hold it
+  // true once a value may have reached a field, so the page may hold it
   hasFilled: z.boolean(),
+
+  // where the fill stopped: in its checks before any value, while typing the values, at the guarded
+  // press of the submit control, or after the press
+  stoppedAt: z.enum(fillStages),
 
   // set for no_field, cross_origin_submit and failed
   report: fillReportSchema.nullable(),
@@ -375,3 +381,5 @@ export type PageDump = z.infer<typeof dumpSchema>;
 export type FillReply = z.infer<typeof filledReplySchema> | z.infer<typeof fillRefusedReplySchema>;
 
 export type FillRefusalReason = (typeof fillRefusalReasons)[number];
+
+export type FillStage = (typeof fillStages)[number];

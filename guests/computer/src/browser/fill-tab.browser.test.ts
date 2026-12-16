@@ -204,6 +204,17 @@ async function setupTest() {
         } });</script></body></html>`,
         html,
       ),
+      '/renames-first-when-marked': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" /><input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form>
+        <script>const n = document.querySelector('[name=n]');
+        new MutationObserver(() => { if (!n.hasAttribute('data-nixie-fill') || n.disabled) return; n.disabled = true;
+          setTimeout(() => { n.setAttribute('autocomplete', 'name'); n.disabled = false; }, 300); })
+          .observe(n, { attributes: true, attributeFilter: ['data-nixie-fill'] });</script></body></html>`,
+        html,
+      ),
       '/renames-while-disabled': new Response(
         `<html><title>Checkout</title><body><p>Order total: €8.00</p>
         <form action="/pay" method="post">
@@ -660,6 +671,7 @@ test.each(['/pay-fetch', '/pay-frame', '/pay-beacon', '/pay-popup', '/pay-window
       reason: 'failed',
       origin: page.origin,
       hasFilled: true,
+      stoppedAt: 'after_click',
       report: null,
     });
   },
@@ -678,6 +690,7 @@ test('it reports a refused sign-in request after the page removes the password f
     reason: 'failed',
     origin: page.origin,
     hasFilled: true,
+    stoppedAt: 'after_click',
     report: null,
   });
 });
@@ -813,6 +826,7 @@ test('it fills nothing when the live origin is not the expected one', async () =
       reason: 'origin_mismatch',
       origin: page.origin,
       hasFilled: false,
+      stoppedAt: 'checks',
       report: null,
     },
     ['|'],
@@ -993,6 +1007,7 @@ test('it refuses a fill for a tab that is gone', async () => {
     reason: 'tab_gone',
     origin: null,
     hasFilled: false,
+    stoppedAt: 'checks',
     report: null,
   });
 });
@@ -1283,7 +1298,7 @@ test.each([
   const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
 
   expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
-    { kind: 'fill-refused', reason: row.reason, hasFilled: true },
+    { kind: 'fill-refused', reason: row.reason, hasFilled: true, stoppedAt: 'click' },
     [],
     ['||'],
   ]);
@@ -1333,7 +1348,19 @@ test('it gives no card value to a field that stopped naming its card part while 
   const reply = await ctx.send(ctx.cardFillRequest(page));
 
   expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
-    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true },
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true, stoppedAt: 'typing' },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it reports a card fill as unfilled, stopped while typing, when its first field typed nothing', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/renames-first-when-marked');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: false, stoppedAt: 'typing' },
     [],
     ['||'],
   ]);

@@ -3,6 +3,7 @@ import type {
   ComputerReply,
   ComputerRequest,
   FillRole,
+  FillStage,
 } from '@heynixie/wire/computer';
 import { cardFillRoles } from '@heynixie/wire/computer';
 import type { Frame, JSHandle, Page } from 'playwright-core';
@@ -20,7 +21,7 @@ import { readAfter } from './read-after';
 import type { SubmitFacts } from './read-frame-fields';
 import { readFrameFields, readSubmitFacts, toOrigin } from './read-frame-fields';
 import { readPageTotal } from './read-page-total';
-import { refuseFill } from './refuse-fill';
+import { refuseFill, stoppedInChecks } from './refuse-fill';
 import { runSubmitClick } from './run-submit-click';
 import type { BrowserScanResult, FillProgress, Tab } from './types';
 
@@ -59,7 +60,7 @@ export async function fillTab(
 
   const reply =
     result.kind === 'filled' && verdicts.some((reason) => reason !== null)
-      ? refuseFill('failed', result.origin, null, true)
+      ? refuseFill('failed', result.origin, null, { hasFilled: true, stoppedAt: 'after_click' })
       : result;
 
   if (isCard && reply.kind === 'fill-refused' && progress.hasFilled) {
@@ -96,7 +97,10 @@ async function runFillSafely(
     // clears the card and credits the charge, with the report for the failure record
     const reason = run.isCard && !run.progress.hasClicked ? 'stale_element' : 'failed';
 
-    return refuseFill(reason, toOrigin(tab.page.url()), report, run.progress.hasFilled);
+    return refuseFill(reason, toOrigin(tab.page.url()), report, {
+      hasFilled: run.progress.hasFilled,
+      stoppedAt: pickThrownStage(run.progress),
+    });
   }
 }
 
@@ -122,15 +126,15 @@ async function runFill(
   const liveOrigin = toOrigin(liveURL);
 
   if (liveOrigin !== request.expectOrigin) {
-    return refuseFill('origin_mismatch', liveOrigin, null, false);
+    return refuseFill('origin_mismatch', liveOrigin, null, stoppedInChecks);
   }
 
   if (liveURL !== request.expectURL) {
-    return refuseFill('page_changed', liveOrigin, null, false);
+    return refuseFill('page_changed', liveOrigin, null, stoppedInChecks);
   }
 
   if (submit === null) {
-    return refuseFill('stale_element', liveOrigin, null, false);
+    return refuseFill('stale_element', liveOrigin, null, stoppedInChecks);
   }
 
   const picked = pickRoles(request, { frames, liveURL, liveOrigin, submit, isCard: run.isCard });
@@ -138,11 +142,11 @@ async function runFill(
   const allowedOrigins = run.isCard ? [liveOrigin, ...pickedOrigins] : [liveOrigin];
 
   if (picked.refusal === 'cross_origin_submit') {
-    return refuseFill('cross_origin_submit', liveOrigin, picked.report, false);
+    return refuseFill('cross_origin_submit', liveOrigin, picked.report, stoppedInChecks);
   }
 
   if (submit.formAction !== null && !allowedOrigins.includes(submit.formAction)) {
-    return refuseFill('cross_origin_submit', liveOrigin, picked.report, false);
+    return refuseFill('cross_origin_submit', liveOrigin, picked.report, stoppedInChecks);
   }
 
   const isNewMissing =
@@ -150,7 +154,7 @@ async function runFill(
     !picked.assignments.some((assignment) => assignment.role === 'new_password');
 
   if (picked.isBlocked || picked.assignments.length === 0 || isNewMissing) {
-    return refuseFill('no_field', liveOrigin, picked.report, false);
+    return refuseFill('no_field', liveOrigin, picked.report, stoppedInChecks);
   }
 
   // a card fill checks the total even when the call found none, so a total that appears by now
@@ -159,7 +163,7 @@ async function runFill(
     const total = await readPageTotal(tab);
 
     if (total !== request.submit.expectTotal) {
-      return refuseFill('total_changed', liveOrigin, picked.report, false);
+      return refuseFill('total_changed', liveOrigin, picked.report, stoppedInChecks);
     }
   }
 
@@ -167,7 +171,7 @@ async function runFill(
     try {
       await run.options.askCardFramesPicked(id, allowedOrigins);
     } catch {
-      return refuseFill('failed', liveOrigin, picked.report, false);
+      return refuseFill('failed', liveOrigin, picked.report, stoppedInChecks);
     }
   }
 
@@ -186,7 +190,10 @@ async function runFill(
   });
 
   if (staleReason !== null) {
-    return refuseFill(staleReason, liveOrigin, picked.report, progress.hasFilled);
+    return refuseFill(staleReason, liveOrigin, picked.report, {
+      hasFilled: progress.hasFilled,
+      stoppedAt: 'typing',
+    });
   }
 
   // the click waits for the control to take a click, and the page may recalculate in that wait, so
@@ -204,7 +211,10 @@ async function runFill(
   });
 
   if (clicked.kind === 'refused') {
-    return refuseFill(clicked.reason, liveOrigin, picked.report, progress.hasFilled);
+    return refuseFill(clicked.reason, liveOrigin, picked.report, {
+      hasFilled: progress.hasFilled,
+      stoppedAt: 'click',
+    });
   }
 
   const pageTotal = clicked.pageTotal;
@@ -337,13 +347,13 @@ async function fillAssignments(
         return refusal;
       }
 
-      checks.progress.hasFilled = true;
-
       checks.onFilling();
 
       const value = pickValue(values, assignment.role);
 
       if (cardToken === null) {
+        checks.progress.hasFilled = true;
+
         await frame
           .locator(`[${fillMark}="${String(index)}"]`)
           .fill(value, { timeout: actionTimeoutMs });
@@ -488,7 +498,17 @@ async function writeCardPart(
     undefined,
   );
 
+  const hadFilled = checks.progress.hasFilled;
+
+  // a value can land even when the call throws, so the fill counts as filled from here
+  checks.progress.hasFilled = true;
+
   const written = await runWrite(write, part.value);
+
+  // the script gives any other answer before it sets the value, so this part typed nothing
+  if (written !== 'written') {
+    checks.progress.hasFilled = hadFilled;
+  }
 
   return match(written)
     .with('written', () => null)
@@ -535,4 +555,12 @@ async function runWrite(
   } finally {
     await write.dispose();
   }
+}
+
+function pickThrownStage(progress: FillProgress): FillStage {
+  if (progress.hasClicked) {
+    return 'click';
+  }
+
+  return progress.hasFilled ? 'typing' : 'checks';
 }

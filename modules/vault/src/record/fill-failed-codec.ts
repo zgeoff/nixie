@@ -1,4 +1,5 @@
 import { defineRecordCodec } from '@heynixie/log/records';
+import { fillStages } from '@heynixie/wire/computer';
 import { z } from 'zod';
 
 const fieldSchema = z.object({
@@ -34,6 +35,9 @@ export const fillFailedCodec = defineRecordCodec(
     account: z.string().nullable(),
     origin: z.string().nullable(),
     outcome: z.string(),
+
+    // where a refused fill stopped; a fill that refused before the guest named its stage has none
+    stoppedAt: z.enum(fillStages).nullable().exactOptional(),
     report: reportSchema.nullable(),
     hasDump: z.boolean(),
   }),

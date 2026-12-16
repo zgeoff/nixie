@@ -53,6 +53,7 @@ export async function startTestPay(options: TestPayOptions) {
         reason: 'failed',
         origin: null,
         hasFilled: false,
+        stoppedAt: 'checks',
         report: null,
       },
     },
