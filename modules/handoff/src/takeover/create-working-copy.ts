@@ -126,13 +126,13 @@ export function createWorkingCopy(options: TakeoverOptions): Promise<Takeover> {
 }
 
 // Compares real paths, so a link or a relative path to the v1 folder is caught before anything opens.
-// The target need not exist yet, so its parent's real path stands in for it. A path that does not
-// exist is compared as written.
+// A target that does not exist yet stands as its parent's real path and its own name.
 async function probeTargetInSource(sourceDir: string, dataDir: string): Promise<boolean> {
   const source = await readRealPath(sourceDir);
   const parent = await readRealPath(dirname(resolve(dataDir)));
+  const target = await readRealPath(join(parent, basename(dataDir)));
 
-  const path = relative(source, join(parent, basename(dataDir)));
+  const path = relative(source, target);
 
   return path === '' || (path.split(sep)[0] !== '..' && !isAbsolute(path));
 }
@@ -238,6 +238,10 @@ interface StagedTakeover {
   readonly holdSources: readonly HoldSource[];
 }
 
+// SQLite caps the parameters of one query near 32,766, and the copy check lists the sampled keys in
+// one query. Every stored key is unwrapped separately, in chunks, before this check.
+const copySampleSize = 10_000;
+
 async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
   const refusal = await readDataRefusal(staged.stagingDir, staged.deploymentKey);
 
@@ -249,7 +253,7 @@ async function writeStagedTakeover(staged: StagedTakeover): Promise<Takeover> {
     storage: localDataStorage,
     directory: staged.stagingDir,
     deploymentKey: staged.deploymentKey,
-    sampleSize: Number.MAX_SAFE_INTEGER,
+    sampleSize: copySampleSize,
   });
 
   if (copies.status === 'failed') {

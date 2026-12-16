@@ -7,7 +7,12 @@ import { readSourceRefusal } from './read-source-refusal';
 export type FingerprintRead =
   | { readonly kind: 'read'; readonly fingerprint: SourceFingerprint }
   | Refused<
-      'files-missing' | 'io-failed' | 'source-not-stopped' | 'source-restoring' | 'source-running'
+      | 'files-missing'
+      | 'io-failed'
+      | 'source-incomplete'
+      | 'source-not-stopped'
+      | 'source-restoring'
+      | 'source-running'
     >;
 
 // The fingerprint the operator takes from the final stopped v1 folder, on its own host, and later

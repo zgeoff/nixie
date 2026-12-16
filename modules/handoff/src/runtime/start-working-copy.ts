@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log/records';
@@ -47,9 +48,15 @@ export function startWorkingCopy(options: WorkingCopyOptions): Promise<WorkingCo
 
     // The checks ran under a lock that the writer's own claim replaced, so the writer reads the
     // marker again before anything trusts the folder.
-    const target = await readHandoffTarget(writer.db);
+    const target = await readHandoffTarget(writer.db).catch(async (error: unknown) => {
+      await writer.stop();
 
-    if (target !== basename(options.dataDir)) {
+      throw error;
+    });
+
+    const name = await readFolderName(options.dataDir);
+
+    if (target !== name) {
       await writer.stop();
 
       return buildNotHandedOff(options.dataDir);
@@ -94,7 +101,9 @@ async function readStartRefusal(
       return buildNotHandedOff(dataDir);
     }
 
-    return target === basename(dataDir)
+    const name = await readFolderName(dataDir);
+
+    return target === name
       ? null
       : {
           kind: 'refused',
@@ -120,6 +129,14 @@ function buildNotHandedOff(dataDir: string): Refused<'not-handed-off'> {
     code: 'not-handed-off',
     reason: `${dataDir} holds no committed handoff; run the takeover first`,
   };
+}
+
+// The name of the folder itself, through any link, so a link named like the target never opens a
+// staging copy.
+async function readFolderName(dataDir: string): Promise<string> {
+  const path = await realpath(dataDir);
+
+  return basename(path);
 }
 
 async function startWriterOrNull(options: WorkingCopyOptions): Promise<Writer | null> {

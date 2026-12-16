@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { cp } from 'node:fs/promises';
+import { cp, mkdir, symlink } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { createWorkingCopy } from '../takeover/create-working-copy';
@@ -113,6 +114,38 @@ test('it refuses a committed copy under another folder name than the takeover pu
 
   const opened = await startWorkingCopy({
     dataDir: staged,
+    keyFile: ctx.source.keyFile,
+    clock: ctx.source.clock,
+  });
+
+  expect(opened).toStrictEqual({
+    kind: 'refused',
+    code: 'target-mismatch',
+    reason: expect.any(String),
+  });
+});
+
+test('it refuses a link named like the target that leads to a staging copy', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+  await ctx.createWorkingCopy();
+
+  const staged = `${ctx.source.dataDir}.handoff-Kq81Zt`;
+
+  await cp(ctx.source.dataDir, staged, { recursive: true });
+
+  const links = join(dirname(ctx.source.dataDir), 'links');
+
+  await mkdir(links);
+
+  const link = join(links, basename(ctx.source.dataDir));
+
+  await symlink(staged, link);
+
+  const opened = await startWorkingCopy({
+    dataDir: link,
     keyFile: ctx.source.keyFile,
     clock: ctx.source.clock,
   });

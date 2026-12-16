@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { cp, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { startDatabase } from '@heynixie/db/database';
-import { getRestoreMarkerPath } from '@heynixie/log/storage';
+import { getBackupMarkerPath, getRestoreMarkerPath } from '@heynixie/log/storage';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import type { HoldSource } from '@heynixie/tasks/task';
 import { sql } from 'kysely';
@@ -455,6 +455,42 @@ test.each([
   expect({ takeover, after }).toStrictEqual({
     takeover: { kind: 'refused', code: 'target-in-source', reason: expect.any(String) },
     after: before,
+  });
+});
+
+test('it refuses a target that is a link to the v1 folder before it opens anything', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  await symlink(ctx.source.sourceDir, ctx.source.dataDir);
+
+  const takeover = await ctx.createWorkingCopy();
+
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'target-in-source',
+    reason: expect.any(String),
+  });
+});
+
+test('it refuses a folder that holds a backup v1 never finished writing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.source.writeSealedMessage('Pack the tent.');
+  await ctx.source.stop();
+
+  await writeFile(getBackupMarkerPath(ctx.source.sourceDir), '');
+
+  const takeover = await ctx.createWorkingCopy({
+    expectedSource: { 'nixie.db': 'a'.repeat(64), 'keys.db': 'b'.repeat(64) },
+  });
+
+  expect(takeover).toStrictEqual({
+    kind: 'refused',
+    code: 'source-incomplete',
+    reason: expect.any(String),
   });
 });
 

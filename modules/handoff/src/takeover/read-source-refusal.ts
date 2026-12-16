@@ -1,18 +1,34 @@
 import { stat } from 'node:fs/promises';
-import { getDataFilePath, getRestoreMarkerPath } from '@heynixie/log/storage';
+import { getBackupMarkerPath, getDataFilePath, getRestoreMarkerPath } from '@heynixie/log/storage';
 import { probeDataFiles } from '../check/probe-data-files';
 import { dataFileNames } from '../constants';
 import type { Refused } from '../types';
 
+type SourceRefusalCode =
+  | 'files-missing'
+  | 'source-incomplete'
+  | 'source-not-stopped'
+  | 'source-restoring';
+
 // Why a v1 folder is no clean stopped source, or null. The caller holds v1's writer lock.
 export async function readSourceRefusal(
   sourceDir: string,
-): Promise<Refused<'files-missing' | 'source-not-stopped' | 'source-restoring'> | null> {
+): Promise<Refused<SourceRefusalCode> | null> {
   if (!(await probeDataFiles(sourceDir))) {
     return {
       kind: 'refused',
       code: 'files-missing',
       reason: `the v1 data folder ${sourceDir} lacks nixie.db or keys.db`,
+    };
+  }
+
+  const isUnfinishedBackup = await probeFile(getBackupMarkerPath(sourceDir));
+
+  if (isUnfinishedBackup) {
+    return {
+      kind: 'refused',
+      code: 'source-incomplete',
+      reason: `${sourceDir} is a backup that v1 never finished writing; hand off the stopped v1 data folder`,
     };
   }
 

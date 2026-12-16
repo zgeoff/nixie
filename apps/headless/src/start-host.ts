@@ -40,7 +40,7 @@ export interface Host {
   readonly tick: () => Promise<void>;
 
   // refuses new calls, answers stopped to calls the policy has not yet allowed, then waits for
-  // running calls and the pass in flight
+  // running operations and the pass in flight, but not for a policy that has yet to answer
   readonly stop: () => Promise<void>;
 }
 
@@ -78,18 +78,17 @@ export function startHost(options: HostOptions): Host {
         call: (operation, input) =>
           stopping.signal.aborted
             ? Promise.resolve({ kind: 'stopped' })
-            : admit(() =>
-                runCall<OperationShapes, typeof operation>({
-                  actor: caller,
-                  operation,
-                  input,
-                  isGranted: granted.has(operation),
-                  operations: options.operations,
-                  policy: options.policy,
-                  logger: options.logger,
-                  signal: stopping.signal,
-                }),
-              ),
+            : runCall<OperationShapes, typeof operation>({
+                actor: caller,
+                operation,
+                input,
+                isGranted: granted.has(operation),
+                operations: options.operations,
+                policy: options.policy,
+                logger: options.logger,
+                signal: stopping.signal,
+                admit,
+              }),
       };
     },
     tick: async () => {
@@ -134,6 +133,10 @@ interface Attempt<Shapes extends ShapeMap<Shapes>, Name extends keyof Shapes & s
   readonly policy: (call: PolicyCallOf<Shapes>) => Promise<Decision>;
   readonly logger: Logger;
   readonly signal: AbortSignal;
+
+  // registers the operation's run, which stop waits for; a call still waiting on the policy is not
+  // registered, so a policy that never answers cannot hold stop open
+  readonly admit: <T>(work: () => Promise<T>) => Promise<T>;
 }
 
 async function runCall<Shapes extends ShapeMap<Shapes>, Name extends keyof Shapes & string>(
@@ -167,7 +170,7 @@ async function runCall<Shapes extends ShapeMap<Shapes>, Name extends keyof Shape
   }
 
   try {
-    const value = await operation.run(parsed.input);
+    const value = await attempt.admit(() => operation.run(parsed.input));
 
     return { kind: 'done', value };
   } catch (error) {

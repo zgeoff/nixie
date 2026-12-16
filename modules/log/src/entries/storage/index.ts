@@ -11,6 +11,7 @@ export { checkDatabaseCopies } from '../../data/check-database-copies';
 export { localDataStorage } from '../../writer/local-data-storage';
 export type { PendingRestore } from '../../restore/pending-restore';
 export { pendingRestoreSchema } from '../../restore/pending-restore';
+export { getBackupMarkerPath } from '../../data/get-backup-marker-path';
 export { getRestoreMarkerPath } from '../../restore/get-restore-marker-path';
 export { removeRestoreMarker } from '../../restore/remove-restore-marker';
 export type { DataRestore, DataRestoreOptions } from '../../record/restore-data-backup';

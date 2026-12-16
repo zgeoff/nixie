@@ -18,7 +18,11 @@ test.each([
     code: 'key-rows-missing',
   },
 ])('it refuses $name with $code', (row) => {
-  expect(pickKeyRefusal(row.facts)).toMatchObject({ kind: 'refused', code: row.code });
+  expect(pickKeyRefusal(row.facts)).toStrictEqual({
+    kind: 'refused',
+    code: row.code,
+    reason: expect.any(String),
+  });
 });
 
 test('it accepts stored keys that all open, with every gone key accounted for', () => {

@@ -25,6 +25,7 @@ export type TakeoverRefusalCode =
   | 'io-failed'
   | 'projection-behind'
   | 'source-held'
+  | 'source-incomplete'
   | 'source-not-stopped'
   | 'source-restoring'
   | 'source-running'
