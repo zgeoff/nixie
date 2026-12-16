@@ -104,13 +104,8 @@ export function collectReminderPlan(source: V1ReminderSource): ReminderPlan {
         'a reminder trigger; the imported reminder sets its own timer',
         1,
       );
-    } else if (definition.definition_hash === null) {
-      addExcluded(
-        excluded,
-        'trigger_definitions',
-        'a withdrawn task trigger that can never fire',
-        1,
-      );
+    } else if (definition.definition_hash === null || definition.target === 'task') {
+      addExcluded(excluded, 'trigger_definitions', pickTaskTriggerReason(definition), 1);
     }
   }
 
@@ -560,14 +555,20 @@ function collectDefinitionRefusals(
         ];
   }
 
-  return definition.definition_hash === null
+  return definition.definition_hash === null || definition.target === 'task'
     ? []
     : [
         {
           code: 'trigger-unsupported',
-          detail: `trigger definition ${id} is still armed, and this version imports no task schedules. Remove its trigger in v1, stop v1 and import again.`,
+          detail: `trigger definition ${id} still wakes the conversation, and this version imports no conversation wakes. Remove its trigger in v1, stop v1 and import again.`,
         },
       ];
+}
+
+function pickTaskTriggerReason(definition: V1DefinitionRow): string {
+  return definition.definition_hash === null
+    ? 'a withdrawn task trigger that can never fire'
+    : "an armed task trigger; the tasks importer imports it as its task's job";
 }
 
 function pickKeyReason(key: string, spentKeys: ReadonlySet<string>): string {

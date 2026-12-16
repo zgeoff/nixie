@@ -23,7 +23,6 @@ export type SourceSummary = Pick<
   | 'pauseCount'
   | 'openProposalCount'
   | 'openActionCount'
-  | 'otherTaskCount'
   | 'tableRowCounts'
 >;
 
@@ -72,13 +71,6 @@ export function collectSourceRefusals(
     refusals.push({
       code: 'hold-open',
       detail: `v1 holds ${String(source.openProposalCount)} open proposals and ${String(source.openActionCount)} unsettled actions; settle or cancel them in v1, stop it, and take a new fingerprint`,
-    });
-  }
-
-  if (source.otherTaskCount > 0) {
-    refusals.push({
-      code: 'task-unsupported',
-      detail: `v1 holds ${String(source.otherTaskCount)} tasks besides the conversation, and v2 has no tasks feature yet; finish or withdraw them in v1, stop it, and take a new fingerprint`,
     });
   }
 

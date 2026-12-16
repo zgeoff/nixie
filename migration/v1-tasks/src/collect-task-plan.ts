@@ -1,0 +1,364 @@
+import { buildJobImport } from '@heynixie/tasks';
+import type { Refusal } from '@heynixie/v1-import/extension';
+import { isRecord } from '@zgeoff/std';
+import type {
+  Excluded,
+  PlannedJob,
+  TaskPlan,
+  V1TaskRow,
+  V1TaskSource,
+  V1VersionRow,
+} from './types';
+
+export interface PlanOptions {
+  // The names of the tools a v2 task may hold, or null when the target has no tasks feature.
+  readonly taskTools: readonly string[] | null;
+
+  // The zone a schedule in the owner's zone reads in, or null to refuse such a schedule.
+  readonly ownerZone: string | null;
+}
+
+// v1 tasks that still work are refused, never replayed. Each armed task schedule becomes a job on
+// the newest task its definition ran as, so the job's thread keeps the v1 task's ID. Everything
+// else stays in imported history.
+export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): TaskPlan {
+  const refusals: Refusal[] = [];
+
+  const excluded = new Map<string, Excluded>();
+
+  const active = collectActiveTaskIDs(source);
+
+  if (active.length > 0) {
+    const named = active.slice(0, 3).join(', ');
+    const more = active.length > 3 ? ' and more' : '';
+
+    refusals.push({
+      code: 'task-active',
+      detail: `${String(active.length)} v1 tasks are still at work (${named}${more}), and v2 replays no task mid-run. Let them finish or stop them in v1, stop v1, and import again.`,
+    });
+  }
+
+  const armed = source.triggers.filter((trigger) => trigger.definition_hash !== null);
+
+  if (armed.length > 0 && options.taskTools === null) {
+    refusals.push({
+      code: 'tasks-not-installed',
+      detail: `v1 holds ${String(armed.length)} armed task schedules, and this nixie build has no tasks feature to run them. Import with a build that has tasks, or withdraw the schedules in v1, stop v1, and import again.`,
+    });
+  }
+
+  const jobs: PlannedJob[] = [];
+
+  const jobTaskIDs = new Set<string>();
+  const usedHashes = new Set<string>();
+
+  for (const trigger of armed) {
+    const planned = pickJob(source, trigger, options);
+
+    if (planned.kind === 'refused') {
+      refusals.push(planned.refusal);
+      continue;
+    }
+
+    jobs.push(planned.job);
+    usedHashes.add(trigger.definition_hash ?? '');
+
+    if (planned.job.taskID !== null) {
+      jobTaskIDs.add(planned.job.taskID);
+    }
+  }
+
+  refusals.push(...collectUnreadRefusals(source, jobTaskIDs));
+
+  for (const task of source.tasks) {
+    addExcluded(excluded, 'tasks', pickTaskReason(task, jobTaskIDs), 1);
+  }
+
+  addExcluded(
+    excluded,
+    'task_runs',
+    "a task run's index row; the run stays in imported history",
+    source.runs.length,
+  );
+
+  addExcluded(
+    excluded,
+    'task_messages',
+    'a task message; it stays in imported history',
+    source.messages.length,
+  );
+
+  addExcluded(
+    excluded,
+    'task_waits',
+    'a settled wait; its records stay in imported history',
+    source.waits.length,
+  );
+
+  addExcluded(
+    excluded,
+    'timers',
+    'a fired or withdrawn task timer; its records stay in imported history',
+    source.timers.length,
+  );
+
+  addExcluded(
+    excluded,
+    'task_definition_versions',
+    'a definition version no imported job runs; its records stay in imported history',
+    source.versions.filter((row) => !usedHashes.has(row.definition_hash)).length,
+  );
+
+  return { jobs, refusals, excluded: [...excluded.values()].filter((entry) => entry.rows > 0) };
+}
+
+const ACTIVE_STATES = new Set(['ready', 'running', 'paused']);
+const ENDED_STATES = new Set(['stopped', 'failed', 'done', 'closed']);
+
+function collectActiveTaskIDs(source: V1TaskSource): string[] {
+  const busy = new Set([
+    ...source.runs.filter((run) => run.ended_sequence === null).map((run) => run.task_id),
+    ...source.waits.filter((wait) => wait.wait_state === 'open').map((wait) => wait.task_id),
+    ...source.timers
+      .filter((timer) => timer.fired_sequence === null && timer.withdrawn_sequence === null)
+      .map((timer) => timer.task_id),
+  ]);
+
+  return source.tasks
+    .filter(
+      (task) =>
+        task.is_conversation === 0 &&
+        (busy.has(task.task_id) ||
+          ACTIVE_STATES.has(task.state) ||
+          (task.definition_id === null && !ENDED_STATES.has(task.state))),
+    )
+    .map((task) => task.task_id);
+}
+
+type JobPick =
+  | { readonly kind: 'planned'; readonly job: PlannedJob }
+  | { readonly kind: 'refused'; readonly refusal: Refusal };
+
+function pickJob(
+  source: V1TaskSource,
+  trigger: V1TaskSource['triggers'][number],
+  options: PlanOptions,
+): JobPick {
+  const id = trigger.definition_id;
+
+  if (trigger.hold_slot !== null) {
+    return refuse(
+      'task-trigger-held',
+      `v1 snoozed a slot of the task schedule ${id}, and v2 has no snooze. Let the slot pass in v1, stop v1, and import again.`,
+    );
+  }
+
+  const version = source.versions.find((row) => row.definition_hash === trigger.definition_hash);
+  const form = version === undefined ? null : parseForm(version);
+
+  if (form === null) {
+    return refuse(
+      'task-definition-missing',
+      `the task schedule ${id} names a definition version v1 no longer stores, or can't read. Withdraw the schedule in v1, stop v1, and import again.`,
+    );
+  }
+
+  const tools = pickTools(form.tools, options.taskTools ?? []);
+
+  if (tools.kind === 'unknown') {
+    return refuse(
+      'task-tools-unknown',
+      `the task schedule ${id} uses tools v2 has no match for: ${tools.unknown.join(', ')}. Take them out of the definition in v1, stop v1, and import again.`,
+    );
+  }
+
+  const parsedTrigger = parseJson(trigger.trigger);
+  const afterMs = pickAfterMs(parsedTrigger, trigger.after, source.firedDefinitionIDs.has(id));
+
+  const checked = buildJobImport({
+    jobID: 'check',
+    taskID: 'check',
+    name: form.name,
+    brief: form.brief,
+    tools: tools.names,
+    trigger: parsedTrigger,
+    afterMs,
+    ownerZone: options.ownerZone,
+  });
+
+  if (checked.kind === 'invalid') {
+    return refuse(
+      'task-trigger-unsupported',
+      `the task schedule ${id} has a trigger v2 can't read: ${checked.issue}. Change it in v1, stop v1, and import again.`,
+    );
+  }
+
+  const task = findNewestTask(source.tasks, id);
+
+  return {
+    kind: 'planned',
+    job: {
+      definitionID: id,
+      taskID: task?.task_id ?? null,
+      name: form.name,
+      brief: form.brief,
+      tools: tools.names,
+      trigger: parsedTrigger,
+      afterMs,
+    },
+  };
+}
+
+function refuse(code: string, detail: string): JobPick {
+  return { kind: 'refused', refusal: { code, detail } };
+}
+
+interface Form {
+  readonly name: string;
+  readonly brief: string;
+  readonly tools: readonly string[] | undefined;
+}
+
+// The brief a v1 run read: the form's brief, then the folder's instructions when it holds any.
+function parseForm(version: V1VersionRow): Form | null {
+  const form = parseJson(version.form);
+  const files = parseJson(version.files);
+
+  if (!isRecord(form) || !isRecord(files)) {
+    return null;
+  }
+
+  const name = form['name'];
+  const brief = form['brief'];
+  const tools = form['tools'];
+
+  if (typeof name !== 'string' || typeof brief !== 'string') {
+    return null;
+  }
+
+  if (
+    tools !== undefined &&
+    !(Array.isArray(tools) && tools.every((tool) => typeof tool === 'string'))
+  ) {
+    return null;
+  }
+
+  const path = `tasks/${version.definition_id}/instructions.md`;
+  const instructions = files[path];
+  const body = typeof instructions === 'string' ? normalizeInstructions(instructions) : '';
+
+  return {
+    name,
+    brief: body === '' ? brief : `${brief}\n\n${body}`,
+    tools: tools?.filter((tool) => typeof tool === 'string'),
+  };
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+// v1's own clean-up of a definition's instructions file.
+function normalizeInstructions(text: string): string {
+  return text
+    .replace(/^\u{FEFF}/u, '')
+    .replaceAll(/\r\n?/gu, '\n')
+    .normalize('NFC')
+    .replace(/\n+$/u, '');
+}
+
+type PickedTools =
+  | { readonly kind: 'names'; readonly names: readonly string[] }
+  | { readonly kind: 'unknown'; readonly unknown: readonly string[] };
+
+const SDK_PREFIX = 'mcp__nixie__';
+
+// A definition that lists no tools got v1's default set, so it gets every tool a v2 task may hold.
+// A listed v1 name matches the v2 tool of the same name once v1's SDK prefix and dots are gone.
+function pickTools(
+  listed: readonly string[] | undefined,
+  taskTools: readonly string[],
+): PickedTools {
+  if (listed === undefined) {
+    return { kind: 'names', names: taskTools };
+  }
+
+  const names = listed.map((name) =>
+    (name.startsWith(SDK_PREFIX) ? name.slice(SDK_PREFIX.length) : name).replaceAll(
+      /[^a-zA-Z0-9_-]/gu,
+      '_',
+    ),
+  );
+
+  const unknown = listed.filter((_name, index) => !taskTools.includes(names[index] ?? ''));
+
+  return unknown.length > 0
+    ? { kind: 'unknown', unknown }
+    : { kind: 'names', names: [...new Set(names)] };
+}
+
+// A one-shot keeps its watermark, so one that fired is spent from its own time.
+function pickAfterMs(trigger: unknown, after: number, hasFired: boolean): number {
+  const at =
+    typeof trigger === 'object' && trigger !== null ? Reflect.get(trigger, 'at') : undefined;
+
+  return typeof at === 'string' && hasFired ? Math.max(after, Date.parse(at)) : after;
+}
+
+function findNewestTask(tasks: readonly V1TaskRow[], definitionID: string): V1TaskRow | undefined {
+  return tasks
+    .filter((task) => task.is_conversation === 0 && task.definition_id === definitionID)
+    .toSorted((first, second) => first.created_sequence - second.created_sequence)
+    .at(-1);
+}
+
+// A message a job's task never read would be lost, since v2 starts the job's inbox empty.
+function collectUnreadRefusals(source: V1TaskSource, jobTaskIDs: ReadonlySet<string>): Refusal[] {
+  const cursors = new Map(source.tasks.map((task) => [task.task_id, task.read_cursor]));
+
+  const unread = source.messages.filter(
+    (message) =>
+      jobTaskIDs.has(message.to_task) &&
+      message.sent_sequence > (cursors.get(message.to_task) ?? 0),
+  );
+
+  if (unread.length === 0) {
+    return [];
+  }
+
+  return [
+    {
+      code: 'task-message-unread',
+      detail: `${String(unread.length)} task messages wait unread for a scheduled task, and v2 would drop them. Let the task read them in its next v1 run, stop v1, and import again.`,
+    },
+  ];
+}
+
+function addExcluded(
+  excluded: Map<string, Excluded>,
+  table: string,
+  reason: string,
+  rows: number,
+): void {
+  const key = `${table}\n${reason}`;
+
+  excluded.set(key, { table, reason, rows: (excluded.get(key)?.rows ?? 0) + rows });
+}
+
+function pickTaskReason(task: V1TaskRow, jobTaskIDs: ReadonlySet<string>): string {
+  if (task.is_conversation === 1) {
+    return "the v1 conversation's own task row; v2's conversation needs none";
+  }
+
+  if (jobTaskIDs.has(task.task_id)) {
+    return "a scheduled task's row; its job keeps the task's ID, and its runs stay in imported history";
+  }
+
+  return task.definition_id === null
+    ? 'an ended task; its work and report stay in imported history'
+    : "a definition's earlier or unscheduled task; its runs stay in imported history";
+}
