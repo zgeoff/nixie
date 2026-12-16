@@ -111,6 +111,12 @@ the log holds sealed keys but no key check, because the file is then damaged. At
 sealed under another root key could never be opened with the bound one. `openLocalKeyRing(rootKey)`
 takes the 32-byte root key.
 
+To store a digest of user text, such as a key for deduplication, call
+`keyRing.fingerprint(purpose, value)`. It returns 32 bytes of HMAC-SHA-256 under a key derived from
+the root key for that purpose, so nobody without the root key can test a guess against the stored
+digest. Give each feature its own purpose. Encode a string without loss before the call, such as
+with UTF-16LE.
+
 ## Importing history
 
 To keep history from an earlier system, write a one-time offline importer on

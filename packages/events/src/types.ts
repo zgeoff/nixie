@@ -121,6 +121,10 @@ export interface KeyRing {
   readonly check: { seal: () => Uint8Array; matches: (sealed: Uint8Array) => boolean };
   wrap: (keyID: string, key: Uint8Array) => Uint8Array;
   unwrap: (keyID: string, wrapped: Uint8Array) => Uint8Array;
+
+  // A keyed digest of the value for one purpose, such as a feature name, so a stored digest of
+  // user text can't be matched against guesses without the root key. Always 32 bytes.
+  fingerprint: (purpose: string, value: Uint8Array) => Uint8Array;
 }
 
 export type EraseTarget = { readonly eventID: string } | { readonly subject: Ref };
