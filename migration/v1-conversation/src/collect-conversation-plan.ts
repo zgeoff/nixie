@@ -2,7 +2,7 @@ import type { JsonObject } from '@heynixie/events';
 import type { ConversationPlan, HistoryEvent, PlannedMessage } from './types.ts';
 
 // The v1 thread of the conversation, the only thread whose turns become conversation messages.
-export const CONVERSATION_THREAD = 'conversation';
+const CONVERSATION_THREAD = 'conversation';
 
 // Each v1 message kind and the sealed field that holds its words.
 const messageTextFields: ReadonlyMap<string, string> = new Map([
