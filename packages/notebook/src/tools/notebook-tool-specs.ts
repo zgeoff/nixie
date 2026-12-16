@@ -12,6 +12,11 @@ export interface NotebookToolSpec {
 
   // The notes whose words a done result holds, so forgetting one erases the transcript's copy.
   readonly sources?: (value: unknown) => readonly Ref[];
+
+  // True when the call holds a private note's words, so only the assistant reads them in the
+  // transcript. An edit never says whether its note is private, so every edit counts unless it makes
+  // the note public; a link may cite a private note, so every link counts.
+  readonly isPrivate?: (input: JsonObject, value: unknown) => boolean;
 }
 
 const noteID = {
@@ -52,6 +57,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_write',
     operation: 'notebook.write',
+    isPrivate: (input) => input['isPrivate'] === true,
     sources: (value) => collectWrittenSources(value),
     description:
       'Writes a new note and returns its ID. You see a note only when you open it with ' +
@@ -82,6 +88,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_edit',
     operation: 'notebook.edit',
+    isPrivate: (input) => input['isPrivate'] !== false,
     sources: (value) => collectWrittenSources(value),
     description:
       'Edits a note as a new version, and keeps every older version, which the owner can read. ' +
@@ -116,6 +123,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_read',
     operation: 'notebook.read',
+    isPrivate: (_input, value) => isPrivateRead(value),
     sources: (value) => collectReadSources(value),
     description:
       'Opens a note from your notebook. It returns the title, tags, body and version, with the ' +
@@ -131,6 +139,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_find',
     operation: 'notebook.find',
+    isPrivate: (_input, value) => hasPrivateSummary(value),
     sources: (value) => collectSummarySources(value),
     description:
       'Finds notes whose title, body or tags hold the text, in any case, and returns each with ' +
@@ -153,6 +162,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_list',
     operation: 'notebook.list',
+    isPrivate: (_input, value) => hasPrivateSummary(value),
     sources: (value) => collectSummarySources(value),
     description:
       'Lists your notes, the most recently edited first, each with its ID, title, tags and ' +
@@ -162,6 +172,7 @@ export const NOTEBOOK_TOOL_SPECS: readonly NotebookToolSpec[] = [
   {
     name: 'notebook_link',
     operation: 'notebook.link',
+    isPrivate: () => true,
     sources: (value) => collectLinkedSources(value),
     description:
       'Links a note to another note or to an event, and returns linked. Use it to record what ' +
@@ -237,6 +248,12 @@ function toNoteRef(id: string): Ref {
   return { type: NOTE_SUBJECT_TYPE, id };
 }
 
+function isPrivateRead(value: unknown): boolean {
+  const note = isRecord(value) ? value['note'] : undefined;
+
+  return isRecord(note) && note['isPrivate'] === true;
+}
+
 // The note read, and the other note of each of its links, whose forgetting erases that link's reason.
 function collectReadSources(value: unknown): readonly Ref[] {
   const note = isRecord(value) ? value['note'] : undefined;
@@ -256,6 +273,13 @@ function collectReadSources(value: unknown): readonly Ref[] {
 
 function pickRecords(value: unknown): readonly Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter((item: unknown) => isRecord(item)) : [];
+}
+
+function hasPrivateSummary(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.some((summary: unknown) => isRecord(summary) && summary['isPrivate'] === true)
+  );
 }
 
 function collectSummarySources(value: unknown): readonly Ref[] {

@@ -108,3 +108,80 @@ test('it names each listed or found note as a source of the result', () => {
     ],
   ]);
 });
+
+test.each([
+  {
+    name: 'a private write',
+    operation: 'notebook.write',
+    input: { title: 'Diary', body: 'Key', isPrivate: true },
+    value: { kind: 'written' },
+    expected: true,
+  },
+  {
+    name: 'a public write',
+    operation: 'notebook.write',
+    input: { title: 'Shop', body: 'Oats' },
+    value: { kind: 'written' },
+    expected: false,
+  },
+  {
+    name: 'an edit that keeps the note as it was',
+    operation: 'notebook.edit',
+    input: { noteID: 'note-a', body: 'More' },
+    value: { kind: 'edited' },
+    expected: true,
+  },
+  {
+    name: 'an edit that makes the note public',
+    operation: 'notebook.edit',
+    input: { noteID: 'note-a', isPrivate: false },
+    value: { kind: 'edited' },
+    expected: false,
+  },
+  {
+    name: 'a read of a private note',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: { kind: 'found', note: { isPrivate: true } },
+    expected: true,
+  },
+  {
+    name: 'a read of a public note',
+    operation: 'notebook.read',
+    input: { noteID: 'note-a' },
+    value: { kind: 'found', note: { isPrivate: false } },
+    expected: false,
+  },
+  {
+    name: 'a list with a private note',
+    operation: 'notebook.list',
+    input: {},
+    value: [{ isPrivate: false }, { isPrivate: true }],
+    expected: true,
+  },
+  {
+    name: 'a find of public notes',
+    operation: 'notebook.find',
+    input: { query: 'oats' },
+    value: [{ isPrivate: false }],
+    expected: false,
+  },
+  {
+    name: 'a link',
+    operation: 'notebook.link',
+    input: { fromNoteID: 'note-a' },
+    value: { kind: 'linked' },
+    expected: true,
+  },
+  {
+    name: 'a retire',
+    operation: 'notebook.retire',
+    input: { noteID: 'note-a' },
+    value: { kind: 'retired' },
+    expected: false,
+  },
+])('it marks $name as private: $expected', (row) => {
+  const spec = NOTEBOOK_TOOL_SPECS.find((candidate) => candidate.operation === row.operation);
+
+  expect(spec?.isPrivate?.(row.input, row.value) ?? false).toBe(row.expected);
+});
