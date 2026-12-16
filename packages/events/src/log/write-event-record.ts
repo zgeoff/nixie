@@ -80,7 +80,9 @@ function writePresentEvent(
 
   const plain = new TextEncoder().encode(JSON.stringify(content.payload));
 
-  const payloadContext = buildSealContext(record.eventID, record.kind, null);
+  const payloadContext = buildSealContext(record.eventID, record.kind, {
+    attachmentIDs: content.attachments.map((attachment) => attachment.attachmentID),
+  });
 
   sql.run(
     'INSERT INTO events_keys (key_id, wrapped) VALUES (?, ?)',

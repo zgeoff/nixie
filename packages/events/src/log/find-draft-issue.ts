@@ -52,10 +52,12 @@ function isRef(value: unknown): value is Ref {
 }
 
 export function isJsonObject(value: unknown): value is JsonObject {
-  return isPlainObject(value) && Object.values(value).every((item) => isJsonValue(item));
+  return isJsonValueWithin(value, new Set()) && isPlainObject(value);
 }
 
-function isJsonValue(value: unknown): value is JsonValue {
+// Tracks the objects and arrays above the value, because a value that contains itself has no JSON
+// form and would recurse forever.
+function isJsonValueWithin(value: unknown, ancestors: Set<unknown>): value is JsonValue {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') {
     return true;
   }
@@ -64,11 +66,31 @@ function isJsonValue(value: unknown): value is JsonValue {
     return Number.isFinite(value);
   }
 
-  if (Array.isArray(value)) {
-    return [...value].every((item) => isJsonValue(item));
+  if (ancestors.has(value)) {
+    return false;
   }
 
-  return isJsonObject(value);
+  const items = collectChildren(value);
+
+  if (items === undefined) {
+    return false;
+  }
+
+  ancestors.add(value);
+
+  const valid = items.every((item) => isJsonValueWithin(item, ancestors));
+
+  ancestors.delete(value);
+
+  return valid;
+}
+
+function collectChildren(value: unknown): unknown[] | undefined {
+  if (Array.isArray(value)) {
+    return [...value];
+  }
+
+  return isPlainObject(value) ? Object.values(value) : undefined;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

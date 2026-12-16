@@ -1,5 +1,6 @@
 import type { Sql } from '@heynixie/storage';
 import { registerLogInternals } from './log-internals.ts';
+import { buildStoredPayload } from './log/build-stored-payload.ts';
 import { eraseEventRecord } from './log/erase-event-record.ts';
 import { EVENT_LOG_SCHEMA } from './log/event-log-schema.ts';
 import { findDraftIssue } from './log/find-draft-issue.ts';
@@ -13,7 +14,10 @@ import {
 } from './log/read-envelope.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
 import { applyToProjections, forgetInProjections } from './projections/apply-to-projections.ts';
+import { findAbsentProjection } from './projections/find-absent-projection.ts';
+import { readProjectionLedger } from './projections/read-projection-ledger.ts';
 import { syncAllProjections } from './projections/sync-all-projections.ts';
+import { writeAbsentProjectionsStale } from './projections/write-absent-projections-stale.ts';
 import type { EraseTarget, Eraser, EventLog, KeyRing, Projection } from './types.ts';
 
 export interface EventLogOptions {
@@ -48,6 +52,16 @@ export function openEventLog(options: EventLogOptions): EventLog {
     },
 
     bindKeyRing: (sql) => {
+      const hasCheck = sql.get('SELECT id FROM events_key_check WHERE id = 1') !== undefined;
+
+      // Keys with no check row mean a damaged file. Binding then would let a new root key seal
+      // events beside keys it can never open.
+      if (!hasCheck && sql.get('SELECT key_id FROM events_keys LIMIT 1') !== undefined) {
+        throw new Error(
+          'cannot bind: the log holds sealed keys but no key check, so it is damaged',
+        );
+      }
+
       const inserted = sql.run(
         'INSERT INTO events_key_check (id, sealed) VALUES (1, ?) ON CONFLICT (id) DO NOTHING',
         keyRing.check.seal(),
@@ -83,6 +97,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       // A savepoint keeps a failed append from leaving a key or a reference behind when the caller
       // catches the error and commits the rest of its transaction.
+      const payload = buildStoredPayload(draft.payload);
+
       return sql.savepoint((inner) => {
         const envelope = writeEventRecord(inner, keyRing, {
           eventID: draft.eventID,
@@ -96,13 +112,14 @@ export function openEventLog(options: EventLogOptions): EventLog {
           origin: 'native',
           content: {
             kind: 'present',
-            payload: draft.payload,
+            payload,
             attachments: draft.attachments ?? [],
             keyID: null,
           },
         });
 
-        applyToProjections(inner, projections, envelope, draft.payload);
+        applyToProjections(inner, projections, envelope, payload);
+        writeAbsentProjectionsStale(inner, projections, envelope.kind);
 
         return envelope;
       });
@@ -117,6 +134,14 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       return sql.savepoint((inner) => {
         const matched = collectErasable(inner, target);
+        const erasedKinds = matched.flatMap((eventID) => readEnvelope(inner, eventID)?.kind ?? []);
+        const absent = findAbsentProjection(readProjectionLedger(inner), projections, erasedKinds);
+
+        if (absent !== undefined) {
+          throw new Error(
+            `cannot erase: projection ${absent.owner}/${absent.name} read ${absent.kind} events and is not installed, so a copy may stay in its rows; install it, sync, and erase again`,
+          );
+        }
 
         for (const eventID of matched) {
           eraseEventRecord(inner, eventID, by.atMs);

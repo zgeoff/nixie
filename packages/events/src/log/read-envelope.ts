@@ -1,4 +1,4 @@
-import type { Sql, SqlRow } from '@heynixie/storage';
+import type { Sql, SqlRow, SqlValue } from '@heynixie/storage';
 import { buildSealContext } from '../crypto/build-seal-context.ts';
 import { unsealBytes } from '../crypto/seal-bytes.ts';
 import type {
@@ -33,7 +33,9 @@ interface LogRow {
   open: string | null;
   origin: 'native' | 'imported';
   key_id: string | null;
-  payload: Uint8Array | null;
+
+  // Checked only when the payload is opened, so a damaged value never hides the event's envelope.
+  payload: SqlValue;
   erased: number;
   erased_at_ms: number | null;
 }
@@ -69,7 +71,7 @@ function parseLogRow(row: SqlRow): LogRow {
     open: findRowField(row, 'open', 'text'),
     origin,
     key_id: findRowField(row, 'key_id', 'text'),
-    payload: findRowField(row, 'payload', 'blob'),
+    payload: row['payload'] ?? null,
     erased: getRowField(row, 'erased', 'integer'),
     erased_at_ms: findRowField(row, 'erased_at_ms', 'integer'),
   };
@@ -162,16 +164,36 @@ export function readPayloadOf(sql: Sql, keyRing: KeyRing, eventID: string): Payl
     return { kind: 'missing' };
   }
 
+  const attachmentIDs = sql
+    .all(
+      'SELECT attachment_id FROM events_attachments WHERE event_id = ? ORDER BY position',
+      eventID,
+    )
+    .map((attachment) => getRowField(attachment, 'attachment_id', 'text'));
+
+  // The schema's checks run only on writes, so a damaged file can mark an event erased and keep its
+  // content. Reading that as erased would let a rebuild forget rows with no error.
   if (row.erased === 1) {
+    if (row.key_id !== null || row.payload !== null || attachmentIDs.length > 0) {
+      throw new Error(
+        `event ${eventID} is damaged: it is marked erased but still holds its key, payload or attachments`,
+      );
+    }
+
     return { kind: 'erased', erasedAtMs: row.erased_at_ms };
   }
 
-  if (row.key_id === null || row.payload === null) {
-    throw new Error(`event ${eventID} has no payload but is not erased`);
+  if (row.key_id === null || !(row.payload instanceof Uint8Array)) {
+    throw new Error(`event ${eventID} has no sealed payload but is not erased`);
   }
 
   const dataKey = readDataKey(sql, keyRing, row.key_id);
-  const plain = unsealBytes(dataKey, row.payload, buildSealContext(row.event_id, row.kind, null));
+
+  const plain = unsealBytes(
+    dataKey,
+    row.payload,
+    buildSealContext(row.event_id, row.kind, { attachmentIDs }),
+  );
 
   return { kind: 'present', payload: parseJsonObject(plain, `payload of ${eventID}`) };
 }

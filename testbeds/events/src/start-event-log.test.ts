@@ -1,7 +1,17 @@
 import { expect, test } from 'bun:test';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import type { AppendDraft } from '@heynixie/events';
-import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
+import type { AppendDraft, EventEnvelope, ProjectedEvent } from '@heynixie/events';
+import { importEvents } from '@heynixie/events/import';
+import {
+  seedDamagedPayload,
+  seedErasedFlag,
+  seedLostAttachment,
+  seedLostKeyCheck,
+  seedStaleProjections,
+  seedTextPayload,
+} from '@heynixie/events/test-utils';
+import type { Sql } from '@heynixie/storage';
+import { KEYED_SCHEMA, buildKeyedProjection } from './build-keyed-projection.ts';
 import { NOTES_SCHEMA, buildNotesProjection } from './build-notes-projection.ts';
 import { readBlobCell, readCell } from './read-cell.ts';
 import { readStoreBytes } from './read-store-bytes.ts';
@@ -14,7 +24,7 @@ function setupTest() {
   const started = startEventLog({
     rootKey,
     projections: [notes],
-    schemas: [NOTES_SCHEMA],
+    schemas: [NOTES_SCHEMA, KEYED_SCHEMA],
     bound: true,
   });
 
@@ -847,7 +857,7 @@ test('it rebuilds every projection at the next sync once the ledger is seeded st
   ]);
 });
 
-test('it forgets an erasure at the next sync when the projection was not installed during it', () => {
+test('it refuses an erasure that a projection left out after use would miss, and erases once it is back', () => {
   const ctx = setupTest();
   const withoutNotes = openEventLog({ keyRing: openLocalKeyRing(ctx.rootKey), projections: [] });
 
@@ -860,22 +870,51 @@ test('it forgets an erasure at the next sync when the projection was not install
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'note', id: 'n-1' },
+      references: [{ role: 'copies', target: { type: 'task', id: 't-1' } }],
       open: { label: 'kept' },
-      payload: { text: 'forget me' },
+      payload: { text: 'copied from the task' },
     });
   });
 
-  ctx.store.transaction((sql) =>
-    withoutNotes.erase(sql, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
+  expect(() =>
+    ctx.store.transaction((sql) =>
+      withoutNotes.erase(
+        sql,
+        { subject: { type: 'task', id: 't-1' } },
+        { actorID: 'actor-a', atMs: 2 },
+      ),
+    ),
+  ).toThrow(
+    'cannot erase: projection notes/items read notes.written events and is not installed, so a copy may stay in its rows; install it, sync, and erase again',
   );
 
-  const sync = ctx.store.transaction((sql) => ctx.log.syncProjections(sql));
+  const refusedState = ctx.store.transaction((sql) => ({
+    payload: ctx.log.readPayload(sql, 'e-1').kind,
+    notes: ctx.notes.readNotes(sql),
+  }));
 
-  expect(sync).toStrictEqual({ kind: 'synced', rebuilt: [] });
+  const erased = ctx.store.transaction((sql) => {
+    ctx.log.syncProjections(sql);
 
-  expect(ctx.store.transaction((sql) => ctx.notes.readNotes(sql))).toStrictEqual([
-    { event_id: 'e-1', seq: 1, text: null, label: 'kept' },
-  ]);
+    return ctx.log.erase(
+      sql,
+      { subject: { type: 'task', id: 't-1' } },
+      { actorID: 'actor-a', atMs: 3 },
+    );
+  });
+
+  expect({
+    refusedState,
+    erased,
+    notes: ctx.store.transaction((sql) => ctx.notes.readNotes(sql)),
+  }).toStrictEqual({
+    refusedState: {
+      payload: 'present',
+      notes: [{ event_id: 'e-1', seq: 1, text: 'copied from the task', label: null }],
+    },
+    erased: { erasedEventIDs: ['e-1'] },
+    notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }],
+  });
 });
 
 test('it leaves nothing behind from an append that failed inside a transaction the caller commits', () => {
@@ -968,3 +1007,267 @@ test.each(['references', 'attachments'])(
     );
   },
 );
+
+test('it calls forget once for a live erasure, and not again at the next sync', () => {
+  const ctx = setupTest();
+  const forgotten: string[] = [];
+
+  const counting = {
+    ...ctx.notes,
+    forget: (sql: Sql, event: EventEnvelope) => {
+      forgotten.push(event.eventID);
+      ctx.notes.forget(sql, event);
+    },
+  };
+
+  const log = openEventLog({ keyRing: openLocalKeyRing(ctx.rootKey), projections: [counting] });
+
+  ctx.store.transaction((sql) => {
+    log.syncProjections(sql);
+
+    log.append(sql, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { text: 'x' },
+    });
+
+    log.erase(sql, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 });
+  });
+
+  ctx.store.transaction((sql) => log.syncProjections(sql));
+
+  expect(forgotten).toStrictEqual(['e-1']);
+});
+
+test('it names the event when a rebuild meets a payload stored as text', () => {
+  const ctx = setupTest();
+
+  ctx.store.transaction((sql) => {
+    ctx.log.syncProjections(sql);
+
+    ctx.log.append(sql, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { text: 'x' },
+    });
+  });
+
+  seedTextPayload(ctx.store, 'e-1');
+  seedStaleProjections(ctx.store);
+
+  expect(ctx.store.transaction((sql) => ctx.log.syncProjections(sql))).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: 'e-1',
+    detail: 'payload could not be opened for event e-1',
+  });
+});
+
+test('it gives a projection the same payload values live as in a rebuild', () => {
+  const ctx = setupTest();
+  const seen: boolean[] = [];
+
+  const watching = {
+    ...ctx.notes,
+    apply: (sql: Sql, event: ProjectedEvent) => {
+      seen.push(Object.is(event.data['value'], -0));
+      ctx.notes.apply(sql, event);
+    },
+  };
+
+  const log = openEventLog({ keyRing: openLocalKeyRing(ctx.rootKey), projections: [watching] });
+
+  ctx.store.transaction((sql) => {
+    log.syncProjections(sql);
+
+    log.append(sql, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { text: 'x', value: -0 },
+    });
+  });
+
+  seedStaleProjections(ctx.store);
+
+  ctx.store.transaction((sql) => log.syncProjections(sql));
+
+  expect(seen).toStrictEqual([false, false]);
+});
+
+test('it rebuilds a projection that replaces rows by key to the rows live work left', () => {
+  const ctx = setupTest();
+  const keyed = buildKeyedProjection('1');
+  const log = openEventLog({ keyRing: openLocalKeyRing(ctx.rootKey), projections: [keyed] });
+
+  // k-1 loses its last set, as a replaced timer does. k-2 loses an earlier set after a later one.
+  const drafts = [
+    ['e-1', 'k-1'],
+    ['e-2', 'k-1'],
+    ['e-3', 'k-2'],
+    ['e-4', 'k-2'],
+  ].map(([eventID = '', key = ''], index) => ({
+    eventID,
+    atMs: index + 1,
+    actorID: 'actor-a',
+    kind: 'keyed.set',
+    subject: { type: 'key', id: key },
+    payload: { value: eventID },
+  }));
+
+  const live = ctx.store.transaction((sql) => {
+    log.syncProjections(sql);
+
+    for (const draft of drafts) {
+      log.append(sql, draft);
+    }
+
+    for (const eventID of ['e-2', 'e-3']) {
+      log.erase(sql, { eventID }, { actorID: 'actor-a', atMs: 9 });
+    }
+
+    return keyed.readKeyed(sql);
+  });
+
+  const nextLog = openEventLog({
+    keyRing: openLocalKeyRing(ctx.rootKey),
+    projections: [{ ...keyed, version: '2' }],
+  });
+
+  const rebuilt = ctx.store.transaction((sql) => {
+    nextLog.syncProjections(sql);
+
+    return keyed.readKeyed(sql);
+  });
+
+  expect({ live, rebuilt }).toStrictEqual({
+    live: [{ key: 'k-2', set_seq: 4, value: 'e-4' }],
+    rebuilt: [{ key: 'k-2', set_seq: 4, value: 'e-4' }],
+  });
+});
+
+test('it still refuses the erasure after an import while the projection was left out', () => {
+  const ctx = setupTest();
+  const withoutNotes = openEventLog({ keyRing: openLocalKeyRing(ctx.rootKey), projections: [] });
+
+  const records = ['old-1', 'old-2'].map((eventID, index) => ({
+    eventID,
+    atMs: index + 1,
+    actorID: 'old-actor',
+    kind: 'notes.written',
+    subject: { type: 'note', id: eventID },
+    content: { kind: 'present' as const, payload: { text: `imported as ${eventID}` } },
+  }));
+
+  const imports = ctx.store.transaction((sql) => {
+    ctx.log.syncProjections(sql);
+
+    return [
+      importEvents(sql, ctx.log, records.slice(0, 1)),
+      importEvents(sql, withoutNotes, records.slice(1)),
+    ];
+  });
+
+  expect(imports).toStrictEqual([
+    { kind: 'imported', imported: 1, skipped: 0 },
+    { kind: 'imported', imported: 1, skipped: 0 },
+  ]);
+
+  expect(() =>
+    ctx.store.transaction((sql) =>
+      withoutNotes.erase(sql, { eventID: 'old-1' }, { actorID: 'actor-a', atMs: 3 }),
+    ),
+  ).toThrow('cannot erase: projection notes/items read notes.written events and is not installed');
+});
+
+test('it refuses to read an event marked erased that still holds its key and payload', () => {
+  const ctx = setupTest();
+
+  ctx.store.transaction((sql) => {
+    ctx.log.syncProjections(sql);
+
+    ctx.log.append(sql, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { text: 'still sealed' },
+    });
+  });
+
+  seedErasedFlag(ctx.store, 'e-1');
+  seedStaleProjections(ctx.store);
+
+  expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow(
+    'event e-1 is damaged: it is marked erased but still holds its key, payload or attachments',
+  );
+
+  expect(ctx.store.transaction((sql) => ctx.log.syncProjections(sql))).toMatchObject({
+    kind: 'failed',
+    eventID: 'e-1',
+  });
+});
+
+test('it refuses to read a payload whose attachment row was lost', () => {
+  const ctx = setupTest();
+
+  ctx.store.transaction((sql) => {
+    ctx.log.syncProjections(sql);
+
+    ctx.log.append(sql, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { text: 'with two files' },
+      attachments: [
+        { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
+        { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
+      ],
+    });
+  });
+
+  seedLostAttachment(ctx.store, 'a-2');
+
+  expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow();
+});
+
+test('it refuses to bind a key ring to a log that holds sealed keys but lost its key check', () => {
+  const ctx = setupTest();
+  const otherKeyRing = openLocalKeyRing(crypto.getRandomValues(new Uint8Array(32)));
+  const otherLog = openEventLog({ keyRing: otherKeyRing, projections: [ctx.notes] });
+
+  ctx.store.transaction((sql) => {
+    ctx.log.syncProjections(sql);
+
+    ctx.log.append(sql, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { text: 'sealed under the first key' },
+    });
+  });
+
+  seedLostKeyCheck(ctx.store);
+
+  expect(() => ctx.store.transaction((sql) => otherLog.bindKeyRing(sql))).toThrow(
+    'cannot bind: the log holds sealed keys but no key check, so it is damaged',
+  );
+
+  expect(ctx.store.transaction((sql) => otherLog.checkKeyRing(sql))).toStrictEqual({
+    kind: 'unbound',
+  });
+});

@@ -1,6 +1,7 @@
 import type { Sql } from '@heynixie/storage';
 import type { LogInternals } from '../log-internals.ts';
 import { findLogInternals } from '../log-internals.ts';
+import { buildStoredPayload } from '../log/build-stored-payload.ts';
 import { findDraftIssue } from '../log/find-draft-issue.ts';
 import { findKeyRingIssue } from '../log/find-key-ring-issue.ts';
 import { findRowField, getRowField } from '../log/get-row-field.ts';
@@ -8,6 +9,7 @@ import { readAttachmentOf, readEnvelope, readPayloadOf } from '../log/read-envel
 import type { EventRecord } from '../log/write-event-record.ts';
 import { writeEventRecord } from '../log/write-event-record.ts';
 import { applyToProjections, forgetInProjections } from '../projections/apply-to-projections.ts';
+import { writeAbsentProjectionsStale } from '../projections/write-absent-projections-stale.ts';
 import type {
   AttachmentDraft,
   EventEnvelope,
@@ -161,7 +163,7 @@ function writeImportBatch(
 const RESERVED_PREFIX = 'events.';
 
 // Every later event takes the next seq, and each seq must stay a safe integer to be read back, so
-// an import leaves the space above 2^48 to native events.
+// an import keeps below 2^48 and leaves the space above it to native events.
 const MAX_IMPORTED_SEQ = 2 ** 48;
 
 function refuseInvalidRecord(record: ImportRecord): void {
@@ -209,12 +211,12 @@ function refuseInvalidRecord(record: ImportRecord): void {
 
   if (
     record.seq !== undefined &&
-    (!Number.isSafeInteger(record.seq) || record.seq < 1 || record.seq > MAX_IMPORTED_SEQ)
+    (!Number.isSafeInteger(record.seq) || record.seq < 1 || record.seq >= MAX_IMPORTED_SEQ)
   ) {
     throw new ImportRefusedError(
       'invalid',
       record.eventID,
-      `set seq to a whole number from 1 to ${MAX_IMPORTED_SEQ}, or leave it out`,
+      `set seq to a whole number from 1 to ${MAX_IMPORTED_SEQ - 1}, or leave it out`,
     );
   }
 
@@ -253,6 +255,31 @@ function writeImportedRecord(sql: Sql, internals: LogInternals, record: ImportRe
     );
   }
 
+  if (record.seq === undefined && head + 1 >= MAX_IMPORTED_SEQ) {
+    throw new ImportRefusedError(
+      'invalid',
+      record.eventID,
+      `the next seq would reach ${MAX_IMPORTED_SEQ}, the space kept for native events`,
+    );
+  }
+
+  const attachments = record.content.kind === 'present' ? (record.content.attachments ?? []) : [];
+
+  const takenAttachment = attachments.find((attachment) =>
+    sql.get(
+      'SELECT attachment_id FROM events_attachments WHERE attachment_id = ?',
+      attachment.attachmentID,
+    ),
+  );
+
+  if (takenAttachment !== undefined) {
+    throw new ImportRefusedError(
+      'conflict',
+      record.eventID,
+      `attachment ${takenAttachment.attachmentID} already belongs to another event in the log`,
+    );
+  }
+
   const keyID = record.content.kind === 'present' ? record.content.keyID : undefined;
 
   if (keyID !== undefined && sql.get('SELECT key_id FROM events_keys WHERE key_id = ?', keyID)) {
@@ -263,14 +290,17 @@ function writeImportedRecord(sql: Sql, internals: LogInternals, record: ImportRe
     );
   }
 
-  const envelope = writeEventRecord(sql, internals.keyRing, toEventRecord(record));
+  const stored = toEventRecord(record);
+  const envelope = writeEventRecord(sql, internals.keyRing, stored);
 
   // An erased record reaches projections the way a rebuild replays it, so both leave the same rows.
-  if (record.content.kind === 'present') {
-    applyToProjections(sql, internals.projections, envelope, record.content.payload);
+  if (stored.content.kind === 'present') {
+    applyToProjections(sql, internals.projections, envelope, stored.content.payload);
   } else {
     forgetInProjections(sql, internals.projections, envelope);
   }
+
+  writeAbsentProjectionsStale(sql, internals.projections, envelope.kind);
 }
 
 function toEventRecord(record: ImportRecord): EventRecord {
@@ -280,7 +310,7 @@ function toEventRecord(record: ImportRecord): EventRecord {
     content.kind === 'present'
       ? {
           kind: 'present',
-          payload: content.payload,
+          payload: buildStoredPayload(content.payload),
           attachments: content.attachments ?? [],
           keyID: content.keyID ?? null,
         }
@@ -292,12 +322,20 @@ function toEventRecord(record: ImportRecord): EventRecord {
     atMs: record.atMs,
     actorID: record.actorID,
     kind: record.kind,
-    subject: record.subject,
-    references: record.references ?? [],
+    subject: { type: record.subject.type, id: record.subject.id },
+    references: buildStoredReferences(record),
     open: record.open ?? null,
     origin: 'imported',
     content: stored,
   };
+}
+
+// The fields the log stores for each reference, so a retry compares what the first import kept.
+function buildStoredReferences(record: ImportRecord): Reference[] {
+  return (record.references ?? []).map((reference) => ({
+    role: reference.role,
+    target: { type: reference.target.type, id: reference.target.id },
+  }));
 }
 
 // Names the first part where the stored event and the record disagree, or undefined when they match.
@@ -313,8 +351,8 @@ function readDifference(
     ['time', existing.atMs === record.atMs],
     ['actor', existing.actorID === record.actorID],
     ['kind', existing.kind === record.kind],
-    ['subject', isSameJson(existing.subject, record.subject)],
-    ['references', isSameJson(existing.references, record.references ?? [])],
+    ['subject', isSameJson(existing.subject, { type: record.subject.type, id: record.subject.id })],
+    ['references', isSameJson(existing.references, buildStoredReferences(record))],
     ['open part', isSameJson(existing.open, record.open ?? null)],
   ];
 

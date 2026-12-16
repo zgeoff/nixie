@@ -1,11 +1,10 @@
 import type { Sql } from '@heynixie/storage';
-import { findRowField, getRowField } from '../log/get-row-field.ts';
-import { readEnvelope, readEnvelopes, readPayloadOf } from '../log/read-envelope.ts';
+import { findRowField } from '../log/get-row-field.ts';
+import { readEnvelopes, readPayloadOf } from '../log/read-envelope.ts';
 import type { EventEnvelope, KeyRing, PayloadRead, Projection, ProjectionSync } from '../types.ts';
 
-// Rebuilds each projection whose ledger row is missing or names another version, and calls forget on
-// every other projection for the erasures recorded since its last sync, because an erasure made
-// while it was not installed never reached it. Each projection works in its own savepoint.
+// Rebuilds each projection whose ledger row is missing, names another version or is marked stale,
+// each in its own savepoint, and records the version and the kinds it rebuilt.
 export function syncAllProjections(
   sql: Sql,
   keyRing: KeyRing,
@@ -21,29 +20,27 @@ export function syncAllProjections(
 
   for (const projection of projections) {
     const recorded = sql.get(
-      'SELECT version, forgot_through_seq FROM events_projections WHERE owner = ? AND name = ?',
+      'SELECT version, stale FROM events_projections WHERE owner = ? AND name = ?',
       projection.owner,
       projection.name,
     );
 
-    const recordedVersion =
-      recorded === undefined ? null : findRowField(recorded, 'version', 'text');
+    const isCurrent =
+      recorded !== undefined &&
+      findRowField(recorded, 'version', 'text') === projection.version &&
+      findRowField(recorded, 'stale', 'integer') === 0;
 
-    try {
-      if (recorded === undefined || recordedVersion !== projection.version) {
+    if (!isCurrent) {
+      try {
         const throughSeq = sql.savepoint((inner) => rebuildProjection(inner, keyRing, projection));
 
         rebuilt.push({ owner: projection.owner, name: projection.name, throughSeq });
-      } else {
-        const forgotThroughSeq = getRowField(recorded, 'forgot_through_seq', 'integer');
+      } catch (error) {
+        const eventID = error instanceof ReplayError ? error.eventID : null;
+        const detail = error instanceof Error ? error.message : String(error);
 
-        sql.savepoint((inner) => forgetLaterErasures(inner, projection, forgotThroughSeq));
+        return { kind: 'failed', owner: projection.owner, name: projection.name, eventID, detail };
       }
-    } catch (error) {
-      const eventID = error instanceof ReplayError ? error.eventID : null;
-      const detail = error instanceof Error ? error.message : String(error);
-
-      return { kind: 'failed', owner: projection.owner, name: projection.name, eventID, detail };
     }
   }
 
@@ -82,15 +79,13 @@ function rebuildProjection(sql: Sql, keyRing: KeyRing, projection: Projection): 
   }
 
   sql.run(
-    `INSERT INTO events_projections (owner, name, version, rebuilt_through_seq, forgot_through_seq)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (owner, name) DO UPDATE SET version = excluded.version,
-       rebuilt_through_seq = excluded.rebuilt_through_seq, forgot_through_seq = excluded.forgot_through_seq`,
+    `INSERT INTO events_projections (owner, name, version, kinds, stale) VALUES (?, ?, ?, ?, 0)
+     ON CONFLICT (owner, name) DO UPDATE SET version = excluded.version, kinds = excluded.kinds,
+       stale = 0`,
     projection.owner,
     projection.name,
     projection.version,
-    throughSeq,
-    readHeadSeq(sql),
+    JSON.stringify(projection.kinds),
   );
 
   return throughSeq;
@@ -143,48 +138,6 @@ function replayEvent(
 
     throw new ReplayError(envelope.eventID, cause);
   }
-}
-
-function readHeadSeq(sql: Sql): number {
-  const head = sql.get('SELECT MAX(seq) AS seq FROM events_log');
-
-  return head === undefined ? 0 : (findRowField(head, 'seq', 'integer') ?? 0);
-}
-
-const ERASED_KIND = 'events.erased';
-
-// Calls forget for each event of the projection's kinds that an erasure after the given seq named,
-// then records the log's head, so the next sync starts there.
-function forgetLaterErasures(sql: Sql, projection: Projection, afterSeq: number): void {
-  const rows = sql.all(
-    `SELECT reference.target_id AS event_id FROM events_references AS reference
-     JOIN events_log AS erasure ON erasure.event_id = reference.event_id
-     WHERE erasure.kind = ? AND erasure.seq > ? AND reference.role = 'erases'
-     ORDER BY erasure.seq, reference.position`,
-    ERASED_KIND,
-    afterSeq,
-  );
-
-  for (const row of rows) {
-    const envelope = readEnvelope(sql, getRowField(row, 'event_id', 'text'));
-
-    if (envelope !== null && projection.kinds.includes(envelope.kind)) {
-      try {
-        projection.forget(sql, envelope);
-      } catch (error) {
-        const cause = error instanceof Error ? error.message : String(error);
-
-        throw new ReplayError(envelope.eventID, cause);
-      }
-    }
-  }
-
-  sql.run(
-    'UPDATE events_projections SET forgot_through_seq = ? WHERE owner = ? AND name = ?',
-    readHeadSeq(sql),
-    projection.owner,
-    projection.name,
-  );
 }
 
 class ReplayError extends Error {

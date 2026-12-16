@@ -24,21 +24,28 @@ Each event has an envelope that anyone can read without the feature that wrote i
 The payload and each attachment are encrypted with AES-256-GCM under a data key that belongs to that
 event alone. The key ring wraps each data key under the root key, which the host holds outside the
 database. Each ciphertext is bound to its event ID, kind and slot, which for an attachment is its ID
-and position, so a ciphertext moved to another row fails to open.
+and position, so a ciphertext moved to another row fails to open. The payload is also bound to its
+event's list of attachment IDs, so the payload fails to open when an attachment row is lost or
+added. A read also fails, naming the event, when a row marked erased still holds its key, payload or
+attachments.
 
 Only the log writes kinds that start with `events.`, such as `events.erased`, and those kinds need
 no projection.
 
-Put only what nixie needs to say what it did in `open`, such as a tool name or a decision. Never put
-personal content there, because erasure can't reach it.
+Erasure removes only the payload and the attachments. The rest of the envelope stays readable:
+`actorID`, `subject.id`, each reference target, and `open`. Put only what nixie needs to say what it
+did in `open`, such as a tool name or a decision. Never put personal content in any of these fields,
+because erasure can't reach them. An importer must not carry a source ID that holds personal
+content, such as an email address, into an envelope ID.
 
 ## Appending
 
 Call `log.append(sql, draft)` inside the transaction that makes the change. The log gives the event
 the highest `seq` plus one. The event, its key, its references, its attachments and every
 projection's rows commit together, or not at all. `append` throws on a malformed draft, on an
-`events.` kind, and on a kind that no projection lists, and the throw rolls back the caller's
-transaction.
+`events.` kind, and on a kind that no projection lists. `append` runs in its own savepoint, so a
+throw undoes that append alone. The rest of the caller's transaction rolls back only when the caller
+lets the error propagate.
 
 ## Erasing
 
@@ -46,6 +53,10 @@ transaction.
 payload and the attachments of each matching event. The envelope stays, with its `open` part, and
 its payload reads as erased. The log then calls `forget` on each projection that lists the event's
 kind, and appends one `events.erased` event that references each erased event.
+
+`erase` refuses, and changes nothing, when a projection that the log once rebuilt is not installed
+now and read the kind of an event the erase would reach. That projection's rows may still hold a
+copy that only its own `forget` can clear. Install it, sync, and erase again.
 
 Erasing a subject also erases every event with a reference `{ role: 'copies', target: <subject> }`.
 When an event copies content from another subject, give it that reference, so erasing the source
@@ -62,25 +73,26 @@ kinds in the same transaction. Make a projection give the same rows for the same
 the event and the projection's own tables, never the clock or randomness.
 
 `forget` runs when an event is erased, when an erased record is imported, and during a rebuild for
-each erased event, in `seq` order. Write it to change only the rows that event wrote, found by its
-event ID, using only the envelope. A rebuild then gives the same rows that live work left, because
-`forget` may run more than once, and during a rebuild it runs before later events are applied. A
-projection that keeps one row per subject and deletes it in `forget` breaks this: erasing an older
-event would delete what a newer event wrote.
+each erased event, in `seq` order. Live and rebuilt rows must match. Write `forget` to leave the
+rows that `apply` followed by `forget` would leave at the erased event's place in `seq` order, using
+only the envelope. During a rebuild the erased event was never applied, and later events are not yet
+applied. Live, the erased event may have replaced an earlier row, and later events may have written
+since. So `forget` clears what the event wrote or replaced, and keeps what a later event wrote. A
+projection that keeps one row per key can compare the `seq` it stored with the erased event's `seq`.
 
 At start, `log.syncProjections(sql)` resets and replays each projection whose version is new or
-changed, each in its own savepoint, and records the version in `events_projections`. For every other
-projection, it calls `forget` for each erasure recorded since the projection's last sync, because an
-erasure made while the projection was not installed never reached it. Change a projection's
-`version` whenever its `apply` or its tables change.
+changed, or that missed an event while it was not installed, each in its own savepoint. It records
+the version and the kinds each projection lists in `events_projections`. Change a projection's
+`version` whenever its kinds, its `apply` or its tables change.
 
 ## Key ring
 
-Bind the key ring when the store is created, with `log.bindKeyRing(sql)`. At each start, call
-`log.checkKeyRing(sql)`, and refuse to start unless it returns `matched`. `append`, `erase` and
-`importEvents` also refuse to write unless the check matches, because content sealed under another
-root key could never be opened with the bound one. `openLocalKeyRing(rootKey)` takes the 32-byte
-root key.
+Bind the key ring when the store is created, with `log.bindKeyRing(sql)`. `bindKeyRing` throws when
+the log holds sealed keys but no key check, because the file is then damaged. At each start, call
+`log.checkKeyRing(sql)`, and refuse to start unless it returns `matched`. `append`, `erase`,
+`importEvents` and `syncProjections` also refuse to write unless the check matches, because content
+sealed under another root key could never be opened with the bound one. `openLocalKeyRing(rootKey)`
+takes the 32-byte root key.
 
 ## Importing history
 

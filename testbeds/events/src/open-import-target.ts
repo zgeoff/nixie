@@ -6,6 +6,7 @@ import { startEventLog } from './start-event-log.ts';
 import type { StartedEventLog } from './start-event-log.ts';
 
 export interface ImportTarget extends StartedEventLog {
+  readonly rootKey: Uint8Array;
   readonly importBatch: (records: readonly ImportRecord[]) => ImportResult;
 }
 
@@ -20,6 +21,7 @@ export function openImportTarget(
 
   return {
     ...started,
+    rootKey,
     importBatch: (records) =>
       started.store.transaction((sql) => importEvents(sql, started.log, records)),
   };

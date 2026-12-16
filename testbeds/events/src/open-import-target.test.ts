@@ -497,3 +497,118 @@ test('it skips a rerun whose payload keys differ only in order, including keys t
 
   expect(rerun).toStrictEqual({ kind: 'imported', imported: 0, skipped: 1 });
 });
+
+test.each([
+  ['a seq at the cap', [{ seq: 2 ** 48 }]],
+  ['a record with no seq after one just below the cap', [{ seq: 2 ** 48 - 1 }, {}]],
+])('it refuses %s, so native events keep room above the import', (_name, seqs) => {
+  const ctx = setupTest();
+
+  const records: ImportRecord[] = seqs.map((seq, index) => ({
+    eventID: `old-${index}`,
+    atMs: 1,
+    actorID: 'old-actor',
+    kind: 'history.note',
+    subject: { type: 'thread', id: 'main' },
+    content: { kind: 'present', payload: {} },
+    ...seq,
+  }));
+
+  expect(ctx.importBatch(records)).toMatchObject({ kind: 'refused', reason: 'invalid' });
+  expect(ctx.store.transaction((sql) => ctx.log.read(sql, {}))).toStrictEqual([]);
+});
+
+test('it refuses a record that reuses an attachment ID another record holds', () => {
+  const ctx = setupTest();
+
+  const records = ['old-1', 'old-2'].map((eventID): ImportRecord => ({
+    eventID,
+    atMs: 1,
+    actorID: 'old-actor',
+    kind: 'history.note',
+    subject: { type: 'thread', id: 'main' },
+    content: {
+      kind: 'present',
+      payload: {},
+      attachments: [{ attachmentID: 'shared', bytes: new Uint8Array([1]) }],
+    },
+  }));
+
+  expect(ctx.importBatch(records)).toStrictEqual({
+    kind: 'refused',
+    reason: 'conflict',
+    eventID: 'old-2',
+    detail: 'attachment shared already belongs to another event in the log',
+  });
+});
+
+test('it refuses a record whose payload refers to itself', () => {
+  const ctx = setupTest();
+  const payload: Record<string, unknown> = {};
+
+  const record: ImportRecord = {
+    eventID: 'old-1',
+    atMs: 1,
+    actorID: 'old-actor',
+    kind: 'history.note',
+    subject: { type: 'thread', id: 'main' },
+    content: { kind: 'present', payload: {} },
+  };
+
+  payload['self'] = payload;
+
+  // A source system's records reach the importer untyped, so a payload can hold a cycle.
+  const result = ctx.importBatch([
+    Object.assign(record, { content: { kind: 'present', payload } }),
+  ]);
+
+  expect(result).toMatchObject({ kind: 'refused', reason: 'invalid', eventID: 'old-1' });
+});
+
+test('it skips an identical retry of a record whose subject carries an extra property', () => {
+  const ctx = setupTest();
+  const subject: unknown = { type: 'thread', id: 'main', label: 'extra' };
+
+  const record: ImportRecord = {
+    eventID: 'old-1',
+    atMs: 1,
+    actorID: 'old-actor',
+    kind: 'history.note',
+    subject: { type: 'thread', id: 'main' },
+    content: { kind: 'present', payload: {} },
+  };
+
+  // A source system's records reach the importer untyped, so a subject can carry more fields.
+  const untyped = Object.assign(record, { subject });
+
+  ctx.importBatch([untyped]);
+
+  expect(ctx.importBatch([untyped])).toStrictEqual({ kind: 'imported', imported: 0, skipped: 1 });
+});
+
+test('it rebuilds a projection at the next sync when it was absent while its kind was imported', () => {
+  const ctx = setupTest();
+  const withoutNotes = openEventLog({ keyRing: openLocalKeyRing(ctx.rootKey), projections: [] });
+
+  ctx.store.transaction((sql) => ctx.log.syncProjections(sql));
+
+  ctx.store.transaction((sql) =>
+    importEvents(sql, withoutNotes, [
+      {
+        eventID: 'old-1',
+        atMs: 1,
+        actorID: 'old-actor',
+        kind: 'notes.written',
+        subject: { type: 'note', id: 'n-1' },
+        content: { kind: 'present', payload: { text: 'imported while absent' } },
+      },
+    ]),
+  );
+
+  const sync = ctx.store.transaction((sql) => ctx.log.syncProjections(sql));
+
+  expect({ sync, notes: ctx.store.transaction((sql) => ctx.notes.readNotes(sql)) }).toStrictEqual({
+    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 1 }] },
+    notes: [{ event_id: 'old-1', seq: 1, text: 'imported while absent', label: null }],
+  });
+});

@@ -97,9 +97,9 @@ export interface ProjectedEvent extends EventEnvelope {
   readonly data: JsonObject;
 }
 
-// A projection sees each appended event of the kinds it lists, and gives the same rows for the same
-// events. forget may run more than once, and in a rebuild before later events, so it changes only
-// the rows that event wrote, keyed by its event ID, reading only the envelope.
+// A projection sees each appended event of the kinds it lists, and gives the same rows live as in a
+// rebuild. forget leaves what apply then forget would leave at the event's place in seq order: it
+// clears what the event wrote or replaced and keeps what a later event wrote, reading the envelope.
 export interface Projection {
   readonly owner: string;
   readonly name: string;
