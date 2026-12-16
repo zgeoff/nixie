@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.179.0](https://github.com/zgeoff/nixie/compare/v0.178.1...v0.179.0) (2026-12-16)
+
+
+### Features
+
+* **computer:** keep browser prompts off the page ([#2149](https://github.com/zgeoff/nixie/issues/2149)) ([47e72bf](https://github.com/zgeoff/nixie/commit/47e72bf4796e05205413875a752b34d55bcced77))
+* **credentials:** name a host-held model secret after its credential ([#2133](https://github.com/zgeoff/nixie/issues/2133)) ([bf679ce](https://github.com/zgeoff/nixie/commit/bf679ce36d3dfe02219488b69c5d5e4009013b83))
+
+
+### Bug Fixes
+
+* **computer:** stop the browser offering to restore pages ([#2148](https://github.com/zgeoff/nixie/issues/2148)) ([3a4de21](https://github.com/zgeoff/nixie/commit/3a4de2143f98915f5842ce1f06513e5360e2658e))
+* pass the clock, fetch and spawn in from each app's entry file ([#2141](https://github.com/zgeoff/nixie/issues/2141)) ([c9fe657](https://github.com/zgeoff/nixie/commit/c9fe657789811d9d6a8d60a7f2012bf88e6e7d65))
+* **wallet:** stop a page redraw from cancelling a card payment ([#2150](https://github.com/zgeoff/nixie/issues/2150)) ([9378379](https://github.com/zgeoff/nixie/commit/9378379c831265d57943dbc196f83f0151c5eff3))
+
 ## [0.178.1](https://github.com/zgeoff/nixie/compare/v0.178.0...v0.178.1) (2026-12-16)
 
 
