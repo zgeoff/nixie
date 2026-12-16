@@ -1,0 +1,421 @@
+import { Database } from 'bun:sqlite';
+import type { CatalogEntry, Sql, SqlRow, SqlValue, Store } from '@heynixie/storage';
+import { parseStatementText } from './parse-statement-text.ts';
+
+export type OpenStore =
+  | { readonly kind: 'opened'; readonly store: Store }
+  | { readonly kind: 'locked'; readonly path: string }
+  | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
+
+// The writer lock is a transaction held open on a sidecar file. The operating system drops it when
+// the holder dies, so a crash never leaves the store locked, and readers can still open the file.
+export function openSqliteStore(path: string): OpenStore {
+  if (path === '' || path === ':memory:' || path.startsWith('file:')) {
+    return { kind: 'unreadable', path, reason: 'the store needs a plain path to a file on disk' };
+  }
+
+  const lock = openWriterLock(path);
+
+  if (lock.kind === 'locked') {
+    return { kind: 'locked', path };
+  }
+
+  if (lock.kind === 'failed') {
+    return lock.result;
+  }
+
+  const opened = openDatabase(path);
+
+  if (opened.kind === 'unreadable') {
+    lock.release();
+
+    return opened;
+  }
+
+  return { kind: 'opened', store: createStore(opened.db, lock.release) };
+}
+
+type WriterLock =
+  | { readonly kind: 'held'; readonly release: () => void }
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'failed'; readonly result: OpenStore };
+
+function openWriterLock(path: string): WriterLock {
+  let lockDB: Database;
+
+  try {
+    lockDB = new Database(`${path}-lock`, { create: true });
+  } catch (error) {
+    return { kind: 'failed', result: { kind: 'unreadable', path, reason: formatError(error) } };
+  }
+
+  try {
+    lockDB.run('PRAGMA busy_timeout = 0');
+    lockDB.run('BEGIN EXCLUSIVE');
+  } catch (error) {
+    lockDB.close();
+
+    if (isBusyError(error)) {
+      return { kind: 'locked' };
+    }
+
+    return { kind: 'failed', result: { kind: 'unreadable', path, reason: formatError(error) } };
+  }
+
+  return {
+    kind: 'held',
+    release: () => {
+      lockDB.run('ROLLBACK');
+      lockDB.close();
+    },
+  };
+}
+
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function isBusyError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    (error.code === 'SQLITE_BUSY' || error.code === 'SQLITE_LOCKED')
+  );
+}
+
+const BUSY_TIMEOUT_MS = 5000;
+
+// synchronous = FULL keeps a commit across a crash, and secure_delete overwrites deleted content.
+function openDatabase(
+  path: string,
+): { kind: 'opened'; db: Database } | Extract<OpenStore, { kind: 'unreadable' }> {
+  let db: Database;
+
+  try {
+    db = new Database(path, { create: true, strict: true, safeIntegers: true });
+  } catch (error) {
+    return { kind: 'unreadable', path, reason: formatError(error) };
+  }
+
+  try {
+    const journal = parseRow(db.query('PRAGMA journal_mode = WAL').get());
+
+    if (journal['journal_mode'] !== 'wal') {
+      db.close();
+
+      return {
+        kind: 'unreadable',
+        path,
+        reason: 'the store needs a file on disk that can use a write-ahead log',
+      };
+    }
+
+    db.run('PRAGMA synchronous = FULL');
+    db.run('PRAGMA secure_delete = ON');
+    db.run('PRAGMA foreign_keys = ON');
+    db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  } catch (error) {
+    db.close();
+
+    return { kind: 'unreadable', path, reason: formatError(error) };
+  }
+
+  return { kind: 'opened', db };
+}
+
+// The store reads every integer as a bigint so that none loses precision, then hands back a number
+// for each one that a number holds exactly.
+function parseRow(row: unknown): SqlRow {
+  if (typeof row !== 'object' || row === null) {
+    throw new TypeError('the database returned a row that is not an object');
+  }
+
+  return Object.fromEntries(
+    Object.entries(row).map(([column, value]) => [column, parseValue(value)]),
+  );
+}
+
+const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
+function parseValue(value: unknown): SqlValue {
+  if (typeof value === 'bigint') {
+    return value >= MIN_SAFE && value <= MAX_SAFE ? Number(value) : value;
+  }
+
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    value instanceof Uint8Array
+  ) {
+    return value;
+  }
+
+  throw new TypeError('the database returned a value that is not a SQL value');
+}
+
+// The state of one open transaction. It ends when the transaction commits or rolls back.
+interface TransactionState {
+  ended: boolean;
+
+  // Set when a failing statement made the engine roll back the transaction, so later calls say why.
+  rolledBack: boolean;
+}
+
+// The transaction itself or one savepoint inside it. Each handle belongs to one scope.
+interface Scope {
+  state: 'open' | 'suspended' | 'ended';
+  readonly transaction: TransactionState;
+}
+
+// Transaction control goes only through transaction() and savepoint(), so a raw statement can
+// never commit, roll back or release a scope the store is tracking.
+const TRANSACTION_CONTROL = new Set(['BEGIN', 'COMMIT', 'END', 'ROLLBACK', 'SAVEPOINT', 'RELEASE']);
+
+const ROLLED_BACK = 'the database rolled back the transaction';
+
+function createStore(db: Database, releaseLock: () => void): Store {
+  let closed = false;
+  let active: TransactionState | undefined;
+
+  const handles = new WeakSet<Sql>();
+
+  // A failing statement can end the whole transaction itself, such as INSERT OR ROLLBACK or a full
+  // disk. Every later statement would then commit on its own, so each call checks first, and so
+  // does the commit.
+  const ensureInTransaction = (state: TransactionState): void => {
+    if (db.inTransaction) {
+      return;
+    }
+
+    state.rolledBack = true;
+    throw new Error(ROLLED_BACK);
+  };
+
+  const runSavepoint = <T>(parent: Scope, depth: number, work: (sql: Sql) => T): T => {
+    const name = `store_savepoint_${depth}`;
+    const scope: Scope = { state: 'open', transaction: parent.transaction };
+
+    db.run(`SAVEPOINT ${name}`);
+
+    parent.state = 'suspended';
+
+    try {
+      const result = work(createSql(scope, depth));
+
+      refuseThenable(result, 'a savepoint must be synchronous');
+      ensureInTransaction(scope.transaction);
+
+      db.run(`RELEASE ${name}`);
+
+      return result;
+    } catch (error) {
+      if (db.inTransaction) {
+        db.run(`ROLLBACK TO ${name}`);
+        db.run(`RELEASE ${name}`);
+      }
+
+      throw error;
+    } finally {
+      scope.state = 'ended';
+      parent.state = 'open';
+    }
+  };
+
+  const createSql = (scope: Scope, depth: number): Sql => {
+    const ensureUsable = (): void => {
+      if (scope.state === 'ended' || scope.transaction.ended || scope.transaction.rolledBack) {
+        const message = scope.transaction.rolledBack ? ROLLED_BACK : 'this transaction has ended';
+
+        throw new Error(message);
+      }
+
+      if (scope.state === 'suspended') {
+        throw new Error('this handle is suspended while a savepoint is open');
+      }
+
+      ensureInTransaction(scope.transaction);
+    };
+
+    const prepare = (text: string) => {
+      ensureUsable();
+
+      const parsed = parseStatementText(text);
+
+      if (parsed.statementCount > 1) {
+        throw new Error('a call runs exactly one statement');
+      }
+
+      if (parsed.firstWord !== undefined && TRANSACTION_CONTROL.has(parsed.firstWord)) {
+        throw new Error('transaction control goes through transaction and savepoint');
+      }
+
+      return db.query(text);
+    };
+
+    const sql: Sql = {
+      run: (text, ...params) => ({ changes: Number(prepare(text).run(...params).changes) }),
+      get: (text, ...params) => {
+        const row: unknown = prepare(text).get(...params);
+
+        return row === null ? undefined : parseRow(row);
+      },
+      all: (text, ...params) => {
+        const rows: unknown[] = prepare(text).all(...params);
+
+        return rows.map((row) => parseRow(row));
+      },
+      savepoint: (work) => {
+        ensureUsable();
+
+        return runSavepoint(scope, depth + 1, work);
+      },
+    };
+
+    handles.add(sql);
+
+    return sql;
+  };
+
+  return {
+    transaction: (work) => {
+      if (closed) {
+        throw new Error('the store is closed');
+      }
+
+      if (active !== undefined) {
+        throw new Error('a transaction cannot be nested; use savepoint');
+      }
+
+      const state: TransactionState = { ended: false, rolledBack: false };
+      const scope: Scope = { state: 'open', transaction: state };
+
+      active = state;
+
+      try {
+        db.run('BEGIN IMMEDIATE');
+
+        const result = work(createSql(scope, 0));
+
+        refuseThenable(result, 'a transaction must be synchronous');
+        ensureInTransaction(state);
+
+        db.run('COMMIT');
+
+        return result;
+      } catch (error) {
+        if (db.inTransaction) {
+          db.run('ROLLBACK');
+        }
+
+        throw error;
+      } finally {
+        state.ended = true;
+        scope.state = 'ended';
+        active = undefined;
+      }
+    },
+    readCatalog: (sql) => {
+      if (!handles.has(sql)) {
+        throw new Error('this handle belongs to another store');
+      }
+
+      const rows = sql.all(
+        `SELECT type, name, tbl_name AS "table", coalesce(sql, '') AS definition
+         FROM sqlite_schema WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`,
+      );
+
+      return rows.map((row) => toCatalogEntry(row));
+    },
+    scrub: () => {
+      if (closed) {
+        throw new Error('the store is closed');
+      }
+
+      if (active !== undefined) {
+        throw new Error('scrub runs outside a transaction');
+      }
+
+      // A checkpoint waits on readers through the busy timeout and would block the process. A
+      // reader that is still busy fails scrub at once, so the caller can retry.
+      db.run('PRAGMA busy_timeout = 0');
+
+      let checkpoint: SqlRow;
+
+      try {
+        checkpoint = parseRow(db.query('PRAGMA wal_checkpoint(TRUNCATE)').get());
+      } finally {
+        db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+      }
+
+      if (checkpoint['busy'] !== 0) {
+        throw new Error(
+          'a reader kept the write-ahead log from being cleared; scrub again once it finishes',
+        );
+      }
+    },
+    close: () => {
+      if (closed) {
+        return;
+      }
+
+      if (active !== undefined) {
+        throw new Error('the store cannot close inside a transaction');
+      }
+
+      closed = true;
+
+      db.close();
+
+      releaseLock();
+    },
+  };
+}
+
+function refuseThenable(value: unknown, message: string): void {
+  if (!isThenable(value)) {
+    return;
+  }
+
+  void ignoreRejection(value);
+  throw new Error(message);
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    'then' in value &&
+    typeof value.then === 'function'
+  );
+}
+
+// The work's later writes are refused once its scope ends, and that refusal would otherwise
+// surface as an unhandled rejection.
+async function ignoreRejection(value: PromiseLike<unknown>): Promise<void> {
+  try {
+    await value;
+  } catch {
+    // The caller already got the synchronous refusal.
+  }
+}
+
+// sqlite_schema holds text in every column the catalog reads.
+function toCatalogEntry(row: SqlRow): CatalogEntry {
+  const type = row['type'];
+  const name = row['name'];
+  const table = row['table'];
+  const definition = row['definition'];
+
+  if (
+    typeof type !== 'string' ||
+    typeof name !== 'string' ||
+    typeof table !== 'string' ||
+    typeof definition !== 'string'
+  ) {
+    throw new TypeError('the database returned a catalog row that is not text');
+  }
+
+  return { type, name, table, definition };
+}
