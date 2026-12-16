@@ -51,6 +51,15 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/scheduling": {
+      "name": "@heynixie/scheduling",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+    },
     "packages/storage": {
       "name": "@heynixie/storage",
       "version": "0.0.0",
@@ -91,6 +100,17 @@
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+      },
+    },
+    "testbeds/scheduling": {
+      "name": "@heynixie/scheduling-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
   },
@@ -181,6 +201,10 @@
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
 
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
+
+    "@heynixie/scheduling": ["@heynixie/scheduling@workspace:packages/scheduling"],
+
+    "@heynixie/scheduling-testbed": ["@heynixie/scheduling-testbed@workspace:testbeds/scheduling"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:packages/storage"],
 

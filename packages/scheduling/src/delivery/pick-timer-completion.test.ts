@@ -1,0 +1,73 @@
+import { expect, test } from 'bun:test';
+import { pickTimerCompletion } from './pick-timer-completion.ts';
+
+test('it marks the timer fired with this attempt when the handler is done', () => {
+  const completion = pickTimerCompletion({
+    delivered: { key: 'garden/1', setEventID: 'set-a', attempts: 2 },
+    after: { setEventID: 'set-a', state: 'pending' },
+    outcome: { kind: 'returned', value: { kind: 'done' } },
+    nowMs: 1000,
+  });
+
+  expect(completion).toStrictEqual({
+    kind: 'scheduling.fired',
+    subject: { type: 'timer', id: 'garden/1' },
+    payload: { key: 'garden/1', setEventID: 'set-a', attempt: 3 },
+  });
+});
+
+test('it defers the timer past the backoff when the handler asks to retry', () => {
+  const completion = pickTimerCompletion({
+    delivered: { key: 'garden/1', setEventID: 'set-a', attempts: 2 },
+    after: { setEventID: 'set-a', state: 'pending' },
+    outcome: { kind: 'returned', value: { kind: 'retry', reason: 'the bed is frozen' } },
+    nowMs: 1000,
+  });
+
+  expect(completion).toStrictEqual({
+    kind: 'scheduling.deferred',
+    subject: { type: 'timer', id: 'garden/1' },
+    payload: {
+      key: 'garden/1',
+      setEventID: 'set-a',
+      attempt: 3,
+      reason: 'the bed is frozen',
+      retryAtMs: 241_000,
+    },
+  });
+});
+
+test('it records a failure past the backoff when the handler throws', () => {
+  const completion = pickTimerCompletion({
+    delivered: { key: 'garden/1', setEventID: 'set-a', attempts: 2 },
+    after: { setEventID: 'set-a', state: 'pending' },
+    outcome: { kind: 'threw', error: 'Error: hose burst' },
+    nowMs: 1000,
+  });
+
+  expect(completion).toStrictEqual({
+    kind: 'scheduling.failed',
+    subject: { type: 'timer', id: 'garden/1' },
+    payload: {
+      key: 'garden/1',
+      setEventID: 'set-a',
+      attempt: 3,
+      error: 'Error: hose burst',
+      retryAtMs: 241_000,
+    },
+  });
+});
+
+test.each([
+  ['cancelled or erased the timer', undefined],
+  ['replaced the timer', { setEventID: 'set-b', state: 'pending' as const }],
+])('it appends nothing when the handler %s', (_case, after) => {
+  const completion = pickTimerCompletion({
+    delivered: { key: 'garden/1', setEventID: 'set-a', attempts: 2 },
+    after,
+    outcome: { kind: 'returned', value: { kind: 'done' } },
+    nowMs: 1000,
+  });
+
+  expect(completion).toBeNull();
+});
