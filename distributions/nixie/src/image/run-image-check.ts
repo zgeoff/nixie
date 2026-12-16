@@ -36,6 +36,10 @@ async function runImageCheck(image: string): Promise<number> {
     const rootKey = writeKey(folder, 'root.key', 0o644);
     const otherKey = writeKey(folder, 'other.key', 0o644);
 
+    // docker run prints a pull's progress into the output each run reads, so pull once first
+    const pulled = runDocker(['pull', '--quiet', image]);
+
+    invariant(pulled.exitCode === 0, `docker pull failed: ${pulled.output}`);
     runDocker(['volume', 'create', volume]);
 
     const onVolume = [...hardened, '-v', `${volume}:/data`];
