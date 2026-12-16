@@ -16,6 +16,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { serveModelBroker } from './serve-model-broker.ts';
+import type { ModelSandboxFailure } from './start-model-sandboxes.ts';
 import { MODEL_GUEST_OWNER, startModelSandboxes } from './start-model-sandboxes.ts';
 import { toGuestProfile } from './to-guest-profile.ts';
 
@@ -38,7 +39,7 @@ async function setupTest(send: SendRequest) {
     cacheLifetime: 'short',
   };
 
-  const broker = serveModelBroker({
+  const broker = await serveModelBroker({
     profile,
     readSecret: () => Bun.file(keyPath).text(),
     send,
@@ -65,6 +66,12 @@ async function setupTest(send: SendRequest) {
   };
 
   const clock = createFakeClock();
+  const failures: ModelSandboxFailure[] = [];
+
+  onTestFinished(() => {
+    expect(failures).toStrictEqual([]);
+  });
+
   const guestEntry = Bun.fileURLToPath(import.meta.resolve('@heynixie/model-provider/guest-main'));
 
   const built = await Bun.build({ entrypoints: [guestEntry], target: 'bun' });
@@ -76,6 +83,7 @@ async function setupTest(send: SendRequest) {
     guestScript: new Uint8Array(guestBytes ?? new ArrayBuffer(0)),
     clock,
     idleMs: 60_000,
+    onFailure: (failure: ModelSandboxFailure) => failures.push(failure),
   };
 
   return {

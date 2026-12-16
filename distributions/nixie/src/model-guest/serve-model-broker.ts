@@ -1,5 +1,8 @@
+import { lstat, unlink } from 'node:fs/promises';
+import { createConnection } from 'node:net';
 import type { ProviderProfile, SendRequest } from '@heynixie/model-provider';
 import { makeBrokerSend } from '@heynixie/model-provider';
+import { isRecord } from '@zgeoff/std';
 
 export interface ModelBrokerPlan {
   readonly profile: ProviderProfile;
@@ -17,7 +20,9 @@ export interface ModelBroker {
 // The host end of a model guest's tool route. A guest request names only a path, which goes to the
 // profile's own origin through the provider's broker, so the guest never holds the credential and
 // reaches no other host.
-export function serveModelBroker(plan: ModelBrokerPlan): ModelBroker {
+export async function serveModelBroker(plan: ModelBrokerPlan): Promise<ModelBroker> {
+  await removeStaleSocket(plan.socketPath);
+
   const origin = new URL(plan.profile.baseURL).origin;
 
   const brokerSend = makeBrokerSend({
@@ -34,7 +39,7 @@ export function serveModelBroker(plan: ModelBrokerPlan): ModelBroker {
       try {
         const response = await brokerSend(`${origin}${url.pathname}${url.search}`, {
           method: request.method,
-          headers: request.headers,
+          headers: pickForwardedHeaders(request.headers),
           body: request.body === null ? null : await request.arrayBuffer(),
           signal: request.signal,
         });
@@ -54,6 +59,86 @@ export function serveModelBroker(plan: ModelBrokerPlan): ModelBroker {
   return {
     stop: () => server.stop(true),
   };
+}
+
+// A broker killed without a stop leaves its socket file, which a new one could not bind. A file
+// that is no socket, or a socket that another broker still answers on, stays where it is.
+async function removeStaleSocket(socketPath: string): Promise<void> {
+  const found = await readPathKind(socketPath);
+
+  if (found === 'none') {
+    return;
+  }
+
+  if (found === 'other') {
+    throw new Error(`${socketPath} is no socket, so the model broker will not replace it`);
+  }
+
+  const isAnswered = await probeSocketAnswers(socketPath);
+
+  if (isAnswered) {
+    throw new Error(`another model broker answers on ${socketPath}`);
+  }
+
+  await unlink(socketPath);
+}
+
+async function readPathKind(path: string): Promise<'none' | 'socket' | 'other'> {
+  try {
+    const found = await lstat(path);
+
+    return found.isSocket() ? 'socket' : 'other';
+  } catch (error) {
+    if (isRecord(error) && error['code'] === 'ENOENT') {
+      return 'none';
+    }
+
+    throw error;
+  }
+}
+
+function probeSocketAnswers(socketPath: string): Promise<boolean> {
+  const answered = Promise.withResolvers<boolean>();
+  const socket = createConnection(socketPath);
+
+  socket.once('connect', () => {
+    socket.destroy();
+    answered.resolve(true);
+  });
+
+  socket.once('error', () => {
+    answered.resolve(false);
+  });
+
+  return answered.promise;
+}
+
+// The provider's host comes from the profile's URL, and these headers describe only the guest's own
+// connection to the broker, so none of them goes on.
+const GUEST_ONLY_HEADERS = new Set([
+  'connection',
+  'content-length',
+  'host',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'proxy-connection',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+]);
+
+function pickForwardedHeaders(headers: Headers): Headers {
+  const kept = new Headers();
+
+  for (const [name, value] of headers) {
+    if (!GUEST_ONLY_HEADERS.has(name)) {
+      kept.append(name, value);
+    }
+  }
+
+  return kept;
 }
 
 // fetch has already undone the body's encoding and framing, so the headers that describe them

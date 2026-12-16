@@ -1,7 +1,14 @@
 import type { GuestChannel } from '@heynixie/model-provider';
 import { GUEST_FRAME_LIMIT_BYTES, buildModelGuestArgv } from '@heynixie/model-provider';
 import type { Sandbox, SandboxAdapter, SandboxLimits } from '@heynixie/sandbox';
+import { STOP_GRACE_MS } from '@heynixie/sandbox';
 import type { Clock } from '@zgeoff/std';
+
+export interface ModelSandboxFailure {
+  readonly sessionID: string;
+  readonly action: 'destroy' | 'stop';
+  readonly error: unknown;
+}
 
 export interface ModelSandboxesPlan {
   readonly sandboxes: SandboxAdapter;
@@ -16,6 +23,9 @@ export interface ModelSandboxesPlan {
 
   // how long a session's sandbox stays up with no guest running in it
   readonly idleMs: number;
+
+  // a failure that no request waits on, such as a destroy at idle, for the host's log
+  readonly onFailure: (failure: ModelSandboxFailure) => void;
 }
 
 export interface ModelSandboxes {
@@ -39,6 +49,7 @@ interface SessionSandbox {
 interface Holder {
   readonly plan: ModelSandboxesPlan;
   readonly sessions: Map<string, SessionSandbox>;
+  isStopped: boolean;
 }
 
 // Each session's model guests share one sandbox, with no network but its tool route to the model
@@ -47,7 +58,7 @@ interface Holder {
 export async function startModelSandboxes(plan: ModelSandboxesPlan): Promise<ModelSandboxes> {
   const removedAtStart = await plan.sandboxes.removeOwned(MODEL_GUEST_OWNER);
 
-  const holder: Holder = { plan, sessions: new Map() };
+  const holder: Holder = { plan, sessions: new Map(), isStopped: false };
 
   return {
     removedAtStart,
@@ -60,6 +71,8 @@ export async function startModelSandboxes(plan: ModelSandboxesPlan): Promise<Mod
       }
     },
     stop: async () => {
+      holder.isStopped = true;
+
       const entries = [...holder.sessions.entries()];
 
       await Promise.all(entries.map(([id, held]) => removeSessionSandbox(holder, id, held)));
@@ -70,6 +83,10 @@ export async function startModelSandboxes(plan: ModelSandboxesPlan): Promise<Mod
 const GUEST_PATH = '/tmp/model-guest.js';
 
 async function startSessionGuest(holder: Holder, sessionID: string): Promise<GuestChannel> {
+  if (holder.isStopped) {
+    throw new Error('the model sandboxes are stopped, so no guest starts');
+  }
+
   const held = holder.sessions.get(sessionID) ?? openSessionSandbox(holder, sessionID);
 
   held.cancelIdle?.();
@@ -139,15 +156,25 @@ async function createSessionSandbox(plan: ModelSandboxesPlan): Promise<Sandbox> 
   return sandbox;
 }
 
+// A stop ends the guest's process group within the runtime's grace, so a stop that outlasts this has
+// lost the runtime, and the guest no longer holds the sandbox.
+const STOP_WAIT_MS = STOP_GRACE_MS + 10_000;
+
 async function stopSessionGuest(
   holder: Holder,
   sessionID: string,
   held: SessionSandbox,
   stopStream: () => Promise<unknown>,
 ): Promise<void> {
+  const waited = new AbortController();
+
   try {
-    await stopStream();
+    await Promise.race([stopStream(), holder.plan.clock.sleep(STOP_WAIT_MS, waited.signal)]);
+  } catch (error) {
+    holder.plan.onFailure({ sessionID, action: 'stop', error });
   } finally {
+    waited.abort();
+
     held.running -= 1;
   }
 
@@ -156,8 +183,22 @@ async function stopSessionGuest(
   }
 
   held.cancelIdle = holder.plan.clock.schedule(() => {
-    void removeSessionSandbox(holder, sessionID, held);
+    void removeIdleSandbox(holder, sessionID, held);
   }, holder.plan.idleMs);
+}
+
+// No request waits on an idle sandbox, so a failed destroy goes to the host's log, and the next
+// start removes what it left.
+async function removeIdleSandbox(
+  holder: Holder,
+  sessionID: string,
+  held: SessionSandbox,
+): Promise<void> {
+  try {
+    await removeSessionSandbox(holder, sessionID, held);
+  } catch (error) {
+    holder.plan.onFailure({ sessionID, action: 'destroy', error });
+  }
 }
 
 async function removeSessionSandbox(
