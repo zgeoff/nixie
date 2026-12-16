@@ -51,6 +51,15 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "packages/reminders": {
+      "name": "@heynixie/reminders",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/core": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+      },
+    },
     "packages/scheduling": {
       "name": "@heynixie/scheduling",
       "version": "0.0.0",
@@ -99,6 +108,18 @@
       "dependencies": {
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+      },
+    },
+    "testbeds/reminders": {
+      "name": "@heynixie/reminders-testbed",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/conversation": "workspace:*",
+        "@heynixie/core": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/reminders": "workspace:*",
+        "@heynixie/scheduling": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
       },
     },
@@ -201,6 +222,10 @@
     "@heynixie/events": ["@heynixie/events@workspace:packages/events"],
 
     "@heynixie/events-testbed": ["@heynixie/events-testbed@workspace:testbeds/events"],
+
+    "@heynixie/reminders": ["@heynixie/reminders@workspace:packages/reminders"],
+
+    "@heynixie/reminders-testbed": ["@heynixie/reminders-testbed@workspace:testbeds/reminders"],
 
     "@heynixie/scheduling": ["@heynixie/scheduling@workspace:packages/scheduling"],
 
