@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.178.1](https://github.com/zgeoff/nixie/compare/v0.178.0...v0.178.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** give the web client its clock from the entry ([#2137](https://github.com/zgeoff/nixie/issues/2137)) ([e089a1d](https://github.com/zgeoff/nixie/commit/e089a1ddc0f75ebd2cf3e1293753dfc983225b94))
+
 ## [0.178.0](https://github.com/zgeoff/nixie/compare/v0.177.0...v0.178.0) (2026-12-15)
 
 
