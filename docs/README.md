@@ -81,7 +81,6 @@
 
 ## Runbooks
 
-- [Release nixie](runbooks/releasing.md)
 - [Upgrade and roll back](runbooks/upgrades.md)
 - [Run a preview](runbooks/preview.md)
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md)
