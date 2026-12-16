@@ -177,6 +177,19 @@ test('it refuses NIXIE_CODE_IMAGE without a model, with the usage line', async (
   });
 });
 
+test('it refuses NIXIE_WAKE_AFTER without a model, with the usage line', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_WAKE_AFTER: '15m' });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 2,
+    lines: [
+      `${ctx.usage}; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER`,
+    ],
+  });
+});
+
 test('it refuses incomplete model settings with the usage line, naming what is missing', async () => {
   const ctx = setupTest();
 
