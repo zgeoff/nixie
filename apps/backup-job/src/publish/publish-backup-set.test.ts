@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import { localJobFiles } from '../local-job-files';
 import { buildResticClient } from '../restic/build-restic-client';
 import { runJobPass } from '../run-job-pass';
+import { startRestic } from '../start-restic';
 import { createStagedSet } from '../test-utils/create-staged-set';
 import { createStubRestic } from '../test-utils/create-stub-restic';
 import type { BackupRepository } from './backup-repository';
@@ -34,20 +35,28 @@ async function setupTest() {
 
   const buildClients = (failingKeyStep: string, failingDataStep: string) => ({
     data: buildResticClient(
-      { restic, backendEnv: { STUB_RESTIC_FAIL: failingDataStep } },
+      { restic, backendEnv: { STUB_RESTIC_FAIL: failingDataStep }, startRestic },
       { repository: dataRepository, password: 'data-pass' },
       'data',
     ),
     keys: buildResticClient(
-      { restic, backendEnv: { STUB_RESTIC_FAIL: failingKeyStep } },
+      { restic, backendEnv: { STUB_RESTIC_FAIL: failingKeyStep }, startRestic },
       { repository: keyRepository, password: 'key-pass' },
       'key',
     ),
   });
 
   const repos = {
-    data: buildResticClient(config, { repository: dataRepository, password: 'data-pass' }, 'data'),
-    keys: buildResticClient(config, { repository: keyRepository, password: 'key-pass' }, 'key'),
+    data: buildResticClient(
+      { ...config, startRestic },
+      { repository: dataRepository, password: 'data-pass' },
+      'data',
+    ),
+    keys: buildResticClient(
+      { ...config, startRestic },
+      { repository: keyRepository, password: 'key-pass' },
+      'key',
+    ),
   };
 
   const writeTaggedSnapshot = async (repo: BackupRepository, tags: readonly string[]) => {
@@ -79,7 +88,7 @@ async function setupTest() {
     passRepos: BackupRepos,
     files = localJobFiles,
   ): Promise<readonly BackupReceipt[]> => {
-    const pass = await runJobPass(config, passRepos, files);
+    const pass = await runJobPass(config, passRepos, files, { now: Date.now });
 
     invariant(pass.status === 'ran', 'no other pass holds the staging lock');
 
@@ -550,7 +559,9 @@ test('it throws and writes no receipt when the key snapshot of a withdrawn set c
     },
   };
 
-  const pass = runJobPass(ctx.config, { data: ctx.repos.data, keys: failing.keys }, files);
+  const pass = runJobPass(ctx.config, { data: ctx.repos.data, keys: failing.keys }, files, {
+    now: Date.now,
+  });
 
   await pass.catch(() => {});
 

@@ -1,10 +1,10 @@
 import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { z } from 'zod';
-import type { JobConfig, ResticRepository } from '../parse-job-config';
+import type { ResticRepository } from '../parse-job-config';
 import type { BackupRepository, PublishedSnapshot } from '../publish/backup-repository';
 import { parseSnapshotTags } from './parse-snapshot-tags';
 import { ResticError } from './restic-error';
-import type { ResticRun } from './run-restic';
+import type { ResticRun, ResticSetup } from './run-restic';
 import { runRestic } from './run-restic';
 
 // restic 0.17 and later exit 10 when the repository does not exist, and 12 on a wrong password
@@ -28,7 +28,7 @@ const snapshotsSchema = z.array(listedSnapshotSchema);
 export type ResticLocking = 'locked' | 'lock-free';
 
 export function buildResticClient(
-  config: Pick<JobConfig, 'restic' | 'backendEnv'>,
+  setup: ResticSetup,
   repository: ResticRepository,
   label: string,
   locking: ResticLocking = 'locked',
@@ -36,7 +36,7 @@ export function buildResticClient(
   const readArgs = locking === 'lock-free' ? ['--no-lock'] : [];
 
   const run = async (args: readonly string[], stdin?: string): Promise<ResticRun> => {
-    const result = await runRestic(config, repository, {
+    const result = await runRestic(setup, repository, {
       args,
       ...(stdin === undefined ? {} : { stdin }),
     });
