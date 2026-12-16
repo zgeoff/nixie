@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import { NO_RULES_WARNING } from '../rules/constants.ts';
 import { collectImageFailures } from './collect-image-failures.ts';
-import { NO_RULES_WARNING } from './constants.ts';
 import type { ImageObservations, ServedObservations } from './types.ts';
 
 function setupTest() {

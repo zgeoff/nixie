@@ -81,6 +81,9 @@ const NIXIE_TOOL_SPECS = [...TASK_HELD_TOOLS, ...TASK_TOOL_SPECS, ...SKILLS_TOOL
 // The tools by name, which a skill's covered tools match.
 export const NIXIE_TOOL_NAMES = NIXIE_TOOL_SPECS.map((spec) => spec.name);
 
+// The tools a task may hold, by name, which an imported v1 task schedule's tools must match.
+export const NIXIE_TASK_TOOL_NAMES = TASK_HELD_TOOLS.map((spec) => spec.name);
+
 // The one file that decides which features this distribution runs. Leaving a feature out means
 // deleting its import, its line below, its grants and its policy rules here, and nothing else.
 export function buildNixieFeatures(ports: NixieFeaturePorts) {
@@ -188,6 +191,8 @@ export const nixieGrants = Object.freeze({
     'memory.retire',
     'memory.restore',
     'memory.pin',
+    'memory.notices',
+    'memory.undo',
     'memory.recall',
     'memory.context',
     'memory.forget',

@@ -1,10 +1,11 @@
 import { isTimeZone } from '@heynixie/tasks';
-import { nixieGrants } from './build-nixie-features.ts';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { installNixie } from './install-nixie.ts';
 import { pickModelSettings } from './model-guest/pick-model-settings.ts';
 import { startModelFromSettings } from './model-guest/start-model-from-settings.ts';
+import type { NixieModelRunning } from './model-guest/start-nixie-model.ts';
 import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
+import { NO_RULES_WARNING } from './rules/constants.ts';
 import { readRuleFiles } from './rules/read-rule-files.ts';
 import type { NixieRule } from './rules/types.ts';
 import { startNixie } from './start-nixie.ts';
@@ -100,29 +101,31 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
-  // A model may run only once the owner sees and can undo each memory it writes (decision 0008).
-  if (modelSettings.kind === 'set' && !isNoticeGranted()) {
-    io.print(
-      'refused model: nixie runs no model until the owner can see and undo what it remembers; unset NIXIE_MODEL_API to start nixie without a model',
-    );
-
-    return 1;
-  }
-
   const rules = readRules(io);
 
   if (rules === null) {
     return 1;
   }
 
-  const model =
-    modelSettings.kind === 'set'
-      ? await startModelFromSettings(modelSettings.settings, dataPath, (failure) => {
-          io.print(
-            `model sandbox ${failure.sessionID} failed to ${failure.action}: ${String(failure.error)}`,
-          );
-        })
-      : undefined;
+  let model: NixieModelRunning | undefined;
+
+  if (modelSettings.kind === 'set') {
+    try {
+      model = await startModelFromSettings(modelSettings.settings, dataPath, (failure) => {
+        io.print(
+          `model sandbox ${failure.sessionID} failed to ${failure.action}: ${String(failure.error)}`,
+        );
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+
+      io.print(
+        `refused model: ${detail}; check the NIXIE_MODEL and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model`,
+      );
+
+      return 1;
+    }
+  }
 
   const deps = model === undefined ? {} : { model: model.model };
 
@@ -208,23 +211,13 @@ function readPromptConfig(env: Env): Pick<NixieConfig, 'definitionsDir' | 'owner
   };
 }
 
-const NOTICE_OPERATIONS = ['memory.notices', 'memory.undo'];
-
-function isNoticeGranted(): boolean {
-  const ownerOperations: readonly string[] = nixieGrants.owner;
-
-  return NOTICE_OPERATIONS.every((operation) => ownerOperations.includes(operation));
-}
-
 // Reads the owner's rules from NIXIE_RULES_DIR, printing each field it can't read. A rules file it
 // refuses stops the start, so no call runs under rules the owner didn't write.
 function readRules(io: CommandIO): readonly NixieRule[] | null {
   const folder = io.env['NIXIE_RULES_DIR'];
 
   if (folder === undefined || folder === '') {
-    io.print(
-      'warning: no rules are in force, so every tool call of the assistant waits for your approval; set NIXIE_RULES_DIR to a folder of rules files',
-    );
+    io.print(NO_RULES_WARNING);
 
     return [];
   }

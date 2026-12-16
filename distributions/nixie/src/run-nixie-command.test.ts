@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
+import { NO_RULES_WARNING } from './rules/constants.ts';
 import { runNixieCommand } from './run-nixie-command.ts';
 
 function setupTest() {
@@ -78,7 +79,7 @@ test('it refuses a known command followed by another argument with the usage lin
   });
 });
 
-test('it refuses to start a model until the owner can see and undo what it remembers, and reaches no impd', async () => {
+test('it refuses a model that cannot start, says why, and opens no store', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['start'], Promise.resolve(), {
@@ -93,11 +94,17 @@ test('it refuses to start a model until the owner can see and undo what it remem
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
   });
 
-  expect({ code, lines: ctx.lines }).toStrictEqual({
+  expect({
+    code,
+    lines: ctx.lines,
+    isStoreMade: existsSync(ctx.env.NIXIE_DATA_PATH),
+  }).toStrictEqual({
     code: 1,
     lines: [
-      'refused model: nixie runs no model until the owner can see and undo what it remembers; unset NIXIE_MODEL_API to start nixie without a model',
+      NO_RULES_WARNING,
+      "refused model: ENOENT: no such file or directory, open '/nonexistent/impd-token'; check the NIXIE_MODEL and NIXIE_IMPD settings and their files, or unset NIXIE_MODEL_API to start nixie without a model",
     ],
+    isStoreMade: false,
   });
 });
 
