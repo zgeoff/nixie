@@ -1,4 +1,5 @@
 export { LOOP_KINDS, THREAD_SUBJECT_TYPE } from './constants.ts';
+export { inactiveModelLoop } from './inactive-model-loop.ts';
 export { modelLoop } from './model-loop.ts';
 
 export type {
@@ -37,6 +38,7 @@ export type {
   ToolSpec,
   TranscriptEntry,
   TranscriptInput,
+  TurnEnded,
   TurnOutcome,
   WriteUpdate,
 } from './types.ts';

@@ -10,6 +10,7 @@ import { getText } from '../rows/get-text.ts';
 import type {
   Actor,
   AnyFeature,
+  CallContext,
   CallResult,
   Client,
   Clock,
@@ -32,6 +33,8 @@ import type {
   Worker,
   WriteTx,
 } from '../types.ts';
+import { buildCaller } from './build-caller.ts';
+import type { Caller } from './build-caller.ts';
 import { buildClient } from './build-client.ts';
 import { buildWriteTx, runSynchronously } from './build-write-tx.ts';
 import type { TxScope } from './build-write-tx.ts';
@@ -193,18 +196,19 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     runPolicy(config.rules.get(call.operation), call, config.policyTimeoutMs, abort.signal);
 
   const callOperation = async (
-    actor: Actor,
-    grant: ReadonlySet<string>,
+    caller: Caller,
     name: string,
     rawInput: unknown,
   ): Promise<CallResult<unknown>> => {
+    const actor = caller.actor;
+
     if (!admitting) {
       return { kind: 'stopped' };
     }
 
     const owned = operations.get(name);
 
-    if (owned === undefined || !grant.has(name)) {
+    if (owned === undefined || !caller.grant.has(name)) {
       return { kind: 'out-of-scope', operation: name };
     }
 
@@ -224,7 +228,9 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     const input = freezeDeep(parsed.input);
     const nowMs = clock.now();
 
-    const decision = await askPolicy(Object.freeze({ actor, operation: name, input, nowMs }));
+    const decision = await askPolicy(
+      Object.freeze({ actor, operation: name, input, nowMs, context: caller.context }),
+    );
 
     if (decision === STOPPED || !admitting) {
       return { kind: 'stopped' };
@@ -242,7 +248,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     }
 
     if (decision.kind === 'hold') {
-      return writeHold(actor, name, copy.input, decision.reason);
+      return writeHold(caller, name, copy.input, decision.reason);
     }
 
     const prepared = await prepareSafely(owned, input);
@@ -287,7 +293,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     runPrepare(owned.operation.prepare, input, abort.signal);
 
   const writeHold = (
-    actor: Actor,
+    caller: Caller,
     operation: string,
     input: JsonValue,
     reason: string,
@@ -295,12 +301,12 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     try {
       const holdID = crypto.randomUUID();
 
-      transactAs(actor, null, (tx) =>
+      transactAs(caller.actor, null, (tx) =>
         tx.append({
           kind: CORE_KINDS.held,
           subject: { type: 'hold', id: holdID },
-          open: { operation, actorRole: actor.role },
-          payload: { input, reason },
+          open: { operation, actorRole: caller.actor.role },
+          payload: { input, reason, context: { ...caller.context } },
         }),
       );
 
@@ -447,7 +453,11 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
           const opened =
             held.kind === 'present'
               ? held
-              : { input: null, reason: `the held payload could not be opened: ${held.detail}` };
+              : {
+                  input: null,
+                  reason: `the held payload could not be opened: ${held.detail}`,
+                  context: {},
+                };
 
           return [
             Object.freeze({
@@ -457,6 +467,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
               input: opened.input,
               reason: opened.reason,
               atMs: row.atMs,
+              context: opened.context,
             }),
           ];
         }),
@@ -542,6 +553,7 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
     client: <const Grant extends keyof Ops & string>(
       actor: Actor,
       grant: readonly Grant[],
+      context: CallContext = {},
     ): Client<Pick<Ops, Grant>> => {
       const known = findActor(actor);
 
@@ -549,16 +561,10 @@ export function createRuntime<Ops>(config: RuntimeConfig): Running<Ops> {
         throw new Error('make a client only for an installed actor, with its own role');
       }
 
-      const unknown = grant.find((name) => !operations.has(name));
-
-      if (unknown !== undefined) {
-        throw new Error(`the grant names ${unknown}, which no feature declares`);
-      }
-
-      const granted: ReadonlySet<string> = new Set(grant);
+      const caller = buildCaller(known, grant, context, operations);
 
       return buildClient<Pick<Ops, Grant>>((name, input) =>
-        admit(() => callOperation(known, granted, name, input)),
+        admit(() => callOperation(caller, name, input)),
       );
     },
 

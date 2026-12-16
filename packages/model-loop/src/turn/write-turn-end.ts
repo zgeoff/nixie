@@ -12,7 +12,11 @@ export function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): void {
 
   run.ctx.transaction((tx) => {
     if (end.outcome === 'failed') {
-      writeReply(tx, run.thread, `${turnID}:failed`, renderTurnFailure(end.reason));
+      writeReply(tx, run.thread, {
+        key: `${turnID}:failed`,
+        text: renderTurnFailure(end.reason),
+        final: true,
+      });
     }
 
     appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
@@ -23,6 +27,8 @@ export function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): void {
       },
       payload: {},
     });
+
+    run.thread.turnEnded?.(tx, { turnID, outcome: end.outcome });
   });
 
   sendUpdate(run.runtime, { kind: 'turn-ended', threadID, turnID, outcome: end.outcome });

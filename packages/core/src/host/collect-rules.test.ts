@@ -33,6 +33,7 @@ test('it collects an inherited method as a rule that runs with its policy as thi
       operation: 'garden.sow',
       input: {},
       nowMs: 0,
+      context: {},
     }),
   ).toStrictEqual({
     kind: 'allow',

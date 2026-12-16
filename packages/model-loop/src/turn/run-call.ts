@@ -11,7 +11,7 @@ import { writeLoopEvent } from './write-loop-event.ts';
 // Records the call's intent, sends it as the assistant, and records its result. A call core stopped
 // before it ran records stopped, and the next pass sends it again.
 export async function runCall(run: StepRun, turnID: string, call: CallRef): Promise<Moved> {
-  const spec = run.runtime.tools.find((tool) => tool.name === call.name);
+  const spec = (run.thread.tools ?? run.runtime.tools).find((tool) => tool.name === call.name);
   const input = run.ctx.transaction((tx) => readCallInput(tx, run.records, call.id));
 
   if (spec === undefined || input === null) {
@@ -38,7 +38,9 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
 
   sendUpdate(run.runtime, { kind: 'call', threadID, turnID, name: call.name });
 
-  const result = await run.runtime.dispatch(spec.operation, input);
+  const dispatch = run.thread.dispatch ?? run.runtime.dispatch;
+
+  const result = await dispatch(spec.operation, input);
 
   const rendered = renderCallResult(spec.operation, result);
 

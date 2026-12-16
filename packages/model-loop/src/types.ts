@@ -51,6 +51,10 @@ export interface ReplyItem {
   // Stable per reply: a repeat of the key delivers nothing new.
   readonly key: string;
   readonly text: string;
+
+  // true for the text that ends the turn: the final answer, or the notice of a failed turn. false
+  // for progress text beside a call.
+  readonly final: boolean;
 }
 
 export type Replied =
@@ -70,6 +74,20 @@ export interface Thread {
 
   // The subject type of a receipt, so forgetting the delivered reply erases the transcript copy.
   readonly receiptType: string;
+
+  // The tools and the dispatch of this thread, such as a task's narrower grant. A thread that sets
+  // neither uses the loop's own.
+  readonly tools?: readonly ToolSpec[];
+  readonly dispatch?: Dispatch;
+
+  // Runs in the transaction that records the turn's end, after any final reply, so a thread can
+  // act on the end exactly once. A throw rolls back the end and its reply; the next pass tries again.
+  readonly turnEnded?: (tx: WriteTx, end: TurnEnded) => void;
+}
+
+export interface TurnEnded {
+  readonly turnID: string;
+  readonly outcome: TurnOutcome;
 }
 
 // Threads that come and go, such as tasks. modelLoop runs `slots` workers for the pool; each pass of

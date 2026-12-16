@@ -21,10 +21,14 @@ function setupTest() {
   return {
     env,
     lines,
-    run: (argv: readonly string[], stopRequested: Promise<void>) =>
+    run: (
+      argv: readonly string[],
+      stopRequested: Promise<void>,
+      extraEnv: Readonly<Record<string, string>> = {},
+    ) =>
       runNixieCommand({
         argv,
-        env,
+        env: { ...env, ...extraEnv },
         print: (line) => {
           lines.push(line);
         },
@@ -52,6 +56,47 @@ test('it refuses a known command followed by another argument with the usage lin
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 2,
     lines: ['usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set'],
+  });
+});
+
+test('it refuses to start with a model set, since this build has no sandbox for its guest', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start'], Promise.resolve(), {
+    NIXIE_MODEL_API: 'anthropic-messages',
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      "refused model: this build can't run a model, because it has no sandbox for the model's guest; unset NIXIE_MODEL_API to start nixie without a model",
+    ],
+  });
+});
+
+test('it installs with a model set, since install runs no model', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['install'], Promise.resolve(), {
+    NIXIE_MODEL_API: 'anthropic-messages',
+  });
+
+  expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
+    code: 0,
+    last: expect.stringMatching(/^installed /u),
+  });
+});
+
+test('it starts with an empty NIXIE_ENCODER_DIR as if it were unset', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_ENCODER_DIR: '' });
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 0,
+    lines: [expect.stringMatching(/^running /u), expect.stringMatching(/^stopped; closed /u)],
   });
 });
 
