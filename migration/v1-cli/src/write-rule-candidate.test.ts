@@ -1,0 +1,40 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { writeRuleCandidate } from './write-rule-candidate.ts';
+
+function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-rules-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  return { folder };
+}
+
+test('it writes the candidate into a new folder, readable only by its owner', () => {
+  const ctx = setupTest();
+  const path = writeRuleCandidate(join(ctx.folder, 'from-v1'), 'clock:\n  outcome: allow\n');
+
+  expect({
+    path,
+    text: readFileSync(path, 'utf8'),
+    mode: statSync(path).mode & 0o777,
+  }).toStrictEqual({
+    path: join(ctx.folder, 'from-v1', 'v1-rules.yaml'),
+    text: 'clock:\n  outcome: allow\n',
+    mode: 0o600,
+  });
+});
+
+test('it refuses a folder that already exists, and writes nothing there', () => {
+  const ctx = setupTest();
+  const live = join(ctx.folder, 'rules');
+
+  mkdirSync(live);
+
+  expect(() => writeRuleCandidate(live, 'clock:\n  outcome: allow\n')).toThrow();
+  expect(readdirSync(live)).toStrictEqual([]);
+});

@@ -18,7 +18,7 @@ import { REMINDER_TOOL_SPECS, presentReminderCall, reminders } from '@heynixie/r
 import { scheduling, timers } from '@heynixie/scheduling';
 import { SKILLS_TOOL_SPECS, skills, skillsContext, skillsGate } from '@heynixie/skills';
 import type { Skill, SkillsListOutput } from '@heynixie/skills';
-import { TASK_SENDER, TASK_TOOL_SPECS, tasks } from '@heynixie/tasks';
+import { TASK_MESSAGE_TOOL, TASK_SENDER, TASK_TOOL_SPECS, tasks } from '@heynixie/tasks';
 import { TIME_TOOL_SPECS, time } from '@heynixie/time';
 import { match } from 'ts-pattern';
 import { CONVERSATION_THREAD_ID, buildConversationThread } from './build-conversation-thread.ts';
@@ -98,6 +98,11 @@ export const NIXIE_TOOL_NAMES = NIXIE_TOOL_SPECS.map((spec) => spec.name);
 
 // The tools a task may hold, by name, which an imported v1 task schedule's tools must match.
 export const NIXIE_TASK_TOOL_NAMES = TASK_HELD_TOOLS.map((spec) => spec.name);
+
+// Every operation a task's call can be: the tools it may hold, and the message tool each task gets.
+export const NIXIE_TASK_OPERATIONS = [...TASK_HELD_TOOLS, TASK_MESSAGE_TOOL].map(
+  (spec) => spec.operation,
+);
 
 // The one file that decides which features this distribution runs. Leaving a feature out means
 // deleting its import, its line below, its grants and its policy rules here, and nothing else.

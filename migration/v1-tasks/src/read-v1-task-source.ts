@@ -1,5 +1,5 @@
 import type { V1Source } from '@heynixie/v1-import/extension';
-import type { V1TaskSource } from './types';
+import type { RuleHistoryTable, V1RuleSource, V1TaskSource } from './types';
 
 // Reads every v1 row the tasks importer accounts for, and the task rows of the trigger and fire-key
 // tables the reminders importer claims.
@@ -57,6 +57,20 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
         after: readInteger(row, 'after'),
         hold_slot: readOptionalInteger(row, 'hold_slot'),
       })),
+    changes: source
+      .all(
+        `SELECT change_id, definition_id, operation, definition_hash, caller, state
+        FROM runtime_task_definitions ORDER BY changed_sequence`,
+      )
+      .map((row) => ({
+        change_id: readText(row, 'change_id'),
+        definition_id: readText(row, 'definition_id'),
+        operation: readText(row, 'operation'),
+        definition_hash: readOptionalText(row, 'definition_hash'),
+        caller: readText(row, 'caller'),
+        state: readText(row, 'state'),
+      })),
+    rules: readV1RuleSource(source),
     firedDefinitionIDs: new Set(
       source
         .all('SELECT source_key FROM trigger_keys')
@@ -103,4 +117,48 @@ function readOptionalText(row: unknown, column: string): string | null {
 
 function readOptionalInteger(row: unknown, column: string): number | null {
   return readValue(row, column) === null ? null : readInteger(row, column);
+}
+
+function readV1RuleSource(source: V1Source): V1RuleSource {
+  return {
+    rules: source
+      .all('SELECT rule_id, rule_hash, origin FROM rules ORDER BY rule_id')
+      .map((row) => ({
+        rule_id: readText(row, 'rule_id'),
+        rule_hash: readOptionalText(row, 'rule_hash'),
+        origin: readText(row, 'origin'),
+      })),
+    changes: source
+      .all(
+        `SELECT change_id, rule_id, rule_hash, state, changed_by, reason, changed_at
+        FROM runtime_rules ORDER BY changed_at, change_id`,
+      )
+      .map((row) => ({
+        change_id: readText(row, 'change_id'),
+        rule_id: readText(row, 'rule_id'),
+        rule_hash: readOptionalText(row, 'rule_hash'),
+        state: readText(row, 'state'),
+        changed_by: readText(row, 'changed_by'),
+        reason: readText(row, 'reason'),
+        changed_at: readInteger(row, 'changed_at'),
+      })),
+    versions: source.all('SELECT rule_hash, rule FROM rule_versions').map((row) => ({
+      rule_hash: readText(row, 'rule_hash'),
+      rule: readText(row, 'rule'),
+    })),
+    folderRules: source.all('SELECT rule_id, path FROM definition_rules').map((row) => ({
+      rule_id: readText(row, 'rule_id'),
+      path: readText(row, 'path'),
+    })),
+    historyRows: {
+      rule_revisions: readRowCount(source, 'rule_revisions'),
+      snapshot_rules: readRowCount(source, 'snapshot_rules'),
+      seeded_rules: readRowCount(source, 'seeded_rules'),
+      rule_fires: readRowCount(source, 'rule_fires'),
+    },
+  };
+}
+
+function readRowCount(source: V1Source, table: RuleHistoryTable): number {
+  return readInteger(source.get(`SELECT count(*) AS count FROM ${table}`), 'count');
 }

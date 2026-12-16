@@ -86,6 +86,9 @@
         "@heynixie/v1-reminders": "workspace:*",
         "@heynixie/v1-tasks": "workspace:*",
       },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
     },
     "migration/v1-conversation": {
       "name": "@heynixie/v1-conversation",

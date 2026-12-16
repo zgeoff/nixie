@@ -21,5 +21,8 @@
     "@heynixie/v1-notebook": "workspace:*",
     "@heynixie/v1-reminders": "workspace:*",
     "@heynixie/v1-tasks": "workspace:*"
+  },
+  "devDependencies": {
+    "tiny-invariant": "catalog:"
   }
 }

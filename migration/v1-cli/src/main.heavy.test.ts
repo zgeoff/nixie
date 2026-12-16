@@ -1,7 +1,16 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseRuleFiles } from '@heynixie/nixie';
 import { createV1Source } from '@heynixie/v1-import/test-utils';
 
 interface V1Schedule {
@@ -9,10 +18,16 @@ interface V1Schedule {
   readonly tools: readonly string[];
 }
 
-// A stopped v1 source with every table the importers read, empty but for the given v1 task
-// schedules, each armed daily at 07:30 in the owner's zone with its v1 tools, beside a fresh v2
-// root key. The import runs as its own process, as an operator runs it.
-async function setupTest(schedules: readonly V1Schedule[]) {
+// A v1 rule in force, as the owner approved it at runtime.
+interface V1Rule {
+  readonly id: string;
+  readonly rule: Readonly<Record<string, unknown>>;
+}
+
+// A stopped v1 source with every table the importers read, empty but for the given task schedules,
+// armed daily at 07:30 in the owner's zone, and rules in force, beside a fresh v2 root key. The
+// import runs as its own process, as an operator runs it.
+async function setupTest(schedules: readonly V1Schedule[], rules: readonly V1Rule[] = []) {
   const folder = mkdtempSync(join(tmpdir(), 'v1-cli-'));
 
   onTestFinished(() => {
@@ -45,7 +60,22 @@ async function setupTest(schedules: readonly V1Schedule[]) {
     'CREATE TABLE memory_notice_entries (entry_key TEXT)',
     'CREATE TABLE memory_change_notices (entry_key TEXT)',
     'CREATE TABLE memory_forgotten_evidence (evidence_key TEXT)',
+    'CREATE TABLE runtime_task_definitions (change_id TEXT PRIMARY KEY, definition_id TEXT, operation TEXT, definition_hash TEXT, caller TEXT, state TEXT, changed_sequence INTEGER)',
+    'CREATE TABLE rules (rule_id TEXT PRIMARY KEY, rule_hash TEXT, origin TEXT)',
+    'CREATE TABLE runtime_rules (change_id TEXT PRIMARY KEY, rule_id TEXT, rule_hash TEXT, state TEXT, changed_by TEXT, reason TEXT, changed_at INTEGER)',
+    'CREATE TABLE rule_versions (rule_hash TEXT PRIMARY KEY, rule TEXT)',
+    'CREATE TABLE definition_rules (rule_id TEXT PRIMARY KEY, path TEXT)',
+    'CREATE TABLE rule_revisions (rule_id TEXT, revision INTEGER)',
+    'CREATE TABLE snapshot_rules (snapshot_hash TEXT, rule_id TEXT)',
+    'CREATE TABLE seeded_rules (rule_id TEXT PRIMARY KEY)',
+    'CREATE TABLE rule_fires (rule_id TEXT PRIMARY KEY)',
   ];
+
+  const ruleRows = rules.flatMap((rule) => [
+    `INSERT INTO rules VALUES ('${rule.id}', 'hash-${rule.id}', 'nixie')`,
+    `INSERT INTO runtime_rules VALUES ('change-${rule.id}', '${rule.id}', 'hash-${rule.id}', 'in_force', 'owner', 'Approved for the task digest', 1796083200000)`,
+    `INSERT INTO rule_versions VALUES ('hash-${rule.id}', '${JSON.stringify({ id: rule.id, ...rule.rule })}')`,
+  ]);
 
   const rows = schedules.flatMap((schedule) => {
     const form = JSON.stringify({
@@ -63,7 +93,7 @@ async function setupTest(schedules: readonly V1Schedule[]) {
   const files = await createV1Source(folder, {
     deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
     withErasure: true,
-    extraSQL: [...tables, ...rows],
+    extraSQL: [...tables, ...rows, ...ruleRows],
   });
 
   const targetKeyFile = join(folder, 'root.key');
@@ -71,7 +101,9 @@ async function setupTest(schedules: readonly V1Schedule[]) {
   writeFileSync(targetKeyFile, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
 
   return {
-    runImport: async (env: Readonly<Record<string, string>>) => {
+    folder,
+    targetPath: join(folder, 'nixie.db'),
+    runImport: async (env: Readonly<Record<string, string>>, extraArgs: readonly string[] = []) => {
       const child = Bun.spawn(
         [
           process.execPath,
@@ -86,6 +118,7 @@ async function setupTest(schedules: readonly V1Schedule[]) {
           join(folder, 'nixie.db'),
           '--target-key-file',
           targetKeyFile,
+          ...extraArgs,
         ],
         { env: { PATH: process.env['PATH'] ?? '', ...env }, stdout: 'pipe', stderr: 'pipe' },
       );
@@ -137,5 +170,99 @@ test('it refuses a v1 task schedule that holds a tool a v2 task may not hold', a
       kind: 'refused',
       refusals: [{ code: 'task-tools-unknown', detail: expect.stringContaining('task.start') }],
     },
+  });
+});
+
+test('it refuses v1 rules in force when no folder for a candidate was given, and leaves no target', async () => {
+  const ctx = await setupTest(
+    [{ id: 'digest', tools: ['time.now'] }],
+    [
+      {
+        id: 'task-clock',
+        rule: { outcome: 'allow', tools: ['time.now'], contexts: ['task'], tasks: ['digest'] },
+      },
+    ],
+  );
+
+  const imported = await ctx.runImport({ NIXIE_OWNER_ZONE: 'UTC' });
+
+  expect({ imported, hasTarget: existsSync(ctx.targetPath) }).toMatchObject({
+    imported: {
+      exitCode: 2,
+      outcome: { kind: 'refused', refusals: [{ code: 'rules-in-force' }] },
+    },
+    hasTarget: false,
+  });
+});
+
+test("it writes v1's approved job rules as a candidate that nixie reads, naming the imported job", async () => {
+  const ctx = await setupTest(
+    [{ id: 'digest', tools: ['time.now'] }],
+    [
+      {
+        id: 'task-clock',
+        rule: { outcome: 'allow', tools: ['time.now'], contexts: ['task'], tasks: ['digest'] },
+      },
+    ],
+  );
+
+  const rulesOut = join(ctx.folder, 'rules-from-v1');
+
+  const imported = await ctx.runImport({ NIXIE_OWNER_ZONE: 'UTC' }, ['--rules-out', rulesOut]);
+
+  const text = readFileSync(join(rulesOut, 'v1-rules.yaml'), 'utf8');
+  const parsed = parseRuleFiles(new Map([['v1-rules.yaml', text]]));
+
+  expect({ imported, parsed }).toMatchObject({
+    imported: {
+      exitCode: 0,
+      stderr: '',
+      outcome: {
+        kind: 'imported',
+        counts: { 'tasks.jobs': 1, 'tasks.rulesCarried': 1 },
+        rules: {
+          file: join(rulesOut, 'v1-rules.yaml'),
+          carried: [{ id: 'task-clock', attention: [] }],
+          leftOut: [],
+        },
+      },
+    },
+    parsed: {
+      kind: 'parsed',
+      rules: [
+        {
+          id: 'task-clock',
+          outcome: 'allow',
+          tools: ['time.now'],
+          contexts: ['task'],
+          tasks: [expect.stringMatching(/^[0-9a-f-]{36}$/u)],
+        },
+      ],
+      warnings: [],
+    },
+  });
+});
+
+test('it refuses a rules folder that already exists, before reading the source', async () => {
+  const ctx = await setupTest([]);
+
+  const live = join(ctx.folder, 'rules');
+
+  mkdirSync(live);
+
+  const imported = await ctx.runImport({}, ['--rules-out', live]);
+
+  expect({
+    imported,
+    files: readdirSync(live),
+    hasTarget: existsSync(ctx.targetPath),
+  }).toStrictEqual({
+    imported: {
+      exitCode: 64,
+      stderr: expect.stringContaining('already exists'),
+      outcome: null,
+    },
+    files: [],
+    hasTarget: false,
   });
 });

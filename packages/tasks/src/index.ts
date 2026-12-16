@@ -7,6 +7,7 @@ export {
 } from './constants.ts';
 
 export { TASK_TOOL_SPECS } from './task-tool-specs.ts';
+export { TASK_MESSAGE_TOOL } from './messages/task-message-tool.ts';
 export { buildJobImport } from './jobs/build-job-import.ts';
 export type { JobImport, JobImportInput, JobImportTimer } from './jobs/build-job-import.ts';
 export { tasks } from './tasks.ts';

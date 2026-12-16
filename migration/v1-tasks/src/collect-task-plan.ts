@@ -5,6 +5,7 @@ import type {
   Excluded,
   PlannedJob,
   TaskPlan,
+  V1DefinitionChangeRow,
   V1TaskRow,
   V1TaskSource,
   V1VersionRow,
@@ -106,6 +107,10 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
     source.timers.length,
   );
 
+  for (const change of source.changes) {
+    addExcluded(excluded, 'runtime_task_definitions', pickChangeReason(change, jobs), 1);
+  }
+
   addExcluded(
     excluded,
     'task_definition_versions',
@@ -167,6 +172,15 @@ function pickJob(
     );
   }
 
+  const change = source.changes.find((row) => row.definition_id === id && row.state === 'in_force');
+
+  if (change !== undefined && change.definition_hash !== trigger.definition_hash) {
+    return refuse(
+      'task-definition-mismatch',
+      `v1's schedule of ${id} runs another version than the change in force for it (${change.change_id}). Start v1 so it arms the schedule from the change in force, stop v1, and import again.`,
+    );
+  }
+
   const tools = pickTools(form.tools, options.taskTools ?? [], options.toolRenames);
 
   if (tools.kind === 'unknown') {
@@ -217,6 +231,7 @@ function pickJob(
       tools: tools.names,
       trigger: parsedTrigger,
       afterMs,
+      definedBy: pickDefinedBy(change?.caller),
     },
   };
 }
@@ -351,6 +366,15 @@ function findNewestTask(tasks: readonly V1TaskRow[], definitionID: string): V1Ta
     .at(-1);
 }
 
+// v1 records the assistant's own definitions with the caller conversation.
+function pickDefinedBy(caller: string | undefined): PlannedJob['definedBy'] {
+  if (caller === 'conversation') {
+    return 'assistant';
+  }
+
+  return caller === 'owner' ? 'owner' : null;
+}
+
 // A message a job's task never read would be lost, since v2 starts the job's inbox empty.
 function collectUnreadRefusals(source: V1TaskSource, jobTaskIDs: ReadonlySet<string>): Refusal[] {
   const cursors = new Map(source.tasks.map((task) => [task.task_id, task.read_cursor]));
@@ -396,4 +420,11 @@ function pickTaskReason(task: V1TaskRow, jobTaskIDs: ReadonlySet<string>): strin
   return task.definition_id === null
     ? 'an ended task; its work and report stay in imported history'
     : "a definition's earlier or unscheduled task; its runs stay in imported history";
+}
+
+function pickChangeReason(change: V1DefinitionChangeRow, jobs: readonly PlannedJob[]): string {
+  return change.state === 'in_force' &&
+    jobs.some((job) => job.definitionID === change.definition_id)
+    ? "the change in force for an imported job; the job's schedule event names who made it"
+    : 'a definition change no imported job runs; its records stay in imported history';
 }
