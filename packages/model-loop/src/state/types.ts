@@ -78,7 +78,8 @@ export type LoopRecord = RecordBase &
     // The transcript before forgetSeq is erased, and the next request renews it.
     | {
         readonly kind: 'cleared';
-        readonly forgetSeq: number;
+        readonly reason: RenewalReason;
+        readonly forgetSeq: number | null;
         readonly untracedSummaries: number;
       }
 

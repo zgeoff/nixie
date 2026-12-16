@@ -26,7 +26,7 @@ export async function runRenewal(run: StepRun): Promise<Moved> {
 
   writeLoopEvent(run, LOOP_KINDS.renewed, {
     open: {
-      reason: 'forget',
+      reason: run.records.findLast((record) => record.kind === 'cleared')?.reason ?? 'forget',
       afterMessageID: anchor,
       sources,
       untracedSummaries: countUntracedSummaries(run.records),

@@ -3,6 +3,7 @@ import { LOOP_KINDS } from '../constants.ts';
 import { readForgets } from '../state/read-forgets.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import { appendLoopEvent } from '../turn/append-loop-event.ts';
+import type { ClearedOpen } from '../types.ts';
 import { collectStaleRecords } from './collect-stale-records.ts';
 
 // Erases each stale record of the thread one event at a time, so the erasures are upkeep and no
@@ -19,7 +20,11 @@ export function writeClearedThread(tx: WriteTx, threadID: string): void {
   }
 
   appendLoopEvent(tx, threadID, LOOP_KINDS.cleared, {
-    open: { forgetSeq: stale.forgetSeq, untracedSummaries: stale.untracedSummaries },
+    open: {
+      reason: 'forget',
+      forgetSeq: stale.forgetSeq,
+      untracedSummaries: stale.untracedSummaries,
+    } satisfies ClearedOpen,
     payload: {},
   });
 }

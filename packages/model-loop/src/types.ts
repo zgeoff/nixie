@@ -7,6 +7,7 @@ import type {
   Ref,
   WriteTx,
 } from '@heynixie/core';
+import type { RenewalReason } from './state/types.ts';
 
 // Ports. model-loop declares each shape it needs; the distribution passes the matching parts.
 
@@ -323,6 +324,18 @@ export interface CompactedOpen {
   readonly turnID: string | null;
   readonly requestID: string | null;
   readonly covers: readonly Ref[];
+
+  // The summary holds words nixie can't trace to what they came from, so the next forget drops it.
+  readonly unlinked: boolean;
+}
+
+// Marks a thread for renewal: the next request opens with its recent messages read again.
+export interface ClearedOpen {
+  readonly reason: RenewalReason;
+
+  // The forget the clear followed, or null for an import.
+  readonly forgetSeq: number | null;
+  readonly untracedSummaries: number;
 }
 
 export interface CompactedPayload {

@@ -6,6 +6,7 @@ export type {
   AnswerBlock,
   AnswerMessage,
   CallOutcome,
+  ClearedOpen,
   CompactedOpen,
   CompactedPayload,
   ContextBlock,

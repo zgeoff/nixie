@@ -11,7 +11,7 @@ const RENEWAL_LEADS = {
 } as const;
 
 const UNTRACED_NOTICE =
-  'Your summary of earlier messages is gone too, because it held a tool call nixie could not link to what it made.';
+  'Your summary of earlier messages is gone too, because nixie could not trace every word it held.';
 
 // The renewal as one message: why the transcript reopened, then each message it holds.
 export function renderRenewal(record: LoopRecord, opened: Opened | undefined): string | null {

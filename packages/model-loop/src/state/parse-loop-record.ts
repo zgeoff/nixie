@@ -183,11 +183,17 @@ export function parseLoopRecord(row: SqlRow): LoopRecord {
     const forgetSeq = open['forgetSeq'];
     const untracedSummaries = open['untracedSummaries'];
 
-    if (typeof forgetSeq !== 'number' || typeof untracedSummaries !== 'number') {
-      throw new TypeError(`loop record ${eventID} has no forgetSeq or untracedSummaries`);
+    if (typeof untracedSummaries !== 'number') {
+      throw new TypeError(`loop record ${eventID} has no untracedSummaries`);
     }
 
-    return { ...base, kind: 'cleared', forgetSeq, untracedSummaries };
+    return {
+      ...base,
+      kind: 'cleared',
+      reason: pickLiteral(field('reason'), RENEWAL_REASONS, eventID),
+      forgetSeq: typeof forgetSeq === 'number' ? forgetSeq : null,
+      untracedSummaries,
+    };
   }
 
   if (kind === LOOP_KINDS.renewed) {
