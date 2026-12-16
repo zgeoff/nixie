@@ -20,6 +20,11 @@
       "lib": {
         "dependencies": { "allow": ["lib"] }
       },
+      // a client runs in the owner's browser and speaks to nixie only through the contract, so it
+      // depends on libs alone and never reaches a feature, an adapter or the store
+      "client": {
+        "dependencies": { "allow": ["lib"] }
+      },
       // storage, events and core: they never name a feature, an adapter or a distribution
       "core": {
         "dependencies": { "allow": ["core", "lib"] }
@@ -50,7 +55,7 @@
       // package can't list the store even for its tests; its tests on real SQLite live in a testbed
       // that wires the package to the store. No tag allows a testbed, so nothing depends on one
       "testbed": {
-        "dependencies": { "allow": ["core", "lib", "adapter", "feature"] }
+        "dependencies": { "allow": ["core", "lib", "adapter", "feature", "client"] }
       }
     }
   }
