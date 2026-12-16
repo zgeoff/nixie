@@ -15,6 +15,14 @@ import type { RunnableTask, Tasks, TasksOptions } from './types.ts';
 // only the tools its start names, and ends with its first turn: the final reply goes to the main
 // thread as its report.
 export function tasks(options: TasksOptions): Tasks {
+  const nested = options.tools.filter((tool) => tool.operation.startsWith('tasks.'));
+
+  if (nested.length > 0) {
+    throw new RangeError(
+      `leave the tasks tools out of the tools a task may hold, so a task never starts or steers a task: ${nested.map((tool) => tool.name).join(', ')}`,
+    );
+  }
+
   const ports = {
     dispatchFor: options.dispatchFor,
     deliver: options.deliver,
