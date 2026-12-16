@@ -129,8 +129,9 @@ test('it keeps a transaction committed before the writer process was killed', as
 test('it returns locked while another process holds the store', async () => {
   const ctx = setupTest();
 
-  await ctx.startWriter('hold');
+  const writer = await ctx.startWriter('hold');
 
+  expect(writer.firstLine).toBe('holding');
   expect(ctx.open()).toStrictEqual({ kind: 'locked', path: ctx.path });
 });
 
@@ -138,6 +139,8 @@ test('it opens the store once the process that held it has died', async () => {
   const ctx = setupTest();
 
   const writer = await ctx.startWriter('hold');
+
+  expect(writer.firstLine).toBe('holding');
 
   await writer.kill();
 
@@ -527,7 +530,9 @@ test('it returns locked for a second open through another spelling of the path',
 test('it returns locked through a symlink while another process holds the store', async () => {
   const ctx = setupTest();
 
-  await ctx.startWriter('hold');
+  const writer = await ctx.startWriter('hold');
+
+  expect(writer.firstLine).toBe('holding');
 
   const link = join(ctx.folder, 'link.db');
 

@@ -13,8 +13,8 @@ export type OpenStore =
   | { readonly kind: 'unreadable'; readonly path: string; readonly reason: string };
 
 // The writer lock is a transaction held open on a sidecar file beside the file's real path, so a
-// symlink or another spelling of the path meets the same lock. The operating system drops the lock
-// when the holder dies, so a crash never leaves the store locked.
+// symlink or another spelling of the path meets the same lock. The lock ends when the holder dies
+// or drops the store, because bun:sqlite closes a connection that nothing references.
 export function openSqliteStore(path: string): OpenStore {
   if (path === '' || path === ':memory:' || path.startsWith('file:')) {
     return { kind: 'unreadable', path, reason: 'the store needs a plain path to a file on disk' };
