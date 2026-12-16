@@ -22,6 +22,7 @@ import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { modelLoop } from '@heynixie/model-loop';
 import type {
+  GateCall,
   LoopSettings,
   LoopUpdate,
   ModelProvider,
@@ -45,6 +46,8 @@ export interface LoopHostOptions {
 
   // Tasks the loop's pool lists; a test pushes one to start it.
   readonly tasks?: TaskSpec[];
+
+  readonly gate?: GateCall;
 }
 
 // The tools the model may call: notes as a stand-in feature, and one tool whose operation the
@@ -238,6 +241,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     system: 'You are a helpful assistant.',
     tools: NOTE_TOOLS,
     ...(plan.context === undefined ? {} : { context: plan.context }),
+    ...(plan.gate === undefined ? {} : { gate: plan.gate }),
     onUpdate: (update) => {
       plan.updates.push(update);
     },

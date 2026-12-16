@@ -128,7 +128,25 @@ export type CallOutcome =
   | 'failed'
   | 'stopped'
   | 'unknown'
-  | 'interrupted';
+  | 'interrupted'
+  | 'gated';
+
+// What a gate sees of a call before it runs: the tool, its operation, and the sources of every result
+// the thread's model has received since its last compaction, from calls that ran or a gate stopped.
+export interface CallGateQuery {
+  readonly threadID: string;
+  readonly name: string;
+  readonly operation: string;
+  readonly seen: readonly Ref[];
+}
+
+// run: the call goes ahead. stop: the call never runs, and the model reads text as its result,
+// which copies sources, so forgetting one erases the result.
+export type CallGateDecision =
+  | { readonly kind: 'run' }
+  | { readonly kind: 'stop'; readonly text: string; readonly sources: readonly Ref[] };
+
+export type GateCall = (query: CallGateQuery, signal: AbortSignal) => Promise<CallGateDecision>;
 
 export type LoopUpdate =
   | { readonly kind: 'turn-started'; readonly threadID: string; readonly turnID: string }
@@ -281,6 +299,9 @@ export interface ModelLoopOptions {
   readonly system: string;
   readonly tools?: readonly ToolSpec[];
   readonly context?: readonly ReadContext[];
+
+  // Asked before each call runs, such as to show a skill that covers the tool first.
+  readonly gate?: GateCall;
   readonly onUpdate?: WriteUpdate;
   readonly settings?: Partial<LoopSettings>;
 }
