@@ -55,6 +55,45 @@ export interface VersionText {
   readonly intentQuote: string | null;
 }
 
+export interface V1KeyRow {
+  readonly key_id: string;
+  readonly item_id: string;
+  readonly kind: string;
+  readonly version: number | null;
+  readonly sealed_evidence_quote: string | null;
+  readonly sealed_intent_quote: string | null;
+  readonly from_sequence: number;
+  readonly removed_sequence: number | null;
+}
+
+// Every v1 row the memory importer reads, before any value opens. Text, labels and quotes stay
+// sealed as v1 stored them, as base64.
+export interface V1MemoryRows {
+  readonly items: readonly V1ItemRow[];
+  readonly versions: readonly (V1VersionRow & { readonly sealed: string })[];
+  readonly labels: readonly (V1LabelRow & { readonly sealed: string })[];
+  readonly records: readonly V1MemoryRecord[];
+  readonly keys: readonly V1KeyRow[];
+  readonly openProposals: number;
+
+  // the items with an evidence purge v1 has not finished
+  readonly purgingItemIDs: ReadonlySet<string>;
+
+  // the key ID of each quoted record, by sequence; null when the record has none
+  readonly quotedKeyIDs: ReadonlyMap<number, string | null>;
+
+  // the quoted records a record forget began on, whose quotes v1 blanks
+  readonly forgettingSequences: ReadonlySet<number>;
+}
+
+// Opens one value sealed under a v1 record key: AES-GCM with a 12-byte IV before the ciphertext, and
+// the additional data given. missing: the key is gone from v1's key store, as a forget leaves it.
+export type OpenSealed = (
+  keyID: string,
+  sealed: Uint8Array,
+  additionalData: string,
+) => Promise<Opened<Uint8Array> | { readonly kind: 'missing' }>;
+
 export interface V1MemorySource {
   readonly items: readonly V1ItemRow[];
   readonly versions: readonly V1VersionRow[];

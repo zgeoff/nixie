@@ -1,6 +1,7 @@
 import type { Labels, MemorySubject } from '@heynixie/memory';
 import type {
   ImportedItem,
+  ImportedPin,
   ImportedStateChange,
   ImportedVersion,
   MemoryPlan,
@@ -142,7 +143,7 @@ function collectItem(
       isForgotten,
       versions,
       changes: isForgotten ? [] : changes,
-      pins: isForgotten ? [] : (pins.get(item.item_id) ?? []),
+      pins: isForgotten ? [] : collectItemPins(pins.get(item.item_id) ?? [], changes),
     },
   };
 }
@@ -205,4 +206,21 @@ function pickLabels(
   const opened = row === undefined ? undefined : values.get(row.sequence);
 
   return opened?.kind === 'open' ? opened.value : emptyLabels;
+}
+
+// v1's retire also unpinned the item, with no record of its own. v2's retire keeps the pin, so a
+// retire of a pinned item arrives with an unpin, and a restore after it stays unpinned as in v1.
+function collectItemPins(
+  pins: readonly ImportedPin[],
+  changes: readonly ImportedStateChange[],
+): readonly ImportedPin[] {
+  const unpins = changes.flatMap((change) => {
+    const before = pins.findLast((pin) => pin.sequence < change.sequence);
+
+    return change.kind === 'retired' && before?.isPinned === true
+      ? [{ sequence: change.sequence, atMs: change.atMs, isPinned: false }]
+      : [];
+  });
+
+  return [...pins, ...unpins].toSorted((left, right) => left.sequence - right.sequence);
 }
