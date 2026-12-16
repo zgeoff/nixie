@@ -15,10 +15,9 @@ export interface ModelProviderPlan {
   readonly send?: SendRequest;
 }
 
-// The production provider in one process. The guest half reads the provider's stream with only the
-// stand-in, each event crosses to the host as plain JSON that the host checks, and the broker adds
-// the secret on the way out. A sandbox guest can replace the in-process guest call.
-export function modelProvider(plan: ModelProviderPlan): ModelProvider {
+// For the offline test stage only: it runs the guest half in this process, so it doesn't meet the
+// decision to parse provider streams in a sandbox. Never wire it as a distribution's provider.
+export function inProcessModelProvider(plan: ModelProviderPlan): ModelProvider {
   const send = makeBrokerSend({
     profile: plan.profile,
     readSecret: plan.readSecret,

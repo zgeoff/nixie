@@ -3,13 +3,13 @@ import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
 import type { ProviderEvent } from '../types.ts';
-import { modelProvider } from './model-provider.ts';
+import { inProcessModelProvider } from './in-process-model-provider.ts';
 
 function setupTest(answers: readonly ScriptedAnswer[]) {
   const secret = 'garden-secret-value';
   const scripted = buildScriptedFetch(answers);
 
-  const provider = modelProvider({
+  const provider = inProcessModelProvider({
     profile: {
       api: 'anthropic-messages',
       model: 'claude-haiku-5-5',
@@ -71,7 +71,7 @@ test('it sends the secret only in the key header, and no event holds it', async 
 test('it turns an error the guest throws into one failed event', async () => {
   const ctx = setupTest([]);
 
-  const provider = modelProvider({
+  const provider = inProcessModelProvider({
     profile: {
       api: 'openai-responses',
       model: 'gpt-5',
