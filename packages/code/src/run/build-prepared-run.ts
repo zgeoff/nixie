@@ -54,9 +54,13 @@ function buildShownText(output: CollectedOutput, path: string): string {
 
   const text = new TextDecoder().decode(shown);
 
-  return output.totalBytes > CODE_RUN_LIMITS.shownStreamBytes
-    ? `${text}\n[cut at 32 KiB: the file ${path} holds the whole stream]`
-    : text;
+  if (output.totalBytes <= CODE_RUN_LIMITS.shownStreamBytes) {
+    return text;
+  }
+
+  const kept = output.isCut ? 'the first 1 MiB of the stream' : 'the whole stream';
+
+  return `${text}\n[cut at 32 KiB: the file ${path} holds ${kept}]`;
 }
 
 // A stream past the shown size keeps what the sandbox collected of it, up to its exec cap, as a
