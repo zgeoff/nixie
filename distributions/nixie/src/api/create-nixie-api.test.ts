@@ -1,4 +1,3 @@
-// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
