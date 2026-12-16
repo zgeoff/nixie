@@ -895,3 +895,67 @@ test.each([
 
   expect({ refusals: plan.refusals, links: plan.links }).toStrictEqual({ refusals: [], links: [] });
 });
+
+test.each<{ relinked: string; item: number; keptRow: number; codes: string[] }>([
+  { relinked: 'an item linked twice to a memory', item: 1, keptRow: 1, codes: [] },
+  {
+    relinked: 'a pair whose row names the older record',
+    item: 0,
+    keptRow: 0,
+    codes: ['notebook-record-unexplained'],
+  },
+])('#collectNotebookPlan accounts for $relinked', (relink) => {
+  const source = buildV1NotebookSource(
+    [
+      {
+        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        shortID: 'pondliner1',
+        versions: [
+          {
+            atMs: 1_800_000_000_000,
+            isByOwner: true,
+            isPrivate: false,
+            title: 'Pond liner',
+            body: 'Measure twice.',
+            tags: [],
+          },
+        ],
+      },
+    ],
+    [
+      {
+        fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        to: { memory: 'memory-1' },
+        type: 'related',
+        reason: 'first thought',
+        atMs: 1_800_000_030_000,
+      },
+      {
+        fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+        to: { memory: 'memory-1' },
+        type: 'related',
+        reason: 'second thought',
+        atMs: 1_800_000_040_000,
+      },
+    ],
+  );
+
+  const records = source.records.map((record) =>
+    record.kind === 'notebook.linked' && relink.item !== 0
+      ? {
+          ...record,
+          payload: JSON.stringify({ ...JSON.parse(record.payload), item: relink.item }),
+        }
+      : record,
+  );
+
+  const row = source.links[relink.keptRow];
+
+  const plan = collectNotebookPlan({
+    ...source,
+    records,
+    links: row === undefined ? [] : [{ ...row, from_item: relink.item }],
+  });
+
+  expect(plan.refusals.map((refusal) => refusal.code)).toStrictEqual(relink.codes);
+});

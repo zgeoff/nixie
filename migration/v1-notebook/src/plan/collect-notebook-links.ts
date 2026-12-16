@@ -422,7 +422,12 @@ function collectEndedLinks(
       continue;
     }
 
-    const isReplaced = source.links.some((row) => isLinkRecordOf(record, row));
+    // A later link of the same key replaced it: the kept row names a newer record.
+    const isReplaced = source.links.some(
+      (row) =>
+        isLinkRecordOf(record, row) &&
+        (row.reason_seq === null || record.sequence < row.reason_seq),
+    );
 
     const unlink = unlinks.find(
       (candidate) =>
