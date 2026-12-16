@@ -40,7 +40,7 @@ export type RuleCheck =
 export interface RuleMatchFields {
   readonly tools?: readonly string[];
   readonly effects?: readonly Effect[];
-  readonly contexts?: readonly string[];
+  readonly contexts?: readonly ('conversation' | 'task')[];
   readonly tasks?: readonly string[];
   readonly checks?: readonly RuleCheck[];
   readonly destinations?: readonly string[];
@@ -57,6 +57,17 @@ export interface NixieRule extends RuleMatchFields {
   readonly hasCondition: boolean;
   readonly note?: string;
 }
+
+// What a rule can name: each granted operation, what the assistant's call of it does (null for a host
+// call no rule decides), and the arguments its tool takes (null when no tool declares them).
+export type RuleCatalog = ReadonlyMap<
+  string,
+  {
+    readonly effects: readonly Effect[] | null;
+    readonly isAssistant: boolean;
+    readonly arguments: ReadonlySet<string> | null;
+  }
+>;
 
 // One call of the assistant as the rules read it. A call made outside any task is in the context
 // conversation; task names the job the call runs for, or null.

@@ -1,4 +1,3 @@
-import { match } from 'ts-pattern';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { installNixie } from './install-nixie.ts';
 import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
@@ -183,9 +182,7 @@ function readRules(io: CommandIO): readonly NixieRule[] | null {
   }
 
   for (const warning of parsed.warnings) {
-    io.print(
-      `warning: rule ${warning.ruleID} in ${warning.path}: ${describeWarning(warning.field, warning.action)}`,
-    );
+    io.print(`warning: rule ${warning.ruleID} in ${warning.path}: ${warning.message}`);
   }
 
   if (parsed.rules.length === 0) {
@@ -195,16 +192,4 @@ function readRules(io: CommandIO): readonly NixieRule[] | null {
   }
 
   return parsed.rules;
-}
-
-function describeWarning(field: string, action: 'skipped' | 'dropped' | 'unchecked'): string {
-  return match(action)
-    .with('skipped', () => `this release can't read ${field}, so the allow rule is skipped`)
-    .with('dropped', () => `this release can't read ${field}, so the rule matches without it`)
-    .with(
-      'unchecked',
-      () =>
-        "this release can't check conditions, so the rule never allows, and an ask or a deny asks",
-    )
-    .exhaustive();
 }

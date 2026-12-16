@@ -31,7 +31,11 @@ const checkSchema = z.discriminatedUnion('op', [
 const matchFields = {
   tools: listOf(z.string().min(1)),
   effects: listOf(z.enum(EFFECTS)),
-  contexts: listOf(z.string().min(1)),
+  contexts: listOf(
+    z.enum(['conversation', 'task'], {
+      error: 'a context is conversation or task, the two this release runs calls in',
+    }),
+  ),
   tasks: listOf(z.string().min(1)),
   checks: listOf(checkSchema),
   destinations: listOf(destinationSchema),

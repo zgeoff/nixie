@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { buildMockRuleCall } from '../test-utils/build-mock-rule-call.ts';
 import { parseRuleFiles } from './parse-rule-files.ts';
+import { pickRuleDecision } from './pick-rule-decision.ts';
 
 test('it parses each rule of every file, sorted by ID', () => {
   const parsed = parseRuleFiles(
@@ -89,7 +91,13 @@ test.each(['lift', 'definitions', 'sources'])(
     expect(parsed).toStrictEqual({
       kind: 'parsed',
       rules: [],
-      warnings: [{ path: 'rules/a.yaml', ruleID: 'allow-memory', field, action: 'skipped' }],
+      warnings: [
+        {
+          path: 'rules/a.yaml',
+          ruleID: 'allow-memory',
+          message: `this release can't read ${field}, so the allow rule is skipped`,
+        },
+      ],
     });
   },
 );
@@ -110,7 +118,11 @@ test.each(['ask', 'deny'])(
       kind: 'parsed',
       rules: [{ id: 'hold-memory', outcome, tools: ['memory.remember'], hasCondition: false }],
       warnings: [
-        { path: 'rules/a.yaml', ruleID: 'hold-memory', field: 'sources', action: 'dropped' },
+        {
+          path: 'rules/a.yaml',
+          ruleID: 'hold-memory',
+          message: "this release can't read sources, so the rule matches without it",
+        },
       ],
     });
   },
@@ -130,7 +142,11 @@ test('it skips an allow rule whose except block reads sources, since the block w
     kind: 'parsed',
     rules: [],
     warnings: [
-      { path: 'rules/a.yaml', ruleID: 'allow-memory', field: 'except.sources', action: 'skipped' },
+      {
+        path: 'rules/a.yaml',
+        ruleID: 'allow-memory',
+        message: "this release can't read except.sources, so the allow rule is skipped",
+      },
     ],
   });
 });
@@ -148,7 +164,14 @@ test('it keeps a rule with a condition, marks it, and warns that it cannot check
   expect(parsed).toStrictEqual({
     kind: 'parsed',
     rules: [{ id: 'ask-late', outcome: 'ask', hasCondition: true, note: 'After hours.' }],
-    warnings: [{ path: 'rules/a.yaml', ruleID: 'ask-late', field: 'cel', action: 'unchecked' }],
+    warnings: [
+      {
+        path: 'rules/a.yaml',
+        ruleID: 'ask-late',
+        message:
+          "this release can't check conditions, so the rule never allows, and an ask or a deny asks",
+      },
+    ],
   });
 });
 
@@ -160,11 +183,11 @@ test('it reads tasks, checks, except blocks and an expiry into the rule', () => 
         [
           'ask-deletes:',
           '  outcome: ask',
-          '  effects: [delete]',
+          '  effects: [memory_write]',
           '  checks:',
           '    - { arg: subject, op: in, value: [owner, self] }',
           '  except:',
-          '    - { tasks: [tidy-notes], effects: [delete] }',
+          '    - { tasks: [0b5c9f2e-4d1a-4e8b-9c3f-2a7d6e1b8f40], effects: [memory_write] }',
           "  expires: '2031-05-01T00:00:00Z'",
         ].join('\n'),
       ],
@@ -177,9 +200,9 @@ test('it reads tasks, checks, except blocks and an expiry into the rule', () => 
       {
         id: 'ask-deletes',
         outcome: 'ask',
-        effects: ['delete'],
+        effects: ['memory_write'],
         checks: [{ arg: 'subject', op: 'in', value: ['owner', 'self'] }],
-        except: [{ tasks: ['tidy-notes'], effects: ['delete'] }],
+        except: [{ tasks: ['0b5c9f2e-4d1a-4e8b-9c3f-2a7d6e1b8f40'], effects: ['memory_write'] }],
         expiresAtMs: Date.UTC(2031, 4, 1),
         hasCondition: false,
       },
@@ -187,3 +210,190 @@ test('it reads tasks, checks, except blocks and an expiry into the rule', () => 
     warnings: [],
   });
 });
+
+test.each(['ask', 'deny'])(
+  "it drops a %s rule's except block that reads sources, so the rule still applies to the calls it named",
+  (outcome) => {
+    const parsed = parseRuleFiles(
+      new Map([
+        [
+          'rules/a.yaml',
+          `hold-memory:\n  outcome: ${outcome}\n  effects: [memory_write]\n  except:\n    - sources: [owner]\n`,
+        ],
+      ]),
+    );
+
+    expect(parsed).toStrictEqual({
+      kind: 'parsed',
+      rules: [{ id: 'hold-memory', outcome, effects: ['memory_write'], hasCondition: false }],
+      warnings: [
+        {
+          path: 'rules/a.yaml',
+          ruleID: 'hold-memory',
+          message:
+            "this release can't read sources in an except block, so the block is dropped and the rule applies to those calls too",
+        },
+      ],
+    });
+  },
+);
+
+test.each([
+  ['a misspelled context', 'deny-notes:\n  outcome: deny\n  contexts: [conversaton]\n'],
+  [
+    'a misspelled context in an except block',
+    'allow-notes:\n  outcome: allow\n  effects: [write]\n  except:\n    - contexts: [conversaton]\n',
+  ],
+  [
+    "v1's coding context, which this release doesn't have",
+    'ask-code:\n  outcome: ask\n  contexts: [coding]\n',
+  ],
+])('it refuses a rules file with %s, as v1 did', (_title, text) => {
+  expect(parseRuleFiles(new Map([['rules/bad.yaml', text]]))).toStrictEqual({
+    kind: 'refused',
+    problems: [
+      {
+        path: 'rules/bad.yaml',
+        reason: expect.stringMatching(
+          /contexts\.0: a context is conversation or task, the two this release runs calls in$/u,
+        ),
+      },
+    ],
+  });
+});
+
+test.each([
+  [
+    "a deny naming v1's memory.unpin",
+    'deny-unpin:\n  outcome: deny\n  tools: [memory.unpin]\n',
+    'deny-unpin: tools names memory.unpin, which no operation of this release is called; this release unpins with memory.pin, so name memory.pin with the check { arg: isPinned, op: eq, value: false }',
+  ],
+  [
+    'an ask naming a tool no release has',
+    'ask-shred:\n  outcome: ask\n  tools: [notebook.shred]\n',
+    'ask-shred: tools names notebook.shred, which no operation of this release is called; name an operation the grants list, such as notebook.write',
+  ],
+  [
+    "an allow whose except block names v1's reminder.snooze",
+    'allow-schedule:\n  outcome: allow\n  effects: [schedule]\n  except:\n    - tools: [reminder.snooze]\n',
+    'allow-schedule: except block 1: tools names reminder.snooze, which no operation of this release is called; this release moves a reminder with reminders.reschedule, so name that',
+  ],
+  [
+    "a deny checking v1's itemID, which this release calls item",
+    'deny-pin:\n  outcome: deny\n  tools: [memory.pin]\n  checks:\n    - { arg: itemID, op: eq, value: m1 }\n',
+    'deny-pin: checks the argument itemID, which no operation the rule can match takes; they take isPinned, item, version',
+  ],
+  [
+    "a deny naming v1's task definition",
+    'deny-garden:\n  outcome: deny\n  tasks: [garden-plan]\n',
+    "deny-garden: tasks names garden-plan, but this release names a task by its job's ID, and v1's task names never match one; name the job's ID, or use contexts: [task] for every task",
+  ],
+])(
+  'it refuses %s, which would let the call run, and says what to write instead',
+  (_title, text, reason) => {
+    expect(parseRuleFiles(new Map([['rules/v1.yaml', text]]))).toStrictEqual({
+      kind: 'refused',
+      problems: [{ path: 'rules/v1.yaml', reason }],
+    });
+  },
+);
+
+test("it reads v1's renamed reminder and history tools as their operations, and warns", () => {
+  const parsed = parseRuleFiles(
+    new Map([
+      [
+        'rules/v1.yaml',
+        'deny-reminders:\n  outcome: deny\n  tools: [reminder.set, notebook.read_history]\n',
+      ],
+    ]),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'parsed',
+    rules: [
+      {
+        id: 'deny-reminders',
+        outcome: 'deny',
+        tools: ['reminders.set', 'notebook.versions'],
+        hasCondition: false,
+      },
+    ],
+    warnings: [
+      {
+        path: 'rules/v1.yaml',
+        ruleID: 'deny-reminders',
+        message: "reminder.set is v1's name for reminders.set, so the rule names reminders.set",
+      },
+      {
+        path: 'rules/v1.yaml',
+        ruleID: 'deny-reminders',
+        message:
+          "notebook.read_history is v1's name for notebook.versions, so the rule names notebook.versions",
+      },
+    ],
+  });
+});
+
+test('it keeps an allow naming a tool this release lacks, which only allows less, and warns', () => {
+  const parsed = parseRuleFiles(
+    new Map([
+      ['rules/v1.yaml', 'allow-folds:\n  outcome: allow\n  tools: [memory.set_fold, memory.pin]\n'],
+    ]),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'parsed',
+    rules: [
+      {
+        id: 'allow-folds',
+        outcome: 'allow',
+        tools: ['memory.set_fold', 'memory.pin'],
+        hasCondition: false,
+      },
+    ],
+    warnings: [
+      {
+        path: 'rules/v1.yaml',
+        ruleID: 'allow-folds',
+        message:
+          'tools names memory.set_fold, which no operation of this release is called; this release has no topic folds, so remove the name, so that part never matches',
+      },
+    ],
+  });
+});
+
+test.each([
+  ['ask', { kind: 'hold', reason: 'the rule hold-memory asks before memory.remember' }],
+  ['deny', { kind: 'deny', reason: 'the rule hold-memory refuses memory.remember' }],
+] as const)(
+  'it lets a %s rule whose except block reads sources still stop a memory write that an allow rule covers',
+  (outcome, decision) => {
+    const parsed = parseRuleFiles(
+      new Map([
+        [
+          'rules/a.yaml',
+          [
+            'allow-memory:',
+            '  outcome: allow',
+            '  effects: [memory_write]',
+            'hold-memory:',
+            `  outcome: ${outcome}`,
+            '  effects: [memory_write]',
+            '  except:',
+            '    - sources: [owner]',
+          ].join('\n'),
+        ],
+      ]),
+    );
+
+    const rules = parsed.kind === 'parsed' ? parsed.rules : [];
+
+    const call = buildMockRuleCall({
+      operation: 'memory.remember',
+      effects: ['memory_write'],
+      input: { text: 'The owner keeps bees.', subject: 'owner' },
+    });
+
+    expect(pickRuleDecision(rules, call)).toStrictEqual(decision);
+  },
+);

@@ -1,8 +1,9 @@
 import type { Decision, Policy, PolicyCall } from '@heynixie/core';
-import { nixieAssistantEffects, nixieGrants } from '../build-nixie-features.ts';
+import { nixieGrants } from '../build-nixie-features.ts';
 import type { NixieOperations } from '../build-nixie-features.ts';
+import { nixieRuleCatalog } from './nixie-rule-catalog.ts';
 import { pickRuleDecision } from './pick-rule-decision.ts';
-import type { Effect, NixieRule } from './types.ts';
+import type { NixieRule } from './types.ts';
 
 // The grants decide who may call what. Within them the owner's calls run, as the owner's own
 // actions did in v1, and the owner's rules decide each tool call of the assistant.
@@ -22,14 +23,16 @@ export function pickNixieDecision(
     return { kind: 'allow' };
   }
 
-  const effects = findAssistantEffects(call.operation);
+  const entry = nixieRuleCatalog.get(call.operation);
 
-  if (call.actor.role !== 'assistant' || effects === undefined) {
+  if (call.actor.role !== 'assistant' || entry === undefined || !entry.isAssistant) {
     return {
       kind: 'deny',
       reason: `no grant of the role ${call.actor.role} names ${call.operation}`,
     };
   }
+
+  const effects = entry.effects;
 
   if (effects === null) {
     return { kind: 'allow' };
@@ -45,11 +48,4 @@ export function pickNixieDecision(
     input: call.input,
     nowMs: call.nowMs,
   });
-}
-
-const assistantEffects: Readonly<Record<string, readonly Effect[] | null>> = nixieAssistantEffects;
-
-// undefined for an operation outside the assistant's grant.
-function findAssistantEffects(operation: string): readonly Effect[] | null | undefined {
-  return Object.hasOwn(assistantEffects, operation) ? assistantEffects[operation] : undefined;
 }

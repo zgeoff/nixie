@@ -1,22 +1,22 @@
 import { isRecord } from '@zgeoff/std';
 import type { z } from 'zod';
+import { collectRuleIssues } from './collect-rule-issues.ts';
+import type { RuleIssues } from './collect-rule-issues.ts';
+import { nixieRuleCatalog } from './nixie-rule-catalog.ts';
 import { RULE_FIELD_NAMES, rulesFileSchema } from './rules-file-schema.ts';
 import type { RuleBody } from './rules-file-schema.ts';
-import type { NixieRule, RuleMatchFields } from './types.ts';
+import type { NixieRule } from './types.ts';
 
 export interface RuleFileProblem {
   readonly path: string;
   readonly reason: string;
 }
 
-// A field this release can't read. An allow rule that holds one is skipped whole, so it matches
-// nothing; an ask or deny rule drops the field and keeps the rest, so it matches more. A condition
-// stays, and reads as one that errors: an allow rule never matches on it, and an ask or a deny asks.
+// What nixie did with a part of a rule it can't read or match, in words for the owner.
 export interface RuleFileWarning {
   readonly path: string;
   readonly ruleID: string;
-  readonly field: string;
-  readonly action: 'skipped' | 'dropped' | 'unchecked';
+  readonly message: string;
 }
 
 export type ParsedRuleFiles =
@@ -92,14 +92,37 @@ function parseRuleFile(path: string, text: string): ParsedRuleFiles {
 
   const kept = Object.entries(result.data).filter(([id]) => !stripped.skippedIDs.has(id));
 
+  const read = kept.map(([id, body]) => ({
+    id,
+    body,
+    issues: collectRuleIssues(id, body, nixieRuleCatalog),
+  }));
+
+  const problems = read.flatMap((rule) => rule.issues.problems.map((reason) => ({ path, reason })));
+
+  if (problems.length > 0) {
+    return { kind: 'refused', problems };
+  }
+
   const unchecked = kept
     .filter(([, body]) => body.cel !== undefined)
-    .map(([ruleID]) => ({ path, ruleID, field: 'cel', action: 'unchecked' }) as const);
+    .map(([ruleID]) => ({
+      path,
+      ruleID,
+      message:
+        "this release can't check conditions, so the rule never allows, and an ask or a deny asks",
+    }));
 
   return {
     kind: 'parsed',
-    rules: kept.map(([id, body]) => toRule(id, body)),
-    warnings: [...stripped.warnings, ...unchecked],
+    rules: read.map((rule) => toRule(rule.id, rule.body, rule.issues)),
+    warnings: [
+      ...stripped.warnings,
+      ...read.flatMap((rule) =>
+        rule.issues.warnings.map((message) => ({ path, ruleID: rule.id, message })),
+      ),
+      ...unchecked,
+    ],
   };
 }
 
@@ -131,22 +154,18 @@ function stripUnreadFields(
   const kept: Record<string, unknown> = {};
 
   for (const [ruleID, body] of Object.entries(yaml)) {
-    const unread = isRecord(body) ? collectUnreadFields(body) : [];
-
-    if (!isRecord(body) || unread.length === 0) {
+    if (!isRecord(body)) {
       kept[ruleID] = body;
       continue;
     }
 
-    const action = body['outcome'] === 'allow' ? 'skipped' : 'dropped';
+    const stripped = stripRule(body);
 
-    warnings.push(...unread.map((field) => ({ path, ruleID, field, action }) as const));
+    warnings.push(...stripped.messages.map((message) => ({ path, ruleID, message })));
 
-    kept[ruleID] = Object.fromEntries(
-      Object.entries(body).filter(([field]) => !unread.includes(field)),
-    );
+    kept[ruleID] = stripped.body;
 
-    if (action === 'skipped') {
+    if (stripped.isSkipped) {
       skippedIDs.add(ruleID);
     }
   }
@@ -154,29 +173,58 @@ function stripUnreadFields(
   return { yaml: kept, warnings, skippedIDs };
 }
 
-// No call here says where its content came from, so a rule's sources field is read as a field
-// this release does not know.
+// No call here says where its content came from, so sources is a field this release can't read.
 const UNREAD_FIELDS: ReadonlySet<string> = new Set(['sources']);
 
-// An except block on an allow rule carves calls out, so a block field it can't read would let the
-// rule allow more: that rule is skipped too. On an ask or a deny, such a block only skips less.
-function collectUnreadFields(body: Readonly<Record<string, unknown>>): string[] {
+// An allow rule that holds a field it can't read, in itself or in an except block, is skipped, so
+// it allows nothing. An ask or a deny drops such a field, so it matches more, and drops an except
+// block that holds one, since the block would carve out more than the owner wrote.
+function stripRule(body: Readonly<Record<string, unknown>>): {
+  readonly body: Readonly<Record<string, unknown>>;
+  readonly messages: readonly string[];
+  readonly isSkipped: boolean;
+} {
+  const isAllow = body['outcome'] === 'allow';
+
   const own = Object.keys(body).filter(
     (field) => !RULE_FIELD_NAMES.has(field) || UNREAD_FIELDS.has(field),
   );
 
-  const blocks = Array.isArray(body['except']) ? body['except'] : [];
+  const blocks: readonly unknown[] = Array.isArray(body['except']) ? body['except'] : [];
 
-  const inBlocks =
-    body['outcome'] === 'allow' &&
-    blocks.some(
-      (block: unknown) =>
-        isRecord(block) && Object.keys(block).some((field) => UNREAD_FIELDS.has(field)),
-    )
-      ? ['except.sources']
-      : [];
+  const unreadBlocks = blocks.filter(
+    (block) => isRecord(block) && Object.keys(block).some((field) => UNREAD_FIELDS.has(field)),
+  );
 
-  return [...own, ...inBlocks];
+  if (isAllow) {
+    const fields = [...own, ...(unreadBlocks.length > 0 ? ['except.sources'] : [])];
+
+    return {
+      body: Object.fromEntries(Object.entries(body).filter(([field]) => !own.includes(field))),
+      messages: fields.map(
+        (field) => `this release can't read ${field}, so the allow rule is skipped`,
+      ),
+      isSkipped: fields.length > 0,
+    };
+  }
+
+  const keptBlocks = blocks.filter((block) => !unreadBlocks.includes(block));
+
+  const rest = Object.fromEntries(
+    Object.entries(body).filter(([field]) => !own.includes(field) && field !== 'except'),
+  );
+
+  return {
+    body: keptBlocks.length === 0 ? rest : { ...rest, except: keptBlocks },
+    messages: [
+      ...own.map((field) => `this release can't read ${field}, so the rule matches without it`),
+      ...unreadBlocks.map(
+        () =>
+          "this release can't read sources in an except block, so the block is dropped and the rule applies to those calls too",
+      ),
+    ],
+    isSkipped: false,
+  };
 }
 
 function formatIssue(issue: z.core.$ZodIssue): string {
@@ -185,31 +233,14 @@ function formatIssue(issue: z.core.$ZodIssue): string {
   return at.length === 0 ? issue.message : `${at}: ${issue.message}`;
 }
 
-function toRule(id: string, body: RuleBody): NixieRule {
+function toRule(id: string, body: RuleBody, issues: RuleIssues): NixieRule {
   return {
     id,
     outcome: body.outcome,
-    ...toMatchFields(body),
-    ...(body.except === undefined
-      ? {}
-      : { except: body.except.map((block) => toMatchFields(block)) }),
+    ...issues.fields,
+    ...(issues.except === undefined ? {} : { except: issues.except }),
     ...(body.expires === undefined ? {} : { expiresAtMs: Date.parse(body.expires) }),
     hasCondition: body.cel !== undefined,
     ...(body.note === undefined ? {} : { note: body.note }),
-  };
-}
-
-// The match fields as the schema reads them, where a field it didn't find is undefined.
-type ParsedFields = { readonly [Key in keyof RuleMatchFields]?: RuleMatchFields[Key] | undefined };
-
-function toMatchFields(fields: ParsedFields): RuleMatchFields {
-  return {
-    ...(fields.tools === undefined ? {} : { tools: fields.tools }),
-    ...(fields.effects === undefined ? {} : { effects: fields.effects }),
-    ...(fields.contexts === undefined ? {} : { contexts: fields.contexts }),
-    ...(fields.tasks === undefined ? {} : { tasks: fields.tasks }),
-    ...(fields.checks === undefined ? {} : { checks: fields.checks }),
-    ...(fields.destinations === undefined ? {} : { destinations: fields.destinations }),
-    ...(fields.vaultGroups === undefined ? {} : { vaultGroups: fields.vaultGroups }),
   };
 }

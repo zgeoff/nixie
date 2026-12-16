@@ -1,0 +1,46 @@
+// v1's tools that this release names another way, or doesn't have. A rules file copied from v1 can
+// name them, so each says what a rule should name instead.
+export const V1_TOOL_NAMES: Readonly<
+  Record<
+    string,
+    | { readonly kind: 'renamed'; readonly operation: string }
+    | { readonly kind: 'gone'; readonly fix: string }
+  >
+> = {
+  'reminder.set': { kind: 'renamed', operation: 'reminders.set' },
+  'reminder.list': { kind: 'renamed', operation: 'reminders.list' },
+  'reminder.cancel': { kind: 'renamed', operation: 'reminders.cancel' },
+  'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
+  'reminder.update': {
+    kind: 'gone',
+    fix: 'this release moves a reminder with reminders.reschedule, so name that',
+  },
+  'reminder.snooze': {
+    kind: 'gone',
+    fix: 'this release moves a reminder with reminders.reschedule, so name that',
+  },
+  'reminder.skip': {
+    kind: 'gone',
+    fix: 'this release has no skip; reminders.reschedule moves a reminder, so name that or remove the name',
+  },
+  'memory.unpin': {
+    kind: 'gone',
+    fix: 'this release unpins with memory.pin, so name memory.pin with the check { arg: isPinned, op: eq, value: false }',
+  },
+  'memory.retopic': {
+    kind: 'gone',
+    fix: 'this release moves an item to another topic with memory.edit, so name that',
+  },
+  'memory.set_fold': { kind: 'gone', fix: 'this release has no topic folds, so remove the name' },
+  'memory.list_unused': {
+    kind: 'gone',
+    fix: 'this release has no list of unused items, so remove the name',
+  },
+  'notebook.check': { kind: 'gone', fix: 'this release has no link check, so remove the name' },
+  'notebook.edit_checklist': {
+    kind: 'gone',
+    fix: 'this release has no checklists and changes a note with notebook.edit, so name that',
+  },
+  'notebook.unlink': { kind: 'gone', fix: 'this release has no unlink, so remove the name' },
+  'notebook.walk': { kind: 'gone', fix: 'this release has no link walk, so remove the name' },
+};
