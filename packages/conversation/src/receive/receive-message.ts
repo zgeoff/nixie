@@ -2,7 +2,6 @@ import type { WriteTx } from '@heynixie/core';
 import invariant from 'tiny-invariant';
 import { MESSAGE_SUBJECT_TYPE, RECEIVED_KIND } from '../constants.ts';
 import type { MessagePayload, Received, ReceivedItem, ReceivedOpen } from '../types.ts';
-import { digestDeliveryKey } from './digest-delivery-key.ts';
 
 // Runs in the caller's transaction. A repeat of a key the sender already delivered appends
 // nothing and returns the first receipt, even after that message was forgotten.
@@ -11,7 +10,7 @@ export function receiveMessage(tx: WriteTx, sender: string, item: ReceivedItem):
     throw new Error(`${sender} delivered an item with an empty key or text`);
   }
 
-  const keyDigest = digestDeliveryKey(item.key);
+  const keyDigest = tx.fingerprint(item.key);
 
   const delivered = tx.get(
     'SELECT message_id FROM conversation_deliveries WHERE sender = ? AND key_digest = ?',

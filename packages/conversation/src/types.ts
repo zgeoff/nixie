@@ -92,7 +92,7 @@ export interface MessagePayload {
   readonly text: string;
 }
 
-// Kept in the clear after erasure. It holds the sender's name and a digest of its key, never words.
+// Kept in the clear after erasure. It holds the sender's name and a keyed fingerprint of its key, never words.
 export interface ReceivedOpen {
   readonly sender: string;
   readonly keyDigest: string;

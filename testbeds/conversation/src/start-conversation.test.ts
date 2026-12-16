@@ -624,3 +624,26 @@ test.each([0, 501, 1.5])('it refuses a page limit of %p', async (limit) => {
     issue: 'set limit to a whole number from 1 to 500',
   });
 });
+
+test('it stores a delivery key digest that nobody can compute from the key alone', async () => {
+  const ctx = setupTest();
+
+  const host = await ctx.startHost(conversation());
+
+  await host.client.call('garden.send', {
+    key: 'probe/7',
+    text: 'Soil is dry in bed 3',
+    noteID: crypto.randomUUID(),
+    failAfter: false,
+  });
+
+  const received = host.running.history({}).find((event) => event.kind === 'conversation.received');
+
+  const plainDigests = [
+    new Bun.CryptoHasher('sha256').update('probe/7').digest('hex'),
+    new Bun.CryptoHasher('sha256').update(Buffer.from('probe/7', 'utf16le')).digest('hex'),
+  ];
+
+  expect(plainDigests).not.toContain(received?.open?.['keyDigest']);
+  expect(received?.open?.['keyDigest']).toBeString();
+});

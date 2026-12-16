@@ -27,7 +27,7 @@ export const conversationSchema: Schema = {
         ) STRICT`,
 
         // Kept when a message is forgotten, so a sender's retry still gets its first receipt. The
-        // key is a digest because a sender may put words of its own in it.
+        // key is a keyed fingerprint, so nobody without the key ring can test a guessed key against it.
         `CREATE TABLE conversation_deliveries (
           sender TEXT NOT NULL,
           key_digest TEXT NOT NULL,
