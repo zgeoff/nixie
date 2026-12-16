@@ -137,11 +137,11 @@ test('it reaches no model, harness, evaluator, chat or voice package', () => {
   const reached = ['@heynixie/distribution-headless'];
 
   for (const name of reached) {
-    for (const dependency of workspace.get(name) ?? []) {
-      if (!reached.includes(dependency)) {
-        reached.push(dependency);
-      }
-    }
+    const unseen = (workspace.get(name) ?? []).filter(
+      (dependency) => !reached.includes(dependency),
+    );
+
+    reached.push(...unseen);
   }
 
   expect(reached.toSorted()).toStrictEqual([

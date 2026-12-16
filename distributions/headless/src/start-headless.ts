@@ -5,7 +5,6 @@ import { plan, start } from '@heynixie/runtime';
 
 const policy = fixedPolicy({ 'mail.send': 'allow', 'mail.sent': 'allow' }, 'deny');
 
-// Mail on a clock with no model.
 export function startHeadless(clock: Clock) {
   const store = memoryStore();
   const outbox = openFakeOutbox();

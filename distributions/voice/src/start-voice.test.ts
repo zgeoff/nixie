@@ -134,8 +134,18 @@ test('it serves the same notebook with no voice package assembled', async () => 
 
   await store.close();
 
-  expect(typed.kind).toBe('done');
-  expect(program.kind).toBe('stopped');
+  expect({ typed, program }).toStrictEqual({
+    typed: {
+      kind: 'done',
+      steps: [expect.objectContaining({ operation: 'notebook.search', outcome: 'done' })],
+      result: [{ id: 'note-orchard', title: 'Prune the pear trees', tag: 'orchard' }],
+    },
+    program: {
+      kind: 'stopped',
+      steps: [expect.objectContaining({ operation: 'voice.hangUp', outcome: 'failed' })],
+      reason: 'unavailable operation voice.hangUp',
+    },
+  });
 
   expect(app.owner.activity().map((entry) => `${entry.operation}:${entry.outcome}`)).toStrictEqual([
     'notebook.search:done',

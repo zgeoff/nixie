@@ -1,19 +1,24 @@
 import { expect, test } from 'bun:test';
 import { buildTestFeature } from './build-test-feature.ts';
 
-test('it keeps each label the write receives and returns the count', async () => {
-  const shelf = buildTestFeature('shelf');
-
-  const ctx = {
-    attempt: 'a1',
-    runId: 'r1',
-    actor: { id: 'ada', role: 'owner' },
-    signal: AbortSignal.timeout(1000),
+function setupTest() {
+  return {
+    shelf: buildTestFeature('shelf'),
+    run: {
+      attempt: 'a1',
+      runId: 'r1',
+      actor: { id: 'ada', role: 'owner' },
+      signal: new AbortController().signal,
+    },
   };
+}
 
-  const result = await shelf.ops.write.run({ label: 'seed tray' }, ctx);
+test('it keeps each label the write receives and returns the count', async () => {
+  const ctx = setupTest();
 
-  expect({ result, written: shelf.written }).toStrictEqual({
+  const result = await ctx.shelf.ops.write.run({ label: 'seed tray' }, ctx.run);
+
+  expect({ result, written: ctx.shelf.written }).toStrictEqual({
     result: { count: 1 },
     written: ['seed tray'],
   });

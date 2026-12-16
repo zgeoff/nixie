@@ -21,12 +21,12 @@ export function start<L extends Leaf>(planned: Plan<L>): Server<PlannedApp<L>> {
 
     // each worker keeps the grant that was checked, even when its own list changes later
     const workers = planned.workers.map((worker) => ({
-      attach: worker.attach,
+      worker,
       grant: Object.freeze([...worker.grant]),
     }));
 
-    for (const worker of workers) {
-      app.forActor({ id: 'grant-check', role: 'worker' }, worker.grant);
+    for (const entry of workers) {
+      app.forActor({ id: 'grant-check', role: 'worker' }, entry.grant);
     }
 
     await openResource(life, planned.store);
@@ -35,10 +35,10 @@ export function start<L extends Leaf>(planned: Plan<L>): Server<PlannedApp<L>> {
       await openResource(life, resource);
     }
 
-    for (const worker of workers) {
+    for (const entry of workers) {
       await life.take((signal) =>
-        worker.attach(
-          { forActor: (actor) => app.forActor(actor, worker.grant), admit: life.run },
+        entry.worker.attach(
+          { forActor: (actor) => app.forActor(actor, entry.grant), admit: life.run },
           signal,
         ),
       );

@@ -248,3 +248,32 @@ test('it refuses to start a plan a second time and opens nothing', async () => {
     events: ['open store', 'close store'],
   });
 });
+
+test('it attaches each worker through the worker object it was given', async () => {
+  const ctx = setupTest();
+
+  const door = {
+    grant: [],
+    label: 'door',
+    attach() {
+      ctx.events.push(`attach ${this.label}`);
+
+      return { close: () => null };
+    },
+  };
+
+  const leaf = { ...buildTestFeature('shelf'), workers: [door] };
+
+  const server = start(
+    plan({ store: ctx.resource('store'), policy: () => 'allow', features: [leaf] }),
+  );
+
+  await server.ready;
+
+  const report = await server.stop();
+
+  expect({ report, events: ctx.events }).toStrictEqual({
+    report: { ok: true, cleanupErrors: [] },
+    events: ['open store', 'attach door', 'close store'],
+  });
+});

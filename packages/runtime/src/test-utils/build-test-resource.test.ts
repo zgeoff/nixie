@@ -1,21 +1,29 @@
 import { expect, test } from 'bun:test';
 import { buildTestResource } from './build-test-resource.ts';
 
-test('it records an open and a close in order', async () => {
+function setupTest() {
   const events: string[] = [];
-  const lamp = buildTestResource('lamp', events);
 
-  await lamp.open();
+  return {
+    events,
+    lamp: buildTestResource('lamp', events),
+    brokenLamp: buildTestResource('lamp', events, true),
+  };
+}
 
-  lamp.close();
+test('it records an open and a close in order', async () => {
+  const ctx = setupTest();
 
-  expect(events).toStrictEqual(['open lamp', 'close lamp']);
+  await ctx.lamp.open();
+
+  ctx.lamp.close();
+
+  expect(ctx.events).toStrictEqual(['open lamp', 'close lamp']);
 });
 
 test('it fails an open it was built to fail and records nothing', () => {
-  const events: string[] = [];
-  const lamp = buildTestResource('lamp', events, true);
+  const ctx = setupTest();
 
-  expect(lamp.open()).rejects.toThrow('lamp failed to open');
-  expect(events).toStrictEqual([]);
+  expect(ctx.brokenLamp.open()).rejects.toThrow('lamp failed to open');
+  expect(ctx.events).toStrictEqual([]);
 });
