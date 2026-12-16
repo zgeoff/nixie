@@ -85,6 +85,16 @@ changed, or that missed an event while it was not installed, each in its own sav
 the version and the kinds each projection lists in `events_projections`. Change a projection's
 `version` whenever its kinds, its `apply` or its tables change.
 
+## What the root key protects
+
+The root key protects the content of events: the log stores each payload and attachment sealed. It
+doesn't protect the projections. A projection's rows hold live content as plaintext, such as the
+text of each conversation message and each reminder, and so does any other row a feature derives
+from an event. Anyone who can read the store files can read that live content without the root key.
+Erasure still removes it: `forget` deletes the rows, and `scrub` clears the freed pages and the
+write-ahead log. Protect the store files with the disk and file permissions of the host that runs
+nixie.
+
 ## Key ring
 
 Bind the key ring when the store is created, with `log.bindKeyRing(sql)`. `bindKeyRing` throws when
