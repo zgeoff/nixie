@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '../types.ts';
 import { findDraftIssue, isJsonObject } from './find-draft-issue.ts';
+
+// Builds an object that nests the given number of objects, the outermost included.
+function setupTest(depth: number) {
+  const nested = Array.from({ length: depth - 1 }).reduce<JsonObject>((inner) => ({ inner }), {});
+
+  return { nested };
+}
 
 test.each([
   ['a nested object', { text: 'x', nested: { list: [1, true, null, 'y'] } }, true],
@@ -62,3 +70,31 @@ test.each(['notes.written', 'history.owner_message', 'history.model.reply', 'cor
     expect(findDraftIssue(draft)).toBeUndefined();
   },
 );
+
+test.each([
+  ['at the 100-level limit', 100, true],
+  ['one level past the limit', 101, false],
+  ['50,000 levels deep', 50_000, false],
+])(
+  '#isJsonObject answers an object nested %s without overflowing the stack',
+  (_name, depth, expected) => {
+    const ctx = setupTest(depth);
+
+    expect(isJsonObject(ctx.nested)).toBe(expected);
+  },
+);
+
+test('#findDraftIssue refuses a payload nested 50,000 levels deep', () => {
+  const ctx = setupTest(50_000);
+
+  expect(
+    findDraftIssue({
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { deep: ctx.nested },
+    }),
+  ).toBe('set payload to a plain JSON object');
+});

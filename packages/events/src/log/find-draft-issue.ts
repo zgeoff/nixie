@@ -55,6 +55,10 @@ export function isJsonObject(value: unknown): value is JsonObject {
   return isJsonValueWithin(value, new Set()) && isPlainObject(value);
 }
 
+// Objects and arrays may nest this deep, the outermost included. The check recurses, and so does
+// JSON.stringify, so a deeper value would overflow the stack instead of being refused.
+const MAX_JSON_DEPTH = 100;
+
 // Tracks the objects and arrays above the value, because a value that contains itself has no JSON
 // form and would recurse forever.
 function isJsonValueWithin(value: unknown, ancestors: Set<unknown>): value is JsonValue {
@@ -66,7 +70,7 @@ function isJsonValueWithin(value: unknown, ancestors: Set<unknown>): value is Js
     return Number.isFinite(value);
   }
 
-  if (ancestors.has(value)) {
+  if (ancestors.has(value) || ancestors.size >= MAX_JSON_DEPTH) {
     return false;
   }
 
