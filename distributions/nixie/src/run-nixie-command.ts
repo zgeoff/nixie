@@ -33,7 +33,8 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   }
 
   // An empty folder means unset, as in v1.
-  const encoderDir = io.env['NIXIE_ENCODER_DIR'] || undefined;
+  const encoderSetting = io.env['NIXIE_ENCODER_DIR'];
+  const encoderDir = encoderSetting === '' ? undefined : encoderSetting;
 
   const config: NixieConfig = {
     dataPath,
