@@ -334,6 +334,28 @@ test("it reads v1's renamed reminder and history tools as their operations, and 
   });
 });
 
+test("it reads v1's renamed task and skill tools as their operations", () => {
+  const parsed = parseRuleFiles(
+    new Map([
+      [
+        'rules/v1.yaml',
+        'ask-tasks:\n  outcome: ask\n  tools: [task.start, task.define, skill.write, time.now]\n',
+      ],
+    ]),
+  );
+
+  expect(parsed).toMatchObject({
+    kind: 'parsed',
+    rules: [
+      {
+        id: 'ask-tasks',
+        outcome: 'ask',
+        tools: ['tasks.start', 'tasks.schedule', 'skills.write', 'time.now'],
+      },
+    ],
+  });
+});
+
 test('it keeps an allow naming a tool this release lacks, which only allows less, and warns', () => {
   const parsed = parseRuleFiles(
     new Map([
