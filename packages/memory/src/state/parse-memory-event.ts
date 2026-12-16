@@ -21,18 +21,32 @@ export function parseMemoryEvent(kind: string, payload: JsonObject): Parsed<Memo
         return invalid(kind, 'isPinned');
       }
 
+      const version = payload['version'];
+
+      if (version !== undefined && !isLaterVersion(version)) {
+        return invalid(kind, 'version');
+      }
+
       return content.kind === 'invalid'
         ? content
         : {
             kind: 'valid',
-            input: { kind: named, payload: { itemID, isPinned, ...content.input } },
+            input: {
+              kind: named,
+              payload: {
+                itemID,
+                isPinned,
+                ...content.input,
+                ...(version === undefined ? {} : { version }),
+              },
+            },
           };
     })
     .with('memory.edited', (named) => {
       const version = payload['version'];
       const content = parseItemContent(kind, payload);
 
-      if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 2) {
+      if (!isLaterVersion(version)) {
         return invalid(kind, 'version');
       }
 
@@ -67,4 +81,8 @@ export function parseMemoryEvent(kind: string, payload: JsonObject): Parsed<Memo
 
 function invalid(kind: string, field: string): { kind: 'invalid'; issue: string } {
   return { kind: 'invalid', issue: `${kind} needs a valid ${field}` };
+}
+
+function isLaterVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 2;
 }

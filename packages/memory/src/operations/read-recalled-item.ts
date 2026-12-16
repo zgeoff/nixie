@@ -52,7 +52,20 @@ export function readRecalledItem(
   };
 }
 
+// The versions before the first one the item holds were removed before it arrived here.
 function readHistory(tx: WriteTx, itemID: string): readonly HistoryVersion[] {
+  const kept = readKeptVersions(tx, itemID);
+  const first = kept[0]?.version ?? 1;
+
+  const removed = Array.from({ length: first - 1 }, (_unused, index) => ({
+    version: index + 1,
+    isRemoved: true as const,
+  }));
+
+  return [...removed, ...kept];
+}
+
+function readKeptVersions(tx: WriteTx, itemID: string): readonly HistoryVersion[] {
   return tx
     .all(
       'SELECT version, event_id, at_ms, actor_id FROM memory_versions WHERE item_id = ? ORDER BY version',
@@ -69,6 +82,7 @@ function readHistory(tx: WriteTx, itemID: string): readonly HistoryVersion[] {
       return [
         {
           version: Number(row['version']),
+          isRemoved: false as const,
           atMs: Number(row['at_ms']),
           actorID,
           text: readItemContent(tx, eventID)?.text ?? null,

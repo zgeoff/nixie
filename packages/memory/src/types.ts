@@ -79,6 +79,10 @@ export interface ItemContent extends Labels {
 export interface RememberedPayload extends ItemContent {
   readonly itemID: string;
   readonly isPinned: boolean;
+
+  // The item's first version when an import begins it past 1, because the source removed the
+  // versions before it. Absent means 1; a live remember never sets it.
+  readonly version?: number;
 }
 
 export interface EditedPayload extends ItemContent {
@@ -191,14 +195,19 @@ export interface ShownSource {
   readonly isForgotten: boolean;
 }
 
-export interface HistoryVersion {
-  readonly version: number;
-  readonly atMs: number;
-  readonly actorID: string;
+// A removed version is one the item's source dropped before it reached this install, so nothing
+// of it remains to read.
+export type HistoryVersion =
+  | {
+      readonly version: number;
+      readonly isRemoved: false;
+      readonly atMs: number;
+      readonly actorID: string;
 
-  // null once the version's text can no longer be read
-  readonly text: string | null;
-}
+      // null once the version's text can no longer be read
+      readonly text: string | null;
+    }
+  | { readonly version: number; readonly isRemoved: true };
 
 export interface RecalledItem extends Labels {
   readonly itemID: string;

@@ -6,7 +6,6 @@ import { start } from '@heynixie/core';
 import { stageImport } from '@heynixie/core/import';
 import { importEvents } from '@heynixie/events/import';
 import { memory } from '@heynixie/memory';
-import type { RecallOutput } from '@heynixie/memory';
 import { openNixieKeyRing } from '@heynixie/nixie';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { runImport } from '@heynixie/v1-import';
@@ -20,6 +19,8 @@ function setupTest() {
   const walkerID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
   const lapsedID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
   const forgottenID = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f';
+  const purgedID = '4d5e6f7a-8b9c-4dae-9f20-3b4c5d6e7f80';
+  const purgedKeyID = '5e6f7a8b-9cad-4ebf-8031-4c5d6e7f8091';
   const folder = mkdtempSync(join(tmpdir(), 'v1-memory-'));
 
   onTestFinished(() => {
@@ -76,6 +77,15 @@ function setupTest() {
         until: 20_000,
       },
       {
+        item_id: purgedID,
+        short_id: 'kpurged001',
+        state: 'active',
+        version: 2,
+        is_pinned: 0,
+        subject: null,
+        until: null,
+      },
+      {
         item_id: forgottenID,
         short_id: 'kforgot001',
         state: 'forgotten',
@@ -110,6 +120,19 @@ function setupTest() {
         until: 20_000,
       },
       version(forgottenID, 1, 4, 'gone'),
+      version(purgedID, 1, 9, 'Keeps the spare key under the mat'),
+      {
+        ...version(purgedID, 2, 12, 'Keeps the spare key with the neighbour'),
+        sealed: keys.seal(
+          purgedKeyID,
+          {
+            text: 'Keeps the spare key with the neighbour',
+            evidenceQuote: null,
+            intentQuote: null,
+          },
+          `${purgedID}/2`,
+        ),
+      },
     ],
     labels: [
       {
@@ -145,7 +168,30 @@ function setupTest() {
         payload: JSON.stringify({ itemID: lapsedID, isPinned: true }),
       },
     ],
-    keys: [],
+
+    // a finished purge removed the item's first key and sealed what stayed under a new one
+    keys: [
+      {
+        key_id: purgedID,
+        item_id: purgedID,
+        kind: 'generation',
+        version: null,
+        sealed_evidence_quote: null,
+        sealed_intent_quote: null,
+        from_sequence: 0,
+        removed_sequence: 11,
+      },
+      {
+        key_id: purgedKeyID,
+        item_id: purgedID,
+        kind: 'generation',
+        version: null,
+        sealed_evidence_quote: null,
+        sealed_intent_quote: null,
+        from_sequence: 10,
+        removed_sequence: null,
+      },
+    ],
   });
 
   keys.remove(forgottenID);
@@ -186,10 +232,9 @@ function setupTest() {
   const historyPrefix = '00000000-0000-4000-8000-';
   const eventIDOf = (sequence: number) => `${historyPrefix}${String(sequence).padStart(12, '0')}`;
 
-  const recallFrom = async (
-    dataPath: string,
-    itemIDs: readonly string[],
-  ): Promise<RecallOutput | null> => {
+  const startOn = async (dataPath: string, projectionVersion: string | null) => {
+    const feature = memory({ keywordIndex: openKeywordIndex() });
+
     const running = await start(async (scope) => {
       const store = await scope.open('store', () => {
         const opened = openSqliteStore(dataPath);
@@ -206,26 +251,58 @@ function setupTest() {
       return {
         store,
         keyRing: keyRing.keyRing,
-        features: [memory({ keywordIndex: openKeywordIndex() })],
-        policy: { 'memory.recall': () => ({ kind: 'allow' }) as const },
+        features: [
+          {
+            ...feature,
+            projections: (feature.projections ?? []).map((projection) => ({
+              owner: projection.owner,
+              name: projection.name,
+              version: projectionVersion ?? projection.version,
+              kinds: projection.kinds,
+              reset: projection.reset,
+              apply: projection.apply,
+              forget: projection.forget,
+            })),
+          },
+        ],
+        policy: {
+          'memory.recall': () => ({ kind: 'allow' }) as const,
+          'memory.edit': () => ({ kind: 'allow' }) as const,
+        },
       };
     });
 
     invariant(running.kind === 'running', 'nixie starts');
-    onTestFinished(() => running.stop());
 
     const owner = running.actors().find((actor) => actor.role === 'owner');
 
     invariant(owner !== undefined, 'the imported owner exists');
 
-    const recalled = await running.client(owner, ['memory.recall']).call('memory.recall', {
-      items: itemIDs,
-      includeRetired: true,
-      includeHistory: false,
-      limit: 10,
-    });
+    const client = running.client(owner, ['memory.recall', 'memory.edit']);
 
-    return recalled.kind === 'done' ? recalled.value : null;
+    return {
+      stop: () => running.stop(),
+      edit: (item: string, versionNumber: number, text: string) =>
+        client.call('memory.edit', { item, version: versionNumber, text }),
+      recall: async (itemIDs: readonly string[], includeHistory: boolean) => {
+        const recalled = await client.call('memory.recall', {
+          items: itemIDs,
+          includeRetired: true,
+          includeHistory,
+          limit: 10,
+        });
+
+        return recalled.kind === 'done' ? recalled.value : null;
+      },
+    };
+  };
+
+  const recallFrom = async (dataPath: string, itemIDs: readonly string[]) => {
+    const started = await startOn(dataPath, null);
+
+    onTestFinished(() => started.stop());
+
+    return started.recall(itemIDs, false);
   };
 
   return {
@@ -254,7 +331,7 @@ function setupTest() {
         return importEvents(
           sql,
           log,
-          Array.from({ length: 8 }, (_unused, index) => ({
+          Array.from({ length: 12 }, (_unused, index) => ({
             eventID: eventIDOf(index + 1),
             seq: index + 1,
             atMs: (index + 1) * 1000,
@@ -292,7 +369,19 @@ function setupTest() {
       return { refusals, report, mismatches };
     },
 
+    purgedID,
     recallImported: () => recallFrom(config.dataPath, [walkerID, lapsedID, forgottenID]),
+
+    // starts on the imported file, rebuilding every memory row from the log when asked
+    startImported: async (rebuild: 'rebuild' | 'keep') => {
+      const projectionVersion = rebuild === 'rebuild' ? 'rebuild' : null;
+
+      const started = await startOn(config.dataPath, projectionVersion);
+
+      onTestFinished(() => started.stop());
+
+      return started;
+    },
 
     // A stopped v1 data folder that v1's own memory store wrote at the reference commit, under a
     // synthetic deployment key that opens nothing else.
@@ -362,9 +451,9 @@ test('it imports v1 memory items with their IDs, versions, labels, pins, retirem
     mismatches: [],
     report: {
       counts: {
-        'memory.items': 2,
+        'memory.items': 3,
         'memory.forgotten': 1,
-        'memory.versions': 5,
+        'memory.versions': 6,
         'memory.quotes': 1,
       },
     },
@@ -388,6 +477,42 @@ test('it imports v1 memory items with their IDs, versions, labels, pins, retirem
       { itemID: ctx.lapsedID, version: 2, state: 'retired', isPinned: false, untilMs: 20_000 },
     ],
   });
+});
+
+test('it imports an item whose first version a v1 purge removed, keeps its numbering, and edits and rebuilds it without the removed text', async () => {
+  const ctx = setupTest();
+
+  const imported = await ctx.importMemory();
+  const live = await ctx.startImported('keep');
+  const edited = await live.edit(ctx.purgedID, 2, 'Keeps the spare key in the lockbox');
+  const before = await live.recall([ctx.purgedID], true);
+
+  await live.stop();
+
+  const rebuilt = await ctx.startImported('rebuild');
+  const after = await rebuilt.recall([ctx.purgedID], true);
+
+  expect(imported).toMatchObject({ refusals: [], mismatches: [] });
+  expect(edited).toMatchObject({ kind: 'done', value: { kind: 'written', version: 3 } });
+
+  expect(before).toMatchObject({
+    items: [
+      {
+        itemID: ctx.purgedID,
+        shortID: 'kpurged001',
+        version: 3,
+        text: 'Keeps the spare key in the lockbox',
+        history: [
+          { version: 1, isRemoved: true },
+          { version: 2, isRemoved: false, text: 'Keeps the spare key with the neighbour' },
+          { version: 3, isRemoved: false, text: 'Keeps the spare key in the lockbox' },
+        ],
+      },
+    ],
+  });
+
+  expect(after).toStrictEqual(before);
+  expect(JSON.stringify(after)).not.toContain('under the mat');
 });
 
 test('it imports a store v1 wrote, with its versions, labels, pin, retirement and forgotten item, and keeps the text off disk', async () => {

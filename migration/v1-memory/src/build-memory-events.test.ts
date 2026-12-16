@@ -121,3 +121,42 @@ test("it writes a forgotten item's versions erased, at the time v1 erased them",
     ['memory.edited', { kind: 'erased', erasedAtMs: 5000 }],
   ]);
 });
+
+test('it begins an item at its first kept version and folds the pin and retire recorded on the removed versions before it', () => {
+  const ctx = setupTest();
+
+  const records = buildMemoryEvents(
+    {
+      items: [
+        {
+          ...ctx.item,
+          versions: ctx.item.versions.slice(1),
+          changes: [{ kind: 'retired', sequence: 18, atMs: 1800, isByOwner: true, isLapse: false }],
+          pins: [
+            { sequence: 15, atMs: 1500, isPinned: true },
+            { sequence: 30, atMs: 3000, isPinned: false },
+          ],
+        },
+      ],
+      refusals: [],
+    },
+    ctx.identity,
+  );
+
+  expect(records.map((record) => [record.kind, record.atMs])).toStrictEqual([
+    ['memory.remembered', 2000],
+    ['memory.retired', 2000],
+    ['memory.pinned', 3000],
+  ]);
+
+  expect(records[0]?.content).toMatchObject({
+    kind: 'present',
+    payload: { itemID: 'item-1', isPinned: true, version: 2, text: 'Prefers green tea' },
+  });
+
+  expect(records[0]?.open).toStrictEqual({
+    version: 2,
+    shortID: 'kq3v9x0a2b',
+    provenance: 'untrusted',
+  });
+});

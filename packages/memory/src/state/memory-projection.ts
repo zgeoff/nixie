@@ -39,6 +39,7 @@ function applyMemoryEvent(sql: Sql, event: ProjectedEvent): void {
   match(parsed.input)
     .with({ kind: 'memory.remembered' }, (matched) => {
       const payload = matched.payload;
+      const version = payload.version ?? 1;
 
       invariant(payload.itemID === itemID, 'memory.remembered subject must be its item');
 
@@ -46,9 +47,10 @@ function applyMemoryEvent(sql: Sql, event: ProjectedEvent): void {
         `INSERT INTO memory_items
           (item_id, short_id, state, version, content_event_id, subject, provenance, is_pinned,
             until_ms, created_at_ms, edited_at_ms)
-          VALUES (?, ?, 'active', 1, ?, ?, ?, ?, ?, ?, ?)`,
+          VALUES (?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)`,
         itemID,
         readOpenText(event, 'shortID'),
+        version,
         event.eventID,
         payload.subject,
         readOpenText(event, 'provenance'),
@@ -58,7 +60,7 @@ function applyMemoryEvent(sql: Sql, event: ProjectedEvent): void {
         event.atMs,
       );
 
-      writeVersion(sql, event, 1, payload);
+      writeVersion(sql, event, version, payload);
     })
     .with({ kind: 'memory.edited' }, (matched) => {
       const payload = matched.payload;

@@ -13,13 +13,13 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/v1-import": "workspace:*",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
     "@heynixie/core": "workspace:*",
     "@heynixie/nixie": "workspace:*",
     "@heynixie/storage": "workspace:*",
-    "@heynixie/store-sqlite": "workspace:*",
-    "tiny-invariant": "catalog:"
+    "@heynixie/store-sqlite": "workspace:*"
   }
 }

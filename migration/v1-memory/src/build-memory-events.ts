@@ -6,6 +6,7 @@ import {
   ITEM_SUBJECT_TYPE,
   parseMemoryEvent,
 } from '@heynixie/memory';
+import invariant from 'tiny-invariant';
 import type { ImportedItem, ImportedVersion, MemoryPlan } from './types.ts';
 
 export interface EventIdentity {
@@ -53,6 +54,7 @@ const MESSAGE_SUBJECT_TYPE = 'conversation.message';
 
 function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedRecord[] {
   const subject = { type: ITEM_SUBJECT_TYPE, id: item.itemID };
+  const start = collectItemStart(item);
 
   const pickActorID = (isByOwner: boolean) =>
     isByOwner ? identity.actors.ownerID : identity.actors.assistantID;
@@ -65,7 +67,7 @@ function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedR
         eventID: identity.newID(),
         atMs: version.atMs,
         actorID: pickActorID(version.isByOwner),
-        kind: version.version === 1 ? 'memory.remembered' : 'memory.edited',
+        kind: version === start.first ? 'memory.remembered' : 'memory.edited',
         subject,
         references: version.citedSequences.map((sequence): Reference => ({
           role: CITES_ROLE,
@@ -81,7 +83,7 @@ function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedR
             ? { kind: 'erased', erasedAtMs: identity.erasedAtOf(version.sequence) }
             : {
                 kind: 'present',
-                payload: buildContentPayload(item, version, identity.eventIDOf),
+                payload: buildContentPayload(item, version, start, identity.eventIDOf),
               },
       },
     },
@@ -105,7 +107,7 @@ function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedR
     })),
   ]);
 
-  const changes = item.changes.map((change) => ({
+  const changes = start.changes.map((change) => ({
     sequence: change.sequence,
     step: 10,
     record: {
@@ -121,7 +123,7 @@ function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedR
     },
   }));
 
-  const pins = item.pins.map((pin) => ({
+  const pins = start.pins.map((pin) => ({
     sequence: pin.sequence,
     step: 0,
     record: {
@@ -137,9 +139,44 @@ function buildItemRecords(item: ImportedItem, identity: EventIdentity): OrderedR
   return [...versions, ...changes, ...pins];
 }
 
+interface ItemStart {
+  readonly first: ImportedVersion;
+  readonly isPinned: boolean;
+  readonly changes: ImportedItem['changes'];
+  readonly pins: ImportedItem['pins'];
+}
+
+interface Sequenced {
+  readonly sequence: number;
+}
+
+// The first event of an item is its first kept version, which a purge in v1 may have left past 1.
+// A pin or a retire recorded on the removed versions before it folds into that first event.
+function collectItemStart(item: ImportedItem): ItemStart {
+  const [first] = item.versions;
+
+  invariant(first !== undefined, 'the plan keeps at least one version of each item');
+
+  const isEarlier = (entry: Sequenced) => entry.sequence < first.sequence;
+  const earlierChange = item.changes.findLast((change) => isEarlier(change));
+
+  const foldedRetire =
+    earlierChange?.kind === 'retired'
+      ? [{ ...earlierChange, sequence: first.sequence, atMs: first.atMs }]
+      : [];
+
+  return {
+    first,
+    isPinned: item.pins.findLast((pin) => isEarlier(pin))?.isPinned ?? false,
+    changes: [...foldedRetire, ...item.changes.filter((change) => !isEarlier(change))],
+    pins: item.pins.filter((pin) => !isEarlier(pin)),
+  };
+}
+
 function buildContentPayload(
   item: ImportedItem,
   version: ImportedVersion,
+  start: ItemStart,
   eventIDOf: (sequence: number) => string,
 ): JsonObject {
   const content = version.content;
@@ -149,8 +186,12 @@ function buildContentPayload(
   }
 
   return {
-    ...(version.version === 1
-      ? { itemID: item.itemID, isPinned: false }
+    ...(version === start.first
+      ? {
+          itemID: item.itemID,
+          isPinned: start.isPinned,
+          ...(version.version === 1 ? {} : { version: version.version }),
+        }
       : { version: version.version }),
     text: content.text,
     subject: version.subject,

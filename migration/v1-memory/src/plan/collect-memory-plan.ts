@@ -98,11 +98,6 @@ function collectItem(
       return refuse(item, `version ${String(row.version)} does not open with its key`);
     }
 
-    // A purge removed an older version's text on purpose, so that version arrives missing.
-    if (!isForgotten && text?.kind === 'removed') {
-      continue;
-    }
-
     const change = collectStateChange(row);
 
     if (change === 'unknown') {
@@ -111,6 +106,12 @@ function collectItem(
 
     if (change !== null) {
       changes.push(change);
+    }
+
+    // A purge removed an older version's text on purpose, so that version arrives missing, and only
+    // its state change stays.
+    if (!isForgotten && text?.kind === 'removed') {
+      continue;
     }
 
     versions.push({
