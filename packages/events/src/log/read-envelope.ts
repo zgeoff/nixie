@@ -268,9 +268,9 @@ function readWrappedKey(
   keyID: string,
 ): { readonly keyID: string; readonly bytes: Uint8Array } {
   const key = sql.get('SELECT wrapped FROM events_keys WHERE key_id = ?', keyID);
-  const bytes = key === undefined ? null : findRowField(key, 'wrapped', 'blob');
+  const bytes = key?.['wrapped'];
 
-  if (bytes === null) {
+  if (!(bytes instanceof Uint8Array)) {
     throw new DamagedRecordError(eventID, `its data key ${keyID} is missing or not bytes`);
   }
 

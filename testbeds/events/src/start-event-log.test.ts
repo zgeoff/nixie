@@ -8,6 +8,7 @@ import {
   seedLostAttachment,
   seedLostKeyCheck,
   seedStaleProjections,
+  seedTextKey,
   seedTextPayload,
 } from '@heynixie/events/test-utils';
 import type { Sql } from '@heynixie/storage';
@@ -1328,3 +1329,84 @@ test.each([
     expect(isDamagedRecord(new Error('database is locked'))).toBe(false);
   },
 );
+
+test.each([
+  ['a payload with a flipped bit', 'flipped', ['a-1', 'a-2']],
+  ['a lost attachment row', 'lost-attachment', ['a-1']],
+])(
+  'it refuses to erase an event with %s, and changes nothing',
+  (_name, damage, attachmentsLeft) => {
+    const ctx = setupTest();
+
+    ctx.store.transaction((sql) => {
+      ctx.log.syncProjections(sql);
+
+      ctx.log.append(sql, {
+        eventID: 'e-1',
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'note', id: 'n-1' },
+        payload: { text: 'damaged before erasure' },
+        attachments: [
+          { attachmentID: 'a-1', bytes: new Uint8Array([1]) },
+          { attachmentID: 'a-2', bytes: new Uint8Array([2]) },
+        ],
+      });
+    });
+
+    const seeds: Record<string, () => void> = {
+      flipped: () => seedDamagedPayload(ctx.store, 'e-1'),
+      'lost-attachment': () => seedLostAttachment(ctx.store, 'a-2'),
+    };
+
+    seeds[damage]?.();
+
+    const before = ctx.store.transaction((sql) =>
+      sql.all('SELECT key_id IS NOT NULL AS keeps_key, erased, attachment_count FROM events_log'),
+    );
+
+    expect(() =>
+      ctx.store.transaction((sql) =>
+        ctx.log.erase(sql, { eventID: 'e-1' }, { actorID: 'actor-a', atMs: 2 }),
+      ),
+    ).toThrow(expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-1' }));
+
+    expect(
+      ctx.store.transaction((sql) => ({
+        log: sql.all(
+          'SELECT key_id IS NOT NULL AS keeps_key, erased, attachment_count FROM events_log',
+        ),
+        attachments: sql.all('SELECT attachment_id FROM events_attachments ORDER BY attachment_id'),
+        keys: sql.all('SELECT key_id FROM events_keys').length,
+      })),
+    ).toStrictEqual({
+      log: before,
+      attachments: attachmentsLeft.map((attachmentID) => ({ attachment_id: attachmentID })),
+      keys: 1,
+    });
+  },
+);
+
+test('it reports a wrapped key stored as text as damage to its event', () => {
+  const ctx = setupTest();
+
+  ctx.store.transaction((sql) => {
+    ctx.log.syncProjections(sql);
+
+    ctx.log.append(sql, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'note', id: 'n-1' },
+      payload: { text: 'sealed' },
+    });
+  });
+
+  seedTextKey(ctx.store, 'e-1');
+
+  expect(() => ctx.store.transaction((sql) => ctx.log.readPayload(sql, 'e-1'))).toThrow(
+    expect.objectContaining({ name: 'DamagedRecordError', eventID: 'e-1' }),
+  );
+});

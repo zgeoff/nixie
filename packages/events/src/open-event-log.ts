@@ -134,6 +134,13 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       return sql.savepoint((inner) => {
         const matched = collectErasable(inner, target);
+
+        // Opening each payload first refuses a damaged record before anything changes, so erasure
+        // never deletes content it could not authenticate.
+        for (const eventID of matched) {
+          readPayloadOf(inner, keyRing, eventID);
+        }
+
         const erasedKinds = matched.flatMap((eventID) => readEnvelope(inner, eventID)?.kind ?? []);
         const absent = findAbsentProjection(readProjectionLedger(inner), projections, erasedKinds);
 
