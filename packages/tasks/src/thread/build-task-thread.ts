@@ -1,4 +1,5 @@
 import type { WriteTx } from '@heynixie/core';
+import { isRecord } from '@zgeoff/std';
 import { FORGET_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { readEventText } from '../state/read-event-text.ts';
 import { readTaskRow } from '../state/read-task-row.ts';
@@ -28,9 +29,9 @@ export interface TaskThreadPorts {
   readonly turns: LiveTurns;
 }
 
-// One task as a model loop thread. Its replies stay with the task, and its turn's end ends the run
-// and tells the main thread, in the loop's transaction, so a kill can neither lose the end nor send
-// it twice. A job's task rests between runs and keeps its thread, so each run sees the ones before.
+// A task's turn ends its run in the loop's transaction, so a kill can't lose the end or send it
+// twice. A turn acts only for the run whose message opened it, so a stopped run's late turn can't act
+// for, reply as, or end the job's next run.
 export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thread {
   const tools = ports.tools.filter((tool) => task.tools.includes(tool.name));
 
@@ -42,25 +43,40 @@ export function buildTaskThread(ports: TaskThreadPorts, task: RunnableTask): Thr
     context,
   );
 
+  let runEventID = task.runEventID;
+
   return {
     threadID: toThreadID(task.taskID),
     receiptType: TASK_SUBJECT_TYPE,
     tools,
-    read: (afterMessageID) => readInbox(ports, task.taskID, afterMessageID),
+    read: async (afterMessageID) => {
+      const read = await readInbox(ports, task.taskID, afterMessageID);
+
+      const opened = read.kind === 'messages' ? read.messages.at(-1) : undefined;
+
+      // A run's message opens a turn, even one this pass opens after the last turn's end.
+      if (opened !== undefined) {
+        runEventID = opened.messageID;
+
+        ports.turns.add(task.taskID);
+      }
+
+      return read;
+    },
     deliver: (tx, item) => {
-      writeReply(tx, task.taskID, item);
+      writeReply(tx, { taskID: task.taskID, runEventID }, item);
 
       return { kind: 'accepted', receipt: task.taskID };
     },
     dispatch: async (operation, input) => {
-      if (!(await probeRunning(ports, task.taskID))) {
+      if (!(await probeRunning(ports, { taskID: task.taskID, runEventID }))) {
         return { kind: 'denied', reason: 'the task has ended, so nixie sent nothing for it' };
       }
 
       return taskDispatch(operation, input);
     },
     turnEnded: (tx, end) => {
-      writeTaskEnd(tx, ports.deliver, task.taskID, end);
+      writeTaskEnd(tx, ports.deliver, { taskID: task.taskID, runEventID }, end);
 
       ports.turns.remove(task.taskID);
     },
@@ -93,11 +109,17 @@ function readDispatch(ports: TaskThreadPorts): Dispatch {
   return ports.dispatchFor(READ_OPERATIONS);
 }
 
-// A reply to a task that ended while its turn ran stays out of the task's record.
-function writeReply(tx: WriteTx, taskID: string, item: ReplyItem): void {
+interface TurnRun {
+  readonly taskID: string;
+  readonly runEventID: string;
+}
+
+// A reply to a run that ended while its turn ran stays out of the task's record.
+function writeReply(tx: WriteTx, run: TurnRun, item: ReplyItem): void {
+  const taskID = run.taskID;
   const row = readTaskRow(tx, taskID);
 
-  if (row === null || row.state !== 'running') {
+  if (row === null || row.state !== 'running' || row.run_event_id !== run.runEventID) {
     return;
   }
 
@@ -111,7 +133,7 @@ function writeReply(tx: WriteTx, taskID: string, item: ReplyItem): void {
   });
 }
 
-async function probeRunning(ports: TaskThreadPorts, taskID: string): Promise<boolean> {
+async function probeRunning(ports: TaskThreadPorts, run: TurnRun): Promise<boolean> {
   const result = await readDispatch(ports)('tasks.runnable', {});
 
   return (
@@ -119,12 +141,13 @@ async function probeRunning(ports: TaskThreadPorts, taskID: string): Promise<boo
     Array.isArray(result.value) &&
     result.value.some(
       (task: unknown) =>
-        typeof task === 'object' && task !== null && 'taskID' in task && task.taskID === taskID,
+        isRecord(task) && task['taskID'] === run.taskID && task['runEventID'] === run.runEventID,
     )
   );
 }
 
-function writeTaskEnd(tx: WriteTx, deliver: Deliver, taskID: string, end: TurnEnded): void {
+function writeTaskEnd(tx: WriteTx, deliver: Deliver, run: TurnRun, end: TurnEnded): void {
+  const taskID = run.taskID;
   const row = readTaskRow(tx, taskID);
   const subject = { type: TASK_SUBJECT_TYPE, id: taskID };
 
@@ -145,6 +168,11 @@ function writeTaskEnd(tx: WriteTx, deliver: Deliver, taskID: string, end: TurnEn
   if (row.state !== 'running') {
     tx.append({ kind: 'tasks.cleanup-due', subject, payload: {} });
 
+    return;
+  }
+
+  // A stopped run's turn ended after the job's next run opened; that run's own turn ends it.
+  if (row.run_event_id !== run.runEventID) {
     return;
   }
 

@@ -1011,3 +1011,233 @@ test('it erases what a turn wrote before a restart cut it, for a task forgotten 
     forgets: ['tasks.forgotten', 'tasks.forget-settled'],
   });
 });
+
+test("it erases what a job's queued run writes after the job is forgotten during that run", async () => {
+  const brief = 'Check the pantry for flour.';
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({ slots: 1 });
+
+  ctx.script(
+    { text: 'There is half a bag.', gate: first.promise, when: makeBriefCheck(brief) },
+    { text: 'Noted.', when: isConversationRequest },
+    { text: 'Flour runs out on Friday.', gate: second.promise, when: makeBriefCheck(brief) },
+  );
+
+  const scheduled = await ctx.host.scheduleTask(
+    { name: 'Pantry', brief },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  ctx.host.advance(3_600_000);
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(brief))).toHaveLength(1);
+  });
+
+  ctx.host.advance(86_400_000);
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const jobs = await ctx.host.readJobs();
+
+    expect(jobs[0]?.nextFireAtMs).toBe(Date.parse('2026-03-04T09:00:00+11:00'));
+  });
+
+  first.resolve();
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(brief))).toHaveLength(2);
+  });
+
+  const [task] = await ctx.host.readTasks();
+
+  const taskID = task?.taskID ?? 'no task';
+  const jobID = scheduled.kind === 'scheduled' ? scheduled.jobID : 'no job';
+
+  await ctx.host.forgetJob(jobID);
+
+  second.resolve();
+
+  await ctx.host.runWorkers();
+  await ctx.host.runCleanup();
+
+  const transcript = await ctx.host.readTaskTranscript(taskID);
+
+  const forgets = ctx.host
+    .readHistory()
+    .filter((event) => event.subject.type === 'task-forget')
+    .map((event) => event.kind);
+
+  expect({ texts: transcript.filter((entry) => entry.text !== null), forgets }).toStrictEqual({
+    texts: [],
+    forgets: ['tasks.forgotten', 'tasks.forget-ready', 'tasks.forget-settled'],
+  });
+});
+
+test("it sends nothing for a job's stopped run once the job's next run opens, and gives that run its own turn", async () => {
+  const brief = 'Order coffee beans if the jar is empty.';
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      calls: [{ name: 'notes_write', input: { text: 'order coffee' } }],
+      gate: gate.promise,
+      when: makeBriefCheck(brief),
+    },
+    { text: 'Ordered.', when: makeBriefCheck(brief) },
+    { text: 'The jar is full.', when: makeBriefCheck(brief) },
+    { text: 'Noted.', when: isConversationRequest },
+  );
+
+  await ctx.host.scheduleTask(
+    { name: 'Coffee', brief },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  ctx.host.advance(3_600_000);
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(brief))).toHaveLength(1);
+  });
+
+  const [task] = await ctx.host.readTasks();
+
+  await ctx.host.stopTask(task?.taskID ?? 'no task');
+
+  ctx.host.advance(86_400_000);
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const jobs = await ctx.host.readJobs();
+
+    expect(jobs[0]?.fires).toBe(2);
+  });
+
+  gate.resolve();
+
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const notes = await ctx.host.readNotes();
+  const reports = await ctx.readTaskReports();
+
+  expect({ notes, reports, runs: ctx.requests.filter(makeBriefCheck(brief)).length }).toStrictEqual(
+    {
+      notes: [],
+      reports: ['Report from the task "Coffee":\n\nThe jar is full.'],
+      runs: 3,
+    },
+  );
+});
+
+test('it runs a slot once when nixie restarts between its fire and the end of its run', async () => {
+  const brief = 'Check the frost forecast.';
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Cut short.', gate: gate.promise, when: makeBriefCheck(brief) },
+    { text: 'No frost tonight.', when: makeBriefCheck(brief) },
+    { text: 'Good.', when: isConversationRequest },
+  );
+
+  await ctx.host.scheduleTask(
+    { name: 'Frost', brief },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  ctx.host.advance(3_600_000);
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(brief))).toHaveLength(1);
+  });
+
+  await ctx.host.restart();
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const reports = await ctx.readTaskReports();
+  const [job] = await ctx.host.readJobs();
+
+  const resumed = ctx.requests.findLast(makeBriefCheck(brief));
+
+  expect({
+    reports,
+    fires: job?.fires,
+    briefs: resumed?.messages.filter((message) => message.role === 'user' && message.text === brief)
+      .length,
+  }).toStrictEqual({
+    reports: ['Report from the task "Frost":\n\nNo frost tonight.'],
+    fires: 1,
+    briefs: 1,
+  });
+});
+
+test("it keeps a job's stopped run's reply out of the next run, which ends in silence", async () => {
+  const brief = 'Order coffee beans if the jar is empty.';
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Ordered.', gate: gate.promise, when: makeBriefCheck(brief) },
+    { when: makeBriefCheck(brief) },
+  );
+
+  await ctx.host.scheduleTask(
+    { name: 'Coffee', brief },
+    { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' } },
+  );
+
+  ctx.host.advance(3_600_000);
+
+  await waitFor(() => {
+    ctx.host.advance();
+
+    expect(ctx.requests.filter(makeBriefCheck(brief))).toHaveLength(1);
+  });
+
+  const [task] = await ctx.host.readTasks();
+
+  await ctx.host.stopTask(task?.taskID ?? 'no task');
+
+  ctx.host.advance(86_400_000);
+
+  await waitFor(async () => {
+    ctx.host.advance();
+
+    const jobs = await ctx.host.readJobs();
+
+    expect(jobs[0]?.fires).toBe(2);
+  });
+
+  gate.resolve();
+
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+  await ctx.host.runWorkers();
+
+  const reports = await ctx.readTaskReports();
+  const listed = await ctx.host.readTasks();
+
+  expect({ reports, listed: listed.map((item) => [item.state, item.report]) }).toStrictEqual({
+    reports: [],
+    listed: [['idle', null]],
+  });
+});

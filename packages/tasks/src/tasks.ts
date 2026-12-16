@@ -108,11 +108,14 @@ function parseRunnable(value: unknown): RunnableTask[] {
     task !== null &&
     'taskID' in task &&
     typeof task.taskID === 'string' &&
+    'runEventID' in task &&
+    typeof task.runEventID === 'string' &&
     'tools' in task &&
     Array.isArray(task.tools)
       ? [
           {
             taskID: task.taskID,
+            runEventID: task.runEventID,
             tools: task.tools.filter((tool) => typeof tool === 'string'),
             ...('jobID' in task && typeof task.jobID === 'string' ? { jobID: task.jobID } : {}),
           },

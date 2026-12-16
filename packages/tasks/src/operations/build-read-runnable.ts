@@ -15,7 +15,12 @@ export function buildReadRunnable(): Operation<NoInput, readonly RunnableTask[]>
         .all("SELECT * FROM tasks_items WHERE state = 'running' ORDER BY created_at_ms, task_id")
         .map((found) => {
           const row = parseTaskRow(found);
-          const task = { taskID: row.task_id, tools: parseToolsColumn(row.tools) };
+
+          const task = {
+            taskID: row.task_id,
+            tools: parseToolsColumn(row.tools),
+            runEventID: row.run_event_id,
+          };
 
           return row.job_id === null ? task : Object.assign(task, { jobID: row.job_id });
         }),

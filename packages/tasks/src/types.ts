@@ -236,6 +236,9 @@ export interface RunnableTask {
   readonly taskID: string;
   readonly tools: readonly string[];
 
+  // The event that opened the task's current run. A turn acts only for the run it started in.
+  readonly runEventID: string;
+
   // The job the task runs for.
   readonly jobID?: string;
 }
