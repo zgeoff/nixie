@@ -218,6 +218,17 @@ test('it installs with a model set, since install runs no model', async () => {
   });
 });
 
+test('it installs with NIXIE_WAKE_AFTER and no model, since install wakes nothing', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['install'], Promise.resolve(), { NIXIE_WAKE_AFTER: '15m' });
+
+  expect({ code, last: ctx.lines.at(-1) }).toStrictEqual({
+    code: 0,
+    last: expect.stringMatching(/^installed /u),
+  });
+});
+
 test('it installs with a bad NIXIE_PORT, since install serves nothing', async () => {
   const ctx = setupTest();
 

@@ -107,14 +107,6 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 2;
   }
 
-  if (wakeAfterMs !== undefined && readSetting(io.env, 'NIXIE_MODEL_API') === undefined) {
-    io.print(
-      `${usage}; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER`,
-    );
-
-    return 2;
-  }
-
   const config: NixieConfig = {
     dataPath,
     rootKeyPath,
@@ -136,6 +128,14 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     io.print(line);
 
     return installed.kind === 'installed' ? 0 : 1;
+  }
+
+  if (wakeAfterMs !== undefined && readSetting(io.env, 'NIXIE_MODEL_API') === undefined) {
+    io.print(
+      `${usage}; NIXIE_WAKE_AFTER wakes the model, so set NIXIE_MODEL_API and the model's settings too, or unset NIXIE_WAKE_AFTER`,
+    );
+
+    return 2;
   }
 
   const modelSettings = pickModelSettings(io.env);
