@@ -116,19 +116,30 @@ function refuse(reason: string): Refused {
   return { kind: 'refused', problems: [{ path: MANIFEST_PATH, reason }] };
 }
 
-// The part files the manifest names inside the folder; a path outside it is never read.
+// The part files the manifest names for a part this release renders, inside the folder; a path
+// outside it is never read.
 function collectPartPaths(prompts: unknown): readonly string[] {
   if (!isRecord(prompts)) {
     return [];
   }
 
-  return Object.values(prompts).flatMap((entry) =>
-    isRecord(entry)
-      ? Object.entries(entry).flatMap(([key, value]) =>
-          key !== '_template' && typeof value === 'string' && isInsideFolder(value) ? [value] : [],
-        )
-      : [],
-  );
+  return Object.entries(prompts).flatMap(([id, entry]) => {
+    if (!isPromptID(id) || !isRecord(entry)) {
+      return [];
+    }
+
+    const partNames: readonly string[] = Object.keys(promptRegistry[id].parts);
+
+    return Object.entries(entry).flatMap(([key, value]) =>
+      partNames.includes(key) && typeof value === 'string' && isInsideFolder(value) ? [value] : [],
+    );
+  });
+}
+
+const PROMPT_ID_NAMES: readonly string[] = PROMPT_IDS;
+
+function isPromptID(value: string): value is PromptID {
+  return PROMPT_ID_NAMES.includes(value);
 }
 
 const BACKSLASH = String.fromCodePoint(92);
@@ -194,12 +205,6 @@ function parsePromptOverrides(manifest: unknown, partTexts: PartTexts): ParsedOv
   }
 
   return { prompts, problems, warnings };
-}
-
-const PROMPT_ID_NAMES: readonly string[] = PROMPT_IDS;
-
-function isPromptID(value: string): value is PromptID {
-  return PROMPT_ID_NAMES.includes(value);
 }
 
 interface ParsedEntry {

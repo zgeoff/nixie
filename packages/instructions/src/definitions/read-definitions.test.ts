@@ -191,3 +191,15 @@ test('it never reads a part file that the manifest names outside the folder', as
 
   expect(ctx.readPaths).toStrictEqual(['persona.md', 'nixie.yaml']);
 });
+
+test('it reads no part file named under the compaction prompt, an unknown prompt or a part that does not exist', async () => {
+  const ctx = setupTest();
+
+  await ctx.read({
+    'nixie.yaml':
+      'format: 7\nprompts:\n  compaction:\n    instruction: prompts/summary.md\n  voice:\n    tone: prompts/voice.md\n  session:\n    skillCatalog: prompts/catalog.md\n    output: prompts/output.md\n',
+    'prompts/output.md': 'Be brief.',
+  });
+
+  expect(ctx.readPaths).toStrictEqual(['persona.md', 'nixie.yaml', 'prompts/output.md']);
+});
