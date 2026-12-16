@@ -40,10 +40,24 @@ export const NOTEBOOK_SCHEMA: Schema = {
           target_id TEXT NOT NULL,
           type TEXT NOT NULL,
           at_ms INTEGER NOT NULL,
-          copied_from TEXT
+          copied_from TEXT,
+          target_note_id TEXT
         ) STRICT`,
         'CREATE INDEX notebook_links_from ON notebook_links (from_note_id)',
         'CREATE INDEX notebook_links_target ON notebook_links (target_kind, target_id)',
+        'CREATE INDEX notebook_links_target_note ON notebook_links (target_note_id)',
+        `CREATE TABLE notebook_note_events (
+          event_id TEXT PRIMARY KEY,
+          note_id TEXT NOT NULL
+        ) STRICT`,
+        `CREATE TABLE notebook_copies (
+          event_id TEXT NOT NULL,
+          note_id TEXT NOT NULL,
+          copied_from TEXT NOT NULL,
+          PRIMARY KEY (event_id, copied_from)
+        ) STRICT`,
+        'CREATE INDEX notebook_copies_note ON notebook_copies (note_id)',
+        'CREATE INDEX notebook_copies_source ON notebook_copies (copied_from)',
       ],
     },
   ],

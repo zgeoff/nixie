@@ -11,7 +11,8 @@ import type {
 import { buildNotebookEvents } from './build-notebook-events';
 import { collectNotebookMismatches } from './collect-notebook-mismatches';
 import type { StagedNoteEvent } from './collect-notebook-mismatches';
-import { collectNotebookPlan } from './collect-notebook-plan';
+import { collectProjectionMismatches } from './collect-projection-mismatches';
+import { collectNotebookPlan } from './plan/collect-notebook-plan';
 import { readStagedNotebookSource } from './read-staged-notebook-source';
 import { readV1NotebookSource } from './read-v1-notebook-source';
 import type { NotebookPlan } from './types';
@@ -47,7 +48,25 @@ function runNotebookImport(source: V1Source, target: StagedStore): ImportReport 
     readIdentity(target, () => crypto.randomUUID()),
   );
 
-  const result = target.transaction((sql, log) => importEvents(sql, log, records));
+  // A link to a note v1 forgot arrives as v2's forget of that note leaves it: erased, with the
+  // history record of its reason erased too.
+  const result = target.transaction((sql, log) => {
+    const imported = importEvents(sql, log, records);
+
+    for (const sequence of plan.historyToErase) {
+      const eventID = target.eventIDOf(sequence);
+
+      if (imported.kind !== 'refused' && log.readPayload(sql, eventID).kind === 'present') {
+        log.erase(
+          sql,
+          { eventID },
+          { actorID: target.actors.systemID, atMs: source.head.recordedAtMs },
+        );
+      }
+    }
+
+    return imported;
+  });
 
   if (result.kind === 'refused') {
     throw new Error(
@@ -131,5 +150,35 @@ function readMismatches(source: V1Source, target: StagedStore): readonly Mismatc
       ),
   );
 
-  return collectNotebookMismatches(expected, staged);
+  const projected = target.transaction((sql) =>
+    plan.notes.map((note) => {
+      const row = sql.get(
+        'SELECT version, state, is_private FROM notebook_notes WHERE note_id = ?',
+        note.noteID,
+      );
+
+      return {
+        noteID: note.noteID,
+        row:
+          row === undefined
+            ? undefined
+            : { version: row['version'], state: row['state'], isPrivate: row['is_private'] },
+      };
+    }),
+  );
+
+  const unerased = target.transaction((sql, log) =>
+    plan.historyToErase.filter(
+      (sequence) => log.readPayload(sql, target.eventIDOf(sequence)).kind !== 'erased',
+    ),
+  );
+
+  return [
+    ...collectNotebookMismatches(expected, staged),
+    ...collectProjectionMismatches(plan.notes, projected),
+    ...unerased.map((sequence) => ({
+      what: 'link-history-kept',
+      detail: `v1 record ${sequence}, the reason of a link to a forgotten note, is still readable in the staged history`,
+    })),
+  ];
 }

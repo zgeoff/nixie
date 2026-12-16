@@ -340,7 +340,7 @@ test('it allows a related link that runs against a part-of link', async () => {
   expect(linked).toStrictEqual({ kind: 'linked', linkID: expect.any(String) });
 });
 
-test('it hides from the owner the content of versions written while a now-public note was private', async () => {
+test('it shows the owner only the number, time and author of versions written while a now-public note was private', async () => {
   const ctx = await setupTest();
 
   const t0 = ctx.clock.now();
@@ -367,16 +367,7 @@ test('it hides from the owner the content of versions written while a now-public
   expect(versions).toStrictEqual({
     kind: 'found',
     versions: [
-      {
-        version: 1,
-        eventID: expect.any(String),
-        atMs: t0,
-        actorID: ctx.actors.assistant.actorID,
-        isPrivate: true,
-        title: null,
-        body: null,
-        tags: null,
-      },
+      { version: 1, atMs: t0, actorID: ctx.actors.assistant.actorID },
       {
         version: 2,
         eventID: expect.any(String),
@@ -1102,5 +1093,107 @@ test('it stops a find once its page is full, before opening an older note', asyn
   expect(result).toStrictEqual({
     kind: 'done',
     value: [expect.objectContaining({ noteID: newer.noteID, title: 'Fig jam' })],
+  });
+});
+
+test('it hides from the owner a link from an open note to an event of a private note', async () => {
+  const ctx = await setupTest();
+
+  const hidden = await ctx.asAssistant('notebook.write', {
+    title: 'Surprise',
+    body: 'Party on Friday.',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const open = await ctx.asAssistant('notebook.write', {
+    title: 'Week plan',
+    body: 'Errands.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const cited = ctx
+    .readHistory()
+    .find((found) => found.kind === 'notebook.written' && found.subject.id === hidden.noteID);
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'event', eventID: cited?.eventID ?? '' },
+    type: 'cites',
+    reason: 'Plan around the party.',
+  });
+
+  const read = await ctx.asOwner('notebook.read', { noteID: open.noteID });
+
+  expect(read).toMatchObject({ kind: 'found', note: { links: [], linkedFrom: [] } });
+});
+
+test('it refuses the owner a link to an event of a private note as if the event did not exist', async () => {
+  const ctx = await setupTest();
+
+  const hidden = await ctx.asAssistant('notebook.write', {
+    title: 'Surprise',
+    body: 'Party on Friday.',
+    tags: [],
+    isPrivate: true,
+  });
+
+  const open = await ctx.asOwner('notebook.write', {
+    title: 'Week plan',
+    body: 'Errands.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const cited = ctx
+    .readHistory()
+    .find((found) => found.kind === 'notebook.written' && found.subject.id === hidden.noteID);
+
+  const linked = await ctx.asOwner('notebook.link', {
+    fromNoteID: open.noteID,
+    to: { kind: 'event', eventID: cited?.eventID ?? '' },
+    type: 'cites',
+  });
+
+  expect(linked).toStrictEqual({ kind: 'not-found', which: 'to' });
+});
+
+test('it erases a link to an event of a note, and its reason, when that note is forgotten', async () => {
+  const ctx = await setupTest();
+
+  const cited = await ctx.asAssistant('notebook.write', {
+    title: 'Quote',
+    body: 'Roof repair.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const citing = await ctx.asAssistant('notebook.write', {
+    title: 'Budget',
+    body: 'House costs.',
+    tags: [],
+    isPrivate: false,
+  });
+
+  const event = ctx
+    .readHistory()
+    .find((found) => found.kind === 'notebook.written' && found.subject.id === cited.noteID);
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: citing.noteID,
+    to: { kind: 'event', eventID: event?.eventID ?? '' },
+    type: 'cites',
+    reason: 'Priced at SYNTH-QUOTE-5150.',
+  });
+
+  await ctx.asAssistant('notebook.forget', { noteID: cited.noteID });
+
+  const read = await ctx.asAssistant('notebook.read', { noteID: citing.noteID });
+  const text = await ctx.readStoreText();
+
+  expect({ read, hasReason: text.includes('SYNTH-QUOTE-5150') }).toMatchObject({
+    read: { kind: 'found', note: { links: [] } },
+    hasReason: false,
   });
 });

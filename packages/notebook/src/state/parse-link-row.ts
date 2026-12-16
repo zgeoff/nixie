@@ -25,6 +25,7 @@ export function parseLinkRow(row: SqlRow): LinkRow {
     type,
     at_ms: parseColumn(row, TABLE, 'at_ms', 'integer'),
     copied_from: parseColumn(row, TABLE, 'copied_from', 'text?'),
+    target_note_id: parseColumn(row, TABLE, 'target_note_id', 'text?'),
   };
 }
 

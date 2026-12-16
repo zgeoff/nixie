@@ -20,12 +20,19 @@ export interface MockNote {
   readonly shortID: string;
   readonly versions: readonly MockVersion[];
   readonly retiredAtMs?: number;
+
+  // The version after which v1 retired the note; after the last version when left out.
+  readonly retiredAfterVersion?: number;
   readonly isForgotten?: boolean;
 }
 
 export interface MockLink {
   readonly fromNoteID: string;
-  readonly to: { readonly note: string } | { readonly event: number };
+  readonly to:
+    | { readonly note: string }
+    | { readonly event: number }
+    | { readonly memory: string }
+    | { readonly moment: string };
   readonly type: string;
   readonly reason: string | null;
   readonly atMs: number;
@@ -73,19 +80,22 @@ export function buildV1NotebookSource(
               fields: { title: version.title, body: version.body, tags: [...version.tags] },
             },
       });
-    }
 
-    if (note.retiredAtMs !== undefined) {
-      sequence += 1;
+      if (
+        note.retiredAtMs !== undefined &&
+        index + 1 === (note.retiredAfterVersion ?? note.versions.length)
+      ) {
+        sequence += 1;
 
-      records.push({
-        sequence,
-        recorded_at: note.retiredAtMs,
-        kind: 'notebook.note_retired',
-        content_source: null,
-        payload: JSON.stringify({ note: note.noteID }),
-        sealed: { kind: 'unsealed' },
-      });
+        records.push({
+          sequence,
+          recorded_at: note.retiredAtMs,
+          kind: 'notebook.note_retired',
+          content_source: null,
+          payload: JSON.stringify({ note: note.noteID }),
+          sealed: { kind: 'unsealed' },
+        });
+      }
     }
 
     noteRows.push({
@@ -110,7 +120,8 @@ export function buildV1NotebookSource(
     sequence += 1;
 
     const isForgotten = forgottenIDs.has(link.fromNoteID);
-    const to = 'note' in link.to ? { note: link.to.note } : { event: String(link.to.event) };
+    const [targetKind, targetID] = pickLinkTarget(link.to);
+    const to = { [targetKind]: targetID };
 
     records.push({
       sequence,
@@ -125,8 +136,8 @@ export function buildV1NotebookSource(
       linkRows.push({
         from_note_id: link.fromNoteID,
         from_item: 0,
-        target_kind: 'note' in link.to ? 'note' : 'event',
-        target_id: 'note' in link.to ? link.to.note : String(link.to.event),
+        target_kind: targetKind,
+        target_id: targetID,
         type: link.type,
         reason_seq: sequence,
         created_at: link.atMs,
@@ -141,6 +152,18 @@ export function buildV1NotebookSource(
     records,
     headSequence: sequence,
   };
+}
+
+function pickLinkTarget(to: MockLink['to']): [string, string] {
+  if ('note' in to) {
+    return ['note', to.note];
+  }
+
+  if ('event' in to) {
+    return ['event', String(to.event)];
+  }
+
+  return 'memory' in to ? ['memory', to.memory] : ['moment', to.moment];
 }
 
 function pickLinkSealed(reason: string | null, isForgotten: boolean): V1NotebookRecord['sealed'] {

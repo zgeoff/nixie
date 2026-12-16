@@ -733,3 +733,292 @@ test('it erases the v1 history records an imported note was copied from when the
 
   expect(erased).toStrictEqual([1, 2, 4]);
 });
+
+test('it erases the record of a left-out link to a v1 memory when its note is forgotten', async () => {
+  const ctx = setupTest(
+    buildV1NotebookSource(
+      [
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+          shortID: 'pondliner1',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond liner',
+              body: 'Measure twice.',
+              tags: [],
+            },
+          ],
+        },
+      ],
+      [
+        {
+          fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+          to: { memory: 'memory-1' },
+          type: 'related',
+          reason: 'the receipt is in the shed',
+          atMs: Date.parse('2030-02-02T09:00:00.000Z'),
+        },
+      ],
+    ),
+    Date.parse('2030-02-08T09:00:00.000Z'),
+  );
+
+  await ctx.importNotebook();
+
+  const started = await ctx.startImported();
+
+  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1' });
+
+  const erased = started.running
+    .history({ limit: 1000 })
+    .filter((event) => event.kind.startsWith('history.') && event.payload.kind === 'erased')
+    .map((event) => event.seq);
+
+  expect(erased).toStrictEqual([1, 2]);
+});
+
+test('it hides from the owner an imported link to a v1 record of a private note', async () => {
+  const ctx = setupTest(
+    buildV1NotebookSource(
+      [
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+          shortID: 'giftlist01',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
+              isByOwner: false,
+              isPrivate: true,
+              title: 'Gift list',
+              body: 'Telescope.',
+              tags: [],
+            },
+          ],
+        },
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000004',
+          shortID: 'weekplan01',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-02T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Week plan',
+              body: 'Errands.',
+              tags: [],
+            },
+          ],
+        },
+      ],
+      [
+        {
+          fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000004',
+          to: { event: 1 },
+          type: 'cites',
+          reason: 'buy the gift on Friday',
+          atMs: Date.parse('2030-02-03T09:00:00.000Z'),
+        },
+      ],
+    ),
+    Date.parse('2030-02-08T09:00:00.000Z'),
+  );
+
+  await ctx.importNotebook();
+
+  const started = await ctx.startImported();
+  const read = await started.asOwner.call('notebook.read', { noteID: 'weekplan01' });
+
+  expect(read).toMatchObject({ kind: 'done', value: { kind: 'found', note: { links: [] } } });
+});
+
+test('it erases an imported link to a v1 record of a note when that note is forgotten', async () => {
+  const ctx = setupTest(
+    buildV1NotebookSource(
+      [
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+          shortID: 'pondliner1',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond liner',
+              body: 'Measure twice.',
+              tags: [],
+            },
+          ],
+        },
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000004',
+          shortID: 'pondpump01',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-02T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond pump',
+              body: 'Solar.',
+              tags: [],
+            },
+          ],
+        },
+      ],
+      [
+        {
+          fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000004',
+          to: { event: 1 },
+          type: 'cites',
+          reason: 'sized to the liner',
+          atMs: Date.parse('2030-02-03T09:00:00.000Z'),
+        },
+      ],
+    ),
+    Date.parse('2030-02-08T09:00:00.000Z'),
+  );
+
+  await ctx.importNotebook();
+
+  const started = await ctx.startImported();
+
+  await started.asOwner.call('notebook.forget', { noteID: 'pondliner1' });
+
+  const read = await started.asAssistant.call('notebook.read', { noteID: 'pondpump01' });
+
+  expect(read).toMatchObject({ kind: 'done', value: { kind: 'found', note: { links: [] } } });
+});
+
+test('it shows the latest text of a note v1 edited after retiring it', async () => {
+  const ctx = setupTest(
+    buildV1NotebookSource(
+      [
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+          shortID: 'pondliner1',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond liner',
+              body: 'Measure twice.',
+              tags: [],
+            },
+            {
+              atMs: Date.parse('2030-02-03T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond liner',
+              body: 'Measure three times.',
+              tags: [],
+            },
+          ],
+          retiredAtMs: Date.parse('2030-02-02T09:00:00.000Z'),
+          retiredAfterVersion: 1,
+        },
+      ],
+      [],
+    ),
+    Date.parse('2030-02-08T09:00:00.000Z'),
+  );
+
+  const imported = await ctx.importNotebook();
+  const started = await ctx.startImported();
+  const read = await started.asAssistant.call('notebook.read', { noteID: 'pondliner1' });
+
+  expect({ mismatches: imported.mismatches, read }).toMatchObject({
+    mismatches: [],
+    read: {
+      kind: 'done',
+      value: { kind: 'found', note: { version: 2, body: 'Measure three times.' } },
+    },
+  });
+});
+
+test('it erases the history of a link to a note v1 forgot, and keeps the history of another link', async () => {
+  const ctx = setupTest(
+    buildV1NotebookSource(
+      [
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+          shortID: 'pondliner1',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond liner',
+              body: 'Measure twice.',
+              tags: [],
+            },
+          ],
+          isForgotten: true,
+        },
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+          shortID: 'pondpump01',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-02T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond pump',
+              body: 'Solar.',
+              tags: [],
+            },
+          ],
+        },
+        {
+          noteID: 'aaaaaaaa-0000-4000-8000-000000000003',
+          shortID: 'pondfish01',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-03T09:00:00.000Z'),
+              isByOwner: true,
+              isPrivate: false,
+              title: 'Pond fish',
+              body: 'Six goldfish.',
+              tags: [],
+            },
+          ],
+        },
+      ],
+      [
+        {
+          fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+          to: { note: 'aaaaaaaa-0000-4000-8000-000000000001' },
+          type: 'related',
+          reason: 'sized to the liner',
+          atMs: Date.parse('2030-02-04T09:00:00.000Z'),
+        },
+        {
+          fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+          to: { note: 'aaaaaaaa-0000-4000-8000-000000000003' },
+          type: 'related',
+          reason: 'keeps the fish alive',
+          atMs: Date.parse('2030-02-05T09:00:00.000Z'),
+        },
+      ],
+    ),
+    Date.parse('2030-02-08T09:00:00.000Z'),
+  );
+
+  const imported = await ctx.importNotebook();
+  const started = await ctx.startImported();
+
+  const linkHistory = started.running
+    .history({ limit: 1000 })
+    .filter((event) => event.seq === 4 || event.seq === 5)
+    .map((event) => ({ seq: event.seq, payload: event.payload.kind }));
+
+  expect({ mismatches: imported.mismatches, linkHistory }).toStrictEqual({
+    mismatches: [],
+    linkHistory: [
+      { seq: 4, payload: 'erased' },
+      { seq: 5, payload: 'present' },
+    ],
+  });
+});

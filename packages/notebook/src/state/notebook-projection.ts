@@ -3,7 +3,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { NOTEBOOK_EVENT_KINDS, NOTE_SUBJECT_TYPE } from '../constants.ts';
 import type { NoteContent } from '../types.ts';
-import { findCopiedFrom } from './find-copied-from.ts';
+import { collectCopiedFrom } from './collect-copied-from.ts';
 import { parseNotebookEvent } from './parse-notebook-event.ts';
 
 // Reads only the event and the notebook tables, never the clock, so a rebuild gives the same rows.
@@ -19,6 +19,8 @@ export const notebookProjection: Projection = {
     sql.run('DELETE FROM notebook_notes');
     sql.run('DELETE FROM notebook_versions');
     sql.run('DELETE FROM notebook_links');
+    sql.run('DELETE FROM notebook_note_events');
+    sql.run('DELETE FROM notebook_copies');
   },
 
   apply(sql, event) {
@@ -36,7 +38,9 @@ function applyNotebookEvent(sql: Sql, event: ProjectedEvent): void {
   invariant(parsed.kind === 'valid', () => `notebook projection got a bad event ${event.eventID}`);
 
   const noteID = event.subject.id;
-  const copiedFrom = findCopiedFrom(event);
+  const copiedFrom = collectCopiedFrom(event).at(0) ?? null;
+
+  writeEventOwnership(sql, event);
 
   match(parsed.input)
     .with({ kind: 'notebook.written' }, (written) => {
@@ -63,7 +67,7 @@ function applyNotebookEvent(sql: Sql, event: ProjectedEvent): void {
 
       sql.run(
         `UPDATE notebook_notes SET version = ?, content_event_id = ?, is_private = ?, edited_at_ms = ?
-          WHERE note_id = ? AND state = 'active'`,
+          WHERE note_id = ? AND state IN ('active', 'retired')`,
         payload.version,
         event.eventID,
         toFlag(payload.isPrivate),
@@ -86,8 +90,9 @@ function applyNotebookEvent(sql: Sql, event: ProjectedEvent): void {
       const targetID = to.kind === 'note' ? to.noteID : to.eventID;
 
       sql.run(
-        `INSERT INTO notebook_links (link_id, from_note_id, target_kind, target_id, type, at_ms, copied_from)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO notebook_links
+          (link_id, from_note_id, target_kind, target_id, type, at_ms, copied_from, target_note_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         event.eventID,
         noteID,
         to.kind,
@@ -95,9 +100,30 @@ function applyNotebookEvent(sql: Sql, event: ProjectedEvent): void {
         payload.type,
         event.atMs,
         copiedFrom,
+        findTargetNote(event),
       );
     })
     .exhaustive();
+}
+
+// Records which note an event belongs to, and the history events it was copied from, so a link to
+// one of the note's events, or to a record copied into it, resolves to the note. Forget writes the
+// same rows from the envelope, so a rebuild and the live path agree.
+function writeEventOwnership(sql: Sql, event: EventEnvelope): void {
+  sql.run(
+    'INSERT OR IGNORE INTO notebook_note_events (event_id, note_id) VALUES (?, ?)',
+    event.eventID,
+    event.subject.id,
+  );
+
+  for (const source of collectCopiedFrom(event)) {
+    sql.run(
+      'INSERT OR IGNORE INTO notebook_copies (event_id, note_id, copied_from) VALUES (?, ?, ?)',
+      event.eventID,
+      event.subject.id,
+      source,
+    );
+  }
 }
 
 function toFlag(value: boolean): number {
@@ -126,6 +152,16 @@ function writeVersionRow(sql: Sql, event: ProjectedEvent, facts: VersionFacts): 
   );
 }
 
+// The note a link points at, or the note that owns the event it cites; null for an event outside
+// the notebook.
+function findTargetNote(event: EventEnvelope): string | null {
+  const reference = event.references.find(
+    (candidate) => candidate.role === 'copies' && candidate.target.type === NOTE_SUBJECT_TYPE,
+  );
+
+  return reference?.target.id ?? null;
+}
+
 // Erasing a written or edited event leaves a forgotten stub built from the envelope alone, so a
 // rebuild and the live path agree. Only a whole-note forget erases a retirement, and the stub
 // already drops it.
@@ -133,6 +169,8 @@ function forgetNotebookEvent(sql: Sql, event: EventEnvelope): void {
   if (event.subject.type !== NOTE_SUBJECT_TYPE) {
     return;
   }
+
+  writeEventOwnership(sql, event);
 
   if (event.kind === 'notebook.linked') {
     sql.run('DELETE FROM notebook_links WHERE link_id = ?', event.eventID);
@@ -180,6 +218,6 @@ function forgetNotebookEvent(sql: Sql, event: EventEnvelope): void {
     event.eventID,
     event.atMs,
     event.actorID,
-    findCopiedFrom(event),
+    collectCopiedFrom(event).at(0) ?? null,
   );
 }

@@ -15,8 +15,8 @@ export interface EventIdentity {
 }
 
 // The notebook events a live install would have written, dated and ordered as v1 recorded them.
-// Each version and each link reason names the history event it was copied from, so forgetting the
-// note erases that copy too. A forgotten note's events arrive already erased.
+// Each names the history records it was copied from, a first version also its left-out links'
+// records, and a link to a note's record names that note, so forgetting the note erases them all. A forgotten note's events arrive already erased.
 export function buildNotebookEvents(plan: NotebookPlan, identity: EventIdentity): ImportRecord[] {
   const built = [
     ...plan.notes.flatMap((note) => buildNoteRecords(note, identity)),
@@ -73,7 +73,12 @@ function buildNoteRecords(note: ImportedNote, identity: EventIdentity): OrderedR
         actorID: pickActorID(version.isByOwner, identity),
         kind: isFirst ? 'notebook.written' : 'notebook.edited',
         subject,
-        references: [buildCopiedFrom(version.sequence, identity)],
+        references: [
+          buildCopiedFrom(version.sequence, identity),
+          ...(isFirst
+            ? note.excludedLinkSequences.map((sequence) => buildCopiedFrom(sequence, identity))
+            : []),
+        ],
         open: isFirst ? { version: 1, shortID: note.shortID } : { version: version.version },
         content:
           payload === null
@@ -122,10 +127,15 @@ function buildCopiedFrom(sequence: number, identity: EventIdentity): Reference {
 }
 
 function buildLinkRecord(link: ImportedLink, identity: EventIdentity): OrderedRecord {
-  const target: Reference =
+  const targets: Reference[] =
     link.to.kind === 'note'
-      ? { role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: link.to.noteID } }
-      : { role: 'cites', target: { type: 'event', id: identity.eventIDOf(link.to.sequence) } };
+      ? [{ role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: link.to.noteID } }]
+      : [
+          { role: 'cites', target: { type: 'event', id: identity.eventIDOf(link.to.sequence) } },
+          ...(link.to.noteID === null
+            ? []
+            : [{ role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: link.to.noteID } }]),
+        ];
 
   const to =
     link.to.kind === 'note'
@@ -143,11 +153,10 @@ function buildLinkRecord(link: ImportedLink, identity: EventIdentity): OrderedRe
       actorID: pickActorID(link.isByOwner, identity),
       kind: 'notebook.linked',
       subject: { type: NOTE_SUBJECT_TYPE, id: link.fromNoteID },
-      references: sequence === null ? [target] : [target, buildCopiedFrom(sequence, identity)],
-      content:
-        link.isForgotten && sequence !== null
-          ? { kind: 'erased', erasedAtMs: identity.erasedAtOf(sequence) }
-          : { kind: 'present', payload: { to, type: link.type, reason: link.reason } },
+      references: sequence === null ? targets : [...targets, buildCopiedFrom(sequence, identity)],
+      content: link.isForgotten
+        ? { kind: 'erased', erasedAtMs: sequence === null ? null : identity.erasedAtOf(sequence) }
+        : { kind: 'present', payload: { to, type: link.type, reason: link.reason } },
     },
   };
 }

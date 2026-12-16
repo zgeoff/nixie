@@ -3,6 +3,11 @@ export {
   NOTE_SUBJECT_TYPE,
   NOTEBOOK_EVENT_KINDS,
   EVENT_TARGET_TYPE,
+  MAX_BODY_LENGTH,
+  MAX_REASON_LENGTH,
+  MAX_TAGS,
+  MAX_TAG_LENGTH,
+  MAX_TITLE_LENGTH,
 } from './constants.ts';
 
 export { notebook } from './notebook.ts';
@@ -14,6 +19,7 @@ export type {
   FindNotesInput,
   ForgetNoteOutput,
   ForgottenNoteView,
+  HiddenVersionView,
   LinkNotesInput,
   LinkNotesOutput,
   LinkTarget,

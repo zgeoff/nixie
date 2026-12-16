@@ -46,6 +46,9 @@ export interface LinkRow {
   readonly type: LinkType;
   readonly at_ms: number;
   readonly copied_from: string | null;
+
+  // the note the link points at, or the note that owns the event it cites
+  readonly target_note_id: string | null;
 }
 
 // Views.
@@ -101,7 +104,8 @@ export interface NoteSummary {
   readonly editedAtMs: number;
 }
 
-// A forgotten note's versions keep their number, time and author, with no content.
+// A version whose text the reader may see, or one of a forgotten note, which keeps its number, time
+// and author with no content.
 export interface VersionView {
   readonly version: number;
   readonly eventID: string;
@@ -182,8 +186,16 @@ export interface FindNotesInput {
   readonly after?: PageCursor;
 }
 
+// A version written while the note was private, read by anyone but the assistant: its number, time
+// and author only.
+export interface HiddenVersionView {
+  readonly version: number;
+  readonly atMs: number;
+  readonly actorID: string;
+}
+
 export type ReadVersionsOutput =
-  | { readonly kind: 'found'; readonly versions: readonly VersionView[] }
+  | { readonly kind: 'found'; readonly versions: readonly (VersionView | HiddenVersionView)[] }
   | { readonly kind: 'not-found' };
 
 export interface LinkNotesInput {

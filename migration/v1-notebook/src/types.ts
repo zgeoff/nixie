@@ -88,11 +88,21 @@ export interface ImportedNote {
   readonly isForgotten: boolean;
   readonly versions: readonly ImportedVersion[];
   readonly retirement: ImportedRetirement | null;
+
+  // notebook.linked records of the note's links this release leaves out, which forgetting the note
+  // erases with it
+  readonly excludedLinkSequences: readonly number[];
 }
 
 export type ImportedLinkTarget =
   | { readonly kind: 'note'; readonly noteID: string }
-  | { readonly kind: 'event'; readonly sequence: number };
+  | {
+      readonly kind: 'event';
+      readonly sequence: number;
+
+      // the v1 note whose version, retirement or link the record is; null for any other record
+      readonly noteID: string | null;
+    };
 
 export interface ImportedLink {
   readonly fromNoteID: string;
@@ -128,6 +138,9 @@ export interface NotebookPlan {
   // rows read and left out on purpose, each with its table and reason, so none is dropped silently
   readonly excluded: readonly Excluded[];
 
-  // notes whose v1 read or opened time this release does not keep
+  // v1 read marks left out: note rows' read times and notebook.note_read and private_opened records
   readonly readMarksDropped: number;
+
+  // history records of links to notes v1 later forgot, which v2's forget of that note would erase
+  readonly historyToErase: readonly number[];
 }

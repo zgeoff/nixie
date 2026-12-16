@@ -79,6 +79,12 @@ test.each<{ name: string; query: FindNotesInput; content: NoteContent | null; is
       isMatched: true,
     },
     {
+      name: 'a tag the note has in another case',
+      query: { tag: 'kitchen' },
+      content: { title: 'Bread recipe', body: '', tags: ['Kitchen'], isPrivate: false },
+      isMatched: true,
+    },
+    {
       name: 'part of a tag the note has',
       query: { tag: 'kitch' },
       content: {

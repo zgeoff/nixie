@@ -1051,14 +1051,20 @@ test('it keeps the content of formerly private versions from the owner after the
   const versions = await clients.owner.call('notebook.versions', { noteID: written.value.noteID });
   const found = await clients.owner.call('notebook.find', { text: 'hazel-orbit-6612' });
 
-  expect({ versions, found }).toMatchObject({
+  expect({ versions, found }).toStrictEqual({
     versions: {
       kind: 'done',
       value: {
         kind: 'found',
         versions: [
-          { version: 1, isPrivate: true, title: null, body: null, tags: null },
-          { version: 2, isPrivate: false, title: 'reading list', body: 'two novels', tags: [] },
+          { version: 1, atMs: expect.any(Number), actorID: expect.any(String) },
+          expect.objectContaining({
+            version: 2,
+            isPrivate: false,
+            title: 'reading list',
+            body: 'two novels',
+            tags: [],
+          }),
         ],
       },
     },

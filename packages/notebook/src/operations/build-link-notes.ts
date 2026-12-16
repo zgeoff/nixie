@@ -2,13 +2,15 @@ import { operation } from '@heynixie/core';
 import type { Operation, Reference, WriteTx } from '@heynixie/core';
 import { EVENT_TARGET_TYPE, NOTE_SUBJECT_TYPE } from '../constants.ts';
 import { parseLinkNotesInput } from '../inputs/parse-link-notes-input.ts';
+import { isNoteVisible } from '../state/is-note-visible.ts';
 import type { LinkNotesInput, LinkNotesOutput, LinkTarget } from '../types.ts';
 import { hasPartOfPath } from './has-part-of-path.ts';
 import type { PartOfEdge } from './has-part-of-path.ts';
+import { readEventNote } from './read-event-note.ts';
 import { readVisibleNote } from './read-visible-note.ts';
 
-// Links a note to another visible note or to any event. A link to a note carries a 'copies'
-// reference to it, so forgetting that note erases the link and its reason. A part-of link that
+// A link to a note, or to an event of a note, carries a 'copies' reference to that note, so
+// forgetting it erases the link and its reason. A hidden note's event reads as missing. A part-of link that
 // would make a note part of itself, through any chain, is refused.
 export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
   return operation<LinkNotesInput, LinkNotesOutput>({
@@ -44,6 +46,15 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
         }
       }
 
+      const owner = to.kind === 'event' ? readEventNote(tx, to.eventID) : undefined;
+
+      if (
+        owner !== undefined &&
+        (owner.state === 'forgotten' || !isNoteVisible(tx.actor.role, owner))
+      ) {
+        return { kind: 'not-found', which: 'to' };
+      }
+
       const targetID = to.kind === 'note' ? to.noteID : to.eventID;
 
       const existing = tx.get(
@@ -58,15 +69,20 @@ export function buildLinkNotes(): Operation<LinkNotesInput, LinkNotesOutput> {
         return { kind: 'already-linked', linkID: existing['link_id'] };
       }
 
-      const reference: Reference =
+      const references: Reference[] =
         to.kind === 'note'
-          ? { role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: to.noteID } }
-          : { role: 'cites', target: { type: EVENT_TARGET_TYPE, id: to.eventID } };
+          ? [{ role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: to.noteID } }]
+          : [
+              { role: 'cites', target: { type: EVENT_TARGET_TYPE, id: to.eventID } },
+              ...(owner === undefined
+                ? []
+                : [{ role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: owner.note_id } }]),
+            ];
 
       const appended = tx.append({
         kind: 'notebook.linked',
         subject: { type: NOTE_SUBJECT_TYPE, id: from.note_id },
-        references: [reference],
+        references,
         payload: { to: { ...to }, type: input.type, reason: input.reason ?? null },
       });
 

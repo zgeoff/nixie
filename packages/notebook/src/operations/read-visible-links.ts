@@ -11,14 +11,13 @@ export interface VisibleLinks {
   readonly linkedFrom: readonly LinkView[];
 }
 
-// The links that start at or point at a note, keeping only those whose other note the actor may
-// see and is not forgotten, so a link never names or describes a hidden note. Only the reasons of
-// the links kept are opened.
+// The links at or to a note whose other note, or the note owning the cited event, the actor may see
+// and is not forgotten, so a link never names or describes a hidden note. Only kept reasons open.
 export function readVisibleLinks(tx: WriteTx, noteID: string): VisibleLinks {
   const links = tx
     .all('SELECT * FROM notebook_links WHERE from_note_id = ? ORDER BY at_ms, link_id', noteID)
     .map((row) => parseLinkRow(row))
-    .filter((link) => link.target_kind === 'event' || probeOtherNote(tx, link.target_id))
+    .filter((link) => link.target_note_id === null || probeOtherNote(tx, link.target_note_id))
     .map((link) => toLinkView(link, readLinkReason(tx, link.link_id)));
 
   const linkedFrom = tx

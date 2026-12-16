@@ -1,18 +1,18 @@
+import { MAX_BODY_LENGTH, MAX_TAGS, MAX_TAG_LENGTH, MAX_TITLE_LENGTH } from '@heynixie/notebook';
 import type { NoteContent } from '@heynixie/notebook';
 import type {
-  Excluded,
-  ImportedLink,
-  ImportedLinkTarget,
   ImportedNote,
   ImportedRetirement,
   ImportedVersion,
   NotebookPlan,
   Refusal,
-  V1LinkRow,
   V1NoteRow,
   V1NotebookRecord,
   V1NotebookSource,
-} from './types';
+} from '../types';
+import { collectNotebookLinks } from './collect-notebook-links';
+import { collectSkippedRecords } from './collect-skipped-records';
+import { parseRecordPayload } from './parse-record-payload';
 
 // Decides what each v1 note and link becomes, or why the import must refuse. Every notebook record
 // must be explained by a note version, a retirement or a link, so nothing is dropped silently.
@@ -27,14 +27,18 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
     source.notes.filter((note) => note.state === 'forgotten').map((note) => note.note_id),
   );
 
+  refusals.push(...collectIDCollisions(source));
+
+  const links = collectNotebookLinks(source, records, forgottenIDs);
+
   for (const note of source.notes) {
-    const planned = collectNote(note, source, records);
+    const planned = collectNote(note, source, records, links.excludedByNote.get(note.note_id));
 
     if (planned.kind === 'refused') {
       refusals.push(planned.refusal);
 
       for (const record of source.records) {
-        const payload = parsePayload(record);
+        const payload = parseRecordPayload(record);
 
         if (payload?.['note'] === note.note_id || payload?.['from'] === note.note_id) {
           explained.add(record.sequence);
@@ -51,14 +55,16 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
     notes.push(planned.note);
   }
 
-  const links = collectLinks(source, records, forgottenIDs);
-
   refusals.push(...links.refusals);
+
+  const skipped = collectSkippedRecords(source, forgottenIDs);
 
   // A links row is kept, refused or left out, so its record is accounted for either way.
   for (const sequence of [
     ...links.links.map((link) => link.sequence),
     ...source.links.map((row) => row.reason_seq),
+    ...links.explained,
+    ...skipped.explained,
   ]) {
     if (sequence !== null) {
       explained.add(sequence);
@@ -79,10 +85,29 @@ export function collectNotebookPlan(source: V1NotebookSource): NotebookPlan {
     links: links.links,
     refusals,
     excluded: links.excluded,
-    readMarksDropped: source.notes.filter(
-      (note) => note.read_at !== null || note.owner_opened_at !== null,
-    ).length,
+    readMarksDropped:
+      source.notes.filter((note) => note.read_at !== null || note.owner_opened_at !== null).length +
+      skipped.readMarks,
+    historyToErase: links.historyToErase,
   };
+}
+
+// A note whose ID is another note's short ID would hide that note from every lookup by short ID.
+function collectIDCollisions(source: V1NotebookSource): Refusal[] {
+  const shortIDOwners = new Map(source.notes.map((note) => [note.short_id, note.note_id]));
+
+  return source.notes.flatMap((note) => {
+    const shadowed = shortIDOwners.get(note.note_id);
+
+    return shadowed === undefined || shadowed === note.note_id
+      ? []
+      : [
+          {
+            code: 'note-id-collision',
+            detail: `v1 note ${note.note_id} has the ID that v1 note ${shadowed} uses as its short ID, so one would hide the other; rename one in v1, stop v1 and import again`,
+          },
+        ];
+  });
 }
 
 type PlannedNote =
@@ -93,6 +118,7 @@ function collectNote(
   note: V1NoteRow,
   source: V1NotebookSource,
   records: ReadonlyMap<number, V1NotebookRecord>,
+  excludedLinkSequences: readonly number[] = [],
 ): PlannedNote {
   const label = `v1 note ${note.short_id} (${note.note_id})`;
 
@@ -129,7 +155,7 @@ function collectNote(
   for (const [index, row] of versionRows.entries()) {
     const record = records.get(row.seq);
     const expectedKind = row.version === 1 ? 'notebook.note_written' : 'notebook.note_edited';
-    const payload = parsePayload(record);
+    const payload = parseRecordPayload(record);
 
     if (
       row.version !== index + 1 ||
@@ -187,26 +213,19 @@ function collectNote(
 
   return {
     kind: 'planned',
-    note: { noteID: note.note_id, shortID: note.short_id, isForgotten, versions, retirement },
+    note: {
+      noteID: note.note_id,
+      shortID: note.short_id,
+      isForgotten,
+      versions,
+      retirement,
+      excludedLinkSequences,
+    },
     explained: [
       ...versions.map((version) => version.sequence),
       ...(retirement === null ? [] : [retirement.sequence]),
     ],
   };
-}
-
-function parsePayload(record: V1NotebookRecord | undefined): Record<string, unknown> | undefined {
-  if (record === undefined) {
-    return undefined;
-  }
-
-  const parsed: unknown = JSON.parse(record.payload);
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return undefined;
-  }
-
-  return Object.fromEntries(Object.entries(parsed));
 }
 
 type PickedContent =
@@ -266,6 +285,19 @@ function pickContent(
 
   const tags = fields.tags.filter((tag) => typeof tag === 'string');
 
+  if (
+    fields.title.length > MAX_TITLE_LENGTH ||
+    fields.body.length > MAX_BODY_LENGTH ||
+    tags.length > MAX_TAGS ||
+    tags.some((tag) => tag.length > MAX_TAG_LENGTH)
+  ) {
+    return {
+      kind: 'refused',
+      code: 'note-version-too-long',
+      detail: `holds more than this release keeps: a title of ${MAX_TITLE_LENGTH} characters, a body of ${MAX_BODY_LENGTH}, and ${MAX_TAGS} tags of ${MAX_TAG_LENGTH}; shorten it in v1, stop v1 and import again`,
+    };
+  }
+
   return { kind: 'picked', content: { title: fields.title, body: fields.body, tags, isPrivate } };
 }
 
@@ -278,10 +310,10 @@ function pickRetirement(
     return null;
   }
 
-  const record = [...records.values()].find(
+  const record = [...records.values()].findLast(
     (candidate) =>
       candidate.kind === 'notebook.note_retired' &&
-      parsePayload(candidate)?.['note'] === note.note_id,
+      parseRecordPayload(candidate)?.['note'] === note.note_id,
   );
 
   if (record === undefined) {
@@ -293,242 +325,4 @@ function pickRetirement(
     atMs: note.retired_at,
     isByOwner: record.content_source === 'owner',
   };
-}
-
-interface CollectedLinks {
-  readonly links: ImportedLink[];
-  readonly refusals: Refusal[];
-  readonly excluded: Excluded[];
-}
-
-const LINK_TYPES: ReadonlySet<string> = new Set([
-  'related',
-  'cites',
-  'part-of',
-  'supersedes',
-  'disputes',
-]);
-
-// A kept link comes from a notebook_links row. A notebook.linked record with no row is a link whose
-// note was forgotten, and becomes an erased event; any other is unexplained.
-function collectLinks(
-  source: V1NotebookSource,
-  records: ReadonlyMap<number, V1NotebookRecord>,
-  forgottenIDs: ReadonlySet<string>,
-): CollectedLinks {
-  const links: ImportedLink[] = [];
-  const refusals: Refusal[] = [];
-
-  const noteIDs = new Set(source.notes.map((note) => note.note_id));
-
-  let excludedRows = 0;
-
-  for (const row of source.links) {
-    const label = `v1 link from ${row.from_note_id} to ${row.target_kind} ${row.target_id}`;
-
-    if (row.target_kind === 'memory' || row.target_kind === 'moment') {
-      excludedRows += 1;
-      continue;
-    }
-
-    const kept = pickKeptLink(row, { source, records, noteIDs, forgottenIDs });
-
-    if (kept.kind === 'refused') {
-      refusals.push({ code: kept.code, detail: `${label} ${kept.detail}` });
-    } else {
-      links.push(kept.link);
-    }
-  }
-
-  const keptSequences = new Set(links.map((link) => link.sequence));
-
-  for (const record of source.records) {
-    const payload = parsePayload(record);
-    const from = payload?.['from'];
-    const to = parseRecordTarget(payload?.['to']);
-    const type = payload?.['type'];
-
-    if (
-      record.kind !== 'notebook.linked' ||
-      keptSequences.has(record.sequence) ||
-      typeof from !== 'string' ||
-      !forgottenIDs.has(from) ||
-      to === undefined ||
-      typeof type !== 'string' ||
-      !LINK_TYPES.has(type) ||
-      record.sealed.kind === 'open'
-    ) {
-      continue;
-    }
-
-    links.push({
-      fromNoteID: from,
-      to,
-      type,
-      sequence: record.sequence,
-      atMs: record.recorded_at,
-      isByOwner: record.content_source === 'owner',
-      reason: null,
-      isForgotten: true,
-    });
-  }
-
-  const excluded =
-    excludedRows === 0
-      ? []
-      : [
-          {
-            table: 'notebook_links',
-            rows: excludedRows,
-            reason: 'links to v1 memories and moments, which this release does not import',
-          },
-        ];
-
-  return {
-    links: links.toSorted((left, right) => left.atMs - right.atMs),
-    refusals,
-    excluded,
-  };
-}
-
-interface LinkContext {
-  readonly source: V1NotebookSource;
-  readonly records: ReadonlyMap<number, V1NotebookRecord>;
-  readonly noteIDs: ReadonlySet<string>;
-  readonly forgottenIDs: ReadonlySet<string>;
-}
-
-type KeptLink =
-  | { readonly kind: 'kept'; readonly link: ImportedLink }
-  | { readonly kind: 'refused'; readonly code: string; readonly detail: string };
-
-function pickKeptLink(row: V1LinkRow, context: LinkContext): KeptLink {
-  if (row.from_item !== 0) {
-    return {
-      kind: 'refused',
-      code: 'link-item-unsupported',
-      detail: 'starts at an item inside the note, which this release cannot link from',
-    };
-  }
-
-  if (!context.noteIDs.has(row.from_note_id) || context.forgottenIDs.has(row.from_note_id)) {
-    return {
-      kind: 'refused',
-      code: 'link-note-missing',
-      detail: 'starts at a note that is missing or forgotten in v1',
-    };
-  }
-
-  const to = pickLinkTarget(row, context);
-
-  if (to === undefined) {
-    return {
-      kind: 'refused',
-      code: 'link-target-missing',
-      detail: 'points at a note or record that is missing or forgotten in v1',
-    };
-  }
-
-  if (!LINK_TYPES.has(row.type)) {
-    return {
-      kind: 'refused',
-      code: 'link-type-unsupported',
-      detail: `has the type ${row.type}, which this release does not know`,
-    };
-  }
-
-  const record = row.reason_seq === null ? undefined : context.records.get(row.reason_seq);
-
-  if (
-    row.reason_seq !== null &&
-    (record?.kind !== 'notebook.linked' || parsePayload(record)?.['from'] !== row.from_note_id)
-  ) {
-    return {
-      kind: 'refused',
-      code: 'link-record-mismatch',
-      detail: `names record ${row.reason_seq}, which is not its notebook.linked record`,
-    };
-  }
-
-  const reason = pickReason(record);
-
-  if (reason === undefined) {
-    return {
-      kind: 'refused',
-      code: 'link-reason-lost',
-      detail: 'has a reason v1 can no longer read although the link is kept',
-    };
-  }
-
-  return {
-    kind: 'kept',
-    link: {
-      fromNoteID: row.from_note_id,
-      to,
-      type: row.type,
-      sequence: record?.sequence ?? null,
-      atMs: row.created_at,
-      isByOwner: record?.content_source === 'owner',
-      reason,
-      isForgotten: false,
-    },
-  };
-}
-
-function pickLinkTarget(row: V1LinkRow, context: LinkContext): ImportedLinkTarget | undefined {
-  if (row.target_kind === 'note') {
-    return context.noteIDs.has(row.target_id) && !context.forgottenIDs.has(row.target_id)
-      ? { kind: 'note', noteID: row.target_id }
-      : undefined;
-  }
-
-  const sequence = Number(row.target_id);
-
-  if (
-    row.target_kind !== 'event' ||
-    !/^[1-9][0-9]*$/u.test(row.target_id) ||
-    sequence > context.source.headSequence
-  ) {
-    return undefined;
-  }
-
-  return { kind: 'event', sequence };
-}
-
-// undefined when the record sealed a reason that can no longer be read.
-function pickReason(record: V1NotebookRecord | undefined): string | null | undefined {
-  if (
-    record === undefined ||
-    record.sealed.kind === 'unsealed' ||
-    record.sealed.kind === 'unchecked'
-  ) {
-    return null;
-  }
-
-  if (record.sealed.kind !== 'open') {
-    return undefined;
-  }
-
-  const fields: unknown = record.sealed.fields;
-
-  const reason =
-    typeof fields === 'object' && fields !== null && 'reason' in fields ? fields.reason : null;
-
-  return typeof reason === 'string' && reason.trim() !== '' ? reason : null;
-}
-
-function parseRecordTarget(value: unknown): ImportedLinkTarget | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-
-  if ('note' in value && typeof value.note === 'string') {
-    return { kind: 'note', noteID: value.note };
-  }
-
-  if ('event' in value && typeof value.event === 'string' && /^[1-9][0-9]*$/u.test(value.event)) {
-    return { kind: 'event', sequence: Number(value.event) };
-  }
-
-  return undefined;
 }

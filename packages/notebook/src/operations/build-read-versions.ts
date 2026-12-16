@@ -8,8 +8,9 @@ import type { NoteIDInput, ReadVersionsOutput } from '../types.ts';
 import { readVersionContent } from './read-version-content.ts';
 import { readVisibleNote } from './read-visible-note.ts';
 
-// Every version of a note, oldest first. Whoever may see the note sees each of its versions, and
-// only the assistant sees the text of a version that was private. Only shown text is opened.
+// Every version of a note, oldest first. Whoever may see the note sees each of its versions. A
+// version that was private shows anyone but the assistant only its number, time and author, and its
+// event is not opened.
 export function buildReadVersions(): Operation<NoteIDInput, ReadVersionsOutput> {
   return operation<NoteIDInput, ReadVersionsOutput>({
     parse: parseNoteIDInput,
@@ -25,10 +26,16 @@ export function buildReadVersions(): Operation<NoteIDInput, ReadVersionsOutput> 
         .all('SELECT * FROM notebook_versions WHERE note_id = ? ORDER BY version', note.note_id)
         .map((found) => {
           const row = parseVersionRow(found);
-          const isShown = isVersionTextShown(tx.actor.role, note.state, row);
-          const content = isShown ? readVersionContent(tx, row.event_id, row.version) : null;
 
-          return toVersionView(row, content);
+          if (note.state === 'forgotten') {
+            return toVersionView(row, null);
+          }
+
+          if (!isVersionTextShown(tx.actor.role, note.state, row)) {
+            return { version: row.version, atMs: row.at_ms, actorID: row.actor_id };
+          }
+
+          return toVersionView(row, readVersionContent(tx, row.event_id, row.version));
         });
 
       return { kind: 'found', versions };
