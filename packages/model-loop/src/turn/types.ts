@@ -2,6 +2,7 @@ import type { JsonObject, WorkContext } from '@heynixie/core';
 import type { LoopRecord } from '../state/types.ts';
 import type {
   Dispatch,
+  GateCall,
   LoopSettings,
   ModelProvider,
   ReadContext,
@@ -23,6 +24,7 @@ export interface LoopRuntime {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
   readonly context: readonly ReadContext[];
+  readonly gate: GateCall | null;
   readonly onUpdate: WriteUpdate;
   readonly settings: LoopSettings;
 

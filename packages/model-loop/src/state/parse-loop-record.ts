@@ -24,6 +24,7 @@ const CALL_OUTCOMES = [
   'stopped',
   'unknown',
   'interrupted',
+  'gated',
 ] as const satisfies readonly CallOutcome[];
 
 const FAILURE_KINDS = [

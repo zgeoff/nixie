@@ -199,7 +199,7 @@ test('it skips a batch it already imported, changing nothing', () => {
 
 test.each<[string, Partial<ImportRecord>]>([
   ['payload', { content: { kind: 'present', payload: { text: 'changed' } } }],
-  ['time', { atMs: 999 }],
+  ['timestamp', { atMs: 999 }],
   ['kind', { kind: 'history.other' }],
   ['erasure', { content: { kind: 'erased', erasedAtMs: 1 } }],
 ])('it refuses a record whose %s differs from the one already imported', (difference, change) => {

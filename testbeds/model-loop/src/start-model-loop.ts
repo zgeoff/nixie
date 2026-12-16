@@ -22,6 +22,7 @@ import type { ManualClock } from '@heynixie/core/test-utils';
 import { openLocalKeyRing } from '@heynixie/events';
 import { modelLoop } from '@heynixie/model-loop';
 import type {
+  GateCall,
   LoopSettings,
   LoopUpdate,
   ModelProvider,
@@ -49,6 +50,8 @@ export interface LoopHostOptions {
   // Calls that commit and then lose their result, as a crash between the two would: each takes one
   // from the count and throws once the operation has run.
   readonly cutAfterCall?: { count: number };
+
+  readonly gate?: GateCall;
 }
 
 // The tools the model may call: notes as a stand-in feature, and one tool whose operation the
@@ -260,6 +263,7 @@ function buildFeatures(plan: HostPlan, actors: HostActors | null) {
     system: 'You are a helpful assistant.',
     tools: NOTE_TOOLS,
     ...(plan.context === undefined ? {} : { context: plan.context }),
+    ...(plan.gate === undefined ? {} : { gate: plan.gate }),
     onUpdate: (update) => {
       plan.updates.push(update);
     },

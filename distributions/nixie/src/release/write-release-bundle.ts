@@ -15,6 +15,9 @@ export async function writeReleaseBundle(outdir: string): Promise<ReleaseBundle>
     outdir,
     naming: '[name].[ext]',
     target: 'bun',
+
+    // a bundle cannot inline a native addon, so the image puts the ONNX runtime beside it
+    external: ['onnxruntime-node'],
     metafile: true,
   });
 

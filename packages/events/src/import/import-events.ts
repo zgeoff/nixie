@@ -348,7 +348,7 @@ function readDifference(
   const envelopeChecks: readonly [string, boolean][] = [
     ['origin', existing.origin === 'imported'],
     ['seq', record.seq === undefined || existing.seq === record.seq],
-    ['time', existing.atMs === record.atMs],
+    ['timestamp', existing.atMs === record.atMs],
     ['actor', existing.actorID === record.actorID],
     ['kind', existing.kind === record.kind],
     ['subject', isSameJson(existing.subject, { type: record.subject.type, id: record.subject.id })],

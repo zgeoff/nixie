@@ -1,13 +1,26 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ContractClient } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import type { Policy } from '@heynixie/core';
 import { manualClock } from '@heynixie/core/test-utils';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
+import { createORPCClient } from '@orpc/client';
+import { isRecord } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { nixiePolicy } from './build-nixie-features.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
@@ -104,7 +117,29 @@ function setupTest() {
 
   // Starts the host with a scripted model and returns the owner's client and a way to let the
   // loop take its turns.
-  const startModelHost = async (replies: readonly ScriptedReply[] | null) => {
+  // A synthetic owner token for a local test identity, served on loopback only.
+  const serveToken = 'synthetic-owner-token-0123456789abcdef';
+
+  const writeServeFiles = () => {
+    const ownerTokenPath = join(folder, 'owner-token');
+    const webDir = join(folder, 'web');
+
+    writeFileSync(ownerTokenPath, `${serveToken}\n`);
+    mkdirSync(webDir);
+    writeFileSync(join(webDir, 'index.html'), '<p>owner client</p>');
+
+    return { ownerTokenPath, webDir, port: 0 };
+  };
+
+  const buildServedClient = (url: string, token = serveToken) =>
+    createORPCClient<ContractClient>(
+      buildRPCLink({
+        baseURL: url,
+        headers: { [clientHeaderName]: 'test', authorization: `Bearer ${token}` },
+      }),
+    );
+
+  const startModelHost = async (replies: readonly ScriptedReply[] | null, isServed = false) => {
     const scripted = buildScriptedProvider(replies ?? []);
 
     const model = {
@@ -113,7 +148,10 @@ function setupTest() {
       contextWindow: 200_000,
     };
 
-    const started = await startNixie(config, { clock, ...(replies === null ? {} : { model }) });
+    const started = await startNixie(
+      { ...config, ...(isServed ? { serve: writeServeFiles() } : {}) },
+      { clock, ...(replies === null ? {} : { model }) },
+    );
 
     invariant(started.kind === 'running', 'the host did not start');
     onTestFinished(() => started.stop());
@@ -137,6 +175,7 @@ function setupTest() {
 
     return {
       client: started.client(owner),
+      url: started.url,
       runTurns,
       readRequestText,
       readToolNames: (index: number) => scripted.requests[index]?.tools.map((tool) => tool.name),
@@ -145,8 +184,11 @@ function setupTest() {
   };
 
   return {
+    folder,
     config,
     clock,
+    writeServeFiles,
+    buildServedClient,
     install: () => installNixie(config, { clock }),
     start: () => startNixie(config, { clock }),
     startHost,
@@ -1509,4 +1551,130 @@ test("it hides a private note's words from the owner's transcript and shows a pu
     isPrivateShown: text.includes('under the boot'),
     isPublicShown: text.includes('Buy oats and honey.'),
   }).toStrictEqual({ kind: 'done', isPrivateShown: false, isPublicShown: true });
+});
+
+test('it serves the web client and the API on loopback, and the owner posts and reads through it', async () => {
+  const ctx = setupTest();
+
+  invariant(ctx.install().kind === 'installed', 'the install was refused');
+
+  const started = await startNixie({ ...ctx.config, serve: ctx.writeServeFiles() });
+
+  invariant(started.kind === 'running' && started.url !== null, 'the host did not serve');
+  onTestFinished(() => started.stop());
+
+  const page = await fetch(`${started.url}/conversation`).then((response) => response.text());
+
+  const client = ctx.buildServedClient(started.url);
+
+  await client.conversation.send({ clientMessageID: crypto.randomUUID(), text: 'Plant the leeks' });
+
+  const read = await client.conversation.read({});
+
+  const refused = await ctx
+    .buildServedClient(started.url, 'another-token-0123456789abcdefghijkl')
+    .conversation.read({})
+    .catch((error: unknown) => error);
+
+  expect({
+    url: started.url,
+    page,
+    texts: read.messages.map((message) => (message.state === 'present' ? message.text : null)),
+    refused: readErrorStatus(refused),
+  }).toStrictEqual({
+    url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/u),
+    page: '<p>owner client</p>',
+    texts: ['Plant the leeks'],
+    refused: 401,
+  });
+});
+
+test('it stops listening when the host stops', async () => {
+  const ctx = setupTest();
+
+  invariant(ctx.install().kind === 'installed', 'the install was refused');
+
+  const started = await startNixie({ ...ctx.config, serve: ctx.writeServeFiles() });
+
+  invariant(started.kind === 'running' && started.url !== null, 'the host did not serve');
+
+  const url = started.url;
+
+  await started.stop();
+
+  const after = await fetch(url)
+    .then(() => 'answered')
+    .catch(() => 'refused');
+
+  expect(after).toBe('refused');
+});
+
+test('it refuses to start, and opens no store, when the owner token file is missing', async () => {
+  const ctx = setupTest();
+
+  invariant(ctx.install().kind === 'installed', 'the install was refused');
+
+  const ownerTokenPath = join(ctx.folder, 'no-token');
+
+  const started = await startNixie({ ...ctx.config, serve: { ownerTokenPath, port: 0 } });
+
+  expect(started).toStrictEqual({
+    kind: 'failed',
+    step: 'check',
+    error: `owner-token: no owner token file at ${ownerTokenPath}`,
+    closed: [],
+  });
+});
+
+test("it streams the model's reply word by word to a client following the served live stream", async () => {
+  const ctx = setupTest();
+
+  invariant(ctx.install().kind === 'installed', 'the install was refused');
+
+  const host = await ctx.startModelHost([{ text: 'Dusk suits tomatoes.' }], true);
+
+  invariant(host.url !== null, 'the host did not serve');
+
+  const client = ctx.buildServedClient(host.url);
+
+  const controller = new AbortController();
+
+  const stream = await client.live.follow({ deltas: true }, { signal: controller.signal });
+
+  const events: unknown[] = [];
+
+  const done = (async () => {
+    try {
+      for await (const event of stream) {
+        events.push(Object.fromEntries(Object.entries(event)));
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        throw error;
+      }
+    }
+  })();
+
+  onTestFinished(async () => {
+    controller.abort();
+
+    await done;
+  });
+
+  await waitFor(() => {
+    expect(events).toStrictEqual([{ kind: 'opened' }]);
+  });
+
+  await client.conversation.send({ clientMessageID: crypto.randomUUID(), text: 'When to water?' });
+  await host.runTurns();
+
+  await waitFor(() => {
+    expect(events.at(-1)).toMatchObject({ kind: 'turn-ended', outcome: 'finished' });
+  });
+
+  expect(events.filter((event) => isRecord(event) && event['kind'] === 'delta')).toStrictEqual([
+    { kind: 'delta', turnID: expect.any(String), text: 'Dusk ' },
+    { kind: 'delta', turnID: expect.any(String), text: 'suits ' },
+    { kind: 'delta', turnID: expect.any(String), text: 'tomatoes.' },
+  ]);
 });

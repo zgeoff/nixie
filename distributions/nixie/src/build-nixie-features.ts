@@ -3,7 +3,7 @@ import type { CallResult, JsonValue, OperationsOf, Policy } from '@heynixie/core
 import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
 import { inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
-import type { ModelProvider } from '@heynixie/model-loop';
+import type { ModelProvider, WriteUpdate } from '@heynixie/model-loop';
 import { NOTEBOOK_TOOL_SPECS, notebook } from '@heynixie/notebook';
 import { reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
@@ -19,6 +19,9 @@ export interface NixieHostPorts {
   readonly readMessages: ReadMessages;
   readonly callContext: (input: ContextInput) => Promise<CallResult<ContextOutput>>;
   readonly readAssistantID: () => string | null;
+
+  // Hands each streamed part of a model turn to the clients that follow the live stream.
+  readonly writeUpdate: WriteUpdate;
 }
 
 // A model the loop may run: a provider whose guest runs in a sandbox, and its turn settings.
@@ -68,6 +71,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
           system: assistant.model.system,
           tools: [...MEMORY_TOOL_SPECS, ...NOTEBOOK_TOOL_SPECS],
           context: [memoryContext({ callContext: assistant.host.callContext })],
+          onUpdate: assistant.host.writeUpdate,
           settings: { contextWindow: assistant.model.contextWindow },
         });
 

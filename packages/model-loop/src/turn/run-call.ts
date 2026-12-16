@@ -2,6 +2,7 @@ import type { JsonObject, WriteTx } from '@heynixie/core';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { collectSeenSources } from './collect-seen-sources.ts';
 import { renderCallResult } from './render-call-result.ts';
 import { sendUpdate } from './send-update.ts';
 import { isJsonObject } from './to-json-object.ts';
@@ -30,6 +31,42 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
   }
 
   const threadID = run.thread.threadID;
+
+  const decision =
+    run.runtime.gate === null
+      ? ({ kind: 'run' } as const)
+      : await run.runtime.gate(
+          {
+            threadID,
+            name: call.name,
+            operation: spec.operation,
+            seen: collectSeenSources(run.records),
+          },
+          run.ctx.signal,
+        );
+
+  if (decision.kind === 'stop') {
+    writeLoopEvent(run, LOOP_KINDS.callEnded, {
+      open: {
+        turnID,
+        callID: call.id,
+        outcome: 'gated',
+        sources: decision.sources.map((source) => ({ type: source.type, id: source.id })),
+      },
+      payload: { text: decision.text, isError: true },
+      references: decision.sources.map((target) => ({ role: 'copies', target })),
+    });
+
+    sendUpdate(run.runtime, {
+      kind: 'call-ended',
+      threadID,
+      turnID,
+      name: call.name,
+      outcome: 'gated',
+    });
+
+    return 'continue';
+  }
 
   writeLoopEvent(run, LOOP_KINDS.callStarted, {
     open: { turnID, callID: call.id, operation: spec.operation },

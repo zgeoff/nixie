@@ -23,7 +23,8 @@ export type LiveEvent =
         | 'failed'
         | 'stopped'
         | 'unknown'
-        | 'interrupted';
+        | 'interrupted'
+        | 'gated';
     }
   | { readonly kind: 'forgotten'; readonly messageID: string }
   | { readonly kind: 'changed'; readonly topics: readonly ('approvals' | 'activity')[] };

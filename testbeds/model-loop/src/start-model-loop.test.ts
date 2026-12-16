@@ -1,6 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { manualClock } from '@heynixie/core/test-utils';
-import type { ModelRequest, ReplyItem, TurnEnded } from '@heynixie/model-loop';
+import type {
+  CallGateDecision,
+  CallGateQuery,
+  ModelRequest,
+  ReplyItem,
+  TurnEnded,
+} from '@heynixie/model-loop';
 import { buildScriptedProvider } from '@heynixie/model-loop/test-utils';
 import type { ScriptedReply } from '@heynixie/model-loop/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -1039,6 +1045,56 @@ test('it renews from an older readable summary and the messages after it when a 
       expect.stringContaining('The owner wants pancakes on Sunday.'),
       expect.stringContaining('[The owner, 1970-01-01T00:00:01.001Z]\nNote what the safe holds.'),
       'And jam?',
+    ],
+  });
+});
+
+test('it stops a call its gate stops, shows the model the gate text, and passes later gates only what the model received', async () => {
+  const queries: CallGateQuery[] = [];
+
+  const ctx = await setupTest(
+    [
+      { calls: [{ name: 'notes_write', input: { text: 'Buy seeds.' } }] },
+      { calls: [{ name: 'notes_clear', input: {} }] },
+      { calls: [{ name: 'notes_write', input: { text: 'Buy seeds.' } }] },
+      { text: 'Written.' },
+    ],
+    {
+      gate: (query) => {
+        queries.push(query);
+
+        const shown = query.seen.some((ref) => ref.type === 'skill' && ref.id === 'garden');
+
+        const decision: CallGateDecision =
+          query.name !== 'notes_write' || shown
+            ? { kind: 'run' }
+            : {
+                kind: 'stop',
+                text: 'notes_write did not run. Follow the garden skill first.',
+                sources: [{ type: 'skill', id: 'garden' }],
+              };
+
+        return Promise.resolve(decision);
+      },
+    },
+  );
+
+  await ctx.host.say('Note the seeds.');
+  await ctx.host.runWorkers();
+
+  const notes = await ctx.host.readNotes();
+
+  expect({
+    notes,
+    gated: ctx.readTexts(1).at(-1),
+    seen: queries.map((query) => [query.name, query.seen]),
+  }).toStrictEqual({
+    notes: ['Buy seeds.'],
+    gated: 'notes_write did not run. Follow the garden skill first.',
+    seen: [
+      ['notes_write', []],
+      ['notes_clear', [{ type: 'skill', id: 'garden' }]],
+      ['notes_write', [{ type: 'skill', id: 'garden' }]],
     ],
   });
 });
