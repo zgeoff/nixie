@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, normalize } from 'node:path';
+import { join, normalize, sep } from 'node:path';
 import type { APIHandler } from '@heynixie/api';
 import { createAPIHandler } from '@heynixie/api';
 import { conversation } from '@heynixie/conversation';
@@ -273,7 +273,7 @@ async function answerRequest(plan: HostPlan, request: Request): Promise<Response
 
   const path = normalize(join(plan.webFolder, pathname));
   const asset = Bun.file(path);
-  const isInside = path.startsWith(plan.webFolder) && pathname !== '/';
+  const isInside = path.startsWith(join(plan.webFolder, sep)) && pathname !== '/';
   const exists = isInside ? await asset.exists() : false;
 
   if (exists) {
