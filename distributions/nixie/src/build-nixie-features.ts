@@ -4,7 +4,7 @@ import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
 import { inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
 import type { ModelProvider, WriteUpdate } from '@heynixie/model-loop';
-import { notebook } from '@heynixie/notebook';
+import { NOTEBOOK_TOOL_SPECS, notebook } from '@heynixie/notebook';
 import { reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { buildConversationThread } from './build-conversation-thread.ts';
@@ -69,7 +69,7 @@ export function buildNixieFeatures(ports: NixieFeaturePorts) {
             ),
           ],
           system: assistant.model.system,
-          tools: MEMORY_TOOL_SPECS,
+          tools: [...MEMORY_TOOL_SPECS, ...NOTEBOOK_TOOL_SPECS],
           context: [memoryContext({ callContext: assistant.host.callContext })],
           onUpdate: assistant.host.writeUpdate,
           settings: { contextWindow: assistant.model.contextWindow },

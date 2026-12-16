@@ -1,7 +1,7 @@
 import { LOOP_KINDS } from '../constants.ts';
-import type { LoopRecord } from '../state/types.ts';
 import type { ThreadMessage } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { findCursor } from './find-cursor.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
 
@@ -68,10 +68,4 @@ export async function runInboxRead(run: StepRun): Promise<Moved> {
   sendUpdate(run.runtime, { kind: 'turn-started', threadID: run.thread.threadID, turnID });
 
   return 'continue';
-}
-
-function findCursor(records: readonly LoopRecord[]): string | null {
-  const last = records.findLast((record) => record.kind === 'input' || record.kind === 'cursor');
-
-  return last?.kind === 'input' || last?.kind === 'cursor' ? last.messageID : null;
 }

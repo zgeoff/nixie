@@ -1,0 +1,26 @@
+{
+  "name": "@heynixie/v1-loop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/model-loop": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/v1-import": "workspace:*"
+  },
+  "devDependencies": {
+    "@heynixie/core": "workspace:*",
+    "@heynixie/nixie": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/v1-conversation": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

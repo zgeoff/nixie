@@ -1,4 +1,4 @@
-import type { JsonObject } from '@heynixie/core';
+import type { JsonObject, Ref } from '@heynixie/core';
 
 // A tool the model loop offers, which it answers by calling the named operation with the model's
 // input as it is.
@@ -7,12 +7,16 @@ export interface TimeToolSpec {
   readonly description: string;
   readonly inputSchema: JsonObject;
   readonly operation: string;
+
+  // The subjects a result copies words from: none, since the time is no one's words.
+  readonly sources?: (value: unknown) => readonly Ref[];
 }
 
 export const TIME_TOOL_SPECS: readonly TimeToolSpec[] = [
   {
     name: 'time_now',
     operation: 'time.now',
+    sources: () => [],
     description:
       'Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC ' +
       'offset, with the local weekday, timeZone, the IANA zone, and nowMs, the same moment in ' +

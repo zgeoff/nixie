@@ -8,7 +8,7 @@ import type { InboxInput, InboxOutput, TaskReadOpen, TaskRow, ThreadMessage } fr
 
 // Each run opens with the brief, from the owner's side, since the assistant wrote it for the owner,
 // and the run's messages follow. The brief's copy in the transcript copies the task, and a
-// message's copies its sender, so forgetting either erases it.
+// message's copies its sender while its words remain, so forgetting either erases it.
 export function buildReadInbox(): Operation<InboxInput, InboxOutput> {
   return operation<InboxInput, InboxOutput>({
     parse: parseInboxInput,
@@ -67,6 +67,11 @@ function readRunInbox(tx: WriteTx, row: TaskRow): ThreadMessage[] {
       }
 
       const isMain = from === CONVERSATION_ID;
+      const text = readEventText(tx, messageID, 'text');
+
+      // A forgotten message holds none of its sender's words, so its copy names the receiver. Naming
+      // the forgotten sender would make every copy stale the moment the loop wrote it.
+      const copies = isMain || text === null ? row.task_id : from;
 
       return [
         {
@@ -74,8 +79,8 @@ function readRunInbox(tx: WriteTx, row: TaskRow): ThreadMessage[] {
           atMs,
           from: 'sender',
           sender: isMain ? 'the main thread' : `the task "${readSenderName(tx, from)}"`,
-          text: readEventText(tx, messageID, 'text') ?? FORGOTTEN_TEXT,
-          source: { type: TASK_SUBJECT_TYPE, id: isMain ? row.task_id : from },
+          text: text ?? FORGOTTEN_TEXT,
+          source: { type: TASK_SUBJECT_TYPE, id: copies },
         },
       ];
     });

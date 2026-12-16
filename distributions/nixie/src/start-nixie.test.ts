@@ -178,6 +178,7 @@ function setupTest() {
       url: started.url,
       runTurns,
       readRequestText,
+      readToolNames: (index: number) => scripted.requests[index]?.tools.map((tool) => tool.name),
       readHistory: () => started.history({ limit: 1000 }),
     };
   };
@@ -1483,6 +1484,73 @@ test('it erases what the loop kept of a memory once the owner forgets it', async
     'loop.call-ended',
     'loop.call-input',
   ]);
+});
+
+test('it offers the model the memory and notebook tools in its first request', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost([{ text: 'Hello.' }]);
+
+  await host.client.call('conversation.post', { text: 'Hi.' });
+  await host.runTurns();
+
+  expect(host.readToolNames(0)).toStrictEqual([
+    'memory_remember',
+    'memory_edit',
+    'memory_recall',
+    'memory_retire',
+    'memory_restore',
+    'memory_pin',
+    'notebook_write',
+    'notebook_edit',
+    'notebook_read',
+    'notebook_find',
+    'notebook_list',
+    'notebook_link',
+    'notebook_retire',
+    'notebook_forget',
+  ]);
+});
+
+test("it hides a private note's words from the owner's transcript and shows a public note's", async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const host = await ctx.startModelHost([
+    {
+      calls: [{ name: 'notebook_write', input: { title: 'Shop', body: 'Buy oats and honey.' } }],
+      stop: 'calls',
+    },
+    { text: 'Noted.' },
+    {
+      calls: [
+        {
+          name: 'notebook_write',
+          input: { title: 'Diary', body: 'The spare key is under the boot.', isPrivate: true },
+        },
+      ],
+      stop: 'calls',
+    },
+    { text: 'Kept.' },
+  ]);
+
+  await host.client.call('conversation.post', { text: 'Note the shopping.' });
+  await host.runTurns();
+  await host.client.call('conversation.post', { text: 'Keep where my spare is to yourself.' });
+  await host.runTurns();
+
+  const read = await host.client.call('loop.transcript', { threadID: 'conversation' });
+
+  const text = JSON.stringify(read);
+
+  expect({
+    kind: read.kind,
+    isPrivateShown: text.includes('under the boot'),
+    isPublicShown: text.includes('Buy oats and honey.'),
+  }).toStrictEqual({ kind: 'done', isPrivateShown: false, isPublicShown: true });
 });
 
 test('it serves the web client and the API on loopback, and the owner posts and reads through it', async () => {

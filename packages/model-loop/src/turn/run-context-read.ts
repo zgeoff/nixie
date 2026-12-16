@@ -10,12 +10,15 @@ import { writeLoopEvent } from './write-loop-event.ts';
 // model never takes a missing memory for an empty one.
 export async function runContextRead(run: StepRun, turnID: string): Promise<Moved> {
   const text = run.ctx.transaction((tx) => readTurnText(tx, run.records, turnID));
-  const compacted = run.records.findLast((record) => record.kind === 'compacted');
+
+  const opening = run.records.findLast(
+    (record) => record.kind === 'compacted' || record.kind === 'renewed',
+  );
 
   const query = {
     threadID: run.thread.threadID,
     text,
-    epoch: compacted === undefined ? 'start' : compacted.eventID,
+    epoch: opening === undefined ? 'start' : opening.eventID,
     given: collectGivenSources(run.records),
   };
 

@@ -85,6 +85,9 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
     result.kind === 'done' && spec.sources !== undefined ? spec.sources(result.value) : [];
 
   const references = sources.map((target) => ({ role: 'copies', target }));
+  const value = result.kind === 'done' ? result.value : undefined;
+  const isPrivate = spec.isPrivate?.(input, value) === true;
+  const isUntraced = result.kind === 'done' && spec.sources === undefined;
   const inputRecord = pickCallInput(run.records, call.id);
 
   run.ctx.transaction((tx) => {
@@ -95,6 +98,8 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
         outcome: rendered.outcome,
         ...(rendered.holdID === undefined ? {} : { holdID: rendered.holdID }),
         sources: sources.map((source) => ({ type: source.type, id: source.id })),
+        ...(isPrivate ? { private: true } : {}),
+        ...(isUntraced ? { untraced: true } : {}),
       },
       payload:
         rendered.outcome === 'stopped' ? {} : { text: rendered.text, isError: rendered.isError },

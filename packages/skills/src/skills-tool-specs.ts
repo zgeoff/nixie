@@ -46,6 +46,7 @@ export const SKILLS_TOOL_SPECS: readonly SkillsToolSpec[] = [
   {
     name: 'skills_write',
     operation: 'skills.write',
+    sources: () => [],
     description:
       'Creates or replaces a skill with all its files and returns applied with its version. Use ' +
       'it to save steps that work for a recurring job. To replace a skill, read it with ' +
@@ -99,6 +100,7 @@ export const SKILLS_TOOL_SPECS: readonly SkillsToolSpec[] = [
   {
     name: 'skills_edit',
     operation: 'skills.edit',
+    sources: () => [],
     description:
       'Edits one file of a skill and returns the new version. Use it to correct or extend a ' +
       'file you read with skills_read. To create a skill or replace the whole set of files, use ' +
@@ -138,6 +140,7 @@ export const SKILLS_TOOL_SPECS: readonly SkillsToolSpec[] = [
   {
     name: 'skills_retire',
     operation: 'skills.retire',
+    sources: () => [],
     description:
       'Retires a skill you wrote or restores one you retired, and returns its name and whether ' +
       'it is retired. Use it to take an obsolete procedure off your skill list without losing ' +

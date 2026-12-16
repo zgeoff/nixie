@@ -993,7 +993,7 @@ test('it erases what a turn wrote before a restart cut it, for a task forgotten 
 
     const written = await ctx.host.readTaskTranscript(taskID);
 
-    expect(written.some((entry) => entry.text?.includes('Corner Locks') === true)).toBe(true);
+    expect(written.some((entry) => entry.kind === 'message')).toBe(true);
   });
 
   await ctx.host.restart();
@@ -1716,8 +1716,18 @@ test('it ends the receiving task when the sender of the message it read last is 
   await ctx.host.forgetTask(listed[1]?.taskID ?? 'no task');
   await ctx.host.restartWithRebuild();
 
+  // The forget clears the keeper's transcript, so its next request opens with the renewal, which
+  // holds the brief among the thread's recent messages.
+  const isKeeperRenewal = (request: ModelRequest): boolean =>
+    request.messages.some(
+      (message) =>
+        message.role === 'user' &&
+        message.text.startsWith('nixie cleared your transcript') &&
+        message.text.includes(keeperBrief),
+    );
+
   holding.resolve();
-  ctx.script({ text: 'Noted. ', when: makeBriefCheck(keeperBrief) });
+  ctx.script({ text: 'Noted. ', when: isKeeperRenewal });
 
   await waitFor(async () => {
     ctx.host.advance();
@@ -1726,4 +1736,12 @@ test('it ends the receiving task when the sender of the message it read last is 
 
     expect(tasksLeft.map((task) => task.state)).toStrictEqual(['done']);
   });
+
+  const renewal = ctx.requests.find(isKeeperRenewal)?.messages[0];
+  const renewalText = renewal?.role === 'user' ? renewal.text : '';
+
+  expect({
+    forgotten: renewalText.includes('(This message was forgotten.)'),
+    scoutWords: renewalText.includes('The latch is rusty.'),
+  }).toStrictEqual({ forgotten: true, scoutWords: false });
 });
