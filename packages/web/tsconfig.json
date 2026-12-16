@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun", "vite/client", "@zgeoff/bun-test-extended"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "panda.config.ts",
+    "postcss.config.js",
+    "vite.config.ts"
+  ]
+}
