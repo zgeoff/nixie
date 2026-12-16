@@ -567,6 +567,34 @@ test('#call hands each rule its client context, so one rule decides the same cal
   ]);
 });
 
+test('#call hands each rule its client context before a prepare, so one rule decides a prepared call apart for 2 jobs', async () => {
+  const ctx = setupTest();
+
+  const running = await ctx.startWith({
+    policy: {
+      ...ctx.allowAll,
+      'garden.sow-prepared': (call) =>
+        call.context.jobID === 'weekly-seed-order'
+          ? { kind: 'allow' }
+          : { kind: 'hold', reason: 'the owner picks crops' },
+    },
+  });
+
+  const results = await Promise.all([
+    running
+      .client(ctx.assistant, ['garden.sow-prepared'], { jobID: 'weekly-seed-order' })
+      .call('garden.sow-prepared', { crop: 'bean' }),
+    running
+      .client(ctx.assistant, ['garden.sow-prepared'], { jobID: 'spring-planting' })
+      .call('garden.sow-prepared', { crop: 'bean' }),
+  ]);
+
+  expect(results).toStrictEqual([
+    { kind: 'done', value: { crop: 'labelled bean' } },
+    { kind: 'held', holdID: expect.any(String), reason: 'the owner picks crops' },
+  ]);
+});
+
 test('#call gives a rule an empty context for a client made without one', async () => {
   const ctx = setupTest();
   const seen: CallContext[] = [];
