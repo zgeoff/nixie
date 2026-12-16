@@ -88,6 +88,7 @@ const OWNER_GRANT = [
   'notes.write',
   'notes.list',
   'notes.clear',
+  'notes.forget',
   'loop.interrupt',
   'loop.transcript',
 ] as const;
@@ -151,6 +152,7 @@ export async function startModelLoop(options: LoopHostOptions) {
       call('loop.transcript', { threadID: CONVERSATION_THREAD_ID }),
     readNotes: (): Promise<readonly string[]> => call('notes.list', {}),
     forgetMessage: (messageID: string) => call('conversation.forget', { messageID }),
+    forgetNote: (noteID: string) => call('notes.forget', { noteID }),
     interrupt: () => call('loop.interrupt', { threadID: CONVERSATION_THREAD_ID }),
     holds: () => running.holds(),
     settle: (holdID: string, verdict: 'approve' | 'reject') =>
@@ -271,6 +273,7 @@ interface NoteOperations {
   readonly 'notes.write': Operation<{ readonly text: string }, { readonly noteID: string }>;
   readonly 'notes.list': Operation<Readonly<Record<string, never>>, readonly string[]>;
   readonly 'notes.clear': Operation<Readonly<Record<string, never>>, { readonly cleared: true }>;
+  readonly 'notes.forget': Operation<{ readonly noteID: string }, { readonly erased: number }>;
 }
 
 // A stand-in feature the model's tools call, which knows nothing of the loop.
@@ -323,7 +326,7 @@ function buildNotes(): Feature<NoteOperations> {
 
           tx.append({
             kind: 'notes.written',
-            subject: { type: 'note', id: noteID },
+            subject: { type: 'notes.item', id: noteID },
             payload: { text: input.text },
           });
 
@@ -344,6 +347,20 @@ function buildNotes(): Feature<NoteOperations> {
       'notes.clear': operation<Readonly<Record<string, never>>, { readonly cleared: true }>({
         parse: () => ({ kind: 'valid', input: {} }),
         run: () => ({ cleared: true }),
+      }),
+      'notes.forget': operation<{ readonly noteID: string }, { readonly erased: number }>({
+        parse: (input) =>
+          typeof input === 'object' &&
+          input !== null &&
+          'noteID' in input &&
+          typeof input.noteID === 'string'
+            ? { kind: 'valid', input: { noteID: input.noteID } }
+            : { kind: 'invalid', issue: 'set noteID' },
+        run: (tx, input) => {
+          const erased = tx.erase({ subject: { type: 'notes.item', id: input.noteID } });
+
+          return { erased: erased.erasedEventIDs.length };
+        },
       }),
     },
   };
@@ -401,6 +418,7 @@ async function openRunning(plan: HostPlan, actors: HostActors) {
           : allow,
       'notes.list': () => allow,
       'notes.clear': () => allow,
+      'notes.forget': () => allow,
       'loop.interrupt': () => allow,
       'loop.transcript': () => allow,
     },

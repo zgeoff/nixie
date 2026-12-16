@@ -1,6 +1,7 @@
+import type { JsonObject } from '@heynixie/core';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallRef } from '../state/types.ts';
-import type { ModelUsage } from '../types.ts';
+import type { AnswerMessage, ModelUsage } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './build-model-request.ts';
 import type { AnswerEvent } from './run-model-request.ts';
@@ -19,6 +20,7 @@ export function writeAnswer(
 ): void {
   const threadID = run.thread.threadID;
   const calls = event.stop === 'calls' ? collectCalls(event) : [];
+  const inputs = collectCallInputs(event);
   const text = collectAnswerText(event.message);
   const isFinal = event.stop !== 'calls';
 
@@ -37,9 +39,16 @@ export function writeAnswer(
           ? {}
           : { contextTokens: toContextTokens(event.usage), usage: { ...event.usage } }),
       },
-      payload: { message: toJsonObject(event.message) },
+      payload: { message: toJsonObject(buildMessageWithoutInputs(event)) },
       references: reply === null ? [] : [{ role: 'copies', target: reply }],
     });
+
+    for (const [callID, input] of inputs) {
+      appendLoopEvent(tx, threadID, LOOP_KINDS.callInput, {
+        open: { turnID, callID },
+        payload: { input },
+      });
+    }
 
     if (isFinal) {
       appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
@@ -60,7 +69,26 @@ function collectCalls(event: AnswerEvent): CallRef[] {
   );
 }
 
+// Each call's input is its own record, so forgetting what a call made can erase what the model
+// wrote into the call and leave the rest of the answer.
+function collectCallInputs(event: AnswerEvent): Map<string, JsonObject> {
+  return new Map(
+    event.message.content.flatMap((block) =>
+      block.type === 'call' ? [[block.id, block.input] as const] : [],
+    ),
+  );
+}
+
 // Every token the request read, and the answer's, which the next request reads too.
 function toContextTokens(usage: ModelUsage): number {
   return usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens;
+}
+
+function buildMessageWithoutInputs(event: AnswerEvent): AnswerMessage {
+  return {
+    ...event.message,
+    content: event.message.content.map((block) =>
+      block.type === 'call' ? { ...block, input: {} } : block,
+    ),
+  };
 }

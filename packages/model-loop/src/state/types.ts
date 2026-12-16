@@ -43,6 +43,7 @@ export type LoopRecord = RecordBase &
         // The delivered reply, which the answer copies, or null when the answer had no text.
         readonly reply: Ref | null;
       }
+    | { readonly kind: 'call-input'; readonly turnID: string; readonly callID: string }
     | { readonly kind: 'call-started'; readonly turnID: string; readonly callID: string }
     | {
         readonly kind: 'call-ended';

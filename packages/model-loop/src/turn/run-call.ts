@@ -1,6 +1,7 @@
-import type { JsonObject, JsonValue, WriteTx } from '@heynixie/core';
+import type { JsonObject, WriteTx } from '@heynixie/core';
 import { LOOP_KINDS } from '../constants.ts';
 import type { CallRef, LoopRecord } from '../state/types.ts';
+import { appendLoopEvent } from './append-loop-event.ts';
 import { renderCallResult } from './render-call-result.ts';
 import { sendUpdate } from './send-update.ts';
 import { isJsonObject } from './to-json-object.ts';
@@ -44,17 +45,33 @@ export async function runCall(run: StepRun, turnID: string, call: CallRef): Prom
   const sources =
     result.kind === 'done' && spec.sources !== undefined ? spec.sources(result.value) : [];
 
-  writeLoopEvent(run, LOOP_KINDS.callEnded, {
-    open: {
-      turnID,
-      callID: call.id,
-      outcome: rendered.outcome,
-      ...(rendered.holdID === undefined ? {} : { holdID: rendered.holdID }),
-      sources: sources.map((source) => ({ type: source.type, id: source.id })),
-    },
-    payload:
-      rendered.outcome === 'stopped' ? {} : { text: rendered.text, isError: rendered.isError },
-    references: sources.map((target) => ({ role: 'copies', target })),
+  const references = sources.map((target) => ({ role: 'copies', target }));
+  const inputRecord = pickCallInput(run.records, call.id);
+
+  run.ctx.transaction((tx) => {
+    appendLoopEvent(tx, threadID, LOOP_KINDS.callEnded, {
+      open: {
+        turnID,
+        callID: call.id,
+        outcome: rendered.outcome,
+        ...(rendered.holdID === undefined ? {} : { holdID: rendered.holdID }),
+        sources: sources.map((source) => ({ type: source.type, id: source.id })),
+      },
+      payload:
+        rendered.outcome === 'stopped' ? {} : { text: rendered.text, isError: rendered.isError },
+      references,
+    });
+
+    // The input moves to a copy of what the call made, so forgetting that erases it too.
+    if (references.length > 0 && inputRecord !== undefined) {
+      appendLoopEvent(tx, threadID, LOOP_KINDS.callInput, {
+        open: { turnID, callID: call.id },
+        payload: { input },
+        references,
+      });
+
+      tx.erase({ eventID: inputRecord.eventID });
+    }
   });
 
   sendUpdate(run.runtime, {
@@ -73,30 +90,19 @@ function readCallInput(
   records: readonly LoopRecord[],
   callID: string,
 ): JsonObject | null {
-  const message = records.findLast(
-    (record) => record.kind === 'message' && record.calls.some((call) => call.id === callID),
-  );
+  const record = pickCallInput(records, callID);
 
-  if (message === undefined || message.erased) {
+  if (record === undefined || record.erased) {
     return null;
   }
 
-  const opened = tx.readPayload(message.eventID);
-  const answer = opened.kind === 'present' ? opened.payload['message'] : undefined;
-  const content = isJsonObject(answer) ? answer['content'] : undefined;
-
-  if (!Array.isArray(content)) {
-    return null;
-  }
-
-  const blocks: readonly JsonValue[] = content;
-
-  const block = blocks.find(
-    (candidate) =>
-      isJsonObject(candidate) && candidate['type'] === 'call' && candidate['id'] === callID,
-  );
-
-  const input = isJsonObject(block) ? block['input'] : undefined;
+  const opened = tx.readPayload(record.eventID);
+  const input = opened.kind === 'present' ? opened.payload['input'] : undefined;
 
   return isJsonObject(input) ? input : null;
+}
+
+// The call's newest input record: the one the answer wrote, or the copy a result with sources made.
+function pickCallInput(records: readonly LoopRecord[], callID: string): LoopRecord | undefined {
+  return records.findLast((record) => record.kind === 'call-input' && record.callID === callID);
 }
