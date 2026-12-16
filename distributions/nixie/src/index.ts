@@ -1,12 +1,13 @@
 export {
   buildNixieFeatures,
   nixieGrants,
-  nixiePolicy,
+  nixieAssistantEffects,
   type NixieFeatures,
   type NixieGrant,
   type NixieOperations,
 } from './build-nixie-features.ts';
 
+export { buildNixiePolicy } from './rules/build-nixie-policy.ts';
 export { createNixieAPI, type NixieAPIOptions } from './api/create-nixie-api.ts';
 export { installNixie } from './install-nixie.ts';
 export { nixieActorRoles } from './nixie-actor-roles.ts';

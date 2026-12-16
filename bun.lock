@@ -51,6 +51,7 @@
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@heynixie/contract": "workspace:*",

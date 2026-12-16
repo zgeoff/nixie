@@ -9,9 +9,9 @@ import { manualClock } from '@heynixie/core/test-utils';
 import { createORPCClient } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { nixiePolicy } from '../build-nixie-features.ts';
 import type { NixieOperations } from '../build-nixie-features.ts';
 import { installNixie } from '../install-nixie.ts';
+import { buildNixiePolicy } from '../rules/build-nixie-policy.ts';
 import { startNixie } from '../start-nixie.ts';
 import { createNixieAPI } from './create-nixie-api.ts';
 
@@ -128,7 +128,7 @@ test('it answers HELD for a post the policy holds, and posts it once the owner a
   const ctx = setupTest();
 
   const host = await ctx.startHost({
-    ...nixiePolicy,
+    ...buildNixiePolicy([]),
     'conversation.post': () => ({ kind: 'hold', reason: 'every post waits in this test' }),
   });
 
@@ -170,7 +170,7 @@ test('it answers DENIED for a forget the policy denies, and keeps the message', 
   const ctx = setupTest();
 
   const host = await ctx.startHost({
-    ...nixiePolicy,
+    ...buildNixiePolicy([]),
     'conversation.forget': () => ({ kind: 'deny', reason: 'forgetting is off in this test' }),
   });
 
@@ -237,7 +237,7 @@ test('it posts a held keyed send once when the owner approves it and its retry',
   const ctx = setupTest();
 
   const host = await ctx.startHost({
-    ...nixiePolicy,
+    ...buildNixiePolicy([]),
     'conversation.post': () => ({ kind: 'hold', reason: 'every post waits in this test' }),
   });
 

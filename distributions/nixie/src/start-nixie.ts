@@ -1,15 +1,24 @@
 import { statSync } from 'node:fs';
 import type { APIHandler } from '@heynixie/api';
 import { start } from '@heynixie/core';
-import type { Actor, CallResult, Client, Failed, JsonValue, Running } from '@heynixie/core';
+import type {
+  Actor,
+  CallContext,
+  CallResult,
+  Client,
+  Failed,
+  JsonValue,
+  Running,
+} from '@heynixie/core';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import { openKeywordIndex, openSqliteStore } from '@heynixie/store-sqlite';
 import { match } from 'ts-pattern';
 import { createNixieAPI } from './api/create-nixie-api.ts';
-import { buildNixieFeatures, nixieGrants, nixiePolicy } from './build-nixie-features.ts';
+import { buildNixieFeatures, nixieGrants } from './build-nixie-features.ts';
 import type { NixieGrant, NixieHostPorts, NixieOperations } from './build-nixie-features.ts';
 import type { NixieConfig, NixieDeps } from './nixie-config.ts';
 import { openNixieKeyRing } from './open-nixie-key-ring.ts';
+import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
 import { readOwnerToken } from './serve/read-owner-token.ts';
 import { serveNixie } from './serve/serve-nixie.ts';
 import type { NixieServer } from './serve/serve-nixie.ts';
@@ -18,7 +27,8 @@ export type NixieClient = Client<Pick<NixieOperations, NixieGrant>>;
 
 // A running host whose clients take their grants from the actor's role.
 export type NixieRunning = Omit<Running<NixieOperations>, 'client'> & {
-  readonly client: (actor: Actor) => NixieClient;
+  // context names the task or job the client's calls run for, which the owner's rules can read.
+  readonly client: (actor: Actor, context?: CallContext) => NixieClient;
 
   // Where the API and the web client listen, or null when the host runs headless.
   readonly url: string | null;
@@ -87,7 +97,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
         ...(encoder === undefined ? {} : { encoder }),
         ...(deps.model === undefined ? {} : { assistant: { model: deps.model, host } }),
       }),
-      policy: deps.policy ?? nixiePolicy,
+      policy: deps.policy ?? buildNixiePolicy(config.rules ?? []),
       ...(deps.clock ? { clock: deps.clock } : {}),
     };
   });
@@ -101,7 +111,7 @@ export async function startNixie(config: NixieConfig, deps: NixieDeps = {}): Pro
 
   const running: NixieRunning = {
     ...started,
-    client: (actor) => started.client(actor, readGrant(actor.role)),
+    client: (actor, context) => started.client(actor, readGrant(actor.role), context),
     url: null,
   };
 

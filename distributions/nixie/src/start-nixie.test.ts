@@ -22,9 +22,11 @@ import { createORPCClient } from '@orpc/client';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { nixiePolicy } from './build-nixie-features.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { installNixie } from './install-nixie.ts';
+import { buildNixiePolicy } from './rules/build-nixie-policy.ts';
+import { parseRuleFiles } from './rules/parse-rule-files.ts';
+import { readRuleFiles } from './rules/read-rule-files.ts';
 import { startNixie } from './start-nixie.ts';
 
 function setupTest() {
@@ -34,7 +36,37 @@ function setupTest() {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const config = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
+  // The owner's rules for these tests, written as a v1 rules file is.
+  const rules = parseRuleFiles(
+    new Map([
+      [
+        'rules/standing.yaml',
+        [
+          'allow-reads:',
+          '  outcome: allow',
+          '  effects: [read]',
+          'allow-notebook:',
+          '  outcome: allow',
+          '  tools: [notebook.write, notebook.edit, notebook.link, notebook.retire]',
+          '  effects: [write]',
+          'allow-scheduling:',
+          '  outcome: allow',
+          '  effects: [schedule]',
+          'allow-memory-writes:',
+          '  outcome: allow',
+          '  effects: [memory_write]',
+        ].join('\n'),
+      ],
+    ]),
+  );
+
+  invariant(rules.kind === 'parsed', 'the test rules did not parse');
+
+  const config = {
+    dataPath: join(folder, 'nixie.db'),
+    rootKeyPath: join(folder, 'root.key'),
+    rules: rules.rules,
+  };
 
   writeFileSync(config.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
@@ -182,12 +214,23 @@ function setupTest() {
     };
   };
 
+  // Writes a rules file into a folder and reads the folder as nixie start does.
+  const readRulesFolder = (text: string) => {
+    const rulesDir = join(folder, 'rules');
+
+    mkdirSync(rulesDir, { recursive: true });
+    writeFileSync(join(rulesDir, 'owner.yaml'), text);
+
+    return readRuleFiles(rulesDir);
+  };
+
   return {
     folder,
     config,
     clock,
     writeServeFiles,
     buildServedClient,
+    readRulesFolder,
     install: () => installNixie(config, { clock }),
     start: () => startNixie(config, { clock }),
     startHost,
@@ -346,7 +389,7 @@ test('it holds a reminder the assistant sets more than a week out under a policy
   ctx.install();
 
   const host = await ctx.startHost({
-    ...nixiePolicy,
+    ...buildNixiePolicy([]),
     'reminders.set': (call) =>
       call.actor.role === 'assistant' && call.input.dueAtMs > call.nowMs + 7 * 86_400_000
         ? { kind: 'hold', reason: 'the owner approves reminders more than a week out' }
@@ -375,7 +418,7 @@ test('it runs an approved hold once when the owner approves it twice', async () 
   ctx.install();
 
   const host = await ctx.startHost({
-    ...nixiePolicy,
+    ...buildNixiePolicy([]),
     'reminders.set': (call) =>
       call.actor.role === 'assistant'
         ? { kind: 'hold', reason: "the owner approves the assistant's reminders" }
@@ -401,7 +444,7 @@ test('it runs an approved hold once when the owner approves it twice', async () 
   expect(second).toStrictEqual({ kind: 'already-settled', verdict: 'approve' });
 });
 
-test('it lets the assistant set a reminder more than a week out under the standard policy', async () => {
+test('it lets the assistant set a reminder more than a week out under a rule that allows scheduling', async () => {
   const ctx = setupTest();
 
   ctx.install();
@@ -1608,5 +1651,66 @@ test("it streams the model's reply word by word to a client following the served
     { kind: 'delta', turnID: expect.any(String), text: 'Dusk ' },
     { kind: 'delta', turnID: expect.any(String), text: 'suits ' },
     { kind: 'delta', turnID: expect.any(String), text: 'tomatoes.' },
+  ]);
+});
+
+test('it allows, refuses or holds the same notebook write by the rule the owner configured and the context of the call', async () => {
+  const ctx = setupTest();
+
+  ctx.install();
+
+  const rules = ctx.readRulesFolder(
+    [
+      'allow-notebook:',
+      '  outcome: allow',
+      '  tools: [notebook.write]',
+      'deny-secret-notes:',
+      '  outcome: deny',
+      '  tools: [notebook.write]',
+      '  checks:',
+      '    - { arg: title, op: matches, value: "secret*" }',
+      '  note: Keep secrets out of the notebook.',
+      'ask-notes-in-tasks:',
+      '  outcome: ask',
+      '  tools: [notebook.write]',
+      '  contexts: [task]',
+      '  note: A task asks before it writes a note.',
+    ].join('\n'),
+  );
+
+  invariant(rules.kind === 'parsed', 'the rules folder did not parse');
+
+  const host = await startNixie({ ...ctx.config, rules: rules.rules }, { clock: ctx.clock });
+
+  invariant(host.kind === 'running', 'the host did not start');
+  onTestFinished(() => host.stop());
+
+  const assistant = host.actors().find((actor) => actor.role === 'assistant');
+
+  invariant(assistant, 'no assistant actor');
+
+  const note = { title: 'seed order', body: 'beans, kale', tags: [], isPrivate: false };
+  const inConversation = host.client(assistant);
+  const inTask = host.client(assistant, { taskID: crypto.randomUUID() });
+
+  const results = [
+    await inConversation.call('notebook.write', note),
+    await inConversation.call('notebook.write', { ...note, title: 'secret recipe' }),
+    await inTask.call('notebook.write', note),
+  ];
+
+  expect(results).toStrictEqual([
+    { kind: 'done', value: expect.objectContaining({ kind: 'written' }) },
+    {
+      kind: 'denied',
+      reason:
+        'the rule deny-secret-notes refuses notebook.write (Keep secrets out of the notebook.)',
+    },
+    {
+      kind: 'held',
+      holdID: expect.any(String),
+      reason:
+        'the rule ask-notes-in-tasks asks before notebook.write (A task asks before it writes a note.)',
+    },
   ]);
 });

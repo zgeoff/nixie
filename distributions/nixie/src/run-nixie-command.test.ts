@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
@@ -22,10 +22,24 @@ function setupTest() {
   const usage =
     'usage: nixie install | nixie start, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set; to serve the API and web client on loopback, set NIXIE_OWNER_TOKEN_PATH (in a container, reach it on the host network), and NIXIE_PORT (default 8080) and NIXIE_WEB_DIR as needed; nixie check-encoder, with NIXIE_ENCODER_DIR set';
 
+  // Writes each named rules file into a folder of the test's own, and returns the folder.
+  const makeRulesDir = (files: Readonly<Record<string, string>>) => {
+    const rulesDir = join(folder, 'rules');
+
+    mkdirSync(rulesDir);
+
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(join(rulesDir, name), text);
+    }
+
+    return rulesDir;
+  };
+
   return {
     env,
     lines,
     usage,
+    makeRulesDir,
     run: (
       argv: readonly string[],
       stopRequested: Promise<void>,
@@ -112,7 +126,47 @@ test('it starts with an empty NIXIE_ENCODER_DIR as if it were unset', async () =
 
   expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
     code: 0,
-    lines: [expect.stringMatching(/^running /u), expect.stringMatching(/^stopped; closed /u)],
+    lines: [
+      'warning: no rules are in force, so every tool call of the assistant waits for your approval; set NIXIE_RULES_DIR to a folder of rules files',
+      expect.stringMatching(/^running /u),
+      expect.stringMatching(/^stopped; closed /u),
+    ],
+  });
+});
+
+test('it refuses to start, naming the file and the field, when a rules file holds a bad rule', async () => {
+  const ctx = setupTest();
+  const rulesDir = ctx.makeRulesDir({ 'notes.yaml': 'ask-notes:\n  outcome: maybe\n' });
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_RULES_DIR: rulesDir });
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 1,
+    lines: [expect.stringMatching(/^refused rules: .*notes\.yaml: ask-notes\.outcome: /u)],
+  });
+});
+
+test('it starts under a rules folder and warns about each field it skips', async () => {
+  const ctx = setupTest();
+
+  const rulesDir = ctx.makeRulesDir({
+    'memory.yaml':
+      'allow-own-memories:\n  outcome: allow\n  tools: [memory.remember]\n  sources: [owner]\nask-memory:\n  outcome: ask\n  effects: [memory_write]\n',
+  });
+
+  await ctx.run(['install'], Promise.resolve());
+
+  const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_RULES_DIR: rulesDir });
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 0,
+    lines: [
+      `warning: rule allow-own-memories in ${join(rulesDir, 'memory.yaml')}: this release can't read sources, so the allow rule is skipped`,
+      expect.stringMatching(/^running /u),
+      expect.stringMatching(/^stopped; closed /u),
+    ],
   });
 });
 
@@ -151,6 +205,7 @@ test('it prints where it serves when given an owner token, and stops cleanly', a
     code: 0,
     lines: [
       expect.stringMatching(/^installed /u),
+      expect.stringMatching(/^warning: no rules are in force/u),
       expect.stringMatching(/^running /u),
       expect.stringMatching(/^serving http:\/\/127\.0\.0\.1:\d+$/u),
       expect.stringMatching(/^stopped; closed /u),
@@ -182,7 +237,7 @@ test('it starts headless when NIXIE_OWNER_TOKEN_PATH is empty, as if it were uns
 
   const code = await ctx.run(['start'], Promise.resolve(), { NIXIE_OWNER_TOKEN_PATH: '' });
 
-  expect({ code, lines: ctx.lines.slice(1, 3) }).toStrictEqual({
+  expect({ code, lines: ctx.lines.slice(2, 4) }).toStrictEqual({
     code: 0,
     lines: [expect.stringMatching(/^running /u), expect.stringMatching(/^stopped; closed /u)],
   });

@@ -1,6 +1,9 @@
+import { match } from 'ts-pattern';
 import { checkNixieEncoder } from './encoder/check-nixie-encoder.ts';
 import { installNixie } from './install-nixie.ts';
 import type { NixieConfig, NixieServeConfig } from './nixie-config.ts';
+import { readRuleFiles } from './rules/read-rule-files.ts';
+import type { NixieRule } from './rules/types.ts';
 import { startNixie } from './start-nixie.ts';
 
 export interface CommandIO {
@@ -86,7 +89,13 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return 1;
   }
 
-  const started = await startNixie(config);
+  const rules = readRules(io);
+
+  if (rules === null) {
+    return 1;
+  }
+
+  const started = await startNixie({ ...config, rules });
 
   if (started.kind === 'failed') {
     io.print(`start failed at ${started.step}: ${started.error}`);
@@ -148,4 +157,54 @@ function readServeConfig(env: Env): NixieServeConfig | 'invalid-port' | undefine
   const webDir = readSetting(env, 'NIXIE_WEB_DIR');
 
   return { ownerTokenPath, port, ...(webDir === undefined ? {} : { webDir }) };
+}
+
+// Reads the owner's rules from NIXIE_RULES_DIR, printing each field it can't read. A rules file it
+// refuses stops the start, so no call runs under rules the owner didn't write.
+function readRules(io: CommandIO): readonly NixieRule[] | null {
+  const folder = io.env['NIXIE_RULES_DIR'];
+
+  if (folder === undefined || folder === '') {
+    io.print(
+      'warning: no rules are in force, so every tool call of the assistant waits for your approval; set NIXIE_RULES_DIR to a folder of rules files',
+    );
+
+    return [];
+  }
+
+  const parsed = readRuleFiles(folder);
+
+  if (parsed.kind === 'refused') {
+    for (const problem of parsed.problems) {
+      io.print(`refused rules: ${problem.path}: ${problem.reason}`);
+    }
+
+    return null;
+  }
+
+  for (const warning of parsed.warnings) {
+    io.print(
+      `warning: rule ${warning.ruleID} in ${warning.path}: ${describeWarning(warning.field, warning.action)}`,
+    );
+  }
+
+  if (parsed.rules.length === 0) {
+    io.print(
+      `warning: ${folder} holds no rules, so every tool call of the assistant waits for your approval`,
+    );
+  }
+
+  return parsed.rules;
+}
+
+function describeWarning(field: string, action: 'skipped' | 'dropped' | 'unchecked'): string {
+  return match(action)
+    .with('skipped', () => `this release can't read ${field}, so the allow rule is skipped`)
+    .with('dropped', () => `this release can't read ${field}, so the rule matches without it`)
+    .with(
+      'unchecked',
+      () =>
+        "this release can't check conditions, so the rule never allows, and an ask or a deny asks",
+    )
+    .exhaustive();
 }

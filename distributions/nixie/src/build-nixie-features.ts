@@ -1,5 +1,5 @@
 import { conversation } from '@heynixie/conversation';
-import type { CallResult, JsonValue, OperationsOf, Policy } from '@heynixie/core';
+import type { CallResult, JsonValue, OperationsOf } from '@heynixie/core';
 import { MEMORY_TOOL_SPECS, memory, memoryContext } from '@heynixie/memory';
 import type { ContextInput, ContextOutput, Encoder, KeywordIndex } from '@heynixie/memory';
 import { inactiveModelLoop, modelLoop } from '@heynixie/model-loop';
@@ -9,6 +9,7 @@ import { reminders } from '@heynixie/reminders';
 import { scheduling, timers } from '@heynixie/scheduling';
 import { buildConversationThread } from './build-conversation-thread.ts';
 import type { ReadMessages } from './build-conversation-thread.ts';
+import type { Effect } from './rules/types.ts';
 
 type AssistantDispatch = (name: string, input: JsonValue) => Promise<CallResult<unknown>>;
 
@@ -153,36 +154,32 @@ export const nixieGrants = Object.freeze({
 
 export type NixieGrant = (typeof nixieGrants)[keyof typeof nixieGrants][number];
 
-const allow = { kind: 'allow' } as const;
+type AssistantGrant = (typeof nixieGrants.assistant)[number];
 
-// The grants decide who may call what, so the standard policy allows every granted call. A caller
-// that wants holds passes its own policy to startNixie.
-export const nixiePolicy: Policy<NixieOperations> = {
-  'conversation.post': () => allow,
-  'conversation.read': () => allow,
-  'conversation.forget': () => allow,
-  'reminders.set': () => allow,
-  'reminders.reschedule': () => allow,
-  'reminders.list': () => allow,
-  'reminders.cancel': () => allow,
-  'reminders.forget': () => allow,
-  'notebook.write': () => allow,
-  'notebook.edit': () => allow,
-  'notebook.read': () => allow,
-  'notebook.list': () => allow,
-  'notebook.find': () => allow,
-  'notebook.versions': () => allow,
-  'notebook.link': () => allow,
-  'notebook.retire': () => allow,
-  'notebook.forget': () => allow,
-  'memory.remember': () => allow,
-  'memory.edit': () => allow,
-  'memory.retire': () => allow,
-  'memory.restore': () => allow,
-  'memory.pin': () => allow,
-  'memory.recall': () => allow,
-  'memory.context': () => allow,
-  'memory.forget': () => allow,
-  'loop.interrupt': () => allow,
-  'loop.transcript': () => allow,
-};
+// What each operation the assistant may call does, in v1's effect words, which the owner's rules
+// name. null marks a call the host makes for the loop, such as reading the thread or posting a
+// reply: v1 made it without a tool, and no rule decided it.
+export const nixieAssistantEffects = Object.freeze({
+  'conversation.post': null,
+  'conversation.read': null,
+  'reminders.set': ['schedule'],
+  'reminders.list': ['read'],
+  'reminders.reschedule': ['schedule'],
+  'reminders.cancel': ['schedule'],
+  'notebook.write': ['write'],
+  'notebook.edit': ['write'],
+  'notebook.read': ['read'],
+  'notebook.list': ['read'],
+  'notebook.find': ['read'],
+  'notebook.versions': ['read'],
+  'notebook.link': ['write'],
+  'notebook.retire': ['write'],
+  'notebook.forget': ['delete'],
+  'memory.remember': ['memory_write'],
+  'memory.edit': ['memory_write'],
+  'memory.retire': ['memory_write'],
+  'memory.restore': ['memory_write'],
+  'memory.pin': ['memory_write'],
+  'memory.recall': ['read'],
+  'memory.context': null,
+} as const) satisfies Readonly<Record<AssistantGrant, readonly Effect[] | null>>;
