@@ -11,8 +11,14 @@ function setupTest() {
     appFiles: ['main.js'],
     install: { exitCode: 0, output: `installed ${installationID}\n` },
     reinstall: { exitCode: 1, output: 'refused check: a file is already at /data/nixie.db' },
-    start: { exitCode: 0, output: `running ${installationID}\nstopped; closed store\n` },
-    restart: { exitCode: 0, output: `running ${installationID}\nstopped; closed store\n` },
+    start: {
+      exitCode: 0,
+      output: `running ${installationID}\nstopped; closed keyword-index, store\n`,
+    },
+    restart: {
+      exitCode: 0,
+      output: `running ${installationID}\nstopped; closed keyword-index, store\n`,
+    },
     wrongKey: {
       exitCode: 1,
       output: 'start failed at check: key-mismatched: the key ring does not open this log',
@@ -24,11 +30,13 @@ function setupTest() {
     deliveryRuns: [
       {
         exitCode: 0,
-        output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+        output:
+          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed keyword-index, store\n',
       },
       {
         exitCode: 0,
-        output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+        output:
+          'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed keyword-index, store\n',
       },
     ],
     delivered: [reminderText],
@@ -72,10 +80,11 @@ test.each<[string, Partial<ImageObservations>, string]>([
     {
       restart: {
         exitCode: 0,
-        output: 'running 00000000-0000-0000-0000-000000000000\nstopped; closed store',
+        output:
+          'running 00000000-0000-0000-0000-000000000000\nstopped; closed keyword-index, store',
       },
     },
-    'restart exited 0, not 0 with the installed ID: running 00000000-0000-0000-0000-000000000000\nstopped; closed store',
+    'restart exited 0, not 0 with the installed ID: running 00000000-0000-0000-0000-000000000000\nstopped; closed keyword-index, store',
   ],
   [
     'starts with another root key',
@@ -97,7 +106,8 @@ test.each<[string, Partial<ImageObservations>, string]>([
         },
         {
           exitCode: 0,
-          output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+          output:
+            'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed keyword-index, store\n',
         },
       ],
     },
