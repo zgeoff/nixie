@@ -1,3 +1,4 @@
+import type { JsonObject } from '@heynixie/core';
 import type {
   AnswerBlock,
   FailureKind,
@@ -10,7 +11,7 @@ import type {
 
 export interface ScriptedCall {
   readonly name: string;
-  readonly input: Readonly<Record<string, string | number | boolean | null>>;
+  readonly input: JsonObject;
 }
 
 // One answer of the script. A gate holds the stream after its first delta until the test opens it,
