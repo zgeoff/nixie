@@ -3,10 +3,11 @@ import { Activity } from 'react';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { Conversation } from '../components/conversation';
 import { MemoryView } from '../components/memory-view';
-import { store } from '../mocks/store';
 import { ConversationPageSize } from '../test-utils/conversation-page-size';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
+import { sendTestRequest } from '../test-utils/send-test-request';
 
 test('it shows no forgotten text when you come back to the conversation from the memory view', async () => {
   await createDeviceSession();
@@ -20,7 +21,7 @@ test('it shows no forgotten text when you come back to the conversation from the
 
   await rendered.findByText('The shed code is 4417.');
 
-  await buildBrowserClient().conversation.forget({
+  await buildBrowserClient(sendTestRequest).conversation.forget({
     clientActionID: '3c9a1e7f-5b2d-4f8a-a6c4-0e1d2b3f4a5c',
     sequence: message.sequence,
     thread: 'conversation',
@@ -44,7 +45,7 @@ test('it reads a fresh page without the forgotten text when you come back', asyn
 
   await rendered.findByText('The shed code is 4417.');
 
-  await buildBrowserClient().conversation.forget({
+  await buildBrowserClient(sendTestRequest).conversation.forget({
     clientActionID: '3c9a1e7f-5b2d-4f8a-a6c4-0e1d2b3f4a5c',
     sequence: message.sequence,
     thread: 'conversation',

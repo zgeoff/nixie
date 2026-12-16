@@ -1,18 +1,19 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
+import { systemClock } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { renderHook } from '../test-utils/render-hook';
 import { readOutboxImages } from './read-outbox-images';
 import { useOutbox } from './use-outbox';
 import { writeOutboxImages } from './write-outbox-images';
 
 function setupTest() {
-  const options = { now: () => Date.parse('2026-10-17T09:00:30.000Z') };
-  const rendered = renderHook(() => useOutbox([], options));
+  const options = { clock: { ...systemClock, now: () => Date.parse('2026-10-17T09:00:30.000Z') } };
+  const rendered = renderHook(() => useOutbox([]), options);
 
   return { options, rendered };
 }
@@ -53,7 +54,7 @@ test('it keeps the images of an unsent message across a reload, and sends them w
 
   state.isSendFailing = false;
 
-  const reloaded = renderHook(() => useOutbox([], ctx.options));
+  const reloaded = renderHook(() => useOutbox([]), ctx.options);
 
   await waitFor(() => {
     expect(reloaded.result.current.entries[0]?.status).toBe('sent');
@@ -382,7 +383,7 @@ test('it keeps a refused audio message refused across a reload, and sends nothin
 
   ctx.rendered.unmount();
 
-  const reloaded = renderHook(() => useOutbox([], ctx.options));
+  const reloaded = renderHook(() => useOutbox([]), ctx.options);
 
   await waitFor(() => {
     expect(reloaded.result.current.entries[0]?.message.images).toHaveLength(1);
@@ -420,7 +421,7 @@ test('it keeps when you wrote an unsent message across a reload', async () => {
 
   ctx.rendered.unmount();
 
-  const reloaded = renderHook(() => useOutbox([], ctx.options));
+  const reloaded = renderHook(() => useOutbox([]), ctx.options);
 
   await waitFor(() => {
     expect(reloaded.result.current.entries[0]?.message.writtenAt).toBe('2026-10-17T09:00:30.000Z');
@@ -466,7 +467,7 @@ test('it loads a stored message with no written time, and holds it as stale', as
 test('it keeps a message that another tab discarded out of storage and out of this tab', async () => {
   await createDeviceSession();
 
-  const options = { now: () => Date.parse('2026-10-17T09:10:00.000Z') };
+  const options = { clock: { ...systemClock, now: () => Date.parse('2026-10-17T09:10:00.000Z') } };
 
   await writeOutboxImages('7e3a9c1d-5b2f-4e8a-a6d4-1c9f3b7e5a20', [
     new File([new Uint8Array([0x89, 0x50])], 'image.png', { type: 'image/png' }),
@@ -486,8 +487,8 @@ test('it keeps a message that another tab discarded out of storage and out of th
     ]),
   );
 
-  const first = renderHook(() => useOutbox([], options));
-  const second = renderHook(() => useOutbox([], options));
+  const first = renderHook(() => useOutbox([]), options);
+  const second = renderHook(() => useOutbox([]), options);
 
   await waitFor(() => {
     expect(second.result.current.entries[0]?.status).toBe('held');
@@ -527,7 +528,7 @@ test('it holds a fresh stored message that passed 2 minutes old while an earlier
   await createDeviceSession();
 
   const clock = { now: Date.parse('2026-10-17T09:00:30.000Z') };
-  const options = { now: () => clock.now };
+  const options = { clock: { ...systemClock, now: () => clock.now } };
   const stalled = Promise.withResolvers<undefined>();
 
   globalThis.localStorage.setItem(
@@ -560,7 +561,7 @@ test('it holds a fresh stored message that passed 2 minutes old while an earlier
     ),
   );
 
-  const rendered = renderHook(() => useOutbox([], options));
+  const rendered = renderHook(() => useOutbox([]), options);
 
   await waitFor(() => {
     expect(rendered.result.current.entries.map((entry) => entry.status)).toStrictEqual([
@@ -590,7 +591,7 @@ test('it holds a fresh stored message that passed 2 minutes old while an earlier
 test('it never sends a message that another tab discarded while its send waited in the queue', async () => {
   await createDeviceSession();
 
-  const options = { now: () => Date.parse('2026-10-17T09:10:00.000Z') };
+  const options = { clock: { ...systemClock, now: () => Date.parse('2026-10-17T09:10:00.000Z') } };
   const stalled = Promise.withResolvers<undefined>();
 
   globalThis.localStorage.setItem(
@@ -606,8 +607,8 @@ test('it never sends a message that another tab discarded while its send waited 
     ]),
   );
 
-  const first = renderHook(() => useOutbox([], options));
-  const second = renderHook(() => useOutbox([], options));
+  const first = renderHook(() => useOutbox([]), options);
+  const second = renderHook(() => useOutbox([]), options);
 
   await waitFor(() => {
     expect(first.result.current.entries[0]?.status).toBe('held');
@@ -661,7 +662,7 @@ test('it keeps a discarded message out of storage when a tab that slept for days
   await createDeviceSession();
 
   const clock = { now: Date.parse('2026-10-17T09:10:00.000Z') };
-  const options = { now: () => clock.now };
+  const options = { clock: { ...systemClock, now: () => clock.now } };
 
   globalThis.localStorage.setItem(
     'nixie.outbox',
@@ -676,8 +677,8 @@ test('it keeps a discarded message out of storage when a tab that slept for days
     ]),
   );
 
-  const first = renderHook(() => useOutbox([], options));
-  const second = renderHook(() => useOutbox([], options));
+  const first = renderHook(() => useOutbox([]), options);
+  const second = renderHook(() => useOutbox([]), options);
 
   await waitFor(() => {
     expect(second.result.current.entries[0]?.status).toBe('held');

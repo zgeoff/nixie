@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { vaultStore } from '../mocks/vault-store';
-import { walletStore } from '../mocks/wallet-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { vaultStore } from '../test-utils/mocks/vault-store';
+import { walletStore } from '../test-utils/mocks/wallet-store';
 import { renderRoute } from '../test-utils/render-route';
 
 async function setupTest() {

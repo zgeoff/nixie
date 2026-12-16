@@ -2,9 +2,10 @@ import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { buildQueryUtils } from '@heynixie/contract';
 import { waitFor } from '@testing-library/react';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { renderRoute } from '../test-utils/render-route';
+import { sendTestRequest } from '../test-utils/send-test-request';
 
 test('it scrolls a task page to the message that its link names, behind 120 later records', async () => {
   const scrolls = spyOn(HTMLElement.prototype, 'scrollIntoView');
@@ -69,7 +70,7 @@ test('it renders a task page around a record of a kind the page does not know, w
 });
 
 test('it reads the task once for the route and the page, and once more when the live stream opens', async () => {
-  const queryUtils = buildQueryUtils(buildBrowserClient());
+  const queryUtils = buildQueryUtils(buildBrowserClient(sendTestRequest));
 
   await createDeviceSession();
 

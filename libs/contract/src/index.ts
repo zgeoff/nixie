@@ -124,6 +124,7 @@ export { featureIDs } from './contract/feature-ids';
 export { featureOffErrors } from './contract/feature-off-errors';
 export type { NixieLinkOptions } from './contract/build-rpc-link';
 export { buildRPCLink } from './contract/build-rpc-link';
+export type { LinkFetch } from './contract/make-link-fetch';
 export { ERROR_STATUS_MAP } from './contract/error-status-map';
 export { HANDLER_ERROR_STATUS_MAP } from './contract/handler-error-status-map';
 export { readErrorStatus } from './contract/read-error-status';

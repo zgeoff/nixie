@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
-import { store } from '../mocks/store';
 import { clickPageButton } from './click-page-button';
+import { store } from './mocks/store';
 import { setupBrowserPush } from './setup-browser-push';
 import { setupSignedInBrowser } from './setup-signed-in-browser';
 import { startBuiltWeb } from './start-built-web';

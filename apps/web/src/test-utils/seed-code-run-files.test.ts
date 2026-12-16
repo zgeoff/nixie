@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { store } from '../mocks/store';
+import { store } from './mocks/store';
 import { seedCodeRunFilePages, seedCodeRunFiles } from './seed-code-run-files';
 
 test('it stores 3 files of 2 runs and the result record of the newer run', async () => {

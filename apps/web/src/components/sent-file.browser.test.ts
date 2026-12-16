@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { store } from '../mocks/store';
+import { store } from '../test-utils/mocks/store';
 import { seedSentFile } from '../test-utils/seed-sent-file';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { store } from '../mocks/store';
 import { ConversationPageSize } from './conversation-page-size';
 import { createDeviceSession } from './create-device-session';
+import { store } from './mocks/store';
 import { render } from './render';
 
 test('it shows the label and how many records the conversation page holds', async () => {

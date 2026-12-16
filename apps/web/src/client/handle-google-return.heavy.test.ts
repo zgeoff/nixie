@@ -1,17 +1,20 @@
 import { expect, test } from 'bun:test';
-import { connectionStore } from '../mocks/connection-store';
-import { featureStore } from '../mocks/feature-store';
-import { store } from '../mocks/store';
+import { connectionStore } from '../test-utils/mocks/connection-store';
+import { featureStore } from '../test-utils/mocks/feature-store';
+import { store } from '../test-utils/mocks/store';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { startStubAPI } from '../test-utils/start-stub-api';
 import { handleGoogleReturn } from './handle-google-return';
 
 async function setupTest() {
   const api = startStubAPI();
+  const sent: string[] = [];
 
   const session = await store.sessions.create({});
 
   return {
     api,
+    sent,
     cookie: `nixie_session=${session.token}`,
     token: session.token,
     sessionID: session.sessionID,
@@ -21,6 +24,11 @@ async function setupTest() {
         new Request(`http://web.test/connections/google/return${query}`, {
           headers: cookie === null ? {} : { cookie },
         }),
+        (url, init) => {
+          sent.push(new URL(url).pathname);
+
+          return sendTestRequest(url, init);
+        },
       ),
   };
 }
@@ -217,4 +225,12 @@ test('it finishes the sign-in of a connection that exists with no tap', async ()
     303,
     '/settings/connections/k3x9m2p7qa',
   ]);
+});
+
+test('it sends every request through the fetch it is given', async () => {
+  const ctx = await setupTest();
+
+  await ctx.handleReturn('?state=abc&code=4%2F0Ab', ctx.cookie);
+
+  expect(ctx.sent).toStrictEqual(['/rpc/nixie/read', '/rpc/connections/finishConsent']);
 });

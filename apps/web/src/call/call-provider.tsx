@@ -4,7 +4,6 @@ import { use, useEffect, useState, useSyncExternalStore } from 'react';
 import { ClientLockContext } from '../client-lock/client-lock-context';
 import { useLiveConnection } from '../live/use-live-connection';
 import type { StartTimer } from '../utils/start-platform-timer';
-import { startPlatformTimer } from '../utils/start-platform-timer';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { CallBar } from './call-bar';
 import type { SeenProposals } from './call-context';
@@ -28,14 +27,14 @@ export function CallProvider(props: CallProviderProps): ReactNode {
   const nixie = useNixieClient();
   const lock = use(ClientLockContext);
   const environment = use(CallEnvironmentContext);
-  const startTimer = props.startTimer ?? startPlatformTimer;
+  const startTimer = props.startTimer ?? nixie.clock.schedule;
 
   const [session] = useState(() =>
     createCallSession({
       calls: nixie.client.calls,
       environment,
       startTimer,
-      now: Date.now,
+      now: () => nixie.clock.now(),
       isCovered: lock?.isCovered,
     }),
   );

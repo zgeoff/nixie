@@ -6,11 +6,13 @@ import type {
   buildQueryUtils,
 } from '@heynixie/contract';
 import type { QueryClient } from '@tanstack/react-query';
+import type { Clock } from '@zgeoff/std';
 
 type QueryUtils = ReturnType<typeof buildQueryUtils>;
 
 export interface NixieClient {
   readonly client: ContractClient;
+  readonly clock: Clock;
   readonly queryUtils: QueryUtils;
 }
 

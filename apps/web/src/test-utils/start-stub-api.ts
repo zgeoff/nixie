@@ -1,7 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { devicePagePaths } from '@heynixie/contract';
 import { buildPageFrame } from '@heynixie/wire/fetch';
-import { runMockAPIRequest } from '../mocks/run-mock-api-request';
+import { runMockAPIRequest } from './mocks/run-mock-api-request';
 
 interface StubAPIRequest {
   readonly authorization: string | null;

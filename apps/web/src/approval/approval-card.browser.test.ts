@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { z } from 'zod';
-import { closeMockPasskeyWindow } from '../mocks/close-mock-passkey-window';
-import { mockPasskeyCode } from '../mocks/passkey-rows';
-import { store } from '../mocks/store';
+import { closeMockPasskeyWindow } from '../test-utils/mocks/close-mock-passkey-window';
+import { mockPasskeyCode } from '../test-utils/mocks/passkey-rows';
+import { store } from '../test-utils/mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
 import { startFrontProxy } from '../test-utils/start-front-proxy';

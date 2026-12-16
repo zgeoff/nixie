@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { browserCookies } from '../mocks/browser-cookies';
-import { deviceStore } from '../mocks/device-store';
-import { store } from '../mocks/store';
 import { createFullSession } from './create-full-session';
+import { browserCookies } from './mocks/browser-cookies';
+import { deviceStore } from './mocks/device-store';
+import { store } from './mocks/store';
 
 test('it creates a live session with no device row', async () => {
   const session = await createFullSession();

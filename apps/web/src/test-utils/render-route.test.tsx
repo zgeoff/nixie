@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { store } from '../mocks/store';
 import { createDeviceSession } from './create-device-session';
+import { store } from './mocks/store';
 import { renderRoute } from './render-route';
 
 test('it renders the route that a path names, signed in', async () => {

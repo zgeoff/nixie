@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { ContractClient } from '@heynixie/contract';
 import { buildRPCLink } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { sendToMockAPI } from '../test-utils/send-to-mock-api';
+import { sendToMockAPI } from '../send-to-mock-api';
 import { runMockAPIRequest } from './run-mock-api-request';
 import { store } from './store';
 

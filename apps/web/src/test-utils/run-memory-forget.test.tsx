@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryView } from '../components/memory-view';
-import { store } from '../mocks/store';
 import { createDeviceSession } from './create-device-session';
+import { store } from './mocks/store';
 import { render } from './render';
 import { runMemoryForget } from './run-memory-forget';
 

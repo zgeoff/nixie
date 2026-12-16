@@ -1,5 +1,6 @@
 import { expect, jest, onTestFinished, test } from 'bun:test';
 import { act } from '@testing-library/react';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { render } from '../test-utils/render';
 import { LiveValue } from './live-value';
 
@@ -60,4 +61,21 @@ test('it shows 0 for a countdown once its time passes', () => {
   ctx.advance(5000);
 
   expect(rendered.container.textContent).toBe('0');
+});
+
+test('it reads the time from the clock it is given, not from the system', () => {
+  const clock = createFakeClock({ startMs: Date.parse('2031-02-03T04:05:06.000Z') });
+
+  const rendered = render(
+    <LiveValue content={{ kind: 'live', live: 'clock', format: 'HH:mm:ss' }} />,
+    { clock },
+  );
+
+  expect(rendered.container.textContent).toBe(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(clock.now()),
+  );
 });

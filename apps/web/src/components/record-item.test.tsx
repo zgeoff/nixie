@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, getResponse, http } from 'msw';
-import { handlers } from '../mocks/handlers';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
-import { toLogRecord } from '../mocks/to-log-record';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { handlers } from '../test-utils/mocks/handlers';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
+import { toLogRecord } from '../test-utils/mocks/to-log-record';
 import { render } from '../test-utils/render';
 import { RecordItem } from './record-item';
 

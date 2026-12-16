@@ -1,4 +1,4 @@
-export { store } from '../mocks/store';
+export { store } from './mocks/store';
 export { buildFakeMicrophoneScript } from './build-fake-microphone-script';
 export { buildFakeAudioDropScript } from './build-fake-audio-drop-script';
 export { buildEndingResponse } from './build-ending-response';

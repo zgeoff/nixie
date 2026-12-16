@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { connectionStore } from '../mocks/connection-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { connectionStore } from '../test-utils/mocks/connection-store';
 import { renderRoute } from '../test-utils/render-route';
 
 test('it shows the 6 setup steps in order, each with its title', async () => {

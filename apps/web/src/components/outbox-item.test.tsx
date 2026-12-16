@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { act } from '@testing-library/react';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { render } from '../test-utils/render';
 import { OutboxItem } from './outbox-item';
 
@@ -105,4 +107,55 @@ test('it lists the name of an audio file a send carries', () => {
   );
 
   expect(rendered.getByRole('list', { name: 'Audio' })).toHaveTextContent('song.mp3');
+});
+
+test('it shows how long a held send has waited by the clock it is given', () => {
+  const message = {
+    clientMessageId: '4e6a8c0b-2d4f-4a6c-8e0b-3d5f7a9c1e24',
+    spans: [],
+    text: 'Return the library books.',
+    thread: 'conversation',
+    writtenAt: '2026-03-14T09:00:00.000Z',
+  };
+
+  const clock = createFakeClock({ startMs: Date.parse('2026-03-14T09:12:00.000Z') });
+
+  const rendered = render(
+    <OutboxItem
+      entry={{ message, status: 'held' }}
+      onDiscard={() => {}}
+      onRetry={() => Promise.resolve()}
+    />,
+    { clock },
+  );
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Not sent · written 12 min ago');
+});
+
+test('it counts down to the next try by the clock it is given', () => {
+  const message = {
+    clientMessageId: '4e6a8c0b-2d4f-4a6c-8e0b-3d5f7a9c1e24',
+    spans: [],
+    text: 'Return the library books.',
+    thread: 'conversation',
+  };
+
+  const clock = createFakeClock({ startMs: 1_900_000_000_000 });
+
+  const rendered = render(
+    <OutboxItem
+      entry={{ failures: 1, message, retryAt: clock.now() + 7500, status: 'failed' }}
+      onDiscard={() => {}}
+      onRetry={() => Promise.resolve()}
+    />,
+    { clock },
+  );
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Not sent · next try in 8 s');
+
+  act(() => {
+    clock.advance(3000);
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Not sent · next try in 5 s');
 });

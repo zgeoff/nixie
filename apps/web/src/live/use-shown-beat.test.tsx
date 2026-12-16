@@ -1,9 +1,9 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
-import { server } from '../mocks/server';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
 import { renderHook } from '../test-utils/render-hook';
 import { shownBeatMs, useShownBeat } from './use-shown-beat';
 

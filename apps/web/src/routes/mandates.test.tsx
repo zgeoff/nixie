@@ -5,9 +5,10 @@ import { hashKey } from '@tanstack/react-query';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { renderRoute } from '../test-utils/render-route';
+import { sendTestRequest } from '../test-utils/send-test-request';
 
 test('it reads the mandates once for the route and once when the live stream opens, and never when the page mounts', async () => {
-  const queryUtils = buildQueryUtils(buildBrowserClient());
+  const queryUtils = buildQueryUtils(buildBrowserClient(sendTestRequest));
 
   await createDeviceSession();
 

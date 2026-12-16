@@ -1,11 +1,12 @@
 import { expect, mock, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
+import { systemClock } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { renderHook } from '../test-utils/render-hook';
 import { setupBrowserTimeZone } from '../test-utils/setup-browser-time-zone';
 import { readOutboxImages } from './read-outbox-images';
@@ -26,8 +27,11 @@ function setupTest() {
   let resetSequence: number | undefined;
   const clock = { now: Date.parse('2026-10-17T09:00:00.000Z') };
   const timer = buildStubTimer();
-  const options = { now: () => clock.now, startTimer: timer.startTimer };
-  const rendered = renderHook(() => useOutbox(forgotten, { ...options, resetSequence }));
+
+  const rendered = renderHook(
+    () => useOutbox(forgotten, { startTimer: timer.startTimer, resetSequence }),
+    { clock: { ...systemClock, now: () => clock.now } },
+  );
 
   return {
     clock,

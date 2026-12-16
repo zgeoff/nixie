@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { LiveConnection } from '../live/live-connection';
-import { mockLive } from '../mocks/mock-live';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { mockLive } from '../test-utils/mocks/mock-live';
+import { store } from '../test-utils/mocks/store';
 import { render } from '../test-utils/render';
 import { BackupNotice } from './backup-notice';
 

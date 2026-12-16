@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import userEvent from '@testing-library/user-event';
-import { deviceStore } from '../mocks/device-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { deviceStore } from '../test-utils/mocks/device-store';
 import { render } from '../test-utils/render';
 import { AddDevicePage } from './add-device-page';
 

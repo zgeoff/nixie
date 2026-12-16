@@ -1,6 +1,6 @@
 import { Collection } from '@msw/data';
 import { z } from 'zod';
-import type { AdminHealth } from '../types';
+import type { AdminHealth } from '../../types';
 
 // A stored model key as the mock keeps it. A test creates the slots a profile names.
 const modelKeySchema = z.object({

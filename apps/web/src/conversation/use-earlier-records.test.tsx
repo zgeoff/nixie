@@ -3,11 +3,12 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { server } from '../mocks/server';
-import { store } from '../mocks/store';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { server } from '../test-utils/mocks/server';
+import { store } from '../test-utils/mocks/store';
 import { renderHook } from '../test-utils/render-hook';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { useEarlierRecords } from './use-earlier-records';
 
 test('it reads earlier pages of the thread until it holds the linked message', async () => {
@@ -121,7 +122,7 @@ test('it stops reading earlier pages after one fails, and reads it again on a re
     onlineManager.setOnline(true);
   });
 
-  const client = buildBrowserClient();
+  const client = buildBrowserClient(sendTestRequest);
 
   // Each probe reaches the recorder after any read the hook started before it.
   await client.conversation.read({ thread: 'p7hd2wq9zn' }).catch(() => null);
@@ -344,7 +345,7 @@ test('it stops at the linked message and leaves the older pages of the thread un
 
   hook.rerender();
 
-  await buildBrowserClient().conversation.read({ thread: 'p7hd2wq9zn' });
+  await buildBrowserClient(sendTestRequest).conversation.read({ thread: 'p7hd2wq9zn' });
 
   expect(reads).toHaveBeenCalledTimes(3);
 });
@@ -408,7 +409,7 @@ test('it reads no further pages once the link goes, though the view stays', asyn
 
   hook.rerender();
 
-  await buildBrowserClient().conversation.read({ thread: 'p7hd2wq9zn' });
+  await buildBrowserClient(sendTestRequest).conversation.read({ thread: 'p7hd2wq9zn' });
 
   expect(reads).toHaveBeenCalledTimes(3);
 });

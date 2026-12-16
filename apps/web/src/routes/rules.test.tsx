@@ -6,9 +6,10 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
 import { renderRoute } from '../test-utils/render-route';
+import { sendTestRequest } from '../test-utils/send-test-request';
 
 async function setupTest() {
   await createDeviceSession();
@@ -412,7 +413,7 @@ test('it refuses a choice when only the condition of the repo version changed si
     repoCondition: condition,
   });
 
-  const client = buildBrowserClient();
+  const client = buildBrowserClient(sendTestRequest);
 
   const [shown] = await client.rules.listConflicts();
 
@@ -446,7 +447,7 @@ test('it shows the rule as gone when a removal is kept and the page still holds 
   });
 
   const rendered = renderRoute('/rules');
-  const client = buildBrowserClient();
+  const client = buildBrowserClient(sendTestRequest);
 
   const earlier = await client.rules.readRule({ ruleID: 'allow-mail' });
 

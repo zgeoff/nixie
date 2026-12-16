@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
 import { waitFor } from '@zgeoff/testing';
-import { deviceStore } from '../mocks/device-store';
-import { store } from '../mocks/store';
+import { deviceStore } from '../test-utils/mocks/device-store';
+import { store } from '../test-utils/mocks/store';
 import { setupSignedInBrowser } from '../test-utils/setup-signed-in-browser';
 import { startBuiltWeb } from '../test-utils/start-built-web';
 import { startFrontProxy } from '../test-utils/start-front-proxy';

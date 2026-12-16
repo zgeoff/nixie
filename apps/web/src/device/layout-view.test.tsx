@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { RegionEventContent } from '@heynixie/contract';
 import { waitFor } from '@testing-library/react';
-import { deviceStore } from '../mocks/device-store';
-import { missingImage } from '../mocks/mock-device-procedures';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { deviceStore } from '../test-utils/mocks/device-store';
+import { missingImage } from '../test-utils/mocks/mock-device-procedures';
 import { render } from '../test-utils/render';
 import { LayoutView } from './layout-view';
 

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { pauseStore } from '../mocks/pause-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { pauseStore } from '../test-utils/mocks/pause-store';
 import { render } from '../test-utils/render';
 import { PauseNixieButton } from './pause-nixie-button';
 

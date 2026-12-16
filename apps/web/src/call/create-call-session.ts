@@ -367,7 +367,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
     stopTone?.();
     stopTone = undefined;
-    log = createCallLog();
+    log = createCallLog({ now: dependencies.now, schedule: dependencies.startTimer });
 
     change({ phase: 'connecting', callID: started.callID, thread: started.thread });
 

@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { buildBrowserClient } from '../client/build-browser-client';
-import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { store } from '../test-utils/mocks/store';
+import { sendTestRequest } from '../test-utils/send-test-request';
 import { runTaskControl } from './run-task-control';
 
 test.each([
@@ -16,7 +17,7 @@ test.each([
 
   await store.tasks.create({ resumeState: null, state, taskID: 'k3vq8m2xpa' });
 
-  const controlled = await runTaskControl(buildBrowserClient(), {
+  const controlled = await runTaskControl(buildBrowserClient(sendTestRequest), {
     clientActionID: '1a3c5e7f-9b2d-4f6a-8c0e-2d4f6a8b0c1e',
     control,
     taskID: 'k3vq8m2xpa',

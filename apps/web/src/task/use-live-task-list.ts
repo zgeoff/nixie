@@ -51,6 +51,7 @@ export function useLiveTaskList(options: LiveTaskListOptions = {}): LiveTaskList
   });
 
   const refetch = listed.refetch;
+  const clock = nixie.clock;
   const changesAtMs = listed.data?.changesAt?.getTime();
 
   useEffect(() => {
@@ -58,12 +59,12 @@ export function useLiveTaskList(options: LiveTaskListOptions = {}): LiveTaskList
       return () => {};
     }
 
-    const delayMs = Math.min(Math.max(changesAtMs - Date.now(), 0), longestDelayMs);
+    const delayMs = Math.min(Math.max(changesAtMs - clock.now(), 0), longestDelayMs);
 
     return startTimer(() => {
       void refetch();
     }, delayMs);
-  }, [changesAtMs, refetch, startTimer]);
+  }, [changesAtMs, clock, refetch, startTimer]);
 
   return {
     status: pickListStatus(listed.isSuccess, listed.isError),

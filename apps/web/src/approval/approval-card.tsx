@@ -8,6 +8,7 @@ import { RuleSentence } from '../rule/rule-sentence';
 import { css } from '../styled-system/css';
 import type { ApprovalRead } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
+import { useNixieClient } from '../utils/use-nixie-client';
 import { ApprovalBounds } from './approval-bounds';
 import { ApprovalChanges } from './approval-changes';
 import { ApprovalCode } from './approval-code';
@@ -106,6 +107,7 @@ const context = css({
 // from a model's reply. A card keeps the body it first showed, so a change under it shows as a
 // before and after, and the next answer goes against what the host holds now.
 export function ApprovalCard(props: ApprovalCardProps): ReactNode {
+  const nixie = useNixieClient();
   const item = props.item;
   const proposal = item.proposal;
   const body = item.body;
@@ -239,7 +241,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
             </ol>
           </details>
         )}
-        {isOpen ? <p>{formatLapsesIn(proposal.lapsesAt, new Date())}</p> : null}
+        {isOpen ? <p>{formatLapsesIn(proposal.lapsesAt, new Date(nixie.clock.now()))}</p> : null}
       </div>
       {state === null ? null : <p role="status">{state}</p>}
       {changes.length === 0 && !isChanged ? null : <ApprovalChanges changes={changes} />}
