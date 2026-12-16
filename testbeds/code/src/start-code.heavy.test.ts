@@ -159,21 +159,27 @@ test("it shows the conversation a task's file only once the task sends it", asyn
   await task.call('code.send-file', { file, caption: 'The beet count' });
 
   const after = await ctx.owner().call('code.read-file', { file });
+  const messages = await ctx.owner().call('conversation.read', {});
 
-  expect({ before, after, received: ctx.received }).toStrictEqual({
+  expect({ before, after, messages }).toStrictEqual({
     before: { kind: 'done', value: { kind: 'not-found' } },
     after: {
       kind: 'done',
       value: { kind: 'file', name: 'beet.txt', mediaType: 'text/plain', content: btoa('beet') },
     },
-    received: [
-      {
-        key: expect.stringMatching(/^code-file-sent\//u),
-        text: 'The beet count',
-        source: { type: 'code-run', id: expect.any(String) },
-        file: { file, name: 'beet.txt', bytes: 4, mediaType: 'text/plain' },
-      },
-    ],
+    messages: {
+      kind: 'done',
+      value: [
+        {
+          messageID: expect.any(String),
+          atMs: expect.any(Number),
+          author: { kind: 'sender', sender: 'code' },
+          state: 'present',
+          text: 'The beet count',
+          file: { file, name: 'beet.txt', bytes: 4, mediaType: 'text/plain' },
+        },
+      ],
+    },
   });
 });
 
@@ -194,10 +200,12 @@ test('it erases a run and its sends when the owner forgets it, and a rebuild bri
 
   const read = await ctx.owner().call('code.read-file', { file });
   const forgetAgain = await ctx.owner().call('code.forget', { run: ran?.run ?? '' });
+  const messages = await ctx.owner().call('conversation.read', {});
 
   expect({
     read,
     forgetAgain,
+    messages,
     erased: ctx
       .readHistory()
       .filter((event) => event.kind.startsWith('code.'))
@@ -205,6 +213,17 @@ test('it erases a run and its sends when the owner forgets it, and a rebuild bri
   }).toStrictEqual({
     read: { kind: 'done', value: { kind: 'not-found' } },
     forgetAgain: { kind: 'done', value: { kind: 'not-found' } },
+    messages: {
+      kind: 'done',
+      value: [
+        {
+          messageID: expect.any(String),
+          atMs: expect.any(Number),
+          author: { kind: 'sender', sender: 'code' },
+          state: 'forgotten',
+        },
+      ],
+    },
     erased: [
       ['code.ran', 'erased'],
       ['code.file-sent', 'erased'],
@@ -368,6 +387,45 @@ test('it keeps a stream past 32 KiB whole as a file, and says where in the shown
       files: [
         { file: expect.any(String), path: '.stdout', bytes: 40_000, mediaType: 'text/plain' },
       ],
+    },
+  });
+});
+
+test('it forgets only the conversation copy when the owner forgets the message, and names the run', async () => {
+  const ctx = await setupTest();
+
+  const made = await ctx.assistant().call('code.run', {
+    language: 'bash',
+    program: 'printf "leek" > out/leek.txt',
+  });
+
+  const ran = made.kind === 'done' && made.value.kind === 'ran' ? made.value : null;
+  const file = ran?.files[0]?.file ?? '';
+
+  const sent = await ctx.assistant().call('code.send-file', { file });
+  const page = await ctx.owner().call('conversation.read', {});
+
+  const messageID = page.kind === 'done' ? (page.value[0]?.messageID ?? '') : '';
+
+  const forgotten = await ctx.owner().call('conversation.forget', { messageID });
+  const read = await ctx.owner().call('code.read-file', { file });
+
+  expect({
+    sent: sent.kind,
+    forgotten,
+    read,
+  }).toStrictEqual({
+    sent: 'done',
+    forgotten: {
+      kind: 'done',
+      value: {
+        kind: 'forgotten',
+        sources: [{ sender: 'code', type: 'code-run', id: ran?.run ?? '' }],
+      },
+    },
+    read: {
+      kind: 'done',
+      value: { kind: 'file', name: 'leek.txt', mediaType: 'text/plain', content: btoa('leek') },
     },
   });
 });

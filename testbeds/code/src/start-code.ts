@@ -2,7 +2,9 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { code } from '@heynixie/code';
-import type { CodeOperations, FileItem } from '@heynixie/code';
+import type { CodeOperations } from '@heynixie/code';
+import { conversation } from '@heynixie/conversation';
+import type { ConversationOperations } from '@heynixie/conversation';
 import { install, start, systemClock } from '@heynixie/core';
 import type { Actor, CallContext, Client, EventEnvelope, Running, Store } from '@heynixie/core';
 import { openLocalKeyRing } from '@heynixie/events';
@@ -11,7 +13,16 @@ import type { SandboxAdapter } from '@heynixie/sandbox';
 import { setupTestSandboxes } from '@heynixie/sandbox/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 
-const GRANTS = ['code.run', 'code.read-file', 'code.send-file', 'code.forget'] as const;
+const GRANTS = [
+  'code.run',
+  'code.read-file',
+  'code.send-file',
+  'code.forget',
+  'conversation.read',
+  'conversation.forget',
+] as const;
+
+type Operations = CodeOperations & ConversationOperations;
 
 interface CreateGate {
   isHeld: boolean;
@@ -23,12 +34,11 @@ interface CodePlan {
   readonly keyRing: ReturnType<typeof openLocalKeyRing>;
   readonly sandboxes: SandboxAdapter;
   readonly image: string;
-  readonly received: FileItem[];
 }
 
-// The code feature on a SQLite file in a fresh temp folder, with real Docker sandboxes that run
-// execs as root, as the code image's VM does. A test can hold each sandbox create, so it can act
-// between a run's prepare and its commit, and reads what the conversation's receiver was handed.
+// The code and conversation features on a SQLite file in a fresh temp folder, with real Docker
+// sandboxes that run execs as root, as the code image's VM does. A test can hold each sandbox
+// create, so it can act between a run's prepare and its commit.
 export async function startCode(image: string) {
   const folder = mkdtempSync(join(tmpdir(), 'code-testbed-'));
   const dataPath = join(folder, 'nixie.db');
@@ -40,14 +50,12 @@ export async function startCode(image: string) {
 
   const gate: CreateGate = { isHeld: false, waiting: [] };
   const created: string[] = [];
-  const received: FileItem[] = [];
 
   const plan: CodePlan = {
     dataPath,
     keyRing,
     sandboxes: gateCreates(sandboxes.adapter, gate, created),
     image,
-    received,
   };
 
   const actors = installCode(plan);
@@ -57,13 +65,11 @@ export async function startCode(image: string) {
   const clientFor = (
     actor: Actor,
     context?: CallContext,
-  ): Client<Pick<CodeOperations, (typeof GRANTS)[number]>> =>
-    running.client(actor, GRANTS, context);
+  ): Client<Pick<Operations, (typeof GRANTS)[number]>> => running.client(actor, GRANTS, context);
 
   return {
     gate,
     created,
-    received,
     owner: () => clientFor(actors.owner),
     assistant: (context?: CallContext) => clientFor(actors.assistant, context),
     readHistory: (): readonly EventEnvelope[] => running.history({ limit: 1000 }),
@@ -162,22 +168,23 @@ function openStore(dataPath: string): Store {
   return opened.store;
 }
 
+// The public wiring a distribution copies: code hands each sent file to the conversation through
+// the receiver it names, over the two packages' exported shapes only.
 function buildFeatures(plan: CodePlan) {
+  const inbox = conversation();
+
   return [
+    inbox,
     code({
       sandboxes: plan.sandboxes,
       image: plan.image,
       clock: systemClock,
-      receiveFile: (_tx, item) => {
-        plan.received.push(item);
-
-        return { kind: 'accepted', receipt: `message-${String(plan.received.length)}` };
-      },
+      receiveFile: inbox.receiveFrom('code'),
     }),
   ] as const;
 }
 
-async function openRunning(plan: CodePlan): Promise<Running<CodeOperations>> {
+async function openRunning(plan: CodePlan): Promise<Running<Operations>> {
   const started = await start(async (scope) => ({
     store: await scope.open('store', () => openStore(plan.dataPath)),
     keyRing: plan.keyRing,

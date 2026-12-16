@@ -343,6 +343,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/code": "workspace:*",
+        "@heynixie/conversation": "workspace:*",
         "@heynixie/core": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/sandbox": "workspace:*",

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@heynixie/code": "workspace:*",
+    "@heynixie/conversation": "workspace:*",
     "@heynixie/core": "workspace:*",
     "@heynixie/events": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
