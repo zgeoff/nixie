@@ -1,0 +1,122 @@
+import { expect, test } from 'bun:test';
+import { collectImageFailures } from './collect-image-failures.ts';
+import type { ImageObservations } from './types.ts';
+
+function setupTest() {
+  const installationID = '2f1d6c0e-8a7b-4c3d-9e2f-1a0b9c8d7e6f';
+  const reminderText = 'water the tomato seedlings';
+
+  const passing: ImageObservations = {
+    user: '10001',
+    appFiles: ['main.js'],
+    install: { exitCode: 0, output: `installed ${installationID}\n` },
+    reinstall: { exitCode: 1, output: 'refused check: a file is already at /data/nixie.db' },
+    start: { exitCode: 0, output: `running ${installationID}\nstopped; closed store\n` },
+    restart: { exitCode: 0, output: `running ${installationID}\nstopped; closed store\n` },
+    wrongKey: {
+      exitCode: 1,
+      output: 'start failed at check: key-mismatched: the key ring does not open this log',
+    },
+    missingKey: {
+      exitCode: 1,
+      output: 'start failed at build: missing-root: put the 32-byte root key at /k',
+    },
+    deliveryRuns: [
+      {
+        exitCode: 0,
+        output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+      },
+      {
+        exitCode: 0,
+        output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+      },
+    ],
+    delivered: [reminderText],
+    deliveredAfterRestart: [reminderText],
+  };
+
+  return { passing, reminderText };
+}
+
+test('it finds nothing wrong with an image that met every expectation', () => {
+  const ctx = setupTest();
+
+  expect(collectImageFailures(ctx.passing, ctx.reminderText)).toStrictEqual([]);
+});
+
+test('it names a failed install, and each start it then cannot match to an installation', () => {
+  const ctx = setupTest();
+  const failed = { ...ctx.passing, install: { exitCode: 1, output: 'refused migrate: x' } };
+
+  expect(collectImageFailures(failed, ctx.reminderText)).toStrictEqual([
+    'install exited 1: refused migrate: x',
+    `start exited 0, not 0 with the installed ID: ${ctx.passing.start.output}`,
+    `restart exited 0, not 0 with the installed ID: ${ctx.passing.restart.output}`,
+  ]);
+});
+
+test.each<[string, Partial<ImageObservations>, string]>([
+  ['runs as root', { user: '0' }, 'the image runs as user 0, not the nixie user 10001'],
+  [
+    'carries more than the bundle',
+    { appFiles: ['main.js', 'node_modules'] },
+    '/app holds main.js, node_modules, not the bundle main.js alone',
+  ],
+  [
+    'installs twice',
+    { reinstall: { exitCode: 0, output: 'installed x' } },
+    'a second install was not refused: installed x',
+  ],
+  [
+    'restarts as another installation',
+    {
+      restart: {
+        exitCode: 0,
+        output: 'running 00000000-0000-0000-0000-000000000000\nstopped; closed store',
+      },
+    },
+    'restart exited 0, not 0 with the installed ID: running 00000000-0000-0000-0000-000000000000\nstopped; closed store',
+  ],
+  [
+    'starts with another root key',
+    { wrongKey: { exitCode: 0, output: 'running x' } },
+    'a start with another root key was not refused: running x',
+  ],
+  [
+    'starts with no root key',
+    { missingKey: { exitCode: 0, output: 'running x' } },
+    'a start with no root key was not refused: running x',
+  ],
+  [
+    'fails to start on the seeded store',
+    {
+      deliveryRuns: [
+        {
+          exitCode: 1,
+          output: 'start failed at check: key-mismatched: the key ring does not open this log',
+        },
+        {
+          exitCode: 0,
+          output: 'running 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\nstopped; closed store\n',
+        },
+      ],
+    },
+    'delivery run 1 exited 1: start failed at check: key-mismatched: the key ring does not open this log',
+  ],
+  [
+    'never delivers the reminder',
+    { delivered: [] },
+    'the image delivered [], not the due reminder once',
+  ],
+  [
+    'delivers the reminder again after a restart',
+    { deliveredAfterRestart: ['water the tomato seedlings', 'water the tomato seedlings'] },
+    'after a restart the conversation holds [water the tomato seedlings | water the tomato seedlings], not the reminder once',
+  ],
+])('it names an image that %s', (_, change, failure) => {
+  const ctx = setupTest();
+
+  expect(collectImageFailures({ ...ctx.passing, ...change }, ctx.reminderText)).toStrictEqual([
+    failure,
+  ]);
+});

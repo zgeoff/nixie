@@ -1,6 +1,7 @@
 # Runs the shared checks and the slow tests that `.github/ci.yml` lists on each push to main, each
-# day and on dispatch. It releases, publishes and deploys nothing. An agent runs it on its own branch
-# with `gh workflow run main.yml --ref <branch>`.
+# day and on dispatch. It releases, publishes and deploys nothing: the images job pushes only to a
+# registry that lives and dies with the job. An agent runs it on its own branch with
+# `gh workflow run main.yml --ref <branch>`.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
@@ -29,3 +30,57 @@ jobs:
 
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
+  # The nixie image, built once and pushed by digest to the job's own registry, then sized, installed,
+  # restarted and refused a wrong key against throwaway data. Nothing leaves the runner.
+  images:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      registry:
+        image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+        ports:
+          - 5000:5000
+    env:
+      # CI never commits; skip hook install and execution.
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # the image check seeds and reads a store with the distribution's own code on the runner
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # the builder shares the host network, so it reaches the job's registry on localhost
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: network=host
+
+      - name: Build the nixie image
+        id: nixie
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie
+          dockerfile: distributions/nixie/Dockerfile
+          cache-scope: nixie
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the nixie image size
+        env:
+          IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size nixie
+
+      - name: Check that the nixie image installs, restarts and delivers on throwaway data
+        env:
+          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+        run: bun run --silent ci:images:check-nixie-image

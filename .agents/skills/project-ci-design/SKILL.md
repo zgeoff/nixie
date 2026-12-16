@@ -2,8 +2,9 @@
 name: project-ci-design
 description:
   "nixie's test budget and required checks, what its breaking-change job compares, why the heavy
-  lane runs on every pull request, and why pr.yml has a job of its own. Load it beside ci-design
-  before you add or change a workflow, a job or a step in nixie."
+  lane runs on every pull request, why pr.yml has a job of its own, where the images job's image
+  check lives, and where that job may push. Load it beside ci-design before you add or change a
+  workflow, a job or a step in nixie."
 metadata:
   kind: rule-set
 ---
@@ -37,7 +38,14 @@ metadata:
 - Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
+- Put the image check, which the images job in `main.yml` runs, in `distributions/nixie/src/image/`,
+  though `ci-design` puts step scripts under `scripts/<job>/`. The check seeds and reads a store
+  through the distribution's own API, and a root script that imported a package's source would cross
+  a package boundary.
 
 ## Releases
 
 - Never add a release, publish or deploy job to `main.yml` without the user's agreement.
+- Push the images job's image only to the registry service that the job starts, which ends with the
+  job. Log in to no registry from the job, and give it no token that can write a package, so the job
+  publishes nothing, as the bullet above requires.
